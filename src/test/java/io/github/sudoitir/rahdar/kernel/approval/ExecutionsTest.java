@@ -12,8 +12,8 @@ class ExecutionsTest {
 
     @Test
     void aRequestMadeWithATokenIsRefusedWhileApiTokensAreSwitchedOff() {
-        Executions executions =
-                new Executions(null, null, null, null, null, null, null, Optional.empty(), null, null, null, null);
+        Executions executions = new Executions(
+                null, null, null, null, null, null, null, Optional.empty(), null, null, null, null, null);
         HeldRow row = new HeldRow(
                 UUID.randomUUID(),
                 "subscription.purge",

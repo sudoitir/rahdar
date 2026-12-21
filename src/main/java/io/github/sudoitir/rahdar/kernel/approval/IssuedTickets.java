@@ -26,16 +26,26 @@ class IssuedTickets implements GateLeases {
     /** A replay ticket's single use, or a covering ticket's holds: the gate's action and each lease. */
     private record Issued(AtomicBoolean used, AtomicInteger holds) {}
 
-    /** A ticket that covers the items of an operation the gate let through; {@link #release} it when the action ends. */
-    GateTicket covering(String type) {
-        GateTicket ticket = new GateTicket(null, type, null);
+    private final OperationRuns runs;
+
+    IssuedTickets(OperationRuns runs) {
+        this.runs = runs;
+    }
+
+    /**
+     * A ticket that covers the items of an operation the gate let through; {@link #release} it when the action ends.
+     * The operation stays running while anything still holds the ticket.
+     */
+    GateTicket covering(String type, UUID operationId) {
+        GateTicket ticket = new GateTicket(null, type, null, operationId);
         issued.put(ticket, new Issued(new AtomicBoolean(false), new AtomicInteger(1)));
+        runs.hold(operationId);
         return ticket;
     }
 
     /** A ticket that lets one approved held operation through the gate once. */
     GateTicket replay(UUID heldId, String type, String paramsHash) {
-        GateTicket ticket = new GateTicket(heldId, type, paramsHash);
+        GateTicket ticket = new GateTicket(heldId, type, paramsHash, heldId);
         issued.put(ticket, new Issued(new AtomicBoolean(false), new AtomicInteger(1)));
         return ticket;
     }
@@ -64,6 +74,7 @@ class IssuedTickets implements GateLeases {
         Issued entry = issued.getIfPresent(ticket);
         if (entry != null && entry.holds().decrementAndGet() == 0) {
             issued.invalidate(ticket);
+            runs.release(ticket.operationId());
         }
     }
 

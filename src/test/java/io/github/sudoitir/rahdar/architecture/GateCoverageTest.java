@@ -46,8 +46,7 @@ import org.springframework.web.bind.annotation.RestController;
  *   <li>every gated type has exactly one {@link GatedOperation} bean, and every bean's type is gated somewhere, each
  *       with a parameters record of its own;
  *   <li>an endpoint documents the held {@code 202} ({@link HeldResponse}) exactly when it reaches a gated method;
- *   <li>a mutating endpoint that calls a service of the catalogue (a class with a gated method) reaches a gated
- *       method, unless it is listed in {@link #UNGATED} with the reason.
+ *   <li>every mutating endpoint reaches a gated method, unless it is listed with the reason, or in {@link #NOT_YET}.
  * </ul>
  *
  * <p>"Reaches" follows calls, method references and lambdas through the code base, from the endpoint method. It is a
@@ -71,24 +70,22 @@ class GateCoverageTest extends PostgresIntegrationTest {
             PatchMapping.class.getName(),
             DeleteMapping.class.getName());
 
-    /** Mutating endpoints of the catalogue's services that are not gated, and why (design decision 9). */
+    private static final String READS = "reads or checks, and changes nothing anyone else sees";
+    private static final String OWN = "changes only the caller's own account, sign-in, inbox or saved work";
+    private static final String CONTROLS = "only ends or decides something that was already asked for";
+
+    /**
+     * Mutating endpoints that make no recorded change, and why. A {@code preview…} method needs no entry: it changes
+     * nothing, and what it previews is gated.
+     */
     private static final Map<String, String> UNGATED = Map.ofEntries(
-            Map.entry(
-                    "platform.clusters.web.ClusterController.resetWriteEvidence",
-                    "forgets a recorded refusal so the next write is tried and the broker decides; it changes nothing on the"
-                            + " broker, needs cluster:write and is audited"),
             Map.entry(
                     "feature.apitokens.web.TokensController.revoke",
                     "revoking one's own token only takes access away from oneself; token.revoke-any gates another's"),
             Map.entry(
                     "feature.apitokens.web.TokensController.rotate",
                     "replaces one's own token with one of the same grants; it grants nothing new"),
-            Map.entry("feature.bulk.web.BulkController.preview", "a preview changes nothing; bulk.execute runs it"),
             Map.entry("feature.bulk.web.BulkController.stop", "only ends a run that was allowed or approved"),
-            Map.entry("feature.messages.web.MessageController.send", "adds a message and removes nothing"),
-            Map.entry(
-                    "feature.messages.web.ProduceController.preview",
-                    "a preview changes nothing; message.produce runs it"),
             Map.entry(
                     "feature.plugins.web.PluginAdminController.checkUpdates",
                     "reads the update source and installs nothing"),
@@ -105,87 +102,103 @@ class GateCoverageTest extends PostgresIntegrationTest {
                     "feature.plugins.web.PluginAdminController.upload",
                     "stores a pending upload; plugin.activate-upload installs it"),
             Map.entry(
-                    "system.kafka.web.KafkaConnectController.previewCreate",
-                    "a preview changes nothing; the connector create runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaConnectController.previewUpdate",
-                    "a preview changes nothing; the connector update runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaConnectController.previewAction",
-                    "a preview changes nothing; the connector delete, pause, resume or restart runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaController.previewCreate",
-                    "a preview changes nothing; topics:create runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaController.previewDelete",
-                    "a preview changes nothing; the topic delete runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaController.previewDeleteGroup",
-                    "a preview changes nothing; the group delete runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaController.previewPartitions",
-                    "a preview changes nothing; the partition increase runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaReplicationController.previewElection",
-                    "a preview changes nothing; replication:elect runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaReplicationController.previewReassign",
-                    "a preview changes nothing; the replica move runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaReplicationController.previewCancel",
-                    "a preview changes nothing; reassignments:cancel runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaSchemaController.previewBinding",
-                    "a preview changes nothing; schema.binding runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaSchemaController.previewCompatibility",
-                    "a preview changes nothing; schema.write runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaSchemaController.previewDefault",
-                    "a preview changes nothing; schema.write runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaSchemaController.previewDelete",
-                    "a preview changes nothing; schema.write runs it"),
-            Map.entry(
-                    "system.kafka.web.KafkaSchemaController.previewRegister",
-                    "a preview changes nothing; schema.write runs it"),
-            Map.entry(
-                    "feature.resources.web.ResourceLifecycleController.createSubscription",
-                    "creates and removes nothing"),
-            Map.entry(
-                    "feature.resources.web.ResourceLifecycleController.pause",
-                    "loses no message; pausing many subscriptions at once is bulk.execute"),
-            Map.entry(
-                    "feature.resources.web.ResourceLifecycleController.resume",
-                    "loses no message; resuming many subscriptions at once is bulk.execute"),
-            Map.entry(
-                    "feature.resources.web.ResourceLifecycleController.resetCounters",
-                    "resets a statistic and touches no message"),
-            Map.entry(
-                    "feature.resources.web.ResourceLifecycleController.update",
-                    "changes a subscription's attributes and loses no message"),
-            Map.entry(
-                    "feature.routing.web.DivertController.createDivert",
-                    "routing is outside the catalogue; a divert copies or moves messages and deletes none"),
-            Map.entry(
-                    "feature.routing.web.DivertController.deleteDivert",
-                    "routing is outside the catalogue; removing a divert deletes no message"),
-            Map.entry(
-                    "feature.transfer.web.TransferController.preview",
-                    "a preview changes nothing; transfer.execute runs it"),
-            Map.entry(
                     "feature.transfer.web.TransferController.resume",
                     "continues a run that was allowed or approved, with the same plan"),
-            Map.entry(
-                    "feature.transfer.web.TransferController.returnOrphan",
-                    "moves staged messages back to the queue they came from"),
-            Map.entry(
-                    "feature.transfer.web.TransferController.returnToSource",
-                    "moves a run's messages back to the queue they came from"),
             Map.entry("feature.transfer.web.TransferController.stop", "only ends a run that was allowed or approved"),
-            Map.entry(
-                    "kernel.settings.web.SettingsController.preview",
-                    "says whether a change set would run, be held or be denied, and changes nothing"));
+            Map.entry("feature.brokerconfig.web.BrokerConfigController.adopt", READS),
+            Map.entry("feature.brokerconfig.web.BrokerConfigController.evaluate", READS),
+            Map.entry("feature.brokerconfig.web.BrokerConfigController.importXml", READS),
+            Map.entry("feature.diagnostics.web.DiagnosticsController.consoleError", READS),
+            Map.entry("feature.diagnostics.web.DiagnosticsController.download", READS),
+            Map.entry("feature.diagnostics.web.DiagnosticsController.prepare", READS),
+            Map.entry("feature.messages.web.LogTailController.tail", READS),
+            Map.entry("feature.setupreview.web.SetupReviewController.runSetupReview", READS),
+            Map.entry("feature.sql.web.SqlController.fields", READS),
+            Map.entry("feature.sql.web.SqlController.plan", READS),
+            Map.entry("feature.sql.web.SqlController.query", READS),
+            Map.entry("feature.sql.web.SqlController.verify", READS),
+            Map.entry("system.kafka.web.KafkaController.findHanging", READS),
+            Map.entry("feature.alerting.web.NotificationChannelsController.test", READS),
+            Map.entry("feature.alerting.web.NotificationChannelsController.testConfiguration", READS),
+            Map.entry("feature.identitylocal.web.AuthController.changePassword", OWN),
+            Map.entry("feature.identitylocal.web.MfaController.confirmTotp", OWN),
+            Map.entry("feature.identitylocal.web.MfaController.passkeyOptions", OWN),
+            Map.entry("feature.identitylocal.web.MfaController.regenerateRecoveryCodes", OWN),
+            Map.entry("feature.identitylocal.web.MfaController.registerPasskey", OWN),
+            Map.entry("feature.identitylocal.web.MfaController.removePasskey", OWN),
+            Map.entry("feature.identitylocal.web.MfaController.removeTotp", OWN),
+            Map.entry("feature.identitylocal.web.MfaController.revokeTrustedDevice", OWN),
+            Map.entry("feature.identitylocal.web.MfaController.revokeTrustedDevices", OWN),
+            Map.entry("feature.identitylocal.web.MfaController.startTotp", OWN),
+            Map.entry("feature.sql.web.QueryHistoryController.delete", OWN),
+            Map.entry("feature.sql.web.QueryHistoryController.deleteAll", OWN),
+            Map.entry("feature.sql.web.SavedQueryController.create", OWN),
+            Map.entry("feature.sql.web.SavedQueryController.delete", OWN),
+            Map.entry("feature.sql.web.SavedQueryController.update", OWN),
+            Map.entry("kernel.inbox.web.InboxController.delete", OWN),
+            Map.entry("kernel.inbox.web.InboxController.read", OWN),
+            Map.entry("kernel.security.web.AuthSessionController.endOtherOwnSessions", OWN),
+            Map.entry("kernel.security.web.AuthSessionController.endOwnSession", OWN),
+            Map.entry("kernel.security.web.AuthSessionController.login", OWN),
+            Map.entry("kernel.security.web.AuthSessionController.logout", OWN),
+            Map.entry("kernel.security.web.AuthSessionController.reauthenticate", OWN),
+            Map.entry("kernel.security.web.AuthSessionController.secondFactor", OWN),
+            Map.entry("kernel.security.web.AuthSessionController.secondFactorOptions", OWN),
+            Map.entry("feature.sql.web.SqlController.stop", CONTROLS),
+            Map.entry("kernel.approval.web.HeldOperationController.cancel", CONTROLS),
+            Map.entry("kernel.approval.web.HeldOperationController.decide", CONTROLS),
+            Map.entry("feature.alerting.web.NotificationChannelsController.retry", CONTROLS));
+
+    /** Changes that still bypass the gate, so nothing records them as an operation. This list only shrinks. */
+    private static final Set<String> NOT_YET = Set.of(
+            "feature.alerting.web.AlertsController.createRule",
+            "feature.alerting.web.AlertsController.deleteRule",
+            "feature.alerting.web.AlertsController.updateRule",
+            "feature.alerting.web.NotificationChannelsController.create",
+            "feature.alerting.web.NotificationChannelsController.delete",
+            "feature.alerting.web.NotificationChannelsController.update",
+            "feature.brokerconfig.web.BrokerConfigController.apply",
+            "feature.brokerconfig.web.BrokerConfigController.configure",
+            "feature.brokerconfig.web.BrokerConfigController.declareRecommended",
+            "feature.brokerconfig.web.BrokerConfigController.forgetBridgeCredential",
+            "feature.brokerconfig.web.BrokerConfigController.save",
+            "feature.brokerconfig.web.BrokerConfigController.setBridgeCredential",
+            "feature.messages.web.DeadLetterController.addRule",
+            "feature.messages.web.DeadLetterController.exclude",
+            "feature.messages.web.DeadLetterController.include",
+            "feature.messages.web.DeadLetterController.map",
+            "feature.messages.web.DeadLetterController.removeRule",
+            "feature.messages.web.DeadLetterController.switchRule",
+            "feature.messages.web.DeadLetterController.unmap",
+            "feature.messages.web.MessageController.send",
+            "feature.resources.web.ConnectionControlController.close",
+            "feature.resources.web.ResourceLifecycleController.createSubscription",
+            "feature.resources.web.ResourceLifecycleController.pause",
+            "feature.resources.web.ResourceLifecycleController.resetCounters",
+            "feature.resources.web.ResourceLifecycleController.resume",
+            "feature.resources.web.ResourceLifecycleController.update",
+            "feature.routing.web.DivertController.createDivert",
+            "feature.routing.web.DivertController.deleteDivert",
+            "feature.rr.web.RequestReplyController.createExpectation",
+            "feature.rr.web.RequestReplyController.deleteExpectation",
+            "feature.rr.web.RequestReplyController.updateExpectation",
+            "feature.setupreview.web.SetupReviewController.acceptSetupRisk",
+            "feature.setupreview.web.SetupReviewController.revokeSetupRisk",
+            "feature.sql.web.SqlIndexController.create",
+            "feature.sql.web.SqlIndexController.delete",
+            "feature.sql.web.SqlIndexController.update",
+            "feature.transfer.web.TransferController.returnOrphan",
+            "feature.transfer.web.TransferController.returnToSource",
+            "kernel.security.web.UsersController.endSessionOf",
+            "kernel.security.web.UsersController.endSessionsOf",
+            "platform.clusters.web.ClusterController.resetWriteEvidence",
+            "platform.governance.web.GovernanceController.confirm",
+            "platform.governance.web.GovernanceController.create",
+            "platform.governance.web.GovernanceController.delete",
+            "platform.governance.web.GovernanceController.dismiss",
+            "platform.governance.web.GovernanceController.update",
+            "system.rabbitmq.web.RabbitMqController.createExchange",
+            "system.rabbitmq.web.RabbitMqController.createQueue");
 
     private static final String RABBITMQ_ATTRIBUTES =
             "a definition as RabbitMQ lists it to any administrator; Rahdar writes no kind whose definition holds one";
@@ -284,30 +297,34 @@ class GateCoverageTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void aMutatingEndpointOfTheCatalogueReachesTheGateOrSaysWhyNot() {
+    void everyMutatingEndpointReachesTheGateOrSaysWhyNot() {
         Set<String> gated = gatedMethods().stream().map(GateCoverageTest::id).collect(Collectors.toSet());
-        Set<String> catalogue =
-                gatedMethods().stream().map(m -> m.getOwner().getName()).collect(Collectors.toSet());
         Set<String> ungated = new TreeSet<>();
         Set<String> needlessly = new TreeSet<>();
+        Set<String> seen = new HashSet<>();
         for (JavaMethod endpoint : endpoints()) {
-            if (!isMutation(endpoint) || !callsInto(endpoint, catalogue)) {
+            if (!isMutation(endpoint)) {
                 continue;
             }
             boolean reaches = reaches(endpoint, gated);
             String name = id(endpoint);
-            if (!reaches && !UNGATED.containsKey(name)) {
+            boolean listed = UNGATED.containsKey(name) || NOT_YET.contains(name);
+            seen.add(name);
+            if (!reaches && !listed && !endpoint.getName().startsWith("preview")) {
                 ungated.add(name);
-            } else if (reaches && UNGATED.containsKey(name)) {
+            } else if (reaches && listed) {
                 needlessly.add(name);
             }
         }
 
         assertThat(ungated)
-                .as("a mutating endpoint of a gated service that reaches no gated method: gate it, or list it in"
-                        + " UNGATED with the reason")
+                .as("a mutating endpoint that reaches no gated method: gate it, or list it in UNGATED with the reason")
                 .isEmpty();
-        assertThat(needlessly).as("listed in UNGATED but reaches the gate").isEmpty();
+        assertThat(needlessly).as("listed as ungated but reaches the gate").isEmpty();
+        assertThat(seen)
+                .as("a listed endpoint that is gone")
+                .containsAll(UNGATED.keySet())
+                .containsAll(NOT_YET);
     }
 
     /**
@@ -391,13 +408,6 @@ class GateCoverageTest extends PostgresIntegrationTest {
                 .flatMap(unit -> unit.getMethodCallsFromSelf().stream())
                 .anyMatch(call -> call.getTargetOwner().isAssignableTo(OperationGate.class)
                         && call.getName().equals("run"));
-    }
-
-    /** Whether the endpoint calls a method of one of {@code owners} itself, its lambdas included. */
-    private static boolean callsInto(JavaMethod endpoint, Set<String> owners) {
-        return bodyOf(endpoint).stream()
-                .flatMap(unit -> accessesOf(unit).stream())
-                .anyMatch(access -> owners.contains(access.getTargetOwner().getName()));
     }
 
     /** Whether one of {@code targets} (by {@link #id}) is reached from {@code start}. */

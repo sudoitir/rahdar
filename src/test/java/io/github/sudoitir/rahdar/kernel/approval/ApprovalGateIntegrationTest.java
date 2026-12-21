@@ -721,6 +721,14 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
         awaitState(id, HeldState.SUCCEEDED);
         assertThat(service.purged).containsExactly("orders");
         assertThat(timeline(id)).containsExactly("REQUESTED", "APPROVED", "EXECUTING", "SUCCEEDED");
+        // The run is an operation under the request's own id, made by the requester and let through by the approver.
+        assertThat(jdbc.queryForMap("SELECT * FROM operation_run WHERE id = ?", id))
+                .containsEntry("state", "SUCCEEDED")
+                .containsEntry("origin", "CONSOLE")
+                .containsEntry("username", alice.username());
+        assertThat(jdbc.queryForObject(
+                        "SELECT approval ->> 'approver' FROM operation_run WHERE id = ?", String.class, id))
+                .isEqualTo(bob.username());
         assertThat(jdbc.queryForObject("SELECT sealed_payload FROM held_operation WHERE id = ?", byte[].class, id))
                 .isNull();
         assertThat(jdbc.queryForObject(
@@ -756,6 +764,8 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
 
         awaitState(id, HeldState.OUTCOME_UNKNOWN);
         assertThat(detail(id)).contains("Interrupted");
+        assertThat(jdbc.queryForObject("SELECT state FROM operation_run WHERE id = ?", String.class, id))
+                .isEqualTo("OUTCOME_UNKNOWN");
         assertThat(timeline(id)).containsExactly("REQUESTED", "APPROVED", "EXECUTING", "OUTCOME_UNKNOWN");
         assertThat(service.purged).isEmpty();
     }

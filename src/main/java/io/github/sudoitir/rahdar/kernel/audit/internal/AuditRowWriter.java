@@ -1,10 +1,14 @@
 package io.github.sudoitir.rahdar.kernel.audit.internal;
 
+import io.github.sudoitir.rahdar.kernel.audit.AuditOutcomeRecorded;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventEntity;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventRepository;
 import java.util.Optional;
+import java.util.UUID;
+import java.util.function.Consumer;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,6 +24,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuditRowWriter {
 
     private final AuditEventRepository events;
+    private final ApplicationEventPublisher publisher;
+
+    /** After an outcome committed: the operation the event is part of may have ended. */
+    public void announce(UUID operationId) {
+        publisher.publishEvent(new AuditOutcomeRecorded(operationId));
+    }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public AuditEventEntity insert(AuditEventEntity row) {
@@ -27,13 +37,13 @@ public class AuditRowWriter {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void succeed(Long id, long affectedCount) {
-        pending(id).ifPresent(row -> row.markSuccess(affectedCount));
+    public UUID succeed(Long id, long affectedCount) {
+        return end(id, row -> row.markSuccess(affectedCount));
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void refuse(Long id, String reason, long count) {
-        pending(id).ifPresent(row -> row.markRefused(reason, count));
+    public UUID refuse(Long id, String reason, long count) {
+        return end(id, row -> row.markRefused(reason, count));
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
@@ -42,25 +52,27 @@ public class AuditRowWriter {
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void fail(Long id, String error) {
-        pending(id).ifPresent(row -> row.markFailure(error));
+    public UUID fail(Long id, String error) {
+        return end(id, row -> row.markFailure(error));
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void inDoubt(Long id, String reason) {
-        pending(id).ifPresent(row -> row.markInDoubt(reason));
+    public UUID inDoubt(Long id, String reason) {
+        return end(id, row -> row.markInDoubt(reason));
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void failPartial(Long id, long affectedCount, String error) {
-        pending(id).ifPresent(row -> row.markFailure(error, affectedCount));
+    public UUID failPartial(Long id, long affectedCount, String error) {
+        return end(id, row -> row.markFailure(error, affectedCount));
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void finish(Long id, boolean anyFailed, long affectedCount, String error, String detail) {
-        pending(id).ifPresent(row -> {
+    public UUID finish(Long id, boolean anyFailed, long affectedCount, String error, String detail) {
+        return end(id, row -> {
             row.attachOutcomeDetail(detail);
-            if (anyFailed) {
+            if (anyFailed && affectedCount > 0) {
+                row.markFailure(error, affectedCount);
+            } else if (anyFailed) {
                 row.markFailure(error);
             } else {
                 row.markSuccess(affectedCount);
@@ -70,8 +82,17 @@ public class AuditRowWriter {
 
     /** Fail a row only if nothing recorded its outcome — used when the caller's own transaction rolled back. */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void failIfPending(Long id, String error) {
-        events.findById(id).filter(row -> "PENDING".equals(row.getOutcome())).ifPresent(row -> row.markFailure(error));
+    public UUID failIfPending(Long id, String error) {
+        Optional<AuditEventEntity> row = events.findById(id).filter(r -> "PENDING".equals(r.getOutcome()));
+        row.ifPresent(r -> r.markFailure(error));
+        return row.map(AuditEventEntity::getOperationId).orElse(null);
+    }
+
+    /** Records an outcome; the operation the event is part of, or null when it is part of none or had an outcome. */
+    private UUID end(Long id, Consumer<AuditEventEntity> outcome) {
+        Optional<AuditEventEntity> row = pending(id);
+        row.ifPresent(outcome);
+        return row.map(AuditEventEntity::getOperationId).orElse(null);
     }
 
     /**

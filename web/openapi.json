@@ -28015,6 +28015,225 @@
         }
       }
     },
+    "/api/v1/operations" : {
+      "get" : {
+        "tags" : [ "operation-controller" ],
+        "operationId" : "list_14",
+        "parameters" : [ {
+          "name" : "scope",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "MINE",
+            "enum" : [ "MINE", "ALL" ]
+          }
+        }, {
+          "name" : "clusterId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "state",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "HELD", "APPROVED", "REJECTED", "CANCELLED", "EXPIRED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "REFUSED", "OUTCOME_UNKNOWN" ]
+            },
+            "uniqueItems" : true
+          }
+        }, {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperationPageView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/{id}" : {
+      "get" : {
+        "tags" : [ "operation-controller" ],
+        "operationId" : "get_3",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperationDetailView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/me/stream" : {
       "get" : {
         "tags" : [ "user-stream-controller" ],
@@ -28285,7 +28504,7 @@
     "/api/v1/mcp/tools" : {
       "get" : {
         "tags" : [ "mcp-tools-controller" ],
-        "operationId" : "list_14",
+        "operationId" : "list_15",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -28458,7 +28677,7 @@
     "/api/v1/inbox" : {
       "get" : {
         "tags" : [ "inbox-controller" ],
-        "operationId" : "list_15",
+        "operationId" : "list_16",
         "parameters" : [ {
           "name" : "unread",
           "in" : "query",
@@ -28640,7 +28859,7 @@
     "/api/v1/held-operations" : {
       "get" : {
         "tags" : [ "held-operation-controller" ],
-        "operationId" : "list_16",
+        "operationId" : "list_17",
         "parameters" : [ {
           "name" : "scope",
           "in" : "query",
@@ -28757,7 +28976,7 @@
     "/api/v1/held-operations/{id}" : {
       "get" : {
         "tags" : [ "held-operation-controller" ],
-        "operationId" : "get_3",
+        "operationId" : "get_4",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -30001,7 +30220,7 @@
     "/api/v1/clusters/{clusterId}/transfers/runs/{runId}" : {
       "get" : {
         "tags" : [ "transfer-controller" ],
-        "operationId" : "get_4",
+        "operationId" : "get_5",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -33642,7 +33861,7 @@
     "/api/v1/clusters/{clusterId}/kafka/connect/connectors" : {
       "get" : {
         "tags" : [ "kafka-connect-controller" ],
-        "operationId" : "list_17",
+        "operationId" : "list_18",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -34374,7 +34593,7 @@
     "/api/v1/clusters/{clusterId}/events" : {
       "get" : {
         "tags" : [ "event-controller" ],
-        "operationId" : "list_18",
+        "operationId" : "list_19",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -34522,7 +34741,7 @@
     "/api/v1/clusters/{clusterId}/events/{seq}" : {
       "get" : {
         "tags" : [ "event-controller" ],
-        "operationId" : "get_5",
+        "operationId" : "get_6",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -35307,7 +35526,7 @@
     "/api/v1/clusters/{clusterId}/bulk/runs/{runId}" : {
       "get" : {
         "tags" : [ "bulk-controller" ],
-        "operationId" : "get_6",
+        "operationId" : "get_7",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -35402,7 +35621,7 @@
     "/api/v1/clusters/{clusterId}/audit" : {
       "get" : {
         "tags" : [ "audit-controller" ],
-        "operationId" : "list_19",
+        "operationId" : "list_20",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -35557,7 +35776,7 @@
     "/api/v1/clusters/{clusterId}/audit/{id}" : {
       "get" : {
         "tags" : [ "audit-controller" ],
-        "operationId" : "get_7",
+        "operationId" : "get_8",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -38080,7 +38299,7 @@
     "/api/v1/admin/tokens" : {
       "get" : {
         "tags" : [ "admin-tokens-controller" ],
-        "operationId" : "list_20",
+        "operationId" : "list_21",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -38271,7 +38490,7 @@
     "/api/v1/admin/plugins" : {
       "get" : {
         "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "list_21",
+        "operationId" : "list_22",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -38349,7 +38568,7 @@
     "/api/v1/admin/plugins/{id}" : {
       "get" : {
         "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "get_8",
+        "operationId" : "get_9",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -52791,6 +53010,167 @@
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
+      "OperationPageView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperationView"
+            }
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "Pass as cursor for the next page; null at the end."
+          }
+        },
+        "required" : [ "data", "hasNext", "pageSize" ]
+      },
+      "OperationView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "The operation type, such as subscription.purge."
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "description" : "Where it stands. PARTIAL: part was done and part failed. OUTCOME_UNKNOWN: it may or may not have taken effect.",
+            "enum" : [ "HELD", "APPROVED", "REJECTED", "CANCELLED", "EXPIRED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "REFUSED", "OUTCOME_UNKNOWN" ]
+          },
+          "origin" : {
+            "type" : "string",
+            "description" : "Where it was asked for.",
+            "enum" : [ "CONSOLE", "API", "AGENT", "SYSTEM" ]
+          },
+          "username" : {
+            "type" : [ "string", "null" ]
+          },
+          "tokenName" : {
+            "type" : [ "string", "null" ]
+          },
+          "clusterId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "askedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "endedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "affected" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "How many things it changed; null when that is not known."
+          },
+          "error" : {
+            "type" : [ "string", "null" ]
+          },
+          "held" : {
+            "type" : "boolean",
+            "description" : "Whether it was held for approval first."
+          }
+        },
+        "required" : [ "askedAt", "held", "id", "origin", "state", "summary", "type" ]
+      },
+      "OperationDetailView" : {
+        "type" : "object",
+        "properties" : {
+          "operation" : {
+            "$ref" : "#/components/schemas/OperationView"
+          },
+          "typeVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "display" : {
+            "type" : "array",
+            "description" : "What it changes, row by row.",
+            "items" : {
+              "$ref" : "#/components/schemas/HeldDisplayRowView"
+            }
+          },
+          "policy" : {
+            "type" : [ "string", "null" ],
+            "description" : "The policy that let it through, as id@version."
+          },
+          "approver" : {
+            "type" : [ "string", "null" ]
+          },
+          "bypassed" : {
+            "type" : "boolean",
+            "description" : "Whether approvals were switched off for an emergency."
+          },
+          "steps" : {
+            "type" : "array",
+            "description" : "The audit events it wrote, oldest first, at most 200.",
+            "items" : {
+              "$ref" : "#/components/schemas/OperationStepView"
+            }
+          },
+          "mine" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "bypassed", "display", "mine", "operation", "steps", "typeVersion" ]
+      },
+      "OperationStepView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The id of the audit event."
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "action" : {
+            "type" : "string"
+          },
+          "targetType" : {
+            "type" : [ "string", "null" ]
+          },
+          "targetName" : {
+            "type" : [ "string", "null" ]
+          },
+          "clusterId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "SUCCESS", "FAILURE", "REFUSED", "IN_DOUBT" ]
+          },
+          "affected" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "error" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "action", "at", "id", "outcome" ]
       },
       "AccessSummary" : {
         "type" : "object",

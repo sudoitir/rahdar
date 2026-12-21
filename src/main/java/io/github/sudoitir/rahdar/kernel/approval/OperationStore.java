@@ -1,0 +1,327 @@
+package io.github.sudoitir.rahdar.kernel.approval;
+
+import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.time.Duration;
+import java.time.Instant;
+import java.time.OffsetDateTime;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.stream.Collectors;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.json.JsonMapper;
+
+/**
+ * The {@code operation_run} table, and the operations as a reader sees them: every run, and every held request, which
+ * share an id when a request ran. Each write commits on its own, whatever transaction the caller is in.
+ */
+@Component
+class OperationStore {
+
+    private static final JsonMapper JSON = JsonMapper.builder().build();
+    private static final TypeReference<List<DisplayRow>> DISPLAY = new TypeReference<>() {};
+    private static final TypeReference<Map<String, String>> APPROVAL = new TypeReference<>() {};
+
+    /** An event is written by the instance's clock and the run by the database's, so they may differ a little. */
+    private static final String EVENTS = """
+            FROM operation_run r
+            JOIN audit_event e ON e.operation_id = r.id
+             AND e.ts >= r.started_at - interval '5 minutes'
+             AND e.ts <= coalesce(r.ended_at, now()) + interval '5 minutes'
+            WHERE r.id = ?""";
+
+    /** A request that ran shows how its run stands; one that did not, how the request does. */
+    private static final String HELD = """
+            SELECT h.id, h.type, h.type_version, h.summary, h.auth_kind, h.requester_username AS username, h.token_name,
+                   h.requester_id AS user_id, h.token_id, h.cluster_id, h.requested_at AS asked_at,
+                   CASE WHEN r.id IS NULL THEN h.finished_at ELSE r.ended_at END AS ended_at,
+                   coalesce(r.state, CASE h.state WHEN 'EXECUTING' THEN 'RUNNING' ELSE h.state END) AS state,
+                   r.affected_count, coalesce(r.error, CASE WHEN h.state IN ('FAILED', 'REFUSED', 'OUTCOME_UNKNOWN',
+                   'CANCELLED', 'EXPIRED') THEN h.outcome_detail END) AS error, h.display, r.approval, true AS held
+            FROM held_operation h LEFT JOIN operation_run r ON r.id = h.id""";
+
+    private static final String RUN = """
+            SELECT r.id, r.type, r.type_version, r.summary, r.origin AS auth_kind, r.username, r.token_name, r.user_id,
+                   r.token_id, r.cluster_id, r.started_at AS asked_at, r.ended_at, r.state, r.affected_count, r.error, r.display,
+                   r.approval, false AS held
+            FROM operation_run r""";
+
+    private static final String NOT_HELD = "NOT EXISTS (SELECT 1 FROM held_operation h WHERE h.id = r.id)";
+
+    private final JdbcTemplate jdbc;
+    private final TransactionTemplate own;
+
+    OperationStore(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
+        this.jdbc = jdbc;
+        this.own = new TransactionTemplate(transactions);
+        this.own.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    record NewRun(
+            UUID id,
+            String type,
+            int typeVersion,
+            OperationOrigin origin,
+            UUID userId,
+            String username,
+            UUID tokenId,
+            String tokenName,
+            String summary,
+            List<DisplayRow> display,
+            Map<String, String> approval,
+            UUID clusterId,
+            UUID environmentId,
+            UUID replicaId) {}
+
+    /** A run that has not ended, and for how long it has been running. */
+    record Running(UUID id, UUID replicaId, Duration age) {}
+
+    /** An operation as its page and the list read it. */
+    record Row(
+            UUID id,
+            String type,
+            int typeVersion,
+            String summary,
+            OperationOrigin origin,
+            String username,
+            String tokenName,
+            UUID userId,
+            UUID tokenId,
+            UUID clusterId,
+            Instant askedAt,
+            Instant endedAt,
+            OperationState state,
+            Long affected,
+            String error,
+            List<DisplayRow> display,
+            Map<String, String> approval,
+            boolean held) {}
+
+    /** One audit event of an operation, as its page lists it. */
+    record Step(
+            long id,
+            Instant at,
+            String action,
+            String targetType,
+            String targetName,
+            UUID clusterId,
+            String outcome,
+            Long affected,
+            String error) {}
+
+    /**
+     * Whose operations a list shows.
+     *
+     * @param userId only this user's, or null for everyone's within the other limits
+     * @param tokenId with a user, only what they did with this API token
+     * @param clusters the clusters whose operations are readable
+     * @param installation whether those of no existing cluster are readable too
+     */
+    record Readable(UUID userId, UUID tokenId, Collection<UUID> clusters, boolean installation) {}
+
+    /** What a list is narrowed to; null and empty mean everything. */
+    record Filter(UUID clusterId, String type, Collection<OperationState> states) {}
+
+    // ---- writing -----------------------------------------------------------------------------------
+
+    void insert(NewRun run) {
+        own.executeWithoutResult(status -> jdbc.update(
+                """
+                INSERT INTO operation_run (id, type, type_version, origin, user_id, username, token_id, token_name, summary, display,
+                    approval, cluster_id, environment_id, replica_id)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?, ?, ?)""",
+                run.id(),
+                run.type(),
+                run.typeVersion(),
+                run.origin().name(),
+                run.userId(),
+                run.username(),
+                run.tokenId(),
+                run.tokenName(),
+                run.summary(),
+                JSON.writeValueAsString(run.display()),
+                run.approval() == null ? null : JSON.writeValueAsString(run.approval()),
+                run.clusterId(),
+                run.environmentId(),
+                run.replicaId()));
+    }
+
+    /** Records how it ended. An unknown outcome may still become known; any other is final. */
+    void end(UUID id, OperationOutcome outcome) {
+        own.executeWithoutResult(status -> jdbc.update(
+                "UPDATE operation_run SET state = ?, affected_count = ?, error = ?, ended_at = coalesce(ended_at, now())"
+                        + " WHERE id = ? AND state IN ('RUNNING', 'OUTCOME_UNKNOWN')",
+                outcome.state().name(),
+                outcome.affected(),
+                outcome.error(),
+                id));
+    }
+
+    // ---- reading -----------------------------------------------------------------------------------
+
+    List<OperationOutcome.Event> events(UUID id) {
+        return jdbc.query(
+                "SELECT e.id, e.parent_id, e.outcome, e.affected_count, e.error " + EVENTS + " ORDER BY e.id",
+                (rs, i) -> new OperationOutcome.Event(
+                        rs.getLong("id"),
+                        rs.getObject("parent_id", Long.class),
+                        rs.getString("outcome"),
+                        rs.getObject("affected_count", Long.class),
+                        rs.getString("error")),
+                id);
+    }
+
+    List<Step> steps(UUID id, int limit) {
+        return jdbc.query(
+                "SELECT e.id, e.ts, e.action, e.target_type, e.target_name, e.cluster_id, e.outcome, e.affected_count,"
+                        + " e.error " + EVENTS + " ORDER BY e.id LIMIT ?",
+                (rs, i) -> new Step(
+                        rs.getLong("id"),
+                        instant(rs, "ts"),
+                        rs.getString("action"),
+                        rs.getString("target_type"),
+                        rs.getString("target_name"),
+                        rs.getObject("cluster_id", UUID.class),
+                        rs.getString("outcome"),
+                        rs.getObject("affected_count", Long.class),
+                        rs.getString("error")),
+                id,
+                limit);
+    }
+
+    /** Up to a hundred runs that have been running for longer than {@code atLeast}, the oldest first. */
+    List<Running> running(Duration atLeast) {
+        return jdbc.query(
+                "SELECT id, replica_id, extract(epoch FROM now() - started_at)::bigint AS age FROM operation_run"
+                        + " WHERE state = 'RUNNING' AND started_at < now() - make_interval(secs => ?)"
+                        + " ORDER BY started_at LIMIT 100",
+                (rs, i) -> new Running(
+                        rs.getObject("id", UUID.class),
+                        rs.getObject("replica_id", UUID.class),
+                        Duration.ofSeconds(rs.getLong("age"))),
+                atLeast.toSeconds());
+    }
+
+    Optional<Row> get(UUID id) {
+        List<Row> held = jdbc.query(HELD + " WHERE h.id = ?", this::row, id);
+        return (held.isEmpty() ? jdbc.query(RUN + " WHERE r.id = ?", this::row, id) : held)
+                .stream().findFirst();
+    }
+
+    /** Newest first, those asked before {@code before} (an id) when it is given. */
+    List<Row> list(Readable readable, Filter filter, UUID before, int limit) {
+        List<Object> args = new ArrayList<>();
+        String held = HELD + " WHERE true" + where("h", "h.requester_id", readable, filter, before, args)
+                + " ORDER BY h.id DESC";
+        String runs = RUN + " WHERE " + NOT_HELD + where("r", "r.user_id", readable, filter, before, args)
+                + " ORDER BY r.id DESC";
+        String states = "";
+        if (filter.states() != null && !filter.states().isEmpty()) {
+            states = " WHERE state = ANY (?::text[])";
+            args.add(array(filter.states().stream().map(Enum::name).toList()));
+        } else {
+            // Each half needs no more than the page when nothing is filtered after they are joined.
+            held += " LIMIT " + limit;
+            runs += " LIMIT " + limit;
+        }
+        args.add(limit);
+        return jdbc.query(
+                "SELECT * FROM ((" + held + ") UNION ALL (" + runs + ")) o" + states + " ORDER BY id DESC LIMIT ?",
+                this::row,
+                args.toArray());
+    }
+
+    private static String where(
+            String table, String owner, Readable readable, Filter filter, UUID before, List<Object> args) {
+        StringBuilder sql = new StringBuilder();
+        String cluster = table + ".cluster_id";
+        if (readable.userId() != null) {
+            sql.append(" AND ").append(owner).append(" = ?");
+            args.add(readable.userId());
+            if (readable.tokenId() != null) {
+                sql.append(" AND ").append(table).append(".token_id = ?");
+                args.add(readable.tokenId());
+            }
+        } else {
+            sql.append(" AND (").append(cluster).append(" = ANY (?::uuid[])");
+            args.add(array(readable.clusters()));
+            if (readable.installation()) {
+                sql.append(" OR ")
+                        .append(cluster)
+                        .append(" IS NULL OR NOT EXISTS (SELECT 1 FROM cluster c WHERE c.id = ")
+                        .append(cluster)
+                        .append(")");
+            }
+            sql.append(")");
+        }
+        if (filter.clusterId() != null) {
+            sql.append(" AND ").append(cluster).append(" = ?");
+            args.add(filter.clusterId());
+        }
+        if (filter.type() != null) {
+            sql.append(" AND ").append(table).append(".type = ?");
+            args.add(filter.type());
+        }
+        if (before != null) {
+            sql.append(" AND ").append(table).append(".id < ?");
+            args.add(before);
+        }
+        return sql.toString();
+    }
+
+    private static String array(Collection<?> values) {
+        return values.stream().map(String::valueOf).collect(Collectors.joining(",", "{", "}"));
+    }
+
+    /** Every cluster there is, to ask which of them the reader may read. */
+    List<UUID> clusters() {
+        return jdbc.queryForList("SELECT id FROM cluster", UUID.class);
+    }
+
+    private Row row(ResultSet rs, int i) throws SQLException {
+        String approval = rs.getString("approval");
+        return new Row(
+                rs.getObject("id", UUID.class),
+                rs.getString("type"),
+                rs.getInt("type_version"),
+                rs.getString("summary"),
+                origin(rs.getString("auth_kind")),
+                rs.getString("username"),
+                rs.getString("token_name"),
+                rs.getObject("user_id", UUID.class),
+                rs.getObject("token_id", UUID.class),
+                rs.getObject("cluster_id", UUID.class),
+                instant(rs, "asked_at"),
+                instant(rs, "ended_at"),
+                OperationState.valueOf(rs.getString("state")),
+                rs.getObject("affected_count", Long.class),
+                rs.getString("error"),
+                JSON.readValue(rs.getString("display"), DISPLAY),
+                approval == null ? null : JSON.readValue(approval, APPROVAL),
+                rs.getBoolean("held"));
+    }
+
+    /** A run keeps its origin; a held request keeps how its requester signed in, which says the same. */
+    private static OperationOrigin origin(String stored) {
+        return switch (stored) {
+            case "SESSION" -> OperationOrigin.CONSOLE;
+            case "TOKEN" -> OperationOrigin.API;
+            default -> OperationOrigin.valueOf(stored);
+        };
+    }
+
+    private static Instant instant(ResultSet rs, String column) throws SQLException {
+        OffsetDateTime at = rs.getObject(column, OffsetDateTime.class);
+        return at == null ? null : at.toInstant();
+    }
+}
