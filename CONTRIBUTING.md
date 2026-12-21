@@ -1,17 +1,12 @@
 # Contributing to Rahdar
 
-Thanks for looking. The project is pre-alpha; the shape of things can still move.
+Thanks for looking. Rahdar ships stable releases, and the API and plugin contract can still change between them.
 
 ## Before you write code
 
-1. **Open an issue** describing the change. For anything that alters what the
-   product does, we work it through [**OpenSpec**](https://openspec.dev) first
-   (`openspec/`, `/opsx:propose`). Bug fixes and refactors don't need a proposal.
-- One logical change per PR. Reference the issue and any ADR/[OpenSpec](https://openspec.dev) change.
-2. **Check the ADRs** (`docs/adr/`). They're binding. A change that departs from
-   one needs a new ADR in the same PR.
-3. **Library questions** go through [**ctx7**](https://context7.com), not memory — versions and APIs in
-   this space move, and we've been bitten.
+- **A bug fix or a small improvement:** open a pull request.
+- **Something bigger:** open an issue first and say what an operator would be able to do. We agree on the outcome there.
+- `docs/architecture.md` explains the design. `docs/adr/` records past decisions; you may propose a better one.
 
 ## Development
 
@@ -22,7 +17,7 @@ just verify     # what CI runs
 just fmt        # Palantir Java Format (Spotless) + eslint --fix
 ```
 
-- JDK 25, Node 22, Docker. Or open the dev container (`.devcontainer/`).
+- JDK 25, Node 24, Docker. Or open the dev container (`.devcontainer/`).
 - Backend formatting is enforced (Spotless / Palantir) — `just fmt` before you
   commit, or CI will fail on the diff.
 - Frontend: no raw colour/spacing literals in components — tokens only
@@ -37,7 +32,7 @@ just fmt        # Palantir Java Format (Spotless) + eslint --fix
 
 ## Pull requests
 
-- One logical change per PR. Reference the issue and any ADR/OpenSpec change.
+- One logical change per PR. Reference the issue if there is one.
 - `just verify` green locally. On the PR, CI runs only the checks your change
   touches, in parallel: backend (three shards), frontend, the plugin template end to
   end, the image, the site, OSV for changed manifests and actionlint for changed

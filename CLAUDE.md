@@ -4,8 +4,8 @@ Cluster-wide management and observability for Apache Kafka, RabbitMQ, Apache Act
 Artemis. One instance, many clusters: topology, cross-node resource views, safe message operations, and
 first-class request-reply tracing. Open source, Apache-2.0.
 
-The full design rationale is in `docs/architecture.md` and the ADRs. Planned work is
-tracked outside this repo; `openspec/changes/` holds only work that has started (`NN-<slug>`).
+The design is explained in `docs/architecture.md`. `docs/adr/` and `openspec/specs/` are reference: they say what was
+decided and why at the time, and they do not bind new work. Planned work is tracked outside this repo.
 
 ## Layout: kernel, platform, features (ADR-0069)
 
@@ -42,7 +42,9 @@ are the supported Java API. A class that JVM-wide caches may key by a plugin typ
 an eviction in `PluginClassloaderCaches`; `PluginUnloadIntegrationTest` fails with a heap dump when
 one is missing.
 
-## Stack (fixed — changing any of these needs an ADR)
+## Stack
+
+What Rahdar runs on today. Replace a part when a clearly better one exists, and say why in the pull request.
 
 - **Backend**: Java 25, Spring Boot 4.2.0, Maven. Package root
   `io.github.sudoitir.rahdar`. groupId `io.github.sudoitir`.
@@ -64,8 +66,7 @@ one is missing.
   (ADR-0131).
 - **Frontend**: React 19 + Vite + TypeScript + **Mantine 9** (no Tailwind, no shadcn).
   TanStack Router/Query/Table, `@mantine/charts`, `@xyflow/react` for the flow and routing diagrams (ADR-0268: the topology is plain React).
-  `typescript` is pinned to `5.9.3` for tool compatibility; bump to 7.x once the
-  ESLint/Vite/TanStack toolchain all declare support.
+  `typescript` is still 5.9.3: `typescript-eslint` and `openapi-typescript` do not accept 7. Replacing them to get to 7 is fine.
 - **Broker access**: the OpenBroker SDK (`io.github.sudoitir:openbroker-*`, released versions
   only), one `ClusterConnection` per cluster through `platform.broker`'s gateway (ADR-0203). No
   broker client type anywhere in Rahdar; only `system.artemis` knows the Artemis driver, whose
@@ -73,7 +74,11 @@ one is missing.
 - **Realtime**: SSE only. `GET /api/v1/stream`. Commands are ordinary POSTs.
 - **Packaging**: one container image, `compose.yaml` first. Helm in v1.0.
 
-## Non-negotiables
+## Defaults
+
+Code comments cite these as "non-negotiable #N", so keep the numbers. Two are fixed: every release upgrades an existing database in place without losing data (7), and secrets, message
+bodies and payloads never reach a log, an error or an audit field. The rest are the current design; change one with a
+reason, everywhere it applies, never for one screen.
 
 1. **Broker-friendly by construction.** Batched Jolokia reads (one POST per node,
    not per queue), tiered polling, a per-node rate limiter. Rahdar must never be
@@ -118,18 +123,10 @@ one is missing.
 
 ## Process
 
-- **ADRs are binding.** `docs/adr/`, English, Nygard style (`docs/adr/000-template.md`).
-  Adding a technology, changing a pattern, or departing from a convention needs a new
-  sequential ADR before or with the change. Never edit an accepted ADR's decision —
-  supersede it.
-- **Library/API facts come from `ctx7`, not memory.** Any question about a library,
-  framework, SDK, or CLI — including ones you think you know — goes through the `ctx7`
-  CLI (`npx ctx7@latest library "<name>" "<query>"` then `docs "<id>" "<query>"`).
-  Max 3 calls per question. Training data on versions and signatures is stale.
-- **Read before you write.** Open the token file and the nearest existing screen
-  before adding UI. Grep for an existing helper before writing one.
-- **Smallest correct change.** No drive-by refactors inside a change; a mistake noticed on the way is
-  fixed in its own commit.
+- **Decide, then record what would surprise a later reader.** An ADR (`docs/adr/`, next number) is for that, not for
+  every change. A new one may overturn an old one; mark the old one superseded.
+- **Library facts come from current docs, not memory** (`npx ctx7@latest library "<name>" "<query>"`, then `docs`).
+- **Reuse before writing**: the token file, the nearest screen, the existing helper.
 - **Portable shell.** Scripts and recipes run on bash 3.2 (macOS) and Linux bash, with BSD and GNU tools:
   no `mapfile`, `${v,,}`, `declare -A`, `timeout`, `sed -i` without a suffix, `grep -P` or `date -d`.
   `scripts/lib/signin.sh` also sources cleanly from zsh, so it avoids `path`, `status` and `options`.

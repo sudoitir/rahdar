@@ -14,8 +14,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
  * probe, cluster registration and topology discovery, HA / split-brain
  * detection, cross-node views over SSE, message operations with audit, the Core
  * client and request-reply tracing, metrics and charts, alerting, and
- * governance (auth, RBAC, environments). Planned work is queued as numbered
- * changes in {@code openspec/changes/}; the living specs are under {@code openspec/specs/}.
+ * governance (auth, RBAC, environments). {@code docs/architecture.md}
+ * explains the design.
  */
 @SpringBootApplication(
         scanBasePackages = {

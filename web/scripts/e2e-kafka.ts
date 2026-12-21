@@ -22,7 +22,7 @@ import type { Check, Flow, Toolkit } from './e2e-kafka/types.ts';
 const HERE = dirname(fileURLToPath(import.meta.url));
 const BASE = process.env.RAHDAR ?? 'http://127.0.0.1:18080';
 const AUTH = resolve(HERE, '../.sweep/auth/admin.json');
-const OUT = resolve(HERE, '../../openspec/changes/19e4-kafka/qa/e2e-results.md');
+const OUT = resolve(HERE, '../.sweep/e2e-results.md');
 
 interface Result {
   flow: Flow;

@@ -1,12 +1,12 @@
 # Review instructions
 
-Rahdar is an operations console for Apache Kafka, RabbitMQ and Artemis. The operator
+Rahdar is an operations console for Apache Kafka, RabbitMQ, ActiveMQ Classic and Artemis. The operator
 reading the screen is tired, on call, and may be about to do something irreversible.
 That is the lens: a finding matters when it would mislead that person, corrupt data,
 or leak something.
 
-`CLAUDE.md`, `.claude/rules/` and `docs/adr/` are binding here. A change that
-contradicts one is a finding; these instructions only recalibrate how it is reported.
+`CLAUDE.md` and `.claude/rules/` describe the current design. A change may depart from them, or from an ADR, when it
+says why and applies everywhere. An unexplained departure is a finding; `docs/adr/` alone is history, not a rule.
 
 ## What Important means here
 
@@ -22,7 +22,6 @@ Reserve 🔴 Important for findings that would:
   absent estimate read as zero, a filtered-empty view shown as empty, an unreachable
   node's absence presented as a fact
 - leak a credential, a message body, or a payload into a log, an error, or an audit field
-- depart from an accepted ADR without a new ADR superseding it
 - edit an already released Liquibase changeset, or hard-code the product name outside
   `Branding.java` and `web/src/branding.ts`
 - mention a private repository, a plugin id from one, or a consumer this repo must not
@@ -65,8 +64,8 @@ CI already enforces these, and a comment about them costs a round for nothing:
   blast radius before it can be armed. Never a typed name, a checkbox, or a countdown.
 - **Gating** goes through `kernel/auth/useCan.ts`, disables with a stated reason, and is
   keyboard-reachable. Unknown capability leaves the control enabled and says so.
-- **Liquibase**: a schema change edits that module's `changes/0001-baseline.sql`.
-  Columns follow the padding order (8-byte, then 4-byte, then uuid and boolean), the PK
+- **Liquibase**: a schema change is a new changeset in the owning module, never an edit to a released one
+  (`0001-baseline.sql` included), and the previous release keeps running on it (`.claude/rules/30-database.md`). Columns follow the padding order (8-byte, then 4-byte, then uuid and boolean), the PK
   is not first, every uuid defaults to `uuidv7()`, every foreign key leads an index.
 - **Frontend reuse**: tables come from `ui/table/DataTable` with a `columns.ts` factory
   (`kind` and `priority`, never pixel widths); pages use the `ui/` page parts; toasts go

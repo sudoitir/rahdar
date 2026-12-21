@@ -4,7 +4,7 @@
 # kafka-load-seed.sh seeded and Rahdar has scraped. Signs in, warms each call up, times N calls of each (curl's own
 # total time) and prints p50, p95 and max with a verdict, then the scrape's own numbers over a window.
 #
-# Budgets (openspec/changes/19e4-kafka/tasks.md, 6.2d):
+# Budgets (set when Kafka support was built):
 #   - every Kafka list and detail API: p95 under 500 ms
 #   - bounded responses: a list asked for far more than its maximum answers at most that maximum, in under 1 MiB
 #   - one batched driver read per scrape cycle and cluster for the nodes and for the partitions, one sweep per tier B
