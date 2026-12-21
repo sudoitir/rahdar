@@ -141,8 +141,10 @@ describe('the update chip', () => {
     const calls = serve({ releases: [release('2026.12.1')] });
     renderAppAt('/page', features);
 
-    await waitFor(() => expect(calls.site).toBe(1));
+    // The look is over once its answer is stored, however long the machine took: only then does absence mean anything.
+    await waitFor(() => expect(localStorage.getItem('rahdar.update-check')).toContain('2026.12.1'));
     await settled();
+    expect(calls.site).toBe(1);
     expect(noChip()).not.toBeInTheDocument();
     expect(noFailedChip()).not.toBeInTheDocument();
   });

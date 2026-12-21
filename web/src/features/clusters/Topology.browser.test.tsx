@@ -597,9 +597,11 @@ describe('Topology does not move, in a real browser', () => {
 /**
  * The budgets are the ceilings of ADR-0268, measured without instrumentation. CI runs this file under coverage on a
  * shared runner, which slows every step, so the test fails only above this many times a time ceiling; the element count
- * is the machine-independent gate and is asserted as it is.
+ * is the machine-independent gate and is asserted as it is. Each interaction is timed `ROUNDS` times and its fastest
+ * counts: another test file running beside this one can only add to a time, never take from it.
  */
 const SLACK = 3;
+const ROUNDS = 3;
 
 describe('Topology budgets at 100 nodes, in a real browser', () => {
   it('is ready, selects, opens and closes and scrolls within the budgets of ADR-0268', async () => {
@@ -612,31 +614,37 @@ describe('Topology budgets at 100 nodes, in a real browser', () => {
     await frame();
     const ready = performance.now() - started;
 
-    // Selecting a node: from the press until the panel names it and its tile says it is chosen.
-    const target = tiles().find((t) => nameOf(t) === 'kafka-b07')!;
-    const pressed = performance.now();
-    target.click();
-    await until(
-      () =>
-        document.querySelector('aside h2')?.textContent === 'kafka-b07' &&
-        target.getAttribute('aria-pressed') === 'true',
-      'the panel',
-    );
-    await frame();
-    const selection = performance.now() - pressed;
+    // Selecting a node: from the press until the panel names it and its tile says it is chosen. A new node each time.
+    let selection = Infinity;
+    for (const name of ['kafka-b07', 'kafka-b08', 'kafka-b09'].slice(0, ROUNDS)) {
+      const target = tiles().find((t) => nameOf(t) === name)!;
+      const pressed = performance.now();
+      target.click();
+      await until(
+        () =>
+          document.querySelector('aside h2')?.textContent === name && target.getAttribute('aria-pressed') === 'true',
+        'the panel',
+      );
+      await frame();
+      selection = Math.min(selection, performance.now() - pressed);
+    }
 
     // Opening and closing a group of 20.
     const toggleName = 'Show 20 nodes in Rack az-a';
-    const opened = performance.now();
-    screen.getByRole('button', { name: toggleName }).click();
-    await until(() => tiles().length === 60, 'rack a open');
-    await frame();
-    const open = performance.now() - opened;
-    const closed = performance.now();
-    screen.getByRole('button', { name: 'Collapse Rack az-a' }).click();
-    await until(() => tiles().length === 40, 'rack a closed');
-    await frame();
-    const close = performance.now() - closed;
+    let open = Infinity;
+    let close = Infinity;
+    for (let round = 0; round < ROUNDS; round += 1) {
+      const opened = performance.now();
+      screen.getByRole('button', { name: toggleName }).click();
+      await until(() => tiles().length === 60, 'rack a open');
+      await frame();
+      open = Math.min(open, performance.now() - opened);
+      const closed = performance.now();
+      screen.getByRole('button', { name: 'Collapse Rack az-a' }).click();
+      await until(() => tiles().length === 40, 'rack a closed');
+      await frame();
+      close = Math.min(close, performance.now() - closed);
+    }
 
     // Every group open: the most elements the diagram holds, and a scroll through all of it.
     await openAll();
