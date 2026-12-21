@@ -29,7 +29,16 @@ wrong. The parts and tokens are in `docs/design-system.md` and at `/design-syste
 
 ## Empty and error states
 
-Empty, filtered-empty and unreachable are three different things and say so. Empty teaches; filtered-empty offers to clear.
+Empty, filtered-empty and unreachable are three different things. Empty says the next action in one line; filtered-empty
+offers to clear; a partial view says "Some nodes didn't answer. Results may be missing."
+
+## Words
+
+- Lead with the fact or the action. A page description has at most 12 words, an empty state 20, a danger dialog 40.
+- Say what happens, not how Rahdar does it: no ADR numbers, method names or design reasons on screen.
+- Do not define a term the operator's broker already uses, and do not say what a page does not do.
+- One name per concept. A caveat appears once, where the decision is made.
+- Always state loss, uncertainty and missing access, with the next step.
 
 ## Navigation and layout
 
