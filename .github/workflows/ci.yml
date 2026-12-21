@@ -226,7 +226,7 @@ jobs:
       github.event_name == 'pull_request'
       && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.web == 'true')
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -248,21 +248,71 @@ jobs:
         run: node packages/client/build.mjs 2026.01.0
       - run: npm run format:check
       - run: npm run lint
-      # The browser project (ADR-0164): layout, contrast and focus where they happen.
-      # Chromium is restored from the action cache. The key is the browser revision, so it refreshes only
-      # when Playwright's browsers change. Apt packages from --with-deps still install on every run.
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+
+  # Both Vitest projects, jsdom and Chromium (ADR-0165: layout, contrast and focus where they happen), split by file
+  # over three runners. Each keeps its results and coverage as a blob, which `web-coverage` merges.
+  web-test:
+    needs: changes
+    if: >-
+      github.event_name == 'pull_request'
+      && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.web == 'true')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-ms-playwright-${{ hashFiles('web/node_modules/playwright-core/browsers.json') }}
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:coverage
-      - run: npm run test:browser
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - uses: ./.github/actions/playwright
+      - name: Vitest, shard ${{ matrix.shard }} of 3
+        working-directory: web
+        run: npx vitest run --coverage --reporter=default --reporter=blob --shard=${{ matrix.shard }}/3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-${{ matrix.shard }}
+          path: web/.vitest
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # The shards' coverage as one report, the one Sonar reads (ADR-0128, ADR-0140).
+  web-coverage:
+    needs: web-test
+    if: needs.web-test.result == 'success'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: vitest-*
+          merge-multiple: true
+          path: web/.vitest
+      - name: Merge the shards
+        working-directory: web
+        run: npx vitest run --merge-reports --coverage
       - name: Coverage summary
-        if: always()
+        working-directory: web
         run: |
-          [ -f coverage/coverage-summary.json ] || exit 0
           python3 - >> "$GITHUB_STEP_SUMMARY" <<'PY'
           import json
           total = json.load(open("coverage/coverage-summary.json"))["total"]
@@ -271,10 +321,11 @@ jobs:
               print(f"| {k} | {total[k]['pct']}% | {total[k]['covered']} / {total[k]['total']} |")
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
         with:
+          # Main's Sonar analysis downloads it by this name from the pull request's run.
           name: frontend-coverage
           path: web/coverage
+          if-no-files-found: error
           retention-days: 14
 
   # A break of the public API is refused unless a commit of the PR marks it (ADR-0149): oasdiff
@@ -662,14 +713,14 @@ jobs:
           path: target/site/jacoco
           retention-days: 14
 
-  # SonarQube Cloud (ADR-0140): a PR is analysed with the coverage its own backend and frontend jobs
+  # SonarQube Cloud (ADR-0140): a PR is analysed with the coverage its own backend and web tests
   # just measured, and its quality gate is required through `ci-ok`. Main does not re-test
   # (ADR-0126), so its analysis reuses the coverage of the PR run that the merge commit came from,
   # which keeps the main dashboard and the README badges current. Fork PRs get no token and skip;
   # so do Dependabot PRs (ADR-0155): their runs get Dependabot secrets, not SONAR_TOKEN, and they
   # change only manifests, which the analysis of the main push after the merge covers.
   sonar:
-    needs: [changes, coverage, frontend]
+    needs: [changes, coverage, web-coverage]
     if: >-
       !cancelled() && (
         (github.event_name == 'push'
@@ -677,7 +728,7 @@ jobs:
         || (github.event_name == 'pull_request'
           && github.event.pull_request.head.repo.full_name == github.repository
           && github.event.pull_request.user.login != 'dependabot[bot]'
-          && needs.coverage.result == 'success' && needs.frontend.result == 'success'))
+          && needs.coverage.result == 'success' && needs.web-coverage.result == 'success'))
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
@@ -739,7 +790,7 @@ jobs:
   # or cancelled one does not. Requiring this instead of each job keeps path filtering safe.
   ci-ok:
     if: always()
-    needs: [changes, backend, coverage, frontend, sonar, api-compat, client-java, plugin-template, image, db-upgrade, site, osv, osv-gate, actionlint, observability, openbroker-release]
+    needs: [changes, backend, coverage, frontend, web-test, web-coverage, sonar, api-compat, client-java, plugin-template, image, db-upgrade, site, osv, osv-gate, actionlint, observability, openbroker-release]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
