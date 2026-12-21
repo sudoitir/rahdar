@@ -111,6 +111,26 @@ class RateConditionTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void anOutageAlmostAsLongAsTheWindowIsStillAnOutage() {
+        queue(first, "orders", "orders");
+        samples(first, "orders", 935, 0, 875, 6_000);
+        sample(first, "orders", 5, 6_100);
+
+        assertThat(above(50, null).unknown()).containsOnlyKeys("subscription:orders");
+    }
+
+    @Test
+    void aSweepRightAfterTheRegularReadingDoesNotMakeTheNextOneLookLikeAnOutage() {
+        queue(first, "orders", "orders");
+        sample(first, "orders", 245, 0);
+        sample(first, "orders", 125, 12_000);
+        sample(first, "orders", 110, 13_500);
+        sample(first, "orders", 5, 24_000);
+
+        assertThat(above(50, null).active()).containsKey("subscription:orders");
+    }
+
+    @Test
     void aCounterResetIsUnknownNotAHugeRate() {
         queue(first, "orders", "orders");
         samples(first, "orders", 70, 1_000_000, 10, 5);

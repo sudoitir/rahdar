@@ -91,7 +91,7 @@ public class MetricSamples {
      * The last two samples of one series.
      *
      * @param olderAt null when the series has only one, and {@code newerAt} too when it has none
-     * @param usualGap the time between the older one and the one before it; null when there is none
+     * @param usualGap the longest time between two samples up to the older one; null when there is none before it
      */
     record SamplePair(UUID nodeId, Instant newerAt, double newer, Instant olderAt, double older, Duration usualGap) {}
 
@@ -147,14 +147,25 @@ public class MetricSamples {
         samples.sort(Comparator.comparing(Sample::at).reversed());
         Sample newer = samples.isEmpty() ? null : samples.getFirst();
         Sample older = before(newer, samples);
-        Sample oldest = before(older, samples);
         return new SamplePair(
                 nodeId,
                 newer == null ? null : newer.at(),
                 newer == null ? 0 : newer.value(),
                 older == null ? null : older.at(),
                 older == null ? 0 : older.value(),
-                oldest == null ? null : Duration.between(oldest.at(), older.at()));
+                longestGap(older, samples));
+    }
+
+    /** The longest, not the last: a sweep may store a sample moments after the regular one. */
+    private static Duration longestGap(Sample upTo, List<Sample> newestFirst) {
+        Duration longest = null;
+        for (Sample later = upTo, earlier = before(upTo, newestFirst);
+                earlier != null;
+                later = earlier, earlier = before(earlier, newestFirst)) {
+            Duration gap = Duration.between(earlier.at(), later.at());
+            longest = longest == null || gap.compareTo(longest) > 0 ? gap : longest;
+        }
+        return longest;
     }
 
     /** The newest sample at least {@link #MIN_GAP} before {@code sample}; null when there is none. */

@@ -65,17 +65,19 @@ public class CurrentRates {
         Instant now = clock.instant();
         Map<UUID, String> identities = clusters.nodes(clusterId).stream()
                 .collect(Collectors.toMap(ClusterNode::getId, CurrentRates::identity));
+        // Read twice as far back as a rate may reach, so that the gap before the pair is known for the oldest one too.
+        Duration lookback = cadence.rateLookback();
         Map<String, Reading> out = new HashMap<>();
-        samples.lastPairs(clusterId, metric, now.minus(cadence.rateLookback()), now)
-                .forEach((subject, pairs) -> out.put(subject, reading(pairs, identities, now)));
+        samples.lastPairs(clusterId, metric, now.minus(lookback.multipliedBy(2)), now)
+                .forEach((subject, pairs) -> out.put(subject, reading(pairs, identities, now.minus(lookback), now)));
         return out;
     }
 
-    private static Reading reading(List<SamplePair> pairs, Map<UUID, String> identities, Instant now) {
+    private static Reading reading(List<SamplePair> pairs, Map<UUID, String> identities, Instant since, Instant now) {
         Map<UUID, SubjectRate> rates = new HashMap<>();
         Map<String, UUID> answering = new HashMap<>();
         for (SamplePair pair : pairs) {
-            SubjectRate rate = rate(pair, now);
+            SubjectRate rate = rate(pair, since, now);
             if (rate != null) {
                 rates.put(pair.nodeId(), rate);
                 answering.merge(
@@ -102,8 +104,8 @@ public class CurrentRates {
         return identities.getOrDefault(node, node.toString());
     }
 
-    static SubjectRate rate(SamplePair pair, Instant now) {
-        if (pair.olderAt() == null || pair.newer() < pair.older()) {
+    static SubjectRate rate(SamplePair pair, Instant since, Instant now) {
+        if (pair.olderAt() == null || pair.olderAt().isBefore(since) || pair.newer() < pair.older()) {
             return null;
         }
         Duration span = Duration.between(pair.olderAt(), pair.newerAt());

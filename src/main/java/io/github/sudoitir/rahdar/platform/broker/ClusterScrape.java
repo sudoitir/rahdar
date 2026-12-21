@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.platform.broker;
 
+import io.github.sudoitir.openbroker.NodeOutcome;
+import io.github.sudoitir.openbroker.Partial;
 import java.util.List;
 import java.util.UUID;
 
@@ -22,11 +24,18 @@ public interface ClusterScrape extends SystemExtension {
     /**
      * What one read of a cluster's subscriptions found.
      *
-     * @param complete whether every node answered every page: only then is a subscription that is missing gone
+     * @param complete whether no node failed to answer: only then is a subscription that is missing gone
      */
     record Subscriptions(List<QueueRow> rows, boolean complete) {
         public Subscriptions {
             rows = List.copyOf(rows);
+        }
+
+        /** Whether a page holds all there is. A standby is skipped in every read, and that hides nothing. */
+        public static boolean whole(Partial<?> page) {
+            return page.failures().isEmpty()
+                    && page.outcomes().values().stream()
+                            .allMatch(o -> o == NodeOutcome.APPLIED || o == NodeOutcome.SKIPPED);
         }
     }
 }

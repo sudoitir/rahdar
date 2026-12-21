@@ -93,8 +93,9 @@ class CurrentRatesTest {
         SamplePair fromTheFullSweep =
                 new SamplePair(LEFT, NOW, 1_500, NOW.minusSeconds(320), 0, Duration.ofSeconds(310));
 
-        assertThat(CurrentRates.rate(overOutage, NOW)).isNull();
-        assertThat(CurrentRates.rate(fromTheFullSweep, NOW).rate()).isGreaterThan(4);
+        assertThat(CurrentRates.rate(overOutage, Instant.EPOCH, NOW)).isNull();
+        assertThat(CurrentRates.rate(fromTheFullSweep, Instant.EPOCH, NOW).rate())
+                .isGreaterThan(4);
     }
 
     @Test

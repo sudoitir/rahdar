@@ -352,7 +352,7 @@ class RabbitMqScrape implements ClusterScrape {
                 Partial<ResourcePage> answer = gateway.cluster(clusterId)
                         .resources()
                         .read(next.map(query::continueFrom).orElse(query));
-                complete &= answer.isComplete();
+                complete &= Subscriptions.whole(answer);
                 ResourcePage page = answer.orThrow();
                 for (Resource queue : page.items()) {
                     rows.add(row(clusterId, queue, carrier(queue, byNode, first)));
