@@ -152,7 +152,7 @@ contribution, a plugin's included, names its group.
 
 The shell reads the manifest and drops a disabled feature's navigation, slots and
 topics; every feature's routes stay registered so a deep link reaches the page that
-explains the feature is off. `eslint-plugin-boundaries` (ADR-0074) fails the lint when
+explains the feature is off. The module boundaries in `web/lint/boundaries.ts` (ADR-0074) fail the lint when
 the kernel imports a feature, or a feature imports another feature other than through
 its `index.ts` along an allowed edge.
 

@@ -93,7 +93,7 @@ export function MapDeadLetter({ clusterId, preset }: Readonly<{ clusterId: strin
     setMode(preset.mode);
     pendingFocus.current = preset.focus;
     // The form object is new every render; the stamp is what says the preset changed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [preset?.at]);
 
   // Focus follows the fill, once the values are in the inputs. The section was scrolled to; focus must not scroll again.

@@ -17,7 +17,7 @@ Reserve 🔴 Important for findings that would:
 - put a broker client type outside `platform.broker` / `system.<id>`, or make Rahdar
   behave like anything but a polite client (per-queue Jolokia reads, unbounded fan-out)
 - break a module boundary: the kernel importing a platform or feature type, a feature
-  reaching into another's internals, a new eslint edge added to justify it
+  reaching into another's internals, a new lint edge added to justify it
 - make the UI state something untrue: a hidden control that is merely unavailable, an
   absent estimate read as zero, a filtered-empty view shown as empty, an unreachable
   node's absence presented as a fact
@@ -40,7 +40,7 @@ the changed code and drop the rest.
 CI already enforces these, and a comment about them costs a round for nothing:
 
 - Java formatting (Palantir/Spotless) and Prettier formatting
-- ESLint or TypeScript errors, module-boundary violations `eslint-plugin-boundaries`
+- Oxlint or TypeScript errors, module-boundary violations the lint
   already catches, ArchUnit and Spring Modulith results
 - a stale `web/src/kernel/api/schema.d.ts`, `web/openapi.json` or
   `web/manifest.snapshot.json`, a stale `docs/modules/`, or a stale coverage figure

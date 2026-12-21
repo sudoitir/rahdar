@@ -20,7 +20,7 @@ Rahdar is a modular monolith with the same module ids on both sides:
 - **Frontend** `web/src`: `kernel/` (contract, manifest, slots, nav groups, routing
   roots, api, stream, auth, shell), `ui/` (shared presentational components),
   `features/<id>/`, `app/` (the composition root: `features.ts`, `router.ts`).
-  eslint-plugin-boundaries enforces the edges (ADR-0074).
+  Oxlint enforces the edges listed in `web/lint/boundaries.ts` (ADR-0074, ADR-0277).
 
 **Where a new feature goes.** A backend module `feature/<id>/` with `package-info.java`
 (`@ApplicationModule(allowedDependencies)`), an `<Id>Module` holding its
@@ -66,7 +66,7 @@ What Rahdar runs on today. Replace a part when a clearly better one exists, and 
   (ADR-0131).
 - **Frontend**: React 19 + Vite + TypeScript + **Mantine 9** (no Tailwind, no shadcn).
   TanStack Router/Query/Table, `@mantine/charts`, `@xyflow/react` for the flow and routing diagrams (ADR-0268: the topology is plain React).
-  `typescript` is still 5.9.3: `typescript-eslint` and `openapi-typescript` do not accept 7. Replacing them to get to 7 is fine.
+  Lint is Oxlint. The API types come from a tool with its own TypeScript 5, in `web/tools/openapi`.
 - **Broker access**: the OpenBroker SDK (`io.github.sudoitir:openbroker-*`, released versions
   only), one `ClusterConnection` per cluster through `platform.broker`'s gateway (ADR-0203). No
   broker client type anywhere in Rahdar; only `system.artemis` knows the Artemis driver, whose
@@ -142,7 +142,7 @@ just up-single / down-single  # the one-replica compose.prod.yaml stack
 just dev-up / dev-down  # full dev stack: postgres + artemis primary/backup + rahdar, built locally
 just dev             # backend :8080 + vite :5173 (proxied), together
 just verify          # everything CI runs: verify-api + verify-web
-just fmt             # Palantir (Spotless) + Prettier + eslint --fix
+just fmt             # Palantir (Spotless) + Prettier + oxlint --fix
 just db-status / db-sql / db-rollback [n] / db-shell
 
 ./mvnw verify                  # backend: format-check, Liquibase vs Testcontainers PG, tests
