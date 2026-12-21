@@ -128,7 +128,7 @@ jobs:
 
   # Backend and frontend are coupled through the OpenAPI snapshot (web/openapi.json,
   # written by a backend test) and the schema generated from it, so a change on
-  # either side runs both. The tests that start no broker run as three shards on separate runners;
+  # either side runs both. The tests that start no broker run as four shards on separate runners;
   # each system's real-broker tests run on two more, one per end of its supported range (ADR-0142):
   # Artemis, Kafka (KRaft 3.9 and 4.x) and RabbitMQ (3.13 and 4.x). BrokerVersionTest keeps the two
   # Artemis images and BrokerVersion.MINIMUM / LATEST_TESTED in step.
@@ -143,10 +143,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Unit and Spring-context tests, a third each; none of them starts a broker.
+          # Unit and Spring-context tests, a quarter each; none of them starts a broker of the matrix.
           - { shard: "0" }
           - { shard: "1" }
           - { shard: "2" }
+          - { shard: "3" }
           # Every real-broker test, against both ends of each system's supported range.
           - { shard: artemis, artemis: "apache/artemis:2.57.0" }
           - { shard: artemis, artemis: "apache/activemq-artemis:2.33.0" }
@@ -163,7 +164,7 @@ jobs:
       # Each system's real-broker tests run in that system's shards, once per end of its supported range: Artemis
       # through ArtemisIntegrationTest or ArtemisBrokers, Kafka through a Kafka container, RabbitMQ through
       # RabbitMqBrokers. Every other class runs in the numbered shards, packed by the class durations in
-      # .github/ci/backend-unit-weights.txt so the three shards finish together. A class missing from that file
+      # .github/ci/backend-unit-weights.txt so the four shards finish together. A class missing from that file
       # weighs the median. No broker image matters there. The shard goes in as -Dtest, which replaces the pom's
       # includes; an includesFile would be appended to them and every shard would run the whole suite.
       - name: Pick shard ${{ matrix.shard }}
@@ -208,6 +209,10 @@ jobs:
           scripts/ci/retry-resolution.sh ./mvnw -B verify -Dtest="$(paste -sd, "$RUNNER_TEMP/shard.txt")" -Dsurefire.failIfNoSpecifiedTests=false $images
       - name: Fail on unformatted sources or a stale snapshot (OpenAPI, manifest, docs/problems.json)
         run: git diff --exit-code
+      # The packing goes wrong in silence when a class grows: say so while it is one line to fix.
+      - name: Classes that outgrew their weight
+        if: matrix.artemis == '' && matrix.kafka == '' && matrix.rabbitmq == ''
+        run: python3 .github/ci/unit-weights.py check .github/ci/backend-unit-weights.txt target/surefire-reports >> "$GITHUB_STEP_SUMMARY"
       # This shard's coverage; the `coverage` job merges them all (ADR-0128).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
