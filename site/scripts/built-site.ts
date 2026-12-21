@@ -21,6 +21,9 @@ export interface Options {
   requireReleases: boolean;
 }
 
+import { ENGLISH_ONLY } from '../src/.vitepress/theme/englishOnly.ts';
+import { NO_COPY } from './agent-markdown.ts';
+
 type Locale = 'en' | 'fa' | 'zh';
 const LANG: Record<Locale, string> = { en: 'en', fa: 'fa', zh: 'zh-Hans' };
 
@@ -71,6 +74,9 @@ export function resolves(pathname: string, files: Set<string>): boolean {
   return files.has(path) || files.has(path + '.html') || files.has(path + '/index.html');
 }
 
+/** A page under /fa/ or /zh/ for an English-only address can only be a redirect stub (ADR-0276). */
+export const isStub = (file: string): boolean => /^(?:fa|zh)\//.test(file) && ENGLISH_ONLY.test(file.replace(/^(?:fa|zh)\//, ''));
+
 const isPage = (file: string): boolean => file.endsWith('.html') && file !== '404.html';
 
 /** The pages, as file name to HTML. */
@@ -112,11 +118,12 @@ export function checkBuiltSite(dist: Dist, options: Options): string[] {
   const bad = (where: string, rule: string, detail: string) => problems.push(`${where}: ${rule}: ${detail}`);
   const { origin } = options;
   const abs = (pathname: string) => origin + pathname.replace(/^\//, '');
-  const all = pages(dist);
+  const everything = pages(dist);
+  const all = new Map([...everything].filter(([file]) => !isStub(file)));
 
   // 1. Every reference resolves.
   const seenRef = new Set<string>();
-  for (const [file, html] of all) {
+  for (const [file, html] of everything) {
     for (const [what, value] of references(html)) {
       const path = internalPath(value, pageUrl(file), origin);
       if (path === null || resolves(path, dist.files)) continue;
@@ -207,7 +214,7 @@ export function checkBuiltSite(dist: Dist, options: Options): string[] {
   // 4. A page that has translations says so: every version names all of them, so dropping hreflang everywhere fails.
   for (const file of indexable) {
     const base = file.replace(/^(?:fa|zh)\//, '');
-    const versions = ['', 'fa/', 'zh/'].filter((prefix) => dist.files.has(prefix + base));
+    const versions = ['', 'fa/', 'zh/'].filter((prefix) => dist.files.has(prefix + base) && !isStub(prefix + base));
     if (versions.length < 2) continue;
     const named = tags(all.get(file)!, 'link').filter((l) => l.rel === 'alternate' && l.hreflang && l.hreflang !== 'x-default').length;
     if (named !== versions.length) bad(file, 'hreflang', `${versions.length} versions exist and ${named} are named`);
@@ -233,6 +240,63 @@ export function checkBuiltSite(dist: Dist, options: Options): string[] {
       else if (back.get(LANG[localeOfPath(file)]) !== self) bad(file, 'hreflang', `${href} does not link back`);
     }
   }
+
+  // The sitemap never offers a stub, and every stub sends a reader to the English page.
+  for (const [file, html] of everything) {
+    if (!isStub(file)) continue;
+    const target = pageUrl(file.replace(/^(?:fa|zh)\//, ''));
+    if (sitemap?.has(abs(pageUrl(file)))) bad(file, 'sitemap', 'a redirect stub is in sitemap.xml');
+    if (!robotsOf(html).includes('noindex')) bad(file, 'stub', 'a redirect stub is noindex');
+    const canonicals = tags(html, 'link').filter((l) => l.rel === 'canonical').map((l) => l.href);
+    if (canonicals.length !== 1 || canonicals[0] !== abs(target)) bad(file, 'stub', `the canonical must be ${abs(target)}`);
+    const refresh = tags(html, 'meta').find((m) => m['http-equiv']?.toLowerCase() === 'refresh')?.content;
+    if (refresh?.replace(/^\s*\d+\s*;\s*url=/i, '') !== target) bad(file, 'stub', `the refresh must go to ${target}`);
+    if (!tags(html, 'a').some((a) => a.href === target)) bad(file, 'stub', `a plain link to ${target} is missing`);
+    if (!resolves(target, dist.files)) bad(file, 'stub', `the English page ${target} does not exist`);
+  }
+  for (const file of everything.keys()) {
+    if (isStub(file) || !ENGLISH_ONLY.test(file)) continue;
+    for (const prefix of ['fa/', 'zh/']) if (!dist.files.has(prefix + file)) bad(prefix + file, 'stub', 'an English-only page needs a redirect stub in every other language');
+  }
+
+  // Every indexable page has a Markdown copy for agents, named in its head; no other page has one (ADR-0276).
+  for (const [file, html] of all) {
+    const copy = file.replace(/\.html$/, '.md');
+    const wanted = indexable.has(file) && !NO_COPY.test(file);
+    const links = tags(html, 'link').filter((l) => l.rel === 'alternate' && l.type === 'text/markdown');
+    if (!wanted) {
+      if (dist.files.has(copy)) bad(copy, 'markdown copy', 'a page that is not indexed, or has no prose, has a copy');
+      if (links.length) bad(file, 'markdown copy', 'only a page with a copy names one');
+      continue;
+    }
+    if (links.length !== 1 || links[0].href !== origin + copy) bad(file, 'markdown copy', `the head must name ${origin + copy} once`);
+    if (!dist.files.has(copy)) {
+      bad(copy, 'markdown copy', 'missing');
+      continue;
+    }
+    const text = dist.read(copy);
+    if (!text.startsWith('# ')) bad(copy, 'markdown copy', 'must start with the title as a heading');
+    if (!text.includes(`\nSource: ${abs(pageUrl(file))}\n`)) bad(copy, 'markdown copy', 'must name its source page');
+    if (/\]\(\/(?!\/)/.test(text)) bad(copy, 'markdown copy', 'a root-relative link is no use outside the site');
+  }
+  for (const file of dist.files) {
+    if (file.endsWith('.md') && !all.has(file.replace(/\.md$/, '.html'))) bad(file, 'markdown copy', 'has no page');
+  }
+  for (const prefix of ['', 'fa/', 'zh/']) {
+    const index = `${prefix}llms.txt`;
+    if (!dist.files.has(index)) {
+      bad(index, 'missing', 'every language has an llms.txt');
+      continue;
+    }
+    const text = dist.read(index);
+    if (!/^# .+\n\n> .+/.test(text)) bad(index, 'llms.txt', 'must start with a title and a summary quote');
+    if (!/^- \[[^\]]+\]\(https?:[^)]+\)/m.test(text)) bad(index, 'llms.txt', 'lists no page');
+    for (const m of text.matchAll(/\]\((https?:[^)\s]+)\)/g)) {
+      const path = internalPath(m[1], '/', origin);
+      if (path !== null && !resolves(path, dist.files)) bad(index, 'reference does not resolve', m[1]);
+    }
+  }
+  if (!dist.files.has('llms-full.txt')) bad('llms-full.txt', 'missing', 'the English guide and blog in one file');
 
   // 5. The 404 page is not indexed, and the data files are what their readers expect.
   if (!dist.files.has('404.html')) bad('404.html', 'missing', 'the site has no not-found page');

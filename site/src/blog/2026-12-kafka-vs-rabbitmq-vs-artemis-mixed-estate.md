@@ -128,7 +128,7 @@ The Dashboard puts all three on one page, and each system's health is judged on 
 Honest limits matter more in a comparison than in a pitch:
 
 - It manages brokers you already run. It does not install or configure them from scratch.
-- It supports Kafka from 2.8, RabbitMQ from 3.13 and Artemis from 2.33.0. Older clusters are refused with the supported range named. ActiveMQ Classic is not supported.
+- It supports Kafka from 2.1, RabbitMQ from 3.13, ActiveMQ Classic from 5.18 and Artemis from 2.33.0. Older clusters are refused with the supported range named.
 - It is not a message-queue client. The SQL Console is read-only.
 
 Per-system detail is in the guides for [Kafka](/guide/kafka), [RabbitMQ](/guide/rabbitmq) and [Artemis](/guide/artemis).

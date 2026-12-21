@@ -1,6 +1,13 @@
 # Rahdar — https://rahdar.dev/
 # Everything here is public documentation for an Apache-2.0 project.
+# Agents: a Markdown index of every page is at https://rahdar.dev/llms.txt (the whole guide and blog in one file: /llms-full.txt)
 User-agent: *
 Allow: /
+
+# Search engines index the HTML page; its Markdown copy (<page>.md) is for agents, not a second result.
+User-agent: Googlebot
+User-agent: Bingbot
+Allow: /
+Disallow: /*.md$
 
 Sitemap: https://rahdar.dev/sitemap.xml

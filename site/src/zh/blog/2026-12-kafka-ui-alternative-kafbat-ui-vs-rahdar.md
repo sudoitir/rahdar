@@ -19,8 +19,8 @@ tags:
 
 **要点速览**
 
-- **选 Kafbat UI**：你想要一个只管 Kafka 的轻量界面，包含 Kafka Connect、ksqlDB、AWS Glue 和自定义 serde、云 IAM 和托管服务支持，而且不用运行数据库。
-- **选 Rahdar**：你的 Kafka 和 RabbitMQ 或 ActiveMQ Artemis 一起运行；或者控制台用来修改生产环境，你希望每次变更（包括 AI 助手发起的变更）都有预览、条件执行、审批关卡和审计记录。
+- **选 Kafbat UI**：你想要一个只管 Kafka 的轻量界面，包含 ksqlDB、AWS Glue 和自定义 serde、云 IAM 和托管服务支持，而且不用运行数据库。
+- **选 Rahdar**：你的 Kafka 和 RabbitMQ、ActiveMQ Classic 或 ActiveMQ Artemis 一起运行；或者控制台用来修改生产环境，你希望每次变更（包括 AI 助手发起的变更）都有预览、条件执行、审批关卡和审计记录。
 - 两者都是 Apache-2.0，都有基于角色的访问控制、数据脱敏、审计日志和 MCP 服务器。
 
 ## 一览 {#at-a-glance}
@@ -28,9 +28,9 @@ tags:
 | | Kafbat UI | Rahdar |
 | --- | --- | --- |
 | 协议 | Apache-2.0（[仓库](https://github.com/kafbat/kafka-ui)） | Apache-2.0（[仓库](https://github.com/sudoitir/rahdar)） |
-| 支持的系统 | Apache Kafka，包括 MSK、Azure Event Hubs 和 Google Cloud 托管 Kafka（[功能](https://ui.docs.kafbat.io/overview/features)） | Apache Kafka 2.8+、RabbitMQ 3.13+、ActiveMQ Artemis 2.33+（[支持的版本](/zh/guide/supported-versions)） |
+| 支持的系统 | Apache Kafka，包括 MSK、Azure Event Hubs 和 Google Cloud 托管 Kafka（[功能](https://ui.docs.kafbat.io/overview/features)） | Apache Kafka 2.1+、RabbitMQ 3.13+、ActiveMQ Classic 5.18+、ActiveMQ Artemis 2.33+（[支持的版本](/zh/guide/supported-versions)） |
 | 运行方式 | 一个容器，用 YAML、环境变量或界面向导配置（[README](https://github.com/kafbat/kafka-ui#getting-started)） | 一个容器加 PostgreSQL；高可用时两个副本挂在负载均衡后面（[快速开始](/zh/guide/quickstart)） |
-| Kafka Connect、ksqlDB | 支持（Connect 和 KSQL 是 RBAC 资源，[RBAC 文档](https://ui.docs.kafbat.io/configuration/rbac-role-based-access-control)） | 不支持 |
+| Kafka Connect、ksqlDB | 支持（Connect 和 KSQL 是 RBAC 资源，[RBAC 文档](https://ui.docs.kafbat.io/configuration/rbac-role-based-access-control)） | Kafka Connect：列出、创建、修改、暂停、恢复、重启和删除连接器，每项都有预览（[Kafka 指南](/zh/guide/kafka#kafka-connect)）。不支持 ksqlDB |
 | Schema registry | 创建和管理 Avro、JSON Schema、Protobuf schema；AWS Glue、Smile 等 serde 插件（[README](https://github.com/kafbat/kafka-ui#schema-registry)） | 兼容 Confluent 的 registry：列出 subject 和版本，注册 Avro、Protobuf 或 JSON Schema 版本，修改兼容级别，删除 subject，每一步都先预览；topic 绑定在浏览时解码记录、在生产时编码记录。暂不支持 AWS Glue |
 | 浏览消息 | JSON、文本和 Avro，实时视图，CEL 过滤（[功能](https://ui.docs.kafbat.io/overview/features)） | 所有分区在一张表里，SQL WHERE 过滤并写明扫描上限，实时跟随（[Kafka 指南](/zh/guide/kafka#filtering-a-topic)） |
 | Consumer lag | 总量和按分区 | 按分区，凡是估算都标注为估算 |
@@ -49,7 +49,7 @@ Rahdar 需要 PostgreSQL。这是实实在在的成本，而且是有意为之�
 
 ## Kafka 的深度 {#kafka-depth}
 
-就 Kafka 本身的功能广度而言，Kafbat UI 覆盖的生态更多：Kafka Connect 连接器、ksqlDB、AWS Glue 和 Smile 等 serde 插件，以及对托管服务和云 IAM 的一流支持。Rahdar 目前不管理 Kafka Connect 和 ksqlDB，它的 schema registry 支持也只覆盖兼容 Confluent 的 registry。
+就 Kafka 本身的功能广度而言，Kafbat UI 覆盖的生态更多：Kafka Connect 连接器、ksqlDB、AWS Glue 和 Smile 等 serde 插件，以及对托管服务和云 IAM 的一流支持。Rahdar 管理 Kafka Connect 连接器，但不管理 ksqlDB，它的 schema registry 支持也只覆盖兼容 Confluent 的 registry。
 
 Rahdar 在集群自身的运维上走得更深：ACL 变更会以变更前后的有效权限来审阅（“User:app loses READ on topic orders”），能发现阻塞 `read_committed` consumer 的悬挂事务，支持首选 leader 选举和带强制限流的副本重分配，schema 注册、兼容级别修改和 subject 删除都会先预览并可挂起等待审批，拓扑视图会说明连上了哪些 broker。大部分内容见 [Kafka 指南](/zh/guide/kafka)。
 
@@ -80,7 +80,7 @@ Rahdar 的 MCP 服务器默认开启，位于 `/mcp`，用个人 API 密钥认�
 对自己的需求诚实一点。以下情况 Kafbat UI 更合适：
 
 - 你只运行 Kafka，想要一个不需要数据库的容器；
-- 你依赖在界面里使用 Kafka Connect、ksqlDB 或 AWS Glue registry；
+- 你依赖在界面里使用 ksqlDB 或 AWS Glue registry；
 - 你在用 MSK、Event Hubs 或 Google Cloud 托管 Kafka，希望直接用上它们的 IAM 集成；
 - 大多数人用控制台是为了看，而不是改。
 

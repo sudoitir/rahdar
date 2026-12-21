@@ -28,9 +28,9 @@ tags:
 | | AKHQ | Rahdar |
 | --- | --- | --- |
 | 协议 | Apache-2.0 | Apache-2.0 |
-| 支持的系统 | Apache Kafka | Apache Kafka 2.8+、RabbitMQ 3.13+、ActiveMQ Artemis 2.33+ |
+| 支持的系统 | Apache Kafka | Apache Kafka 2.1+、RabbitMQ 3.13+、ActiveMQ Classic 5.18+、ActiveMQ Artemis 2.33+ |
 | 运行方式 | 一个服务，YAML 配置（[集群配置](https://akhq.io/docs/configuration/brokers/)） | 一个容器加 PostgreSQL，高可用时两个副本（[快速开始](/zh/guide/quickstart)） |
-| Kafka Connect、ksqlDB | 支持（[集群配置](https://akhq.io/docs/configuration/brokers/)） | 不支持 |
+| Kafka Connect、ksqlDB | 支持（[集群配置](https://akhq.io/docs/configuration/brokers/)） | Kafka Connect：列出、创建、修改、暂停、恢复、重启和删除连接器，每项都有预览（[Kafka 指南](/zh/guide/kafka#kafka-connect)）。不支持 ksqlDB |
 | Schema registry | Confluent、TIBCO 和 AWS Glue（[首页](https://akhq.io/)） | 仅兼容 Confluent：注册 Avro、Protobuf 或 JSON Schema 版本，修改兼容级别，删除 subject，每一步都先预览；topic 绑定负责解码和编码记录 |
 | 消息搜索 | 对 key、value、header 和 subject 组合条件组，RE2 正则，可分享的 URL（[topic 数据搜索](https://akhq.io/docs/topic-data-search/)） | 对 key、分区、offset、body 字段和 header 使用 SQL WHERE，并写明扫描上限（[Kafka 指南](/zh/guide/kafka#filtering-a-topic)） |
 | Offset | 更新和删除 offset（[groups](https://akhq.io/docs/configuration/authentifications/groups/)） | 重置时有按分区预览、etag 校验和长按确认 |
@@ -84,12 +84,12 @@ Rahdar 的 MCP 服务器也允许助手做变更，因为它有能力兜住：�
 
 ## 什么时候 AKHQ 更合适 {#when-akhq-is-the-better-choice}
 
-- 你只运行 Kafka，并且需要在图形界面里使用 Kafka Connect、ksqlDB，或 TIBCO、Glue 的 schema registry。
+- 你只运行 Kafka，并且需要在图形界面里使用 ksqlDB，或 TIBCO、Glue 的 schema registry。
 - 你需要带条件组、RE2 正则和可分享链接的消息搜索。
 - 你不想要数据库，审计事件写进一个 Kafka topic 就够用。
 - 你的控制台主要用来看，变更走其他流程。
 
-以下情况 Rahdar 更合适：控制台就是生产变更发生的地方，你希望每次变更都被预览、校验、在关键处审批并留下记录；助手不仅要读，还要动手；或者 Kafka 与 RabbitMQ、Artemis 并存。
+以下情况 Rahdar 更合适：控制台就是生产变更发生的地方，你希望每次变更都被预览、校验、在关键处审批并留下记录；助手不仅要读，还要动手；或者 Kafka 与 RabbitMQ、ActiveMQ Classic 或 Artemis 并存。
 
 ## 试一试 {#try-it}
 
