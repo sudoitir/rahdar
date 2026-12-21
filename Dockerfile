@@ -21,7 +21,8 @@ RUN mvn -q -e -B dependency:go-offline
 COPY src/ ./src/
 COPY --from=web /web/dist/ ./src/main/resources/static/
 COPY --from=web /web/sourcemaps/ ./src/main/resources/console-sourcemaps/
-RUN mvn -q -B clean package -DskipTests
+# Sources are formatted and checked in development and CI; the formatter is dozens of downloads of no use here.
+RUN mvn -q -B clean package -DskipTests -Dspotless.skip
 
 # ── 3. Runtime (Ubuntu 26.04 LTS "resolute") ─────────────────────────────────
 # Distribution security updates are applied here: a fix reaches the archive days before a new
