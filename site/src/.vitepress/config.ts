@@ -6,6 +6,7 @@ import { createContentLoader, defineConfig, type DefaultTheme, type HeadConfig, 
 import { agentMarkdown, copyUrlOf, hasMarkdownCopy, llmsFull, llmsTxt, minimumVersions, pagePath, type LlmsEntry } from '../../scripts/agent-markdown.ts';
 import { withBlogCsp } from '../../scripts/blog-csp.ts';
 import { redirectStub } from '../../scripts/redirect-stub.ts';
+import { securityTxt } from '../../scripts/security-txt.ts';
 import { NAME, ORIGIN as SITE_ORIGIN, REPO as SITE_REPO } from './brand.ts';
 import { ENGLISH_ONLY } from './theme/englishOnly.ts';
 import { meta as homeMeta } from './theme/home/content.ts';
@@ -523,6 +524,9 @@ export default defineConfig({
     }
     await writeAgentFiles(siteConfig.outDir, siteConfig.pages);
     await writeRedirectStubs(siteConfig.outDir, siteConfig.pages);
+    // RFC 9116: renewed on every deploy, so its expiry always lies ahead.
+    await mkdir(join(siteConfig.outDir, '.well-known'), { recursive: true });
+    await writeFile(join(siteConfig.outDir, '.well-known', 'security.txt'), securityTxt(new Date(), ORIGIN));
   },
   lastUpdated: true,
   sitemap: {

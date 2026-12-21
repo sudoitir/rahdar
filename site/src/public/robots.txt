@@ -4,4 +4,10 @@
 User-agent: *
 Allow: /
 
+# Search engines index the HTML page; its Markdown copy (<page>.md) is for agents, not a second result.
+User-agent: Googlebot
+User-agent: Bingbot
+Allow: /
+Disallow: /*.md$
+
 Sitemap: https://rahdar.dev/sitemap.xml
