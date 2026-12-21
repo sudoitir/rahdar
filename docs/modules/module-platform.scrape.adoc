@@ -18,6 +18,7 @@ _Configuration properties_
 
 _Others_
 
+* `i.g.s.r.p.s.CurrentRates`
 * `i.g.s.r.p.s.DeadLetterCache`
 * `i.g.s.r.p.s.DestinationNames`
 * `i.g.s.r.p.s.MetricSampleStore`
@@ -25,12 +26,13 @@ _Others_
 * `i.g.s.r.p.s.QueueLocator`
 * `i.g.s.r.p.s.QueueSnapshotUpsert`
 * `i.g.s.r.p.s.QueueSnapshots`
+* `i.g.s.r.p.s.ScrapeCadence`
 * `i.g.s.r.p.s.ScrapeCycle`
 * `i.g.s.r.p.s.ScrapeSettings`
 * `i.g.s.r.p.s.StreamSignals`
 |Bean references
-|* `i.g.s.r.p.b.SystemExtensions` (in Broker connectivity)
-* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
+|* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
+* `i.g.s.r.p.b.SystemExtensions` (in Broker connectivity)
 * `i.g.s.r.p.c.ClusterKinds` (in Clusters)
 * `i.g.s.r.p.b.BrokerGateway` (in Broker connectivity)
 * `i.g.s.r.p.c.ClusterFeatureService` (in Clusters)
