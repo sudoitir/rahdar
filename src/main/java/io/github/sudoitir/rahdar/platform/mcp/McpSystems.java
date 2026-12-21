@@ -5,7 +5,10 @@ import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -22,11 +25,34 @@ class McpSystems {
     private final BrokerSystems systems;
     private final PermissionResolver perm;
 
-    /** Whether the caller can read at least one cluster that runs this system. */
-    boolean readsAny(String systemId) {
-        return clusters.clusters().stream()
-                .map(RegisteredCluster::getId)
-                .anyMatch(id -> systemId.equals(systems.idOf(id)) && perm.canSeeCluster(id));
+    /**
+     * Whether the caller can read at least one cluster that runs a system. The clusters are read once, when the
+     * first system is asked about, and that answer serves every later question: describing the whole catalogue asks
+     * once per system-specific tool. Use it for one description, by one caller, and drop it.
+     */
+    Predicate<String> readable() {
+        return new Predicate<>() {
+            private Set<String> systemIds;
+
+            @Override
+            public boolean test(String systemId) {
+                if (systemIds == null) {
+                    systemIds = readableSystemIds();
+                }
+                return systemIds.contains(systemId);
+            }
+        };
+    }
+
+    private Set<String> readableSystemIds() {
+        Set<String> readable = new HashSet<>();
+        for (RegisteredCluster cluster : clusters.clusters()) {
+            String systemId = systems.idOf(cluster.getId());
+            if (!readable.contains(systemId) && perm.canSeeCluster(cluster.getId())) {
+                readable.add(systemId);
+            }
+        }
+        return readable;
     }
 
     /**
