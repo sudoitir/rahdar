@@ -6,8 +6,8 @@
   "description": "Rahdar web console",
   "scripts": {
     "dev": "vite",
-    "gen:api": "openapi-typescript openapi.json -o src/kernel/api/schema.d.ts",
-    "build": "npm run gen:api && tsc -b && vite build",
+    "gen:api": "node tools/openapi/generate.mjs src/kernel/api/schema.d.ts",
+    "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -84,7 +84,6 @@
     "jsdom": "30.0.1",
     "msw": "3.0.11",
     "openapi-fetch": "0.17.0",
-    "openapi-typescript": "7.13.0",
     "prettier": "3.10.3",
     "typescript": "5.9.3",
     "typescript-eslint": "8.76.0",
