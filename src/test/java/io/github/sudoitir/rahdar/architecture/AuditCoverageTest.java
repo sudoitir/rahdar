@@ -34,7 +34,6 @@ class AuditCoverageTest {
 
     private static final Map<String, String> SYSTEM_WRITES = Map.ofEntries(
             Map.entry("feature.alerting.AlertDispatcher", "delivers notifications Rahdar already queued"),
-            Map.entry("feature.alerting.AlertEvaluator", "records rule state after a scrape tier"),
             Map.entry(
                     "feature.bulk.internal.persistence.BulkRunRepository",
                     "run status bookkeeping; BulkService audits the preview and execute calls that use it"),

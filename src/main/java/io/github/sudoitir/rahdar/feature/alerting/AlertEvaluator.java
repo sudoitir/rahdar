@@ -20,10 +20,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Evaluates one cluster's rules of one kind (design.md decision 3) — called
@@ -58,15 +60,16 @@ public class AlertEvaluator {
     private final ClusterDirectory clusters;
     private final SseHub hub;
     private final AlertPayloads payloads;
+    private final TransactionTemplate transactions;
+    private final JdbcTemplate jdbc;
 
-    @Transactional
     public void evaluate(UUID clusterId, String kind) {
         boolean anyTransition = false;
         for (AlertRuleEntity rule : rules.findByClusterIdAndKindAndEnabledTrue(clusterId, kind)) {
             AlertRuleSpec spec = specOf(rule);
             AlertCondition condition = conditionFor(spec);
             if (condition != null) {
-                anyTransition |= advance(rule, condition.evaluate(clusterId, spec));
+                anyTransition |= alone(rule, () -> condition.evaluate(clusterId, spec));
             }
         }
         if (anyTransition) {
@@ -80,7 +83,6 @@ public class AlertEvaluator {
      * storage numbers exist, not per cluster, so a condition fires once however many clusters
      * there are.
      */
-    @Transactional
     public void evaluateInstallation(String kind) {
         boolean anyTransition = false;
         for (AlertRuleEntity rule : rules.findByClusterIdIsNullAndKindAndEnabledTrue(kind)) {
@@ -92,11 +94,32 @@ public class AlertEvaluator {
                 log.warn("Installation alert rule {} has an unrecognised condition; skipping", rule.getId());
                 continue;
             }
-            anyTransition |= advance(rule, source.evaluate());
+            anyTransition |= alone(rule, source::evaluate);
         }
         if (anyTransition) {
             // The stream is per cluster and an installation alert shows in every cluster's view.
             clusters.clusters().forEach(c -> hub.publish(c.getId(), "alerts"));
+        }
+    }
+
+    /**
+     * One rule in its own transaction, so a rule that fails takes no other with it, and under a lock, because two
+     * tiers and two replicas can reach the same rule at once and would each send its alert. The one that comes second
+     * leaves the rule to the first. The lock is taken before the condition is read: a reading from before the first
+     * one committed would undo it.
+     */
+    private boolean alone(AlertRuleEntity rule, Supplier<Evaluation> condition) {
+        try {
+            return Boolean.TRUE.equals(transactions.execute(status -> {
+                Boolean locked = jdbc.queryForObject(
+                        "SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))",
+                        Boolean.class,
+                        "alert_rule|" + rule.getId());
+                return Boolean.TRUE.equals(locked) && advance(rule, condition.get());
+            }));
+        } catch (RuntimeException e) {
+            log.warn("Alert rule {} was not evaluated: {}", rule.getId(), e.toString());
+            return false;
         }
     }
 
