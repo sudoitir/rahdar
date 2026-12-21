@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -169,9 +170,10 @@ class LogCopyRunnerTest {
 
     @Test
     void keepingPartitionsIsRefusedWhenTheTopicsDifferInCount() {
-        var finding = LogTransferService.partitionCountDiffers(6, 3);
+        var finding = LogTransferService.partitionCountDiffers(6, new TreeMap<>(Map.of("orders", 3, "payments", 4)));
 
         assertThat(finding.kind()).isEqualTo(FindingKind.REFUSE);
         assertThat(finding.code()).isEqualTo("partition-count-differs");
+        assertThat(finding.words()).contains("The source has 6 partitions and orders has 3, payments has 4");
     }
 }
