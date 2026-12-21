@@ -10,12 +10,12 @@ Assistants and AI search read documentation as text. A rendered VitePress page g
 markup around the prose, and a reader who pastes a page into an assistant copies the same noise. The llms.txt
 convention (llmstxt.org) answers this: a Markdown copy of a page at its own address with `.md` appended, and an index
 at `/llms.txt`. The site is static hosting. It builds with no package beyond VitePress and loads nothing from another
-origin, and a blog page's policy allows only same-origin requests ([ADR-0247](0247-the-blog-publishes-posts-and-an-atom-feed.md),
+origin, and a blog page's policy allows only same-origin requests ([ADR-0247](0247-the-site-has-a-blog-with-an-atom-feed-and-no-third-party-origins.md),
 [ADR-0256](0256-blog-pages-carry-a-content-security-policy.md)).
 
 Search Console also reported 404s for `/fa/reference/...` and `/zh/reference/...`. The reference tree and the API
 problem types exist in English only, and an old language switcher linked them in every language
-([ADR-0253](0253-the-site-is-published-in-english-persian-and-simplified-chinese.md)).
+([ADR-0253](0253-the-site-is-indexed-on-purpose-in-three-languages.md)).
 
 ## Decision
 
