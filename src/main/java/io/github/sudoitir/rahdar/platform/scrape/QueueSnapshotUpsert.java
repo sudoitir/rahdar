@@ -53,6 +53,9 @@ public class QueueSnapshotUpsert {
     private static final String REAP_STALE =
             "DELETE FROM subscription_snapshot WHERE node_id = :nodeId AND ts < :sweepStart";
 
+    private static final String REAP_STALE_IN_CLUSTER =
+            "DELETE FROM subscription_snapshot WHERE cluster_id = :clusterId AND ts < :readStart";
+
     private static final String FORGET_QUEUE =
             "DELETE FROM subscription_snapshot WHERE cluster_id = :clusterId AND subscription = :queueName";
 
@@ -77,6 +80,13 @@ public class QueueSnapshotUpsert {
     @Transactional
     public int reapStale(UUID nodeId, Instant sweepStart) {
         return jdbc.update(REAP_STALE, Map.of("nodeId", nodeId, "sweepStart", Timestamp.from(sweepStart)));
+    }
+
+    /** Drop the rows a complete read of the whole cluster did not touch, on whichever node they were. */
+    @Transactional
+    public int reapStaleInCluster(UUID clusterId, Instant readStart) {
+        return jdbc.update(
+                REAP_STALE_IN_CLUSTER, Map.of("clusterId", clusterId, "readStart", Timestamp.from(readStart)));
     }
 
     /**

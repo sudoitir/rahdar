@@ -210,7 +210,7 @@ class KafkaNamespaceRealBrokerTest extends PostgresIntegrationTest {
     @Test
     void aLaggingGroupShowsItsLagPerPartitionSlowestFirst() throws Exception {
         // The list's lag is the scrape's last sample, so the scrape runs once before the list is asked.
-        snapshotUpsert.upsertBatch(scrape.subscriptions(cluster));
+        snapshotUpsert.upsertBatch(scrape.subscriptions(cluster).rows());
         mvc.perform(get("/api/v1/clusters/{c}/kafka/groups?q=" + group, cluster))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].id").value(group))

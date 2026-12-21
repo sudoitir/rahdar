@@ -96,7 +96,7 @@ class RabbitMqFlowRealBrokerTest extends PostgresIntegrationTest {
                 sample[0] = sampler.sample(cluster, UUID.randomUUID(), 100);
                 assertThat(sample[0].consumers()).isNotEmpty();
             });
-            String queueName = scrape.subscriptions(cluster).stream()
+            String queueName = scrape.subscriptions(cluster).rows().stream()
                     .map(QueueRow::queueName)
                     .filter(n -> n.endsWith("q-" + run))
                     .findFirst()

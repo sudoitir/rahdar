@@ -17,5 +17,16 @@ public interface ClusterScrape extends SystemExtension {
      * Reads every subscription of the cluster once, each tagged with a node of the cluster that carries it in the
      * snapshot cache: a system with subscriptions that belong to no node picks one.
      */
-    List<QueueRow> subscriptions(UUID clusterId);
+    Subscriptions subscriptions(UUID clusterId);
+
+    /**
+     * What one read of a cluster's subscriptions found.
+     *
+     * @param complete whether every node answered every page: only then is a subscription that is missing gone
+     */
+    record Subscriptions(List<QueueRow> rows, boolean complete) {
+        public Subscriptions {
+            rows = List.copyOf(rows);
+        }
+    }
 }

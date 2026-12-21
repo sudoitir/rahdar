@@ -98,7 +98,7 @@ class KafkaSharedRoutesRealBrokerTest extends PostgresIntegrationTest {
                 .value()
                 .id();
         try {
-            snapshotUpsert.upsertBatch(scrape.subscriptions(cluster));
+            snapshotUpsert.upsertBatch(scrape.subscriptions(cluster).rows());
             MockMvc mvc = webAppContextSetup(webContext).build();
             Map<String, String> values = Map.of(
                     "clusterId",

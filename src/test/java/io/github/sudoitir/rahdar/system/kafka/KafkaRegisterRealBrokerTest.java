@@ -574,7 +574,7 @@ class KafkaRegisterRealBrokerTest extends PostgresIntegrationTest {
                 .atMost(METADATA)
                 .pollInterval(PAUSE)
                 .until(
-                        () -> scrape.subscriptions(id),
+                        () -> scrape.subscriptions(id).rows(),
                         found -> found.stream().anyMatch(r -> r.queueName().contains(group)));
         snapshotUpsert.upsertBatch(rows);
 

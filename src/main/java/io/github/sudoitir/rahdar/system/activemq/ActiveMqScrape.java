@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.system.activemq;
 
 import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.Plane;
 import io.github.sudoitir.openbroker.activemq.ActiveMqOptions;
 import io.github.sudoitir.openbroker.model.NodeDescription;
@@ -228,7 +229,7 @@ class ActiveMqScrape implements ClusterScrape {
 
     /** Every queue and topic subscription of the cluster, read from the serving node of every broker of it. */
     @Override
-    public List<QueueRow> subscriptions(UUID clusterId) {
+    public Subscriptions subscriptions(UUID clusterId) {
         ClusterNode carrier = clusters.nodes(clusterId).stream()
                 .min(Comparator.comparing(ClusterNode::getName))
                 .orElseThrow(() -> new NotFoundException("node", clusterId));
@@ -246,15 +247,17 @@ class ActiveMqScrape implements ClusterScrape {
             byNode.put(BrokerGateway.idOf(node.getId()).value(), first);
         }
         List<QueueRow> rows = new ArrayList<>();
+        boolean complete = true;
         Optional<String> next = Optional.empty();
         try {
             do {
                 ResourceQuery query =
                         ResourceQuery.of(ResourceClass.SUBSCRIPTION).limit(PAGE);
-                ResourcePage page = gateway.cluster(clusterId)
+                Partial<ResourcePage> answer = gateway.cluster(clusterId)
                         .resources()
-                        .read(next.map(query::continueFrom).orElse(query))
-                        .orThrow();
+                        .read(next.map(query::continueFrom).orElse(query));
+                complete &= answer.isComplete();
+                ResourcePage page = answer.orThrow();
                 for (Resource queue : page.items()) {
                     rows.add(QueueRow.of(clusterId, carrierOf(queue, byNode, carrier.getId()), queue));
                 }
@@ -263,6 +266,6 @@ class ActiveMqScrape implements ClusterScrape {
         } catch (BrokerException failure) {
             throw BrokerFailures.translate(failure);
         }
-        return rows;
+        return new Subscriptions(rows, complete);
     }
 }

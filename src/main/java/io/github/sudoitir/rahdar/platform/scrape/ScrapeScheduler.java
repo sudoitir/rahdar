@@ -199,11 +199,17 @@ public class ScrapeScheduler implements DisposableBean {
         String key = clusterId + "/cluster/subscriptions";
         Instant start = Instant.now();
         try {
-            List<QueueRow> rows = scrape.subscriptions(clusterId);
+            ClusterScrape.Subscriptions read = scrape.subscriptions(clusterId);
+            List<QueueRow> rows = read.rows();
             upsert.upsertBatch(rows);
             metrics.appendQueueSamples(rows);
             streamSignals.afterQueueScrape(clusterId, rows);
-            rows.stream().map(QueueRow::nodeId).distinct().forEach(node -> upsert.reapStale(node, start));
+            if (read.complete()) {
+                // By cluster, not by the nodes in the rows: a node that lost its last subscription is in none of them.
+                upsert.reapStaleInCluster(clusterId, start);
+            } else {
+                rows.stream().map(QueueRow::nodeId).distinct().forEach(node -> upsert.reapStale(node, start));
+            }
             lastFailures.remove(key);
         } catch (RuntimeException e) {
             String why = e.toString();

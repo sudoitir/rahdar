@@ -311,11 +311,11 @@ class ScrapeSchedulerTest {
         CountDownLatch release = new CountDownLatch(1);
         doAnswer(call -> {
                     release.await();
-                    return List.of();
+                    return new ClusterScrape.Subscriptions(List.of(), true);
                 })
                 .when(systemScrape)
                 .subscriptions(stuck.getId());
-        when(systemScrape.subscriptions(fine.getId())).thenReturn(List.of());
+        when(systemScrape.subscriptions(fine.getId())).thenReturn(new ClusterScrape.Subscriptions(List.of(), true));
         scheduler.systemScrapeLimit = Duration.ofMillis(300);
 
         try {
@@ -332,11 +332,26 @@ class ScrapeSchedulerTest {
     }
 
     @Test
+    void aClusterReadAsAWholeLosesItsLastSubscriptionOnlyWhenEveryNodeAnswered() {
+        ClusterEntity whole = cluster("whole");
+        ClusterEntity partial = cluster("partial");
+        when(systems.idOf(any())).thenReturn("kafka");
+        when(clusters.owned()).thenReturn(List.of(whole, partial));
+        when(systemScrape.subscriptions(whole.getId())).thenReturn(new ClusterScrape.Subscriptions(List.of(), true));
+        when(systemScrape.subscriptions(partial.getId())).thenReturn(new ClusterScrape.Subscriptions(List.of(), false));
+
+        scheduler.tierB();
+
+        verify(upsert).reapStaleInCluster(eq(whole.getId()), any());
+        verify(upsert, never()).reapStaleInCluster(eq(partial.getId()), any());
+    }
+
+    @Test
     void aTierBTickReadsSubscriptionsOnce() {
         ClusterEntity cluster = cluster("kafka");
         when(systems.idOf(cluster.getId())).thenReturn("kafka");
         when(clusters.owned()).thenReturn(List.of(cluster));
-        when(systemScrape.subscriptions(cluster.getId())).thenReturn(List.of());
+        when(systemScrape.subscriptions(cluster.getId())).thenReturn(new ClusterScrape.Subscriptions(List.of(), true));
 
         scheduler.tierB();
 

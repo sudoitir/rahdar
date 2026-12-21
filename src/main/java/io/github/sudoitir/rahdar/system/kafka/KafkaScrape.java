@@ -252,7 +252,7 @@ class KafkaScrape implements ClusterScrape {
 
     /** Every subscription of the cluster, a group on a topic, carried by its first stored broker. */
     @Override
-    public List<QueueRow> subscriptions(UUID clusterId) {
+    public Subscriptions subscriptions(UUID clusterId) {
         KafkaClusterIdentity.recorded(clusters.nodes(clusterId)).ifPresent(change -> {
             throw new IllegalStateException(change);
         });
@@ -260,6 +260,7 @@ class KafkaScrape implements ClusterScrape {
                 .min(Comparator.comparing(ClusterNode::getName))
                 .orElseThrow(() -> new NotFoundException("node", clusterId));
         List<QueueRow> rows = new ArrayList<>();
+        boolean complete = true;
         Optional<String> next = Optional.empty();
         try {
             round(clusterId, "subscriptions");
@@ -267,17 +268,18 @@ class KafkaScrape implements ClusterScrape {
                 round(clusterId, "subscription-pages");
                 ResourceQuery query =
                         ResourceQuery.of(ResourceClass.SUBSCRIPTION).limit(PAGE);
-                ResourcePage page = gateway.cluster(clusterId)
+                Partial<ResourcePage> answer = gateway.cluster(clusterId)
                         .resources()
-                        .read(next.map(query::continueFrom).orElse(query))
-                        .orThrow();
+                        .read(next.map(query::continueFrom).orElse(query));
+                complete &= answer.isComplete();
+                ResourcePage page = answer.orThrow();
                 page.items().forEach(r -> rows.add(QueueRow.of(clusterId, carrier.getId(), r)));
                 next = page.continueToken();
             } while (next.isPresent());
         } catch (BrokerException failure) {
             throw BrokerFailures.translate(failure);
         }
-        return rows;
+        return new Subscriptions(rows, complete);
     }
 
     private void record(ClusterNode node, BrokerException failure) {
