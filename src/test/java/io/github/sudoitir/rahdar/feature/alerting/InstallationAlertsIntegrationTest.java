@@ -106,7 +106,7 @@ class InstallationAlertsIntegrationTest extends PostgresIntegrationTest {
                 .toList();
     }
 
-    /** A store with a 10 MiB quota (warning at 80%) using {@code mib} MiB. */
+    /** A store with a 10 MiB quota (warning at 80%) using {@code mib} MiB; a negative one cannot be read. */
     private static StoreState store(String id, long mib) {
         ManagedStore managed = mock(ManagedStore.class);
         when(managed.def()).thenReturn(new StoreDef(id, id, List.of(), StoreDef.QuotaUnit.BYTES, null, null, null));
@@ -115,7 +115,8 @@ class InstallationAlertsIntegrationTest extends PostgresIntegrationTest {
                 "forever",
                 10,
                 80,
-                new StoreUsage(0, mib * 1024 * 1024),
+                false,
+                mib < 0 ? null : new StoreUsage(0, mib * 1024 * 1024),
                 null,
                 null);
     }
@@ -173,6 +174,22 @@ class InstallationAlertsIntegrationTest extends PostgresIntegrationTest {
         assertThat(firingsOf(quota))
                 .singleElement()
                 .satisfies(f -> assertThat(f.getResolvedAt()).isNotNull());
+    }
+
+    @Test
+    void aStoreThatCannotBeReadKeepsItsQuotaAlert() {
+        AlertRuleEntity quota = rule("STORAGE_QUOTA");
+        stores(List.of(store("audit", 9)));
+        evaluator.evaluateInstallation("STATE");
+
+        stores(List.of(store("audit", -1)));
+        evaluator.evaluateInstallation("STATE");
+
+        // Not even the hold before a resolution starts.
+        assertThat(states.findByRuleId(quota.getId())).singleElement().satisfies(s -> {
+            assertThat(s.getState()).isEqualTo("FIRING");
+            assertThat(s.getSince()).isNull();
+        });
     }
 
     @Test

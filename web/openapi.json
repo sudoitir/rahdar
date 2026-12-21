@@ -41555,6 +41555,9 @@
             "format" : "int32",
             "maximum" : 100,
             "minimum" : 1
+          },
+          "quotaTrims" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "quota", "quotaWarnPercent", "retention" ]
@@ -54179,6 +54182,9 @@
           "quotaWarnPercent" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "quotaTrims" : {
+            "type" : "boolean"
           },
           "rows" : {
             "type" : "integer",

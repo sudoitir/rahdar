@@ -5,9 +5,11 @@ import io.github.sudoitir.rahdar.kernel.lifecycle.PurgeEstimate;
 import io.github.sudoitir.rahdar.kernel.lifecycle.StoreDef;
 import io.github.sudoitir.rahdar.kernel.lifecycle.StoreDef.QuotaUnit;
 import io.github.sudoitir.rahdar.kernel.lifecycle.StoreUsage;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.stream.Collectors;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -41,9 +43,14 @@ class CapturedPayloadStore implements ManagedStore {
     private static final String OLD = "ts < ? AND " + HAS_PAYLOAD;
 
     private final JdbcTemplate jdbc;
+    private final PartitionDrops drops;
 
-    CapturedPayloadStore(JdbcTemplate jdbc) {
+    /** The days before this hold no body, so a trim need not read them again; a past day never gains one. */
+    private volatile Instant strippedBefore = Instant.EPOCH;
+
+    CapturedPayloadStore(JdbcTemplate jdbc, PartitionDrops drops) {
         this.jdbc = jdbc;
+        this.drops = drops;
     }
 
     @Override
@@ -78,5 +85,51 @@ class CapturedPayloadStore implements ManagedStore {
                         + " FROM rr_event WHERE " + OLD + " LIMIT ?)",
                 Timestamp.from(cutoff),
                 limit);
+    }
+
+    /**
+     * Strips bodies of the oldest day that has any, until their sizes add up to {@code excessBytes}; the shortest
+     * retention stays. One day at a time, because the table has no index that leads with the time: a batch reads one
+     * partition and stops at its limit.
+     */
+    @Override
+    public long trimOldestBytes(long excessBytes, int limit) {
+        Instant keepFrom = Instant.now().minus(DEF.minRetention());
+        for (Instant day : drops.starts(RrFlowStore.EVENT_PARTITIONS)) {
+            if (day.isBefore(strippedBefore)) {
+                continue;
+            }
+            Instant next = day.plus(1, ChronoUnit.DAYS);
+            Instant end = next.isBefore(keepFrom) ? next : keepFrom;
+            if (!day.isBefore(end)) {
+                return 0;
+            }
+            long freed = strip(day, end, excessBytes, limit);
+            if (freed > 0) {
+                return freed;
+            }
+            if (end.equals(next)) {
+                strippedBefore = next;
+            }
+        }
+        return 0;
+    }
+
+    private long strip(Instant from, Instant to, long excessBytes, int limit) {
+        Long freed = jdbc.queryForObject(
+                "WITH batch AS (SELECT seq, ts, " + FREED + " AS freed FROM rr_event WHERE ts >= ? AND ts < ? AND "
+                        + HAS_PAYLOAD + " LIMIT ?),"
+                        + " taken AS (SELECT seq, ts, freed, sum(freed) OVER (ORDER BY ts, seq) - freed AS before"
+                        + " FROM batch),"
+                        + " stripped AS (UPDATE rr_event e SET detail = nullif(" + WITHOUT
+                        + ", '{}'::jsonb) FROM taken t"
+                        + " WHERE e.seq = t.seq AND e.ts = t.ts AND t.before < ? RETURNING t.freed)"
+                        + " SELECT coalesce(sum(freed), 0) FROM stripped",
+                Long.class,
+                Timestamp.from(from),
+                Timestamp.from(to),
+                limit,
+                excessBytes);
+        return freed == null ? 0 : freed;
     }
 }

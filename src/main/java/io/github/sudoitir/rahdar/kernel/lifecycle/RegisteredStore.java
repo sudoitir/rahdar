@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.lifecycle;
 
 import io.github.sudoitir.rahdar.kernel.plugin.PluginHandle;
 import java.util.function.Function;
+import org.springframework.aop.support.AopUtils;
 
 /**
  * A store as the lifecycle knows it: its installation-wide id, who contributed it, and how to call
@@ -18,6 +19,19 @@ public record RegisteredStore(String id, String source, ManagedStore store, Plug
 
     public StoreDef def() {
         return store.def();
+    }
+
+    /** Whether the store can remove its oldest data to meet its quota: it overrides the trim of its quota's unit. */
+    public boolean canTrim() {
+        String method = def().quotaUnit() == StoreDef.QuotaUnit.BYTES ? "trimOldestBytes" : "trimOldest";
+        try {
+            return AopUtils.getTargetClass(store)
+                            .getMethod(method, long.class, int.class)
+                            .getDeclaringClass()
+                    != ManagedStore.class;
+        } catch (NoSuchMethodException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public <T> T call(Function<ManagedStore, T> call) {

@@ -129,26 +129,28 @@ class HousekeeperTest {
         verify(status).recordRun(eq("events"), eq(NOW), anyLong(), isNull());
     }
 
-    /** A store that holds {@code rows} and gives up {@code perBatch} of its oldest on each trim. */
-    private static final class Capped implements ManagedStore {
-        long rows;
-        final int perBatch;
-        final List<Long> excesses = new ArrayList<>();
+    /** A store of {@code held} rows or bytes that gives up {@code perBatch} on each trim; its usage never moves. */
+    private static class Capped implements ManagedStore {
+        final StoreDef.QuotaUnit unit;
+        final long held;
+        final long perBatch;
+        long trimmed;
 
-        Capped(long rows, int perBatch) {
-            this.rows = rows;
+        Capped(StoreDef.QuotaUnit unit, long held, long perBatch) {
+            this.unit = unit;
+            this.held = held;
             this.perBatch = perBatch;
         }
 
         @Override
         public StoreDef def() {
-            return new StoreDef(
-                    "capped", "capped", List.of("capped"), StoreDef.QuotaUnit.ROWS, null, Duration.ofDays(1), null);
+            return new StoreDef("capped", "capped", List.of("capped"), unit, null, Duration.ofDays(1), null);
         }
 
+        /** The planner's estimate and the size on disk stay as they were until a vacuum. */
         @Override
         public StoreUsage usage() {
-            return new StoreUsage(rows, 0);
+            return new StoreUsage(held, held);
         }
 
         @Override
@@ -163,40 +165,89 @@ class HousekeeperTest {
 
         @Override
         public long trimOldest(long excessRows, int limit) {
-            excesses.add(excessRows);
-            long n = Math.min(perBatch, rows);
-            rows -= n;
+            assertThat(unit).isEqualTo(StoreDef.QuotaUnit.ROWS);
+            return trim(excessRows);
+        }
+
+        @Override
+        public long trimOldestBytes(long excessBytes, int limit) {
+            assertThat(unit).isEqualTo(StoreDef.QuotaUnit.BYTES);
+            return trim(excessBytes);
+        }
+
+        private long trim(long excess) {
+            long n = Math.min(perBatch, held - trimmed);
+            assertThat(excess).isPositive();
+            trimmed += n;
             return n;
         }
     }
 
-    @Test
-    void aStoreOverItsRowQuotaLosesItsOldestFirstUntilItIsUnderAndIsAudited() {
-        Capped capped = new Capped(12_500, 1_000);
-        RegisteredStore store = new RegisteredStore("capped", RegisteredStore.CORE, capped, null);
-        when(registry.quota("capped")).thenReturn(10);
+    private static final long MIB = 1024L * 1024;
+
+    private RegisteredStore capped(ManagedStore store, int quota, Boolean trims) {
+        when(registry.quota("capped")).thenReturn(quota);
+        when(registry.quotaTrims("capped")).thenReturn(Optional.ofNullable(trims));
         when(audit.begin(any(), eq("TRIM_STORE"), eq("STORE"), eq("capped"), isNull(), isNull(), anyMap(), eq(false)))
                 .thenReturn(event);
-
-        housekeeper.trimToQuota(store);
-
-        assertThat(capped.rows).isLessThanOrEqualTo(10_000);
-        assertThat(capped.rows).isGreaterThan(9_000);
-        assertThat(capped.excesses).startsWith(2_500L);
-        verify(audit).succeed(eq(event), eq(12_500L - capped.rows));
+        return new RegisteredStore("capped", RegisteredStore.CORE, store, null);
     }
 
     @Test
-    void aStoreUnderItsQuotaOrWithNoneIsLeftAlone() {
-        Capped capped = new Capped(5_000, 1_000);
-        RegisteredStore store = new RegisteredStore("capped", RegisteredStore.CORE, capped, null);
-        when(registry.quota("capped")).thenReturn(10);
-        housekeeper.trimToQuota(store);
-        when(registry.quota("capped")).thenReturn(0);
-        capped.rows = 50_000;
-        housekeeper.trimToQuota(store);
+    void aStoreOverItsRowQuotaLosesItsOldestUntilItIsUnderThoughTheEstimateDoesNotMove() {
+        Capped store = new Capped(StoreDef.QuotaUnit.ROWS, 12_500, 1_000);
 
-        assertThat(capped.excesses).isEmpty();
+        housekeeper.trimToQuota(capped(store, 10, true));
+
+        assertThat(store.trimmed).isEqualTo(3_000);
+        verify(audit).succeed(event, 3_000);
+    }
+
+    @Test
+    void aStoreOverItsByteQuotaLosesItsOldestUntilItIsUnder() {
+        Capped store = new Capped(StoreDef.QuotaUnit.BYTES, 30 * MIB, 8 * MIB);
+
+        housekeeper.trimToQuota(capped(store, 10, true));
+
+        assertThat(store.trimmed).isEqualTo(24 * MIB);
+        verify(audit).succeed(event, 24 * MIB);
+    }
+
+    @Test
+    void nothingIsRemovedOrAuditedUnlessTheStoreIsOverItsQuotaAndTrims() {
+        Capped store = new Capped(StoreDef.QuotaUnit.BYTES, 30 * MIB, MIB);
+
+        housekeeper.trimToQuota(capped(store, 10, false)); // only warns, as every byte quota did before
+        housekeeper.trimToQuota(capped(store, 10, null)); // cannot trim
+        housekeeper.trimToQuota(capped(store, 0, true)); // no quota
+        housekeeper.trimToQuota(capped(store, 30, true)); // within it
+
+        assertThat(store.trimmed).isZero();
         verify(audit, never()).begin(any(), eq("TRIM_STORE"), any(), any(), any(), any(), any(), eq(false));
+    }
+
+    @Test
+    void aStoreCanTrimOnlyWhenItSaysHowInItsOwnUnit() {
+        assertThat(new RegisteredStore("a", "core", new Fake("a", 1), null).canTrim())
+                .isFalse();
+        assertThat(new RegisteredStore("b", "core", new Capped(StoreDef.QuotaUnit.BYTES, 1, 1), null).canTrim())
+                .isTrue();
+    }
+
+    @Test
+    void aByteQuotaRemovesNothingUntilItIsSwitchedOnAndARowQuotaKeepsRemoving() {
+        assertThat(trimsByDefault(StoreDef.QuotaUnit.BYTES)).isEqualTo("false");
+        assertThat(trimsByDefault(StoreDef.QuotaUnit.ROWS)).isEqualTo("true");
+        assertThat(LifecycleSettings.policy(new RegisteredStore("a", "core", new Fake("a", 1), null)))
+                .noneMatch(d -> d.key().endsWith(LifecycleSettings.QUOTA_TRIMS));
+    }
+
+    private static String trimsByDefault(StoreDef.QuotaUnit unit) {
+        return LifecycleSettings.policy(new RegisteredStore("capped", "core", new Capped(unit, 1, 1), null)).stream()
+                .filter(d -> d.key().endsWith(LifecycleSettings.QUOTA_TRIMS))
+                .findFirst()
+                .orElseThrow()
+                .defaultValue()
+                .get();
     }
 }

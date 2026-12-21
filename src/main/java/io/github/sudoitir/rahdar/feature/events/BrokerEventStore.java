@@ -93,9 +93,15 @@ class BrokerEventStore implements ManagedStore, HousekeepingContributor {
         if (dropped > 0) {
             return dropped;
         }
-        return jdbc.update(
+        int batch = (int) Math.min(excessRows, limit);
+        int deleted = jdbc.update(
                 "DELETE FROM " + TABLE + " WHERE (seq, received_at) IN (SELECT seq, received_at FROM " + TABLE
                         + " ORDER BY received_at, seq LIMIT ?)",
-                Math.min(excessRows, limit));
+                batch);
+        if (deleted > 0 && batch >= excessRows) {
+            // The last batch: the usage is the planner's estimate, and the next run would delete the same rows again.
+            jdbc.execute("ANALYZE " + TABLE);
+        }
+        return deleted;
     }
 }

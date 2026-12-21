@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -45,6 +46,7 @@ public class MessageIndexCoverage {
     private final QueueSnapshots snapshots;
     private final CaptureTap tap;
     private final ClusterKinds kinds;
+    private final MessageIndexStore store;
 
     /**
      * Whether every target is being captured on the node it sits on, which is what lets a query
@@ -105,7 +107,11 @@ public class MessageIndexCoverage {
                     .map(s -> Instant.now().minus(Duration.ofDays(s.getRetentionDays())))
                     .min(Instant::compareTo)
                     .orElseThrow();
-            Instant floor = earliestCapture.isAfter(retentionFloor) ? earliestCapture : retentionFloor;
+            // A quota can drop days a subscription's retention would still keep.
+            Instant floor = Stream.of(
+                            earliestCapture, retentionFloor, store.heldSince().orElse(Instant.EPOCH))
+                    .max(Instant::compareTo)
+                    .orElseThrow();
             var window = reach(ast.where());
             if (window.isEmpty()) {
                 // Capture never backfills: a message already on the queue when it began is not

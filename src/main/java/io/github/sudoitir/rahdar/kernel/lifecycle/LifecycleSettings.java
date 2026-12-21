@@ -4,12 +4,14 @@ import io.github.sudoitir.rahdar.kernel.settings.SettingDef;
 import io.github.sudoitir.rahdar.kernel.settings.SettingDef.Kind;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsContribution;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import org.springframework.stereotype.Component;
 
 /**
- * The lifecycle's own schedule, and the three settings every store's policy is made of
- * (ADR-0134): {@code lifecycle.<store>.retention}, {@code .quota} and {@code .quota-warn-percent}.
+ * The lifecycle's own schedule, and the settings a store's policy is made of (ADR-0134):
+ * {@code lifecycle.<store>.retention}, {@code .quota}, {@code .quota-warn-percent} and, for a store that can remove its
+ * oldest data, {@code .quota-trims} (ADR-0278).
  */
 @Component
 public class LifecycleSettings implements SettingsContribution {
@@ -22,6 +24,7 @@ public class LifecycleSettings implements SettingsContribution {
     static final String RETENTION = "retention";
     static final String QUOTA = "quota";
     static final String QUOTA_WARN_PERCENT = "quota-warn-percent";
+    static final String QUOTA_TRIMS = "quota-trims";
 
     @Override
     public String featureId() {
@@ -68,8 +71,9 @@ public class LifecycleSettings implements SettingsContribution {
     /** The policy settings of one store. */
     static List<SettingDef> policy(RegisteredStore store) {
         StoreDef def = store.def();
-        String unit = def.quotaUnit() == StoreDef.QuotaUnit.BYTES ? "MiB" : "thousand rows";
-        return List.of(
+        boolean bytes = def.quotaUnit() == StoreDef.QuotaUnit.BYTES;
+        String unit = bytes ? "MiB" : "thousand rows";
+        List<SettingDef> settings = new ArrayList<>(List.of(
                 new SettingDef(
                         key(store, RETENTION),
                         GROUP,
@@ -84,7 +88,7 @@ public class LifecycleSettings implements SettingsContribution {
                         key(store, QUOTA),
                         GROUP,
                         def.label() + " quota (" + unit + ")",
-                        "0 means no quota. Over it, housekeeping removes the oldest data first.",
+                        "0 means no quota. A storage alert warns before it is reached.",
                         Kind.INT,
                         () -> Integer.toString(store.store().defaultQuota()),
                         null,
@@ -99,7 +103,19 @@ public class LifecycleSettings implements SettingsContribution {
                         () -> "80",
                         null,
                         "1",
-                        "100"));
+                        "100")));
+        if (store.canTrim()) {
+            settings.add(new SettingDef(
+                    key(store, QUOTA_TRIMS),
+                    GROUP,
+                    def.label() + " quota removes data",
+                    "Over the quota, housekeeping removes the oldest data first.",
+                    Kind.BOOLEAN,
+                    // A quota in bytes only warned before this setting existed; an upgrade must not start deleting.
+                    () -> Boolean.toString(!bytes),
+                    null));
+        }
+        return List.copyOf(settings);
     }
 
     /** A duration in the settings' own syntax, in the largest whole unit: {@code 7d}, {@code 72h}. */

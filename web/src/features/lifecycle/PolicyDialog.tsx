@@ -48,16 +48,30 @@ function initialRetention(store: StoreView): string {
   return store.defaultRetention === 'forever' ? store.minRetention : store.defaultRetention;
 }
 
+/** What a quota of `quota` would have the next run do, when the store is over it or its size is unknown. */
+function overQuota(store: StoreView, quota: Figure): string | null {
+  if (!isWhole(quota) || quota <= 0) return null;
+  const inBytes = store.quotaUnit === 'BYTES';
+  const used = inBytes ? store.bytes : store.rows;
+  if (used == null) return 'The size could not be read, so how much the next run would remove is unknown.';
+  const excess = used - quota * (inBytes ? 1024 * 1024 : 1000);
+  if (excess <= 0) return null;
+  const over = inBytes ? bytes(excess) : `${count(excess)} rows`;
+  const kept = inBytes ? ` The last ${retentionWords(store.minRetention)} always stays.` : '';
+  return `Over quota by ${over}. The next run removes the oldest data.${kept}`;
+}
+
 function PolicyForm({ store, onClose }: Readonly<{ store: StoreView; onClose: () => void }>) {
   const foreverAllowed = store.maxRetention === 'forever';
   const preview = usePreview();
   const update = useUpdatePolicy();
-  const form = useForm<{ forever: boolean; retention: string; quota: Figure; warn: Figure }>({
+  const form = useForm<{ forever: boolean; retention: string; quota: Figure; warn: Figure; trims: boolean }>({
     initialValues: {
       forever: store.retention === 'forever',
       retention: initialRetention(store),
       quota: store.quota,
       warn: store.quotaWarnPercent,
+      trims: store.quotaTrims === true,
     },
     validateInputOnBlur: true,
     validate: {
@@ -74,10 +88,16 @@ function PolicyForm({ store, onClose }: Readonly<{ store: StoreView; onClose: ()
   const value = forever ? 'forever' : retention.trim();
   const range = `${retentionWords(store.minRetention)} to ${retentionWords(store.maxRetention)}`;
 
-  const save = form.onSubmit(({ quota, warn }) => {
+  const canTrim = store.quotaTrims != null;
+  const effect = form.values.trims ? overQuota(store, form.values.quota) : null;
+
+  const save = form.onSubmit(({ quota, warn, trims }) => {
     if (!isWhole(quota) || !isWhole(warn)) return;
     update.mutate(
-      { id: store.id, body: { retention: value, quota, quotaWarnPercent: warn } },
+      {
+        id: store.id,
+        body: { retention: value, quota, quotaWarnPercent: warn, ...(canTrim ? { quotaTrims: trims } : {}) },
+      },
       {
         onSuccess: () => {
           notify.succeeded({ action: SAVE, subject: `the ${store.label} policy` });
@@ -119,12 +139,19 @@ function PolicyForm({ store, onClose }: Readonly<{ store: StoreView; onClose: ()
         />
         <NumberInput
           label={`Quota (${quotaUnit(store)})`}
-          description="0 means no quota."
+          description={canTrim ? '0 means no quota.' : '0 means no quota. This quota only warns.'}
           min={0}
           clampBehavior="none"
           allowDecimal={false}
           {...form.getInputProps('quota')}
         />
+        {canTrim && (
+          <Checkbox
+            label="Remove the oldest data when over quota"
+            {...form.getInputProps('trims', { type: 'checkbox' })}
+          />
+        )}
+        <div aria-live="polite">{effect && <Text size="sm">{effect}</Text>}</div>
         <NumberInput
           label="Warn at (% of quota)"
           min={1}

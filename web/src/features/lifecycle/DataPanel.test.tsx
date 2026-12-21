@@ -193,6 +193,66 @@ describe('RetentionTable', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
+  it('removes data over a quota only when that is switched on, and says how much first', async () => {
+    let saved: unknown;
+    server.use(
+      signedIn(['data:read', 'data:write']),
+      http.get('*/api/v1/data/stores', () =>
+        HttpResponse.json({
+          stores: [store({ quotaUnit: 'BYTES', quota: 100, bytes: 304_857_600, quotaTrims: false })],
+        }),
+      ),
+      http.put('*/api/v1/data/stores/broker-events', async ({ request }) => {
+        saved = await request.json();
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<RetentionTable />);
+
+    await user.click(await screen.findByText('Broker events'));
+    const trims = await screen.findByRole('checkbox', { name: 'Remove the oldest data when over quota' });
+    expect(trims).not.toBeChecked();
+    expect(screen.queryByText(/Over quota/)).not.toBeInTheDocument();
+
+    await user.click(trims);
+    expect(
+      screen.getByText('Over quota by 200 MB. The next run removes the oldest data. The last 1 hour always stays.'),
+    ).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(saved).toMatchObject({ quota: 100, quotaTrims: true }));
+  });
+
+  it('says the amount is unknown when the size could not be read', async () => {
+    server.use(
+      signedIn(['data:read', 'data:write']),
+      http.get('*/api/v1/data/stores', () =>
+        HttpResponse.json({
+          stores: [store({ quotaUnit: 'BYTES', quota: 100, bytes: null, usageError: 'timeout', quotaTrims: true })],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<RetentionTable />);
+
+    await user.click(await screen.findByText('Broker events'));
+    expect(await screen.findByText(/how much the next run would remove is unknown/)).toBeInTheDocument();
+  });
+
+  it('says a quota only warns when the store cannot remove data', async () => {
+    server.use(
+      signedIn(['data:read', 'data:write']),
+      http.get('*/api/v1/data/stores', () => HttpResponse.json({ stores: [store()] })),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<RetentionTable />);
+
+    await user.click(await screen.findByText('Broker events'));
+    expect(await screen.findByText('0 means no quota. This quota only warns.')).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /oldest data/ })).not.toBeInTheDocument();
+  });
+
   it('closes the dialog and announces the saved policy', async () => {
     server.use(
       signedIn(['data:read', 'data:write']),

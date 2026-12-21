@@ -566,7 +566,7 @@ class SettingsAndTokenGatingIntegrationTest extends PostgresIntegrationTest {
         signIn(alice);
         String retention = settings.value(stores.key("audit", "retention"));
 
-        assertThatThrownBy(() -> lifecycle.update("audit", retention, 1234, 61))
+        assertThatThrownBy(() -> lifecycle.update("audit", retention, 1234, 61, null))
                 .isInstanceOf(OperationHeldException.class);
 
         List<String> held = jdbc.queryForList(
@@ -581,6 +581,25 @@ class SettingsAndTokenGatingIntegrationTest extends PostgresIntegrationTest {
                         Long.class,
                         stores.key("audit", "") + "%"))
                 .isZero();
+    }
+
+    /** Approving "remove the oldest data" says nothing without the quota it removes to. */
+    @Test
+    void switchingRemovalOnIsHeldWithTheQuotaItAppliesTo() {
+        Person alice = newUser(DataPermissions.DATA_READ, DataPermissions.DATA_WRITE);
+        approversAre(approver());
+        signIn(alice);
+        String retention = settings.value(stores.key("metrics", "retention"));
+        int quota = settings.intValue(stores.key("metrics", "quota"));
+
+        assertThatThrownBy(() -> lifecycle.update("metrics", retention, quota, 80, true))
+                .isInstanceOf(OperationHeldException.class);
+
+        assertThat(jdbc.queryForList(
+                        "SELECT params::text FROM held_operation WHERE requester_id = ?", String.class, alice.id()))
+                .singleElement()
+                .satisfies(params -> assertThat(params)
+                        .contains(stores.key("metrics", "quota") + "\"", stores.key("metrics", "quota-trims")));
     }
 
     @Test

@@ -38,7 +38,7 @@ class RrFlowStoreTest extends PostgresIntegrationTest {
     @BeforeEach
     void seedCluster() {
         flows = new RrFlowStore(plain, drops);
-        payloads = new CapturedPayloadStore(plain);
+        payloads = new CapturedPayloadStore(plain, drops);
         jdbc.update(
                 "INSERT INTO cluster (id, name, system) VALUES (:id, :name, 'artemis')",
                 Map.of("id", clusterId, "name", "rr-store-" + clusterId));
@@ -130,6 +130,29 @@ class RrFlowStoreTest extends PostgresIntegrationTest {
         assertThat(estimate.bytes()).isPositive();
         assertThat(bodiesLeft()).isEqualTo(2);
         assertThat(payloads.usage().rows()).isGreaterThanOrEqualTo(2);
+    }
+
+    @Test
+    void aTrimStripsTheOldestBodiesUntilEnoughIsFreedAndKeepsEveryEvent() {
+        flow(6);
+        flow(5);
+        flow(1);
+
+        long freed = payloads.trimOldestBytes(1, 5_000);
+
+        assertThat(freed).isPositive();
+        assertThat(bodiesLeft()).isEqualTo(2);
+        assertThat(count("""
+                SELECT count(*) FROM rr_event e JOIN rr_flow f ON f.id = e.flow_id
+                WHERE f.cluster_id = :c AND e.kind = 'REQUEST_SEEN' AND e.detail IS NULL
+                  AND e.ts < now() - interval '5 days 12 hours'""")).isEqualTo(1);
+
+        while (payloads.trimOldestBytes(Long.MAX_VALUE, 5_000) > 0) {
+            // one day at a time
+        }
+        assertThat(bodiesLeft()).isZero();
+        assertThat(eventsLeft()).isEqualTo(6);
+        assertThat(payloads.trimOldestBytes(Long.MAX_VALUE, 5_000)).isZero();
     }
 
     @Test
