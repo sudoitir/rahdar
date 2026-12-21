@@ -67,6 +67,16 @@ class CurrentRatesTest {
     }
 
     @Test
+    void aPairIsNeverCountedTwiceWhileTheLostNodesSamplesAreStillFresh() {
+        Reading reading = read(
+                node(LEFT, "pair-1"), node(RIGHT, "pair-1"), pair(LEFT, 85, 60, 145, 0), pair(RIGHT, 5, 60, 65, 0));
+
+        assertThat(reading.seen().rate()).isEqualTo(1.0);
+        assertThat(reading.byNode()).containsOnlyKeys(RIGHT);
+        assertThat(reading.replaced()).containsExactly(LEFT);
+    }
+
+    @Test
     void aSilentNodeThatStandsAloneLeavesTheReadingIncomplete() {
         Reading reading =
                 read(node(LEFT, "a"), node(RIGHT, "b"), pair(LEFT, 600, 10, 660, 5), pair(RIGHT, 5, 60, 65, 0));

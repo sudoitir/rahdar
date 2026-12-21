@@ -126,6 +126,20 @@ class RateConditionTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aNodeWhosePartnerTookOverNoLongerHoldsAnAlertOpen() {
+        jdbc.update("UPDATE broker_node SET native_node_id = 'pair' WHERE cluster_id = :c", Map.of("c", clusterId));
+        queue(first, "orders", "orders");
+        queue(second, "orders", "orders");
+        samples(first, "orders", 700, 0, 640, 60_000);
+        samples(second, "orders", 70, 0, 10, 60);
+
+        Evaluation onLostNode = above(50, "{\"node\":\"" + first + "\"}");
+        assertThat(onLostNode.universe()).isEmpty();
+        assertThat(onLostNode.unknown()).isEmpty();
+        assertThat(above(50, null).universe()).containsExactly("subscription:orders");
+    }
+
+    @Test
     void aQueueWithASilentNodeIsUnknownBecauseItsRateWouldBeTooLow() {
         queue(first, "orders", "orders");
         queue(second, "orders", "orders");

@@ -75,10 +75,14 @@ public class SlowConsumerCondition implements AlertCondition {
             if (row.backlogKnown() && row.messageCount() <= 0) {
                 continue;
             }
+            Reading reading = readings.get(row.queueName());
+            if (reading != null && reading.replaced().contains(row.nodeId())) {
+                continue;
+            }
             String key = nodeScoped
                     ? "node:" + row.nodeId() + "/subscription:" + row.queueName()
                     : "subscription:" + row.queueName();
-            bySubject.computeIfAbsent(key, k -> new Attached()).add(row, readings.get(row.queueName()));
+            bySubject.computeIfAbsent(key, k -> new Attached()).add(row, reading);
         }
 
         Set<String> universe = new HashSet<>();
@@ -116,7 +120,7 @@ public class SlowConsumerCondition implements AlertCondition {
             if (rate != null && row.backlogKnown()) {
                 consumers += row.consumerCount();
                 ackRate += rate.rate();
-            } else if (reading == null || rate != null || reading.silent().contains(row.nodeId())) {
+            } else {
                 partial = true;
             }
         }

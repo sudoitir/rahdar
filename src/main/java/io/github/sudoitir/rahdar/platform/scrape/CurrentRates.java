@@ -42,10 +42,11 @@ public class CurrentRates {
     /**
      * One subscription's rate on each node that has one.
      *
-     * @param silent the nodes holding the subscription whose rate cannot be told, leaving out a node whose pair partner
-     *     answers for it
+     * @param silent the nodes holding the subscription whose rate cannot be told
+     * @param replaced the nodes whose pair partner answers for them: after a failover the snapshot still holds the
+     *     lost node's rows, and for a while its samples, and neither counts beside the partner's
      */
-    public record Reading(Map<UUID, SubjectRate> byNode, Set<UUID> silent) {
+    public record Reading(Map<UUID, SubjectRate> byNode, Set<UUID> silent, Set<UUID> replaced) {
 
         /** The rate over the nodes that gave one, or null when none did. */
         public SubjectRate seen() {
@@ -70,21 +71,34 @@ public class CurrentRates {
     }
 
     private static Reading reading(List<SamplePair> pairs, Map<UUID, String> identities, Instant now) {
-        Map<UUID, SubjectRate> byNode = new HashMap<>();
-        Set<String> answered = new HashSet<>();
+        Map<UUID, SubjectRate> rates = new HashMap<>();
+        Map<String, UUID> answering = new HashMap<>();
         for (SamplePair pair : pairs) {
             SubjectRate rate = rate(pair, now);
             if (rate != null) {
-                byNode.put(pair.nodeId(), rate);
-                answered.add(
-                        identities.getOrDefault(pair.nodeId(), pair.nodeId().toString()));
+                rates.put(pair.nodeId(), rate);
+                answering.merge(
+                        identity(identities, pair.nodeId()),
+                        pair.nodeId(),
+                        (a, b) -> rates.get(a).asOf().isAfter(rates.get(b).asOf()) ? a : b);
             }
         }
-        Set<UUID> silent = pairs.stream()
-                .map(SamplePair::nodeId)
-                .filter(id -> !answered.contains(identities.getOrDefault(id, id.toString())))
-                .collect(Collectors.toSet());
-        return new Reading(Map.copyOf(byNode), Set.copyOf(silent));
+        Set<UUID> silent = new HashSet<>();
+        Set<UUID> replaced = new HashSet<>();
+        for (SamplePair pair : pairs) {
+            UUID answers = answering.get(identity(identities, pair.nodeId()));
+            if (answers == null) {
+                silent.add(pair.nodeId());
+            } else if (!answers.equals(pair.nodeId())) {
+                replaced.add(pair.nodeId());
+            }
+        }
+        rates.keySet().removeAll(replaced);
+        return new Reading(Map.copyOf(rates), Set.copyOf(silent), Set.copyOf(replaced));
+    }
+
+    private static String identity(Map<UUID, String> identities, UUID node) {
+        return identities.getOrDefault(node, node.toString());
     }
 
     static SubjectRate rate(SamplePair pair, Instant now) {

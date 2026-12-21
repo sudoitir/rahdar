@@ -245,6 +245,24 @@ class SlowConsumerConditionTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aBacklogLeftOnTheLostNodeOfAPairIsNotASlowConsumerOnceTheOtherDrainedIt() {
+        givenCluster();
+        queue("orders", 2, 5_000, false);
+        UUID lost = nodeId;
+        nodeId = nodes.save(BrokerNodeEntity.fromSeed(clusterId, "n2", "NONE", "node-2"))
+                .getId();
+        jdbc.update("UPDATE broker_node SET native_node_id = 'pair' WHERE cluster_id = :c", Map.of("c", clusterId));
+        queue("orders", 2, 0, false);
+        ackSamples("orders", 0, 5_000);
+
+        Evaluation result = condition.evaluate(clusterId, rule(1.0, null));
+
+        assertThat(lost).isNotEqualTo(nodeId);
+        assertThat(result.universe()).isEmpty();
+        assertThat(result.unknown()).isEmpty();
+    }
+
+    @Test
     void nodeScopedRulesKeySubjectsLikeTheGaugeCondition() {
         givenCluster();
         queue("orders", 2, 5_000, false);

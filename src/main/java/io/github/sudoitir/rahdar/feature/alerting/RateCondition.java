@@ -61,6 +61,9 @@ public class RateCondition implements AlertCondition {
                 continue;
             }
             Reading reading = readings.get(row.queueName());
+            if (reading != null && reading.replaced().contains(row.nodeId())) {
+                continue;
+            }
             String key = nodeScoped
                     ? "node:" + row.nodeId() + "/subscription:" + row.queueName()
                     : "subscription:" + row.queueName();

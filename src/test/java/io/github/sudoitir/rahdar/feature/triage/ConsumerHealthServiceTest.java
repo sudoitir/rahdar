@@ -158,6 +158,15 @@ class ConsumerHealthServiceTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aRestartedNodeIsNotReadAsConsumersThatStopped() {
+        givenCluster();
+        queue("orders", 3, 5_000, 30, false);
+        counterSamples("orders", 100, 160, 10_000, 500); // only the acknowledgement counter went backwards
+
+        assertThat(verdictFor("orders").verdict()).isEqualTo(Verdict.INSUFFICIENT_DATA);
+    }
+
+    @Test
     void consumersReceivingNothingIsStarvedNotStalled() {
         givenCluster();
         // Identical to the stalled case but for delivering — and the operator's next
