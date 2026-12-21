@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -112,6 +113,21 @@ class AlertDispatcherTest {
         slackAnswers(Result.retryable("429", Duration.ofDays(3)));
         dispatch();
         assertThat(retriedAfter()).isEqualTo(Duration.ofMinutes(1));
+    }
+
+    @Test
+    void aReceiverThatAsksForNoWaitDoesNotUseUpEveryAttemptAtOnce() {
+        slackAnswers(Result.retryable("429", Duration.ZERO));
+        dispatch();
+        assertThat(retriedAfter()).isEqualTo(Duration.ofSeconds(1));
+    }
+
+    @Test
+    void aLongEmailTimeoutGivesOnlyEmailMoreTime() {
+        when(settings.duration(AlertingSettings.EMAIL_TIMEOUT)).thenReturn(Duration.ofHours(1));
+        slackAnswers(Result.ok());
+        dispatch();
+        verify(queue, atLeastOnce()).claim(channelId, Duration.ofSeconds(60));
     }
 
     @Test

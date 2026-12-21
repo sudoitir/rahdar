@@ -38,8 +38,11 @@ public class AlertDispatcher {
     /** An SMTP delivery is several exchanges, each of which may take the whole email timeout. */
     private static final int EMAIL_EXCHANGES = 6;
 
+    /** However long the email timeout: a delivery whose sender died is not tried again before its lease ends. */
+    private static final Duration LONGEST_EMAIL = Duration.ofMinutes(10);
+
     /** How long a stop waits for the messages on their way. */
-    private static final Duration STOP_GRACE = Duration.ofSeconds(15);
+    private static final Duration STOP_GRACE = Duration.ofSeconds(5);
 
     private final AlertDeliveryQueue queue;
     private final NotificationChannelRepository channels;
@@ -62,11 +65,10 @@ public class AlertDispatcher {
             if (stopping) {
                 return;
             }
-            Thread worker =
-                    Thread.ofVirtual().name("alert-dispatch-" + channelId).unstarted(() -> drain(channelId));
-            if (workers.putIfAbsent(channelId, worker) == null) {
-                worker.start();
-            }
+            // Started while it is registered, so whoever finds a worker here finds one that runs.
+            workers.computeIfAbsent(
+                    channelId,
+                    id -> Thread.ofVirtual().name("alert-dispatch-" + id).start(() -> drain(id)));
         }
     }
 
@@ -101,11 +103,15 @@ public class AlertDispatcher {
     private void drain(UUID channelId) {
         try {
             while (!stopping) {
-                Optional<Claimed> next = queue.claim(channelId, sendLimit());
+                NotificationChannelEntity channel = channels.findById(channelId).orElse(null);
+                if (channel == null) {
+                    return; // deleted since, and its deliveries with it
+                }
+                Optional<Claimed> next = queue.claim(channelId, sendLimit(channel.getKind()));
                 if (next.isEmpty()) {
                     return;
                 }
-                attempt(next.get());
+                attempt(next.get(), channel);
             }
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
@@ -116,16 +122,25 @@ public class AlertDispatcher {
         }
     }
 
-    private Duration sendLimit() {
+    private Duration sendLimit(String kind) {
+        if (!"EMAIL".equals(kind)) {
+            return SEND_LIMIT;
+        }
         Duration email = settings.duration(AlertingSettings.EMAIL_TIMEOUT).multipliedBy(EMAIL_EXCHANGES);
-        return email.compareTo(SEND_LIMIT) > 0 ? email : SEND_LIMIT;
+        return atLeast(SEND_LIMIT, atMost(LONGEST_EMAIL, email));
     }
 
-    private void attempt(Claimed delivery) throws InterruptedException {
-        NotificationChannelEntity channel =
-                channels.findById(delivery.channelId()).orElse(null);
-        if (channel == null || !channel.isEnabled()) {
-            queue.dead(delivery, "Channel no longer exists or is disabled");
+    private static Duration atLeast(Duration floor, Duration value) {
+        return value.compareTo(floor) < 0 ? floor : value;
+    }
+
+    private static Duration atMost(Duration ceiling, Duration value) {
+        return value.compareTo(ceiling) > 0 ? ceiling : value;
+    }
+
+    private void attempt(Claimed delivery, NotificationChannelEntity channel) throws InterruptedException {
+        if (!channel.isEnabled()) {
+            queue.dead(delivery, "The channel is disabled");
             return;
         }
         NotificationSender sender = senderFor(channel.getKind());
@@ -183,12 +198,13 @@ public class AlertDispatcher {
             queue.dead(delivery, result.error());
             return;
         }
+        Duration first = settings.duration(AlertingSettings.INITIAL_BACKOFF);
         Duration longest = settings.duration(AlertingSettings.MAX_BACKOFF);
-        // A receiver may ask for a wait, but not for days: the resolution of the same alert waits behind this row.
+        // A receiver may ask for a wait, but not for none, which would use up every attempt at once, nor for days: the
+        // resolution of the same alert waits behind this row.
         Duration delay = result.retryAfter() != null
-                ? result.retryAfter().compareTo(longest) > 0 ? longest : result.retryAfter()
-                : AlertBackoff.delayFor(
-                        delivery.attempts() + 1, settings.duration(AlertingSettings.INITIAL_BACKOFF), longest);
+                ? atMost(longest, atLeast(first, result.retryAfter()))
+                : AlertBackoff.delayFor(delivery.attempts() + 1, first, longest);
         queue.failed(delivery, result.error(), delay, settings.intValue(AlertingSettings.MAX_ATTEMPTS));
         log.warn(
                 "Notification delivery {} to channel {} failed (attempt {}): {}",

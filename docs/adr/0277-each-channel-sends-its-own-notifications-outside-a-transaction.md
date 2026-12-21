@@ -23,7 +23,8 @@ resolution without one.
 - **Every send has a time limit** inside its lease, because no sender bounds a whole delivery by itself.
 - **A failure is recorded only while the lease holds; a success always**, because the message did go out.
 - **A delivery waits while an older one of the same rule and channel is pending.** A receiver's `Retry-After` is
-  capped at the longest backoff, so it cannot hold a resolution for days.
+  kept between the first and the longest backoff: it can neither use up every attempt at once nor hold a resolution for
+  days.
 
 ## Consequences
 
