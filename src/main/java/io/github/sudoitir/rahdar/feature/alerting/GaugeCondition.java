@@ -49,7 +49,7 @@ public class GaugeCondition implements AlertCondition {
         AlertScope scope = AlertScope.parse(rule.scope(), mapper);
 
         boolean nodeScoped = scope.node() != null && !scope.node().isBlank();
-        Set<String> universe = new HashSet<>();
+        Map<String, String> unknown = new HashMap<>();
         Map<String, Double> subjectValues = new HashMap<>();
         for (QueueSnapshot row : snapshots.forCluster(clusterId)) {
             if (!scope.matchesDestination(row.address())
@@ -60,16 +60,26 @@ public class GaugeCondition implements AlertCondition {
             String key = nodeScoped
                     ? "node:" + row.nodeId() + "/subscription:" + row.queueName()
                     : "subscription:" + row.queueName();
-            universe.add(key);
+            if (MetricKeys.BACKLOG.name().equals(rule.metric()) && !row.backlogKnown()) {
+                unknown.put(key, "the system gave no backlog");
+                continue;
+            }
             subjectValues.merge(key, (double) value.applyAsLong(row), Double::sum);
         }
 
+        Set<String> universe = new HashSet<>();
         Map<String, Double> active = new HashMap<>();
         subjectValues.forEach((subject, v) -> {
-            if (Comparators.test(rule.comparator(), v, rule.threshold())) {
+            // What a node did not tell can only add to the sum, so a sum above the limit is above it either way.
+            if (Comparators.test(rule.comparator(), v, rule.threshold())
+                    && (!unknown.containsKey(subject) || rule.comparator().startsWith("GT"))) {
                 active.put(subject, v);
+                unknown.remove(subject);
+            }
+            if (!unknown.containsKey(subject)) {
+                universe.add(subject);
             }
         });
-        return new Evaluation(Set.copyOf(universe), Map.copyOf(active));
+        return new Evaluation(Set.copyOf(universe), Map.copyOf(active), Map.copyOf(unknown));
     }
 }

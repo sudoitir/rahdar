@@ -125,6 +125,27 @@ class AlertEvaluatorIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aSubscriptionWithoutABacklogDoesNotStopABacklogRule() {
+        clusterId = clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "c-" + UUID.randomUUID(), null, null))
+                .getId();
+        UUID nodeId = nodes.save(BrokerNodeEntity.fromSeed(clusterId, "n1", "NONE", "node-1"))
+                .getId();
+        AlertRuleEntity rule = rules.save(AlertRuleEntity.threshold(
+                clusterId, "Deep queue", new Condition("openbroker.backlog", "GT", 100.0), 0, "WARNING", null));
+        snapshot(clusterId, nodeId, "orders", 150);
+        jdbc.update("""
+                INSERT INTO subscription_snapshot (node_id, subscription, cluster_id, destination, kind, backlog)
+                VALUES (:n, 'a-stream', :c, 'a-stream', 'rabbitmq.stream', NULL)
+                """, Map.of("n", nodeId, "c", clusterId));
+
+        evaluator.evaluate(clusterId, "METRIC_THRESHOLD");
+
+        assertThat(states.findByRuleId(rule.getId()))
+                .singleElement()
+                .satisfies(s -> assertThat(s.getSubjectKey()).isEqualTo("subscription:orders"));
+    }
+
+    @Test
     void aDisabledRuleNeverEvaluates() {
         ClusterEntity cluster =
                 clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "c-" + UUID.randomUUID(), null, null));
