@@ -214,16 +214,9 @@ fi
 
 pages=$(((LOAD_QUEUES + 99) / 100))
 rc=0
-capped() {
-  if command -v systemd-run >/dev/null 2>&1 && systemd-run --user --scope -q true 2>/dev/null; then
-    systemd-run --user --scope -q -p "MemoryMax=${LOAD_GATLING_MEMORY:-2G}" -- "$@"
-  else
-    "$@"
-  fi
-}
 (
   cd "$root/load"
-  capped ../mvnw -B -q gatling:test \
+  ../mvnw -B -q gatling:test \
     -Dload.profile="$profile" -Dload.url="$RAHDAR" -Dload.seed="$out/seed" -Dload.report="$out/report" \
     -Dload.duration="$LOAD_DURATION" -Dload.ramp="$LOAD_RAMP" -Dload.users="$LOAD_UI_USERS" \
     -Dload.sse.fast="$LOAD_SSE_FAST" -Dload.sse.stalled="$LOAD_SSE_STALLED" -Dload.exports="$LOAD_EXPORTS" \

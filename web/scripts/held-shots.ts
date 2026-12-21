@@ -5,7 +5,7 @@
  *
  *   RAHDAR=http://127.0.0.1:18080 node --experimental-strip-types web/scripts/held-shots.ts
  *
- * Writes `openspec/changes/19e4-kafka/qa/captures/held/<request>-<requester|approver>-<scheme>.png`.
+ * Writes `web/.sweep/held/<request>-<requester|approver>-<scheme>.png`.
  */
 import { chromium, type Page } from '@playwright/test';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -17,7 +17,7 @@ import { BASE, login } from './session.ts';
 import { storeScheme } from './sweep/probes.ts';
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const OUT = resolve(WEB, '../openspec/changes/19e4-kafka/qa/captures/held');
+const OUT = resolve(WEB, '.sweep/held');
 
 async function hold(page: Page, name: RegExp) {
   const button = page.getByRole('dialog').getByRole('button', { name }).last();
