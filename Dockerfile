@@ -52,4 +52,6 @@ COPY --from=app /src/target/rahdar-exec.jar app.jar
 USER rahdar
 EXPOSE 8080
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=50"
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
+# Compact object headers are here and not in JAVA_OPTS, which an install replaces with its own; JAVA_OPTS comes after,
+# so it can still turn them off.
+ENTRYPOINT ["sh", "-c", "exec java -XX:+UseCompactObjectHeaders $JAVA_OPTS -jar app.jar"]
