@@ -28,9 +28,9 @@ tags:
 | | AKHQ | Rahdar |
 | --- | --- | --- |
 | مجوز | Apache-2.0 | Apache-2.0 |
-| سیستم‌ها | Apache Kafka | Apache Kafka 2.8 به بعد، RabbitMQ 3.13 به بعد، ActiveMQ Artemis 2.33 به بعد |
+| سیستم‌ها | Apache Kafka | Apache Kafka 2.1 به بعد، RabbitMQ 3.13 به بعد، ActiveMQ Classic 5.18 به بعد، ActiveMQ Artemis 2.33 به بعد |
 | اجرا | یک سرویس، پیکربندی YAML ([پیکربندی کلاستر](https://akhq.io/docs/configuration/brokers/)) | یک container به‌علاوهٔ PostgreSQL، دو replica برای HA ([شروع سریع](/fa/guide/quickstart)) |
-| Kafka Connect و ksqlDB | دارد ([پیکربندی کلاستر](https://akhq.io/docs/configuration/brokers/)) | ندارد |
+| Kafka Connect و ksqlDB | دارد ([پیکربندی کلاستر](https://akhq.io/docs/configuration/brokers/)) | Kafka Connect: فهرست، ساخت، تغییر، توقف موقت، ازسرگیری، راه‌اندازی مجدد و حذف connectorها، هر کدام با پیش‌نمایش ([راهنمای Kafka](/fa/guide/kafka#kafka-connect)). ksqlDB ندارد |
 | Schema registry | Confluent، TIBCO و AWS Glue ([صفحهٔ اصلی](https://akhq.io/)) | فقط سازگار با Confluent: ثبت نسخه‌ای از Avro، Protobuf یا JSON Schema، تغییر compatibility و حذف subjectها، هر کدام اول با پیش‌نمایش؛ binding هر topic رکوردها را رمزگشایی و رمزگذاری می‌کند |
 | جست‌وجوی پیام | گروه‌هایی از شرط روی key، value، headerها و subjectها، عبارت منظم RE2، URL قابل اشتراک ([جست‌وجوی دادهٔ topic](https://akhq.io/docs/topic-data-search/)) | SQL WHERE روی key، partition، offset، فیلدهای body و headerها، با سقف اسکن اعلام‌شده ([راهنمای Kafka](/fa/guide/kafka#filtering-a-topic)) |
 | Offsetها | به‌روزرسانی و حذف offset ([groups](https://akhq.io/docs/configuration/authentifications/groups/)) | ریست با پیش‌نمایش برای هر partition، بررسی etag و تأیید با نگه داشتن دکمه |
@@ -84,12 +84,12 @@ AKHQ 0.29.2 یک سرور MCP دارد؛ ابزارهای موجود در کد �
 
 ## کجا AKHQ انتخاب بهتری است {#when-akhq-is-the-better-choice}
 
-- فقط Kafka اجرا می‌کنید و در رابط گرافیکی به Kafka Connect، ksqlDB یا schema registryهای TIBCO یا Glue نیاز دارید.
+- فقط Kafka اجرا می‌کنید و در رابط گرافیکی به ksqlDB یا schema registryهای TIBCO یا Glue نیاز دارید.
 - جست‌وجوی پیام با گروه‌های شرط، عبارت منظم RE2 و لینک‌های قابل اشتراک می‌خواهید.
 - ترجیح می‌دهید پایگاه داده نداشته باشید و رویدادهای audit در یک topic در Kafka برایتان کافی است.
 - کنسولتان بیشتر برای نگاه کردن است و تغییرها از مسیرهای دیگری می‌گذرند.
 
-Rahdar انتخاب بهتری است وقتی کنسول جایی است که تغییرهای production اتفاق می‌افتند و می‌خواهید هر کدام پیش‌نمایش، بررسی، هر جا مهم است تأیید و ثبت شود؛ وقتی دستیارها باید عمل کنند و نه فقط بخوانند؛ یا وقتی Kafka کنار RabbitMQ یا Artemis زندگی می‌کند.
+Rahdar انتخاب بهتری است وقتی کنسول جایی است که تغییرهای production اتفاق می‌افتند و می‌خواهید هر کدام پیش‌نمایش، بررسی، هر جا مهم است تأیید و ثبت شود؛ وقتی دستیارها باید عمل کنند و نه فقط بخوانند؛ یا وقتی Kafka کنار RabbitMQ، ActiveMQ Classic یا Artemis زندگی می‌کند.
 
 ## امتحانش کنید {#try-it}
 

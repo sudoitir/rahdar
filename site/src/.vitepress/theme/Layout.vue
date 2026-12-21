@@ -2,6 +2,7 @@
 import DefaultTheme from 'vitepress/theme';
 import { useData } from 'vitepress';
 import { defineAsyncComponent } from 'vue';
+import CopyPage from './CopyPage.vue';
 import PostCta from './PostCta.vue';
 
 // The docs do not pay for the home: its script and styles load as their own chunk.
@@ -21,6 +22,7 @@ const DocsLayout = DefaultTheme.Layout;
   <RoadHome v-if="frontmatter.layout === 'road'" />
   <DocsLayout v-else>
     <template #doc-before>
+      <CopyPage />
       <p v-if="frontmatter.date && frontmatter.author" class="blog-byline">
         <time :datetime="posted()">{{ posted() }}</time>
         <span>{{ frontmatter.author }}</span>

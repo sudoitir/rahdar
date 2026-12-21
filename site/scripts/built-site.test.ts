@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { checkBuiltSite, internalPath, pageUrl, resolves, type Dist } from './built-site.ts';
+import { checkBuiltSite, internalPath, isStub, pageUrl, resolves, type Dist } from './built-site.ts';
+import { redirectStub } from './redirect-stub.ts';
 
 const ORIGIN = 'https://rahdar.dev/';
 
@@ -31,6 +32,8 @@ ${alternates}${opts.extraHead ?? ''}</head><body>${'<h1>Title</h1>'.repeat(opts.
 
 const atom = '<feed xmlns="http://www.w3.org/2005/Atom"><entry><title>x</title></entry></feed>';
 
+const llms = `# Rahdar\n\n> One console.\n\n## Guide\n\n- [Kafka](${ORIGIN}guide/kafka.md): About Kafka.\n`;
+
 /** A small site that satisfies every rule; each test breaks one thing. */
 function site(overrides: Record<string, string | null> = {}): Dist {
   const home = ORIGIN;
@@ -53,8 +56,17 @@ function site(overrides: Record<string, string | null> = {}): Dist {
       url: '/guide/kafka',
       title: 'Kafka guide: what Rahdar shows for a cluster',
       description: 'What the Kafka pages of Rahdar show for one cluster, and what each number means, in plain words.',
-      extraHead: '<link rel="icon" href="/favicon.svg"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle"}</script>',
+      extraHead: `<link rel="icon" href="/favicon.svg"><link rel="alternate" type="text/markdown" href="${ORIGIN}guide/kafka.md"><script type="application/ld+json">{"@context":"https://schema.org","@type":"TechArticle"}</script>`,
     }),
+    'guide/kafka.md': `# Kafka\n\nSource: ${ORIGIN}guide/kafka\n\nSee [Quickstart](${ORIGIN}guide/quickstart).\n`,
+    'llms.txt': llms,
+    'fa/llms.txt': llms,
+    'zh/llms.txt': llms,
+    'llms-full.txt': '# Rahdar\n',
+    'fa/reference/adr/0001-x.html': redirectStub(ORIGIN, '/reference/adr/0001-x'),
+    'zh/reference/adr/0001-x.html': redirectStub(ORIGIN, '/reference/adr/0001-x'),
+    'fa/problems/stale-preview.html': redirectStub(ORIGIN, '/problems/stale-preview'),
+    'zh/problems/stale-preview.html': redirectStub(ORIGIN, '/problems/stale-preview'),
     'reference/adr/0001-x.html': page({ url: '/reference/adr/0001-x', robots: 'noindex, follow', title: 'ADR 1: a decision', description: 'The first decision, recorded.', h1: 0 }),
     'problems/stale-preview.html': page({ url: '/problems/stale-preview', robots: 'noindex, follow', title: 'stale-preview: The preview is stale', description: 'The preview no longer matches the cluster.' }),
     '404.html': page({ url: '/404', robots: 'noindex', canonical: null }),
@@ -170,4 +182,46 @@ test('releases.json, build.json and the feeds are what their readers expect', ()
 
 test('every problem type has a page at its type URI', () => {
   has(run(site(), { slugs: ['stale-preview', 'csrf'] }), /problems\/csrf.html.*missing/);
+});
+
+test('an indexable page needs its Markdown copy, named in its head', () => {
+  has(run(site({ 'guide/kafka.md': null })), /guide\/kafka.md.*markdown copy.*missing/);
+  const bare = page({ url: '/guide/kafka', title: 'Kafka guide: what Rahdar shows for a cluster', description: 'What the Kafka pages of Rahdar show for one cluster, and what each number means, in plain words.' });
+  has(run(site({ 'guide/kafka.html': bare })), /markdown copy.*head must name/);
+});
+
+test('a Markdown copy starts with its title, names its source and links nothing root-relative', () => {
+  has(run(site({ 'guide/kafka.md': 'Kafka\n\nSource: ' + ORIGIN + 'guide/kafka\n' })), /must start with the title/);
+  has(run(site({ 'guide/kafka.md': '# Kafka\n\nSource: elsewhere\n' })), /must name its source/);
+  has(run(site({ 'guide/kafka.md': '# Kafka\n\nSource: ' + ORIGIN + 'guide/kafka\n\n[q](/guide/quickstart)\n' })), /root-relative/);
+});
+
+test('a noindex page, the home and an orphan have no Markdown copy', () => {
+  has(run(site({ 'reference/adr/0001-x.md': '# x\n' })), /reference\/adr\/0001-x.md.*has a copy/);
+  has(run(site({ 'index.md': '# x\n' })), /index.md.*has a copy/);
+  has(run(site({ 'nowhere.md': '# x\n' })), /nowhere.md.*has no page/);
+});
+
+test('every language has an llms.txt that lists pages that exist, and the English site has llms-full.txt', () => {
+  has(run(site({ 'fa/llms.txt': null })), /fa\/llms.txt.*missing/);
+  has(run(site({ 'llms.txt': '# Rahdar\n\n> x\n\n- [Gone](' + ORIGIN + 'guide/gone.md)\n' })), /guide\/gone.md/);
+  has(run(site({ 'zh/llms.txt': 'nothing' })), /llms.txt.*title and a summary/);
+  has(run(site({ 'llms-full.txt': null })), /llms-full.txt.*missing/);
+});
+
+test('an English-only page needs a stub in each language, and a stub must redirect, name its canonical and stay noindex', () => {
+  assert.ok(isStub('fa/reference/sizing.html') && isStub('zh/problems/x.html') && !isStub('fa/guide/kafka.html'));
+  has(run(site({ 'zh/problems/stale-preview.html': null })), /zh\/problems\/stale-preview.html.*stub/);
+  const stub = (f: (s: string) => string) => site({ 'fa/reference/adr/0001-x.html': f(redirectStub(ORIGIN, '/reference/adr/0001-x')) });
+  has(run(stub((s) => s.replace(/<meta http-equiv[^>]*>/, ''))), /the refresh must go to/);
+  has(run(stub((s) => s.replace('<meta name="robots" content="noindex">', ''))), /stub is noindex/);
+  has(run(stub((s) => s.replace(/<link rel="canonical"[^>]*>/, ''))), /canonical must be/);
+  has(run(stub((s) => s.replace(/<a href[^>]*>/, '<a>'))), /plain link/);
+  has(run(stub((s) => s.split('/reference/adr/0001-x').join('/reference/nowhere'))), /does not resolve|does not exist/);
+});
+
+test('a stub in the sitemap fails', () => {
+  const d = site();
+  const xml = d.read('sitemap.xml').replace('</urlset>', '<url><loc>' + ORIGIN + 'fa/problems/stale-preview</loc></url></urlset>');
+  has(run(site({ 'sitemap.xml': xml })), /redirect stub is in sitemap/);
 });

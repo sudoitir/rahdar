@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { ORIGIN } from '../src/.vitepress/brand.ts';
 import { checkBuiltSite } from './built-site.ts';
 import { parseCatalogue } from './problem-pages.ts';
+import { securityTxtProblems } from './security-txt.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DIST = resolve(HERE, '../src/.vitepress/dist');
@@ -27,6 +28,10 @@ const problems = checkBuiltSite(
   { files, read: (path) => readFileSync(join(DIST, path), 'utf8') },
   { origin: ORIGIN, problemSlugs: catalogue.types.map((t) => t.slug), requireReleases: Boolean(process.env.CI) },
 );
+
+const securityTxt = '.well-known/security.txt';
+if (files.has(securityTxt)) problems.push(...securityTxtProblems(readFileSync(join(DIST, securityTxt), 'utf8'), new Date()));
+else problems.push(`${securityTxt} is missing`);
 
 if (problems.length) {
   console.error(`check-built-site failed (${problems.length}):\n  ` + problems.join('\n  '));

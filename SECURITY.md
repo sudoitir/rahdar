@@ -30,7 +30,7 @@ Once a report is confirmed, or a vulnerability is found in a dependency or in th
 | High (7.0–8.9) | within 30 days |
 | Medium and low | in the next routine release |
 
-1. **Triage** within 3 working days: reproduce it, score it with CVSS, and decide whether Artemis
+1. **Triage** within 3 working days: reproduce it, score it with CVSS, and decide whether
    Rahdar is affected (a vulnerable dependency on an unreachable path is recorded as not affected).
 2. **Fix** in a private fork of the advisory, so nothing is public before the release.
 3. **Release**: the fix is merged and ships as the next CalVer release, like every release, through
