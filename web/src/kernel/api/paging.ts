@@ -35,6 +35,8 @@ export async function requestAll<T>(path: string): Promise<T[]> {
   const rows: T[] = [];
   for (let page = 1; ; page++) {
     const result = await request<PagedView<T>>(`${path}${joiner}size=${MAX_PAGE_SIZE}&page=${page}`);
+    // A server that ignores `page` answers the first one again and again: fail rather than loop or show rows twice.
+    if (result.page !== page) throw new Error(`Page ${page} of ${path} came back as page ${result.page}.`);
     rows.push(...result.data);
     // An empty page that claims a successor would loop forever; it is the end.
     if (!result.hasNext || result.data.length === 0) return rows;
