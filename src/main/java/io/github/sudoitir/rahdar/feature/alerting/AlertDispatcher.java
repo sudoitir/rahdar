@@ -1,59 +1,136 @@
 package io.github.sudoitir.rahdar.feature.alerting;
 
-import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertDeliveryEntity;
-import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertDeliveryRepository;
+import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertDeliveryQueue;
+import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertDeliveryQueue.Claimed;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.NotificationChannelEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.NotificationChannelRepository;
 import io.github.sudoitir.rahdar.kernel.security.SecretVault;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import java.time.Duration;
-import java.time.Instant;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Claims due {@code alert_delivery} rows and sends them (ADR-0036, design.md
- * decision 5). {@code claimDue}'s {@code FOR UPDATE SKIP LOCKED} makes this
- * safe under a concurrent instance with zero extra code — the multi-instance
- * seam ADR-0015 already left open.
+ * Sends what is due in {@code alert_delivery} (ADR-0036, ADR-0277). Each channel has its own worker, so one that does
+ * not answer holds up nothing but itself, and no transaction is open while a message is on its way, so a slow
+ * receiver cannot undo what another one already got.
+ *
+ * <p>Delivery is at least once: a process that dies between sending and recording sends again when the claim lapses.
  */
 @Component
 @RequiredArgsConstructor
 @Slf4j
 public class AlertDispatcher {
 
-    private static final int BATCH_SIZE = 20;
+    /** How long one delivery may take, however long its receiver keeps the connection alive. */
+    private static final Duration SEND_LIMIT = Duration.ofSeconds(60);
 
-    private final AlertDeliveryRepository deliveries;
+    /** An SMTP delivery is several exchanges, each of which may take the whole email timeout. */
+    private static final int EMAIL_EXCHANGES = 6;
+
+    /** How long a stop waits for the messages on their way. */
+    private static final Duration STOP_GRACE = Duration.ofSeconds(15);
+
+    private final AlertDeliveryQueue queue;
     private final NotificationChannelRepository channels;
     private final List<NotificationSender> senders;
     private final SecretVault vault;
     private final SettingsService settings;
     private final ChannelConfigValidator validator;
 
-    /** Scheduled by {@code JobRunner} on {@code alerting.dispatch-interval}. */
-    @Transactional
+    /** The channels being worked on by this replica. */
+    private final Map<UUID, Thread> workers = new ConcurrentHashMap<>();
+
+    private volatile boolean stopping;
+
+    /**
+     * Starts a worker for every channel with something due that has none, and returns without waiting for them.
+     * Scheduled by {@code JobRunner} on {@code alerting.dispatch-interval}.
+     */
     public void dispatch() {
-        for (AlertDeliveryEntity delivery : deliveries.claimDue(BATCH_SIZE)) {
-            attempt(delivery);
+        for (UUID channelId : queue.dueChannels()) {
+            if (stopping) {
+                return;
+            }
+            Thread worker =
+                    Thread.ofVirtual().name("alert-dispatch-" + channelId).unstarted(() -> drain(channelId));
+            if (workers.putIfAbsent(channelId, worker) == null) {
+                worker.start();
+            }
         }
     }
 
-    private void attempt(AlertDeliveryEntity delivery) {
+    /** No new delivery starts; the ones on their way get a bounded wait, then the claim brings them back. */
+    void stop() {
+        stopping = true;
+        if (!awaitIdle(STOP_GRACE)) {
+            workers.values().forEach(Thread::interrupt);
+        }
+    }
+
+    void resume() {
+        stopping = false;
+    }
+
+    /** Whether every worker ended within {@code limit}. */
+    boolean awaitIdle(Duration limit) {
+        long deadline = System.nanoTime() + limit.toNanos();
+        for (Thread worker : List.copyOf(workers.values())) {
+            try {
+                if (!worker.join(Duration.ofNanos(Math.max(1, deadline - System.nanoTime())))) {
+                    return false;
+                }
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private void drain(UUID channelId) {
+        try {
+            while (!stopping) {
+                Optional<Claimed> next = queue.claim(channelId, sendLimit());
+                if (next.isEmpty()) {
+                    return;
+                }
+                attempt(next.get());
+            }
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        } catch (RuntimeException e) {
+            log.warn("Notification deliveries to channel {} stopped until the next pass: {}", channelId, e.toString());
+        } finally {
+            workers.remove(channelId);
+        }
+    }
+
+    private Duration sendLimit() {
+        Duration email = settings.duration(AlertingSettings.EMAIL_TIMEOUT).multipliedBy(EMAIL_EXCHANGES);
+        return email.compareTo(SEND_LIMIT) > 0 ? email : SEND_LIMIT;
+    }
+
+    private void attempt(Claimed delivery) throws InterruptedException {
         NotificationChannelEntity channel =
-                channels.findById(delivery.getChannelId()).orElse(null);
+                channels.findById(delivery.channelId()).orElse(null);
         if (channel == null || !channel.isEnabled()) {
-            delivery.recordDead("Channel no longer exists or is disabled");
-            deliveries.save(delivery);
+            queue.dead(delivery, "Channel no longer exists or is disabled");
             return;
         }
         NotificationSender sender = senderFor(channel.getKind());
         if (sender == null) {
-            delivery.recordDead("No sender registered for channel kind " + channel.getKind());
-            deliveries.save(delivery);
+            queue.dead(delivery, "No sender registered for channel kind " + channel.getKind());
             return;
         }
 
@@ -63,18 +140,7 @@ public class AlertDispatcher {
                     ? ""
                     : vault.open(channel.getId() + "|" + channel.getKind(), channel.getSealed());
         } catch (RuntimeException e) {
-            delivery.recordDead("Failed to decrypt channel secret: " + e.getMessage());
-            deliveries.save(delivery);
-            return;
-        }
-
-        // A channel saved before ADR-0227 carries a destination nobody has checked; the delivery path refuses it
-        // rather than letting the server fetch an internal address.
-        try {
-            validator.requireDestination(channel.getKind(), channel.getConfig(), secret);
-        } catch (IllegalArgumentException e) {
-            delivery.recordDead(e.getMessage());
-            deliveries.save(delivery);
+            queue.dead(delivery, "Failed to decrypt channel secret: " + e.getMessage());
             return;
         }
 
@@ -83,34 +149,53 @@ public class AlertDispatcher {
         try {
             validator.requireDestination(channel.getKind(), channel.getConfig(), secret);
         } catch (IllegalArgumentException e) {
-            delivery.recordDead("The channel's destination is refused: " + e.getMessage());
-            deliveries.save(delivery);
+            queue.dead(delivery, "The channel's destination is refused: " + e.getMessage());
             return;
         }
 
-        NotificationSender.Result result =
-                sender.send(delivery.getSeq(), channel.getConfig(), secret, delivery.getPayload());
-        Instant now = Instant.now();
-        if (result.success()) {
-            delivery.recordSuccess(now);
-        } else if (result.permanent()) {
-            delivery.recordDead(result.error());
-        } else {
-            Duration delay = result.retryAfter() != null
-                    ? result.retryAfter()
-                    : AlertBackoff.delayFor(
-                            delivery.getAttempts() + 1,
-                            settings.duration(AlertingSettings.INITIAL_BACKOFF),
-                            settings.duration(AlertingSettings.MAX_BACKOFF));
-            delivery.recordFailure(now, result.error(), delay, settings.intValue(AlertingSettings.MAX_ATTEMPTS));
-            log.warn(
-                    "Notification delivery {} to channel {} failed (attempt {}): {}",
-                    delivery.getSeq(),
-                    channel.getName(),
-                    delivery.getAttempts(),
-                    result.error());
+        record(delivery, channel, send(sender, delivery, channel.getConfig(), secret));
+    }
+
+    /** One send on its own thread, given up when its time is over: no sender bounds a whole delivery by itself. */
+    private static NotificationSender.Result send(
+            NotificationSender sender, Claimed delivery, String config, String secret) throws InterruptedException {
+        FutureTask<NotificationSender.Result> sending =
+                new FutureTask<>(() -> sender.send(delivery.seq(), config, secret, delivery.payload()));
+        Thread.ofVirtual().name("alert-send-" + delivery.seq()).start(sending);
+        try {
+            return sending.get(delivery.sendLimit().toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException _) {
+            return NotificationSender.Result.retryable(
+                    "The receiver did not finish within " + delivery.sendLimit().toSeconds() + " s");
+        } catch (ExecutionException e) {
+            return NotificationSender.Result.retryable("Sending failed: " + e.getCause());
+        } finally {
+            sending.cancel(true);
         }
-        deliveries.save(delivery);
+    }
+
+    private void record(Claimed delivery, NotificationChannelEntity channel, NotificationSender.Result result) {
+        if (result.success()) {
+            queue.sent(delivery);
+            return;
+        }
+        if (result.permanent()) {
+            queue.dead(delivery, result.error());
+            return;
+        }
+        Duration longest = settings.duration(AlertingSettings.MAX_BACKOFF);
+        // A receiver may ask for a wait, but not for days: the resolution of the same alert waits behind this row.
+        Duration delay = result.retryAfter() != null
+                ? result.retryAfter().compareTo(longest) > 0 ? longest : result.retryAfter()
+                : AlertBackoff.delayFor(
+                        delivery.attempts() + 1, settings.duration(AlertingSettings.INITIAL_BACKOFF), longest);
+        queue.failed(delivery, result.error(), delay, settings.intValue(AlertingSettings.MAX_ATTEMPTS));
+        log.warn(
+                "Notification delivery {} to channel {} failed (attempt {}): {}",
+                delivery.seq(),
+                channel.getName(),
+                delivery.attempts() + 1,
+                result.error());
     }
 
     private NotificationSender senderFor(String kind) {

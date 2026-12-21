@@ -6,7 +6,6 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
@@ -21,7 +20,7 @@ import org.hibernate.type.SqlTypes;
  * Maps {@code alert_delivery} (changeset 013): the durable retry queue and
  * ledger for one notification, batched per {@code (rule, channel)} per
  * evaluation tick — never one row per firing subject (ADR-0036, design.md
- * decision 5). {@link io.github.sudoitir.rahdar.feature.alerting.AlertDispatcher}
+ * decision 5). {@link AlertDeliveryQueue}
  * is the only writer of {@code state}/{@code attempts}/{@code lastError}.
  */
 @Entity
@@ -95,25 +94,6 @@ public class AlertDeliveryEntity {
         this.nextAttemptAt = now;
     }
 
-    /** The successful attempt counts too, so the delivery log's "attempts" is every try made. */
-    public void recordSuccess(Instant now) {
-        this.attempts++;
-        this.state = "SENT";
-        this.deliveredAt = now;
-        this.lastError = null;
-    }
-
-    /** Backs off via the given delay, or gives up to {@code DEAD} at {@code maxAttempts}. */
-    public void recordFailure(Instant now, String error, Duration nextDelay, int maxAttempts) {
-        this.attempts++;
-        this.lastError = error;
-        if (this.attempts >= maxAttempts) {
-            this.state = "DEAD";
-        } else {
-            this.nextAttemptAt = now.plus(nextDelay);
-        }
-    }
-
     /**
      * An operator returns a dead delivery to the queue (ADR-0105 D6): attempted on the
      * dispatcher's next pass, with a fresh attempt budget. The last error is kept until the
@@ -123,12 +103,5 @@ public class AlertDeliveryEntity {
         this.state = PENDING;
         this.attempts = 0;
         this.nextAttemptAt = now;
-    }
-
-    /** A permanently-invalid destination (e.g. a revoked Slack webhook) — no retry. */
-    public void recordDead(String error) {
-        this.attempts++;
-        this.lastError = error;
-        this.state = "DEAD";
     }
 }

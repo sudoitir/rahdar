@@ -33,7 +33,6 @@ class AuditCoverageTest {
     private static final Set<String> AUDITORS = Set.of(AuditService.class.getName(), BrokerCommands.class.getName());
 
     private static final Map<String, String> SYSTEM_WRITES = Map.ofEntries(
-            Map.entry("feature.alerting.AlertDispatcher", "delivers notifications Rahdar already queued"),
             Map.entry("feature.alerting.AlertEvaluator", "records rule state after a scrape tier"),
             Map.entry(
                     "feature.bulk.internal.persistence.BulkRunRepository",

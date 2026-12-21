@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.alerting;
 
+import io.github.sudoitir.rahdar.kernel.core.ShutdownPhases;
+import io.github.sudoitir.rahdar.kernel.core.ShutdownStep;
 import io.github.sudoitir.rahdar.kernel.jobs.ScheduledJob;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import org.springframework.context.annotation.Bean;
@@ -16,5 +18,11 @@ class AlertingJobs {
                 ScheduledJob.Scope.INSTANCE,
                 () -> settings.duration(AlertingSettings.DISPATCH_INTERVAL),
                 dispatcher::dispatch);
+    }
+
+    /** The dispatcher's workers outlive the job that starts them, so they are stopped on their own. */
+    @Bean
+    ShutdownStep alertDispatchShutdown(AlertDispatcher dispatcher) {
+        return new ShutdownStep("alert-dispatch", ShutdownPhases.JOBS, dispatcher::stop, dispatcher::resume);
     }
 }
