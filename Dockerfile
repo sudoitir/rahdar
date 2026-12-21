@@ -14,7 +14,7 @@ RUN npm run build
 
 # ── 2. Jar ───────────────────────────────────────────────────────────────────
 # The `frontend` profile is skipped: the stage above already built dist.
-FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-26@sha256:b2c1ad85954592f9928e84327c65201f308ad9b5d8ed7d5b823717c97bf23fbb AS app
+FROM --platform=$BUILDPLATFORM maven:3.10.3-eclipse-temurin-25@sha256:76d19431f9ac48f100fc7b0ba10590c643816dfbe302edc8edeca954c4772cbd AS app
 WORKDIR /src
 COPY pom.xml ./
 RUN mvn -q -e -B dependency:go-offline
