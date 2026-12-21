@@ -29,7 +29,7 @@ See [ADR-0042](../../../docs/adr/0042-calver-releases-on-docker-hub.md) for why.
 Pull requests carry the whole verification; `main` does not re-test ([ADR-0126](../../../docs/adr/0126-pull-requests-verify-main-releases-what-changed.md)).
 The ruleset requires the one `ci-ok` check on a branch that is up to date with `main`,
 so the merge commit is the tree CI verified. A ready PR is merged with `gh pr merge <n> --merge` once the gate and Sonar have passed, and
-not before ([ADR-0170](../../../docs/adr/0170-auto-update-keeps-pull-requests-up-to-date.md), amended).
+not before ([ADR-0277](../../../docs/adr/0277-a-pull-request-is-brought-up-to-date-by-its-author.md)).
 
 `nightly.yml` runs at 02:17 UTC (and by hand, with `force` to build regardless). It publishes
 `sudoit1/rahdar:nightly` when `main` changed what the image is built from (`src/`, `web/`, `clients/`,
@@ -93,9 +93,12 @@ to Maven Central → Run workflow with the release's version, or
 
 - the plugin API, `io.github.sudoitir:rahdar`, when `src/main` or `pom.xml` changed since the newest
   version on Central, japicmp-gated as before, and attests the files it deployed;
-- the Java client, `io.github.sudoitir:rahdar-client`, generated from the release's `web/openapi.json`.
+- the Java client, `io.github.sudoitir:rahdar-client`, generated from the release's `web/openapi.json`, when that
+  document or `clients/java` changed since the newest version on Central.
 
-It refuses a version that is not a release tag. Runs do not overlap.
+It refuses a version that is not a release tag. Runs do not overlap. A run that failed or timed out can be run again:
+what Central already serves is skipped, and not attested, because jars built again are not the bytes it serves
+(`scripts/ci/central-needed.sh`).
 
 ## Changelog
 

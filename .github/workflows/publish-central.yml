@@ -46,7 +46,8 @@ jobs:
   publish-api:
     needs: check
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    # Longer than the plugin waits for Central (waitMaxTime, 90 minutes): cancelling does not stop what was uploaded.
+    timeout-minutes: 120
     permissions:
       contents: read
       # Keyless provenance for the files deployed to Central (ADR-0139).
@@ -59,21 +60,17 @@ jobs:
           # Every tag: the last published version and the contract of the release before this one.
           fetch-depth: 0
           persist-credentials: false
-      - name: Did the backend change since the newest version on Central?
+      # This workflow's own scripts, beside the release: the tag may be older than they are.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .ci-tools
+          sparse-checkout: |
+            scripts/ci
+            .github/ci
+          persist-credentials: false
+      - name: Does Central need this release's API?
         id: needed
-        run: |
-          V="$VERSION"
-          LAST=$(curl -sf https://repo1.maven.org/maven2/io/github/sudoitir/rahdar/maven-metadata.xml \
-            | sed -n 's:.*<release>\(.*\)</release>.*:\1:p' || true)
-          if [ -n "$LAST" ] && git rev-parse -q --verify "refs/tags/$LAST" >/dev/null \
-            && git diff --quiet "$LAST" "$V" -- src/main pom.xml; then
-            echo "Backend unchanged since $LAST on Central: nothing to publish."
-            echo "publish=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "Backend changed since ${LAST:-nothing on Central}: publishing $V."
-            echo "publish=true" >> "$GITHUB_OUTPUT"
-          fi
-          echo "last=$LAST" >> "$GITHUB_OUTPUT"
+        run: .ci-tools/scripts/ci/central-needed.sh rahdar "$VERSION" src/main pom.xml
       # japicmp compares with the newest version on Central (`RELEASE`), so the contract is compared with
       # that version too, not with the previous tag: after a publish that failed, the previous tag may
       # already carry the raised contract while Central still has the old one.
@@ -125,14 +122,20 @@ jobs:
       - name: Publish io.github.sudoitir:rahdar:${{ inputs.version }}
         if: steps.needed.outputs.publish == 'true'
         env:
+          JAPICMP_SKIP: ${{ steps.contract.outputs.skip }}
           MAVEN_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
           MAVEN_GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
-          ./mvnw -B versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+          retry=.ci-tools/scripts/ci/retry-resolution.sh
+          $retry ./mvnw -B versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+          # Everything but the signature and the upload first: a download that fails, or a broken API, fails here and
+          # is safe to run again. `deploy` is never retried.
+          $retry ./mvnw -B -Prelease,api-check -DskipTests -Dspring-boot.repackage.skip=true -Dgpg.skip \
+            -Djapicmp.skip="$JAPICMP_SKIP" verify
           ./mvnw -B -Prelease,api-check -DskipTests -Dspring-boot.repackage.skip=true -Dgpg.signer=bc \
-            -Djapicmp.skip=${{ steps.contract.outputs.skip }} deploy
+            -Djapicmp.skip="$JAPICMP_SKIP" deploy
       # The bytes Central serves: the plain, sources and javadoc jars and the pom.
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         if: steps.needed.outputs.publish == 'true'
@@ -142,11 +145,12 @@ jobs:
             pom.xml
 
   # The Java client (ADR-0151): generated from the release's OpenAPI document, signed and attested
-  # like the plugin API.
+  # like the plugin API, and published only when the document or the client's own sources changed.
   publish-client-java:
     needs: check
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    # Longer than the plugin waits for Central (waitMaxTime, 90 minutes): cancelling does not stop what was uploaded.
+    timeout-minutes: 120
     permissions:
       contents: read
       id-token: write
@@ -155,8 +159,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ inputs.version }}
+          # Every tag: the last published version.
+          fetch-depth: 0
           persist-credentials: false
+      # This workflow's own scripts, beside the release: the tag may be older than they are.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: .ci-tools
+          sparse-checkout: |
+            scripts/ci
+            .github/ci
+          persist-credentials: false
+      - name: Does Central need this release's client?
+        id: needed
+        run: .ci-tools/scripts/ci/central-needed.sh rahdar-client "$VERSION" web/openapi.json clients/java
       - name: Check the publishing secrets are set
+        if: steps.needed.outputs.publish == 'true'
         env:
           SONATYPE_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
           SONATYPE_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
@@ -169,6 +187,7 @@ jobs:
           done
           exit $missing
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        if: steps.needed.outputs.publish == 'true'
         with:
           distribution: temurin
           java-version: "25"
@@ -176,16 +195,20 @@ jobs:
           server-username-env-var: MAVEN_USERNAME
           server-password-env-var: MAVEN_PASSWORD
       - name: Publish io.github.sudoitir:rahdar-client:${{ inputs.version }}
+        if: steps.needed.outputs.publish == 'true'
         env:
           MAVEN_USERNAME: ${{ secrets.SONATYPE_USERNAME }}
           MAVEN_PASSWORD: ${{ secrets.SONATYPE_PASSWORD }}
           MAVEN_GPG_KEY: ${{ secrets.GPG_PRIVATE_KEY }}
           MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
         run: |
-          ./mvnw -B -f clients/java/pom.xml versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+          retry=.ci-tools/scripts/ci/retry-resolution.sh
+          $retry ./mvnw -B -f clients/java/pom.xml versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+          $retry ./mvnw -B -f clients/java/pom.xml -Prelease -Dgpg.skip verify
           ./mvnw -B -f clients/java/pom.xml -Prelease -Dgpg.signer=bc deploy
       # The bytes Central serves: the jar, its sources and javadoc, and the pom.
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        if: steps.needed.outputs.publish == 'true'
         with:
           subject-path: |
             clients/java/target/rahdar-client*.jar
