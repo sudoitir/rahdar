@@ -65,7 +65,7 @@ What Rahdar runs on today. Replace a part when a clearly better one exists, and 
   checked by CI's frontend job (`npm run format:check`); `just fmt` applies it
   (ADR-0131).
 - **Frontend**: React 19 + Vite + TypeScript + **Mantine 9** (no Tailwind, no shadcn).
-  TanStack Router/Query/Table, `@mantine/charts`, `@xyflow/react` for the flow and routing diagrams (ADR-0268: the topology is plain React).
+  TanStack Router/Query/Virtual, `@mantine/charts`, `@xyflow/react` for the flow and routing diagrams (ADR-0268: the topology is plain React).
   Lint is Oxlint. The API types come from a tool with its own TypeScript 5, in `web/tools/openapi`.
 - **Broker access**: the OpenBroker SDK (`io.github.sudoitir:openbroker-*`, released versions
   only), one `ClusterConnection` per cluster through `platform.broker`'s gateway (ADR-0203). No

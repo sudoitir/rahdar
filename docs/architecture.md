@@ -190,7 +190,7 @@ it is contained at runtime instead:
 ```
                     ┌─────────────────────────────────────────────┐
   Browser           │  React 19 SPA (served from the same jar)     │
-  ──────────────────┤  Mantine 9 · TanStack Router/Query/Table     │
+  ──────────────────┤  Mantine 9 · TanStack Router/Query/Virtual   │
                     │  React Flow diagrams · Mantine charts        │
                     │  SSE client invalidates the Query cache      │
                     └───────────────┬─────────────────────────────┘

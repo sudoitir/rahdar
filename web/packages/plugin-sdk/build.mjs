@@ -6,7 +6,7 @@ import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import ts from 'typescript';
+import { API, JsxEmit, ModuleKind, ModuleResolutionKind, ScriptTarget, SymbolFlags } from 'typescript/sync';
 
 import { SHARED_LIBRARIES, packageOf } from './shared.js';
 
@@ -47,24 +47,26 @@ writeFileSync(join(dist, 'peers.json'), JSON.stringify(peers, null, 2) + '\n');
 // shared SDK from this module's export list; the values themselves never run, because Rahdar
 // provides the real module (import: false). Generated from the SDK's source, so it cannot drift.
 const sdkIndex = join(web, 'src/sdk/index.ts');
-const program = ts.createProgram([sdkIndex], {
+const typescript = new API();
+const program = typescript.createProgram([sdkIndex], {
   allowImportingTsExtensions: true,
   noEmit: true,
-  jsx: ts.JsxEmit.ReactJSX,
-  moduleResolution: ts.ModuleResolutionKind.Bundler,
-  module: ts.ModuleKind.ESNext,
-  target: ts.ScriptTarget.ES2022,
+  jsx: JsxEmit.ReactJSX,
+  moduleResolution: ModuleResolutionKind.Bundler,
+  module: ModuleKind.ESNext,
+  target: ScriptTarget.ES2022,
 });
-const checker = program.getTypeChecker();
+const checker = program.getProject().checker;
 const moduleSymbol = checker.getSymbolAtLocation(program.getSourceFile(sdkIndex));
 const values = checker
   .getExportsOfModule(moduleSymbol)
   .filter((symbol) => {
-    const target = symbol.flags & ts.SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
-    return (target.flags & ts.SymbolFlags.Value) !== 0;
+    const target = symbol.flags & SymbolFlags.Alias ? checker.getAliasedSymbol(symbol) : symbol;
+    return (target.flags & SymbolFlags.Value) !== 0;
   })
   .map((symbol) => symbol.name)
   .sort();
+typescript.close();
 if (!values.includes('definePlugin')) throw new Error('the SDK exports no definePlugin; the export scan is broken');
 writeFileSync(
   join(dist, 'index.js'),
