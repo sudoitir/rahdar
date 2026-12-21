@@ -46,7 +46,7 @@ one is missing.
 
 What Rahdar runs on today. Replace a part when a clearly better one exists, and say why in the pull request.
 
-- **Backend**: Java 25, Spring Boot 4.2.0, Maven. Package root
+- **Backend**: Java 25, Spring Boot 4.2.1, Maven. Package root
   `io.github.sudoitir.rahdar`. groupId `io.github.sudoitir`.
 - **Persistence**: JPA (Hibernate) entities mapped to the Liquibase-owned schema,
   `spring.jpa.hibernate.ddl-auto=validate` (ADR-0011). **Lombok** for entity /
