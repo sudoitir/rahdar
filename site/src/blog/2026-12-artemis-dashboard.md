@@ -1,5 +1,5 @@
 ---
-title: "ActiveMQ Artemis dashboard: live, backup and split brain at a glance"
+title: "ActiveMQ Artemis dashboard: live, backup and split brain"
 description: "A dashboard for Apache ActiveMQ Artemis clusters: live and backup roles asked of every node, corroborated split brain, batched Jolokia reads and the broker.xml fix."
 date: 2026-12-21
 author: Mahdi Amirabdollahi
@@ -11,7 +11,7 @@ tags:
   - monitoring
 ---
 
-# ActiveMQ Artemis dashboard: live, backup and split brain at a glance {#activemq-artemis-dashboard-live-backup-and-split-brain-at-a-glance}
+# ActiveMQ Artemis dashboard: live, backup and split brain {#activemq-artemis-dashboard-live-backup-and-split-brain-at-a-glance}
 
 Apache Artemis (ActiveMQ Artemis until it became its own Apache project with 2.50) ships a management console powered by Hawtio, at `http://host:8161/console` on each broker, locked down to localhost by default ([Artemis documentation](https://activemq.apache.org/components/artemis/documentation/latest/management-console.html)). It shows the broker you opened. In a cluster of live and backup pairs, the questions after a page are about all of them at once: which nodes are live, did a backup take over, are two nodes of one pair live together, and which node is the backlog sitting on.
 
