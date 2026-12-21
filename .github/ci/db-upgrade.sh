@@ -148,14 +148,13 @@ run_jar() {
   return "$status"
 }
 
-# schema <database> <file>: the schema without comments, session settings, the migration history and the
+# schema <database> <file>: the schema without blank lines, comments, session settings, the migration history and the
 # time partitions (the maintainer creates those at run time, so their names differ between two databases).
 schema() {
   docker exec -e PGPASSWORD="$DB_PASSWORD" "$PG" pg_dump -U "$DB_USER" -d "$1" \
     --schema-only --no-owner --no-privileges \
     --exclude-table='databasechangelog*' --exclude-table='*_p[0-9]*' \
-    | grep -v -e '^--' -e '^SET ' -e '^SELECT pg_catalog.set_config' -e '^\\restrict' -e '^\\unrestrict' \
-    | cat -s >"$2"
+    | grep -v -e '^$' -e '^--' -e '^SET ' -e '^SELECT pg_catalog.set_config' -e '^\\restrict' -e '^\\unrestrict' >"$2"
 }
 
 # released_files_unchanged <tag>: every changeset the release shipped is byte for byte the same here.
