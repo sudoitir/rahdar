@@ -7,7 +7,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@rahdar/plugin-sdk": "2026.10.5",
+    "@rahdar/plugin-sdk": "2026.12.7",
     "@tabler/icons-react": "3.46.0"
   },
   "devDependencies": {
