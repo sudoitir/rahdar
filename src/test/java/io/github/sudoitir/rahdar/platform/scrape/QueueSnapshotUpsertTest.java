@@ -100,8 +100,7 @@ class QueueSnapshotUpsertTest extends PostgresIntegrationTest {
         upsert.upsertBatch(List.of(row("OLD", 1)));
         Instant afterOld = Instant.now();
         await().pollInterval(Duration.ofMillis(1)).until(() -> Instant.now().isAfter(afterOld));
-        Instant sweepStart = Instant.now();
-        await().pollInterval(Duration.ofMillis(1)).until(() -> Instant.now().isAfter(sweepStart));
+        Instant sweepStart = upsert.now();
         upsert.upsertBatch(List.of(row("FRESH", 2)));
 
         int reaped = upsert.reapStale(nodeId, sweepStart);

@@ -73,6 +73,16 @@ public class QueueSnapshotUpsert {
     }
 
     /**
+     * The time by the clock that stamps the rows. A read's start is taken from it: by this process's clock, one that
+     * runs ahead would make the rows of the read itself look older than its start, and reap them.
+     */
+    public Instant now() {
+        return jdbc.getJdbcTemplate()
+                .queryForObject("SELECT clock_timestamp()", Timestamp.class)
+                .toInstant();
+    }
+
+    /**
      * Drop rows for a node that this sweep did not touch — a queue removed on the
      * broker since the sweep began. Only called when a full tier-C sweep of the
      * node completes, so a partial page never reaps live rows.
