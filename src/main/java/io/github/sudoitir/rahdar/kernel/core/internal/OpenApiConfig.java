@@ -17,6 +17,8 @@ import io.swagger.v3.oas.models.media.Schema;
 import io.swagger.v3.oas.models.media.StringSchema;
 import io.swagger.v3.oas.models.parameters.HeaderParameter;
 import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
+import io.swagger.v3.oas.models.security.SecurityScheme;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +46,41 @@ class OpenApiConfig {
                         .description(Branding.TAGLINE)
                         .version(build.getVersion()))
                 .servers(List.of());
+    }
+
+    /** The only operations that answer without a sign-in; the security configuration says the same. */
+    private static final Set<String> PUBLIC = Set.of(
+            "/api/v1/auth/login",
+            "/api/v1/auth/second-factor",
+            "/api/v1/auth/second-factor/options",
+            "/api/v1/auth/providers");
+
+    /** How a caller says who they are: an API token, or the cookie of a signed-in session. */
+    @Bean
+    OpenApiCustomizer signIn() {
+        return openApi -> {
+            openApi.getComponents()
+                    .addSecuritySchemes(
+                            "token",
+                            new SecurityScheme()
+                                    .type(SecurityScheme.Type.HTTP)
+                                    .scheme("bearer")
+                                    .description("An API token, made under Account."))
+                    .addSecuritySchemes(
+                            "session",
+                            new SecurityScheme()
+                                    .type(SecurityScheme.Type.APIKEY)
+                                    .in(SecurityScheme.In.COOKIE)
+                                    .name("SESSION")
+                                    .description("A signed-in browser session. A change also needs its CSRF token."));
+            openApi.setSecurity(
+                    List.of(new SecurityRequirement().addList("token"), new SecurityRequirement().addList("session")));
+            openApi.getPaths().forEach((path, item) -> {
+                if (PUBLIC.contains(path.replace("/api/{version}/", "/api/v1/"))) {
+                    item.readOperations().forEach(operation -> operation.setSecurity(List.of()));
+                }
+            });
+        };
     }
 
     /**

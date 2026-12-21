@@ -80,6 +80,25 @@ class OpenApiSnapshotTest extends PostgresIntegrationTest {
                 .isEqualTo(existing);
     }
 
+    /** A generated client's method names come from these: each is its own, and none is numbered by chance. */
+    @Test
+    void everyOperationHasANameOfItsOwn() throws Exception {
+        MockMvc mvc = webAppContextSetup(webContext).build();
+
+        List<String> ids = mapper.readTree(mvc.perform(get("/v3/api-docs").accept("application/json"))
+                        .andReturn()
+                        .getResponse()
+                        .getContentAsString(StandardCharsets.UTF_8))
+                .path("paths")
+                .valueStream()
+                .flatMap(JsonNode::valueStream)
+                .map(operation -> operation.path("operationId").asString(""))
+                .filter(id -> !id.isEmpty())
+                .toList();
+
+        assertThat(ids).hasSizeGreaterThan(300).doesNotHaveDuplicates().noneMatch(id -> id.matches(".*_\\d+"));
+    }
+
     /** ADR-0149: a list is the paged envelope; no GET returns a bare array. */
     @Test
     void noGetReturnsATopLevelArray() throws Exception {
