@@ -54,6 +54,9 @@ jobs:
           filters: |
             ci: &ci
               - '.github/workflows/ci.yml'
+              - '.github/actions/**'
+              - '.github/ci/**'
+              - 'scripts/ci/**'
             build: &build
               - 'src/**'
               - 'pom.xml'
@@ -106,6 +109,7 @@ jobs:
               - '.github/scripts/osv-gate*'
             workflows:
               - '.github/**'
+              - 'scripts/ci/**'
             observability:
               - *ci
               - 'deploy/observability/**'
@@ -117,7 +121,6 @@ jobs:
               - 'src/main/**'
               - 'pom.xml'
               - 'deploy/postgres/**'
-              - '.github/ci/db-upgrade.sh'
 
   # ---------------------------------------------------------------------------------------------
   # Pull requests: every check in parallel, each only when its inputs changed.
@@ -156,11 +159,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
+      - uses: ./.github/actions/maven
       # Each system's real-broker tests run in that system's shards, once per end of its supported range: Artemis
       # through ArtemisIntegrationTest or ArtemisBrokers, Kafka through a Kafka container, RabbitMQ through
       # RabbitMqBrokers. Every other class runs in the numbered shards, packed by the class durations in
@@ -302,13 +301,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
-          cache-dependency-path: clients/java/pom.xml
-      - run: ./mvnw -B -f clients/java/pom.xml verify
+      - uses: ./.github/actions/maven
+      - run: scripts/ci/retry-resolution.sh ./mvnw -B -f clients/java/pom.xml verify
 
   # The plugin kit, end to end (ADR-0102): build the template plugin against this Rahdar's API
   # jar and SDK, check it exactly as an upload would, then install, use, update, roll back and
@@ -335,11 +329,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
+      - uses: ./.github/actions/maven
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
@@ -369,7 +359,7 @@ jobs:
           for V in 1.0.0 1.0.1; do
             rm -rf "$RUNNER_TEMP/tpl" && cp -r examples/plugin-template "$RUNNER_TEMP/tpl"
             sed -i "0,/<version>1.0.0<\/version>/s//<version>$V<\/version>/" "$RUNNER_TEMP/tpl/pom.xml"
-            ./mvnw -B -f "$RUNNER_TEMP/tpl/pom.xml" verify \
+            scripts/ci/retry-resolution.sh ./mvnw -B -f "$RUNNER_TEMP/tpl/pom.xml" verify \
               -Drahdar.version=0.1.0-SNAPSHOT -Drahdar.since=2026.01.0 -Drahdar.sdk="$SDK" \
               -Dplugin.signing.keystore="$RUNNER_TEMP/ci.p12" -Dplugin.signing.alias=ci \
               -Drahdar.plugin.certificate="$RUNNER_TEMP/publisher.pem"
@@ -390,16 +380,10 @@ jobs:
       - name: Install web dependencies
         working-directory: web
         run: npm ci
-      # Same Playwright cache as the frontend job. browsers.json exists only after npm ci.
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-ms-playwright-${{ hashFiles('web/node_modules/playwright-core/browsers.json') }}
+      - uses: ./.github/actions/playwright
       - name: Install, use, update, roll back and remove the plugin
         working-directory: web
         run: |
-          npx playwright install --with-deps chromium
           RAHDAR=http://localhost:8080 NEW_PASSWORD="ci-$(openssl rand -hex 12)" \
           JAR_V1="$RUNNER_TEMP/acme-notes-1.0.0.jar" JAR_V2="$RUNNER_TEMP/acme-notes-1.0.1.jar" \
           PUBLISHER_CERT="$RUNNER_TEMP/publisher.pem" \
@@ -431,12 +415,9 @@ jobs:
           push: false
           load: true
           tags: rahdar:ci
-          # Warm from the release job's registry cache (anonymous pull); keep a
-          # per-branch GHA layer so successive PR pushes stay incremental.
-          cache-from: |
-            type=registry,ref=${{ env.BUILDCACHE }}
-            type=gha
-          cache-to: type=gha,mode=max
+          # Warm from the nightly's registry cache (anonymous pull). Nothing is written back: a layer cache per
+          # branch pushed the Maven and Chromium caches out of the repository's cache space.
+          cache-from: type=registry,ref=${{ env.BUILDCACHE }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
@@ -496,14 +477,10 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
+      - uses: ./.github/actions/maven
       # The jar without the SPA: the upgrade needs the schema and the backend only.
       - name: Build the jar
-        run: ./mvnw -B -DskipTests -Dspotless.apply.skip package
+        run: scripts/ci/retry-resolution.sh ./mvnw -B -DskipTests -Dspotless.apply.skip package
       - name: Upgrade from the baseline and the newest release
         run: bash .github/ci/db-upgrade.sh
 
@@ -588,6 +565,8 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo \
             rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+      - name: Test the download retry
+        run: scripts/ci/retry-resolution.test.sh
 
   # Rahdar builds on released OpenBroker artifacts only (ADR-0203). A -SNAPSHOT exists only in the
   # ~/.m2 of whoever built it, so a pull request that pins one could never be built again from main.
@@ -643,11 +622,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
+      - uses: ./.github/actions/maven
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: jacoco-*
@@ -655,8 +630,8 @@ jobs:
       - name: Merge the shards and write the report
         run: |
           set -euo pipefail
-          ./mvnw -B -q compile -Dspotless.apply.skip
-          ./mvnw -B -q dependency:copy -Dartifact=org.jacoco:org.jacoco.cli:0.8.15:jar:nodeps \
+          scripts/ci/retry-resolution.sh ./mvnw -B -q compile -Dspotless.apply.skip
+          scripts/ci/retry-resolution.sh ./mvnw -B -q dependency:copy -Dartifact=org.jacoco:org.jacoco.cli:0.8.15:jar:nodeps \
             -DoutputDirectory="$RUNNER_TEMP" -Dmdep.stripVersion=true
           CLI="java -jar $RUNNER_TEMP/org.jacoco.cli-nodeps.jar"
           $CLI merge "$RUNNER_TEMP"/jacoco/*/jacoco.exec --destfile target/jacoco.exec
@@ -709,11 +684,7 @@ jobs:
         with:
           fetch-depth: 0 # blame and new-code detection need the history
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
+      - uses: ./.github/actions/maven
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "24"
@@ -771,6 +742,64 @@ jobs:
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
       - run: echo "CI is green."
+
+  # What the pull requests restore: everything their Maven jobs download, and Chromium. A cache saved on a pull request
+  # is seen by that pull request alone, so main saves the one they all share, and only when its poms or its Playwright
+  # have none yet. The offline build proves that the Maven cache is whole before it is saved.
+  caches:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Not restored: the new cache starts empty, or it would carry every version the poms ever had.
+      - uses: ./.github/actions/maven
+        id: maven
+        with:
+          lookup-only: "true"
+      - name: The Playwright version
+        id: playwright
+        run: echo "version=$(jq -er '.packages["node_modules/playwright-core"].version' web/package-lock.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: chromium
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ steps.playwright.outputs.version }}
+          lookup-only: true
+      - name: Fetch what the Maven jobs need
+        if: steps.maven.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          retry=scripts/ci/retry-resolution.sh
+          # One plain unit test: Surefire resolves its JUnit provider only when it runs one.
+          test=-Dtest=AlertStateMachineTest
+          $retry ./mvnw -B -Pfrontend verify "$test"
+          $retry ./mvnw -B dependency:copy -Dartifact=org.jacoco:org.jacoco.cli:0.8.15:jar:nodeps \
+            -DoutputDirectory="$RUNNER_TEMP" -Dmdep.stripVersion=true
+          $retry ./mvnw -B install:help sonar:help versions:help
+          $retry ./mvnw -B -f clients/java/pom.xml verify
+          ./mvnw -B -o verify "$test"
+          ./mvnw -B -o -f clients/java/pom.xml verify
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.maven.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: ${{ steps.maven.outputs.key }}
+      - name: Fetch Chromium
+        if: steps.chromium.outputs.cache-hit != 'true'
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install chromium
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.chromium.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ steps.playwright.outputs.version }}
 
   # The Docker Hub landing page, whenever its source changes; no release needed for that. The
   # credential needs read, write AND delete scope: the description API rejects a repo-scoped PAT.
