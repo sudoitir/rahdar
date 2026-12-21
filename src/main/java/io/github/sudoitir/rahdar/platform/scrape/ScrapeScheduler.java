@@ -197,8 +197,8 @@ public class ScrapeScheduler implements DisposableBean {
     /** The subscriptions of a cluster read as a whole, written as a sweep is: upserted, then the ones gone reaped. */
     private void systemSubscriptions(UUID clusterId, ClusterScrape scrape) {
         String key = clusterId + "/cluster/subscriptions";
-        Instant start = Instant.now();
         try {
+            Instant start = upsert.now();
             ClusterScrape.Subscriptions read = scrape.subscriptions(clusterId);
             List<QueueRow> rows = read.rows();
             upsert.upsertBatch(rows);
@@ -328,6 +328,9 @@ public class ScrapeScheduler implements DisposableBean {
                             manageableNodes(clusterId),
                             "hot queue read",
                             node -> scrapeHotQueues(clusterId, node));
+                    if (Thread.currentThread().isInterrupted()) {
+                        return;
+                    }
                     eventPublisher.publishEvent(new ScrapeTierCompleted(clusterId, ScrapeTierCompleted.Tier.B));
                 }
             }
@@ -402,7 +405,13 @@ public class ScrapeScheduler implements DisposableBean {
         try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
             for (RegisteredCluster cluster : clusters.clusters()) {
                 UUID clusterId = cluster.getId();
+                if (systemScrape(clusterId).isPresent()) {
+                    continue; // tier B reads all of it, and files a queue under a node of its own choosing
+                }
                 fanOut(pool, manageableNodes(clusterId), "queue sweep", node -> sweepQueues(clusterId, node));
+                if (Thread.currentThread().isInterrupted()) {
+                    return; // out of time: this cluster was not read to the end, and the next ones not at all
+                }
                 eventPublisher.publishEvent(new ScrapeTierCompleted(clusterId, ScrapeTierCompleted.Tier.C));
             }
         }
@@ -471,7 +480,7 @@ public class ScrapeScheduler implements DisposableBean {
      * the next tick starts over. Each page is one POST through the node's rate limiter.
      */
     private void sweepQueues(UUID clusterId, ClusterNode node) {
-        Instant sweepStart = Instant.now();
+        Instant sweepStart = upsert.now();
         Optional<String> next = Optional.empty();
         do {
             if (Thread.currentThread().isInterrupted()) {
