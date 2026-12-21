@@ -48,7 +48,7 @@ public class DataController {
     @PutMapping("/stores/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void update(@PathVariable String id, @Valid @RequestBody UpdatePolicyRequest request) {
-        lifecycle.update(id, request.retention(), request.quota(), request.quotaWarnPercent());
+        lifecycle.update(id, request.retention(), request.quota(), request.quotaWarnPercent(), request.quotaTrims());
     }
 
     @PostMapping("/stores/{id}/preview")

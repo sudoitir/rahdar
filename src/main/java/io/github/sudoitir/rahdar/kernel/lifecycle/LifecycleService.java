@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.kernel.settings.SettingDef;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import java.time.Clock;
 import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +21,8 @@ public class LifecycleService {
      * One store with its policy, usage and last purge.
      *
      * @param usage {@code null} when reading it failed; {@code usageError} then says why
+     * @param quotaTrims whether housekeeping removes the oldest data over the quota; {@code null} when the store can
+     *     only warn
      * @param lastPurge {@code null} before the first purge
      */
     public record StoreState(
@@ -27,6 +30,7 @@ public class LifecycleService {
             String retention,
             int quota,
             int quotaWarnPercent,
+            Boolean quotaTrims,
             StoreUsage usage,
             String usageError,
             PurgeStatus.Last lastPurge) {
@@ -75,6 +79,7 @@ public class LifecycleService {
                             registry.retentionValue(store.id()),
                             registry.quota(store.id()),
                             registry.quotaWarnPercent(store.id()),
+                            registry.quotaTrims(store.id()).orElse(null),
                             usage,
                             error,
                             last.get(store.id()));
@@ -98,13 +103,20 @@ public class LifecycleService {
      * Sets a store's policy as one settings change set of the values that change: every value is checked before any
      * is written, so a rejected policy changes nothing, and an approval provider holds the policy as one request.
      * Each written value is its own {@code UPDATE_SETTING} audit event, guarded by {@code data:write}.
+     *
+     * @param quotaTrims {@code null} leaves it as it is, so a client that does not know it cannot turn it on
      */
-    public void update(String storeId, String retention, int quota, int quotaWarnPercent) {
-        registry.require(storeId);
-        Map<String, String> values = Map.of(
+    public void update(String storeId, String retention, int quota, int quotaWarnPercent, Boolean quotaTrims) {
+        RegisteredStore store = registry.require(storeId);
+        Map<String, String> values = new HashMap<>(Map.of(
                 registry.key(storeId, LifecycleSettings.RETENTION), retention.trim(),
                 registry.key(storeId, LifecycleSettings.QUOTA), Integer.toString(quota),
-                registry.key(storeId, LifecycleSettings.QUOTA_WARN_PERCENT), Integer.toString(quotaWarnPercent));
+                registry.key(storeId, LifecycleSettings.QUOTA_WARN_PERCENT), Integer.toString(quotaWarnPercent)));
+        if (quotaTrims != null && store.canTrim()) {
+            values.put(registry.key(storeId, LifecycleSettings.QUOTA_TRIMS), quotaTrims.toString());
+        } else if (Boolean.TRUE.equals(quotaTrims)) {
+            throw new IllegalArgumentException("quotaTrims: " + store.def().label() + " can only warn about its quota");
+        }
         values.forEach(settings::check);
         List<SettingChange> changes = values.entrySet().stream()
                 .filter(e -> !settings.value(e.getKey()).equals(e.getValue()))

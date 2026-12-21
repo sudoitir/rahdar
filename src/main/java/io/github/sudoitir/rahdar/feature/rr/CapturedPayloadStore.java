@@ -79,4 +79,23 @@ class CapturedPayloadStore implements ManagedStore {
                 Timestamp.from(cutoff),
                 limit);
     }
+
+    /** Strips the oldest bodies until their sizes add up to {@code excessBytes}; the shortest retention stays. */
+    @Override
+    public long trimOldestBytes(long excessBytes, int limit) {
+        Long freed = jdbc.queryForObject(
+                "WITH oldest AS (SELECT seq, ts, " + FREED + " AS freed FROM rr_event WHERE " + OLD
+                        + " ORDER BY ts, seq LIMIT ?),"
+                        + " taken AS (SELECT seq, ts, freed, sum(freed) OVER (ORDER BY ts, seq) - freed AS before"
+                        + " FROM oldest),"
+                        + " stripped AS (UPDATE rr_event e SET detail = nullif(" + WITHOUT
+                        + ", '{}'::jsonb) FROM taken t"
+                        + " WHERE e.seq = t.seq AND e.ts = t.ts AND t.before < ? RETURNING t.freed)"
+                        + " SELECT coalesce(sum(freed), 0) FROM stripped",
+                Long.class,
+                Timestamp.from(Instant.now().minus(DEF.minRetention())),
+                limit,
+                excessBytes);
+        return freed == null ? 0 : freed;
+    }
 }

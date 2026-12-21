@@ -29,6 +29,7 @@ public final class DataViews {
      * @param maxRetention the longest allowed retention, {@code forever} when keeping everything is allowed
      * @param quotaUnit {@code BYTES} (quota in MiB) or {@code ROWS} (quota in thousands)
      * @param quota 0 when the store has none
+     * @param quotaTrims whether the oldest data over the quota is removed; {@code null} when the store can only warn
      * @param rows planner estimate; {@code null} when usage could not be read
      * @param quotaUsedPercent {@code null} without a quota
      */
@@ -44,6 +45,7 @@ public final class DataViews {
             @Schema(requiredMode = REQUIRED) String quotaUnit,
             @Schema(requiredMode = REQUIRED) int quota,
             @Schema(requiredMode = REQUIRED) int quotaWarnPercent,
+            Boolean quotaTrims,
             Long rows,
             Long bytes,
             String usageError,
@@ -67,6 +69,7 @@ public final class DataViews {
                     def.quotaUnit().name(),
                     state.quota(),
                     state.quotaWarnPercent(),
+                    state.quotaTrims(),
                     state.usage() == null ? null : state.usage().rows(),
                     state.usage() == null ? null : state.usage().bytes(),
                     state.usageError(),
@@ -91,10 +94,12 @@ public final class DataViews {
     public record StoresResponse(
             @Schema(requiredMode = REQUIRED) List<StoreView> stores) {}
 
+    /** @param quotaTrims absent leaves it as it is */
     public record UpdatePolicyRequest(
             @NotBlank String retention,
             @Min(0) int quota,
-            @Min(1) @Max(100) int quotaWarnPercent) {}
+            @Min(1) @Max(100) int quotaWarnPercent,
+            Boolean quotaTrims) {}
 
     public record PreviewRequest(@NotBlank String retention) {}
 

@@ -566,7 +566,7 @@ class SettingsAndTokenGatingIntegrationTest extends PostgresIntegrationTest {
         signIn(alice);
         String retention = settings.value(stores.key("audit", "retention"));
 
-        assertThatThrownBy(() -> lifecycle.update("audit", retention, 1234, 61))
+        assertThatThrownBy(() -> lifecycle.update("audit", retention, 1234, 61, null))
                 .isInstanceOf(OperationHeldException.class);
 
         List<String> held = jdbc.queryForList(

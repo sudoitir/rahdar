@@ -34,13 +34,26 @@ public interface ManagedStore {
 
     /**
      * Removes at most one bounded batch of the oldest data, whatever its age, to bring a store that is over its
-     * quota under it (rows only). A store that cannot trim by count leaves it to retention.
+     * quota under it. For a store whose quota counts rows. A store that does not override this only warns.
      *
      * @param excessRows how many rows the store holds beyond its quota
      * @param limit the most rows one batch should touch
      * @return how many rows it removed; 0 when it removed nothing
      */
     default long trimOldest(long excessRows, int limit) {
+        return 0;
+    }
+
+    /**
+     * {@link #trimOldest} for a store whose quota counts bytes. A deleted row frees no space until a vacuum gives it
+     * back, so a store measured by its size on disk drops whole partitions, and never the one being written. A store
+     * that does not override this only warns.
+     *
+     * @param excessBytes how many bytes the store holds beyond its quota
+     * @param limit the most rows one batch should touch; a partition store may drop one whole partition instead
+     * @return how many bytes it freed; 0 when it removed nothing
+     */
+    default long trimOldestBytes(long excessBytes, int limit) {
         return 0;
     }
 }

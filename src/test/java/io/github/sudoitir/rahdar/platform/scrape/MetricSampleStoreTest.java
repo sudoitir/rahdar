@@ -91,6 +91,28 @@ class MetricSampleStoreTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aTrimDropsTheOldestDayFirstAndNeverTodayOrYesterday() {
+        partition(6);
+        partition(5);
+        samples(6, 3);
+        samples(5, 3);
+        samples(1, 2);
+        samples(0, 2);
+        while (partitions().stream().sorted().findFirst().orElseThrow().compareTo(name(6)) < 0) {
+            assertThat(store.trimOldestBytes(1, 1)).isPositive(); // days other tests left behind
+        }
+
+        assertThat(store.trimOldestBytes(1, 1)).isPositive();
+        assertThat(partitions()).doesNotContain(name(6)).contains(name(5));
+
+        while (store.trimOldestBytes(Long.MAX_VALUE, 1) > 0) {
+            // however far over the quota
+        }
+        assertThat(mine()).isEqualTo(4);
+        assertThat(partitions()).contains(name(1), name(0));
+    }
+
+    @Test
     void repeatedBatchesRemoveOnlyWhatIsPastTheCutoffAndEndAtZero() {
         partition(30);
         partition(10);

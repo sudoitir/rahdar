@@ -78,4 +78,9 @@ public class MetricSampleStore implements HousekeepingContributor, ManagedStore 
     public long purgeBatch(Instant cutoff, int limit) {
         return drops.dropOldest(PARTITIONS, cutoff);
     }
+
+    @Override
+    public long trimOldestBytes(long excessBytes, int limit) {
+        return drops.trimOldest(PARTITIONS, DEF.minRetention());
+    }
 }

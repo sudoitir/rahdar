@@ -4,9 +4,13 @@ import io.github.sudoitir.rahdar.kernel.core.SqlIdentifier;
 import io.github.sudoitir.rahdar.kernel.core.StatementTimeout;
 import io.github.sudoitir.rahdar.kernel.lifecycle.PurgeEstimate;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionCatalog.Child;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -67,6 +71,34 @@ public class PartitionDrops {
             dropped += drop(spec, expired.get(0));
         }
         return dropped;
+    }
+
+    /**
+     * Drops the oldest partition to bring a store under a quota in bytes, keeping {@code keep} and always the day
+     * being written.
+     *
+     * @return the bytes it held, indexes included, and 0 when nothing older is left
+     */
+    public long trimOldest(PartitionSpec spec, Duration keep) {
+        Instant now = Instant.now();
+        Instant today = now.truncatedTo(ChronoUnit.DAYS);
+        Instant kept = now.minus(keep);
+        List<String> droppable = expired(spec, kept.isBefore(today) ? kept : today);
+        if (droppable.isEmpty()) {
+            return 0;
+        }
+        String oldest = droppable.getFirst();
+        Long bytes = jdbc.queryForObject("SELECT pg_total_relation_size(to_regclass(?))", Long.class, oldest);
+        drop(spec, oldest);
+        return bytes == null ? 1 : Math.max(1, bytes);
+    }
+
+    /** When the oldest partition starts: nothing older than this is held, whatever the retention says. */
+    public Optional<Instant> heldSince(PartitionSpec spec) {
+        return PartitionCatalog.children(jdbc, spec).stream()
+                .filter(c -> c.start() != null)
+                .map(c -> c.start().atStartOfDay().toInstant(ZoneOffset.UTC))
+                .min(Comparator.naturalOrder());
     }
 
     /** Detaches {@code name} without blocking writers and drops it. Must not run inside a transaction. */

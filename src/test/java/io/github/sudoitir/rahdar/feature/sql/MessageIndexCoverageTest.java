@@ -38,6 +38,7 @@ class MessageIndexCoverageTest {
     private QueueSnapshots snapshots;
     private MessageIndexCoverage coverage;
     private ClusterKinds kinds;
+    private MessageIndexStore store;
 
     @BeforeEach
     void setUp() {
@@ -45,7 +46,10 @@ class MessageIndexCoverageTest {
         captureNodes = mock(MessageCaptureNodeRepository.class);
         snapshots = mock(QueueSnapshots.class);
         kinds = mock(ClusterKinds.class);
-        coverage = new MessageIndexCoverage(subscriptions, captureNodes, snapshots, mock(CaptureTap.class), kinds);
+        store = mock(MessageIndexStore.class);
+        when(store.heldSince()).thenReturn(Optional.empty());
+        coverage =
+                new MessageIndexCoverage(subscriptions, captureNodes, snapshots, mock(CaptureTap.class), kinds, store);
     }
 
     private MessageIndexSubscriptionEntity subscription(String pattern, Instant captureFrom, int retentionDays) {
@@ -105,6 +109,20 @@ class MessageIndexCoverageTest {
         // not capture, and the operator is told either way.
         when(subscriptions.findByClusterId(CLUSTER))
                 .thenReturn(List.of(subscription("ORDER.IN", Instant.now().minus(Duration.ofDays(365)), 2)));
+
+        List<Notice> notices = coverage.check(
+                CLUSTER,
+                ast("SELECT * FROM index.\"ORDER.IN\" WHERE timestamp > now() - interval '10 days'"),
+                List.of(target("ORDER.IN")));
+
+        assertThat(notices).hasSize(1);
+    }
+
+    @Test
+    void warnsWhenAQuotaDroppedWhatRetentionWouldKeep() {
+        when(subscriptions.findByClusterId(CLUSTER))
+                .thenReturn(List.of(subscription("ORDER.IN", Instant.now().minus(Duration.ofDays(365)), 30)));
+        when(store.heldSince()).thenReturn(Optional.of(Instant.now().minus(Duration.ofDays(3))));
 
         List<Notice> notices = coverage.check(
                 CLUSTER,

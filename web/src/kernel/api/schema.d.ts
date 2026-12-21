@@ -5441,6 +5441,7 @@ export interface components {
             quota: number;
             /** Format: int32 */
             quotaWarnPercent: number;
+            quotaTrims?: boolean;
         };
         UpdateExpectationRequest: {
             replyDestinations?: string[];
@@ -10576,6 +10577,7 @@ export interface components {
             quota: number;
             /** Format: int32 */
             quotaWarnPercent: number;
+            quotaTrims?: boolean;
             /** Format: int64 */
             rows?: number;
             /** Format: int64 */
