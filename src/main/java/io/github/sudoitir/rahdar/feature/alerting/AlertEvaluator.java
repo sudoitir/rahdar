@@ -94,7 +94,15 @@ public class AlertEvaluator {
                 log.warn("Installation alert rule {} has an unrecognised condition; skipping", rule.getId());
                 continue;
             }
-            anyTransition |= alone(rule, source::evaluate);
+            // Read outside the rule's transaction: one store that cannot be read would abort it for all the others.
+            Evaluation evaluation;
+            try {
+                evaluation = source.evaluate();
+            } catch (RuntimeException e) {
+                log.warn("Installation alert rule {} was not evaluated: {}", rule.getId(), e.toString());
+                continue;
+            }
+            anyTransition |= alone(rule, () -> evaluation);
         }
         if (anyTransition) {
             // The stream is per cluster and an installation alert shows in every cluster's view.
@@ -203,9 +211,14 @@ public class AlertEvaluator {
         return transitions;
     }
 
-    /** A state rule's alert holds its resolution, because a broker that flaps drives it; a threshold's does not. */
+    /**
+     * A cluster's state rule holds its resolution, because a broker that flaps drives it. A threshold's does not, nor
+     * does an installation's rule: its readings are an hour apart, so a hold would only add one more hour.
+     */
     private static int resolveSeconds(AlertRuleEntity rule) {
-        return "STATE".equals(rule.getKind()) ? AlertStateMachine.STATE_RESOLVE_SECONDS : 0;
+        return "STATE".equals(rule.getKind()) && rule.getClusterId() != null
+                ? AlertStateMachine.STATE_RESOLVE_SECONDS
+                : 0;
     }
 
     private void recordHistory(AlertRuleEntity rule, Transition t, Instant now) {
