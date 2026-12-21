@@ -43,6 +43,16 @@ Web 界面的所有操作都通过 `/api/v1` 下的 REST API 完成。OpenAPI �
 
 `GET /api/v1/operations` 按时间从新到旧列出操作。取下一页时，把 `next` 作为 `cursor` 传回。`scope` 为 `MINE` 或 `ALL`，`state`、`type` 和 `clusterId` 用来缩小范围。使用 API 令牌时，`MINE` 指用该令牌执行的操作。
 
+有些变更也可以按类型执行，每种类型的方式都相同。`GET /api/v1/operations/types` 列出这些类型及其输入的 JSON Schema：
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"input": {"clusterId": "…", "group": "billing", "to": "latest"}}' \
+  https://rahdar.example.com/api/v1/operations/types/subscription.seek/preview
+```
+
+预览说明会改什么、改多少，以及是立即执行还是等待审批。要执行变更，把同样的 `input` 和预览的 `etag` 发送到 `…/run`。如果目标在此期间发生了变化，请求会以 `stale-preview` 被拒绝。
+
 等待审批的变更返回 `202`，并在 `X-Rahdar-Held-Operation` 中给出请求的 id。请求和它的执行共用这个 id。
 
 ## 错误 {#errors}

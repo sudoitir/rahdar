@@ -149,6 +149,9 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
     Approvals approvals;
 
     @Autowired
+    OperationTypes types;
+
+    @Autowired
     HeldMaintenance maintenance;
 
     @Autowired
@@ -481,6 +484,20 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
 
         assertThat(service.purged).isEmpty();
         assertThat(provider.decisions).hasValue(0);
+    }
+
+    @Test
+    void anOperationRunByItsTypeIsHeldLikeAnyOther() {
+        Person alice = requester();
+        approversAre(approver());
+        signIn(alice);
+        Map<String, Object> input = Map.of("queue", "by-type");
+        OperationTypes.Plan plan = types.preview("test.purge", input);
+
+        assertThat(plan.decision().outcome()).isEqualTo(GatePreview.Outcome.HOLD);
+        assertThatThrownBy(() -> types.run("test.purge", input, plan.etag()))
+                .isInstanceOf(OperationHeldException.class);
+        assertThat(service.purged).isEmpty();
     }
 
     @Test

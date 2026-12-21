@@ -8354,6 +8354,237 @@
         }
       }
     },
+    "/api/v1/operations/types/{type}/run" : {
+      "post" : {
+        "tags" : [ "operation-controller" ],
+        "operationId" : "run",
+        "parameters" : [ {
+          "name" : "type",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperationRunRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperationDetailView"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/types/{type}/preview" : {
+      "post" : {
+        "tags" : [ "operation-controller" ],
+        "operationId" : "preview_1",
+        "parameters" : [ {
+          "name" : "type",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperationPreviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperationPlanView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inbox/read" : {
       "post" : {
         "tags" : [ "inbox-controller" ],
@@ -9555,7 +9786,7 @@
     "/api/v1/data/stores/{id}/preview" : {
       "post" : {
         "tags" : [ "data-controller" ],
-        "operationId" : "preview_1",
+        "operationId" : "preview_2",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -10333,7 +10564,7 @@
     "/api/v1/clusters/{clusterId}/transfers/preview" : {
       "post" : {
         "tags" : [ "transfer-controller" ],
-        "operationId" : "preview_2",
+        "operationId" : "preview_3",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -12580,7 +12811,7 @@
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/messages/produce/preview" : {
       "post" : {
         "tags" : [ "produce-controller" ],
-        "operationId" : "preview_3",
+        "operationId" : "preview_4",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -16682,7 +16913,7 @@
     "/api/v1/clusters/{clusterId}/kafka/quotas:preview" : {
       "post" : {
         "tags" : [ "kafka-quota-controller" ],
-        "operationId" : "preview_4",
+        "operationId" : "preview_5",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -19870,7 +20101,7 @@
     "/api/v1/clusters/{clusterId}/bulk/preview" : {
       "post" : {
         "tags" : [ "bulk-controller" ],
-        "operationId" : "preview_5",
+        "operationId" : "preview_6",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -26656,7 +26887,7 @@
     "/api/v1/teams/{teamId}/patterns/preview" : {
       "get" : {
         "tags" : [ "teams-controller" ],
-        "operationId" : "preview_6",
+        "operationId" : "preview_7",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -28167,6 +28398,84 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/OperationDetailView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/types" : {
+      "get" : {
+        "tags" : [ "operation-controller" ],
+        "operationId" : "types",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedViewOperationTypeView"
                 }
               }
             }
@@ -34923,7 +35232,7 @@
     "/api/v1/clusters/{clusterId}/dead-letters/rules/preview" : {
       "get" : {
         "tags" : [ "dead-letter-controller" ],
-        "operationId" : "preview_7",
+        "operationId" : "preview_8",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -44319,6 +44628,269 @@
         },
         "required" : [ "fieldErrors" ]
       },
+      "OperationRunRequest" : {
+        "type" : "object",
+        "properties" : {
+          "input" : {
+            "type" : "object",
+            "additionalProperties" : { },
+            "description" : "The same input as was previewed."
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "The preview's etag."
+          }
+        },
+        "required" : [ "etag", "input" ]
+      },
+      "HeldDisplayRowView" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "from" : {
+            "type" : [ "string", "null" ]
+          },
+          "to" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "label" ]
+      },
+      "OperationDetailView" : {
+        "type" : "object",
+        "properties" : {
+          "operation" : {
+            "$ref" : "#/components/schemas/OperationView"
+          },
+          "typeVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "display" : {
+            "type" : "array",
+            "description" : "What it changes, row by row.",
+            "items" : {
+              "$ref" : "#/components/schemas/HeldDisplayRowView"
+            }
+          },
+          "policy" : {
+            "type" : [ "string", "null" ],
+            "description" : "The policy that let it through, as id@version."
+          },
+          "approver" : {
+            "type" : [ "string", "null" ]
+          },
+          "bypassed" : {
+            "type" : "boolean",
+            "description" : "Whether approvals were switched off for an emergency."
+          },
+          "steps" : {
+            "type" : "array",
+            "description" : "The audit events it wrote, oldest first, at most 200.",
+            "items" : {
+              "$ref" : "#/components/schemas/OperationStepView"
+            }
+          },
+          "mine" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "bypassed", "display", "mine", "operation", "steps", "typeVersion" ]
+      },
+      "OperationStepView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The id of the audit event."
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "action" : {
+            "type" : "string"
+          },
+          "targetType" : {
+            "type" : [ "string", "null" ]
+          },
+          "targetName" : {
+            "type" : [ "string", "null" ]
+          },
+          "clusterId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "SUCCESS", "FAILURE", "REFUSED", "IN_DOUBT" ]
+          },
+          "affected" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "error" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "action", "at", "id", "outcome" ]
+      },
+      "OperationView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "The operation type, such as subscription.purge."
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "description" : "Where it stands. PARTIAL: part was done and part failed. OUTCOME_UNKNOWN: it may or may not have taken effect.",
+            "enum" : [ "HELD", "APPROVED", "REJECTED", "CANCELLED", "EXPIRED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "REFUSED", "OUTCOME_UNKNOWN" ]
+          },
+          "origin" : {
+            "type" : "string",
+            "description" : "Where it was asked for.",
+            "enum" : [ "CONSOLE", "API", "AGENT", "SYSTEM" ]
+          },
+          "username" : {
+            "type" : [ "string", "null" ]
+          },
+          "tokenName" : {
+            "type" : [ "string", "null" ]
+          },
+          "clusterId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "askedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "endedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "affected" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "How many things it changed; null when that is not known."
+          },
+          "error" : {
+            "type" : [ "string", "null" ]
+          },
+          "held" : {
+            "type" : "boolean",
+            "description" : "Whether it was held for approval first."
+          }
+        },
+        "required" : [ "askedAt", "held", "id", "origin", "state", "summary", "type" ]
+      },
+      "OperationPreviewRequest" : {
+        "type" : "object",
+        "properties" : {
+          "input" : {
+            "type" : "object",
+            "additionalProperties" : { },
+            "description" : "What the type takes; see its input schema."
+          }
+        },
+        "required" : [ "input" ]
+      },
+      "HeldEffectView" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "unit" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "count", "unit" ]
+      },
+      "HeldPolicyView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id", "version" ]
+      },
+      "OperationPlanView" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string"
+          },
+          "typeVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "display" : {
+            "type" : "array",
+            "description" : "What would change, row by row.",
+            "items" : {
+              "$ref" : "#/components/schemas/HeldDisplayRowView"
+            }
+          },
+          "traits" : {
+            "type" : "array",
+            "description" : "What kind of change it is, such as DESTRUCTIVE.",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "DESTRUCTIVE", "BULK", "SETTINGS", "ACCESS_CONTROL", "GATE_INTEGRITY" ]
+            }
+          },
+          "effect" : {
+            "$ref" : "#/components/schemas/HeldEffectView"
+          },
+          "outcome" : {
+            "type" : "string",
+            "description" : "RUN: it runs at once. HOLD: a second person must approve it. DENY: it is refused.",
+            "enum" : [ "RUN", "HOLD", "DENY" ]
+          },
+          "policy" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/HeldPolicyView"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why it would be refused."
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "Pins what this shows. Send it to run the operation."
+          }
+        },
+        "required" : [ "display", "effect", "etag", "outcome", "summary", "traits", "type", "typeVersion" ]
+      },
       "ReadRequest" : {
         "type" : "object",
         "properties" : {
@@ -44391,37 +44963,6 @@
           }
         },
         "required" : [ "paramsHash", "version", "vote" ]
-      },
-      "HeldDisplayRowView" : {
-        "type" : "object",
-        "properties" : {
-          "label" : {
-            "type" : "string"
-          },
-          "from" : {
-            "type" : [ "string", "null" ]
-          },
-          "to" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "label" ]
-      },
-      "HeldEffectView" : {
-        "type" : "object",
-        "properties" : {
-          "count" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "unit" : {
-            "type" : "string"
-          },
-          "detail" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "count", "unit" ]
       },
       "HeldEventView" : {
         "type" : "object",
@@ -44603,21 +45144,6 @@
           }
         },
         "required" : [ "authKind", "expiresAt", "id", "requestedAt", "requesterId", "requesterUsername", "state", "summary", "type" ]
-      },
-      "HeldPolicyView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string"
-          },
-          "version" : {
-            "type" : "string"
-          },
-          "name" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "id", "version" ]
       },
       "FindingView" : {
         "type" : "object",
@@ -53035,142 +53561,51 @@
         },
         "required" : [ "data", "hasNext", "pageSize" ]
       },
-      "OperationView" : {
+      "OperationTypeView" : {
         "type" : "object",
         "properties" : {
-          "id" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
           "type" : {
             "type" : "string",
-            "description" : "The operation type, such as subscription.purge."
+            "description" : "Its name in the address, such as kafka.topic.delete."
           },
-          "summary" : {
+          "description" : {
             "type" : "string"
           },
-          "state" : {
-            "type" : "string",
-            "description" : "Where it stands. PARTIAL: part was done and part failed. OUTCOME_UNKNOWN: it may or may not have taken effect.",
-            "enum" : [ "HELD", "APPROVED", "REJECTED", "CANCELLED", "EXPIRED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "REFUSED", "OUTCOME_UNKNOWN" ]
-          },
-          "origin" : {
-            "type" : "string",
-            "description" : "Where it was asked for.",
-            "enum" : [ "CONSOLE", "API", "AGENT", "SYSTEM" ]
-          },
-          "username" : {
-            "type" : [ "string", "null" ]
-          },
-          "tokenName" : {
-            "type" : [ "string", "null" ]
-          },
-          "clusterId" : {
-            "type" : [ "string", "null" ],
-            "format" : "uuid"
-          },
-          "askedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "endedAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time"
-          },
-          "affected" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int64",
-            "description" : "How many things it changed; null when that is not known."
-          },
-          "error" : {
-            "type" : [ "string", "null" ]
-          },
-          "held" : {
-            "type" : "boolean",
-            "description" : "Whether it was held for approval first."
+          "input" : {
+            "type" : "object",
+            "additionalProperties" : { },
+            "description" : "The JSON Schema of the input it takes."
           }
         },
-        "required" : [ "askedAt", "held", "id", "origin", "state", "summary", "type" ]
+        "required" : [ "description", "input", "type" ]
       },
-      "OperationDetailView" : {
+      "PagedViewOperationTypeView" : {
         "type" : "object",
         "properties" : {
-          "operation" : {
-            "$ref" : "#/components/schemas/OperationView"
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperationTypeView"
+            }
           },
-          "typeVersion" : {
+          "page" : {
             "type" : "integer",
             "format" : "int32"
           },
-          "display" : {
-            "type" : "array",
-            "description" : "What it changes, row by row.",
-            "items" : {
-              "$ref" : "#/components/schemas/HeldDisplayRowView"
-            }
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
           },
-          "policy" : {
-            "type" : [ "string", "null" ],
-            "description" : "The policy that let it through, as id@version."
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
           },
-          "approver" : {
-            "type" : [ "string", "null" ]
-          },
-          "bypassed" : {
-            "type" : "boolean",
-            "description" : "Whether approvals were switched off for an emergency."
-          },
-          "steps" : {
-            "type" : "array",
-            "description" : "The audit events it wrote, oldest first, at most 200.",
-            "items" : {
-              "$ref" : "#/components/schemas/OperationStepView"
-            }
-          },
-          "mine" : {
+          "hasNext" : {
             "type" : "boolean"
           }
         },
-        "required" : [ "bypassed", "display", "mine", "operation", "steps", "typeVersion" ]
-      },
-      "OperationStepView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "The id of the audit event."
-          },
-          "at" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "action" : {
-            "type" : "string"
-          },
-          "targetType" : {
-            "type" : [ "string", "null" ]
-          },
-          "targetName" : {
-            "type" : [ "string", "null" ]
-          },
-          "clusterId" : {
-            "type" : [ "string", "null" ],
-            "format" : "uuid"
-          },
-          "outcome" : {
-            "type" : "string",
-            "enum" : [ "PENDING", "SUCCESS", "FAILURE", "REFUSED", "IN_DOUBT" ]
-          },
-          "affected" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int64"
-          },
-          "error" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "action", "at", "id", "outcome" ]
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
       "AccessSummary" : {
         "type" : "object",

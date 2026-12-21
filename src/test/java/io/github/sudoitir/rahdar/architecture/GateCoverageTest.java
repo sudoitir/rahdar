@@ -10,6 +10,7 @@ import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import io.github.sudoitir.rahdar.kernel.approval.OperationTypes;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -229,8 +230,25 @@ class GateCoverageTest extends PostgresIntegrationTest {
     @Autowired
     List<GatedOperation<?>> operations;
 
+    /** The gated methods, and the one that takes any published type to the gate, so it cannot name one. */
+    private static Set<String> gates() {
+        Set<String> gates = gatedMethods().stream().map(GateCoverageTest::id).collect(Collectors.toSet());
+        gates.add(id(runsAnyType()));
+        return gates;
+    }
+
+    private static JavaMethod runsAnyType() {
+        return CLASSES.get(OperationTypes.class).getMethods().stream()
+                .filter(method -> method.getName().equals("run"))
+                .findFirst()
+                .orElseThrow();
+    }
+
     @Test
     void everyGatedMethodCallsTheGate() {
+        assertThat(callsTheGate(runsAnyType()))
+                .as("running an operation by its type calls the gate")
+                .isTrue();
         List<JavaMethod> gated = gatedMethods();
 
         assertThat(gated).as("the scan sees the gated methods").hasSizeGreaterThan(40);
@@ -275,7 +293,7 @@ class GateCoverageTest extends PostgresIntegrationTest {
 
     @Test
     void anEndpointDocumentsTheHeldResponseExactlyWhenItReachesTheGate() {
-        Set<String> gated = gatedMethods().stream().map(GateCoverageTest::id).collect(Collectors.toSet());
+        Set<String> gated = gates();
         List<String> undocumented = new ArrayList<>();
         List<String> stale = new ArrayList<>();
         for (JavaMethod endpoint : endpoints()) {
@@ -298,7 +316,7 @@ class GateCoverageTest extends PostgresIntegrationTest {
 
     @Test
     void everyMutatingEndpointReachesTheGateOrSaysWhyNot() {
-        Set<String> gated = gatedMethods().stream().map(GateCoverageTest::id).collect(Collectors.toSet());
+        Set<String> gated = gates();
         Set<String> ungated = new TreeSet<>();
         Set<String> needlessly = new TreeSet<>();
         Set<String> seen = new HashSet<>();

@@ -4,11 +4,17 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.github.sudoitir.rahdar.kernel.approval.OperationOrigin;
 import io.github.sudoitir.rahdar.kernel.approval.OperationState;
+import io.github.sudoitir.rahdar.kernel.approval.OperationTypes;
 import io.github.sudoitir.rahdar.kernel.approval.Operations;
 import io.github.sudoitir.rahdar.kernel.approval.web.HeldOperationViews.HeldDisplayRowView;
+import io.github.sudoitir.rahdar.kernel.approval.web.HeldOperationViews.HeldEffectView;
+import io.github.sudoitir.rahdar.kernel.approval.web.HeldOperationViews.HeldPolicyView;
+import io.github.sudoitir.rahdar.kernel.gate.GatePreview;
+import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 /** The wire shapes of the operations API. */
@@ -142,6 +148,72 @@ public final class OperationViews {
                     decided && d.approval().containsKey("bypass"),
                     d.steps().stream().map(OperationStepView::of).toList(),
                     d.mine());
+        }
+    }
+
+    public record OperationTypeView(
+            @Schema(requiredMode = REQUIRED, description = "Its name in the address, such as kafka.topic.delete.")
+            String type,
+
+            @Schema(requiredMode = REQUIRED) String description,
+
+            @Schema(requiredMode = REQUIRED, description = "The JSON Schema of the input it takes.")
+            Map<String, Object> input) {
+
+        static OperationTypeView of(OperationTypes.Published p) {
+            return new OperationTypeView(p.type(), p.description(), p.input());
+        }
+    }
+
+    public record OperationPreviewRequest(
+            @Schema(requiredMode = REQUIRED, description = "What the type takes; see its input schema.")
+            Map<String, Object> input) {}
+
+    public record OperationRunRequest(
+            @Schema(requiredMode = REQUIRED, description = "The same input as was previewed.")
+            Map<String, Object> input,
+
+            @Schema(requiredMode = REQUIRED, description = "The preview's etag.")
+            String etag) {}
+
+    public record OperationPlanView(
+            @Schema(requiredMode = REQUIRED) String type,
+            @Schema(requiredMode = REQUIRED) int typeVersion,
+            @Schema(requiredMode = REQUIRED) String summary,
+
+            @Schema(requiredMode = REQUIRED, description = "What would change, row by row.")
+            List<HeldDisplayRowView> display,
+
+            @Schema(requiredMode = REQUIRED, description = "What kind of change it is, such as DESTRUCTIVE.")
+            List<Trait> traits,
+
+            @Schema(requiredMode = REQUIRED) HeldEffectView effect,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "RUN: it runs at once. HOLD: a second person must approve it. DENY: it is refused.")
+            GatePreview.Outcome outcome,
+
+            @Schema(nullable = true) HeldPolicyView policy,
+
+            @Schema(nullable = true, description = "Why it would be refused.")
+            String reason,
+
+            @Schema(requiredMode = REQUIRED, description = "Pins what this shows. Send it to run the operation.")
+            String etag) {
+
+        static OperationPlanView of(OperationTypes.Plan p) {
+            return new OperationPlanView(
+                    p.type(),
+                    p.version(),
+                    p.summary(),
+                    p.display().stream().map(HeldDisplayRowView::of).toList(),
+                    p.traits().stream().sorted().toList(),
+                    HeldEffectView.of(p.effect()),
+                    p.decision().outcome(),
+                    HeldPolicyView.of(p.decision().policy()),
+                    p.decision().reason(),
+                    p.etag());
         }
     }
 }

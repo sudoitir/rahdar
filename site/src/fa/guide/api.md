@@ -43,6 +43,16 @@ endpoint فهرست همیشه یک پوشش (envelope) برمی‌گرداند�
 
 `GET /api/v1/operations` عملیات را از تازه‌ترین فهرست می‌کند. برای صفحه بعد، مقدار `next` را به شکل `cursor` بفرستید. `scope` یکی از `MINE` یا `ALL` است و `state`، `type` و `clusterId` فهرست را محدود می‌کنند. با توکن API، `MINE` یعنی آنچه با همان توکن انجام شده است.
 
+برخی تغییرها را می‌توان با نوعشان هم انجام داد، و روش آن برای همه یکی است. `GET /api/v1/operations/types` آن‌ها را همراه با JSON Schema ورودی‌شان فهرست می‌کند:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"input": {"clusterId": "…", "group": "billing", "to": "latest"}}' \
+  https://rahdar.example.com/api/v1/operations/types/subscription.seek/preview
+```
+
+پیش‌نمایش می‌گوید چه چیزی و چه مقدار تغییر می‌کند، و آیا بی‌درنگ اجرا می‌شود یا منتظر تأیید می‌ماند. برای انجام تغییر، همان `input` و `etag` پیش‌نمایش را به `…/run` بفرستید. اگر وضعیت از آن زمان تغییر کرده باشد، درخواست با `stale-preview` رد می‌شود.
+
 تغییری که منتظر تأیید است با `202` پاسخ می‌گیرد و شناسه درخواستش در `X-Rahdar-Held-Operation` می‌آید. درخواست و اجرای آن یک شناسه دارند.
 
 ## خطاها {#errors}

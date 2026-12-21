@@ -62,6 +62,19 @@ response, such as a bulk run, stays `RUNNING` until it is over.
 `MINE` or `ALL`, and `state`, `type` and `clusterId` narrow the list. With an API token, `MINE` is what was done with
 that token.
 
+Some changes can also be made by their type, the same way for each. `GET /api/v1/operations/types` lists them with the
+JSON Schema of what they take:
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"input": {"clusterId": "…", "group": "billing", "to": "latest"}}' \
+  https://rahdar.example.com/api/v1/operations/types/subscription.seek/preview
+```
+
+The preview says what would change, how much, and whether it would run at once or wait for approval. To make the change,
+send the same `input` and the preview's `etag` to `…/run`. It is refused with `stale-preview` when what it acts on has
+changed since.
+
 A change that waits for approval answers `202` and names its request in `X-Rahdar-Held-Operation`. The request and its
 run share that id.
 
