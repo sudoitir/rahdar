@@ -27,7 +27,7 @@ import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
-import io.github.sudoitir.rahdar.platform.scrape.ScrapeProperties;
+import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import io.github.sudoitir.rahdar.support.ModuleIntegrationTest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisNodes;
 import io.github.sudoitir.rahdar.system.artemis.MessageOperations;
@@ -143,7 +143,7 @@ class BulkModuleTest extends ModuleIntegrationTest {
 
     /** The aggregator's freshness window is a scrape-module setting. */
     @MockitoBean
-    ScrapeProperties scrapeProperties;
+    ScrapeCadence scrapeCadence;
 
     /** The resources module's MCP tools read the MCP module's own settings. */
     @MockitoBean

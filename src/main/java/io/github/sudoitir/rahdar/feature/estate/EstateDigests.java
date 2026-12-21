@@ -21,7 +21,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.Bucket;
-import io.github.sudoitir.rahdar.platform.scrape.ScrapeProperties;
+import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
@@ -132,7 +132,7 @@ public class EstateDigests {
     private final MetricSamples samples;
     private final DeadLetterCache deadLetters;
     private final ScopeHierarchy hierarchy;
-    private final ScrapeProperties scrape;
+    private final ScrapeCadence cadence;
 
     private final ConcurrentMap<UUID, Held> held = new ConcurrentHashMap<>();
 
@@ -256,7 +256,7 @@ public class EstateDigests {
                 .filter(Objects::nonNull)
                 .max(Comparator.naturalOrder())
                 .orElse(null);
-        Duration staleAfter = scrape.tierCInterval().multipliedBy(2);
+        Duration staleAfter = cadence.staleAfter();
         boolean stale = asOf != null && asOf.isBefore(now.minus(staleAfter));
         boolean emptyIsKnown = rows.isEmpty()
                 && reach.state() != ClusterReach.ReachState.NEVER_CONTACTED
