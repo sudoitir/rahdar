@@ -128,7 +128,7 @@ Dashboard 把三种系统放在同一页，各系统的健康状况用同一把�
 比起宣传，对比文章更需要坦白局限：
 
 - 它管理你已经在运行的 broker，不负责从零安装或配置。
-- 它支持 Kafka 2.8 及以上、RabbitMQ 3.13 及以上、Artemis 2.33.0 及以上。更旧的集群会被拒绝，并提示支持的版本范围。不支持 ActiveMQ Classic。
+- 它支持 Kafka 2.1 及以上、RabbitMQ 3.13 及以上、ActiveMQ Classic 5.18 及以上、Artemis 2.33.0 及以上。更旧的集群会被拒绝，并提示支持的版本范围。
 - 它不是消息队列客户端。SQL Console 是只读的。
 
 各系统的细节见 [Kafka](/zh/guide/kafka)、[RabbitMQ](/zh/guide/rabbitmq) 和 [Artemis](/zh/guide/artemis) 指南。
