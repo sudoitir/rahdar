@@ -42,7 +42,7 @@ class CurrentRatesTest {
     }
 
     private static SamplePair pair(UUID node, long newerAgo, double newer, long olderAgo, double older) {
-        return new SamplePair(node, NOW.minusSeconds(newerAgo), newer, NOW.minusSeconds(olderAgo), older);
+        return new SamplePair(node, NOW.minusSeconds(newerAgo), newer, NOW.minusSeconds(olderAgo), older, null);
     }
 
     private Reading read(ClusterNode left, ClusterNode right, SamplePair... pairs) {
@@ -86,9 +86,20 @@ class CurrentRatesTest {
         assertThat(reading.seen().rate()).isEqualTo(1.0);
     }
 
+    /** The first sample after an outage makes a pair with the last one before it, and averages the outage in. */
+    @Test
+    void aPairThatSpansAnOutageIsNotARate() {
+        SamplePair overOutage = new SamplePair(LEFT, NOW, 153, NOW.minusSeconds(277), 0, Duration.ofSeconds(61));
+        SamplePair fromTheFullSweep =
+                new SamplePair(LEFT, NOW, 1_500, NOW.minusSeconds(320), 0, Duration.ofSeconds(310));
+
+        assertThat(CurrentRates.rate(overOutage, NOW)).isNull();
+        assertThat(CurrentRates.rate(fromTheFullSweep, NOW).rate()).isGreaterThan(4);
+    }
+
     @Test
     void aSubjectNeverSampledIsSilentEverywhere() {
-        Reading reading = read(node(LEFT, "a"), node(RIGHT, "b"), new SamplePair(LEFT, null, 0, null, 0));
+        Reading reading = read(node(LEFT, "a"), node(RIGHT, "b"), new SamplePair(LEFT, null, 0, null, 0, null));
 
         assertThat(reading.seen()).isNull();
         assertThat(reading.complete()).isFalse();

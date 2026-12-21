@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,55 +87,86 @@ public class MetricSamples {
         }
     }
 
-    /** The last two samples of one series; {@code olderAt} is null when it has only one. */
-    record SamplePair(UUID nodeId, Instant newerAt, double newer, Instant olderAt, double older) {}
+    /**
+     * The last two samples of one series.
+     *
+     * @param olderAt null when the series has only one, and {@code newerAt} too when it has none
+     * @param usualGap the time between the older one and the one before it; null when there is none
+     */
+    record SamplePair(UUID nodeId, Instant newerAt, double newer, Instant olderAt, double older, Duration usualGap) {}
+
+    private record Series(String subscription, UUID nodeId) {}
+
+    private record Sample(Instant at, double value) {}
 
     /**
      * Two samples closer than this are not a rate: each replica stores a series on its own clock, so two can land
      * moments apart.
      */
-    private static final int MIN_PAIR_SECONDS = 10;
+    private static final Duration MIN_GAP = Duration.ofSeconds(10);
+
+    /** Enough for three samples when two replicas have stored each of them. */
+    private static final int LAST_SAMPLES = 5;
 
     /**
-     * The newest sample since {@code from} of every subscription in the cluster's snapshot on every node, with the
-     * newest one before it. Two index probes for each, so the cost does not grow with the window. A subscription
-     * without a sample has an entry with no time at all.
+     * The last samples since {@code from} of every subscription in the cluster's snapshot on every node, as pairs. One
+     * index probe for each, so the cost does not grow with the window. A subscription without a sample has an entry
+     * with no time at all.
      */
     Map<String, List<SamplePair>> lastPairs(UUID clusterId, String metric, Instant from, Instant now) {
         String sql = """
-                SELECT s.subscription, s.node_id, newer.ts AS newer_ts, newer.value AS newer_value,
-                       older.ts AS older_ts, older.value AS older_value
+                SELECT s.subscription, s.node_id, last.ts, last.value
                   FROM subscription_snapshot s
                   LEFT JOIN LATERAL (
                        SELECT m.ts, m.value FROM metric_sample m
                         WHERE m.cluster_id = :clusterId AND m.subject_kind = 'QUEUE'
                           AND m.subject_path = s.subscription AND m.metric = :metric AND m.node_id = s.node_id
                           AND m.ts >= :from AND m.ts < :to
-                        ORDER BY m.ts DESC LIMIT 1) newer ON true
-                  LEFT JOIN LATERAL (
-                       SELECT m.ts, m.value FROM metric_sample m
-                        WHERE m.cluster_id = :clusterId AND m.subject_kind = 'QUEUE'
-                          AND m.subject_path = s.subscription AND m.metric = :metric AND m.node_id = s.node_id
-                          AND m.ts >= :from AND m.ts < :to
-                          AND m.ts <= newer.ts - make_interval(secs => %d)
-                        ORDER BY m.ts DESC LIMIT 1) older ON true
+                        ORDER BY m.ts DESC LIMIT %d) last ON true
                  WHERE s.cluster_id = :clusterId
-                """.formatted(MIN_PAIR_SECONDS);
+                """.formatted(LAST_SAMPLES);
         // The database stamps samples with its own clock, which may run ahead of this one.
         MapSqlParameterSource p = windowParams(clusterId, metric, from, now.plus(Duration.ofMinutes(5)));
-        Map<String, List<SamplePair>> out = new HashMap<>();
+        Map<Series, List<Sample>> series = new HashMap<>();
         jdbc.query(sql, p, rs -> {
-            Timestamp newerAt = rs.getTimestamp("newer_ts");
-            Timestamp olderAt = rs.getTimestamp("older_ts");
-            out.computeIfAbsent(rs.getString("subscription"), k -> new ArrayList<>())
-                    .add(new SamplePair(
-                            rs.getObject(NODE_ID, UUID.class),
-                            newerAt == null ? null : newerAt.toInstant(),
-                            rs.getDouble("newer_value"),
-                            olderAt == null ? null : olderAt.toInstant(),
-                            rs.getDouble("older_value")));
+            List<Sample> samples = series.computeIfAbsent(
+                    new Series(rs.getString("subscription"), rs.getObject(NODE_ID, UUID.class)),
+                    k -> new ArrayList<>(LAST_SAMPLES));
+            Timestamp at = rs.getTimestamp("ts");
+            if (at != null) {
+                samples.add(new Sample(at.toInstant(), rs.getDouble("value")));
+            }
         });
+        Map<String, List<SamplePair>> out = new HashMap<>();
+        series.forEach((key, samples) ->
+                out.computeIfAbsent(key.subscription(), k -> new ArrayList<>()).add(pair(key.nodeId(), samples)));
         return out;
+    }
+
+    private static SamplePair pair(UUID nodeId, List<Sample> samples) {
+        samples.sort(Comparator.comparing(Sample::at).reversed());
+        Sample newer = samples.isEmpty() ? null : samples.getFirst();
+        Sample older = before(newer, samples);
+        Sample oldest = before(older, samples);
+        return new SamplePair(
+                nodeId,
+                newer == null ? null : newer.at(),
+                newer == null ? 0 : newer.value(),
+                older == null ? null : older.at(),
+                older == null ? 0 : older.value(),
+                oldest == null ? null : Duration.between(oldest.at(), older.at()));
+    }
+
+    /** The newest sample at least {@link #MIN_GAP} before {@code sample}; null when there is none. */
+    private static Sample before(Sample sample, List<Sample> newestFirst) {
+        if (sample == null) {
+            return null;
+        }
+        Instant latest = sample.at().minus(MIN_GAP);
+        return newestFirst.stream()
+                .filter(s -> !s.at().isAfter(latest))
+                .findFirst()
+                .orElse(null);
     }
 
     /**

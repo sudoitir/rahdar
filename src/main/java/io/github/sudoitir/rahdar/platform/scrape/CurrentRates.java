@@ -22,7 +22,8 @@ import org.springframework.stereotype.Component;
  * a queue only the full sweep reads has a rate too, averaged over the time between its samples.
  *
  * <p>A node gives no rate when it has fewer than two samples, when its counter went backwards (the broker restarted,
- * so the difference says nothing), or when its newest sample is too old to stand for now. Such a node is reported as
+ * so the difference says nothing), when its last two samples lie much further apart than the ones before (the node was
+ * away, and its silence would be averaged in), or when its newest sample is too old to stand for now. Such a node is reported as
  * silent, never as zero.
  */
 @Component
@@ -106,6 +107,10 @@ public class CurrentRates {
             return null;
         }
         Duration span = Duration.between(pair.olderAt(), pair.newerAt());
+        if (pair.usualGap() != null
+                && span.compareTo(pair.usualGap().multipliedBy(2).plus(SLACK)) > 0) {
+            return null;
+        }
         Duration expected = span.multipliedBy(3).dividedBy(2).plus(SLACK);
         Duration standsFor = expected.compareTo(FRESH) > 0 ? expected : FRESH;
         if (Duration.between(pair.newerAt(), now).compareTo(standsFor) > 0) {
