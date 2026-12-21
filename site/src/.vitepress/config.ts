@@ -3,8 +3,11 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createContentLoader, defineConfig, type DefaultTheme, type HeadConfig, type PageData } from 'vitepress';
+import { agentMarkdown, copyUrlOf, hasMarkdownCopy, llmsFull, llmsTxt, minimumVersions, pagePath, type LlmsEntry } from '../../scripts/agent-markdown.ts';
 import { withBlogCsp } from '../../scripts/blog-csp.ts';
+import { redirectStub } from '../../scripts/redirect-stub.ts';
 import { NAME, ORIGIN as SITE_ORIGIN, REPO as SITE_REPO } from './brand.ts';
+import { ENGLISH_ONLY } from './theme/englishOnly.ts';
 import { meta as homeMeta } from './theme/home/content.ts';
 
 // ADR-0201. The site is served from the apex of its own domain, so `base` is the
@@ -232,6 +235,9 @@ function seoHead(pageData: PageData, fullTitle: string, description: string, src
   const post = isPost(rel);
   const head: HeadConfig[] = [['link', { rel: 'canonical', href: canonical }]];
 
+  // The page as Markdown, for agents and AI search (ADR-0276).
+  if (typeof fm.agentMarkdown === 'string') head.push(['link', { rel: 'alternate', type: 'text/markdown', href: fm.agentMarkdown }]);
+
   head.push([
     'meta',
     { name: 'robots', content: NOINDEX.test(rel) ? 'noindex, follow' : 'max-image-preview:large, max-snippet:-1' },
@@ -361,6 +367,104 @@ async function postsOf(locale: Locale) {
     .sort((a, b) => +new Date(b.frontmatter.date) - +new Date(a.frontmatter.date));
 }
 
+const LLMS_LABELS = {
+  root: { systems: 'Supported systems (minimum release)', licence: 'Licence', start: 'Start here' },
+  fa: { systems: 'سیستم‌های پشتیبانی‌شده (کمینه نسخه)', licence: 'مجوز', start: 'شروع' },
+  zh: { systems: '支持的系统（最低版本）', licence: '许可证', start: '开始' },
+} as const;
+const LANGUAGE_NAME = { root: 'English', fa: 'Persian', zh: 'Chinese' } as const;
+
+/** A page's title: its frontmatter, else its first heading. */
+const titleFrom = (fm: Record<string, unknown>, src: string): string =>
+  String(fm.title ?? /^#\s+(.+?)\s*(?:\{#[^}\s]+\})?\s*$/m.exec(src)?.[1] ?? NAME);
+
+/**
+ * Every page that asks to be indexed also exists as Markdown at its source path, `/guide/kafka.md`, with the sources it
+ * links to; `/llms.txt` indexes them per language and `/llms-full.txt` joins the English guide and blog (ADR-0276).
+ */
+async function writeAgentFiles(outDir: string, pages: string[]): Promise<void> {
+  const items = await createContentLoader('**/*.md', { includeSrc: true }).load();
+  const byUrl = new Map(items.map((i) => [i.url, i]));
+  const copies = pages.flatMap((rel) => {
+    const item = byUrl.get(pathOf(rel));
+    if (!item || !hasMarkdownCopy(rel, NOINDEX, item.frontmatter.layout)) return [];
+    const fm = item.frontmatter;
+    const title = titleFrom(fm, item.src ?? '');
+    const published = isPost(rel) && fm.date ? new Date(fm.date as string).toISOString().slice(0, 10) : undefined;
+    const { text } = agentMarkdown({ origin: ORIGIN, relativePath: rel, title, published, body: item.src ?? '' });
+    const entry: LlmsEntry = { title, url: copyUrlOf(ORIGIN, rel), description: typeof fm.description === 'string' ? fm.description : undefined };
+    return [{ rel, locale: localeOf(rel), text, entry, fm }];
+  });
+  for (const c of copies) {
+    await mkdir(dirname(join(outDir, c.rel)), { recursive: true });
+    await writeFile(join(outDir, c.rel), c.text);
+  }
+
+  const guideOrder = GUIDE.flatMap(([, ps]) => ps as readonly string[]);
+  const rank = (rel: string) => {
+    const at = guideOrder.indexOf(withoutLocale(rel).replace(/^guide\//, '').replace(/\.md$/, ''));
+    return at < 0 ? guideOrder.length : at;
+  };
+  const minimums = minimumVersions(items.find((i) => i.url === '/guide/supported-versions')?.src ?? '');
+  const home = (locale: Locale) => byUrl.get('/' + LOCALES[locale].prefix)?.frontmatter;
+  const summaryOf = (locale: Locale): string => {
+    if (locale === 'root') return homeMeta.description;
+    const head = (home(locale)?.head ?? []) as unknown[][];
+    const meta = head.find((h) => (h[1] as Record<string, string>)?.name === 'description')?.[1] as Record<string, string> | undefined;
+    return meta?.content ?? homeMeta.description;
+  };
+  const of = (locale: Locale, prefix: string) => copies.filter((c) => c.locale === locale && withoutLocale(c.rel).startsWith(prefix));
+  for (const locale of LOCALE_KEYS) {
+    const labels = LLMS_LABELS[locale];
+    const guide = of(locale, 'guide/').sort((a, b) => rank(a.rel) - rank(b.rel));
+    const blog = of(locale, 'blog/').filter((c) => !c.fm.draft).sort((a, b) => +new Date(b.fm.date as string) - +new Date(a.fm.date as string));
+    const quickstart = guide.find((c) => withoutLocale(c.rel) === 'guide/quickstart.md');
+    const prefix = LOCALES[locale].prefix;
+    const text = llmsTxt({
+      name: NAME,
+      summary: summaryOf(locale),
+      facts: [
+        ...(minimums.length ? [`${labels.systems}: ${minimums.map((m) => `${m.system} ${m.minimum}`).join(', ')}`] : []),
+        `${labels.licence}: Apache-2.0`,
+        ...(quickstart ? [`${labels.start}: [${quickstart.entry.title}](${quickstart.entry.url})`] : []),
+      ],
+      sections: [
+        { heading: 'Guide', entries: guide.map((c) => c.entry) },
+        { heading: 'Blog', entries: blog.map((c) => c.entry) },
+        { heading: 'Reference', entries: [...of(locale, 'reference/'), ...of(locale, 'problems/')].map((c) => c.entry) },
+        {
+          heading: 'Optional',
+          entries: LOCALE_KEYS.filter((l) => l !== locale).map((l) => ({
+            title: `${NAME} in ${LANGUAGE_NAME[l]}`,
+            url: ORIGIN + LOCALES[l].prefix + 'llms.txt',
+            description: `The guide and the blog in ${LANGUAGE_NAME[l]}`,
+          })),
+        },
+      ],
+    });
+    await writeFile(join(outDir, prefix + 'llms.txt'), text);
+    if (locale === 'root') {
+      const full = llmsFull(NAME, summaryOf(locale), [...guide, ...blog].map((c) => c.text));
+      await writeFile(join(outDir, 'llms-full.txt'), full);
+    }
+  }
+}
+
+/**
+ * The reference tree and the problem types are English only, and an old language switcher linked them under /fa/ and
+ * /zh/, which Search Console reports as 404s. Each address now sends a reader to the English page (ADR-0276).
+ */
+async function writeRedirectStubs(outDir: string, pages: string[]): Promise<void> {
+  for (const rel of pages.filter((p) => ENGLISH_ONLY.test(p))) {
+    const html = redirectStub(ORIGIN, pagePath(rel));
+    const file = rel.replace(/\.md$/, '.html');
+    for (const locale of ['fa', 'zh'] as const) {
+      await mkdir(dirname(join(outDir, locale, file)), { recursive: true });
+      await writeFile(join(outDir, locale, file), html);
+    }
+  }
+}
+
 export default defineConfig({
   base: BASE,
   lang: 'en',
@@ -375,6 +479,10 @@ export default defineConfig({
       page.titleTemplate = false;
     }
     if (withoutLocale(page.relativePath) === 'blog/index.md') page.frontmatter.pageClass = 'blog-index';
+    // The address of the page's Markdown copy: the head names it and the theme's Copy page control fetches it.
+    if (!page.isNotFound && hasMarkdownCopy(page.relativePath, NOINDEX, page.frontmatter.layout)) {
+      page.frontmatter.agentMarkdown = copyUrlOf(ORIGIN, page.relativePath);
+    }
     // A page's search title can be longer than its sidebar label: `seoTitle` is the whole <title> (ADR-0253).
     if (typeof page.frontmatter.seoTitle === 'string') {
       page.title = page.frontmatter.seoTitle;
@@ -413,6 +521,8 @@ export default defineConfig({
       await mkdir(dir, { recursive: true });
       await writeFile(join(dir, 'feed.xml'), atomFeed(posts, locale, FEED_TITLE[locale]));
     }
+    await writeAgentFiles(siteConfig.outDir, siteConfig.pages);
+    await writeRedirectStubs(siteConfig.outDir, siteConfig.pages);
   },
   lastUpdated: true,
   sitemap: {

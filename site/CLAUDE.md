@@ -9,8 +9,9 @@ VitePress, deployed by `pages.yml` (ADR-0061, ADR-0253, ADR-0259). Every guide p
   `vitepress build`, `check-built-origins` (blog loads nothing foreign), `check-built-site` (every reference resolves, one
   canonical, hreflang reciprocal, sitemap = the pages that are not `noindex`, feeds and data files). A new page kind joins
   `NOINDEX` in `config.ts` only if it should stay out of search; a new language-only tree joins `ENGLISH_ONLY` in
-  `theme/langs.ts`.
+  `theme/englishOnly.ts`, which also writes their redirect stubs under `fa/` and `zh/` (ADR-0276).
 - **After a deploy** the `smoke` job runs `scripts/smoke-live.ts` against the live site. Hashed assets of the last 7 days are
   carried forward (`scripts/keep-assets.ts`); `theme/recover.ts` reloads once a page that exists but rendered "not found".
 - Rules are pure modules with `node --test` units beside them (`built-site.ts`, `recover.ts`, `keep-assets.ts`); prove a new rule fails.
+- Every indexable page also has a Markdown copy at `<path>.md`, plus `llms.txt` and `llms-full.txt` (`scripts/agent-markdown.ts`, ADR-0276).
 - Posts and translated pages: no em dash, en dash or middle dot. A blog post loads nothing from another origin (ADR-0256).

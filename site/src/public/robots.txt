@@ -1,5 +1,6 @@
 # Rahdar — https://rahdar.dev/
 # Everything here is public documentation for an Apache-2.0 project.
+# Agents: a Markdown index of every page is at https://rahdar.dev/llms.txt (the whole guide and blog in one file: /llms-full.txt)
 User-agent: *
 Allow: /
 

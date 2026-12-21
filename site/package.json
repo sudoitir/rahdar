@@ -9,7 +9,7 @@
     "check-locales": "node --experimental-strip-types scripts/check-locales.ts",
     "check-built-origins": "node --experimental-strip-types scripts/check-built-origins.ts",
     "check-built-site": "node --experimental-strip-types scripts/check-built-site.ts",
-    "test": "node --experimental-strip-types --test scripts/post-origins.test.ts scripts/built-origins.test.ts scripts/built-site.test.ts scripts/recover.test.ts scripts/keep-assets.test.ts scripts/smoke-live.test.ts scripts/problem-pages.test.ts",
+    "test": "node --experimental-strip-types --test scripts/post-origins.test.ts scripts/built-origins.test.ts scripts/built-site.test.ts scripts/recover.test.ts scripts/keep-assets.test.ts scripts/smoke-live.test.ts scripts/problem-pages.test.ts scripts/agent-markdown.test.ts scripts/redirect-stub.test.ts",
     "dev": "npm run prepare-docs && vitepress dev src",
     "build": "npm run prepare-docs && npm test && npm run check-home && npm run check-locales && vitepress build src && npm run check-built-origins && npm run check-built-site",
     "preview": "vitepress preview src"

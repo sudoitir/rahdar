@@ -1,5 +1,6 @@
 import { computed } from 'vue';
 import { useData } from 'vitepress';
+import { ENGLISH_ONLY } from './englishOnly.ts';
 
 /**
  * VitePress's own `useLangs` (theme-default/composables/langs), with one change: a page that exists in English only
@@ -7,8 +8,6 @@ import { useData } from 'vitepress';
  * exist. Every other page has its counterpart in every language (`scripts/check-locales.ts`). Without this the
  * language menu of every reference page linked a 404 (ADR-0253). `config.ts` aliases the theme's import to this file.
  */
-const ENGLISH_ONLY = /^(?:reference|problems)\//;
-
 export function useLangs({ correspondingLink = false } = {}) {
   const { site, localeIndex, page, theme, hash } = useData();
   const currentLang = computed(() => ({
