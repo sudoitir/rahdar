@@ -148,7 +148,7 @@ class McpApprovalGateTest extends PostgresIntegrationTest {
 
         assertThat(text(response))
                 .isEqualTo("Held for approval: Purge queue orders on prod-eu (request " + heldId
-                        + "). A second person must approve it in Rahdar: /approvals/" + heldId);
+                        + "). A second person must approve it in Rahdar: /operations/" + heldId);
     }
 
     @Test

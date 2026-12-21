@@ -86,7 +86,7 @@ record HeldRow(
 
     /** The link to the request's page in the console. */
     String link() {
-        return "/approvals/" + id;
+        return "/operations/" + id;
     }
 
     HeldOperationView view() {

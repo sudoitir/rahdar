@@ -60,7 +60,7 @@ describe('sameViewOn', () => {
 describe('the estate entry an address is under (ADR-0235)', () => {
   it('is the Dashboard only at the root, and the longest matching entry elsewhere', () => {
     expect(matchEstate('/', FEATURES)?.item?.label).toBe('Dashboard');
-    expect(matchEstate('/approvals/0193', FEATURES)?.item?.label).toBe('Approvals');
+    expect(matchEstate('/operations/0193', FEATURES)?.item?.label).toBe('Operations');
     expect(matchEstate('/clusters/new', FEATURES)?.item?.label).toBe('Clusters');
     expect(matchEstate('/clusters', FEATURES)).toMatchObject({ groupLabel: 'Overview' });
     expect(matchEstate('/settings', FEATURES)).toMatchObject({ groupLabel: 'Administration' });

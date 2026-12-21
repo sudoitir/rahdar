@@ -35,7 +35,7 @@ function Open({ item }: Readonly<{ item: AttentionRowData }>) {
       </Link>
     );
   }
-  const to = view === 'cluster' ? `/clusters/${id}` : `/approvals/${id}`;
+  const to = view === 'cluster' ? `/clusters/${id}` : `/operations/${id}`;
   return (
     <Link to={to} className={linkClasses.link} aria-label={label}>
       Open

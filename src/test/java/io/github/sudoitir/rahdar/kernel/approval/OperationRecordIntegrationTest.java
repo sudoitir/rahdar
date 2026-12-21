@@ -41,11 +41,15 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * Every change that passes the gate is recorded without any approvals installed (ADR-0278): one record for one change,
+ * Every change that passes the gate is recorded without any approvals installed (ADR-0279): one record for one change,
  * with how it really ended, readable by who made it and by those who may read its scope.
  */
 @Import(GateTestKit.class)
@@ -131,6 +135,20 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
         assertThat(jdbc.queryForObject(
                         "SELECT string_agg(o::text, ' ') FROM operation_run o WHERE user_id = ?", String.class, alice))
                 .doesNotContain("s3cret");
+    }
+
+    @Test
+    void theResponseNamesTheOperationTheRequestMade() {
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(new MockHttpServletRequest(), response));
+        try {
+            service.purge(ORDERS);
+        } finally {
+            RequestContextHolder.resetRequestAttributes();
+        }
+
+        assertThat(response.getHeader("X-Rahdar-Operation"))
+                .isEqualTo(mine().getFirst().id().toString());
     }
 
     @Test
@@ -307,6 +325,12 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
         signIn(UUID.randomUUID(), "bob", GateTestKit.SERVICE_PERMISSION);
         assertThatThrownBy(() -> operations.get(id)).isInstanceOf(NotFoundException.class);
         assertThat(mine()).isEmpty();
+        service.purge(new PurgeParams("bobs", null));
+        assertThat(operations
+                        .list(Operations.Scope.ALL, null, null, List.of(), null, 50)
+                        .items())
+                .extracting(Operations.Summary::username)
+                .contains("bob");
         assertThat(operations
                         .list(Operations.Scope.ALL, null, null, List.of(), null, 50)
                         .items())

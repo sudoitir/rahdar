@@ -43,7 +43,7 @@ public class Operations {
     /** Whose operations a list shows. */
     public enum Scope {
         MINE,
-        /** Everyone's that the current user may read. */
+        /** The current user's own, and everyone's they may read. */
         ALL
     }
 
@@ -90,10 +90,11 @@ public class Operations {
             Scope scope, UUID clusterId, String type, Collection<OperationState> states, UUID before, int limit) {
         RahdarPrincipal me = principal();
         Readable readable = scope == Scope.MINE
-                ? new Readable(me.userId(), tokenOf(me), List.of(), false)
+                ? new Readable(me.userId(), tokenOf(me), true, List.of(), false)
                 : new Readable(
-                        null,
-                        null,
+                        me.userId(),
+                        tokenOf(me),
+                        false,
                         store.clusters().stream()
                                 .filter(id -> permissions.can(me, id, Permissions.CLUSTER_READ))
                                 .toList(),

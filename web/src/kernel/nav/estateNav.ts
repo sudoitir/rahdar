@@ -11,7 +11,7 @@ import { ESTATE_NAV_GROUPS, type EstateNavGroupId } from './estateGroups.ts';
 export const KERNEL_ESTATE_NAV: readonly EstateNavContribution[] = [
   { group: 'overview', order: 0, label: 'Dashboard', icon: IconLayoutDashboard, path: '' },
   { group: 'activity', order: 10, label: 'Inbox', icon: IconInbox, path: 'inbox', hotkey: 'i', Badge: InboxBadge },
-  { group: 'activity', order: 20, label: 'Approvals', icon: IconChecklist, path: 'approvals' },
+  { group: 'activity', order: 20, label: 'Operations', icon: IconChecklist, path: 'operations' },
   {
     group: 'administration',
     order: 10,

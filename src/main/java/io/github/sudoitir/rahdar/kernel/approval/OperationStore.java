@@ -120,14 +120,13 @@ class OperationStore {
             String error) {}
 
     /**
-     * Whose operations a list shows.
+     * Whose operations a list shows: the reader's own, and unless {@code ownOnly} everyone's they may read.
      *
-     * @param userId only this user's, or null for everyone's within the other limits
-     * @param tokenId with a user, only what they did with this API token
+     * @param tokenId the API token the reader came in with, which owns only what was done with it; null for a session
      * @param clusters the clusters whose operations are readable
      * @param installation whether those of no existing cluster are readable too
      */
-    record Readable(UUID userId, UUID tokenId, Collection<UUID> clusters, boolean installation) {}
+    record Readable(UUID userId, UUID tokenId, boolean ownOnly, Collection<UUID> clusters, boolean installation) {}
 
     /** What a list is narrowed to; null and empty mean everything. */
     record Filter(UUID clusterId, String type, Collection<OperationState> states) {}
@@ -245,15 +244,14 @@ class OperationStore {
             String table, String owner, Readable readable, Filter filter, UUID before, List<Object> args) {
         StringBuilder sql = new StringBuilder();
         String cluster = table + ".cluster_id";
-        if (readable.userId() != null) {
-            sql.append(" AND ").append(owner).append(" = ?");
-            args.add(readable.userId());
-            if (readable.tokenId() != null) {
-                sql.append(" AND ").append(table).append(".token_id = ?");
-                args.add(readable.tokenId());
-            }
-        } else {
-            sql.append(" AND (").append(cluster).append(" = ANY (?::uuid[])");
+        String own = owner + " = ?" + (readable.tokenId() == null ? "" : " AND " + table + ".token_id = ?");
+        sql.append(" AND ((").append(own).append(")");
+        args.add(readable.userId());
+        if (readable.tokenId() != null) {
+            args.add(readable.tokenId());
+        }
+        if (!readable.ownOnly()) {
+            sql.append(" OR ").append(cluster).append(" = ANY (?::uuid[])");
             args.add(array(readable.clusters()));
             if (readable.installation()) {
                 sql.append(" OR ")
@@ -262,8 +260,8 @@ class OperationStore {
                         .append(cluster)
                         .append(")");
             }
-            sql.append(")");
         }
+        sql.append(")");
         if (filter.clusterId() != null) {
             sql.append(" AND ").append(cluster).append(" = ?");
             args.add(filter.clusterId());

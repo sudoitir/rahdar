@@ -14,9 +14,9 @@ import {
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import type { HeldOperationSummary } from './api.ts';
-import { ApprovalsView } from './ApprovalsView.tsx';
 import { HELD_ID, detail, summary } from './fixtures.ts';
 import { MyRequests } from './MyRequests.tsx';
+import { WaitingRequests } from './WaitingRequests.tsx';
 
 /** Answers the list per scope; records what each request asked for. */
 function serveLists(lists: Partial<Record<'MINE' | 'DECIDABLE', HeldOperationSummary[]>>, next: string | null = null) {
@@ -37,11 +37,10 @@ function renderAt(path: string, View: () => React.ReactNode) {
   const routes = [
     createRoute({
       getParentRoute: () => root,
-      path: 'approvals',
+      path: 'waiting',
       component: View,
-      validateSearch: (raw: Record<string, unknown>) => (raw.tab === 'mine' ? { tab: 'mine' } : {}),
     }),
-    createRoute({ getParentRoute: () => root, path: 'approvals/$id', component: () => <p>Request page</p> }),
+    createRoute({ getParentRoute: () => root, path: 'operations/$id', component: () => <p>Request page</p> }),
     createRoute({ getParentRoute: () => root, path: 'account', component: View }),
   ];
   const router = createRouter({
@@ -76,7 +75,7 @@ describe('MyRequests', () => {
     expect(within(items[2]!).getByText('Failed')).toBeInTheDocument();
     expect(within(items[0]!).getByRole('link', { name: 'Purge subscription orders.dlq on prod-eu' })).toHaveAttribute(
       'href',
-      `/approvals/${HELD_ID}`,
+      `/operations/${HELD_ID}`,
     );
     // Only a request that still waits can be cancelled.
     expect(within(items[0]!).getByRole('button', { name: /Cancel request/ })).toBeInTheDocument();
@@ -117,41 +116,26 @@ describe('MyRequests', () => {
   });
 });
 
-describe('ApprovalsView', () => {
-  it('opens on the requests waiting for the user, asking only for those still held', async () => {
+describe('WaitingRequests', () => {
+  it('lists the requests waiting for the user, asking only for those still held', async () => {
     const asked = serveLists({ DECIDABLE: [summary({ requesterUsername: 'carol' })] });
-    renderAt('/approvals', ApprovalsView);
-    expect(await screen.findByRole('heading', { level: 1, name: 'Approval requests' })).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Waiting for me' })).toHaveAttribute('aria-selected', 'true');
+    renderAt('/waiting', WaitingRequests);
     const table = await screen.findByRole('table', { name: 'Requests waiting for your decision' });
     expect(within(table).getByRole('link', { name: 'Purge subscription orders.dlq on prod-eu' })).toBeInTheDocument();
     expect(within(table).getByText('carol')).toBeInTheDocument();
-    expect(within(table).getByRole('columnheader', { name: /Requested by/ })).toBeInTheDocument();
     expect(asked[0]?.get('scope')).toBe('DECIDABLE');
     expect(asked[0]?.get('state')).toBe('HELD');
   });
 
-  it('keeps the open tab in the URL', async () => {
-    serveLists({ MINE: [summary({ state: 'SUCCEEDED' })] });
-    const { router } = renderAt('/approvals', ApprovalsView);
-    const user = userEvent.setup();
-    await user.click(await screen.findByRole('tab', { name: 'Mine' }));
-    await waitFor(() => expect(router.state.location.search).toEqual({ tab: 'mine' }));
-    const table = await screen.findByRole('table', { name: 'Your requests' });
-    expect(within(table).getByText('Succeeded')).toBeInTheDocument();
-    // Every row of the user's own requests was asked by them: the column would only repeat their name.
-    expect(within(table).queryByRole('columnheader', { name: /Requested by/ })).not.toBeInTheDocument();
-  });
-
   it('says nothing waits for the user when nothing does', async () => {
     serveLists({});
-    renderAt('/approvals', ApprovalsView);
+    renderAt('/waiting', WaitingRequests);
     expect(await screen.findByText('Nothing waits for your decision')).toBeInTheDocument();
   });
 
   it('loads the next page by keyset', async () => {
     const asked = serveLists({ DECIDABLE: [summary()] }, 'cursor-1');
-    renderAt('/approvals', ApprovalsView);
+    renderAt('/waiting', WaitingRequests);
     const user = userEvent.setup();
     await user.click(await screen.findByRole('button', { name: 'Load more' }));
     await waitFor(() => expect(asked.at(-1)?.get('before')).toBe('cursor-1'));

@@ -2,7 +2,7 @@ import { Anchor, Text } from '@mantine/core';
 import { IconLock } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 
-import { approvalPath } from '../../ui/held.ts';
+import { operationPath } from '../../ui/held.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
 import { absoluteLabel } from '../time/time.ts';
@@ -88,7 +88,7 @@ export function requestColumns({ mine = false }: Readonly<{ mine?: boolean }> = 
       header: 'Request',
       accessor: (r) => r.summary,
       cell: (r) => (
-        <Anchor component={Link} to={approvalPath(r.id)} size="sm">
+        <Anchor component={Link} to={operationPath(r.id)} size="sm">
           {r.summary}
         </Anchor>
       ),

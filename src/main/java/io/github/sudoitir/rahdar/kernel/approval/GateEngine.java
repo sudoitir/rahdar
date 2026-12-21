@@ -63,7 +63,7 @@ import tools.jackson.databind.node.ObjectNode;
  * attached here fails closed. Otherwise the request is built as the requester sees it and the provider, bounded,
  * allows it (it runs, covered, with the policy on its audit row), denies it (refused and audited) or holds it (stored
  * with its seal, its audit row, its first event and the approvers' inbox items in one transaction). Whatever runs is
- * recorded as one operation, with or without a provider ({@link OperationRuns}, ADR-0278).
+ * recorded as one operation, with or without a provider ({@link OperationRuns}, ADR-0279).
  */
 @Component
 @Slf4j
@@ -248,6 +248,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     private <R> R covered(
             GatedOperation<Record> type, Record params, Map<String, String> approval, Supplier<R> action) {
         UUID operation = runs.start(type, params, currentRequester().orElse(null), currentTokenName(), approval);
+        OperationHeader.set(operation);
         GateTicket ticket = tickets.covering(type.type(), operation);
         try {
             ScopedValue.Carrier scope = ScopedValue.where(GateScope.COVERED, ticket);

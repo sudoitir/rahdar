@@ -65,7 +65,7 @@ public final class SettingsViews {
     /**
      * A change to a setting that is held for approval.
      *
-     * @param heldId the held operation, whose page is {@code /approvals/<heldId>}
+     * @param heldId the held operation, whose page is {@code /operations/<heldId>}
      * @param value the value it would set, or {@code null} when it resets the setting
      * @param reset whether it would reset the setting to its default
      * @param requester who asked for it

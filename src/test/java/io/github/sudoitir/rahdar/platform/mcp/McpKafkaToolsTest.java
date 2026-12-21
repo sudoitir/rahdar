@@ -158,7 +158,7 @@ class McpKafkaToolsTest extends PostgresIntegrationTest {
 
         assertThat(text(held))
                 .isEqualTo("Held for approval: Reset billing to earliest on events (request " + heldId
-                        + "). A second person must approve it in Rahdar: /approvals/" + heldId);
+                        + "). A second person must approve it in Rahdar: /operations/" + heldId);
         assertThat(held.path("result").path("isError").asBoolean()).isTrue();
     }
 
