@@ -36,6 +36,10 @@ public interface ManagedStore {
      * Removes at most one bounded batch of the oldest data, whatever its age, to bring a store that is over its
      * quota under it. For a store whose quota counts rows. A store that does not override this only warns.
      *
+     * <p>The next run decides from {@link #usage} again, so that must know what this removed. The planner's estimate
+     * does not until the table is analyzed: a store that reports it runs {@code ANALYZE} after its last batch.
+     *
+     *
      * @param excessRows how many rows the store holds beyond its quota
      * @param limit the most rows one batch should touch
      * @return how many rows it removed; 0 when it removed nothing

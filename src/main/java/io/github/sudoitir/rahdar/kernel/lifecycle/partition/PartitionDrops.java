@@ -8,7 +8,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
-import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
@@ -93,12 +92,18 @@ public class PartitionDrops {
         return bytes == null ? 1 : Math.max(1, bytes);
     }
 
-    /** When the oldest partition starts: nothing older than this is held, whatever the retention says. */
-    public Optional<Instant> heldSince(PartitionSpec spec) {
+    /** When each partition starts, oldest first. */
+    public List<Instant> starts(PartitionSpec spec) {
         return PartitionCatalog.children(jdbc, spec).stream()
                 .filter(c -> c.start() != null)
                 .map(c -> c.start().atStartOfDay().toInstant(ZoneOffset.UTC))
-                .min(Comparator.naturalOrder());
+                .sorted()
+                .toList();
+    }
+
+    /** When the oldest partition starts: nothing older than this is held, whatever the retention says. */
+    public Optional<Instant> heldSince(PartitionSpec spec) {
+        return starts(spec).stream().findFirst();
     }
 
     /** Detaches {@code name} without blocking writers and drops it. Must not run inside a transaction. */

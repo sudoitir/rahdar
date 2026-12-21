@@ -48,14 +48,17 @@ function initialRetention(store: StoreView): string {
   return store.defaultRetention === 'forever' ? store.minRetention : store.defaultRetention;
 }
 
-/** How much a quota of `quota` would have the next run remove, in words; null when the store is within it. */
+/** What a quota of `quota` would have the next run do, when the store is over it or its size is unknown. */
 function overQuota(store: StoreView, quota: Figure): string | null {
   if (!isWhole(quota) || quota <= 0) return null;
   const inBytes = store.quotaUnit === 'BYTES';
   const used = inBytes ? store.bytes : store.rows;
-  const excess = (used ?? 0) - quota * (inBytes ? 1024 * 1024 : 1000);
+  if (used == null) return 'The size could not be read, so how much the next run would remove is unknown.';
+  const excess = used - quota * (inBytes ? 1024 * 1024 : 1000);
   if (excess <= 0) return null;
-  return inBytes ? bytes(excess) : `${count(excess)} rows`;
+  const over = inBytes ? bytes(excess) : `${count(excess)} rows`;
+  const kept = inBytes ? ` The last ${retentionWords(store.minRetention)} always stays.` : '';
+  return `Over quota by ${over}. The next run removes the oldest data.${kept}`;
 }
 
 function PolicyForm({ store, onClose }: Readonly<{ store: StoreView; onClose: () => void }>) {
@@ -86,7 +89,7 @@ function PolicyForm({ store, onClose }: Readonly<{ store: StoreView; onClose: ()
   const range = `${retentionWords(store.minRetention)} to ${retentionWords(store.maxRetention)}`;
 
   const canTrim = store.quotaTrims != null;
-  const excess = form.values.trims ? overQuota(store, form.values.quota) : null;
+  const effect = form.values.trims ? overQuota(store, form.values.quota) : null;
 
   const save = form.onSubmit(({ quota, warn, trims }) => {
     if (!isWhole(quota) || !isWhole(warn)) return;
@@ -148,9 +151,7 @@ function PolicyForm({ store, onClose }: Readonly<{ store: StoreView; onClose: ()
             {...form.getInputProps('trims', { type: 'checkbox' })}
           />
         )}
-        <div aria-live="polite">
-          {excess && <Text size="sm">Over quota: the next run removes at least {excess}, oldest first.</Text>}
-        </div>
+        <div aria-live="polite">{effect && <Text size="sm">{effect}</Text>}</div>
         <NumberInput
           label="Warn at (% of quota)"
           min={1}

@@ -38,7 +38,7 @@ class RrFlowStoreTest extends PostgresIntegrationTest {
     @BeforeEach
     void seedCluster() {
         flows = new RrFlowStore(plain, drops);
-        payloads = new CapturedPayloadStore(plain);
+        payloads = new CapturedPayloadStore(plain, drops);
         jdbc.update(
                 "INSERT INTO cluster (id, name, system) VALUES (:id, :name, 'artemis')",
                 Map.of("id", clusterId, "name", "rr-store-" + clusterId));
@@ -147,7 +147,9 @@ class RrFlowStoreTest extends PostgresIntegrationTest {
                 WHERE f.cluster_id = :c AND e.kind = 'REQUEST_SEEN' AND e.detail IS NULL
                   AND e.ts < now() - interval '5 days 12 hours'""")).isEqualTo(1);
 
-        payloads.trimOldestBytes(Long.MAX_VALUE, 5_000);
+        while (payloads.trimOldestBytes(Long.MAX_VALUE, 5_000) > 0) {
+            // one day at a time
+        }
         assertThat(bodiesLeft()).isZero();
         assertThat(eventsLeft()).isEqualTo(6);
         assertThat(payloads.trimOldestBytes(Long.MAX_VALUE, 5_000)).isZero();

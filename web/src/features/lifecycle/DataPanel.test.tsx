@@ -213,13 +213,31 @@ describe('RetentionTable', () => {
     await user.click(await screen.findByText('Broker events'));
     const trims = await screen.findByRole('checkbox', { name: 'Remove the oldest data when over quota' });
     expect(trims).not.toBeChecked();
-    expect(screen.queryByText(/removes at least/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Over quota/)).not.toBeInTheDocument();
 
     await user.click(trims);
-    expect(screen.getByText('Over quota: the next run removes at least 200 MB, oldest first.')).toBeInTheDocument();
+    expect(
+      screen.getByText('Over quota by 200 MB. The next run removes the oldest data. The last 1 hour always stays.'),
+    ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(saved).toMatchObject({ quota: 100, quotaTrims: true }));
+  });
+
+  it('says the amount is unknown when the size could not be read', async () => {
+    server.use(
+      signedIn(['data:read', 'data:write']),
+      http.get('*/api/v1/data/stores', () =>
+        HttpResponse.json({
+          stores: [store({ quotaUnit: 'BYTES', quota: 100, bytes: null, usageError: 'timeout', quotaTrims: true })],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<RetentionTable />);
+
+    await user.click(await screen.findByText('Broker events'));
+    expect(await screen.findByText(/how much the next run would remove is unknown/)).toBeInTheDocument();
   });
 
   it('says a quota only warns when the store cannot remove data', async () => {

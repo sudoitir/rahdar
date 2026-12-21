@@ -8,6 +8,8 @@ import java.time.Duration;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -118,8 +120,18 @@ public class LifecycleService {
             throw new IllegalArgumentException("quotaTrims: " + store.def().label() + " can only warn about its quota");
         }
         values.forEach(settings::check);
+        // What a quota removes depends on both, so whoever approves a change of one sees the other, and a change of
+        // either in the meantime makes the approval stale.
+        Set<String> together = !store.canTrim()
+                ? Set.of()
+                : Set.of(
+                        registry.key(storeId, LifecycleSettings.QUOTA),
+                        registry.key(storeId, LifecycleSettings.QUOTA_TRIMS));
+        together.forEach(key -> values.computeIfAbsent(key, settings::value));
+        Predicate<String> differs = key -> !settings.value(key).equals(values.get(key));
+        boolean removal = together.stream().anyMatch(differs);
         List<SettingChange> changes = values.entrySet().stream()
-                .filter(e -> !settings.value(e.getKey()).equals(e.getValue()))
+                .filter(e -> differs.test(e.getKey()) || removal && together.contains(e.getKey()))
                 .sorted(Map.Entry.comparingByKey())
                 .map(e -> SettingChange.set(e.getKey(), e.getValue()))
                 .toList();
