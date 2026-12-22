@@ -128,6 +128,14 @@ public class ClusterKinds {
                                 && k.metrics().contains(metric));
     }
 
+    /**
+     * Whether the cluster's subscriptions read logs that they share, so that what arrives on one is counted by every
+     * subscription to it. Never touches a broker connection.
+     */
+    public boolean sharesLogs(UUID clusterId) {
+        return registered(clusterId).stream().anyMatch(k -> k.resourceClass() == ResourceClass.PARTITION);
+    }
+
     /** Whether the cluster's kind of this id reads a partitioned log, so its messages are browsed by partition. */
     public boolean partitioned(UUID clusterId, String kind) {
         return kindsOf(clusterId).stream().anyMatch(k -> k.id().equals(kind) && k.partitioned());

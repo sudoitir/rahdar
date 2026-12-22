@@ -66,7 +66,7 @@ export function metricLabel(metric: string): string {
  */
 export const METRIC_NOTES: Record<string, string> = {
   oldestWaiting:
-    'In seconds: 600 is ten minutes. Worked out from the count of arrivals, for subscriptions read in order. After a day it no longer grows.',
+    'In seconds: 600 is ten minutes. Worked out from the count of arrivals, for subscriptions read in order. On a topic with several partitions it is the least it can be.',
   consumerHealth:
     'Fires on the same verdict the Consumer health screen shows, so an alert and the screen can never disagree. A subscription whose verdict cannot be computed yet — too few samples — is excluded entirely, so it neither fires nor resolves a firing that is still true. A paused subscription ranks below every threshold offered here and never pages.',
   ackRatePerConsumer:
@@ -169,7 +169,6 @@ const ARTEMIS_ONLY: ReadonlySet<string> = new Set([
   'CLOCK_SKEW',
   'CONFIG_DRIFT',
   'SETUP_RISK',
-  'ackRatePerConsumer',
 ]);
 
 const SYSTEM_NAMES: Readonly<Record<string, string>> = { kafka: 'Kafka', rabbitmq: 'RabbitMQ', artemis: 'Artemis' };
@@ -187,7 +186,7 @@ export function unavailableOn(system: string | undefined, conditionOrMetric: str
 /** Why the Artemis-only choices are disabled on this system, and what to watch instead. */
 export function artemisOnlyNote(system: string): string {
   const name = systemName(system);
-  return `Split-brain, node down, replication behind, clock skew, configuration drift, setup risk and slow consumers read what only Artemis reports, so they are unavailable on ${name}. Watch cluster degraded, which ${name}'s own health answers, or a backlog metric.`;
+  return `Split-brain, node down, replication behind, clock skew, configuration drift and setup risk read what only Artemis reports, so they are unavailable on ${name}. Watch cluster degraded, which ${name}'s own health answers, or a backlog metric.`;
 }
 
 /** The cluster's own health, the state rule every system answers. */

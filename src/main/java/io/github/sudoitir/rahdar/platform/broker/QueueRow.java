@@ -94,6 +94,11 @@ public record QueueRow(
     /** Whether the subscription has a per-partition breakdown of its backlog to read. */
     public static final String BACKLOG_BREAKDOWN = "rahdar.backlog_breakdown";
 
+    /**
+     * Whether what waits lies on several partitions. Its counters are sums, which do not tell which partition waits.
+     */
+    public static final String SEVERAL_PARTITIONS = "rahdar.several_partitions";
+
     /** The native attribute that holds a queue's routing type. */
     public static final String ROUTING_TYPE = "artemis.routing_type";
 
@@ -125,6 +130,9 @@ public record QueueRow(
             }
             if (!backlog.breakdown().isEmpty()) {
                 extra.put(BACKLOG_BREAKDOWN, "true");
+            }
+            if (backlog.breakdown().size() > 1) {
+                extra.put(SEVERAL_PARTITIONS, "true");
             }
         });
         return new QueueRow(
@@ -159,6 +167,7 @@ public record QueueRow(
         Map<String, String> kept = new LinkedHashMap<>(attributes);
         kept.remove(BACKLOG_PRECISION);
         kept.remove(BACKLOG_BREAKDOWN);
+        kept.remove(SEVERAL_PARTITIONS);
         kept.put(BACKLOG_REASON, reason);
         return new QueueRow(
                 clusterId,

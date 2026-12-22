@@ -1,6 +1,8 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
+import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -97,6 +99,7 @@ public class MetricSamples {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final SettingsService settings;
+    private final ClusterKinds kinds;
 
     /**
      * A subject's counter rate between its oldest and newest sample in a window.
@@ -486,20 +489,36 @@ public class MetricSamples {
             Duration step,
             Duration timeout) {
         String sql = """
-                SELECT cluster_id, metric, bucket, sum(delta) / :stepSeconds AS v
-                  FROM (SELECT cluster_id, metric, bucket, GREATEST(value - previous, 0) AS delta
-                          FROM (SELECT cluster_id, metric, ts, value,
+                WITH deltas AS (
+                        SELECT cluster_id, metric, bucket, subject_path, node_id, GREATEST(value - previous, 0) AS delta
+                          FROM (SELECT cluster_id, metric, ts, value, subject_path, node_id,
                                        date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket,
                                        lag(value) OVER (PARTITION BY cluster_id, metric, subject_path, node_id ORDER BY ts) AS previous
                                   FROM """ + SAMPLES_LOOKING_BACK + """
                                  WHERE cluster_id IN (:clusterIds) AND subject_kind = 'QUEUE' AND metric IN (:metrics)
                                    AND ts >= :lookbackFrom AND ts < :to) samples
                          -- Tested before the clamp: GREATEST skips NULLs, so it would read "no predecessor" as 0.
-                         WHERE ts >= :from AND previous IS NOT NULL) deltas
+                         WHERE ts >= :from AND previous IS NOT NULL
+                ), moved AS (
+                        SELECT cluster_id, metric, bucket, subject_path, node_id, sum(delta) AS delta
+                          FROM deltas GROUP BY cluster_id, metric, bucket, subject_path, node_id
+                )
+                SELECT cluster_id, metric, bucket, sum(delta) / :stepSeconds AS v
+                  FROM (SELECT cluster_id, metric, bucket, delta FROM moved
+                         WHERE NOT (metric = :arrivals AND cluster_id IN (:logs))
+                        UNION ALL
+                        -- Every group on a topic counts the same arrivals, so a topic's are counted once.
+                        SELECT cluster_id, metric, bucket, max(delta) FROM moved
+                         WHERE metric = :arrivals AND cluster_id IN (:logs)
+                         GROUP BY cluster_id, metric, bucket, node_id, split_part(subject_path, '/', 2)) counted
                  GROUP BY cluster_id, metric, bucket ORDER BY cluster_id, metric, bucket
                 """;
-        MapSqlParameterSource p =
-                clusterParams(clusterIds, null, from, to, step).addValue("metrics", metrics);
+        List<UUID> logs = clusterIds.stream().filter(kinds::sharesLogs).toList();
+        MapSqlParameterSource p = clusterParams(clusterIds, null, from, to, step)
+                .addValue("metrics", metrics)
+                .addValue("arrivals", MetricKeys.ENQUEUED.name())
+                // An empty list is not valid SQL; no cluster has this id.
+                .addValue("logs", logs.isEmpty() ? List.of(new UUID(0, 0)) : logs);
         return template(timeout)
                 .query(
                         sql,

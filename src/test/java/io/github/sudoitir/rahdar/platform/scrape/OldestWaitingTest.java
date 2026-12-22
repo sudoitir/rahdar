@@ -193,6 +193,18 @@ class OldestWaitingTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void whatWaitsOnSeveralPartitionsMayBeOlderThanTheNewestArrivals() {
+        counted(series(nodeId, "group/topic"), 20, 940, 10, 970, 0, 1000);
+        waits(nodeId, "group/topic", 40, 1000);
+        jdbc.update("""
+                UPDATE subscription_snapshot SET native_attributes = '{"rahdar.several_partitions": "true"}'
+                 WHERE cluster_id = ?
+                """, clusterId);
+
+        assertWaits(of("group/topic"), Duration.ofMinutes(10), true);
+    }
+
+    @Test
     void aGapInTheSamplesMakesItALowerBound() {
         counted(series(nodeId, "gap"), 120, 100, 20, 200, 0, 200);
         waits(nodeId, "gap", 60, 200);
