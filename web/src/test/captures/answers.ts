@@ -4,6 +4,7 @@ import { accessFor } from '../accessSummary.ts';
 import { manifestView } from '../manifest.ts';
 import {
   clusterDetail,
+  clusterHour,
   clusterOf,
   clusterSummaries,
   consumerHealth,
@@ -115,7 +116,9 @@ function clusterAnswer(id: string, path: string, url: URL): unknown {
         url,
       );
     case '/metrics':
-      return subscriptionHour(cluster, url.searchParams.get('resource') ?? '');
+      return url.searchParams.has('resource')
+        ? subscriptionHour(cluster, url.searchParams.get('resource') ?? '')
+        : clusterHour(cluster, url.searchParams.getAll('metric'));
     case '/consumer-health':
       return healthPage(consumerHealth(cluster), url);
     case '/alerts/firing':

@@ -88,6 +88,7 @@ function overviewOf(over: Partial<Overview> = {}): Overview {
       notes: [],
       notesTruncated: 0,
       credentialRejections: [],
+      silentNodes: [],
     },
     attention: { state: 'OK', items: [], truncated: 0, sources: sources('system', 'alerts') },
     figures: {
@@ -103,6 +104,8 @@ function overviewOf(over: Partial<Overview> = {}): Overview {
       ],
       system: [figure('addresses', 'Addresses', { value: 14, path: 'topology' })],
       rate: rate(),
+      arriving: { perSecond: 182.5, state: 'OK', reason: null },
+      leaving: { perSecond: 180, state: 'OK', reason: null },
     },
     activity: { state: 'OK', items: [], sources: sources('changes', 'alerts', 'events') },
     nodes: {
@@ -140,6 +143,8 @@ const UNAVAILABLE_FIGURES = (reason: string): Overview['figures'] => ({
   ],
   system: [],
   rate: { state: 'UNAVAILABLE', reason, windowSeconds: 3600, stepSeconds: 120, points: [] },
+  arriving: { perSecond: null, state: 'UNAVAILABLE', reason },
+  leaving: { perSecond: null, state: 'UNAVAILABLE', reason },
 });
 
 /** What the endpoint answers when nothing could be read: every section unavailable (the empty shape of the live routes). */
@@ -155,6 +160,7 @@ const ALL_UNAVAILABLE: Overview = overviewOf({
     notesTruncated: 0,
     action: { key: 'CONNECTION_SETTINGS', label: 'Check the connection settings', path: 'settings/connection' },
     credentialRejections: [],
+    silentNodes: [],
   },
   attention: { state: 'UNAVAILABLE', items: [], truncated: 0, sources: [] },
   figures: UNAVAILABLE_FIGURES('No node has answered yet.'),
@@ -167,12 +173,9 @@ const overviewCall = (cluster: string): DataCall => ({
   empty: ALL_UNAVAILABLE,
 });
 
-/** The Overview is drawn: its header has its "as of" time, which a spinner or a skeleton does not have. */
+/** The Overview is drawn: it has the list of what waits, which a spinner or a skeleton does not have. */
 async function drawn(page: Page) {
-  await page
-    .getByText(/as of \d/)
-    .first()
-    .waitFor({ timeout: 30_000 });
+  await page.getByRole('region', { name: /^(Largest backlogs|Also waiting)$/ }).waitFor({ timeout: 30_000 });
 }
 
 const live = (id: string, cluster: string): RouteSpec => ({
@@ -222,6 +225,7 @@ const DEGRADED = overviewOf({
     sinceKind: 'EXACT',
     action: { key: 'TOPOLOGY', label: 'Open Topology', path: 'topology' },
     credentialRejections: [],
+    silentNodes: [],
   },
   attention: {
     state: 'OK',
@@ -274,6 +278,7 @@ const UNREACHABLE = overviewOf({
     lastSeenAt: '2026-12-19T11:40:00Z',
     action: { key: 'TOPOLOGY', label: 'Open Topology', path: 'topology' },
     credentialRejections: [],
+    silentNodes: [],
   },
   attention: {
     state: 'OK',
@@ -409,6 +414,17 @@ const LONG = overviewOf({
     notesTruncated: 4,
     action: { key: 'TOPOLOGY', label: 'Open Topology', path: 'topology' },
     credentialRejections: [],
+    silentNodes: [
+      {
+        id: '00000000-0000-4000-8000-000000000050',
+        name: 'broker-50',
+        state: 'NO_ANSWER',
+        since: '2026-12-19T11:50:00Z',
+        sinceKind: 'EXACT',
+        reason: null,
+        peers: [],
+      },
+    ],
   },
   attention: {
     state: 'OK',

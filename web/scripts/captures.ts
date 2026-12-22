@@ -51,6 +51,8 @@ const STATES: Record<string, State> = {
     act: (page) => page.getByRole('button', { name: 'Pause auto-refresh' }).click(),
   },
   hover: { screens: LISTS, act: (page) => rowNamed(page, 7).hover() },
+  // What one node holds, by subscription.
+  load: { screens: ['overview'], act: (page) => page.getByRole('img', { name: /^payments-b1: / }).hover() },
   focus: {
     screens: EVERY,
     act: async (page) => {

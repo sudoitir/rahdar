@@ -42,6 +42,7 @@ export function overviewOf(over: Over = {}): ClusterOverviewView {
       notes: [],
       notesTruncated: 0,
       credentialRejections: [],
+      silentNodes: [],
     },
     attention: { state: 'OK', items: [], truncated: 0, sources: SOURCES_OK('system', 'alerts') },
     figures: {
@@ -67,6 +68,8 @@ export function overviewOf(over: Over = {}): ClusterOverviewView {
           { ts: '2026-12-19T12:02:00Z', value: 182.5 },
         ],
       },
+      arriving: { perSecond: 182.5, state: 'OK', reason: null },
+      leaving: { perSecond: 180, state: 'OK', reason: null },
     },
     activity: { state: 'OK', items: [], sources: SOURCES_OK('changes', 'alerts', 'events') },
     nodes: {

@@ -1,5 +1,6 @@
 import type { components } from '../../kernel/api/schema.d.ts';
 import { answer } from './answers.ts';
+import { clusterOf, estateRow } from './data.ts';
 import { CLUSTER_IDS } from './screens.ts';
 
 /**
@@ -97,6 +98,15 @@ function series(s: S['EstateSeries']): S['EstateSeries'] {
   });
   return { ...s, metrics };
 }
+/** The same for one cluster's own hour. */
+function hour(r: S['MetricSeriesResponse']): S['MetricSeriesResponse'] {
+  const arriving = r.series.find((s) => s.metric === 'openbroker.enqueued')?.points;
+  const calm = (s: S['MetricSeries']) =>
+    s.metric === 'openbroker.acknowledged' && arriving
+      ? { ...s, points: s.points.map((p, i) => ({ ...p, value: arriving[Math.max(0, i - 1)].value })) }
+      : s;
+  return { ...r, series: r.series.map(calm) };
+}
 /** A level backlog still breathes. */
 const wave = (i: number) => 1 + 0.02 * Math.sin(i / 3) + 0.01 * Math.sin(i * 1.7);
 
@@ -112,6 +122,9 @@ function clusterRow(c: S['ClusterRow']): S['ClusterRow'] {
     firingAlerts: 0,
     stalledSubscriptions: 0,
     needsAttention: false,
+    // What comes in goes out again.
+    leaving: c.arriving,
+    silentNodes: [],
   };
 }
 
@@ -131,22 +144,21 @@ function estate(o: S['Overview']): S['Overview'] {
     },
     attention: { items: [], truncated: 0 },
     stalled: { items: [], truncated: 0 },
+    troubled: { items: [], truncated: 0 },
     topBacklogs: {
       truncated: 0,
       items: waiting
         .sort((a, b) => (b.s.backlog.value ?? 0) - (a.s.backlog.value ?? 0))
         .slice(0, 10)
-        .map(({ c, s }) => ({
-          cluster: {
-            id: c.id,
-            name: c.name,
-            system: o.systems.find((x) => x.clusters.some((y) => y.id === c.id))!.system.name,
-          },
-          subscriptionId: s.id,
-          name: s.name,
-          destination: s.destination,
-          backlog: { value: s.backlog.value, accuracy: s.backlog.accuracy, reason: s.backlog.reason },
-        })),
+        .map(({ c, s }) => {
+          const row = estateRow(clusterOf(c.id)!, s);
+          const calm = CALM[s.name];
+          const standing = row.standing && {
+            ...row.standing,
+            ...(calm || row.standing.verdict === 'FALLING_BEHIND' ? { verdict: 'HEALTHY', net: 0 } : {}),
+          };
+          return { ...row, standing };
+        }),
     },
     recentChanges: {
       ...o.recentChanges,
@@ -178,10 +190,12 @@ function overview(o: S['ClusterOverviewView']): S['ClusterOverviewView'] {
       since: null,
       sinceKind: null,
       action: null,
+      silentNodes: [],
     },
     attention: { ...o.attention, items: [] },
     figures: {
       ...o.figures,
+      leaving: o.figures.arriving,
       shared: o.figures.shared.map((f) => ({
         ...f,
         value: values[f.key] ?? f.value,
@@ -219,6 +233,7 @@ export function quietAnswer(url: URL): unknown {
   if (path.endsWith('/alerts/firing') || path === '/alerts/firing/counts') return NONE;
   if (path === '/estate/overview') return estate(body as S['Overview']);
   if (path === '/estate/series') return series(body as S['EstateSeries']);
+  if (path.endsWith('/metrics') && !url.searchParams.has('resource')) return hour(body as S['MetricSeriesResponse']);
   if (path === '/clusters') {
     return every(body as Page<S['ClusterSummary']>, (c) => ({
       ...c,
