@@ -1,4 +1,4 @@
-# ADR-0280: Every change that passes the gate is recorded as one operation
+# ADR-0281: Every change that passes the gate is recorded as one operation
 
 - **Status**: accepted. Amends [ADR-0179](0179-an-approval-gate-in-the-service-layer-asks-one-provider.md): without a
   provider an action still runs without being asked about, and it is now recorded.

@@ -1,4 +1,4 @@
-# ADR-0281: An operation can be run by its type
+# ADR-0282: An operation can be run by its type
 
 - Status: accepted
 - Date: 2026-12-22
