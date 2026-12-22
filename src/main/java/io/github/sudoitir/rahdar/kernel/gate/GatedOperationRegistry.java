@@ -181,6 +181,11 @@ public class GatedOperationRegistry implements PluginBridge, SmartInitializingSi
         }
 
         @Override
+        public Set<OperationScope> alsoActsOn(P params) {
+            return inPlugin(() -> bean.alsoActsOn(params));
+        }
+
+        @Override
         public String summary(P params) {
             return inPlugin(() -> bean.summary(params));
         }

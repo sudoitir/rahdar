@@ -31,6 +31,15 @@ public interface GatedOperation<P extends Record> {
 
     OperationScope scope(P params);
 
+    /**
+     * Where else this request acts, when it touches more than its {@link #scope}, such as the cluster messages are
+     * copied to. Rahdar's own approval policies cover a change by any of these; who may approve it still follows from the
+     * scope alone. Nothing unless the operation says so.
+     */
+    default Set<OperationScope> alsoActsOn(P params) {
+        return Set.of();
+    }
+
     /** One line for lists and notices, such as "Purge queue orders on prod-eu". Never a secret. */
     String summary(P params);
 

@@ -11,6 +11,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
@@ -110,6 +111,22 @@ class GatedOperationRegistryTest {
                 .isEqualTo("acme-notes:rename");
         assertThat(registry.forParams(Other.class)).isEmpty();
         assertThat(registry.all()).hasSize(2);
+    }
+
+    @Test
+    void whereElseAPluginOperationActsIsPassedOn() throws Exception {
+        OperationScope other = OperationScope.cluster(UUID.randomUUID(), null);
+        @SuppressWarnings("unchecked")
+        GatedOperation<Rename> copies = mock(GatedOperation.class);
+        when(copies.type()).thenReturn("acme-notes:copy");
+        when(copies.paramsType()).thenReturn(Rename.class);
+        when(copies.alsoActsOn(any())).thenReturn(Set.of(other));
+        var registry = registry();
+        registry.attach(plugin("acme-notes", copies));
+
+        GatedOperation<Rename> found = registry.forParams(Rename.class).orElseThrow();
+
+        assertThat(found.alsoActsOn(null)).containsExactly(other);
     }
 
     @Test

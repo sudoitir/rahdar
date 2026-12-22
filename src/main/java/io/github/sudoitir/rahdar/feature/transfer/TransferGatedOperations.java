@@ -73,6 +73,12 @@ class TransferGatedOperations {
                 return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));
             }
 
+            /** The messages arrive there, so a policy for the target covers the transfer as one for the source does. */
+            @Override
+            public Set<OperationScope> alsoActsOn(TransferExecuteParams p) {
+                return Set.of(OperationScope.cluster(p.targetClusterId(), clusters.environmentOf(p.targetClusterId())));
+            }
+
             @Override
             public String summary(TransferExecuteParams p) {
                 return transfers.logSummary(p.clusterId(), p.runId()).orElseGet(() -> relaySummary(p));

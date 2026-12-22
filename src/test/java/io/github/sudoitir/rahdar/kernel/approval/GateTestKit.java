@@ -27,6 +27,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -61,6 +62,9 @@ class GateTestKit {
     record TokenParams(String name) {}
 
     record BulkParams(List<String> queues) {}
+
+    /** A copy asked for on one cluster that also acts on another. */
+    record CopyParams(UUID source, UUID target) {}
 
     /** What the estimate reports, so a test can change the state key or count between request and run. */
     static final class TestState {
@@ -379,6 +383,71 @@ class GateTestKit {
             @Override
             public void replay(TokenParams params) {
                 throw new UnsupportedOperationException("completed by its requester");
+            }
+        };
+    }
+
+    @Bean
+    GatedOperation<CopyParams> testCopyOperation() {
+        return new GatedOperation<>() {
+            @Override
+            public String type() {
+                return "test.copy";
+            }
+
+            @Override
+            public int version() {
+                return 1;
+            }
+
+            @Override
+            public Class<CopyParams> paramsType() {
+                return CopyParams.class;
+            }
+
+            @Override
+            public Set<Trait> traits(CopyParams params) {
+                return Set.of(Trait.DESTRUCTIVE);
+            }
+
+            @Override
+            public ExecutionMode mode() {
+                return ExecutionMode.ON_APPROVAL;
+            }
+
+            @Override
+            public OperationScope scope(CopyParams params) {
+                return OperationScope.cluster(params.source(), null);
+            }
+
+            @Override
+            public Set<OperationScope> alsoActsOn(CopyParams params) {
+                return Set.of(OperationScope.cluster(params.target(), null));
+            }
+
+            @Override
+            public String summary(CopyParams params) {
+                return "Copy to another cluster";
+            }
+
+            @Override
+            public List<DisplayRow> display(CopyParams params) {
+                return List.of();
+            }
+
+            @Override
+            public Set<String> redactedPaths() {
+                return Set.of();
+            }
+
+            @Override
+            public Effect estimate(CopyParams params) {
+                return new Effect(1, "messages", "copy", null);
+            }
+
+            @Override
+            public void replay(CopyParams params) {
+                throw new UnsupportedOperationException("only previewed");
             }
         };
     }

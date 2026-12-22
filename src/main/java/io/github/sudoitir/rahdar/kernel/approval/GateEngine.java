@@ -9,6 +9,7 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.AttachedProvider;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.AuthKind;
+import io.github.sudoitir.rahdar.kernel.gate.BuiltInApprovalProvider;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
@@ -38,8 +39,10 @@ import io.github.sudoitir.rahdar.kernel.security.TokenPrincipal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -183,7 +186,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
             }
         }
         GateDecision decision =
-                calls.call("decide", () -> provider.provider().decide(built.request(GateRequest.Mode.SUBMIT)));
+                calls.call("decide", () -> decide(provider, built, GateRequest.Mode.SUBMIT));
         return switch (decision) {
             case GateDecision.Allow(var policy) -> {
                 endOpenDuplicate(built);
@@ -210,7 +213,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         }
         Built built = build(type, operation.params(), requester);
         GateDecision decision =
-                calls.call("decide", () -> provider.provider().decide(built.request(GateRequest.Mode.PREVIEW)));
+                calls.call("decide", () -> decide(provider, built, GateRequest.Mode.PREVIEW));
         return switch (decision) {
             case GateDecision.Allow(var policy) ->
                 new GatePreview(GatePreview.Outcome.RUN, policy, built.effect(), null);
@@ -236,6 +239,14 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     }
 
     // ---- steps ---------------------------------------------------------------------------------------
+
+    /** Asks the provider. Only the built-in one is told of every place the request acts: a plugin's API has one scope. */
+    private static GateDecision decide(AttachedProvider provider, Built built, GateRequest.Mode mode) {
+        GateRequest request = built.request(mode);
+        return provider.provider() instanceof BuiltInApprovalProvider builtIn
+                ? builtIn.decide(request, built.places())
+                : provider.provider().decide(request);
+    }
 
     @SuppressWarnings("unchecked")
     private GatedOperation<Record> typeOf(Operation operation) {
@@ -346,6 +357,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
      *
      * @param hashHex the hash the request is stored and sealed under
      * @param shownHash what stands for it everywhere else ({@link Seals#shownHash})
+     * @param places {@code scope} first, then wherever else the request acts
      */
     record Built(
             GatedOperation<Record> type,
@@ -355,6 +367,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
             String redacted,
             Set<Trait> traits,
             OperationScope scope,
+            Collection<OperationScope> places,
             String summary,
             List<DisplayRow> display,
             Effect effect,
@@ -398,7 +411,10 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         if (effect == null) {
             throw new ApprovalUnavailableException("Rahdar could not estimate what this would do, so it was not run.");
         }
-        OperationScope scope = type.scope(params);
+        OperationScope declared = type.scope(params);
+        OperationScope scope = declared == null ? OperationScope.GLOBAL : declared;
+        Collection<OperationScope> places = new LinkedHashSet<>(List.of(scope));
+        places.addAll(type.alsoActsOn(params));
         return new Built(
                 type,
                 canonical,
@@ -406,7 +422,8 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 seals.shownHash(requester.userId(), hashHex),
                 redact(canonical, type.redactedPaths()),
                 Set.copyOf(type.traits(params)),
-                scope == null ? OperationScope.GLOBAL : scope,
+                scope,
+                places,
                 type.summary(params),
                 List.copyOf(type.display(params)),
                 effect,
