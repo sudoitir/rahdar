@@ -207,11 +207,8 @@ class AuditStore implements ManagedStore, HousekeepingContributor {
                 ps.setString(i++, Long.toString(plan.floor().txid()));
                 ps.setLong(i++, plan.floor().seq());
             }
-            ps.setArray(
-                    i++,
-                    array(connection, "timestamptz", holds, h -> h.from() == null ? null : Timestamp.from(h.from())));
-            ps.setArray(
-                    i++, array(connection, "timestamptz", holds, h -> h.to() == null ? null : Timestamp.from(h.to())));
+            ps.setArray(i++, array(connection, "timestamptz", holds, h -> text(h.from())));
+            ps.setArray(i++, array(connection, "timestamptz", holds, h -> text(h.to())));
             ps.setArray(i++, array(connection, "uuid", holds, AuditHold::clusterId));
             ps.setArray(i++, array(connection, "text", holds, AuditHold::username));
             ps.setArray(i++, array(connection, "text", holds, AuditHold::action));
@@ -221,6 +218,14 @@ class AuditStore implements ManagedStore, HousekeepingContributor {
                 ps.setInt(i, limit);
             }
         };
+    }
+
+    /**
+     * In UTC, and saying so. The driver writes a {@link Timestamp} in an array in the JVM's zone without naming it, and
+     * in autumn one hour of that names two times.
+     */
+    private static String text(Instant at) {
+        return at == null ? null : at.toString();
     }
 
     private static Array array(

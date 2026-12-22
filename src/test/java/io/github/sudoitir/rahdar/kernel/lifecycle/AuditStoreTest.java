@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.kernel.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditHold;
 import io.github.sudoitir.rahdar.kernel.audit.AuditReceiver;
@@ -13,20 +15,29 @@ import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceiverFixtures.FakeHand
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceiverFixtures.TestHold;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceiverFixtures.TestReceiver;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceivers;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditRetentionGuard;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditRetentionGuard.Plan;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.github.sudoitir.rahdar.support.TestPartitions;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.TimeZone;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** The audit trail is kept forever until an administrator sets a retention, and its purge is itself recorded. */
 @ExtendWith(AdminAuthenticationExtension.class)
@@ -56,6 +67,9 @@ class AuditStoreTest extends PostgresIntegrationTest {
 
     @Autowired
     PurgeStatus purgeStatus;
+
+    @Autowired
+    TransactionTemplate tx;
 
     @BeforeEach
     void events() {
@@ -251,6 +265,37 @@ class AuditStoreTest extends PostgresIntegrationTest {
             assertThat(count(OLD)).isEqualTo(5);
         } finally {
             release(handle);
+        }
+    }
+
+    @Test
+    void aHoldKeepsItsRecordsAlsoInTheHourThatAnAutumnNightRepeats() {
+        // 02:35 in Berlin, the first of the two that night.
+        Instant written = Instant.parse("2026-10-25T00:35:00Z");
+        TestPartitions.ensure(jdbc, "audit_event", LocalDate.of(2026, 10, 25));
+        jdbc.update("DELETE FROM audit_event WHERE action = ?", OLD);
+        jdbc.update("INSERT INTO audit_event (ts, action) VALUES (?, ?)", Timestamp.from(written), OLD);
+        AuditHold hold =
+                new AuditHold(written.minusSeconds(300), written.plusSeconds(300), null, null, OLD, null, null);
+        AuditRetentionGuard answers = mock(AuditRetentionGuard.class);
+        when(answers.plan())
+                .thenReturn(
+                        new Plan(null, Instant.EPOCH, List.of(hold)), new Plan(null, Instant.EPOCH, List.of()));
+        TimeZone before = TimeZone.getDefault();
+        TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"));
+        try {
+            // Its own connections, because one takes the zone the JVM has when it is opened.
+            JdbcTemplate inBerlin = new JdbcTemplate(new DriverManagerDataSource(
+                    POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+            AuditStore own = new AuditStore(inBerlin, tx, answers, mock(PartitionDrops.class));
+            Instant cutoff = Instant.now().minus(Duration.ofDays(30));
+
+            long purgedWithHold = own.preview(cutoff).rows();
+            long purgedWithout = own.preview(cutoff).rows();
+
+            assertThat(purgedWithHold).isEqualTo(purgedWithout - 1);
+        } finally {
+            TimeZone.setDefault(before);
         }
     }
 
