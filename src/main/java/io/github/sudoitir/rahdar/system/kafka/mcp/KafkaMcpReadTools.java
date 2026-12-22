@@ -40,8 +40,8 @@ public class KafkaMcpReadTools {
     private static final String TOPIC = "topic";
 
     private static final String MAY_BE_RUNNING =
-            " A hanging row whose verdict is MAY_BE_RUNNING may still be running and is not aborted: the account needs"
-                    + " Describe on every transactional id to tell. NOT_CHECKED: that could not be read; ask again.";
+            " A hanging row whose verdict is not HANGING may still be running and is not aborted: its reason says what"
+                    + " is missing.";
 
     private final KafkaGroups groups;
     private final KafkaOffsets offsets;

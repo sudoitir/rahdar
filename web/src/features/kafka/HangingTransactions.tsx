@@ -144,36 +144,20 @@ function AbortHangingDialog({
   );
 }
 
-const GRANT = 'Describe on every transactional id (TransactionalId *)';
-
-/** Why a transaction that is not known to hang is not aborted: a running one would lose its records. */
-const NOT_KNOWN: Record<Exclude<HangingTransaction['verdict'], 'HANGING'>, string> = {
-  MAY_BE_RUNNING: `It may still be running. Grant the cluster's account ${GRANT}, then find again.`,
-  NOT_CHECKED: 'It may still be running: the cluster did not say what its account can see. Find again.',
-};
-
-/** The caller's own missing permission comes first: the grant on the cluster would not help them. */
-function rowGate(abortGate: GateVerdict, { verdict }: HangingTransaction): GateVerdict {
+/** The caller's own missing permission comes first: what the cluster's account lacks would not help them. */
+function rowGate(abortGate: GateVerdict, { verdict, reason }: HangingTransaction): GateVerdict {
   if (abortGate.kind === 'blocked' || verdict === 'HANGING') return abortGate;
-  return { kind: 'blocked', reason: NOT_KNOWN[verdict] };
+  return { kind: 'blocked', reason: `It may still be running. ${reason ?? 'Find again.'}` };
 }
 
 function MayBeRunning({ items }: Readonly<{ items: HangingTransaction[] }>) {
-  if (items.some((t) => t.verdict === 'MAY_BE_RUNNING')) {
-    return (
-      <Notice tone="warning" title="Some of these may still be running">
-        Aborting a running transaction loses its records. To tell them apart, the cluster's account needs {GRANT}.
-      </Notice>
-    );
-  }
-  if (items.some((t) => t.verdict === 'NOT_CHECKED')) {
-    return (
-      <Notice tone="warning" title="Some of these may still be running">
-        The cluster did not say what its account can see. Find again before aborting.
-      </Notice>
-    );
-  }
-  return null;
+  const uncertain = items.find((t) => t.verdict !== 'HANGING');
+  if (!uncertain) return null;
+  return (
+    <Notice tone="warning" title="Some of these may still be running">
+      Aborting a running transaction loses its records. {uncertain.reason}
+    </Notice>
+  );
 }
 
 function hangingColumns(

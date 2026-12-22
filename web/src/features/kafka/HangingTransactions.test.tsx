@@ -76,24 +76,24 @@ describe('the hanging transactions', () => {
   });
 
   it.each([
-    ['MAY_BE_RUNNING', /needs Describe on every transactional id/, /Grant the cluster's account Describe/],
-    ['NOT_CHECKED', /Find again before aborting/, /did not say what its account can see. Find again/],
-  ])('keeps a row that may still be running (%s) and does not offer its abort', async (verdict, warning, reason) => {
+    ['MAY_BE_RUNNING', "The cluster's account may not describe every transactional id."],
+    ['NOT_CHECKED', 'A partition of __transaction_state has no leader.'],
+  ])('keeps a row that may still be running (%s), says why, and does not offer its abort', async (verdict, reason) => {
     serve([
       http.post(FIND, () =>
-        HttpResponse.json(cursorPaged([ITEM, { ...ITEM, id: 'x', topic: 'payments', partition: 2, verdict }])),
+        HttpResponse.json(cursorPaged([ITEM, { ...ITEM, id: 'x', topic: 'payments', partition: 2, verdict, reason }])),
       ),
     ]);
     const user = userEvent.setup();
     await find(user);
     expect(await screen.findByText('Some of these may still be running')).toBeInTheDocument();
-    expect(screen.getByText(warning)).toBeInTheDocument();
+    expect(screen.getByText(`Aborting a running transaction loses its records. ${reason}`)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Abort on orders-0' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Abort on payments-2' })).toBeDisabled();
 
     screen.getByRole('button', { name: 'Why aborting the transaction on payments-2 is unavailable' }).focus();
     await user.keyboard('{Enter}');
-    expect(await screen.findByText(reason)).toBeInTheDocument();
+    expect(await screen.findByText(`It may still be running. ${reason}`)).toBeInTheDocument();
   });
 
   it('warns of nothing when every transaction found is known to hang', async () => {

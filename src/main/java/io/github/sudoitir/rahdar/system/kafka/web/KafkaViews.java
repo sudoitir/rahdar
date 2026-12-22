@@ -393,8 +393,14 @@ public final class KafkaViews {
                     requiredMode = REQUIRED,
                     description = "HANGING: the coordinator does not know it. MAY_BE_RUNNING: the account may not"
                             + " describe every transactional id, so it may still be running and is not aborted."
-                            + " NOT_CHECKED: whether the account may could not be read; find again.")
-            HangingVerdict verdict) {}
+                            + " NOT_CHECKED: it could not be told whether every running transaction is listed, so it"
+                            + " is not aborted either.")
+            HangingVerdict verdict,
+
+            @Schema(
+                    nullable = true,
+                    description = "Why it is not known to hang, and what to do about it. None for HANGING.")
+            String reason) {}
 
     /** Whether a transaction found open on a partition is known to hang. */
     public enum HangingVerdict {

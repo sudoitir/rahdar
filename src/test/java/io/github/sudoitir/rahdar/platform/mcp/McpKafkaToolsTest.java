@@ -231,7 +231,8 @@ class McpKafkaToolsTest extends PostgresIntegrationTest {
                                 100L,
                                 42L,
                                 3_600_000L,
-                                HangingVerdict.MAY_BE_RUNNING)),
+                                HangingVerdict.MAY_BE_RUNNING,
+                                "The account may not describe every transactional id.")),
                         50,
                         null));
 
@@ -246,7 +247,8 @@ class McpKafkaToolsTest extends PostgresIntegrationTest {
                 .contains("payments-tx")
                 .doesNotContain("live-tx")
                 .contains("kafka.hanging-transaction/orders/0/4711")
-                .contains("MAY_BE_RUNNING may still be running and is not aborted");
+                .contains("The account may not describe every transactional id.")
+                .contains("is not HANGING may still be running and is not aborted");
     }
 
     @Test

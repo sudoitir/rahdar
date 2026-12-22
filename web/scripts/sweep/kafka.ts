@@ -444,6 +444,8 @@ const HANGING_FOUND = {
       recordsHeldBack: null,
       ageMs: null,
       verdict: 'MAY_BE_RUNNING',
+      reason:
+        "The cluster's account may not describe every transactional id. Grant it Describe on every transactional id (TransactionalId *), remove any rule that denies it some, then find again.",
     },
   ],
   pageSize: 100,

@@ -42,6 +42,7 @@ import org.apache.kafka.common.acl.AclBinding;
 import org.apache.kafka.common.acl.AclOperation;
 import org.apache.kafka.common.acl.AclPermissionType;
 import org.apache.kafka.common.config.ConfigResource;
+import org.apache.kafka.common.errors.TransactionalIdNotFoundException;
 import org.apache.kafka.common.resource.PatternType;
 import org.apache.kafka.common.resource.ResourcePattern;
 import org.apache.kafka.common.resource.ResourceType;
@@ -71,6 +72,7 @@ class KafkaHangingAccessRealBrokerTest extends PostgresIntegrationTest {
     private static final String PLAIN_LOGIN = "org.apache.kafka.common.security.plain.PlainLoginModule";
     private static final String SUPER = "admin";
     private static final String LIMITED = "limited";
+    private static final String TRANSACTION_VERSION = "transaction.version";
 
     private static KafkaContainer kafka;
 
@@ -93,6 +95,11 @@ class KafkaHangingAccessRealBrokerTest extends PostgresIntegrationTest {
 
     @BeforeAll
     static void startKafka() throws Exception {
+        start(false);
+    }
+
+    /** A cluster with an authorizer, which allows what no ACL names or, as Kafka does by default, refuses it. */
+    private static void start(boolean allowWithoutAcl) throws Exception {
         kafka = new KafkaContainer(IMAGE)
                 .withEnv(
                         "KAFKA_LISTENER_SECURITY_PROTOCOL_MAP",
@@ -102,6 +109,7 @@ class KafkaHangingAccessRealBrokerTest extends PostgresIntegrationTest {
                         "KAFKA_LISTENER_NAME_PLAINTEXT_PLAIN_SASL_JAAS_CONFIG",
                         PLAIN_LOGIN + " required user_admin=\"admin-secret\" user_limited=\"limited-secret\";")
                 .withEnv("KAFKA_AUTHORIZER_CLASS_NAME", "org.apache.kafka.metadata.authorizer.StandardAuthorizer")
+                .withEnv("KAFKA_ALLOW_EVERYONE_IF_NO_ACL_FOUND", String.valueOf(allowWithoutAcl))
                 .withEnv("KAFKA_SUPER_USERS", "User:ANONYMOUS;User:admin")
                 .withEnv("KAFKA_HEAP_OPTS", "-Xms128m -Xmx384m");
         kafka.start();
@@ -139,9 +147,19 @@ class KafkaHangingAccessRealBrokerTest extends PostgresIntegrationTest {
     }
 
     private static AclBinding allow(ResourceType type, String name, AclOperation operation) {
+        return acl(type, PatternType.LITERAL, name, LIMITED, operation, AclPermissionType.ALLOW);
+    }
+
+    private static AclBinding acl(
+            ResourceType type,
+            PatternType pattern,
+            String name,
+            String user,
+            AclOperation operation,
+            AclPermissionType permission) {
         return new AclBinding(
-                new ResourcePattern(type, name, PatternType.LITERAL),
-                new AccessControlEntry("User:" + LIMITED, "*", operation, AclPermissionType.ALLOW));
+                new ResourcePattern(type, name, pattern),
+                new AccessControlEntry("User:" + user, "*", operation, permission));
     }
 
     private static Map<String, Object> client(String user) {
@@ -248,28 +266,110 @@ class KafkaHangingAccessRealBrokerTest extends PostgresIntegrationTest {
             assertThat((Integer) JsonPath.read(find(full), "$.data.length()")).isZero();
             clusters.deleteById(registered.removeLast());
 
-            UUID limited = register(LIMITED);
-            String found = find(limited);
-            assertThat((String) JsonPath.read(found, "$.data[0].topic")).isEqualTo(topic);
-            assertThat((String) JsonPath.read(found, "$.data[0].verdict")).isEqualTo("MAY_BE_RUNNING");
-            long producerId = ((Number) JsonPath.read(found, "$.data[0].producerId")).longValue();
-
-            assertRefused(call(limited, "abort-preview", target(topic, producerId, null)));
-            assertRefused(call(limited, "abort", target(topic, producerId, "any")));
-            assertThatThrownBy(
-                            () -> aborts.replay(new HangingAbortParams(limited, topic, 0, producerId, "from-before")))
-                    .isInstanceOf(ConflictException.class);
+            assertNeverAborted(register(LIMITED));
 
             producer.commitTransaction();
         }
         assertThat(committedRecords()).isEqualTo(1);
     }
 
+    /** The running transaction is listed as one that may be running, and every way to abort it is refused. */
+    private void assertNeverAborted(UUID limited) throws Exception {
+        String found = find(limited);
+        assertThat((String) JsonPath.read(found, "$.data[0].topic")).isEqualTo(topic);
+        assertThat((String) JsonPath.read(found, "$.data[0].verdict")).isEqualTo("MAY_BE_RUNNING");
+        long producerId = ((Number) JsonPath.read(found, "$.data[0].producerId")).longValue();
+
+        assertRefused(call(limited, "abort-preview", target(topic, producerId, null)));
+        assertRefused(call(limited, "abort", target(topic, producerId, "any")));
+        assertThatThrownBy(() -> aborts.replay(new HangingAbortParams(limited, topic, 0, producerId, "from-before")))
+                .isInstanceOf(ConflictException.class);
+    }
+
+    /** The account is refused nothing about an id nobody uses, and still is not told of the running transaction. */
+    private void awaitHiddenFromAnAccountAllowedUnusedIds() {
+        try (Admin admin = Admin.create(client(LIMITED))) {
+            await().pollInSameThread().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+                assertThatThrownBy(() -> admin.describeTransactions(List.of("unused-" + run))
+                                .all()
+                                .get())
+                        .hasCauseInstanceOf(TransactionalIdNotFoundException.class);
+                assertThat(admin.listTransactions().all().get()).isEmpty();
+            });
+        }
+    }
+
+    @Test
+    void aRuleThatDeniesSomeIdsHidesTheirTransactionsAndNoneIsAborted() throws Exception {
+        List<AclBinding> rules = List.of(
+                allow(ResourceType.TRANSACTIONAL_ID, "*", AclOperation.DESCRIBE),
+                acl(
+                        ResourceType.TRANSACTIONAL_ID,
+                        PatternType.PREFIXED,
+                        "replay-",
+                        "*",
+                        AclOperation.DESCRIBE,
+                        AclPermissionType.DENY));
+        try (Admin admin = Admin.create(client(SUPER))) {
+            admin.createAcls(rules).all().get();
+            try (var producer = openTransaction(Duration.ofDays(3))) {
+                awaitHiddenFromAnAccountAllowedUnusedIds();
+
+                assertNeverAborted(register(LIMITED));
+
+                producer.commitTransaction();
+            } finally {
+                admin.deleteAcls(rules.stream().map(AclBinding::toFilter).toList())
+                        .all()
+                        .get();
+            }
+        }
+        assertThat(committedRecords()).isEqualTo(1);
+    }
+
+    @Test
+    void aClusterThatAllowsWhatNoAclNamesHidesTheIdsOfOthersAndNoneIsAborted() throws Exception {
+        KafkaContainer strict = kafka;
+        try {
+            start(true);
+            try (Admin admin = Admin.create(client(SUPER))) {
+                admin.createTopics(List.of(new NewTopic(topic, 1, (short) 1)))
+                        .all()
+                        .get();
+                admin.createAcls(List.of(acl(
+                                ResourceType.TRANSACTIONAL_ID,
+                                PatternType.LITERAL,
+                                "replay-" + run,
+                                "payments",
+                                AclOperation.WRITE,
+                                AclPermissionType.ALLOW)))
+                        .all()
+                        .get();
+            }
+            try (var producer = openTransaction(Duration.ofDays(3))) {
+                awaitHiddenFromAnAccountAllowedUnusedIds();
+
+                assertNeverAborted(register(LIMITED));
+
+                producer.commitTransaction();
+            }
+            assertThat(committedRecords()).isEqualTo(1);
+        } finally {
+            registered.forEach(clusters::deleteById);
+            registered.clear();
+            if (kafka != strict) {
+                kafka.stop();
+            }
+            kafka = strict;
+        }
+    }
+
     @Test
     void aHangingTransactionIsAbortedOnceTheAccountMayDescribeEveryTransactionalId() throws Exception {
         AclBinding grant = allow(ResourceType.TRANSACTIONAL_ID, "*", AclOperation.DESCRIBE);
         try (Admin admin = Admin.create(client(SUPER))) {
-            leavePartitionsUnverified(admin, true);
+            short level = transactionVersion(admin);
+            verifyPartitions(admin, false, level > 1 ? (short) 1 : level);
             try (var producer = hangingTransaction()) {
                 UUID limited = register(LIMITED);
                 String before = find(limited);
@@ -293,29 +393,44 @@ class KafkaHangingAccessRealBrokerTest extends PostgresIntegrationTest {
                         .isZero();
             } finally {
                 admin.deleteAcls(List.of(grant.toFilter())).all().get();
-                leavePartitionsUnverified(admin, false);
+                verifyPartitions(admin, true, level);
             }
         }
     }
 
-    /** The conditions of a hanging transaction: an older protocol, and a broker that does not check with the coordinator. */
-    private static void leavePartitionsUnverified(Admin admin, boolean unverified) throws Exception {
-        admin.updateFeatures(
-                        Map.of(
-                                "transaction.version",
-                                new FeatureUpdate(
-                                        (short) (unverified ? 1 : 2),
-                                        unverified
-                                                ? FeatureUpdate.UpgradeType.SAFE_DOWNGRADE
-                                                : FeatureUpdate.UpgradeType.UPGRADE)),
-                        new UpdateFeaturesOptions())
-                .all()
-                .get();
+    /** The level of the transaction protocol; zero where the release does not have the newer one. */
+    private static short transactionVersion(Admin admin) throws Exception {
+        var level = admin.describeFeatures()
+                .featureMetadata()
+                .get()
+                .finalizedFeatures()
+                .get(TRANSACTION_VERSION);
+        return level == null ? 0 : level.maxVersionLevel();
+    }
+
+    /**
+     * Whether the broker checks a write with the coordinator, and the protocol it speaks. A transaction can hang only
+     * with the older protocol and without that check.
+     */
+    private static void verifyPartitions(Admin admin, boolean verify, short level) throws Exception {
+        short current = transactionVersion(admin);
+        if (current != level) {
+            admin.updateFeatures(
+                            Map.of(
+                                    TRANSACTION_VERSION,
+                                    new FeatureUpdate(
+                                            level,
+                                            level < current
+                                                    ? FeatureUpdate.UpgradeType.SAFE_DOWNGRADE
+                                                    : FeatureUpdate.UpgradeType.UPGRADE)),
+                            new UpdateFeaturesOptions())
+                    .all()
+                    .get();
+        }
         admin.incrementalAlterConfigs(Map.of(
                         new ConfigResource(ConfigResource.Type.BROKER, ""),
                         List.of(new AlterConfigOp(
-                                new ConfigEntry(
-                                        "transaction.partition.verification.enable", String.valueOf(!unverified)),
+                                new ConfigEntry("transaction.partition.verification.enable", String.valueOf(verify)),
                                 AlterConfigOp.OpType.SET))))
                 .all()
                 .get();

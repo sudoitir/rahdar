@@ -8246,10 +8246,12 @@ export interface components {
              */
             ageMs?: number | null;
             /**
-             * @description HANGING: the coordinator does not know it. MAY_BE_RUNNING: the account may not describe every transactional id, so it may still be running and is not aborted. NOT_CHECKED: whether the account may could not be read; find again.
+             * @description HANGING: the coordinator does not know it. MAY_BE_RUNNING: the account may not describe every transactional id, so it may still be running and is not aborted. NOT_CHECKED: it could not be told whether every running transaction is listed, so it is not aborted either.
              * @enum {string}
              */
             verdict: "HANGING" | "MAY_BE_RUNNING" | "NOT_CHECKED";
+            /** @description Why it is not known to hang, and what to do about it. None for HANGING. */
+            reason?: string | null;
         };
         HangingAbortRequest: {
             topic: string;

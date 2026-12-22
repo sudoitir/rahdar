@@ -15,6 +15,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.system.kafka.KafkaAdminReads.TransactionSight;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingAbortPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingTransaction;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingVerdict;
@@ -31,9 +32,10 @@ import org.springframework.stereotype.Service;
  * ever, so a read-committed consumer stalls behind it. They are found on demand, for the cluster or one topic, because
  * finding them reads every partition in scope; they are never on a watch or a screen's refresh.
  *
- * <p>Kafka does not name the transactions the account may not describe, so without that grant on every transactional id
- * a running transaction whose records carry old timestamps, such as a replay, is reported as hanging. Aborting it loses
- * its records while the producer's commit still succeeds. Such a row says that it may be running, and is not aborted.
+ * <p>Kafka does not name the transactions the account may not describe, nor those of a coordinator that is away, so a
+ * running transaction whose records carry old timestamps, such as a replay, can be reported as hanging. Aborting it
+ * loses its records while the producer's commit still succeeds. Unless the account is known to see every transaction,
+ * such a row says that it may be running, and is not aborted.
  */
 @Slf4j
 @Service
@@ -64,20 +66,22 @@ public class KafkaHangingTransactions {
             query = query.continueFrom(cursor);
         }
         ResourcePage page = KafkaGroups.read(gateway.cluster(clusterId), query);
-        HangingVerdict verdict = page.items().isEmpty() ? null : verdict(clusterId);
+        TransactionSight sight = page.items().isEmpty() ? null : sight(clusterId);
         return CursorPage.of(
-                page.items().stream().map(r -> row(r, verdict)).toList(),
+                page.items().stream().map(r -> row(r, sight)).toList(),
                 pageSize,
                 page.continueToken().orElse(null));
     }
 
     /** What can be said of the transactions found; a question that fails is no proof that the account sees them all. */
-    private HangingVerdict verdict(UUID clusterId) {
+    private TransactionSight sight(UUID clusterId) {
         try {
-            return admin.seesEveryTransactionalId(clusterId) ? HangingVerdict.HANGING : HangingVerdict.MAY_BE_RUNNING;
+            return admin.transactionSight(clusterId);
         } catch (RuntimeException e) {
-            log.warn("Could not tell whether the account sees every transactional id of {}", clusterId, e);
-            return HangingVerdict.NOT_CHECKED;
+            log.warn("Could not tell whether the account sees every transaction of {}", clusterId, e);
+            return new TransactionSight(
+                    HangingVerdict.NOT_CHECKED,
+                    "The cluster did not say whether its account sees every transaction. Find again.");
         }
     }
 
@@ -90,12 +94,12 @@ public class KafkaHangingTransactions {
         Preview preview = KafkaFailures.call(() -> gateway.cluster(clusterId)
                 .operations()
                 .preview(id(topic, partition, producerId), new Resolve(Resolution.ROLLBACK), Scope.whole()));
-        if (!admin.seesEveryTransactionalId(clusterId)) {
+        TransactionSight sight = admin.transactionSight(clusterId);
+        if (sight.verdict() != HangingVerdict.HANGING) {
             throw new ConflictException(
                     KafkaProblems.TRANSACTION_MAY_BE_RUNNING,
                     "The transaction of producer " + producerId + " on " + topic + "-" + partition
-                            + " may still be running: the account may not describe every transactional id. Nothing was"
-                            + " aborted. Grant it Describe on every transactional id (TransactionalId *).");
+                            + " may still be running, so it was not aborted. " + sight.reason());
         }
         long held =
                 switch (preview.estimate().count()) {
@@ -118,7 +122,7 @@ public class KafkaHangingTransactions {
         return new ResourceId(KIND, ResourcePath.of(topic, String.valueOf(partition), String.valueOf(producerId)));
     }
 
-    private static HangingTransaction row(Resource r, HangingVerdict verdict) {
+    private static HangingTransaction row(Resource r, TransactionSight sight) {
         List<String> path = r.id().path().segments();
         return new HangingTransaction(
                 r.id().format(),
@@ -129,7 +133,8 @@ public class KafkaHangingTransactions {
                 number(r, START_OFFSET),
                 number(r, HELD_BACK),
                 number(r, AGE_MS),
-                verdict);
+                sight.verdict(),
+                sight.reason());
     }
 
     private static Long number(Resource r, String attribute) {
