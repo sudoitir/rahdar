@@ -42,6 +42,16 @@ class CapturedPayloadStore implements ManagedStore {
 
     private static final String OLD = "ts < ? AND " + HAS_PAYLOAD;
 
+    private static final String STRIP_OLDEST =
+            "WITH batch AS (SELECT seq, ts, " + FREED + " AS freed FROM rr_event WHERE ts >= ? AND ts < ? AND "
+                    + HAS_PAYLOAD + " LIMIT ?),"
+                    + " taken AS (SELECT seq, ts, freed, sum(freed) OVER (ORDER BY ts, seq) - freed AS before"
+                    + " FROM batch),"
+                    + " stripped AS (UPDATE rr_event e SET detail = nullif(" + WITHOUT
+                    + ", '{}'::jsonb) FROM taken t"
+                    + " WHERE e.seq = t.seq AND e.ts = t.ts AND t.before < ? RETURNING t.freed)"
+                    + " SELECT coalesce(sum(freed), 0) FROM stripped";
+
     private final JdbcTemplate jdbc;
     private final PartitionDrops drops;
 
@@ -117,19 +127,7 @@ class CapturedPayloadStore implements ManagedStore {
 
     private long strip(Instant from, Instant to, long excessBytes, int limit) {
         Long freed = jdbc.queryForObject(
-                "WITH batch AS (SELECT seq, ts, " + FREED + " AS freed FROM rr_event WHERE ts >= ? AND ts < ? AND "
-                        + HAS_PAYLOAD + " LIMIT ?),"
-                        + " taken AS (SELECT seq, ts, freed, sum(freed) OVER (ORDER BY ts, seq) - freed AS before"
-                        + " FROM batch),"
-                        + " stripped AS (UPDATE rr_event e SET detail = nullif(" + WITHOUT
-                        + ", '{}'::jsonb) FROM taken t"
-                        + " WHERE e.seq = t.seq AND e.ts = t.ts AND t.before < ? RETURNING t.freed)"
-                        + " SELECT coalesce(sum(freed), 0) FROM stripped",
-                Long.class,
-                Timestamp.from(from),
-                Timestamp.from(to),
-                limit,
-                excessBytes);
+                STRIP_OLDEST, Long.class, Timestamp.from(from), Timestamp.from(to), limit, excessBytes);
         return freed == null ? 0 : freed;
     }
 }
