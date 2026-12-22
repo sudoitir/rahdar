@@ -81,7 +81,7 @@ function titleOf(relativePath: string): string | undefined {
 
 /** The guide, grouped by what a reader is doing. Every language has every page (`scripts/check-locales.ts`). */
 const GUIDE = [
-  ['start', ['index', 'quickstart', 'supported-versions']],
+  ['start', ['index', 'quickstart', 'supported-versions', 'compare']],
   ['systems', ['kafka', 'rabbitmq', 'artemis', 'activemq']],
   [
     'use',

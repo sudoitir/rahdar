@@ -73,7 +73,7 @@ Rahdar 的 MCP 服务器默认开启，位于 `/mcp`，用个人 API 密钥认�
 
 ## 不止一种 broker {#more-than-one-broker}
 
-如果 Kafka 是你唯一的 broker，可以跳过这一节。如果不是，这里多半就是决定因素。Rahdar 把 Kafka、RabbitMQ 和 Artemis 集群放进同一个全局视图，用同一把尺子评估健康状况，通用页面（订阅、目的地、浏览、清空、审计、告警）在每个系统上都用该系统自己的说法。RabbitMQ 的 quorum queue 就叫 quorum queue；读取一个 topic 的 Kafka consumer group 叫 “group on topic”。系统做不到的功能会被隐藏，或者可见但禁用并说明原因。详见 [Kafka、RabbitMQ 与 Artemis 对比](/zh/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate)。
+如果 Kafka 是你唯一的 broker，可以跳过这一节。如果不是，这里多半就是决定因素。Rahdar 把 Kafka、RabbitMQ 和 Artemis 集群放进同一个全局视图，用同一把尺子评估健康状况，通用页面（订阅、目的地、浏览、清空、审计、告警）在每个系统上都用该系统自己的说法。RabbitMQ 的 quorum queue 就叫 quorum queue；读取一个 topic 的 Kafka consumer group 叫 “group on topic”。系统做不到的功能会被隐藏，并在 Supported features 中列出原因。详见 [Kafka、RabbitMQ 与 Artemis 对比](/zh/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate)。
 
 ## 什么时候 Kafbat UI 更合适 {#when-kafbat-ui-is-the-better-choice}
 
