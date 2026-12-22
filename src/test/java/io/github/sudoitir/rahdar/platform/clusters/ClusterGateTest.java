@@ -158,8 +158,12 @@ class ClusterGateTest extends PostgresIntegrationTest {
     }
 
     private EnvironmentView createdEnvironment() {
+        return createdEnvironmentNamed(name);
+    }
+
+    private EnvironmentView createdEnvironmentNamed(String called) {
         allows();
-        EnvironmentView created = environmentService.create(new EnvironmentRequest(name, "teal", 3));
+        EnvironmentView created = environmentService.create(new EnvironmentRequest(called, "teal", 3));
         Mockito.reset(gate);
         return created;
     }
@@ -244,7 +248,8 @@ class ClusterGateTest extends PostgresIntegrationTest {
                 .as("a cluster that left it since is another state")
                 .isNotEqualTo(effect.etag());
         assertThat(environmentDeleteOperation.traits(new EnvironmentDeleteParams(env.id(), null)))
-                .isEqualTo(Set.of(Trait.ACCESS_CONTROL, Trait.DESTRUCTIVE));
+                .as("its clusters leave the policies of the environment")
+                .isEqualTo(Set.of(Trait.ACCESS_CONTROL, Trait.DESTRUCTIVE, Trait.GATE_INTEGRITY));
     }
 
     @Test
@@ -311,6 +316,9 @@ class ClusterGateTest extends PostgresIntegrationTest {
                 .isEqualTo(env.id());
         assertThat(clusterAssignEnvironmentOperation.scope(new ClusterAssignParams(clusterId, env.id(), null)))
                 .isEqualTo(OperationScope.cluster(clusterId, env.id()));
+        assertThat(clusterAssignEnvironmentOperation.traits(new ClusterAssignParams(clusterId, env.id(), null)))
+                .as("it leaves the policies of the environment it was in")
+                .isEqualTo(Set.of(Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY));
     }
 
     /** Lets the change through, once {@code meanwhile} has happened. */
@@ -484,7 +492,8 @@ class ClusterGateTest extends PostgresIntegrationTest {
 
         assertThat(effect.etag()).startsWith(clusterId + "|");
         assertThat(clusterDeleteOperation.traits(new ClusterDeleteParams(clusterId)))
-                .isEqualTo(Set.of(Trait.ACCESS_CONTROL, Trait.DESTRUCTIVE));
+                .as("its brokers can be registered again as a cluster no policy names")
+                .isEqualTo(Set.of(Trait.ACCESS_CONTROL, Trait.DESTRUCTIVE, Trait.GATE_INTEGRITY));
         assertThat(clusterDeleteOperation.summary(new ClusterDeleteParams(clusterId)))
                 .startsWith("Delete cluster c-");
     }
@@ -515,7 +524,8 @@ class ClusterGateTest extends PostgresIntegrationTest {
 
         assertThat(nodes.findById(nodeId).orElseThrow().getDataUrl()).isNotEqualTo("tcp://10.0.0.7:61616");
         assertThat(gated().params()).isEqualTo(params);
-        assertThat(clusterNodeOverrideOperation.traits(params)).isEqualTo(Set.of(Trait.ACCESS_CONTROL));
+        assertThat(clusterNodeOverrideOperation.traits(params))
+                .isEqualTo(Set.of(Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY));
         assertThat(clusterNodeOverrideOperation.display(params))
                 .contains(new DisplayRow("Data URL", seeded.getDataUrl(), "tcp://10.0.0.7:61616"));
         String before = clusterNodeOverrideOperation.estimate(params).etag();
@@ -641,6 +651,28 @@ class ClusterGateTest extends PostgresIntegrationTest {
         assertThat(clusterUpdateOperation.display(params).toString())
                 .doesNotContain("s3cret")
                 .contains("cleared");
-        assertThat(clusterUpdateOperation.traits(params)).isEqualTo(Set.of(Trait.ACCESS_CONTROL));
+        assertThat(clusterUpdateOperation.traits(params))
+                .as("it names an address")
+                .isEqualTo(Set.of(Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY));
+    }
+
+    private Set<Trait> traitsOfEdit(String newName, List<String> seedUrls, UUID environmentId) {
+        return clusterUpdateOperation.traits(new ClusterUpdateParams(
+                clusterId, newName, null, seedUrls, null, null, null, null, false, null, environmentId, null));
+    }
+
+    @Test
+    void anEditThatMovesTheClusterOrItsAddressCouldTakeItOutOfAPolicysReachAndANewNameCouldNot() {
+        EnvironmentView env = createdEnvironment();
+        EnvironmentView other = createdEnvironmentNamed(name + "-other");
+        allows();
+        environmentService.assignCluster(clusterId, env.id());
+        Set<Trait> outOfReach = Set.of(Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
+
+        assertThat(traitsOfEdit("renamed", null, null)).isEqualTo(Set.of(Trait.ACCESS_CONTROL));
+        assertThat(traitsOfEdit(null, null, env.id())).as("where it is").isEqualTo(Set.of(Trait.ACCESS_CONTROL));
+        assertThat(traitsOfEdit(null, null, other.id())).isEqualTo(outOfReach);
+        assertThat(traitsOfEdit(null, List.of("http://b:8161/console/jolokia"), null))
+                .isEqualTo(outOfReach);
     }
 }

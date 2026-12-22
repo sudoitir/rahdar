@@ -37,7 +37,8 @@ import org.springframework.context.annotation.Configuration;
  * The gated cluster and environment operations (ADR-0179): {@code environment.create/update/delete}, {@code
  * cluster.register/update/node-override/delete/assign-environment} and {@code cluster.check-features}, which is
  * never held (ADR-0283). The others change what Rahdar manages and who sees it, so each is
- * access control, and a delete is destructive too. The secrets in a registration or an edit, and the addresses, which can carry one, are redacted for those who
+ * access control, and a delete is destructive too. One that could take brokers out of the reach of an approval policy
+ * is a gate-integrity one as well. Registering is not: brokers that belong to a cluster already are refused. The secrets in a registration or an edit, and the addresses, which can carry one, are redacted for those who
  * read it. A cluster's state key is its id and creation time, so a cluster deleted and registered again is refused; an edit is
  * also pinned to the connection it changes.
  */
@@ -47,6 +48,15 @@ class ClusterGatedOperations {
     private static final String LABEL_CLUSTER = "Cluster";
     private static final String LABEL_ENVIRONMENT = "Environment";
     private static final String UNIT_CLUSTERS = "clusters";
+
+    /**
+     * What can take brokers out of the reach of an approval policy, which names clusters and environments by their id: a
+     * cluster that leaves its environment, and brokers that leave their cluster and could be registered as another one.
+     */
+    private static final Set<Trait> OUT_OF_REACH = Set.of(Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
+
+    private static final Set<Trait> OUT_OF_REACH_DESTRUCTIVE =
+            Set.of(Trait.ACCESS_CONTROL, Trait.DESTRUCTIVE, Trait.GATE_INTEGRITY);
 
     @Bean
     GatedOperation<EnvironmentCreateParams> environmentCreateOperation(EnvironmentService environments) {
@@ -123,7 +133,7 @@ class ClusterGatedOperations {
     @Bean
     GatedOperation<EnvironmentDeleteParams> environmentDeleteOperation(EnvironmentService environments) {
         return new Operations.Base<>(
-                "environment.delete", EnvironmentDeleteParams.class, Set.of(Trait.ACCESS_CONTROL, Trait.DESTRUCTIVE)) {
+                "environment.delete", EnvironmentDeleteParams.class, OUT_OF_REACH_DESTRUCTIVE) {
             @Override
             public OperationScope scope(EnvironmentDeleteParams p) {
                 return OperationScope.GLOBAL;
@@ -169,7 +179,7 @@ class ClusterGatedOperations {
     GatedOperation<ClusterAssignParams> clusterAssignEnvironmentOperation(
             EnvironmentService environments, ClusterEnvironmentIndex clusters) {
         return new Operations.Base<>(
-                "cluster.assign-environment", ClusterAssignParams.class, Set.of(Trait.ACCESS_CONTROL)) {
+                "cluster.assign-environment", ClusterAssignParams.class, OUT_OF_REACH) {
             @Override
             public OperationScope scope(ClusterAssignParams p) {
                 return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));
@@ -274,6 +284,16 @@ class ClusterGatedOperations {
                 return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));
             }
 
+            /** A new name or account leaves the cluster where it is; another environment or address may not. */
+            @Override
+            public Set<Trait> traits(ClusterUpdateParams p) {
+                boolean moves = p.environmentId() != null
+                        && !p.environmentId().equals(clusters.environmentOf(p.clusterId()));
+                boolean elsewhere =
+                        p.seedUrls() != null || p.managementUrlPattern() != null || p.connection() != null;
+                return moves || elsewhere ? OUT_OF_REACH : Set.of(Trait.ACCESS_CONTROL);
+            }
+
             @Override
             public String summary(ClusterUpdateParams p) {
                 return "Change the connection of cluster " + clusters.labelOf(p.clusterId());
@@ -321,7 +341,7 @@ class ClusterGatedOperations {
     @Bean
     GatedOperation<NodeOverrideParams> clusterNodeOverrideOperation(
             ClusterService service, ClusterDirectory directory, ClusterEnvironmentIndex clusters) {
-        return new Operations.Base<>("cluster.node-override", NodeOverrideParams.class, Set.of(Trait.ACCESS_CONTROL)) {
+        return new Operations.Base<>("cluster.node-override", NodeOverrideParams.class, OUT_OF_REACH) {
             @Override
             public OperationScope scope(NodeOverrideParams p) {
                 return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));
@@ -393,7 +413,7 @@ class ClusterGatedOperations {
     GatedOperation<ClusterDeleteParams> clusterDeleteOperation(
             ClusterDirectory directory, ClusterService service, ClusterEnvironmentIndex clusters) {
         return new Operations.Base<>(
-                "cluster.delete", ClusterDeleteParams.class, Set.of(Trait.ACCESS_CONTROL, Trait.DESTRUCTIVE)) {
+                "cluster.delete", ClusterDeleteParams.class, OUT_OF_REACH_DESTRUCTIVE) {
             @Override
             public OperationScope scope(ClusterDeleteParams p) {
                 return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));
