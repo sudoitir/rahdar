@@ -116,7 +116,7 @@ function Request({
 
       {detail.policyRule ? (
         <Section title={operation.state === 'HELD' ? 'Why it waits' : 'Why it waited'}>
-          <DescriptionList items={policyFacts(detail, detail.policyRule)} />
+          <DescriptionList items={policyFacts(detail, detail.policyRule)} aligned />
         </Section>
       ) : null}
 
@@ -127,7 +127,7 @@ function Request({
             before running, so if it is approved it is refused then and nothing changes.
           </Notice>
         ) : null}
-        <DescriptionList items={requestItems(detail, refresh)} />
+        <DescriptionList items={requestItems(detail, refresh)} aligned />
       </Section>
 
       {/* The requester's own waiting request has nothing to decide: the outcome above already says who does. */}
@@ -283,7 +283,7 @@ function WhatHappens({ detail }: Readonly<{ detail: HeldOperationDetail }>) {
   const { effect } = detail;
   return (
     <>
-      <ChangeRows display={detail.display} clusterId={detail.operation.clusterId} />
+      <ChangeRows display={detail.display} clusterId={detail.operation.clusterId} aligned />
       <Stat
         label="Affects"
         value={effect ? effect.count.toLocaleString('en-US') : null}
@@ -291,7 +291,7 @@ function WhatHappens({ detail }: Readonly<{ detail: HeldOperationDetail }>) {
         unavailableReason="Rahdar could not estimate the effect. Read the changes above before deciding."
       />
       {effect?.detail ? <Text size="sm">{effect.detail}</Text> : null}
-      <DescriptionList items={scopeItems(detail)} />
+      <DescriptionList items={scopeItems(detail)} aligned />
     </>
   );
 }

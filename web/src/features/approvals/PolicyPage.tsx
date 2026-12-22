@@ -159,7 +159,7 @@ export function PolicyPage() {
       ) : null}
       {change ? <WaitingChange change={change} /> : null}
       <Section title={policy.deleted ? 'What it did' : 'What it does'}>
-        <DescriptionList items={facts(policy, places)} />
+        <DescriptionList items={facts(policy, places)} aligned />
       </Section>
       <PolicyHistory
         versions={versions}

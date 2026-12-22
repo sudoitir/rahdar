@@ -44,6 +44,19 @@ describe('DescriptionList', () => {
     expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
   });
 
+  it('starts the values of aligned lists on one line, whatever their terms', () => {
+    renderThemed(
+      <Frame width={960}>
+        <DescriptionList items={[{ term: 'To', value: 'orders' }]} aligned />
+        <DescriptionList items={[{ term: 'Who can approve', value: 'Anyone' }]} aligned />
+      </Frame>,
+      'light',
+    );
+    const short = screen.getByText('orders').getBoundingClientRect();
+    expect(screen.getByText('Anyone').getBoundingClientRect().left).toBeCloseTo(short.left, 0);
+    expect(short.left).toBeGreaterThan(screen.getByText('Who can approve').getBoundingClientRect().right);
+  });
+
   it('sets two term and value pairs side by side when asked for two columns', () => {
     renderThemed(
       <Frame width={960}>
