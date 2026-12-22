@@ -49,7 +49,7 @@ import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
 /**
- * Every change that passes the gate is recorded without any approvals installed (ADR-0279): one record for one change,
+ * Every change that passes the gate is recorded without any approvals installed (ADR-0280): one record for one change,
  * with how it really ended, readable by who made it and by those who may read its scope.
  */
 @Import(GateTestKit.class)
