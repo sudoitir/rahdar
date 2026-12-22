@@ -14,7 +14,6 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaReplication;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.CancelPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ElectionPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReassignPreview;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReassignmentList;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReplicaSuggestion;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.List;
@@ -52,7 +51,7 @@ class KafkaMcpReplicationTest {
         when(replication.previewReassign(any(), any(), anyInt(), any()))
                 .thenReturn(new ReassignPreview(
                         List.of(1), List.of(1, 2), 1, 2, 1, 10L, null, "1s", null, "removed", 1000L, "etag"));
-        when(replication.reassignments(any())).thenReturn(new ReassignmentList(List.of()));
+        when(replication.reassignments(any())).thenReturn(List.of());
         when(replication.previewCancel(any(), any())).thenReturn(new CancelPreview(List.of(), "etag", "cancel"));
 
         assertThat(tools.kafkaPreviewPreferredElection(CLUSTER.toString(), "orders:0")

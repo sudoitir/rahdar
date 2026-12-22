@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.system.kafka.web;
 
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAclChanges;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAcls;
@@ -19,23 +20,23 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaTransactions;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AbortPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AbortRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AbortResult;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclChangeRequest;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclPage;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclResult;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigChangeRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.GroupDetail;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.GroupPage;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.GroupRow;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingAbortPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingAbortRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingAbortResult;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingPage;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingTransaction;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetResult;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TopicConfig;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TransactionPage;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TransactionRow;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -48,7 +49,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * What only Kafka has, under {@code /clusters/{id}/kafka/} (ADR-0216): another system's cluster answers these with
- * {@code 404} before any broker call. Lists page with an opaque {@code cursor} and a {@code limit} (default 100, at
+ * {@code 404} before any broker call. Lists page with an opaque {@code cursor} and a {@code size} (default 50, at
  * most 500). Every mutation is previewed first and carries the preview's {@code etag}.
  */
 @RestController
@@ -70,14 +71,14 @@ public class KafkaController {
     private final KafkaTopicLifecycle lifecycle;
 
     @GetMapping("/groups")
-    public GroupPage groups(
+    public CursorPage<GroupRow> groups(
             @PathVariable UUID clusterId,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String state,
             @RequestParam(required = false) String q,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit) {
-        return groups.list(clusterId, type, state, q, cursor, limit);
+            @RequestParam(required = false) Integer size) {
+        return groups.list(clusterId, type, state, q, cursor, size);
     }
 
     @GetMapping("/groups/{group}")
@@ -167,13 +168,13 @@ public class KafkaController {
     }
 
     @GetMapping("/acls")
-    public AclPage acls(
+    public CursorPage<Acl> acls(
             @PathVariable UUID clusterId,
             @RequestParam(required = false) String principal,
             @RequestParam(required = false) String resource,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit) {
-        return acls.list(clusterId, principal, resource, cursor, limit);
+            @RequestParam(required = false) Integer size) {
+        return acls.list(clusterId, principal, resource, cursor, size);
     }
 
     @PostMapping("/acls:preview")
@@ -188,11 +189,11 @@ public class KafkaController {
     }
 
     @GetMapping("/transactions")
-    public TransactionPage transactions(
+    public CursorPage<TransactionRow> transactions(
             @PathVariable UUID clusterId,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit) {
-        return transactions.list(clusterId, cursor, limit);
+            @RequestParam(required = false) Integer size) {
+        return transactions.list(clusterId, cursor, size);
     }
 
     @PostMapping("/transactions/{id}:abort-preview")
@@ -208,12 +209,12 @@ public class KafkaController {
 
     /** Finds the hanging transactions of the cluster or of one topic, on demand: it reads every partition in scope. */
     @PostMapping("/hanging-transactions:find")
-    public HangingPage findHanging(
+    public CursorPage<HangingTransaction> findHanging(
             @PathVariable UUID clusterId,
             @RequestParam(required = false) String topic,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit) {
-        return hanging.find(clusterId, topic, cursor, limit);
+            @RequestParam(required = false) Integer size) {
+        return hanging.find(clusterId, topic, cursor, size);
     }
 
     @PostMapping("/hanging-transactions:abort-preview")

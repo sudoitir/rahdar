@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 
+import type { PagedView } from '../../kernel/api/paging.ts';
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 
@@ -87,10 +88,10 @@ export function useConnector(clusterId: string, name: string): UseQueryResult<Co
 export function useConnectPlugins(
   clusterId: string,
   enabled: boolean,
-): UseQueryResult<Schemas['PluginList'], ApiError> {
+): UseQueryResult<PagedView<Schemas['ConnectPluginView']>, ApiError> {
   return useQuery({
     queryKey: connectKeys.plugins(clusterId),
-    queryFn: () => request<Schemas['PluginList']>(`${root(clusterId)}/plugins`),
+    queryFn: () => request<PagedView<Schemas['ConnectPluginView']>>(`${root(clusterId)}/plugins`),
     enabled,
   });
 }

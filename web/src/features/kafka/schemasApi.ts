@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 
+import type { CursorPage, PagedView } from '../../kernel/api/paging.ts';
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
@@ -19,13 +20,11 @@ export const schemaKeys = {
   bindings: (c: string) => clusterKey(c, 'kafka', 'schemas', 'bindings'),
 };
 
-export type SchemaSubjectPage = Schemas['SchemaSubjectPage'];
 export type SchemaSubjectRow = Schemas['SchemaSubjectRow'];
 export type SchemaSubject = Schemas['SchemaSubject'];
 export type SchemaPreview = Schemas['SchemaPreview'];
 export type SchemaVersion = Schemas['SchemaVersionView'];
 export type SchemaBinding = Schemas['SchemaBinding'];
-export type SchemaBindingPage = Schemas['SchemaBindingPage'];
 
 /** The wire types the registry accepts. Not a generated enum. */
 export const SCHEMA_TYPES = ['AVRO', 'PROTOBUF', 'JSON'] as const;
@@ -83,13 +82,13 @@ export function schemaWriteGate(permitted: boolean, loading: boolean, unavailabl
 
 function page(path: string, cursor: string | undefined, q: string) {
   const sp = new URLSearchParams();
-  if (q) sp.set('filter', q);
+  if (q) sp.set('q', q);
   if (cursor) sp.set('cursor', cursor);
   const query = sp.toString();
-  return request<SchemaSubjectPage>(query ? `${path}?${query}` : path);
+  return request<CursorPage<SchemaSubjectRow>>(query ? `${path}?${query}` : path);
 }
 
-/** A page of subjects. `q` is sent as `filter`, which is the parameter the registry list takes. */
+/** A page of subjects, as many as the server reads from the registry at a time. */
 export function useSchemaSubjects(clusterId: string, q: string) {
   return useInfiniteQuery({
     queryKey: schemaKeys.subjects(clusterId, q),
@@ -106,10 +105,10 @@ export function useSchemaSubject(clusterId: string, subject: string): UseQueryRe
   });
 }
 
-export function useSchemaBindings(clusterId: string): UseQueryResult<SchemaBindingPage, ApiError> {
+export function useSchemaBindings(clusterId: string): UseQueryResult<PagedView<SchemaBinding>, ApiError> {
   return useQuery({
     queryKey: schemaKeys.bindings(clusterId),
-    queryFn: () => request<SchemaBindingPage>(`${root(clusterId)}/bindings`),
+    queryFn: () => request<PagedView<SchemaBinding>>(`${root(clusterId)}/bindings`),
   });
 }
 

@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { cursorPaged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
 import { mockRabbitMqCluster } from '../../test/rabbitmqCluster.ts';
 import { renderAppAt } from '../../test/render.tsx';
@@ -35,7 +36,7 @@ const BASE = '*/api/v1/clusters/r1/rabbitmq/vhosts';
 function serve(items: object[], handlers: Parameters<typeof server.use> = [], permissions?: string[]) {
   mockRabbitMqCluster(permissions);
   server.use(
-    http.get(BASE, () => HttpResponse.json({ items, countsComplete: true, next: null })),
+    http.get(BASE, () => HttpResponse.json({ ...cursorPaged(items), countsComplete: true })),
     ...handlers,
   );
 }
@@ -66,7 +67,7 @@ describe('the virtual hosts', () => {
 
   it('warns that the counts are lower bounds when the read was cut short', async () => {
     mockRabbitMqCluster();
-    server.use(http.get(BASE, () => HttpResponse.json({ items: [VHOST], countsComplete: false, next: null })));
+    server.use(http.get(BASE, () => HttpResponse.json({ ...cursorPaged([VHOST]), countsComplete: false })));
     renderAppAt('/clusters/r1/rabbitmq/vhosts');
     expect(await screen.findByText('The counts are not complete')).toBeInTheDocument();
   });

@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.inbox.web;
 
+import io.github.sudoitir.rahdar.kernel.core.Cursor;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.inbox.InboxService;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
@@ -26,20 +28,19 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class InboxController {
 
-    private static final int MAX_LIMIT = 100;
+    /** The most notices one request marks read by id. */
+    private static final int MAX_IDS = 100;
 
     private final InboxService inbox;
 
     @GetMapping
-    public InboxViews.PageView list(
+    public CursorPage<InboxViews.ItemView> list(
             @AuthenticationPrincipal RahdarPrincipal me,
             @RequestParam(defaultValue = "false") boolean unread,
-            @RequestParam(required = false) Long before,
-            @RequestParam(defaultValue = "20") int limit) {
-        if (limit < 1 || limit > MAX_LIMIT) {
-            throw new IllegalArgumentException("limit must be between 1 and " + MAX_LIMIT + ".");
-        }
-        return InboxViews.PageView.of(inbox.list(me.userId(), unread, before, limit));
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) Integer size) {
+        return inbox.list(me.userId(), unread, Cursor.decode(cursor), CursorPage.size(size))
+                .map(InboxViews.ItemView::of);
     }
 
     @GetMapping("/count")
@@ -58,8 +59,8 @@ public class InboxController {
         if (request.upTo() != null) {
             return new InboxViews.ReadView(inbox.markReadUpTo(userId, request.upTo()));
         }
-        if (request.ids().size() > MAX_LIMIT || request.ids().contains(null)) {
-            throw new IllegalArgumentException("ids holds up to " + MAX_LIMIT + " notice ids.");
+        if (request.ids().size() > MAX_IDS || request.ids().contains(null)) {
+            throw new IllegalArgumentException("ids holds up to " + MAX_IDS + " notice ids.");
         }
         return new InboxViews.ReadView(inbox.markRead(userId, request.ids()));
     }

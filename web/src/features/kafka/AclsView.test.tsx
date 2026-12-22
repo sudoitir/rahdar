@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { cursorPaged } from '../../kernel/api/paging.ts';
 import { notify } from '../../ui/notify.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -57,7 +58,7 @@ describe('the ACLs when Kafka refuses the account', () => {
 
 describe('the ACLs', () => {
   it('lists them with their permission in words', async () => {
-    serve({ items: [ACL, { ...ACL, principal: 'User:bad', permission: 'deny' }], next: null });
+    serve(cursorPaged([ACL, { ...ACL, principal: 'User:bad', permission: 'deny' }]));
     renderAppAt('/clusters/k1/kafka/acls');
     const grid = await screen.findByRole('grid', { name: 'ACLs' });
     expect(await within(grid).findByText('User:app')).toBeInTheDocument();
@@ -66,7 +67,7 @@ describe('the ACLs', () => {
 
   it('reviews the access a removal would take away, and applies it after a hold with the etag', async () => {
     const calls: { path: string; body: Record<string, unknown> }[] = [];
-    serve({ items: [ACL], next: null }, [
+    serve(cursorPaged([ACL]), [
       http.post('*/api/v1/clusters/k1/kafka/acls\\:preview', async ({ request }) => {
         calls.push({ path: 'preview', body: (await request.json()) as never });
         return HttpResponse.json({
@@ -98,7 +99,7 @@ describe('the ACLs', () => {
   });
 
   it('adds an ACL to the changes after checking the principal beside its field', async () => {
-    serve({ items: [], next: null });
+    serve(cursorPaged([]));
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/acls');
     await user.click(await screen.findByRole('button', { name: 'Add an ACL' }));
@@ -118,7 +119,7 @@ describe('the ACLs', () => {
 
   it('holds an add-only change too, and applies it with the etag after the hold', async () => {
     const calls: Record<string, unknown>[] = [];
-    serve({ items: [], next: null }, [
+    serve(cursorPaged([]), [
       http.post('*/api/v1/clusters/k1/kafka/acls\\:preview', () =>
         HttpResponse.json({ access: [], added: 1, removed: 0, losses: [], notes: [], etag: 'e1' }),
       ),
@@ -146,7 +147,7 @@ describe('the ACLs', () => {
   });
 
   it('asks for the changes to be reviewed again when the ACLs changed since the review', async () => {
-    serve({ items: [ACL], next: null }, [
+    serve(cursorPaged([ACL]), [
       http.post('*/api/v1/clusters/k1/kafka/acls\\:preview', () =>
         HttpResponse.json({ access: [], added: 0, removed: 1, losses: [], notes: [], etag: 'old' }),
       ),
@@ -164,7 +165,7 @@ describe('the ACLs', () => {
   });
 
   it('gives focus back to Review changes when the review is closed with Escape', async () => {
-    serve({ items: [ACL], next: null }, [
+    serve(cursorPaged([ACL]), [
       http.post('*/api/v1/clusters/k1/kafka/acls\\:preview', () =>
         HttpResponse.json({ access: [], added: 0, removed: 1, losses: [], notes: [], etag: 'a1' }),
       ),
@@ -179,7 +180,7 @@ describe('the ACLs', () => {
   });
 
   it('marks a rule whose removal is held and offers no second removal', async () => {
-    serve({ items: [ACL], next: null }, [
+    serve(cursorPaged([ACL]), [
       http.post('*/api/v1/clusters/k1/kafka/acls\\:preview', () =>
         HttpResponse.json({ access: [], added: 0, removed: 1, losses: [], notes: [], etag: 'a1' }),
       ),
@@ -202,7 +203,7 @@ describe('the ACLs', () => {
   });
 
   it('lists what each binding came to when only some were applied', async () => {
-    serve({ items: [ACL], next: null }, [
+    serve(cursorPaged([ACL]), [
       http.post('*/api/v1/clusters/k1/kafka/acls\\:preview', () =>
         HttpResponse.json({ access: [], added: 0, removed: 1, losses: [], notes: [], etag: 'a1' }),
       ),
@@ -228,7 +229,7 @@ describe('the ACLs', () => {
 
   it('tells a refused apply in the dialog, disarms the hold and offers Review again, with no toast over it', async () => {
     const settle = vi.spyOn(notify, 'settle');
-    serve({ items: [ACL], next: null }, [
+    serve(cursorPaged([ACL]), [
       http.post('*/api/v1/clusters/k1/kafka/acls\\:preview', () =>
         HttpResponse.json({ access: [], added: 0, removed: 1, losses: [], notes: [], etag: 'a1' }),
       ),

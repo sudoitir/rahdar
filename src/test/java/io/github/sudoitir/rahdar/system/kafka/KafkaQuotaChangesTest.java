@@ -263,7 +263,7 @@ class KafkaQuotaChangesTest {
 
     @Test
     void aListNeedsTheReadPermissionOnly() {
-        assertThat(quotas.list(CLUSTER, null, null).items()).singleElement().satisfies(item -> {
+        assertThat(quotas.list(CLUSTER, null, null).data()).singleElement().satisfies(item -> {
             assertThat(item.label()).isEqualTo("user app");
             assertThat(item.limits()).containsEntry(LIMIT, 2_097_152.0);
         });

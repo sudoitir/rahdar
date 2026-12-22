@@ -3,7 +3,6 @@ package io.github.sudoitir.rahdar.kernel.inbox.web;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.github.sudoitir.rahdar.kernel.inbox.InboxItem;
-import io.github.sudoitir.rahdar.kernel.inbox.InboxService;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
@@ -51,17 +50,6 @@ public final class InboxViews {
                     item.data(),
                     item.createdAt(),
                     item.readAt());
-        }
-    }
-
-    public record PageView(
-            @Schema(requiredMode = REQUIRED) List<ItemView> items,
-
-            @Schema(nullable = true, description = "Pass as `before` for the next page; null on the last page.")
-            Long next) {
-
-        static PageView of(InboxService.Page page) {
-            return new PageView(page.items().stream().map(ItemView::of).toList(), page.next());
         }
     }
 

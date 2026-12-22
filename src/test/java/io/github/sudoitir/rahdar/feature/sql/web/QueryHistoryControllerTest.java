@@ -14,6 +14,8 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.standal
 import io.github.sudoitir.rahdar.feature.sql.QueryHistory;
 import io.github.sudoitir.rahdar.feature.sql.QueryHistory.Item;
 import io.github.sudoitir.rahdar.feature.sql.QueryHistory.Outcome;
+import io.github.sudoitir.rahdar.kernel.core.Cursor;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
@@ -29,6 +31,7 @@ class QueryHistoryControllerTest {
 
     private static final UUID ME = UUID.randomUUID();
     private static final UUID ENTRY = UUID.randomUUID();
+    private static final Cursor OLDER = Cursor.of(Instant.parse("2026-12-20T10:00:00Z"), 0);
 
     private final QueryHistory history = mock(QueryHistory.class);
     private final ActorResolver actors = mock(ActorResolver.class);
@@ -42,8 +45,8 @@ class QueryHistoryControllerTest {
     @Test
     void theListIsTheCallersOwnPageWithItsCursorAndEachOutcomeNamed() throws Exception {
         signedInAs(ME);
-        when(history.list(ME, "cur", 2))
-                .thenReturn(new QueryHistory.Page(
+        when(history.list(ME, OLDER, 2))
+                .thenReturn(CursorPage.of(
                         List.of(
                                 new Item(
                                         ENTRY,
@@ -61,30 +64,43 @@ class QueryHistoryControllerTest {
                                         0,
                                         Outcome.REFUSED,
                                         null)),
+                        2,
                         "older"));
 
-        mvc.perform(get("/sql/history").param("before", "cur").param("limit", "2"))
+        mvc.perform(get("/sql/history").param("cursor", OLDER.encode()).param("size", "2"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(2))
-                .andExpect(jsonPath("$.items[0].ranAt").value("2026-12-19T10:00:00Z"))
-                .andExpect(jsonPath("$.items[0].query").value("SELECT 1"))
-                .andExpect(jsonPath("$.items[0].clusters").value(3))
-                .andExpect(jsonPath("$.items[0].rows").value(42))
-                .andExpect(jsonPath("$.items[0].outcome").value("PARTIAL"))
-                .andExpect(jsonPath("$.items[0].durationMs").value(120))
-                .andExpect(jsonPath("$.items[1].outcome").value("REFUSED"))
+                .andExpect(jsonPath("$.data.length()").value(2))
+                .andExpect(jsonPath("$.data[0].ranAt").value("2026-12-19T10:00:00Z"))
+                .andExpect(jsonPath("$.data[0].query").value("SELECT 1"))
+                .andExpect(jsonPath("$.data[0].clusters").value(3))
+                .andExpect(jsonPath("$.data[0].rows").value(42))
+                .andExpect(jsonPath("$.data[0].outcome").value("PARTIAL"))
+                .andExpect(jsonPath("$.data[0].durationMs").value(120))
+                .andExpect(jsonPath("$.data[1].outcome").value("REFUSED"))
+                .andExpect(jsonPath("$.pageSize").value(2))
+                .andExpect(jsonPath("$.hasNext").value(true))
                 .andExpect(jsonPath("$.next").value("older"));
     }
 
     @Test
     void withoutParametersTheFirstPageOfFiftyIsAsked() throws Exception {
         signedInAs(ME);
-        when(history.list(ME, null, 50)).thenReturn(new QueryHistory.Page(List.of(), null));
+        when(history.list(ME, null, 50)).thenReturn(CursorPage.of(List.of(), 50, null));
 
         mvc.perform(get("/sql/history"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(0))
+                .andExpect(jsonPath("$.data.length()").value(0))
                 .andExpect(jsonPath("$.next").doesNotExist());
+    }
+
+    @Test
+    void aSizeOutOfRangeIsRefusedAndNotClamped() {
+        signedInAs(ME);
+
+        assertThatThrownBy(() -> controller.list(null, 501))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("size must be between 1 and 500.");
+        assertThatThrownBy(() -> controller.list(null, 0)).isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

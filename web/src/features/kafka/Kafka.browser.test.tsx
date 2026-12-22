@@ -11,6 +11,7 @@ import {
 import { render, screen } from '@testing-library/react';
 import type { ReactNode } from 'react';
 
+import { cursorPaged } from '../../kernel/api/paging.ts';
 import { axeViolations, contentWidth, Frame, SCHEMES, settle, Themed, type Scheme } from '../../test/browser.tsx';
 import { AclsView } from './AclsView.tsx';
 import { keys, type Acl, type GroupDetail, type GroupSummary, type TopicConfig, type Transaction } from './api.ts';
@@ -148,7 +149,7 @@ interface Case {
 }
 
 const infinite = <T,>(items: T[], extra: object = {}) => ({
-  pages: [{ items, next: null, ...extra }],
+  pages: [{ data: items, pageSize: 50, hasNext: false, next: null, ...extra }],
   pageParams: [undefined],
 });
 
@@ -211,7 +212,7 @@ const CASES: Case[] = [
     route: '/clusters/$clusterId/kafka/transactions',
     path: '/clusters/k1/kafka/transactions',
     element: <TransactionsView />,
-    seed: (c) => c.setQueryData(keys.transactions('k1'), { items: TRANSACTIONS }),
+    seed: (c) => c.setQueryData(keys.transactions('k1'), cursorPaged(TRANSACTIONS)),
   },
 ];
 

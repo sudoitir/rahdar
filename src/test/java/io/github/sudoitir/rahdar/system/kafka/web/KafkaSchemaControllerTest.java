@@ -14,8 +14,7 @@ import io.github.sudoitir.openbroker.kafka.schema.CompatibilityLevel;
 import io.github.sudoitir.openbroker.kafka.schema.SchemaType;
 import io.github.sudoitir.openbroker.kafka.schema.Subject;
 import io.github.sudoitir.openbroker.kafka.schema.SubjectVersion;
-import io.github.sudoitir.openbroker.kafka.schema.Subjects;
-import io.github.sudoitir.openbroker.messaging.Cursor;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaBindings;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaBindings.BindingView;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaRegistry;
@@ -44,8 +43,8 @@ class KafkaSchemaControllerTest {
 
     @Test
     void aSubjectPageKeepsTheCursorAndASubjectWithNoVersionsHasNoSchemaText() {
-        when(registry.subjects(CLUSTER, "c1", "ord"))
-                .thenReturn(new Subjects(
+        when(registry.subjects(CLUSTER, "c1", "ord", 20))
+                .thenReturn(CursorPage.of(
                         List.of(
                                 new Subject(
                                         "orders-value",
@@ -53,15 +52,16 @@ class KafkaSchemaControllerTest {
                                         Optional.of(CompatibilityLevel.BACKWARD),
                                         Optional.of("set")),
                                 new Subject("payments-value", List.of(), Optional.empty(), Optional.empty())),
-                        Optional.of(new Cursor("next"))));
+                        20,
+                        "next"));
 
-        var page = controller.subjects(CLUSTER, "c1", "ord");
+        var page = controller.subjects(CLUSTER, "ord", "c1", 20);
         var empty = KafkaSchemaViews.subject(new Subject("gone", List.of(), Optional.empty(), Optional.empty()));
 
         assertThat(page.next()).isEqualTo("next");
-        assertThat(page.items()).extracting(SubjectRow::name).containsExactly("orders-value", "payments-value");
-        assertThat(page.items().getFirst().compatibility()).isEqualTo("BACKWARD");
-        assertThat(page.items().get(1).compatibility()).isNull();
+        assertThat(page.data()).extracting(SubjectRow::name).containsExactly("orders-value", "payments-value");
+        assertThat(page.data().getFirst().compatibility()).isEqualTo("BACKWARD");
+        assertThat(page.data().get(1).compatibility()).isNull();
         assertThat(empty.type()).isNull();
         assertThat(empty.schemaText()).isNull();
         assertThat(empty.versions()).isEmpty();
@@ -166,7 +166,7 @@ class KafkaSchemaControllerTest {
         when(bindings.apply(CLUSTER, "orders", "key", "json", "etag-1"))
                 .thenReturn(new BindingView("orders", "key", "json"));
 
-        assertThat(controller.bindings(CLUSTER).items()).containsExactly(stored);
+        assertThat(controller.bindings(CLUSTER).data()).containsExactly(stored);
         assertThat(controller.previewBinding(CLUSTER, new SchemaBindingRequest("orders", "value", "avro", null)))
                 .isSameAs(preview);
         assertThat(controller

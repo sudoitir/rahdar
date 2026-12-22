@@ -411,7 +411,7 @@ export const ROUTES: RouteSpec[] = [
     data: [
       { path: '/sql/catalogue' },
       paged('/sql/saved'),
-      { path: '/sql/history?limit=50', empty: { items: [], next: null } },
+      { path: '/sql/history?size=50', empty: { data: [], pageSize: 50, hasNext: false, next: null } },
     ],
   })),
   listing('resources', 'destinations', 'destinations'),
@@ -529,7 +529,7 @@ export const ROUTES: RouteSpec[] = [
     area: 'approvals',
     id: 'inbox',
     path: '/inbox',
-    data: [{ path: '/inbox', empty: { items: [], next: null } }],
+    data: [{ path: '/inbox', empty: { data: [], pageSize: 30, hasNext: false, next: null } }],
     filter: '?filter=unread',
   },
   {

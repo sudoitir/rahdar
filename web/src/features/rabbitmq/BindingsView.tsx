@@ -153,7 +153,7 @@ export function BindingsView() {
   const [creating, setCreating] = useState(false);
   const create = useChange<BindingForm>(clusterId, (v) => op(clusterId, 'POST', 'bindings', v));
   const remove = useChange<Binding>(clusterId, (b) => op(clusterId, 'DELETE', `bindings/${encodeURIComponent(b.id)}`));
-  const rows = bindings.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = bindings.data?.pages.flatMap((p) => p.data) ?? [];
   const { start: startRemove } = remove;
   const cols = useMemo(() => columns(gate, startRemove), [gate, startRemove]);
   const filtered = Boolean(search.vhost || search.source || search.destination);

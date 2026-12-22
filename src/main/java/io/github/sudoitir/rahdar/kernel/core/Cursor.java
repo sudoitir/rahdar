@@ -44,7 +44,6 @@ public record Cursor(long major, long minor) {
         } catch (IllegalArgumentException _) {
             // Not base64, or not numbers: the same refusal as a cursor of the wrong shape.
         }
-        throw new IllegalArgumentException(
-                "after is not a cursor this endpoint gave; use the next of a previous page.");
+        throw new IllegalArgumentException("cursor is not one this endpoint gave; use the next of a previous page.");
     }
 }

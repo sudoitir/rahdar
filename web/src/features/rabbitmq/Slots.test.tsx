@@ -20,8 +20,10 @@ const { rabbitmqFeature } = await import('./feature.ts');
 
 const BASE = '*/api/v1/clusters/r1/rabbitmq';
 const VHOSTS = {
-  items: [{ name: 'orders', description: '', tags: [], queues: 0, messages: 0 }],
+  data: [{ name: 'orders', description: '', tags: [], queues: 0, messages: 0 }],
   countsComplete: true,
+  pageSize: 50,
+  hasNext: false,
   next: null,
 };
 const PREVIEW = {

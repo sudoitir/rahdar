@@ -463,7 +463,7 @@ export function Reassignments({ clusterId }: Readonly<{ clusterId: string }>) {
     body = <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   } else if (!query.data) {
     body = <LoadingState label="Loading replica moves" blockSize="6rem" />;
-  } else if (query.data.items.length === 0) {
+  } else if (query.data.data.length === 0) {
     body = (
       <EmptyState
         kind="empty"
@@ -478,7 +478,7 @@ export function Reassignments({ clusterId }: Readonly<{ clusterId: string }>) {
         label="Replica moves in progress"
         storageKey="kafka.reassignments"
         columns={columns}
-        data={query.data.items}
+        data={query.data.data}
         rowKey={(row) => `${row.topic}-${row.partition}`}
         height={{ maxRows: 8 }}
         empty={null}

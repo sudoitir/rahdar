@@ -192,7 +192,7 @@ export function TransactionsView() {
 
   const columns = useMemo(() => transactionColumns(now, gate, setAborting), [gate, now]);
 
-  const hanging = transactions.data?.items.filter((t) => t.hanging) ?? [];
+  const hanging = transactions.data?.data.filter((t) => t.hanging) ?? [];
   return (
     <Page>
       <PageHeader
@@ -204,7 +204,7 @@ export function TransactionsView() {
         storageKey="kafka.transactions"
         height={{ maxRows: 10 }}
         columns={columns}
-        data={transactions.data?.items ?? []}
+        data={transactions.data?.data ?? []}
         rowKey={(t) => t.id}
         loading={transactions.isPending}
         error={

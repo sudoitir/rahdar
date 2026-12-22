@@ -192,7 +192,7 @@ public class PluginAdminController {
     }
 
     @GetMapping("/uploads/{sha256}")
-    public PluginPlanView upload(@PathVariable String sha256) {
+    public PluginPlanView plan(@PathVariable String sha256) {
         return plan(administration.planUpload(sha256));
     }
 

@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.events.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
@@ -38,7 +39,7 @@ public final class EventViews {
 
             @Schema(requiredMode = REQUIRED) boolean hasNext,
 
-            @Schema(nullable = true, description = "Pass as `after` for the page that follows; null on the last page.")
+            @Schema(nullable = true, description = CursorPage.NEXT)
             String next,
 
             @Schema(requiredMode = REQUIRED, description = "Read from a replica that may be a little behind.")

@@ -140,8 +140,8 @@ const unreadable = (partition: number, over: Partial<PartitionRow> = {}): Partit
   ...over,
 });
 
-const serveRows = (path: RegExp, items: PartitionRow[]) => (page: Page) =>
-  stubCall(page, 'GET', path, 200, { items, next: null });
+const serveRows = (path: RegExp, data: PartitionRow[]) => (page: Page) =>
+  stubCall(page, 'GET', path, 200, { data, pageSize: 100, hasNext: false, next: null });
 
 const ACLS = /^\/api\/v1\/clusters\/[^/]+\/kafka\/acls$/;
 const REPLICATION = /^\/api\/v1\/clusters\/[^/]+\/kafka\/replication$/;

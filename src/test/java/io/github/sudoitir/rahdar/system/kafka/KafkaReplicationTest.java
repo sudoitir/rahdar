@@ -337,7 +337,7 @@ class KafkaReplicationTest {
 
         var listed = replication.reassignments(CLUSTER);
 
-        assertThat(listed.items()).singleElement().satisfies(row -> {
+        assertThat(listed).singleElement().satisfies(row -> {
             assertThat(row.topic()).isEqualTo("billing");
             assertThat(row.reassignment()).isNull();
             assertThat(row.startedHere()).isTrue();
@@ -438,7 +438,7 @@ class KafkaReplicationTest {
                 .thenReturn(List.of(
                         new KafkaReassignmentEntity(CLUSTER, "orders", 0, 1L, Map.of(), "", java.time.Instant.EPOCH)));
 
-        var items = replication.reassignments(CLUSTER).items();
+        var items = replication.reassignments(CLUSTER);
 
         assertThat(items).hasSize(2);
         assertThat(items)

@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.sql;
 
 import io.github.sudoitir.rahdar.kernel.core.Cursor;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.Grain;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionSpec;
@@ -52,9 +53,6 @@ public class QueryHistory {
     public record Item(
             UUID id, Instant ranAt, String query, int clusters, long rows, Outcome outcome, Long durationMs) {}
 
-    /** A page, newest first; {@code next} is the cursor of the page after it, null on the last. */
-    public record Page(List<Item> items, String next) {}
-
     private final JdbcTemplate jdbc;
     private final PartitionDrops drops;
     private final SqlProperties properties;
@@ -80,9 +78,7 @@ public class QueryHistory {
     }
 
     /** The user's own entries, newest first, older than the cursor when one is given. */
-    public Page list(UUID userId, String before, int limit) {
-        int size = Math.clamp(limit, 1, 200);
-        Cursor cursor = Cursor.decode(before);
+    public CursorPage<Item> list(UUID userId, Cursor cursor, int size) {
         List<Item> rows = jdbc.query(
                 "SELECT id, ran_at, query, cluster_count, rows_returned, outcome, duration_ms FROM " + TABLE
                         + " WHERE user_id = ? AND (?::timestamptz IS NULL OR ran_at < ?::timestamptz)"
@@ -100,10 +96,10 @@ public class QueryHistory {
                 cursor == null ? null : Timestamp.from(cursor.instant()),
                 size + 1);
         if (rows.size() <= size) {
-            return new Page(rows, null);
+            return CursorPage.of(rows, size, null);
         }
         List<Item> page = rows.subList(0, size);
-        return new Page(page, Cursor.of(page.getLast().ranAt(), 0).encode());
+        return CursorPage.of(page, size, Cursor.of(page.getLast().ranAt(), 0).encode());
     }
 
     /** Removes one of the user's entries; false when it is not theirs or is gone. */

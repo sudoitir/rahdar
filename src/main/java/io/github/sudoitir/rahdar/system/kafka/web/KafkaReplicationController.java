@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.system.kafka.web;
 
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.system.kafka.KafkaPartitionReads;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication;
@@ -11,7 +12,7 @@ import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.Partitio
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.PartitionSelection;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReassignOutcome;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReassignPreview;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReassignmentList;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReassignmentRow;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReplicaMoveRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReplicaSuggestion;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -45,8 +46,8 @@ public class KafkaReplicationController {
             @PathVariable UUID clusterId,
             @PathVariable String topic,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit) {
-        return partitionReads.partitions(clusterId, topic, cursor, limit);
+            @RequestParam(required = false) Integer size) {
+        return partitionReads.partitions(clusterId, topic, cursor, size);
     }
 
     /** Partitions that are under-replicated, offline, or not on their preferred leader. */
@@ -55,8 +56,8 @@ public class KafkaReplicationController {
             @PathVariable UUID clusterId,
             @RequestParam(required = false) String topic,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit) {
-        return partitionReads.replication(clusterId, topic, cursor, limit);
+            @RequestParam(required = false) Integer size) {
+        return partitionReads.replication(clusterId, topic, cursor, size);
     }
 
     /** A rack suggestion. It keeps the current replicas and changes nothing. */
@@ -97,8 +98,8 @@ public class KafkaReplicationController {
     }
 
     @GetMapping("/reassignments")
-    public ReassignmentList reassignments(@PathVariable UUID clusterId) {
-        return replication.reassignments(clusterId);
+    public PagedView<ReassignmentRow> reassignments(@PathVariable UUID clusterId) {
+        return PagedView.whole(replication.reassignments(clusterId));
     }
 
     @PostMapping("/reassignments:cancel-preview")

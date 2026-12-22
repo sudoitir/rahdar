@@ -357,7 +357,7 @@ export function PoliciesView() {
   const clear = useChange<Policy, PolicyPreview>(clusterId, (p) =>
     op(clusterId, 'DELETE', `policies/${seg(p.vhost)}/${seg(p.name)}`),
   );
-  const rows = policies.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = policies.data?.pages.flatMap((p) => p.data) ?? [];
   const { start: startClear } = clear;
   const defaultVhost = search.vhost;
   const open = useCallback(

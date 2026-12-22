@@ -12,7 +12,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["unlock"];
+        put: operations["usersUnlock"];
         post?: never;
         delete?: never;
         options?: never;
@@ -28,7 +28,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["setDisabled"];
+        put: operations["usersSetDisabled"];
         post?: never;
         delete?: never;
         options?: never;
@@ -43,10 +43,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get"];
-        put: operations["rename"];
+        get: operations["teamsGet"];
+        put: operations["teamsRename"];
         post?: never;
-        delete: operations["delete"];
+        delete: operations["teamsDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -60,9 +60,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["changeMemberRole"];
+        put: operations["teamsChangeMemberRole"];
         post?: never;
-        delete: operations["removeMember"];
+        delete: operations["teamsRemoveMember"];
         options?: never;
         head?: never;
         patch?: never;
@@ -76,9 +76,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update"];
+        put: operations["savedQueryUpdate"];
         post?: never;
-        delete: operations["delete_1"];
+        delete: operations["savedQueryDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -92,9 +92,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_1"];
+        put: operations["rolesUpdate"];
         post?: never;
-        delete: operations["delete_2"];
+        delete: operations["rolesDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -108,7 +108,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["setDefaultRole"];
+        put: operations["groupMappingSetDefaultRole"];
         post?: never;
         delete?: never;
         options?: never;
@@ -124,9 +124,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_2"];
+        put: operations["governanceUpdate"];
         post?: never;
-        delete: operations["delete_3"];
+        delete: operations["governanceDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -140,9 +140,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_3"];
+        put: operations["environmentsUpdate"];
         post?: never;
-        delete: operations["delete_4"];
+        delete: operations["environmentsDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -156,7 +156,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_4"];
+        put: operations["dataUpdate"];
         post?: never;
         delete?: never;
         options?: never;
@@ -172,9 +172,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["updateExpectation"];
+        put: operations["requestReplyUpdateExpectation"];
         post?: never;
-        delete: operations["deleteExpectation"];
+        delete: operations["requestReplyDeleteExpectation"];
         options?: never;
         head?: never;
         patch?: never;
@@ -188,9 +188,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["setTopicPermission"];
+        put: operations["rabbitMqSetTopicPermission"];
         post?: never;
-        delete: operations["clearTopicPermission"];
+        delete: operations["rabbitMqClearTopicPermission"];
         options?: never;
         head?: never;
         patch?: never;
@@ -204,9 +204,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["previewSetTopicPermission"];
+        put: operations["rabbitMqPreviewSetTopicPermission"];
         post?: never;
-        delete: operations["previewClearTopicPermission"];
+        delete: operations["rabbitMqPreviewClearTopicPermission"];
         options?: never;
         head?: never;
         patch?: never;
@@ -220,9 +220,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["setPolicy"];
+        put: operations["rabbitMqSetPolicy"];
         post?: never;
-        delete: operations["clearPolicy"];
+        delete: operations["rabbitMqClearPolicy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -236,9 +236,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["previewSetPolicy"];
+        put: operations["rabbitMqPreviewSetPolicy"];
         post?: never;
-        delete: operations["previewClearPolicy"];
+        delete: operations["rabbitMqPreviewClearPolicy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -252,9 +252,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["setPermission"];
+        put: operations["rabbitMqSetPermission"];
         post?: never;
-        delete: operations["clearPermission"];
+        delete: operations["rabbitMqClearPermission"];
         options?: never;
         head?: never;
         patch?: never;
@@ -268,9 +268,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["previewSetPermission"];
+        put: operations["rabbitMqPreviewSetPermission"];
         post?: never;
-        delete: operations["previewClearPermission"];
+        delete: operations["rabbitMqPreviewClearPermission"];
         options?: never;
         head?: never;
         patch?: never;
@@ -283,8 +283,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["bindings"];
-        put: operations["bind"];
+        get: operations["kafkaSchemaBindings"];
+        put: operations["kafkaSchemaBind"];
         post?: never;
         delete?: never;
         options?: never;
@@ -300,7 +300,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["assign"];
+        put: operations["environmentsAssign"];
         post?: never;
         delete?: never;
         options?: never;
@@ -316,9 +316,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["switchRule"];
+        put: operations["deadLetterSwitchRule"];
         post?: never;
-        delete: operations["removeRule"];
+        delete: operations["deadLetterRemoveRule"];
         options?: never;
         head?: never;
         patch?: never;
@@ -331,8 +331,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mappings"];
-        put: operations["map"];
+        get: operations["deadLetterMappings"];
+        put: operations["deadLetterMap"];
         post?: never;
         delete?: never;
         options?: never;
@@ -347,10 +347,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["exclusions"];
-        put: operations["exclude"];
+        get: operations["deadLetterExclusions"];
+        put: operations["deadLetterExclude"];
         post?: never;
-        delete: operations["include"];
+        delete: operations["deadLetterInclude"];
         options?: never;
         head?: never;
         patch?: never;
@@ -363,8 +363,8 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_1"];
-        put: operations["save"];
+        get: operations["brokerConfigGet"];
+        put: operations["brokerConfigSave"];
         post?: never;
         delete?: never;
         options?: never;
@@ -380,9 +380,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["setBridgeCredential"];
+        put: operations["brokerConfigSetBridgeCredential"];
         post?: never;
-        delete: operations["forgetBridgeCredential"];
+        delete: operations["brokerConfigForgetBridgeCredential"];
         options?: never;
         head?: never;
         patch?: never;
@@ -396,9 +396,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["updateRule"];
+        put: operations["alertsUpdateRule"];
         post?: never;
-        delete: operations["deleteRule"];
+        delete: operations["alertsDeleteRule"];
         options?: never;
         head?: never;
         patch?: never;
@@ -412,9 +412,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["update_5"];
+        put: operations["notificationChannelsUpdate"];
         post?: never;
-        delete: operations["delete_5"];
+        delete: operations["notificationChannelsDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -428,9 +428,9 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["uploadLicense"];
+        put: operations["pluginAdminUploadLicense"];
         post?: never;
-        delete: operations["removeLicense"];
+        delete: operations["pluginAdminRemoveLicense"];
         options?: never;
         head?: never;
         patch?: never;
@@ -444,7 +444,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["upload"];
+        put: operations["pluginAdminUpload"];
         post?: never;
         delete?: never;
         options?: never;
@@ -460,7 +460,7 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        put: operations["trustPolicy"];
+        put: operations["pluginAdminTrustPolicy"];
         post?: never;
         delete?: never;
         options?: never;
@@ -475,9 +475,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list"];
+        get: operations["usersList"];
         put?: never;
-        post: operations["create"];
+        post: operations["usersCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -493,7 +493,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["addGrant"];
+        post: operations["usersAddGrant"];
         delete?: never;
         options?: never;
         head?: never;
@@ -507,9 +507,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_1"];
+        get: operations["tokensList"];
         put?: never;
-        post: operations["create_1"];
+        post: operations["tokensCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -525,7 +525,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["rotate"];
+        post: operations["tokensRotate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -539,9 +539,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_2"];
+        get: operations["teamsList"];
         put?: never;
-        post: operations["create_2"];
+        post: operations["teamsCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -557,7 +557,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["addShare"];
+        post: operations["teamsAddShare"];
         delete?: never;
         options?: never;
         head?: never;
@@ -573,7 +573,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["addPattern"];
+        post: operations["teamsAddPattern"];
         delete?: never;
         options?: never;
         head?: never;
@@ -589,7 +589,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["addMember"];
+        post: operations["teamsAddMember"];
         delete?: never;
         options?: never;
         head?: never;
@@ -605,7 +605,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["verify"];
+        post: operations["sqlVerify"];
         delete?: never;
         options?: never;
         head?: never;
@@ -619,9 +619,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_3"];
+        get: operations["savedQueryList"];
         put?: never;
-        post: operations["create_3"];
+        post: operations["savedQueryCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -637,7 +637,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["query"];
+        post: operations["sqlQuery"];
         delete?: never;
         options?: never;
         head?: never;
@@ -653,7 +653,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["stop"];
+        post: operations["sqlStop"];
         delete?: never;
         options?: never;
         head?: never;
@@ -669,7 +669,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["plan"];
+        post: operations["sqlPlan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -685,7 +685,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["fields"];
+        post: operations["sqlFields"];
         delete?: never;
         options?: never;
         head?: never;
@@ -701,7 +701,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["rotate_1"];
+        post: operations["secretsRotate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -717,7 +717,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["apply"];
+        post: operations["settingsApply"];
         delete?: never;
         options?: never;
         head?: never;
@@ -733,7 +733,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview"];
+        post: operations["settingsPreview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -747,9 +747,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_4"];
+        get: operations["rolesList"];
         put?: never;
-        post: operations["create_4"];
+        post: operations["rolesCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -765,7 +765,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["run"];
+        post: operations["operationRun"];
         delete?: never;
         options?: never;
         head?: never;
@@ -781,7 +781,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview_1"];
+        post: operations["operationPreview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -797,7 +797,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["read"];
+        post: operations["inboxRead"];
         delete?: never;
         options?: never;
         head?: never;
@@ -811,9 +811,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_5"];
+        get: operations["groupMappingList"];
         put?: never;
-        post: operations["create_5"];
+        post: operations["groupMappingCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -829,7 +829,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["decide"];
+        post: operations["heldOperationDecide"];
         delete?: never;
         options?: never;
         head?: never;
@@ -845,7 +845,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["cancel"];
+        post: operations["heldOperationCancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -859,9 +859,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["rules"];
+        get: operations["governanceRules"];
         put?: never;
-        post: operations["create_6"];
+        post: operations["governanceCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -877,7 +877,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["dismiss"];
+        post: operations["governanceDismiss"];
         delete?: never;
         options?: never;
         head?: never;
@@ -893,7 +893,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["confirm"];
+        post: operations["governanceConfirm"];
         delete?: never;
         options?: never;
         head?: never;
@@ -907,9 +907,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_6"];
+        get: operations["environmentsList"];
         put?: never;
-        post: operations["create_7"];
+        post: operations["environmentsCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -925,7 +925,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["consoleError"];
+        post: operations["diagnosticsConsoleError"];
         delete?: never;
         options?: never;
         head?: never;
@@ -941,7 +941,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview_2"];
+        post: operations["dataPreview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -955,9 +955,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_7"];
+        get: operations["clusterList"];
         put?: never;
-        post: operations["register"];
+        post: operations["clusterRegister"];
         delete?: never;
         options?: never;
         head?: never;
@@ -973,7 +973,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["stop_1"];
+        post: operations["transferStop"];
         delete?: never;
         options?: never;
         head?: never;
@@ -989,7 +989,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["returnToSource"];
+        post: operations["transferReturnToSource"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1005,7 +1005,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["resume"];
+        post: operations["transferResume"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1021,7 +1021,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["execute"];
+        post: operations["transferExecute"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1037,7 +1037,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview_3"];
+        post: operations["transferPreview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1053,7 +1053,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["returnOrphan"];
+        post: operations["transferReturnOrphan"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1067,9 +1067,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["subscriptions"];
+        get: operations["clusterResourceSubscriptions"];
         put?: never;
-        post: operations["createSubscription"];
+        post: operations["resourceLifecycleCreateSubscription"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1083,9 +1083,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_8"];
+        get: operations["sqlIndexList"];
         put?: never;
-        post: operations["create_8"];
+        post: operations["sqlIndexPreview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1099,9 +1099,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["listExpectations"];
+        get: operations["requestReplyListExpectations"];
         put?: never;
-        post: operations["createExpectation"];
+        post: operations["requestReplyCreateExpectation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1117,7 +1117,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["resume_1"];
+        post: operations["resourceLifecycleResume"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1133,7 +1133,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["resetCounters"];
+        post: operations["resourceLifecycleResetCounters"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1149,7 +1149,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["purge"];
+        post: operations["messagePurge"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1165,7 +1165,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["pause"];
+        post: operations["resourceLifecyclePause"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1181,7 +1181,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["close"];
+        post: operations["connectionControlClose"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1195,9 +1195,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["browse"];
+        get: operations["messageBrowse"];
         put?: never;
-        post: operations["send"];
+        post: operations["messageSend"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1213,7 +1213,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["action"];
+        post: operations["messageAction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1229,7 +1229,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["tail"];
+        post: operations["logTailTail"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1261,7 +1261,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview_4"];
+        post: operations["producePreview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1275,9 +1275,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["vhosts"];
+        get: operations["rabbitMqVhosts"];
         put?: never;
-        post: operations["createVhost"];
+        post: operations["rabbitMqCreateVhost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1293,7 +1293,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewCreateVhost"];
+        post: operations["rabbitMqPreviewCreateVhost"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1309,7 +1309,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["createQueue"];
+        post: operations["rabbitMqCreateQueue"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1325,7 +1325,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewCreateQueue"];
+        post: operations["rabbitMqPreviewCreateQueue"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1341,7 +1341,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["createExchange"];
+        post: operations["rabbitMqCreateExchange"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1357,7 +1357,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewCreateExchange"];
+        post: operations["rabbitMqPreviewCreateExchange"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1371,9 +1371,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["bindings_1"];
+        get: operations["rabbitMqBindings"];
         put?: never;
-        post: operations["createBinding"];
+        post: operations["rabbitMqCreateBinding"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1389,7 +1389,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewCreateBinding"];
+        post: operations["rabbitMqPreviewCreateBinding"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1405,7 +1405,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["abort"];
+        post: operations["kafkaAbort"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1421,7 +1421,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewAbort"];
+        post: operations["kafkaPreviewAbort"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1437,7 +1437,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["create_9"];
+        post: operations["kafkaCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1453,7 +1453,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewCreate"];
+        post: operations["kafkaPreviewCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1469,7 +1469,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["increasePartitions"];
+        post: operations["kafkaIncreasePartitions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1485,7 +1485,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewPartitions"];
+        post: operations["kafkaPreviewPartitions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1501,7 +1501,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["deleteTopic"];
+        post: operations["kafkaDeleteTopic"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1517,7 +1517,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewDelete"];
+        post: operations["kafkaPreviewDelete"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1533,7 +1533,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["reassign"];
+        post: operations["kafkaReplicationReassign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1549,7 +1549,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewReassign"];
+        post: operations["kafkaReplicationPreviewReassign"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1565,7 +1565,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewConfig"];
+        post: operations["kafkaPreviewConfig"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1581,7 +1581,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["applyConfig"];
+        post: operations["kafkaApplyConfig"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1597,7 +1597,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["register_1"];
+        post: operations["kafkaSchemaRegister"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1613,7 +1613,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewRegister"];
+        post: operations["kafkaSchemaPreviewRegister"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1629,7 +1629,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["setDefault"];
+        post: operations["kafkaSchemaSetDefault"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1645,7 +1645,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewDefault"];
+        post: operations["kafkaSchemaPreviewDefault"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1661,7 +1661,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewDelete_1"];
+        post: operations["kafkaSchemaPreviewDelete"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1677,7 +1677,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["setCompatibility"];
+        post: operations["kafkaSchemaSetCompatibility"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1693,7 +1693,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewCompatibility"];
+        post: operations["kafkaSchemaPreviewCompatibility"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1709,7 +1709,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewBinding"];
+        post: operations["kafkaSchemaPreviewBinding"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1725,7 +1725,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["elect"];
+        post: operations["kafkaReplicationElect"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1741,7 +1741,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewElection"];
+        post: operations["kafkaReplicationPreviewElection"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1757,7 +1757,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["cancel_1"];
+        post: operations["kafkaReplicationCancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1773,7 +1773,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewCancel"];
+        post: operations["kafkaReplicationPreviewCancel"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1789,7 +1789,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview_5"];
+        post: operations["kafkaQuotaPreview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1805,7 +1805,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["apply_1"];
+        post: operations["kafkaQuotaApply"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1821,7 +1821,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["findHanging"];
+        post: operations["kafkaFindHanging"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1837,7 +1837,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["abortHanging"];
+        post: operations["kafkaAbortHanging"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1853,7 +1853,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewHangingAbort"];
+        post: operations["kafkaPreviewHangingAbort"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1869,7 +1869,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["deleteGroup"];
+        post: operations["kafkaDeleteGroup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1885,7 +1885,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewDeleteGroup"];
+        post: operations["kafkaPreviewDeleteGroup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1901,7 +1901,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["resetOffsets"];
+        post: operations["kafkaResetOffsets"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1917,7 +1917,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewOffsets"];
+        post: operations["kafkaPreviewOffsets"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1933,7 +1933,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewCreate_1"];
+        post: operations["kafkaConnectPreviewCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1949,7 +1949,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["applyCreate"];
+        post: operations["kafkaConnectApplyCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1965,7 +1965,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewAction"];
+        post: operations["kafkaConnectPreviewAction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1981,7 +1981,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["applyAction"];
+        post: operations["kafkaConnectApplyAction"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1997,7 +1997,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewUpdate"];
+        post: operations["kafkaConnectPreviewUpdate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2013,7 +2013,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["applyUpdate"];
+        post: operations["kafkaConnectApplyUpdate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2029,7 +2029,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewConfig_1"];
+        post: operations["kafkaBrokerPreviewConfig"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2045,7 +2045,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["applyConfig_1"];
+        post: operations["kafkaBrokerApplyConfig"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2061,7 +2061,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["previewAcls"];
+        post: operations["kafkaPreviewAcls"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2077,7 +2077,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["applyAcls"];
+        post: operations["kafkaApplyAcls"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2093,7 +2093,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["resetWriteEvidence"];
+        post: operations["clusterResetWriteEvidence"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2107,9 +2107,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["destinations"];
+        get: operations["clusterResourceDestinations"];
         put?: never;
-        post: operations["createDestination"];
+        post: operations["resourceLifecycleCreateDestination"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2125,7 +2125,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["truncate"];
+        post: operations["resourceLifecycleTruncate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2139,9 +2139,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["rules_1"];
+        get: operations["deadLetterRules"];
         put?: never;
-        post: operations["addRule"];
+        post: operations["deadLetterAddRule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2157,7 +2157,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["stop_2"];
+        post: operations["bulkStop"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2173,7 +2173,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["execute_1"];
+        post: operations["bulkExecute"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2189,7 +2189,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["preview_6"];
+        post: operations["bulkPreview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2205,7 +2205,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["runSetupReview"];
+        post: operations["setupReviewRunSetupReview"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2221,8 +2221,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["acceptSetupRisk"];
-        delete: operations["revokeSetupRisk"];
+        post: operations["setupReviewAcceptSetupRisk"];
+        delete: operations["setupReviewRevokeSetupRisk"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2237,7 +2237,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["createDivert"];
+        post: operations["divertCreateDivert"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2253,7 +2253,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["declareRecommended"];
+        post: operations["brokerConfigDeclareRecommended"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2269,7 +2269,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["importXml"];
+        post: operations["brokerConfigImportXml"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2285,7 +2285,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["evaluate"];
+        post: operations["brokerConfigEvaluate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2301,7 +2301,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["apply_2"];
+        post: operations["brokerConfigApply"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2317,7 +2317,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["adopt"];
+        post: operations["brokerConfigAdopt"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2331,9 +2331,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["rules_2"];
+        get: operations["alertsRules"];
         put?: never;
-        post: operations["createRule"];
+        post: operations["alertsCreateRule"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2347,9 +2347,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_9"];
+        get: operations["notificationChannelsList"];
         put?: never;
-        post: operations["create_10"];
+        post: operations["notificationChannelsCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2365,7 +2365,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["test"];
+        post: operations["notificationChannelsTest"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2381,7 +2381,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["retry"];
+        post: operations["notificationChannelsRetry"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2397,7 +2397,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["testConfiguration"];
+        post: operations["notificationChannelsTestConfiguration"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2413,7 +2413,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["secondFactor"];
+        post: operations["authSessionSecondFactor"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2429,7 +2429,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["secondFactorOptions"];
+        post: operations["authSessionSecondFactorOptions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2445,7 +2445,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["reauthenticate"];
+        post: operations["authSessionReauthenticate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2461,7 +2461,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["changePassword"];
+        post: operations["authChangePassword"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2477,7 +2477,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["registerPasskey"];
+        post: operations["mfaRegisterPasskey"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2493,7 +2493,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["passkeyOptions"];
+        post: operations["mfaPasskeyOptions"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2509,8 +2509,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["startTotp"];
-        delete: operations["removeTotp"];
+        post: operations["mfaStartTotp"];
+        delete: operations["mfaRemoveTotp"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2525,7 +2525,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["confirmTotp"];
+        post: operations["mfaConfirmTotp"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2541,7 +2541,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["regenerateRecoveryCodes"];
+        post: operations["mfaRegenerateRecoveryCodes"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2557,7 +2557,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["logout"];
+        post: operations["authSessionLogout"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2573,7 +2573,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["login"];
+        post: operations["authSessionLogin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2589,7 +2589,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["uninstall"];
+        post: operations["pluginAdminUninstall"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2605,7 +2605,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["rollback"];
+        post: operations["pluginAdminRollback"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2621,7 +2621,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["purge_1"];
+        post: operations["pluginAdminPurge"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2637,7 +2637,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["enable"];
+        post: operations["pluginAdminEnable"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2653,7 +2653,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["downloadUpdate"];
+        post: operations["pluginAdminDownloadUpdate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2669,7 +2669,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["disable"];
+        post: operations["pluginAdminDisable"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2685,7 +2685,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["activate"];
+        post: operations["pluginAdminActivate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2701,7 +2701,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["restart"];
+        post: operations["pluginAdminRestart"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2715,9 +2715,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["keys"];
+        get: operations["pluginAdminKeys"];
         put?: never;
-        post: operations["addKey"];
+        post: operations["pluginAdminAddKey"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2731,9 +2731,9 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["installers"];
+        get: operations["pluginAdminInstallers"];
         put?: never;
-        post: operations["grantInstaller"];
+        post: operations["pluginAdminGrantInstaller"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2749,7 +2749,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["checkUpdates"];
+        post: operations["pluginAdminCheckUpdates"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2765,7 +2765,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["prepare"];
+        post: operations["diagnosticsPrepare"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2781,7 +2781,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["download"];
+        post: operations["diagnosticsDownload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2795,13 +2795,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_2"];
+        get: operations["clusterGet"];
         put?: never;
         post?: never;
-        delete: operations["delete_6"];
+        delete: operations["clusterDelete"];
         options?: never;
         head?: never;
-        patch: operations["update_6"];
+        patch: operations["clusterUpdate"];
         trace?: never;
     };
     "/api/v1/clusters/{clusterId}/sql/index/{id}": {
@@ -2814,10 +2814,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete_7"];
+        delete: operations["sqlIndexDelete"];
         options?: never;
         head?: never;
-        patch: operations["update_7"];
+        patch: operations["sqlIndexUpdate"];
         trace?: never;
     };
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}": {
@@ -2827,13 +2827,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["configuration"];
+        get: operations["resourceLifecycleConfiguration"];
         put?: never;
         post?: never;
-        delete: operations["delete_8"];
+        delete: operations["resourceLifecycleDelete"];
         options?: never;
         head?: never;
-        patch: operations["update_8"];
+        patch: operations["resourceLifecycleUpdate"];
         trace?: never;
     };
     "/api/v1/clusters/{clusterId}/rabbitmq/vhosts/{vhost}": {
@@ -2846,10 +2846,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["deleteVhost"];
+        delete: operations["rabbitMqDeleteVhost"];
         options?: never;
         head?: never;
-        patch: operations["updateVhost"];
+        patch: operations["rabbitMqUpdateVhost"];
         trace?: never;
     };
     "/api/v1/clusters/{clusterId}/rabbitmq/vhosts/{vhost}:preview": {
@@ -2862,10 +2862,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["previewDeleteVhost"];
+        delete: operations["rabbitMqPreviewDeleteVhost"];
         options?: never;
         head?: never;
-        patch: operations["previewUpdateVhost"];
+        patch: operations["rabbitMqPreviewUpdateVhost"];
         trace?: never;
     };
     "/api/v1/clusters/{clusterId}/nodes/{nodeId}": {
@@ -2881,7 +2881,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["overrideNode"];
+        patch: operations["clusterOverrideNode"];
         trace?: never;
     };
     "/api/v1/clusters/{clusterId}/artemis/config/mode": {
@@ -2897,7 +2897,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch: operations["configure"];
+        patch: operations["brokerConfigConfigure"];
         trace?: never;
     };
     "/api/v1/users/{userId}/sessions": {
@@ -2907,10 +2907,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["sessionsOf"];
+        get: operations["usersSessionsOf"];
         put?: never;
         post?: never;
-        delete: operations["endSessionsOf"];
+        delete: operations["usersEndSessionsOf"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2923,7 +2923,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["effectivePermissions"];
+        get: operations["usersEffectivePermissions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2939,7 +2939,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["accessCheck"];
+        get: operations["usersAccessCheck"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2955,7 +2955,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["usage"];
+        get: operations["tokensUsage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2971,7 +2971,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["policy"];
+        get: operations["tokensPolicy"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2987,7 +2987,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["now"];
+        get: operations["timeNow"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3003,7 +3003,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["preview_7"];
+        get: operations["teamsPreview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3019,7 +3019,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["findUsers"];
+        get: operations["teamsFindUsers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3035,7 +3035,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["teamRoles"];
+        get: operations["teamsTeamRoles"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3051,7 +3051,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_10"];
+        get: operations["systemsList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3099,7 +3099,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_11"];
+        get: operations["estateSubscriptionList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3131,7 +3131,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["stream_1"];
+        get: operations["sqlStreamStream"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3147,10 +3147,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_12"];
+        get: operations["queryHistoryList"];
         put?: never;
         post?: never;
-        delete: operations["deleteAll"];
+        delete: operations["queryHistoryDeleteAll"];
         options?: never;
         head?: never;
         patch?: never;
@@ -3163,7 +3163,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["catalogue"];
+        get: operations["sqlCatalogue"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3179,7 +3179,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_13"];
+        get: operations["settingsList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3195,7 +3195,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["status"];
+        get: operations["secretsStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3211,7 +3211,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["permissions"];
+        get: operations["rolesPermissions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3227,7 +3227,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_14"];
+        get: operations["operationList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3243,7 +3243,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_3"];
+        get: operations["operationGet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3259,7 +3259,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["types"];
+        get: operations["operationTypes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3275,7 +3275,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["stream_2"];
+        get: operations["userStreamStream"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3291,7 +3291,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["mine"];
+        get: operations["accessMine"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3307,7 +3307,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["resource"];
+        get: operations["accessResource"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3323,7 +3323,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_15"];
+        get: operations["mcpToolsList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3355,7 +3355,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_16"];
+        get: operations["inboxList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3371,7 +3371,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["count"];
+        get: operations["inboxCount"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3387,7 +3387,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_17"];
+        get: operations["heldOperationList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3403,7 +3403,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_4"];
+        get: operations["heldOperationGet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3419,7 +3419,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["remask"];
+        get: operations["governanceRemask"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3435,7 +3435,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["findings"];
+        get: operations["governanceFindings"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3451,7 +3451,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["status_1"];
+        get: operations["gateStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3467,7 +3467,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["operations"];
+        get: operations["gateOperations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3483,7 +3483,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["stream_3"];
+        get: operations["estateStreamStream"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3499,7 +3499,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["series"];
+        get: operations["estateSeries"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3515,7 +3515,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["overview"];
+        get: operations["estateOverview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3531,7 +3531,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["find"];
+        get: operations["estateFind"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3547,7 +3547,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["summary"];
+        get: operations["diagnosticsSummary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3563,7 +3563,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["stores"];
+        get: operations["dataStores"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3579,7 +3579,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["health"];
+        get: operations["dataHealth"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3595,7 +3595,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["unowned"];
+        get: operations["teamsUnowned"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3611,7 +3611,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["history"];
+        get: operations["transferHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3627,7 +3627,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_5"];
+        get: operations["transferGet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3643,7 +3643,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["orphans"];
+        get: operations["transferOrphans"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3659,7 +3659,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["topology"];
+        get: operations["clusterTopology"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3675,7 +3675,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["topologyGraph"];
+        get: operations["clusterTopologyGraph"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3691,7 +3691,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["backlog"];
+        get: operations["clusterResourceBacklog"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3707,7 +3707,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["stats"];
+        get: operations["requestReplyStats"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3723,7 +3723,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["flows"];
+        get: operations["requestReplyFlows"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3739,7 +3739,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["flow"];
+        get: operations["requestReplyFlow"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3755,7 +3755,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["diagnostics"];
+        get: operations["requestReplyDiagnostics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3771,7 +3771,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["routes"];
+        get: operations["routingRoutes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3787,7 +3787,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["detail"];
+        get: operations["messageDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3803,7 +3803,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["stream_4"];
+        get: operations["logTailStream"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3819,7 +3819,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["resourceAccess"];
+        get: operations["teamsResourceAccess"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3835,7 +3835,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["users"];
+        get: operations["rabbitMqUsers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3851,7 +3851,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["shovels"];
+        get: operations["rabbitMqShovels"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3867,7 +3867,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["policies"];
+        get: operations["rabbitMqPolicies"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3883,7 +3883,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["permissions_1"];
+        get: operations["rabbitMqPermissions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3899,7 +3899,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["federationLinks"];
+        get: operations["rabbitMqFederationLinks"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3915,7 +3915,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["producers"];
+        get: operations["clusterResourceProducers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3931,7 +3931,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["overview_1"];
+        get: operations["clusterOverviewOverview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3963,7 +3963,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["plugin"];
+        get: operations["metricsPlugin"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3979,7 +3979,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["transactions"];
+        get: operations["kafkaTransactions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3995,7 +3995,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["partitions"];
+        get: operations["kafkaReplicationPartitions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4011,7 +4011,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["suggest"];
+        get: operations["kafkaReplicationSuggest"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4027,7 +4027,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["topicConfig"];
+        get: operations["kafkaTopicConfig"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4043,7 +4043,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["subjects"];
+        get: operations["kafkaSchemaSubjects"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4059,10 +4059,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["subject"];
+        get: operations["kafkaSchemaSubject"];
         put?: never;
         post?: never;
-        delete: operations["delete_9"];
+        delete: operations["kafkaSchemaDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4075,7 +4075,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["replication"];
+        get: operations["kafkaReplicationReplication"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4091,7 +4091,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["reassignments"];
+        get: operations["kafkaReplicationReassignments"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4107,7 +4107,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["quotas"];
+        get: operations["kafkaQuotaQuotas"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4123,7 +4123,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["groups"];
+        get: operations["kafkaGroups"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4139,7 +4139,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["group"];
+        get: operations["kafkaGroup"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4155,7 +4155,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["plugins"];
+        get: operations["kafkaConnectPlugins"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4171,7 +4171,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_18"];
+        get: operations["kafkaConnectList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4187,7 +4187,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["connector"];
+        get: operations["kafkaConnectConnector"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4203,7 +4203,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["brokerConfig"];
+        get: operations["kafkaBrokerBrokerConfig"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4219,7 +4219,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["acls"];
+        get: operations["kafkaAcls"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4235,7 +4235,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["health_1"];
+        get: operations["clusterHealth"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4251,7 +4251,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["graph"];
+        get: operations["flowGraph"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4267,7 +4267,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["features"];
+        get: operations["clusterFeatures"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4283,7 +4283,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_19"];
+        get: operations["eventList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4299,7 +4299,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_6"];
+        get: operations["eventGet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4315,7 +4315,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["view"];
+        get: operations["deadLetterView"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4331,7 +4331,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["preview_8"];
+        get: operations["deadLetterPreview"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4347,7 +4347,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["consumers"];
+        get: operations["clusterResourceConsumers"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4363,7 +4363,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["consumerHealth"];
+        get: operations["triageConsumerHealth"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4379,7 +4379,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["connections"];
+        get: operations["clusterResourceConnections"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4395,7 +4395,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["channels"];
+        get: operations["clusterResourceChannels"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4411,7 +4411,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["history_1"];
+        get: operations["bulkHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4427,7 +4427,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_7"];
+        get: operations["bulkGet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4443,7 +4443,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_20"];
+        get: operations["auditList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4459,7 +4459,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_8"];
+        get: operations["auditGet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4475,7 +4475,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["exportAudit"];
+        get: operations["auditExportAudit"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4523,7 +4523,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["revisions"];
+        get: operations["brokerConfigRevisions"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4539,7 +4539,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["revision"];
+        get: operations["brokerConfigRevision"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4555,7 +4555,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["recommendations"];
+        get: operations["brokerConfigRecommendations"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4571,7 +4571,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["exportXml"];
+        get: operations["brokerConfigExportXml"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4587,7 +4587,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["drift"];
+        get: operations["brokerConfigDrift"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4603,7 +4603,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["connectors"];
+        get: operations["brokerConfigConnectors"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4619,7 +4619,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["catalogue_1"];
+        get: operations["brokerConfigCatalogue"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4635,7 +4635,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["bridgeCredentials"];
+        get: operations["brokerConfigBridgeCredentials"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4651,7 +4651,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["applies"];
+        get: operations["brokerConfigApplies"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4667,7 +4667,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["applyDetail"];
+        get: operations["brokerConfigApplyDetail"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4683,7 +4683,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["compare"];
+        get: operations["configDiffCompare"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4699,7 +4699,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["pluginMetrics"];
+        get: operations["alertsPluginMetrics"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4715,7 +4715,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["history_2"];
+        get: operations["alertsHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4731,7 +4731,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["firing"];
+        get: operations["alertsFiring"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4747,7 +4747,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["deliveries"];
+        get: operations["notificationChannelsDeliveries"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4763,10 +4763,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["ownSessions"];
+        get: operations["authSessionOwnSessions"];
         put?: never;
         post?: never;
-        delete: operations["endOtherOwnSessions"];
+        delete: operations["authSessionEndOtherOwnSessions"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4779,7 +4779,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["providers"];
+        get: operations["authSessionProviders"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4795,7 +4795,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["status_2"];
+        get: operations["mfaStatus"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4811,7 +4811,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["me"];
+        get: operations["authSessionMe"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4827,7 +4827,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["firing_1"];
+        get: operations["alertSummaryFiring"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4843,7 +4843,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["counts"];
+        get: operations["alertSummaryCounts"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4859,7 +4859,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_21"];
+        get: operations["adminTokensList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4875,7 +4875,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["usage_1"];
+        get: operations["adminTokensUsage"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4891,7 +4891,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["list_22"];
+        get: operations["pluginAdminList"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4907,7 +4907,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["get_9"];
+        get: operations["pluginAdminGet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4923,7 +4923,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["history_3"];
+        get: operations["pluginAdminHistory"];
         put?: never;
         post?: never;
         delete?: never;
@@ -4939,10 +4939,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        get: operations["upload_1"];
+        get: operations["pluginAdminPlan"];
         put?: never;
         post?: never;
-        delete: operations["discard"];
+        delete: operations["pluginAdminDiscard"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4958,7 +4958,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["endSessionOf"];
+        delete: operations["usersEndSessionOf"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4974,7 +4974,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["resetSecondFactors"];
+        delete: operations["usersResetSecondFactors"];
         options?: never;
         head?: never;
         patch?: never;
@@ -4990,7 +4990,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["removeGrant"];
+        delete: operations["usersRemoveGrant"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5006,7 +5006,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["revoke"];
+        delete: operations["tokensRevoke"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5022,7 +5022,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["removeShare"];
+        delete: operations["teamsRemoveShare"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5038,7 +5038,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["removePattern"];
+        delete: operations["teamsRemovePattern"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5054,7 +5054,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete_10"];
+        delete: operations["queryHistoryDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5070,7 +5070,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete_11"];
+        delete: operations["inboxDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5086,7 +5086,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["delete_12"];
+        delete: operations["groupMappingDelete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5102,7 +5102,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["deleteShovel"];
+        delete: operations["rabbitMqDeleteShovel"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5118,7 +5118,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["previewDeleteShovel"];
+        delete: operations["rabbitMqPreviewDeleteShovel"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5134,7 +5134,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["deleteBinding"];
+        delete: operations["rabbitMqDeleteBinding"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5150,7 +5150,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["previewDeleteBinding"];
+        delete: operations["rabbitMqPreviewDeleteBinding"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5166,7 +5166,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["unmap"];
+        delete: operations["deadLetterUnmap"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5182,7 +5182,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["deleteDivert"];
+        delete: operations["divertDeleteDivert"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5198,7 +5198,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["endOwnSession"];
+        delete: operations["authSessionEndOwnSession"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5214,7 +5214,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["removePasskey"];
+        delete: operations["mfaRemovePasskey"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5230,7 +5230,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["revokeTrustedDevices"];
+        delete: operations["mfaRevokeTrustedDevices"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5246,7 +5246,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["revokeTrustedDevice"];
+        delete: operations["mfaRevokeTrustedDevice"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5262,7 +5262,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["revoke_1"];
+        delete: operations["adminTokensRevoke"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5278,7 +5278,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["removeKey"];
+        delete: operations["pluginAdminRemoveKey"];
         options?: never;
         head?: never;
         patch?: never;
@@ -5294,7 +5294,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        delete: operations["revokeInstaller"];
+        delete: operations["pluginAdminRevokeInstaller"];
         options?: never;
         head?: never;
         patch?: never;
@@ -8164,8 +8164,12 @@ export interface components {
                 [key: string]: number;
             };
         };
-        HangingPage: {
-            items: components["schemas"]["HangingTransaction"][];
+        CursorPageHangingTransaction: {
+            data: components["schemas"]["HangingTransaction"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         HangingTransaction: {
@@ -10024,6 +10028,14 @@ export interface components {
             count?: number | null;
             hasNext: boolean;
         };
+        CursorPageHistoryItemView: {
+            data: components["schemas"]["HistoryItemView"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
+            next?: string | null;
+        };
         HistoryItemView: {
             /** Format: uuid */
             id?: string;
@@ -10037,12 +10049,6 @@ export interface components {
             outcome?: string;
             /** Format: int64 */
             durationMs?: number | null;
-        };
-        /** @description The caller's own history, newest first. */
-        HistoryView: {
-            items?: components["schemas"]["HistoryItemView"][];
-            /** @description Pass as before for the page that follows. */
-            next?: string | null;
         };
         CatalogueColumnView: {
             name?: string;
@@ -10268,6 +10274,14 @@ export interface components {
             /** @description The running release as CalVer; null for a nightly, snapshot or local build. */
             productVersion?: string | null;
         };
+        CursorPageItemView: {
+            data: components["schemas"]["ItemView"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
+            next?: string | null;
+        };
         ItemView: {
             /** Format: int64 */
             id: number;
@@ -10290,14 +10304,6 @@ export interface components {
              * @description Null while unread.
              */
             readAt?: string | null;
-        };
-        PageView: {
-            items: components["schemas"]["ItemView"][];
-            /**
-             * Format: int64
-             * @description Pass as `before` for the next page; null on the last page.
-             */
-            next?: number | null;
         };
         CountView: {
             /** Format: int32 */
@@ -11098,14 +11104,6 @@ export interface components {
             permission: string;
             words: string;
         };
-        ResourceQuery: {
-            q?: string;
-            /** Format: int32 */
-            page?: number;
-            /** Format: int32 */
-            size?: number;
-            sort?: string;
-        };
         PagedViewSubscriptionView: {
             data: components["schemas"]["SubscriptionView"][];
             /** Format: int32 */
@@ -11705,20 +11703,26 @@ export interface components {
             messages: number;
         };
         VhostPage: {
-            items: components["schemas"]["Vhost"][];
+            data: components["schemas"]["Vhost"][];
             /** @description Whether the counts cover every queue; false when the read was cut short. */
             countsComplete: boolean;
-            /** @description The cursor of the next page; absent on the last. */
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
+            next?: string | null;
+        };
+        CursorPageUser: {
+            data: components["schemas"]["User"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         User: {
             name: string;
             tags: string[];
-        };
-        UserPage: {
-            items: components["schemas"]["User"][];
-            /** @description The cursor of the next page; absent on the last. */
-            next?: string | null;
         };
         Shovel: {
             /** @description The resource id; delete a shovel by it. */
@@ -11737,8 +11741,19 @@ export interface components {
             available: boolean;
             /** @description What to enable when the shovels cannot be listed. */
             remedy?: string | null;
-            items: components["schemas"]["Shovel"][];
-            /** @description The cursor of the next page; absent on the last. */
+            data: components["schemas"]["Shovel"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
+            next?: string | null;
+        };
+        CursorPagePolicy: {
+            data: components["schemas"]["Policy"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         Policy: {
@@ -11761,9 +11776,12 @@ export interface components {
              */
             matches: number;
         };
-        PolicyPage: {
-            items: components["schemas"]["Policy"][];
-            /** @description The cursor of the next page; absent on the last. */
+        CursorPagePermission: {
+            data: components["schemas"]["Permission"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         Permission: {
@@ -11773,11 +11791,6 @@ export interface components {
             write: string;
             read: string;
             topic: components["schemas"]["TopicPermission"][];
-        };
-        PermissionPage: {
-            items: components["schemas"]["Permission"][];
-            /** @description The cursor of the next page; absent on the last. */
-            next?: string | null;
         };
         TopicPermission: {
             exchange: string;
@@ -11799,8 +11812,11 @@ export interface components {
             available: boolean;
             /** @description What to enable when the links cannot be listed. */
             remedy?: string | null;
-            items: components["schemas"]["FederationLink"][];
-            /** @description The cursor of the next page; absent on the last. */
+            data: components["schemas"]["FederationLink"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         Binding: {
@@ -11816,9 +11832,12 @@ export interface components {
                 [key: string]: string;
             };
         };
-        BindingPage: {
-            items: components["schemas"]["Binding"][];
-            /** @description The cursor of the next page; absent on the last. */
+        CursorPageBinding: {
+            data: components["schemas"]["Binding"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         PagedViewProducerView: {
@@ -12057,8 +12076,12 @@ export interface components {
             splitBy?: string | null;
             byNode?: components["schemas"]["MetricNodeSeries"][] | null;
         };
-        TransactionPage: {
-            items: components["schemas"]["TransactionRow"][];
+        CursorPageTransactionRow: {
+            data: components["schemas"]["TransactionRow"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         TransactionRow: {
@@ -12073,8 +12096,11 @@ export interface components {
             blocked: components["schemas"]["BlockedPartition"][];
         };
         PartitionPage: {
-            items: components["schemas"]["PartitionRow"][];
-            /** @description The cursor of the next page; absent on the last. */
+            data: components["schemas"]["PartitionRow"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
             /** @description Why sizes and lag are missing: the log directories were refused or a broker did not answer them. Every partition is still listed. Absent when every broker's log directories answered. */
             unanswered?: string | null;
@@ -12162,9 +12188,12 @@ export interface components {
             readOnlyReason?: string | null;
             entries: components["schemas"]["ConfigEntry"][];
         };
-        SchemaSubjectPage: {
-            items: components["schemas"]["SchemaSubjectRow"][];
-            /** @description The cursor of the next page; absent on the last. */
+        CursorPageSchemaSubjectRow: {
+            data: components["schemas"]["SchemaSubjectRow"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         SchemaSubjectRow: {
@@ -12182,11 +12211,31 @@ export interface components {
             compatibilityNote?: string | null;
             schemaText?: string | null;
         };
-        SchemaBindingPage: {
-            items: components["schemas"]["SchemaBinding"][];
+        PagedViewSchemaBinding: {
+            data: components["schemas"]["SchemaBinding"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
         };
-        ReassignmentList: {
-            items: components["schemas"]["ReassignmentRow"][];
+        PagedViewReassignmentRow: {
+            data: components["schemas"]["ReassignmentRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
         };
         ReassignmentRow: {
             topic: string;
@@ -12198,13 +12247,16 @@ export interface components {
             startedHere: boolean;
         };
         QuotaPage: {
-            items: components["schemas"]["QuotaView"][];
+            data: components["schemas"]["QuotaView"][];
             /** @description True when more quotas exist than are listed. */
             truncated: boolean;
         };
-        GroupPage: {
-            items: components["schemas"]["GroupRow"][];
-            /** @description The cursor of the next page; absent on the last. */
+        CursorPageGroupRow: {
+            data: components["schemas"]["GroupRow"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         GroupRow: {
@@ -12269,8 +12321,18 @@ export interface components {
             type: "source" | "sink" | "unknown";
             version: string;
         };
-        PluginList: {
-            items: components["schemas"]["ConnectPluginView"][];
+        PagedViewConnectPluginView: {
+            data: components["schemas"]["ConnectPluginView"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
         };
         ConnectorList: {
             /** @description False when the Connect cluster did not answer. */
@@ -12283,7 +12345,7 @@ export interface components {
              */
             lastSeenAt?: string | null;
             /** @description Failed connectors first, then by name. */
-            items: components["schemas"]["ConnectorRow"][];
+            data: components["schemas"]["ConnectorRow"][];
             /** @description True when the Connect cluster has more than are listed. */
             truncated: boolean;
             /**
@@ -12330,8 +12392,12 @@ export interface components {
             /** @description ms, bytes or the like, when the value is a quantity. */
             unit?: string | null;
         };
-        AclPage: {
-            items: components["schemas"]["Acl"][];
+        CursorPageAcl: {
+            data: components["schemas"]["Acl"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         FlowBrokerNodeView: {
@@ -12495,7 +12561,7 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
-            /** @description Pass as `after` for the page that follows; null on the last page. */
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
             /** @description Read from a replica that may be a little behind. */
             mayLag: boolean;
@@ -12950,7 +13016,7 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
-            /** @description Pass as `after` for the page that follows; null on the last page. */
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
             /** @description Read from a replica that may be a little behind. */
             mayLag: boolean;
@@ -13273,7 +13339,7 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
-            /** @description Pass as `after` for the page that follows; null on the last page. */
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
             /** @description Read from a replica that may be a little behind. */
             mayLag: boolean;
@@ -13512,7 +13578,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-    unlock: {
+    usersUnlock: {
         parameters: {
             query?: never;
             header?: {
@@ -13583,7 +13649,7 @@ export interface operations {
             };
         };
     };
-    setDisabled: {
+    usersSetDisabled: {
         parameters: {
             query?: never;
             header?: {
@@ -13658,7 +13724,7 @@ export interface operations {
             };
         };
     };
-    get: {
+    teamsGet: {
         parameters: {
             query?: never;
             header?: never;
@@ -13715,7 +13781,7 @@ export interface operations {
             };
         };
     };
-    rename: {
+    teamsRename: {
         parameters: {
             query?: never;
             header?: {
@@ -13790,7 +13856,7 @@ export interface operations {
             };
         };
     };
-    delete: {
+    teamsDelete: {
         parameters: {
             query?: never;
             header?: {
@@ -13859,7 +13925,7 @@ export interface operations {
             };
         };
     };
-    changeMemberRole: {
+    teamsChangeMemberRole: {
         parameters: {
             query?: never;
             header?: {
@@ -13935,7 +14001,7 @@ export interface operations {
             };
         };
     };
-    removeMember: {
+    teamsRemoveMember: {
         parameters: {
             query?: never;
             header?: {
@@ -14005,7 +14071,7 @@ export interface operations {
             };
         };
     };
-    update: {
+    savedQueryUpdate: {
         parameters: {
             query?: never;
             header?: {
@@ -14069,7 +14135,7 @@ export interface operations {
             };
         };
     };
-    delete_1: {
+    savedQueryDelete: {
         parameters: {
             query?: never;
             header?: {
@@ -14127,7 +14193,7 @@ export interface operations {
             };
         };
     };
-    update_1: {
+    rolesUpdate: {
         parameters: {
             query?: never;
             header?: {
@@ -14202,7 +14268,7 @@ export interface operations {
             };
         };
     };
-    delete_2: {
+    rolesDelete: {
         parameters: {
             query?: never;
             header?: {
@@ -14271,7 +14337,7 @@ export interface operations {
             };
         };
     };
-    setDefaultRole: {
+    groupMappingSetDefaultRole: {
         parameters: {
             query?: never;
             header?: {
@@ -14346,7 +14412,7 @@ export interface operations {
             };
         };
     };
-    update_2: {
+    governanceUpdate: {
         parameters: {
             query?: never;
             header?: {
@@ -14410,7 +14476,7 @@ export interface operations {
             };
         };
     };
-    delete_3: {
+    governanceDelete: {
         parameters: {
             query?: never;
             header?: {
@@ -14468,7 +14534,7 @@ export interface operations {
             };
         };
     };
-    update_3: {
+    environmentsUpdate: {
         parameters: {
             query?: never;
             header?: {
@@ -14543,7 +14609,7 @@ export interface operations {
             };
         };
     };
-    delete_4: {
+    environmentsDelete: {
         parameters: {
             query?: never;
             header?: {
@@ -14612,7 +14678,7 @@ export interface operations {
             };
         };
     };
-    update_4: {
+    dataUpdate: {
         parameters: {
             query?: never;
             header?: {
@@ -14685,7 +14751,7 @@ export interface operations {
             };
         };
     };
-    updateExpectation: {
+    requestReplyUpdateExpectation: {
         parameters: {
             query?: never;
             header?: {
@@ -14750,7 +14816,7 @@ export interface operations {
             };
         };
     };
-    deleteExpectation: {
+    requestReplyDeleteExpectation: {
         parameters: {
             query?: never;
             header?: {
@@ -14809,7 +14875,7 @@ export interface operations {
             };
         };
     };
-    setTopicPermission: {
+    rabbitMqSetTopicPermission: {
         parameters: {
             query?: never;
             header?: {
@@ -14887,7 +14953,7 @@ export interface operations {
             };
         };
     };
-    clearTopicPermission: {
+    rabbitMqClearTopicPermission: {
         parameters: {
             query?: {
                 etag?: string;
@@ -14963,7 +15029,7 @@ export interface operations {
             };
         };
     };
-    previewSetTopicPermission: {
+    rabbitMqPreviewSetTopicPermission: {
         parameters: {
             query?: never;
             header?: {
@@ -15030,7 +15096,7 @@ export interface operations {
             };
         };
     };
-    previewClearTopicPermission: {
+    rabbitMqPreviewClearTopicPermission: {
         parameters: {
             query?: never;
             header?: {
@@ -15093,7 +15159,7 @@ export interface operations {
             };
         };
     };
-    setPolicy: {
+    rabbitMqSetPolicy: {
         parameters: {
             query?: never;
             header?: {
@@ -15170,7 +15236,7 @@ export interface operations {
             };
         };
     };
-    clearPolicy: {
+    rabbitMqClearPolicy: {
         parameters: {
             query?: {
                 etag?: string;
@@ -15245,7 +15311,7 @@ export interface operations {
             };
         };
     };
-    previewSetPolicy: {
+    rabbitMqPreviewSetPolicy: {
         parameters: {
             query?: never;
             header?: {
@@ -15311,7 +15377,7 @@ export interface operations {
             };
         };
     };
-    previewClearPolicy: {
+    rabbitMqPreviewClearPolicy: {
         parameters: {
             query?: never;
             header?: {
@@ -15373,7 +15439,7 @@ export interface operations {
             };
         };
     };
-    setPermission: {
+    rabbitMqSetPermission: {
         parameters: {
             query?: never;
             header?: {
@@ -15450,7 +15516,7 @@ export interface operations {
             };
         };
     };
-    clearPermission: {
+    rabbitMqClearPermission: {
         parameters: {
             query?: {
                 etag?: string;
@@ -15525,7 +15591,7 @@ export interface operations {
             };
         };
     };
-    previewSetPermission: {
+    rabbitMqPreviewSetPermission: {
         parameters: {
             query?: never;
             header?: {
@@ -15591,7 +15657,7 @@ export interface operations {
             };
         };
     };
-    previewClearPermission: {
+    rabbitMqPreviewClearPermission: {
         parameters: {
             query?: never;
             header?: {
@@ -15653,7 +15719,7 @@ export interface operations {
             };
         };
     };
-    bindings: {
+    kafkaSchemaBindings: {
         parameters: {
             query?: never;
             header?: never;
@@ -15670,7 +15736,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SchemaBindingPage"];
+                    "*/*": components["schemas"]["PagedViewSchemaBinding"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -15710,7 +15776,7 @@ export interface operations {
             };
         };
     };
-    bind: {
+    kafkaSchemaBind: {
         parameters: {
             query?: never;
             header?: {
@@ -15785,7 +15851,7 @@ export interface operations {
             };
         };
     };
-    assign: {
+    environmentsAssign: {
         parameters: {
             query?: never;
             header?: {
@@ -15858,7 +15924,7 @@ export interface operations {
             };
         };
     };
-    switchRule: {
+    deadLetterSwitchRule: {
         parameters: {
             query?: never;
             header?: {
@@ -15923,7 +15989,7 @@ export interface operations {
             };
         };
     };
-    removeRule: {
+    deadLetterRemoveRule: {
         parameters: {
             query?: never;
             header?: {
@@ -15982,7 +16048,7 @@ export interface operations {
             };
         };
     };
-    mappings: {
+    deadLetterMappings: {
         parameters: {
             query?: {
                 page?: number;
@@ -16042,7 +16108,7 @@ export interface operations {
             };
         };
     };
-    map: {
+    deadLetterMap: {
         parameters: {
             query?: never;
             header?: {
@@ -16106,7 +16172,7 @@ export interface operations {
             };
         };
     };
-    exclusions: {
+    deadLetterExclusions: {
         parameters: {
             query?: {
                 page?: number;
@@ -16166,7 +16232,7 @@ export interface operations {
             };
         };
     };
-    exclude: {
+    deadLetterExclude: {
         parameters: {
             query?: never;
             header?: {
@@ -16230,7 +16296,7 @@ export interface operations {
             };
         };
     };
-    include: {
+    deadLetterInclude: {
         parameters: {
             query: {
                 topic: string;
@@ -16290,7 +16356,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    brokerConfigGet: {
         parameters: {
             query?: never;
             header?: never;
@@ -16347,7 +16413,7 @@ export interface operations {
             };
         };
     };
-    save: {
+    brokerConfigSave: {
         parameters: {
             query?: never;
             header?: {
@@ -16411,7 +16477,7 @@ export interface operations {
             };
         };
     };
-    setBridgeCredential: {
+    brokerConfigSetBridgeCredential: {
         parameters: {
             query?: never;
             header?: {
@@ -16474,7 +16540,7 @@ export interface operations {
             };
         };
     };
-    forgetBridgeCredential: {
+    brokerConfigForgetBridgeCredential: {
         parameters: {
             query?: never;
             header?: {
@@ -16533,7 +16599,7 @@ export interface operations {
             };
         };
     };
-    updateRule: {
+    alertsUpdateRule: {
         parameters: {
             query?: never;
             header?: {
@@ -16598,7 +16664,7 @@ export interface operations {
             };
         };
     };
-    deleteRule: {
+    alertsDeleteRule: {
         parameters: {
             query?: never;
             header?: {
@@ -16657,7 +16723,7 @@ export interface operations {
             };
         };
     };
-    update_5: {
+    notificationChannelsUpdate: {
         parameters: {
             query?: never;
             header?: {
@@ -16721,7 +16787,7 @@ export interface operations {
             };
         };
     };
-    delete_5: {
+    notificationChannelsDelete: {
         parameters: {
             query?: never;
             header?: {
@@ -16779,7 +16845,7 @@ export interface operations {
             };
         };
     };
-    uploadLicense: {
+    pluginAdminUploadLicense: {
         parameters: {
             query?: never;
             header?: {
@@ -16850,7 +16916,7 @@ export interface operations {
             };
         };
     };
-    removeLicense: {
+    pluginAdminRemoveLicense: {
         parameters: {
             query?: never;
             header?: {
@@ -16919,7 +16985,7 @@ export interface operations {
             };
         };
     };
-    upload: {
+    pluginAdminUpload: {
         parameters: {
             query?: never;
             header?: {
@@ -16977,7 +17043,7 @@ export interface operations {
             };
         };
     };
-    trustPolicy: {
+    pluginAdminTrustPolicy: {
         parameters: {
             query?: never;
             header?: {
@@ -17048,7 +17114,7 @@ export interface operations {
             };
         };
     };
-    list: {
+    usersList: {
         parameters: {
             query?: {
                 page?: number;
@@ -17106,7 +17172,7 @@ export interface operations {
             };
         };
     };
-    create: {
+    usersCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -17179,7 +17245,7 @@ export interface operations {
             };
         };
     };
-    addGrant: {
+    usersAddGrant: {
         parameters: {
             query?: never;
             header?: {
@@ -17252,7 +17318,7 @@ export interface operations {
             };
         };
     };
-    list_1: {
+    tokensList: {
         parameters: {
             query?: {
                 page?: number;
@@ -17310,7 +17376,7 @@ export interface operations {
             };
         };
     };
-    create_1: {
+    tokensCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -17383,7 +17449,7 @@ export interface operations {
             };
         };
     };
-    rotate: {
+    tokensRotate: {
         parameters: {
             query?: never;
             header?: {
@@ -17443,7 +17509,7 @@ export interface operations {
             };
         };
     };
-    list_2: {
+    teamsList: {
         parameters: {
             query?: {
                 page?: number;
@@ -17501,7 +17567,7 @@ export interface operations {
             };
         };
     };
-    create_2: {
+    teamsCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -17574,7 +17640,7 @@ export interface operations {
             };
         };
     };
-    addShare: {
+    teamsAddShare: {
         parameters: {
             query?: never;
             header?: {
@@ -17649,7 +17715,7 @@ export interface operations {
             };
         };
     };
-    addPattern: {
+    teamsAddPattern: {
         parameters: {
             query?: never;
             header?: {
@@ -17724,7 +17790,7 @@ export interface operations {
             };
         };
     };
-    addMember: {
+    teamsAddMember: {
         parameters: {
             query?: never;
             header?: {
@@ -17799,7 +17865,7 @@ export interface operations {
             };
         };
     };
-    verify: {
+    sqlVerify: {
         parameters: {
             query?: never;
             header?: {
@@ -17861,7 +17927,7 @@ export interface operations {
             };
         };
     };
-    list_3: {
+    savedQueryList: {
         parameters: {
             query?: never;
             header?: never;
@@ -17916,7 +17982,7 @@ export interface operations {
             };
         };
     };
-    create_3: {
+    savedQueryCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -17978,7 +18044,7 @@ export interface operations {
             };
         };
     };
-    query: {
+    sqlQuery: {
         parameters: {
             query?: never;
             header?: {
@@ -18040,7 +18106,7 @@ export interface operations {
             };
         };
     };
-    stop: {
+    sqlStop: {
         parameters: {
             query?: never;
             header?: {
@@ -18098,7 +18164,7 @@ export interface operations {
             };
         };
     };
-    plan: {
+    sqlPlan: {
         parameters: {
             query?: never;
             header?: {
@@ -18160,7 +18226,7 @@ export interface operations {
             };
         };
     };
-    fields: {
+    sqlFields: {
         parameters: {
             query?: never;
             header?: {
@@ -18222,7 +18288,7 @@ export interface operations {
             };
         };
     };
-    rotate_1: {
+    secretsRotate: {
         parameters: {
             query?: never;
             header?: {
@@ -18282,7 +18348,7 @@ export interface operations {
             };
         };
     };
-    apply: {
+    settingsApply: {
         parameters: {
             query?: never;
             header?: {
@@ -18353,7 +18419,7 @@ export interface operations {
             };
         };
     };
-    preview: {
+    settingsPreview: {
         parameters: {
             query?: never;
             header?: {
@@ -18415,7 +18481,7 @@ export interface operations {
             };
         };
     };
-    list_4: {
+    rolesList: {
         parameters: {
             query?: {
                 page?: number;
@@ -18473,7 +18539,7 @@ export interface operations {
             };
         };
     };
-    create_4: {
+    rolesCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -18546,7 +18612,7 @@ export interface operations {
             };
         };
     };
-    run: {
+    operationRun: {
         parameters: {
             query?: never;
             header?: {
@@ -18621,7 +18687,7 @@ export interface operations {
             };
         };
     };
-    preview_1: {
+    operationPreview: {
         parameters: {
             query?: never;
             header?: {
@@ -18685,7 +18751,7 @@ export interface operations {
             };
         };
     };
-    read: {
+    inboxRead: {
         parameters: {
             query?: never;
             header?: {
@@ -18747,7 +18813,7 @@ export interface operations {
             };
         };
     };
-    list_5: {
+    groupMappingList: {
         parameters: {
             query?: never;
             header?: never;
@@ -18804,7 +18870,7 @@ export interface operations {
             };
         };
     };
-    create_5: {
+    groupMappingCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -18879,7 +18945,7 @@ export interface operations {
             };
         };
     };
-    decide: {
+    heldOperationDecide: {
         parameters: {
             query?: never;
             header?: {
@@ -18943,7 +19009,7 @@ export interface operations {
             };
         };
     };
-    cancel: {
+    heldOperationCancel: {
         parameters: {
             query?: never;
             header?: {
@@ -19003,7 +19069,7 @@ export interface operations {
             };
         };
     };
-    rules: {
+    governanceRules: {
         parameters: {
             query?: {
                 page?: number;
@@ -19061,7 +19127,7 @@ export interface operations {
             };
         };
     };
-    create_6: {
+    governanceCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -19123,7 +19189,7 @@ export interface operations {
             };
         };
     };
-    dismiss: {
+    governanceDismiss: {
         parameters: {
             query?: never;
             header?: {
@@ -19183,7 +19249,7 @@ export interface operations {
             };
         };
     };
-    confirm: {
+    governanceConfirm: {
         parameters: {
             query?: never;
             header?: {
@@ -19243,7 +19309,7 @@ export interface operations {
             };
         };
     };
-    list_6: {
+    environmentsList: {
         parameters: {
             query?: {
                 page?: number;
@@ -19301,7 +19367,7 @@ export interface operations {
             };
         };
     };
-    create_7: {
+    environmentsCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -19374,7 +19440,7 @@ export interface operations {
             };
         };
     };
-    consoleError: {
+    diagnosticsConsoleError: {
         parameters: {
             query?: never;
             header?: {
@@ -19432,7 +19498,7 @@ export interface operations {
             };
         };
     };
-    preview_2: {
+    dataPreview: {
         parameters: {
             query?: never;
             header?: {
@@ -19496,7 +19562,7 @@ export interface operations {
             };
         };
     };
-    list_7: {
+    clusterList: {
         parameters: {
             query?: {
                 page?: number;
@@ -19554,7 +19620,7 @@ export interface operations {
             };
         };
     };
-    register: {
+    clusterRegister: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -19638,7 +19704,7 @@ export interface operations {
             };
         };
     };
-    stop_1: {
+    transferStop: {
         parameters: {
             query?: never;
             header?: {
@@ -19699,7 +19765,7 @@ export interface operations {
             };
         };
     };
-    returnToSource: {
+    transferReturnToSource: {
         parameters: {
             query?: never;
             header?: {
@@ -19760,7 +19826,7 @@ export interface operations {
             };
         };
     };
-    resume: {
+    transferResume: {
         parameters: {
             query?: never;
             header?: {
@@ -19821,7 +19887,7 @@ export interface operations {
             };
         };
     };
-    execute: {
+    transferExecute: {
         parameters: {
             query?: never;
             header?: {
@@ -19888,7 +19954,7 @@ export interface operations {
             };
         };
     };
-    preview_3: {
+    transferPreview: {
         parameters: {
             query?: never;
             header?: {
@@ -19952,7 +20018,7 @@ export interface operations {
             };
         };
     };
-    returnOrphan: {
+    transferReturnOrphan: {
         parameters: {
             query?: never;
             header?: {
@@ -20016,10 +20082,13 @@ export interface operations {
             };
         };
     };
-    subscriptions: {
+    clusterResourceSubscriptions: {
         parameters: {
-            query: {
-                query: components["schemas"]["ResourceQuery"];
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header?: never;
             path: {
@@ -20075,7 +20144,7 @@ export interface operations {
             };
         };
     };
-    createSubscription: {
+    resourceLifecycleCreateSubscription: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -20141,7 +20210,7 @@ export interface operations {
             };
         };
     };
-    list_8: {
+    sqlIndexList: {
         parameters: {
             query?: {
                 page?: number;
@@ -20201,7 +20270,7 @@ export interface operations {
             };
         };
     };
-    create_8: {
+    sqlIndexPreview: {
         parameters: {
             query?: never;
             header?: {
@@ -20265,7 +20334,7 @@ export interface operations {
             };
         };
     };
-    listExpectations: {
+    requestReplyListExpectations: {
         parameters: {
             query?: {
                 page?: number;
@@ -20325,7 +20394,7 @@ export interface operations {
             };
         };
     };
-    createExpectation: {
+    requestReplyCreateExpectation: {
         parameters: {
             query?: never;
             header?: {
@@ -20389,7 +20458,7 @@ export interface operations {
             };
         };
     };
-    resume_1: {
+    resourceLifecycleResume: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -20453,7 +20522,7 @@ export interface operations {
             };
         };
     };
-    resetCounters: {
+    resourceLifecycleResetCounters: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -20517,7 +20586,7 @@ export interface operations {
             };
         };
     };
-    purge: {
+    messagePurge: {
         parameters: {
             query?: {
                 node?: string;
@@ -20594,7 +20663,7 @@ export interface operations {
             };
         };
     };
-    pause: {
+    resourceLifecyclePause: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -20658,7 +20727,7 @@ export interface operations {
             };
         };
     };
-    close: {
+    connectionControlClose: {
         parameters: {
             query?: {
                 node?: string;
@@ -20724,7 +20793,7 @@ export interface operations {
             };
         };
     };
-    browse: {
+    messageBrowse: {
         parameters: {
             query?: {
                 node?: string;
@@ -20792,7 +20861,7 @@ export interface operations {
             };
         };
     };
-    send: {
+    messageSend: {
         parameters: {
             query?: {
                 node?: string;
@@ -20870,7 +20939,7 @@ export interface operations {
             };
         };
     };
-    action: {
+    messageAction: {
         parameters: {
             query?: {
                 node?: string;
@@ -20952,7 +21021,7 @@ export interface operations {
             };
         };
     };
-    tail: {
+    logTailTail: {
         parameters: {
             query?: never;
             header?: {
@@ -21095,7 +21164,7 @@ export interface operations {
             };
         };
     };
-    preview_4: {
+    producePreview: {
         parameters: {
             query?: never;
             header?: {
@@ -21161,11 +21230,11 @@ export interface operations {
             };
         };
     };
-    vhosts: {
+    rabbitMqVhosts: {
         parameters: {
             query?: {
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -21221,7 +21290,7 @@ export interface operations {
             };
         };
     };
-    createVhost: {
+    rabbitMqCreateVhost: {
         parameters: {
             query?: never;
             header?: {
@@ -21296,7 +21365,7 @@ export interface operations {
             };
         };
     };
-    previewCreateVhost: {
+    rabbitMqPreviewCreateVhost: {
         parameters: {
             query?: never;
             header?: {
@@ -21360,7 +21429,7 @@ export interface operations {
             };
         };
     };
-    createQueue: {
+    rabbitMqCreateQueue: {
         parameters: {
             query?: never;
             header?: {
@@ -21424,7 +21493,7 @@ export interface operations {
             };
         };
     };
-    previewCreateQueue: {
+    rabbitMqPreviewCreateQueue: {
         parameters: {
             query?: never;
             header?: {
@@ -21488,7 +21557,7 @@ export interface operations {
             };
         };
     };
-    createExchange: {
+    rabbitMqCreateExchange: {
         parameters: {
             query?: never;
             header?: {
@@ -21552,7 +21621,7 @@ export interface operations {
             };
         };
     };
-    previewCreateExchange: {
+    rabbitMqPreviewCreateExchange: {
         parameters: {
             query?: never;
             header?: {
@@ -21616,14 +21685,14 @@ export interface operations {
             };
         };
     };
-    bindings_1: {
+    rabbitMqBindings: {
         parameters: {
             query?: {
                 vhost?: string;
                 source?: string;
                 destination?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -21639,7 +21708,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["BindingPage"];
+                    "*/*": components["schemas"]["CursorPageBinding"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -21679,7 +21748,7 @@ export interface operations {
             };
         };
     };
-    createBinding: {
+    rabbitMqCreateBinding: {
         parameters: {
             query?: never;
             header?: {
@@ -21754,7 +21823,7 @@ export interface operations {
             };
         };
     };
-    previewCreateBinding: {
+    rabbitMqPreviewCreateBinding: {
         parameters: {
             query?: never;
             header?: {
@@ -21818,7 +21887,7 @@ export interface operations {
             };
         };
     };
-    abort: {
+    kafkaAbort: {
         parameters: {
             query?: never;
             header?: {
@@ -21894,7 +21963,7 @@ export interface operations {
             };
         };
     };
-    previewAbort: {
+    kafkaPreviewAbort: {
         parameters: {
             query?: never;
             header?: {
@@ -21955,7 +22024,7 @@ export interface operations {
             };
         };
     };
-    create_9: {
+    kafkaCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -22030,7 +22099,7 @@ export interface operations {
             };
         };
     };
-    previewCreate: {
+    kafkaPreviewCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -22094,7 +22163,7 @@ export interface operations {
             };
         };
     };
-    increasePartitions: {
+    kafkaIncreasePartitions: {
         parameters: {
             query?: never;
             header?: {
@@ -22170,7 +22239,7 @@ export interface operations {
             };
         };
     };
-    previewPartitions: {
+    kafkaPreviewPartitions: {
         parameters: {
             query?: never;
             header?: {
@@ -22235,7 +22304,7 @@ export interface operations {
             };
         };
     };
-    deleteTopic: {
+    kafkaDeleteTopic: {
         parameters: {
             query?: never;
             header?: {
@@ -22311,7 +22380,7 @@ export interface operations {
             };
         };
     };
-    previewDelete: {
+    kafkaPreviewDelete: {
         parameters: {
             query?: never;
             header?: {
@@ -22372,7 +22441,7 @@ export interface operations {
             };
         };
     };
-    reassign: {
+    kafkaReplicationReassign: {
         parameters: {
             query?: never;
             header?: {
@@ -22449,7 +22518,7 @@ export interface operations {
             };
         };
     };
-    previewReassign: {
+    kafkaReplicationPreviewReassign: {
         parameters: {
             query?: never;
             header?: {
@@ -22515,7 +22584,7 @@ export interface operations {
             };
         };
     };
-    previewConfig: {
+    kafkaPreviewConfig: {
         parameters: {
             query?: never;
             header?: {
@@ -22580,7 +22649,7 @@ export interface operations {
             };
         };
     };
-    applyConfig: {
+    kafkaApplyConfig: {
         parameters: {
             query?: never;
             header?: {
@@ -22656,7 +22725,7 @@ export interface operations {
             };
         };
     };
-    register_1: {
+    kafkaSchemaRegister: {
         parameters: {
             query?: never;
             header?: {
@@ -22731,7 +22800,7 @@ export interface operations {
             };
         };
     };
-    previewRegister: {
+    kafkaSchemaPreviewRegister: {
         parameters: {
             query?: never;
             header?: {
@@ -22795,7 +22864,7 @@ export interface operations {
             };
         };
     };
-    setDefault: {
+    kafkaSchemaSetDefault: {
         parameters: {
             query?: never;
             header?: {
@@ -22870,7 +22939,7 @@ export interface operations {
             };
         };
     };
-    previewDefault: {
+    kafkaSchemaPreviewDefault: {
         parameters: {
             query?: never;
             header?: {
@@ -22934,7 +23003,7 @@ export interface operations {
             };
         };
     };
-    previewDelete_1: {
+    kafkaSchemaPreviewDelete: {
         parameters: {
             query?: never;
             header?: {
@@ -22999,7 +23068,7 @@ export interface operations {
             };
         };
     };
-    setCompatibility: {
+    kafkaSchemaSetCompatibility: {
         parameters: {
             query?: never;
             header?: {
@@ -23075,7 +23144,7 @@ export interface operations {
             };
         };
     };
-    previewCompatibility: {
+    kafkaSchemaPreviewCompatibility: {
         parameters: {
             query?: never;
             header?: {
@@ -23140,7 +23209,7 @@ export interface operations {
             };
         };
     };
-    previewBinding: {
+    kafkaSchemaPreviewBinding: {
         parameters: {
             query?: never;
             header?: {
@@ -23204,7 +23273,7 @@ export interface operations {
             };
         };
     };
-    elect: {
+    kafkaReplicationElect: {
         parameters: {
             query?: never;
             header?: {
@@ -23279,7 +23348,7 @@ export interface operations {
             };
         };
     };
-    previewElection: {
+    kafkaReplicationPreviewElection: {
         parameters: {
             query?: never;
             header?: {
@@ -23343,7 +23412,7 @@ export interface operations {
             };
         };
     };
-    cancel_1: {
+    kafkaReplicationCancel: {
         parameters: {
             query?: never;
             header?: {
@@ -23418,7 +23487,7 @@ export interface operations {
             };
         };
     };
-    previewCancel: {
+    kafkaReplicationPreviewCancel: {
         parameters: {
             query?: never;
             header?: {
@@ -23482,7 +23551,7 @@ export interface operations {
             };
         };
     };
-    preview_5: {
+    kafkaQuotaPreview: {
         parameters: {
             query?: never;
             header?: {
@@ -23546,7 +23615,7 @@ export interface operations {
             };
         };
     };
-    apply_1: {
+    kafkaQuotaApply: {
         parameters: {
             query?: never;
             header?: {
@@ -23621,12 +23690,12 @@ export interface operations {
             };
         };
     };
-    findHanging: {
+    kafkaFindHanging: {
         parameters: {
             query?: {
                 topic?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: {
                 /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
@@ -23645,7 +23714,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["HangingPage"];
+                    "*/*": components["schemas"]["CursorPageHangingTransaction"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -23685,7 +23754,7 @@ export interface operations {
             };
         };
     };
-    abortHanging: {
+    kafkaAbortHanging: {
         parameters: {
             query?: never;
             header?: {
@@ -23760,7 +23829,7 @@ export interface operations {
             };
         };
     };
-    previewHangingAbort: {
+    kafkaPreviewHangingAbort: {
         parameters: {
             query?: never;
             header?: {
@@ -23824,7 +23893,7 @@ export interface operations {
             };
         };
     };
-    deleteGroup: {
+    kafkaDeleteGroup: {
         parameters: {
             query?: never;
             header?: {
@@ -23900,7 +23969,7 @@ export interface operations {
             };
         };
     };
-    previewDeleteGroup: {
+    kafkaPreviewDeleteGroup: {
         parameters: {
             query?: never;
             header?: {
@@ -23961,7 +24030,7 @@ export interface operations {
             };
         };
     };
-    resetOffsets: {
+    kafkaResetOffsets: {
         parameters: {
             query?: never;
             header?: {
@@ -24037,7 +24106,7 @@ export interface operations {
             };
         };
     };
-    previewOffsets: {
+    kafkaPreviewOffsets: {
         parameters: {
             query?: never;
             header?: {
@@ -24102,7 +24171,7 @@ export interface operations {
             };
         };
     };
-    previewCreate_1: {
+    kafkaConnectPreviewCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -24166,7 +24235,7 @@ export interface operations {
             };
         };
     };
-    applyCreate: {
+    kafkaConnectApplyCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -24241,7 +24310,7 @@ export interface operations {
             };
         };
     };
-    previewAction: {
+    kafkaConnectPreviewAction: {
         parameters: {
             query?: never;
             header?: {
@@ -24306,7 +24375,7 @@ export interface operations {
             };
         };
     };
-    applyAction: {
+    kafkaConnectApplyAction: {
         parameters: {
             query?: never;
             header?: {
@@ -24382,7 +24451,7 @@ export interface operations {
             };
         };
     };
-    previewUpdate: {
+    kafkaConnectPreviewUpdate: {
         parameters: {
             query?: never;
             header?: {
@@ -24447,7 +24516,7 @@ export interface operations {
             };
         };
     };
-    applyUpdate: {
+    kafkaConnectApplyUpdate: {
         parameters: {
             query?: never;
             header?: {
@@ -24523,7 +24592,7 @@ export interface operations {
             };
         };
     };
-    previewConfig_1: {
+    kafkaBrokerPreviewConfig: {
         parameters: {
             query?: never;
             header?: {
@@ -24588,7 +24657,7 @@ export interface operations {
             };
         };
     };
-    applyConfig_1: {
+    kafkaBrokerApplyConfig: {
         parameters: {
             query?: never;
             header?: {
@@ -24664,7 +24733,7 @@ export interface operations {
             };
         };
     };
-    previewAcls: {
+    kafkaPreviewAcls: {
         parameters: {
             query?: never;
             header?: {
@@ -24728,7 +24797,7 @@ export interface operations {
             };
         };
     };
-    applyAcls: {
+    kafkaApplyAcls: {
         parameters: {
             query?: never;
             header?: {
@@ -24803,7 +24872,7 @@ export interface operations {
             };
         };
     };
-    resetWriteEvidence: {
+    clusterResetWriteEvidence: {
         parameters: {
             query?: never;
             header?: {
@@ -24863,10 +24932,13 @@ export interface operations {
             };
         };
     };
-    destinations: {
+    clusterResourceDestinations: {
         parameters: {
-            query: {
-                query: components["schemas"]["ResourceQuery"];
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header?: never;
             path: {
@@ -24922,7 +24994,7 @@ export interface operations {
             };
         };
     };
-    createDestination: {
+    resourceLifecycleCreateDestination: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -24999,7 +25071,7 @@ export interface operations {
             };
         };
     };
-    truncate: {
+    resourceLifecycleTruncate: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -25078,7 +25150,7 @@ export interface operations {
             };
         };
     };
-    rules_1: {
+    deadLetterRules: {
         parameters: {
             query?: {
                 page?: number;
@@ -25138,7 +25210,7 @@ export interface operations {
             };
         };
     };
-    addRule: {
+    deadLetterAddRule: {
         parameters: {
             query?: never;
             header?: {
@@ -25202,7 +25274,7 @@ export interface operations {
             };
         };
     };
-    stop_2: {
+    bulkStop: {
         parameters: {
             query?: never;
             header?: {
@@ -25263,7 +25335,7 @@ export interface operations {
             };
         };
     };
-    execute_1: {
+    bulkExecute: {
         parameters: {
             query?: never;
             header?: {
@@ -25330,7 +25402,7 @@ export interface operations {
             };
         };
     };
-    preview_6: {
+    bulkPreview: {
         parameters: {
             query?: never;
             header?: {
@@ -25394,7 +25466,7 @@ export interface operations {
             };
         };
     };
-    runSetupReview: {
+    setupReviewRunSetupReview: {
         parameters: {
             query?: never;
             header?: {
@@ -25454,7 +25526,7 @@ export interface operations {
             };
         };
     };
-    acceptSetupRisk: {
+    setupReviewAcceptSetupRisk: {
         parameters: {
             query?: never;
             header?: {
@@ -25518,7 +25590,7 @@ export interface operations {
             };
         };
     };
-    revokeSetupRisk: {
+    setupReviewRevokeSetupRisk: {
         parameters: {
             query: {
                 code: string;
@@ -25581,7 +25653,7 @@ export interface operations {
             };
         };
     };
-    createDivert: {
+    divertCreateDivert: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -25647,7 +25719,7 @@ export interface operations {
             };
         };
     };
-    declareRecommended: {
+    brokerConfigDeclareRecommended: {
         parameters: {
             query?: never;
             header?: {
@@ -25711,7 +25783,7 @@ export interface operations {
             };
         };
     };
-    importXml: {
+    brokerConfigImportXml: {
         parameters: {
             query?: never;
             header?: {
@@ -25776,7 +25848,7 @@ export interface operations {
             };
         };
     };
-    evaluate: {
+    brokerConfigEvaluate: {
         parameters: {
             query?: never;
             header?: {
@@ -25836,7 +25908,7 @@ export interface operations {
             };
         };
     };
-    apply_2: {
+    brokerConfigApply: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -25903,7 +25975,7 @@ export interface operations {
             };
         };
     };
-    adopt: {
+    brokerConfigAdopt: {
         parameters: {
             query?: never;
             header?: {
@@ -25963,7 +26035,7 @@ export interface operations {
             };
         };
     };
-    rules_2: {
+    alertsRules: {
         parameters: {
             query?: {
                 page?: number;
@@ -26023,7 +26095,7 @@ export interface operations {
             };
         };
     };
-    createRule: {
+    alertsCreateRule: {
         parameters: {
             query?: never;
             header?: {
@@ -26087,7 +26159,7 @@ export interface operations {
             };
         };
     };
-    list_9: {
+    notificationChannelsList: {
         parameters: {
             query?: {
                 page?: number;
@@ -26145,7 +26217,7 @@ export interface operations {
             };
         };
     };
-    create_10: {
+    notificationChannelsCreate: {
         parameters: {
             query?: never;
             header?: {
@@ -26207,7 +26279,7 @@ export interface operations {
             };
         };
     };
-    test: {
+    notificationChannelsTest: {
         parameters: {
             query?: never;
             header?: {
@@ -26267,7 +26339,7 @@ export interface operations {
             };
         };
     };
-    retry: {
+    notificationChannelsRetry: {
         parameters: {
             query?: never;
             header?: {
@@ -26328,7 +26400,7 @@ export interface operations {
             };
         };
     };
-    testConfiguration: {
+    notificationChannelsTestConfiguration: {
         parameters: {
             query?: never;
             header?: {
@@ -26390,7 +26462,7 @@ export interface operations {
             };
         };
     };
-    secondFactor: {
+    authSessionSecondFactor: {
         parameters: {
             query?: never;
             header?: {
@@ -26452,7 +26524,7 @@ export interface operations {
             };
         };
     };
-    secondFactorOptions: {
+    authSessionSecondFactorOptions: {
         parameters: {
             query?: never;
             header?: {
@@ -26512,7 +26584,7 @@ export interface operations {
             };
         };
     };
-    reauthenticate: {
+    authSessionReauthenticate: {
         parameters: {
             query?: never;
             header?: {
@@ -26574,7 +26646,7 @@ export interface operations {
             };
         };
     };
-    changePassword: {
+    authChangePassword: {
         parameters: {
             query?: never;
             header?: {
@@ -26634,7 +26706,7 @@ export interface operations {
             };
         };
     };
-    registerPasskey: {
+    mfaRegisterPasskey: {
         parameters: {
             query?: never;
             header?: {
@@ -26696,7 +26768,7 @@ export interface operations {
             };
         };
     };
-    passkeyOptions: {
+    mfaPasskeyOptions: {
         parameters: {
             query?: never;
             header?: {
@@ -26756,7 +26828,7 @@ export interface operations {
             };
         };
     };
-    startTotp: {
+    mfaStartTotp: {
         parameters: {
             query?: never;
             header?: {
@@ -26814,7 +26886,7 @@ export interface operations {
             };
         };
     };
-    removeTotp: {
+    mfaRemoveTotp: {
         parameters: {
             query?: never;
             header?: {
@@ -26870,7 +26942,7 @@ export interface operations {
             };
         };
     };
-    confirmTotp: {
+    mfaConfirmTotp: {
         parameters: {
             query?: never;
             header?: {
@@ -26932,7 +27004,7 @@ export interface operations {
             };
         };
     };
-    regenerateRecoveryCodes: {
+    mfaRegenerateRecoveryCodes: {
         parameters: {
             query?: never;
             header?: {
@@ -26990,7 +27062,7 @@ export interface operations {
             };
         };
     };
-    logout: {
+    authSessionLogout: {
         parameters: {
             query?: never;
             header?: {
@@ -27046,7 +27118,7 @@ export interface operations {
             };
         };
     };
-    login: {
+    authSessionLogin: {
         parameters: {
             query?: never;
             header?: {
@@ -27108,7 +27180,7 @@ export interface operations {
             };
         };
     };
-    uninstall: {
+    pluginAdminUninstall: {
         parameters: {
             query?: {
                 cascade?: boolean;
@@ -27179,7 +27251,7 @@ export interface operations {
             };
         };
     };
-    rollback: {
+    pluginAdminRollback: {
         parameters: {
             query?: {
                 acknowledge?: boolean;
@@ -27243,7 +27315,7 @@ export interface operations {
             };
         };
     };
-    purge_1: {
+    pluginAdminPurge: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -27316,7 +27388,7 @@ export interface operations {
             };
         };
     };
-    enable: {
+    pluginAdminEnable: {
         parameters: {
             query?: {
                 acknowledge?: boolean;
@@ -27380,7 +27452,7 @@ export interface operations {
             };
         };
     };
-    downloadUpdate: {
+    pluginAdminDownloadUpdate: {
         parameters: {
             query?: never;
             header?: {
@@ -27440,7 +27512,7 @@ export interface operations {
             };
         };
     };
-    disable: {
+    pluginAdminDisable: {
         parameters: {
             query?: {
                 cascade?: boolean;
@@ -27511,7 +27583,7 @@ export interface operations {
             };
         };
     };
-    activate: {
+    pluginAdminActivate: {
         parameters: {
             query?: {
                 acknowledge?: boolean;
@@ -27575,7 +27647,7 @@ export interface operations {
             };
         };
     };
-    restart: {
+    pluginAdminRestart: {
         parameters: {
             query?: never;
             header?: {
@@ -27631,7 +27703,7 @@ export interface operations {
             };
         };
     };
-    keys: {
+    pluginAdminKeys: {
         parameters: {
             query?: never;
             header?: never;
@@ -27686,7 +27758,7 @@ export interface operations {
             };
         };
     };
-    addKey: {
+    pluginAdminAddKey: {
         parameters: {
             query?: never;
             header?: {
@@ -27759,7 +27831,7 @@ export interface operations {
             };
         };
     };
-    installers: {
+    pluginAdminInstallers: {
         parameters: {
             query?: {
                 page?: number;
@@ -27817,7 +27889,7 @@ export interface operations {
             };
         };
     };
-    grantInstaller: {
+    pluginAdminGrantInstaller: {
         parameters: {
             query?: never;
             header?: {
@@ -27888,7 +27960,7 @@ export interface operations {
             };
         };
     };
-    checkUpdates: {
+    pluginAdminCheckUpdates: {
         parameters: {
             query?: never;
             header?: {
@@ -27946,7 +28018,7 @@ export interface operations {
             };
         };
     };
-    prepare: {
+    diagnosticsPrepare: {
         parameters: {
             query?: never;
             header?: {
@@ -28004,7 +28076,7 @@ export interface operations {
             };
         };
     };
-    download: {
+    diagnosticsDownload: {
         parameters: {
             query?: never;
             header?: {
@@ -28068,7 +28140,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    clusterGet: {
         parameters: {
             query?: never;
             header?: never;
@@ -28125,7 +28197,7 @@ export interface operations {
             };
         };
     };
-    delete_6: {
+    clusterDelete: {
         parameters: {
             query?: never;
             header?: {
@@ -28194,7 +28266,7 @@ export interface operations {
             };
         };
     };
-    update_6: {
+    clusterUpdate: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -28271,7 +28343,7 @@ export interface operations {
             };
         };
     };
-    delete_7: {
+    sqlIndexDelete: {
         parameters: {
             query?: never;
             header?: {
@@ -28332,7 +28404,7 @@ export interface operations {
             };
         };
     };
-    update_7: {
+    sqlIndexUpdate: {
         parameters: {
             query?: never;
             header?: {
@@ -28397,7 +28469,7 @@ export interface operations {
             };
         };
     };
-    configuration: {
+    resourceLifecycleConfiguration: {
         parameters: {
             query?: never;
             header?: never;
@@ -28456,7 +28528,7 @@ export interface operations {
             };
         };
     };
-    delete_8: {
+    resourceLifecycleDelete: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -28535,7 +28607,7 @@ export interface operations {
             };
         };
     };
-    update_8: {
+    resourceLifecycleUpdate: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -28603,7 +28675,7 @@ export interface operations {
             };
         };
     };
-    deleteVhost: {
+    rabbitMqDeleteVhost: {
         parameters: {
             query?: {
                 etag?: string;
@@ -28677,7 +28749,7 @@ export interface operations {
             };
         };
     };
-    updateVhost: {
+    rabbitMqUpdateVhost: {
         parameters: {
             query?: never;
             header?: {
@@ -28753,7 +28825,7 @@ export interface operations {
             };
         };
     };
-    previewDeleteVhost: {
+    rabbitMqPreviewDeleteVhost: {
         parameters: {
             query?: never;
             header?: {
@@ -28814,7 +28886,7 @@ export interface operations {
             };
         };
     };
-    previewUpdateVhost: {
+    rabbitMqPreviewUpdateVhost: {
         parameters: {
             query?: never;
             header?: {
@@ -28879,7 +28951,7 @@ export interface operations {
             };
         };
     };
-    overrideNode: {
+    clusterOverrideNode: {
         parameters: {
             query?: never;
             header?: {
@@ -28955,7 +29027,7 @@ export interface operations {
             };
         };
     };
-    configure: {
+    brokerConfigConfigure: {
         parameters: {
             query?: never;
             header?: {
@@ -29019,7 +29091,7 @@ export interface operations {
             };
         };
     };
-    sessionsOf: {
+    usersSessionsOf: {
         parameters: {
             query?: {
                 page?: number;
@@ -29079,7 +29151,7 @@ export interface operations {
             };
         };
     };
-    endSessionsOf: {
+    usersEndSessionsOf: {
         parameters: {
             query?: never;
             header?: {
@@ -29139,7 +29211,7 @@ export interface operations {
             };
         };
     };
-    effectivePermissions: {
+    usersEffectivePermissions: {
         parameters: {
             query?: {
                 page?: number;
@@ -29199,7 +29271,7 @@ export interface operations {
             };
         };
     };
-    accessCheck: {
+    usersAccessCheck: {
         parameters: {
             query?: {
                 clusterId?: string;
@@ -29262,7 +29334,7 @@ export interface operations {
             };
         };
     };
-    usage: {
+    tokensUsage: {
         parameters: {
             query?: {
                 days?: number;
@@ -29321,7 +29393,7 @@ export interface operations {
             };
         };
     };
-    policy: {
+    tokensPolicy: {
         parameters: {
             query?: never;
             header?: never;
@@ -29376,7 +29448,7 @@ export interface operations {
             };
         };
     };
-    now: {
+    timeNow: {
         parameters: {
             query?: never;
             header?: never;
@@ -29431,7 +29503,7 @@ export interface operations {
             };
         };
     };
-    preview_7: {
+    teamsPreview: {
         parameters: {
             query: {
                 clusterId: string;
@@ -29492,7 +29564,7 @@ export interface operations {
             };
         };
     };
-    findUsers: {
+    teamsFindUsers: {
         parameters: {
             query?: {
                 q?: string;
@@ -29549,7 +29621,7 @@ export interface operations {
             };
         };
     };
-    teamRoles: {
+    teamsTeamRoles: {
         parameters: {
             query?: never;
             header?: never;
@@ -29604,7 +29676,7 @@ export interface operations {
             };
         };
     };
-    list_10: {
+    systemsList: {
         parameters: {
             query?: {
                 page?: number;
@@ -29775,7 +29847,7 @@ export interface operations {
             };
         };
     };
-    list_11: {
+    estateSubscriptionList: {
         parameters: {
             query?: {
                 q?: string;
@@ -29897,7 +29969,7 @@ export interface operations {
             };
         };
     };
-    stream_1: {
+    sqlStreamStream: {
         parameters: {
             query?: {
                 ticket?: string;
@@ -29954,11 +30026,11 @@ export interface operations {
             };
         };
     };
-    list_12: {
+    queryHistoryList: {
         parameters: {
             query?: {
-                before?: string;
-                limit?: number;
+                cursor?: string;
+                size?: number;
             };
             header?: never;
             path?: never;
@@ -29972,7 +30044,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["HistoryView"];
+                    "*/*": components["schemas"]["CursorPageHistoryItemView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -30012,7 +30084,7 @@ export interface operations {
             };
         };
     };
-    deleteAll: {
+    queryHistoryDeleteAll: {
         parameters: {
             query?: never;
             header?: {
@@ -30068,7 +30140,7 @@ export interface operations {
             };
         };
     };
-    catalogue: {
+    sqlCatalogue: {
         parameters: {
             query?: never;
             header?: never;
@@ -30123,7 +30195,7 @@ export interface operations {
             };
         };
     };
-    list_13: {
+    settingsList: {
         parameters: {
             query?: never;
             header?: never;
@@ -30178,7 +30250,7 @@ export interface operations {
             };
         };
     };
-    status: {
+    secretsStatus: {
         parameters: {
             query?: never;
             header?: never;
@@ -30233,7 +30305,7 @@ export interface operations {
             };
         };
     };
-    permissions: {
+    rolesPermissions: {
         parameters: {
             query?: {
                 page?: number;
@@ -30291,7 +30363,7 @@ export interface operations {
             };
         };
     };
-    list_14: {
+    operationList: {
         parameters: {
             query?: {
                 scope?: "MINE" | "ALL";
@@ -30353,7 +30425,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    operationGet: {
         parameters: {
             query?: never;
             header?: never;
@@ -30410,7 +30482,7 @@ export interface operations {
             };
         };
     };
-    types: {
+    operationTypes: {
         parameters: {
             query?: never;
             header?: never;
@@ -30465,7 +30537,7 @@ export interface operations {
             };
         };
     };
-    stream_2: {
+    userStreamStream: {
         parameters: {
             query?: never;
             header?: never;
@@ -30520,7 +30592,7 @@ export interface operations {
             };
         };
     };
-    mine: {
+    accessMine: {
         parameters: {
             query?: {
                 clusterId?: string;
@@ -30577,7 +30649,7 @@ export interface operations {
             };
         };
     };
-    resource: {
+    accessResource: {
         parameters: {
             query: {
                 clusterId: string;
@@ -30636,7 +30708,7 @@ export interface operations {
             };
         };
     };
-    list_15: {
+    mcpToolsList: {
         parameters: {
             query?: {
                 page?: number;
@@ -30749,12 +30821,12 @@ export interface operations {
             };
         };
     };
-    list_16: {
+    inboxList: {
         parameters: {
             query?: {
                 unread?: boolean;
-                before?: number;
-                limit?: number;
+                cursor?: string;
+                size?: number;
             };
             header?: never;
             path?: never;
@@ -30768,7 +30840,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageView"];
+                    "*/*": components["schemas"]["CursorPageItemView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -30808,7 +30880,7 @@ export interface operations {
             };
         };
     };
-    count: {
+    inboxCount: {
         parameters: {
             query?: never;
             header?: never;
@@ -30863,7 +30935,7 @@ export interface operations {
             };
         };
     };
-    list_17: {
+    heldOperationList: {
         parameters: {
             query?: {
                 scope?: "MINE" | "DECIDABLE";
@@ -30923,7 +30995,7 @@ export interface operations {
             };
         };
     };
-    get_4: {
+    heldOperationGet: {
         parameters: {
             query?: never;
             header?: never;
@@ -30980,7 +31052,7 @@ export interface operations {
             };
         };
     };
-    remask: {
+    governanceRemask: {
         parameters: {
             query?: never;
             header?: never;
@@ -31035,7 +31107,7 @@ export interface operations {
             };
         };
     };
-    findings: {
+    governanceFindings: {
         parameters: {
             query?: {
                 status?: string;
@@ -31094,7 +31166,7 @@ export interface operations {
             };
         };
     };
-    status_1: {
+    gateStatus: {
         parameters: {
             query?: never;
             header?: never;
@@ -31149,7 +31221,7 @@ export interface operations {
             };
         };
     };
-    operations: {
+    gateOperations: {
         parameters: {
             query?: never;
             header?: never;
@@ -31204,7 +31276,7 @@ export interface operations {
             };
         };
     };
-    stream_3: {
+    estateStreamStream: {
         parameters: {
             query: {
                 topics: string;
@@ -31264,7 +31336,7 @@ export interface operations {
             };
         };
     };
-    series: {
+    estateSeries: {
         parameters: {
             query?: {
                 range?: "15m" | "1h" | "6h" | "24h" | "7d";
@@ -31321,7 +31393,7 @@ export interface operations {
             };
         };
     };
-    overview: {
+    estateOverview: {
         parameters: {
             query?: never;
             header?: never;
@@ -31376,7 +31448,7 @@ export interface operations {
             };
         };
     };
-    find: {
+    estateFind: {
         parameters: {
             query?: {
                 q?: string;
@@ -31435,7 +31507,7 @@ export interface operations {
             };
         };
     };
-    summary: {
+    diagnosticsSummary: {
         parameters: {
             query?: never;
             header?: never;
@@ -31490,7 +31562,7 @@ export interface operations {
             };
         };
     };
-    stores: {
+    dataStores: {
         parameters: {
             query?: never;
             header?: never;
@@ -31545,7 +31617,7 @@ export interface operations {
             };
         };
     };
-    health: {
+    dataHealth: {
         parameters: {
             query?: never;
             header?: never;
@@ -31600,7 +31672,7 @@ export interface operations {
             };
         };
     };
-    unowned: {
+    teamsUnowned: {
         parameters: {
             query: {
                 type: "DESTINATION" | "SUBSCRIPTION";
@@ -31661,7 +31733,7 @@ export interface operations {
             };
         };
     };
-    history: {
+    transferHistory: {
         parameters: {
             query?: {
                 page?: number;
@@ -31721,7 +31793,7 @@ export interface operations {
             };
         };
     };
-    get_5: {
+    transferGet: {
         parameters: {
             query?: never;
             header?: never;
@@ -31779,7 +31851,7 @@ export interface operations {
             };
         };
     };
-    orphans: {
+    transferOrphans: {
         parameters: {
             query?: {
                 page?: number;
@@ -31839,7 +31911,7 @@ export interface operations {
             };
         };
     };
-    topology: {
+    clusterTopology: {
         parameters: {
             query?: never;
             header?: never;
@@ -31896,7 +31968,7 @@ export interface operations {
             };
         };
     };
-    topologyGraph: {
+    clusterTopologyGraph: {
         parameters: {
             query?: never;
             header?: never;
@@ -31953,7 +32025,7 @@ export interface operations {
             };
         };
     };
-    backlog: {
+    clusterResourceBacklog: {
         parameters: {
             query?: never;
             header?: never;
@@ -32012,7 +32084,7 @@ export interface operations {
             };
         };
     };
-    stats: {
+    requestReplyStats: {
         parameters: {
             query?: {
                 window?: string;
@@ -32071,7 +32143,7 @@ export interface operations {
             };
         };
     };
-    flows: {
+    requestReplyFlows: {
         parameters: {
             query?: {
                 state?: string;
@@ -32136,7 +32208,7 @@ export interface operations {
             };
         };
     };
-    flow: {
+    requestReplyFlow: {
         parameters: {
             query?: never;
             header?: never;
@@ -32194,7 +32266,7 @@ export interface operations {
             };
         };
     };
-    diagnostics: {
+    requestReplyDiagnostics: {
         parameters: {
             query?: never;
             header?: never;
@@ -32251,10 +32323,13 @@ export interface operations {
             };
         };
     };
-    routes: {
+    routingRoutes: {
         parameters: {
-            query: {
-                query: components["schemas"]["ResourceQuery"];
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header?: never;
             path: {
@@ -32310,7 +32385,7 @@ export interface operations {
             };
         };
     };
-    detail: {
+    messageDetail: {
         parameters: {
             query?: {
                 node?: string;
@@ -32374,7 +32449,7 @@ export interface operations {
             };
         };
     };
-    stream_4: {
+    logTailStream: {
         parameters: {
             query?: {
                 ticket?: string;
@@ -32435,7 +32510,7 @@ export interface operations {
             };
         };
     };
-    resourceAccess: {
+    teamsResourceAccess: {
         parameters: {
             query: {
                 type: "DESTINATION" | "SUBSCRIPTION";
@@ -32495,11 +32570,11 @@ export interface operations {
             };
         };
     };
-    users: {
+    rabbitMqUsers: {
         parameters: {
             query?: {
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -32515,7 +32590,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["UserPage"];
+                    "*/*": components["schemas"]["CursorPageUser"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -32555,12 +32630,12 @@ export interface operations {
             };
         };
     };
-    shovels: {
+    rabbitMqShovels: {
         parameters: {
             query?: {
                 vhost?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -32616,12 +32691,12 @@ export interface operations {
             };
         };
     };
-    policies: {
+    rabbitMqPolicies: {
         parameters: {
             query?: {
                 vhost?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -32637,7 +32712,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PolicyPage"];
+                    "*/*": components["schemas"]["CursorPagePolicy"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -32677,13 +32752,13 @@ export interface operations {
             };
         };
     };
-    permissions_1: {
+    rabbitMqPermissions: {
         parameters: {
             query?: {
                 vhost?: string;
                 user?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -32699,7 +32774,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PermissionPage"];
+                    "*/*": components["schemas"]["CursorPagePermission"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -32739,12 +32814,12 @@ export interface operations {
             };
         };
     };
-    federationLinks: {
+    rabbitMqFederationLinks: {
         parameters: {
             query?: {
                 vhost?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -32800,10 +32875,13 @@ export interface operations {
             };
         };
     };
-    producers: {
+    clusterResourceProducers: {
         parameters: {
-            query: {
-                query: components["schemas"]["ResourceQuery"];
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header?: never;
             path: {
@@ -32859,7 +32937,7 @@ export interface operations {
             };
         };
     };
-    overview_1: {
+    clusterOverviewOverview: {
         parameters: {
             query?: never;
             header?: never;
@@ -32980,7 +33058,7 @@ export interface operations {
             };
         };
     };
-    plugin: {
+    metricsPlugin: {
         parameters: {
             query?: {
                 metric?: string;
@@ -33043,11 +33121,11 @@ export interface operations {
             };
         };
     };
-    transactions: {
+    kafkaTransactions: {
         parameters: {
             query?: {
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -33063,7 +33141,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransactionPage"];
+                    "*/*": components["schemas"]["CursorPageTransactionRow"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -33103,11 +33181,11 @@ export interface operations {
             };
         };
     };
-    partitions: {
+    kafkaReplicationPartitions: {
         parameters: {
             query?: {
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -33164,7 +33242,7 @@ export interface operations {
             };
         };
     };
-    suggest: {
+    kafkaReplicationSuggest: {
         parameters: {
             query?: never;
             header?: never;
@@ -33223,7 +33301,7 @@ export interface operations {
             };
         };
     };
-    topicConfig: {
+    kafkaTopicConfig: {
         parameters: {
             query?: never;
             header?: never;
@@ -33281,11 +33359,13 @@ export interface operations {
             };
         };
     };
-    subjects: {
+    kafkaSchemaSubjects: {
         parameters: {
             query?: {
+                q?: string;
                 cursor?: string;
-                filter?: string;
+                /** @description 1 to 500, 100 when absent. A page holds at most 100 subjects, the most the registry is asked for at once. */
+                size?: number;
             };
             header?: never;
             path: {
@@ -33301,7 +33381,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SchemaSubjectPage"];
+                    "*/*": components["schemas"]["CursorPageSchemaSubjectRow"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -33341,7 +33421,7 @@ export interface operations {
             };
         };
     };
-    subject: {
+    kafkaSchemaSubject: {
         parameters: {
             query?: never;
             header?: never;
@@ -33399,7 +33479,7 @@ export interface operations {
             };
         };
     };
-    delete_9: {
+    kafkaSchemaDelete: {
         parameters: {
             query?: {
                 permanent?: boolean;
@@ -33472,12 +33552,12 @@ export interface operations {
             };
         };
     };
-    replication: {
+    kafkaReplicationReplication: {
         parameters: {
             query?: {
                 topic?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -33533,7 +33613,7 @@ export interface operations {
             };
         };
     };
-    reassignments: {
+    kafkaReplicationReassignments: {
         parameters: {
             query?: never;
             header?: never;
@@ -33550,7 +33630,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ReassignmentList"];
+                    "*/*": components["schemas"]["PagedViewReassignmentRow"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -33590,7 +33670,7 @@ export interface operations {
             };
         };
     };
-    quotas: {
+    kafkaQuotaQuotas: {
         parameters: {
             query?: {
                 type?: string;
@@ -33650,14 +33730,14 @@ export interface operations {
             };
         };
     };
-    groups: {
+    kafkaGroups: {
         parameters: {
             query?: {
                 type?: string;
                 state?: string;
                 q?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -33673,7 +33753,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["GroupPage"];
+                    "*/*": components["schemas"]["CursorPageGroupRow"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -33713,7 +33793,7 @@ export interface operations {
             };
         };
     };
-    group: {
+    kafkaGroup: {
         parameters: {
             query?: never;
             header?: never;
@@ -33771,7 +33851,7 @@ export interface operations {
             };
         };
     };
-    plugins: {
+    kafkaConnectPlugins: {
         parameters: {
             query?: never;
             header?: never;
@@ -33788,7 +33868,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PluginList"];
+                    "*/*": components["schemas"]["PagedViewConnectPluginView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -33828,12 +33908,12 @@ export interface operations {
             };
         };
     };
-    list_18: {
+    kafkaConnectList: {
         parameters: {
             query?: {
                 state?: string;
                 q?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -33889,7 +33969,7 @@ export interface operations {
             };
         };
     };
-    connector: {
+    kafkaConnectConnector: {
         parameters: {
             query?: never;
             header?: never;
@@ -33947,7 +34027,7 @@ export interface operations {
             };
         };
     };
-    brokerConfig: {
+    kafkaBrokerBrokerConfig: {
         parameters: {
             query?: never;
             header?: never;
@@ -34005,13 +34085,13 @@ export interface operations {
             };
         };
     };
-    acls: {
+    kafkaAcls: {
         parameters: {
             query?: {
                 principal?: string;
                 resource?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -34027,7 +34107,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["AclPage"];
+                    "*/*": components["schemas"]["CursorPageAcl"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -34067,7 +34147,7 @@ export interface operations {
             };
         };
     };
-    health_1: {
+    clusterHealth: {
         parameters: {
             query?: never;
             header?: never;
@@ -34124,7 +34204,7 @@ export interface operations {
             };
         };
     };
-    graph: {
+    flowGraph: {
         parameters: {
             query?: {
                 focus?: string;
@@ -34189,7 +34269,7 @@ export interface operations {
             };
         };
     };
-    features: {
+    clusterFeatures: {
         parameters: {
             query?: never;
             header?: never;
@@ -34246,7 +34326,7 @@ export interface operations {
             };
         };
     };
-    list_19: {
+    eventList: {
         parameters: {
             query?: {
                 type?: string;
@@ -34256,7 +34336,7 @@ export interface operations {
                 to?: string;
                 page?: number;
                 size?: number;
-                after?: string;
+                cursor?: string;
             };
             header?: never;
             path: {
@@ -34312,7 +34392,7 @@ export interface operations {
             };
         };
     };
-    get_6: {
+    eventGet: {
         parameters: {
             query?: never;
             header?: never;
@@ -34370,7 +34450,7 @@ export interface operations {
             };
         };
     };
-    view: {
+    deadLetterView: {
         parameters: {
             query?: never;
             header?: never;
@@ -34427,7 +34507,7 @@ export interface operations {
             };
         };
     };
-    preview_8: {
+    deadLetterPreview: {
         parameters: {
             query?: {
                 pattern?: string;
@@ -34486,10 +34566,13 @@ export interface operations {
             };
         };
     };
-    consumers: {
+    clusterResourceConsumers: {
         parameters: {
-            query: {
-                query: components["schemas"]["ResourceQuery"];
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header?: never;
             path: {
@@ -34545,7 +34628,7 @@ export interface operations {
             };
         };
     };
-    consumerHealth: {
+    triageConsumerHealth: {
         parameters: {
             query?: {
                 q?: string;
@@ -34608,10 +34691,13 @@ export interface operations {
             };
         };
     };
-    connections: {
+    clusterResourceConnections: {
         parameters: {
-            query: {
-                query: components["schemas"]["ResourceQuery"];
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header?: never;
             path: {
@@ -34667,10 +34753,13 @@ export interface operations {
             };
         };
     };
-    channels: {
+    clusterResourceChannels: {
         parameters: {
-            query: {
-                query: components["schemas"]["ResourceQuery"];
+            query?: {
+                q?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
             };
             header?: never;
             path: {
@@ -34726,7 +34815,7 @@ export interface operations {
             };
         };
     };
-    history_1: {
+    bulkHistory: {
         parameters: {
             query?: {
                 page?: number;
@@ -34786,7 +34875,7 @@ export interface operations {
             };
         };
     };
-    get_7: {
+    bulkGet: {
         parameters: {
             query?: never;
             header?: never;
@@ -34844,7 +34933,7 @@ export interface operations {
             };
         };
     };
-    list_20: {
+    auditList: {
         parameters: {
             query?: {
                 user?: string;
@@ -34855,7 +34944,7 @@ export interface operations {
                 to?: string;
                 page?: number;
                 size?: number;
-                after?: string;
+                cursor?: string;
             };
             header?: never;
             path: {
@@ -34911,7 +35000,7 @@ export interface operations {
             };
         };
     };
-    get_8: {
+    auditGet: {
         parameters: {
             query?: never;
             header?: never;
@@ -34969,7 +35058,7 @@ export interface operations {
             };
         };
     };
-    exportAudit: {
+    auditExportAudit: {
         parameters: {
             query: {
                 format: string;
@@ -35149,7 +35238,7 @@ export interface operations {
             };
         };
     };
-    revisions: {
+    brokerConfigRevisions: {
         parameters: {
             query?: {
                 page?: number;
@@ -35209,7 +35298,7 @@ export interface operations {
             };
         };
     };
-    revision: {
+    brokerConfigRevision: {
         parameters: {
             query?: never;
             header?: never;
@@ -35267,7 +35356,7 @@ export interface operations {
             };
         };
     };
-    recommendations: {
+    brokerConfigRecommendations: {
         parameters: {
             query?: never;
             header?: never;
@@ -35324,7 +35413,7 @@ export interface operations {
             };
         };
     };
-    exportXml: {
+    brokerConfigExportXml: {
         parameters: {
             query?: {
                 revision?: number;
@@ -35383,7 +35472,7 @@ export interface operations {
             };
         };
     };
-    drift: {
+    brokerConfigDrift: {
         parameters: {
             query?: never;
             header?: never;
@@ -35440,7 +35529,7 @@ export interface operations {
             };
         };
     };
-    connectors: {
+    brokerConfigConnectors: {
         parameters: {
             query?: {
                 page?: number;
@@ -35500,7 +35589,7 @@ export interface operations {
             };
         };
     };
-    catalogue_1: {
+    brokerConfigCatalogue: {
         parameters: {
             query?: never;
             header?: never;
@@ -35557,7 +35646,7 @@ export interface operations {
             };
         };
     };
-    bridgeCredentials: {
+    brokerConfigBridgeCredentials: {
         parameters: {
             query?: {
                 page?: number;
@@ -35617,7 +35706,7 @@ export interface operations {
             };
         };
     };
-    applies: {
+    brokerConfigApplies: {
         parameters: {
             query?: {
                 page?: number;
@@ -35677,7 +35766,7 @@ export interface operations {
             };
         };
     };
-    applyDetail: {
+    brokerConfigApplyDetail: {
         parameters: {
             query?: never;
             header?: never;
@@ -35735,7 +35824,7 @@ export interface operations {
             };
         };
     };
-    compare: {
+    configDiffCompare: {
         parameters: {
             query?: {
                 nodes?: string[];
@@ -35794,7 +35883,7 @@ export interface operations {
             };
         };
     };
-    pluginMetrics: {
+    alertsPluginMetrics: {
         parameters: {
             query?: {
                 page?: number;
@@ -35854,12 +35943,12 @@ export interface operations {
             };
         };
     };
-    history_2: {
+    alertsHistory: {
         parameters: {
             query?: {
                 page?: number;
                 size?: number;
-                after?: string;
+                cursor?: string;
             };
             header?: never;
             path: {
@@ -35915,7 +36004,7 @@ export interface operations {
             };
         };
     };
-    firing: {
+    alertsFiring: {
         parameters: {
             query?: {
                 page?: number;
@@ -35975,7 +36064,7 @@ export interface operations {
             };
         };
     };
-    deliveries: {
+    notificationChannelsDeliveries: {
         parameters: {
             query?: {
                 page?: number;
@@ -36035,7 +36124,7 @@ export interface operations {
             };
         };
     };
-    ownSessions: {
+    authSessionOwnSessions: {
         parameters: {
             query?: {
                 page?: number;
@@ -36093,7 +36182,7 @@ export interface operations {
             };
         };
     };
-    endOtherOwnSessions: {
+    authSessionEndOtherOwnSessions: {
         parameters: {
             query?: never;
             header?: {
@@ -36151,7 +36240,7 @@ export interface operations {
             };
         };
     };
-    providers: {
+    authSessionProviders: {
         parameters: {
             query?: {
                 page?: number;
@@ -36209,7 +36298,7 @@ export interface operations {
             };
         };
     };
-    status_2: {
+    mfaStatus: {
         parameters: {
             query?: never;
             header?: never;
@@ -36264,7 +36353,7 @@ export interface operations {
             };
         };
     };
-    me: {
+    authSessionMe: {
         parameters: {
             query?: never;
             header?: never;
@@ -36319,7 +36408,7 @@ export interface operations {
             };
         };
     };
-    firing_1: {
+    alertSummaryFiring: {
         parameters: {
             query?: {
                 cluster?: string;
@@ -36378,7 +36467,7 @@ export interface operations {
             };
         };
     };
-    counts: {
+    alertSummaryCounts: {
         parameters: {
             query?: {
                 page?: number;
@@ -36436,7 +36525,7 @@ export interface operations {
             };
         };
     };
-    list_21: {
+    adminTokensList: {
         parameters: {
             query?: {
                 page?: number;
@@ -36494,7 +36583,7 @@ export interface operations {
             };
         };
     };
-    usage_1: {
+    adminTokensUsage: {
         parameters: {
             query?: {
                 days?: number;
@@ -36553,7 +36642,7 @@ export interface operations {
             };
         };
     };
-    list_22: {
+    pluginAdminList: {
         parameters: {
             query?: never;
             header?: never;
@@ -36608,7 +36697,7 @@ export interface operations {
             };
         };
     };
-    get_9: {
+    pluginAdminGet: {
         parameters: {
             query?: never;
             header?: never;
@@ -36665,7 +36754,7 @@ export interface operations {
             };
         };
     };
-    history_3: {
+    pluginAdminHistory: {
         parameters: {
             query?: {
                 page?: number;
@@ -36725,7 +36814,7 @@ export interface operations {
             };
         };
     };
-    upload_1: {
+    pluginAdminPlan: {
         parameters: {
             query?: never;
             header?: never;
@@ -36782,7 +36871,7 @@ export interface operations {
             };
         };
     };
-    discard: {
+    pluginAdminDiscard: {
         parameters: {
             query?: never;
             header?: {
@@ -36840,7 +36929,7 @@ export interface operations {
             };
         };
     };
-    endSessionOf: {
+    usersEndSessionOf: {
         parameters: {
             query?: never;
             header?: {
@@ -36899,7 +36988,7 @@ export interface operations {
             };
         };
     };
-    resetSecondFactors: {
+    usersResetSecondFactors: {
         parameters: {
             query?: never;
             header?: {
@@ -36970,7 +37059,7 @@ export interface operations {
             };
         };
     };
-    removeGrant: {
+    usersRemoveGrant: {
         parameters: {
             query: {
                 scopeType: string;
@@ -37043,7 +37132,7 @@ export interface operations {
             };
         };
     };
-    revoke: {
+    tokensRevoke: {
         parameters: {
             query?: never;
             header?: {
@@ -37101,7 +37190,7 @@ export interface operations {
             };
         };
     };
-    removeShare: {
+    teamsRemoveShare: {
         parameters: {
             query?: never;
             header?: {
@@ -37171,7 +37260,7 @@ export interface operations {
             };
         };
     };
-    removePattern: {
+    teamsRemovePattern: {
         parameters: {
             query?: never;
             header?: {
@@ -37241,7 +37330,7 @@ export interface operations {
             };
         };
     };
-    delete_10: {
+    queryHistoryDelete: {
         parameters: {
             query?: never;
             header?: {
@@ -37299,7 +37388,7 @@ export interface operations {
             };
         };
     };
-    delete_11: {
+    inboxDelete: {
         parameters: {
             query?: never;
             header?: {
@@ -37357,7 +37446,7 @@ export interface operations {
             };
         };
     };
-    delete_12: {
+    groupMappingDelete: {
         parameters: {
             query?: never;
             header?: {
@@ -37427,7 +37516,7 @@ export interface operations {
             };
         };
     };
-    deleteShovel: {
+    rabbitMqDeleteShovel: {
         parameters: {
             query?: {
                 etag?: string;
@@ -37501,7 +37590,7 @@ export interface operations {
             };
         };
     };
-    previewDeleteShovel: {
+    rabbitMqPreviewDeleteShovel: {
         parameters: {
             query?: never;
             header?: {
@@ -37562,7 +37651,7 @@ export interface operations {
             };
         };
     };
-    deleteBinding: {
+    rabbitMqDeleteBinding: {
         parameters: {
             query?: {
                 etag?: string;
@@ -37636,7 +37725,7 @@ export interface operations {
             };
         };
     };
-    previewDeleteBinding: {
+    rabbitMqPreviewDeleteBinding: {
         parameters: {
             query?: never;
             header?: {
@@ -37697,7 +37786,7 @@ export interface operations {
             };
         };
     };
-    unmap: {
+    deadLetterUnmap: {
         parameters: {
             query?: never;
             header?: {
@@ -37756,7 +37845,7 @@ export interface operations {
             };
         };
     };
-    deleteDivert: {
+    divertDeleteDivert: {
         parameters: {
             query?: {
                 dryRun?: boolean;
@@ -37819,7 +37908,7 @@ export interface operations {
             };
         };
     };
-    endOwnSession: {
+    authSessionEndOwnSession: {
         parameters: {
             query?: never;
             header?: {
@@ -37877,7 +37966,7 @@ export interface operations {
             };
         };
     };
-    removePasskey: {
+    mfaRemovePasskey: {
         parameters: {
             query?: never;
             header?: {
@@ -37935,7 +38024,7 @@ export interface operations {
             };
         };
     };
-    revokeTrustedDevices: {
+    mfaRevokeTrustedDevices: {
         parameters: {
             query?: never;
             header?: {
@@ -37991,7 +38080,7 @@ export interface operations {
             };
         };
     };
-    revokeTrustedDevice: {
+    mfaRevokeTrustedDevice: {
         parameters: {
             query?: never;
             header?: {
@@ -38049,7 +38138,7 @@ export interface operations {
             };
         };
     };
-    revoke_1: {
+    adminTokensRevoke: {
         parameters: {
             query?: never;
             header?: {
@@ -38118,7 +38207,7 @@ export interface operations {
             };
         };
     };
-    removeKey: {
+    pluginAdminRemoveKey: {
         parameters: {
             query?: never;
             header?: {
@@ -38187,7 +38276,7 @@ export interface operations {
             };
         };
     };
-    revokeInstaller: {
+    pluginAdminRevokeInstaller: {
         parameters: {
             query?: never;
             header?: {

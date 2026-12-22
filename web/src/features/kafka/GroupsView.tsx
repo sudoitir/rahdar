@@ -36,7 +36,7 @@ export function GroupsView() {
     write({ q: undefined, type: undefined, state: undefined });
   };
 
-  const rows = groups.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = groups.data?.pages.flatMap((p) => p.data) ?? [];
   return (
     <Page fill>
       <PageHeader

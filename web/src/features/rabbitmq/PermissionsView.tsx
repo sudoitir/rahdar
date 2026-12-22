@@ -113,7 +113,7 @@ function PermissionDialog({
   pending: boolean;
 }>) {
   const users = useUsers(clusterId);
-  const names = users.data?.pages.flatMap((p) => p.items.map((u) => u.name)) ?? [];
+  const names = users.data?.pages.flatMap((p) => p.data.map((u) => u.name)) ?? [];
   const form = useForm<PermissionForm>({
     initialValues: initial ?? EMPTY,
     validateInputOnBlur: true,
@@ -184,7 +184,7 @@ export function PermissionsView() {
   const clear = useChange<Permission>(clusterId, (p) =>
     op(clusterId, 'DELETE', `permissions/${seg(p.vhost)}/${seg(p.user)}`),
   );
-  const rows = permissions.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = permissions.data?.pages.flatMap((p) => p.data) ?? [];
   const { start: startClear } = clear;
   const { vhost: filterVhost, user: filterUser } = search;
   const open = useCallback(

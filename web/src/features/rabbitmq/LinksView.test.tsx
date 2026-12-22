@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { cursorPaged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
 import { mockRabbitMqCluster } from '../../test/rabbitmqCluster.ts';
 import { ledger } from '../../test/features.ts';
@@ -65,7 +66,7 @@ function withFeatures(states: Parameters<typeof ledger>[0]) {
   );
 }
 
-const page = (items: object[]) => ({ available: true, items, next: null });
+const page = (items: object[]) => ({ available: true, ...cursorPaged(items) });
 
 describe('the shovels and federation links', () => {
   it('lists both, and refuses to delete a shovel the configuration defines, with the reason', async () => {

@@ -1,12 +1,13 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import type { CursorPage } from '../api/paging.ts';
 import { request } from '../api/request.ts';
 import type { components } from '../api/schema.d.ts';
 
 type Schemas = components['schemas'];
 
 export type InboxItem = Schemas['ItemView'];
-export type InboxPage = Schemas['PageView'];
+export type InboxPage = CursorPage<InboxItem>;
 export type InboxCount = Schemas['CountView'];
 export type InboxSeverity = InboxItem['severity'];
 
@@ -36,14 +37,14 @@ export function isInAppPath(link: string | null | undefined): link is string {
 }
 
 /** How many notices the header's popover shows. */
-export const LATEST_LIMIT = 10;
+export const LATEST_SIZE = 10;
 /** One page of the inbox page's list. */
-const PAGE_LIMIT = 30;
+const PAGE_SIZE = 30;
 
-function listPath(filter: InboxFilter, limit: number, before?: number) {
-  const params = new URLSearchParams({ limit: String(limit) });
+function listPath(filter: InboxFilter, size: number, cursor?: string) {
+  const params = new URLSearchParams({ size: String(size) });
   if (filter === 'unread') params.set('unread', 'true');
-  if (before !== undefined) params.set('before', String(before));
+  if (cursor) params.set('cursor', cursor);
   return `/inbox?${params}`;
 }
 
@@ -67,17 +68,17 @@ export function useInboxCount(live: boolean) {
 export function useLatestNotices(enabled: boolean) {
   return useQuery({
     queryKey: inboxKeys.latest,
-    queryFn: () => request<InboxPage>(listPath('all', LATEST_LIMIT)),
+    queryFn: () => request<InboxPage>(listPath('all', LATEST_SIZE)),
     enabled,
   });
 }
 
-/** The inbox page's list, newest first, a page at a time by keyset (`before` the last id shown). */
+/** The inbox page's list, newest first, a page at a time by cursor. */
 export function useInboxList(filter: InboxFilter) {
   return useInfiniteQuery({
     queryKey: inboxKeys.list(filter),
-    queryFn: ({ pageParam }) => request<InboxPage>(listPath(filter, PAGE_LIMIT, pageParam)),
-    initialPageParam: undefined as number | undefined,
+    queryFn: ({ pageParam }) => request<InboxPage>(listPath(filter, PAGE_SIZE, pageParam)),
+    initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next ?? undefined,
   });
 }

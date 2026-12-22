@@ -17,7 +17,7 @@ import { clickShown, dialogOf, exact, held, holdConfirm, NO_MATCH, press, settle
 import type { RouteSpec, Scene } from './routes.ts';
 
 const rabbit = (rest: string) => `/clusters/:rabbit/${rest}`;
-const emptyPage = { items: [], next: null };
+const emptyPage = { data: [], pageSize: 100, hasNext: false, next: null };
 
 /** A queue or exchange as the shared screens address it: kind, virtual host (`/` is `%2F`) and name. */
 const resource = (kind: string, vhost: string, name: string) =>
@@ -186,7 +186,7 @@ const RABBIT_OWN: RouteSpec[] = [
     area: 'rabbitmq',
     id: 'vhosts',
     path: rabbit('rabbitmq/vhosts'),
-    data: [{ path: rabbit('rabbitmq/vhosts'), empty: { items: [], countsComplete: true, next: null } }],
+    data: [{ path: rabbit('rabbitmq/vhosts'), empty: { ...emptyPage, countsComplete: true } }],
     forbidden: true,
     scenes: [
       { id: 'create-dialog', act: (page) => press(page, 'Create a virtual host') },
@@ -196,8 +196,10 @@ const RABBIT_OWN: RouteSpec[] = [
         id: 'counts-incomplete-stub',
         act: (page) =>
           stubGet(page, /\/api\/v1\/clusters\/[^/]+\/rabbitmq\/vhosts$/, {
-            items: [{ name: '/', description: 'Default virtual host', tags: [], queues: 5, messages: 360 }],
+            data: [{ name: '/', description: 'Default virtual host', tags: [], queues: 5, messages: 360 }],
             countsComplete: false,
+            pageSize: 100,
+            hasNext: false,
             next: null,
           }),
       },
@@ -260,8 +262,7 @@ const RABBIT_OWN: RouteSpec[] = [
           const missing = (what: string) => ({
             available: false,
             remedy: `Enable the ${what} plugin on every node: rabbitmq-plugins enable ${what}`,
-            items: [],
-            next: null,
+            ...emptyPage,
           });
           await page.route(
             (url) => /\/api\/v1\/.*\/rabbitmq\/shovels$/.test(url.pathname),
@@ -281,7 +282,7 @@ const RABBIT_OWN: RouteSpec[] = [
           stubGet(page, /\/api\/v1\/clusters\/[^/]+\/rabbitmq\/shovels$/, {
             available: true,
             remedy: null,
-            items: [
+            data: [
               {
                 id: 'rabbitmq.shovel/%2F/static-copy',
                 vhost: '/',
@@ -292,6 +293,8 @@ const RABBIT_OWN: RouteSpec[] = [
                 managedBy: 'CONFIGURATION',
               },
             ],
+            pageSize: 100,
+            hasNext: false,
             next: null,
           }),
       },

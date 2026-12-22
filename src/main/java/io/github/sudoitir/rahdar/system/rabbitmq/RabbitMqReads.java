@@ -14,21 +14,12 @@ import java.util.TreeMap;
 /** Reads of resources through the SDK, with the driver's refusals as Rahdar's problems, and the reads of an attribute. */
 final class RabbitMqReads {
 
-    /** The page size of a list, and the most one request may ask for. */
-    static final int DEFAULT_LIMIT = 100;
-
-    static final int MAX_LIMIT = 500;
-
     /** The most resources one internal read gathers; a listing that reaches it says its answer is partial. */
     static final int CAP = 5_000;
 
     private static final int PAGE = 500;
 
     private RabbitMqReads() {}
-
-    static int limit(Integer asked) {
-        return asked == null ? DEFAULT_LIMIT : Math.clamp(asked, 1, MAX_LIMIT);
-    }
 
     /** Where a list paged by offset resumes: the cursor's number, or the start. */
     static int offset(String cursor) {
@@ -40,13 +31,13 @@ final class RabbitMqReads {
     }
 
     /** One page of the query, from the cursor when there is one. */
-    static ResourcePage page(ClusterConnection connection, ResourceQuery query, String cursor, Integer limit) {
-        return RabbitMqFailures.call(() -> rawPage(connection, query, cursor, limit));
+    static ResourcePage page(ClusterConnection connection, ResourceQuery query, String cursor, int size) {
+        return RabbitMqFailures.call(() -> rawPage(connection, query, cursor, size));
     }
 
     /** {@link #page} with the driver's refusal left as it is, for a caller that answers some of them itself. */
-    static ResourcePage rawPage(ClusterConnection connection, ResourceQuery query, String cursor, Integer limit) {
-        ResourceQuery asked = query.limit(limit(limit));
+    static ResourcePage rawPage(ClusterConnection connection, ResourceQuery query, String cursor, int size) {
+        ResourceQuery asked = query.limit(size);
         if (cursor != null && !cursor.isBlank()) {
             asked = asked.continueFrom(cursor);
         }

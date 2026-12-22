@@ -79,7 +79,7 @@ export function BindingsView({ clusterId }: Readonly<{ clusterId: string }>) {
   // A registry that refuses the listing answers 409 with its own reason, as the subjects screen reads it.
   const unavailable = registryReason(bindings.error);
   const gate = schemaWriteGate(can('schema:write', clusterId), loading, unavailable);
-  const rows = bindings.data?.items ?? [];
+  const rows = bindings.data?.data ?? [];
 
   const form = useForm({
     initialValues: { topic: '', side: 'value', choice: 'avro' },

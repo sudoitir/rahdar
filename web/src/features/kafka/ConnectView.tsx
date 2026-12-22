@@ -168,7 +168,7 @@ export function ConnectView() {
           storageKey="kafka.connect"
           height="fill"
           columns={columns}
-          data={data?.items ?? []}
+          data={data?.data ?? []}
           rowKey={(c) => c.name}
           loading={connectors.isPending}
           error={

@@ -27,6 +27,7 @@ import io.github.sudoitir.openbroker.operation.PreconditionEnforcement;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -34,7 +35,7 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.KafkaHangingAborts.HangingAbortParams;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingAbortPreview;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingPage;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingTransaction;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -96,9 +97,9 @@ class KafkaHangingTransactionsTest {
                 .thenReturn(Partial.complete(
                         new ResourcePage(List.of(resource("orders", 0, 4711)), Optional.empty()), List.of()));
 
-        HangingPage page = hanging.find(CLUSTER, "orders", null, 10);
+        CursorPage<HangingTransaction> page = hanging.find(CLUSTER, "orders", null, 10);
 
-        assertThat(page.items()).singleElement().satisfies(t -> {
+        assertThat(page.data()).singleElement().satisfies(t -> {
             assertThat(t.id()).isEqualTo("kafka.hanging-transaction/orders/0/4711");
             assertThat(t.topic()).isEqualTo("orders");
             assertThat(t.partition()).isZero();

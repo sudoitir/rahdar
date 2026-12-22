@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import type { CursorPage, PagedView } from '../../kernel/api/paging.ts';
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
 
 /**
@@ -43,10 +44,7 @@ export interface PartitionRow {
   logDirsUnavailable: string | null;
 }
 
-export interface PartitionPage {
-  items: PartitionRow[];
-  /** The cursor of the next page; absent on the last. */
-  next: string | null;
+export interface PartitionPage extends CursorPage<PartitionRow> {
   /**
    * Why not every broker answered, in words; null or absent when they all did. A page with a reason here is not a
    * whole answer, so an empty list on it never means "in sync" or "no partitions".
@@ -150,10 +148,6 @@ export interface ReassignmentRow {
   startedHere: boolean;
 }
 
-export interface ReassignmentList {
-  items: ReassignmentRow[];
-}
-
 export interface PartitionSelection {
   partitions: SelectedPartition[];
   etag?: string;
@@ -200,7 +194,8 @@ export function wholeThrottle(value: number | string): number | undefined {
 const base = (clusterId: string) => `/clusters/${clusterId}/kafka`;
 const seg = encodeURIComponent;
 
-const withQuery = (path: string, query: string) => (query ? `${path}?${query}` : path);
+/** How many partitions a list adds each time more are asked for. */
+const PAGE_SIZE = '100';
 
 const partitionsKey = (clusterId: string, topic: string) => clusterKey(clusterId, 'kafka', 'partitions', topic);
 const replicationKey = (clusterId: string, topic: string) => clusterKey(clusterId, 'kafka', 'replication', topic);
@@ -214,9 +209,9 @@ export function usePartitions(clusterId: string, topic: string, enabled = true) 
     queryKey: partitionsKey(clusterId, topic),
     enabled,
     queryFn: ({ pageParam }) => {
-      const sp = new URLSearchParams();
+      const sp = new URLSearchParams({ size: PAGE_SIZE });
       if (pageParam) sp.set('cursor', pageParam);
-      return request<PartitionPage>(withQuery(`${base(clusterId)}/topics/${seg(topic)}/partitions`, sp.toString()));
+      return request<PartitionPage>(`${base(clusterId)}/topics/${seg(topic)}/partitions?${sp}`);
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next ?? undefined,
@@ -230,10 +225,10 @@ export function useReplication(clusterId: string, topic: string | undefined, ena
     queryKey: replicationKey(clusterId, topic ?? ''),
     enabled,
     queryFn: ({ pageParam }) => {
-      const sp = new URLSearchParams();
+      const sp = new URLSearchParams({ size: PAGE_SIZE });
       if (topic) sp.set('topic', topic);
       if (pageParam) sp.set('cursor', pageParam);
-      return request<PartitionPage>(withQuery(`${base(clusterId)}/replication`, sp.toString()));
+      return request<PartitionPage>(`${base(clusterId)}/replication?${sp}`);
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next ?? undefined,
@@ -245,7 +240,7 @@ export function useReassignments(clusterId: string, enabled = true) {
   return useQuery({
     queryKey: reassignmentsKey(clusterId),
     enabled,
-    queryFn: () => request<ReassignmentList>(`${base(clusterId)}/reassignments`),
+    queryFn: () => request<PagedView<ReassignmentRow>>(`${base(clusterId)}/reassignments`),
     refetchInterval: 15_000,
   });
 }

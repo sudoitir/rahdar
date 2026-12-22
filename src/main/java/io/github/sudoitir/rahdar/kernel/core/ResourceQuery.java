@@ -34,6 +34,13 @@ public record ResourceQuery(String q, Integer page, Integer size, String sort) {
         return new ResourceQuery(q, page, size, sort);
     }
 
+    /** Refuses a parameter under the name it had before: ignored, it would answer the first page for ever. */
+    public static void refuseRenamed(String was, String is, String value) {
+        if (value != null) {
+            throw new IllegalArgumentException("'" + was + "' is now called '" + is + "'.");
+        }
+    }
+
     /** A query for paging alone, for a list with nothing to search or sort. */
     public static ResourceQuery ofPage(Integer page, Integer size) {
         return new ResourceQuery(null, page, size, null);

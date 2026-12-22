@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { cursorPaged, paged } from '../../kernel/api/paging.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { mockKafkaCluster } from '../../test/kafkaCluster.ts';
@@ -38,8 +39,8 @@ function partition(over: Partial<PartitionRow> = {}): PartitionRow {
 function serve(items: PartitionRow[], permissions?: string[]) {
   mockKafkaCluster(permissions);
   server.use(
-    http.get('*/api/v1/clusters/k1/kafka/replication', () => HttpResponse.json({ items, next: null })),
-    http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/v1/clusters/k1/kafka/replication', () => HttpResponse.json(cursorPaged(items))),
+    http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json(paged([]))),
   );
 }
 
@@ -95,7 +96,7 @@ describe('replication', () => {
           { status: 422 },
         ),
       ),
-      http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json(paged([]))),
     );
     renderAppAt('/clusters/k1/kafka/replication');
 
@@ -117,9 +118,9 @@ describe('replication', () => {
     mockKafkaCluster();
     server.use(
       http.get('*/api/v1/clusters/k1/kafka/replication', () =>
-        HttpResponse.json({ items: [], next: null, unanswered: 'broker 3: timed out' }),
+        HttpResponse.json({ ...cursorPaged([]), unanswered: 'broker 3: timed out' }),
       ),
-      http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json(paged([]))),
     );
     renderAppAt('/clusters/k1/kafka/replication');
 
@@ -132,12 +133,14 @@ describe('replication', () => {
     server.use(
       http.get('*/api/v1/clusters/k1/kafka/replication', () =>
         HttpResponse.json({
-          items: [partition({ logDirsUnavailable: 'broker 3: timed out' })],
+          data: [partition({ logDirsUnavailable: 'broker 3: timed out' })],
+          pageSize: 50,
+          hasNext: false,
           next: null,
           unanswered: 'broker 3: timed out',
         }),
       ),
-      http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json({ items: [] })),
+      http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json(paged([]))),
     );
     renderAppAt('/clusters/k1/kafka/replication');
 

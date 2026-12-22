@@ -9,6 +9,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.plugin.McpToolDef;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqAccessRules;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqBindings;
@@ -17,11 +18,8 @@ import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqModule;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqPolicies;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqShovels;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqVhosts;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.BindingPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.FederationLink;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.FederationPage;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PermissionPage;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Shovel;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.ShovelPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.VhostPage;
@@ -50,6 +48,8 @@ class RabbitMqMcpViewsTest {
                 null,
                 List.of(new Shovel(
                         "s1", "/", "mirror", "running", "amqp://user:secret@remote:5672/%2F", "queue:orders", null)),
+                100,
+                false,
                 null);
     }
 
@@ -58,6 +58,8 @@ class RabbitMqMcpViewsTest {
                 true,
                 null,
                 List.of(new FederationLink("/", "up", "exchange", "ex", "running", "amqps://u:p@far.example/vh")),
+                100,
+                false,
                 null);
     }
 
@@ -84,11 +86,11 @@ class RabbitMqMcpViewsTest {
 
     @Test
     void shovelsAndLinksAreScrubbed() {
-        var shovel = RabbitMqMcpViews.shovels(shovelPage()).items().getFirst();
+        var shovel = RabbitMqMcpViews.shovels(shovelPage()).data().getFirst();
         assertThat(shovel.source()).isEqualTo("amqp://remote:5672/%2F").doesNotContain("secret");
         assertThat(shovel.destination()).isEqualTo("queue:orders");
         assertThat(RabbitMqMcpViews.federation(federationPage())
-                        .items()
+                        .data()
                         .getFirst()
                         .source())
                 .isEqualTo("amqps://far.example/vh");
@@ -128,10 +130,10 @@ class RabbitMqMcpViewsTest {
 
     @Test
     void everyReadToolPassesItsArgumentsToTheService() {
-        when(vhosts.list(CLUSTER, "c", 3)).thenReturn(new VhostPage(List.of(), true, null));
-        when(bindings.list(CLUSTER, "/", "src", "dst", "c", 4)).thenReturn(new BindingPage(List.of(), null));
-        when(policies.list(CLUSTER, "/", "c", 5)).thenReturn(new PolicyPage(List.of(), null));
-        when(permissions.list(CLUSTER, "/", "guest", "c", 6)).thenReturn(new PermissionPage(List.of(), null));
+        when(vhosts.list(CLUSTER, "c", 3)).thenReturn(new VhostPage(List.of(), true, 3, false, null));
+        when(bindings.list(CLUSTER, "/", "src", "dst", "c", 4)).thenReturn(CursorPage.of(List.of(), 5, null));
+        when(policies.list(CLUSTER, "/", "c", 5)).thenReturn(CursorPage.of(List.of(), 5, null));
+        when(permissions.list(CLUSTER, "/", "guest", "c", 6)).thenReturn(CursorPage.of(List.of(), 5, null));
         tools.rabbitmqListVhosts(CLUSTER.toString(), "c", 3);
         tools.rabbitmqListBindings(CLUSTER.toString(), "/", "src", "dst", "c", 4);
         tools.rabbitmqListPolicies(CLUSTER.toString(), "/", "c", 5);

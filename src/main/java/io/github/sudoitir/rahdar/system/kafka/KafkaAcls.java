@@ -9,13 +9,13 @@ import io.github.sudoitir.openbroker.model.ResourcePath;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException.Kind;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclChangeRequest;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclPage;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AclPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.EffectiveAccess;
 import java.util.ArrayList;
@@ -67,7 +67,8 @@ public class KafkaAcls {
     private final BrokerGateway gateway;
     private final ClusterAccessGuard access;
 
-    public AclPage list(UUID clusterId, String principal, String resource, String cursor, Integer limit) {
+    public CursorPage<Acl> list(UUID clusterId, String principal, String resource, String cursor, Integer size) {
+        int pageSize = CursorPage.size(size);
         access.requireClusterOrForbid(clusterId, ResourcePermissions.ACCESS_RULE_READ);
         Map<String, String> selector = new LinkedHashMap<>();
         if (principal != null && !principal.isBlank()) {
@@ -76,16 +77,15 @@ public class KafkaAcls {
         if (resource != null && !resource.isBlank()) {
             selector.put("resource_name", resource);
         }
-        ResourceQuery query = ResourceQuery.of(KafkaKinds.ACL)
-                .where(selector)
-                .limit(limit == null ? KafkaGroups.DEFAULT_LIMIT : Math.clamp(limit, 1, KafkaGroups.MAX_LIMIT));
+        ResourceQuery query = ResourceQuery.of(KafkaKinds.ACL).where(selector).limit(pageSize);
         if (cursor != null && !cursor.isBlank()) {
             query = query.continueFrom(cursor);
         }
         try {
             ResourcePage page = KafkaGroups.read(gateway.cluster(clusterId), query);
-            return new AclPage(
+            return CursorPage.of(
                     page.items().stream().map(KafkaAcls::acl).toList(),
+                    pageSize,
                     page.continueToken().orElse(null));
         } catch (RuntimeException e) {
             if (noAuthorizer(e)) {

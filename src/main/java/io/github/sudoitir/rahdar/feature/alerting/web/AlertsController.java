@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.kernel.core.Cursor;
 import io.github.sudoitir.rahdar.kernel.core.HistoryPage;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -47,8 +48,10 @@ public class AlertsController {
             @PathVariable UUID clusterId,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
-            @RequestParam(required = false) String after) {
-        return alerts.history(clusterId, ResourceQuery.ofPage(page, size), Cursor.decode(after));
+            @RequestParam(required = false) String cursor,
+            @Parameter(hidden = true) @RequestParam(required = false) String after) {
+        ResourceQuery.refuseRenamed("after", "cursor", after);
+        return alerts.history(clusterId, ResourceQuery.ofPage(page, size), Cursor.decode(cursor));
     }
 
     @GetMapping("/rules")

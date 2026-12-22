@@ -107,7 +107,7 @@ class AuditControllerTest extends PostgresIntegrationTest {
 
         mvc.perform(get("/api/v1/clusters/{c}/audit", clusterId)
                         .param("size", "3")
-                        .param("after", next))
+                        .param("cursor", next))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.count").doesNotExist())
                 .andExpect(jsonPath("$.data.length()").value(1))
@@ -124,12 +124,12 @@ class AuditControllerTest extends PostgresIntegrationTest {
                         .param("page", "201")
                         .param("size", "50"))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.detail").value(Matchers.containsString("`after`")));
+                .andExpect(jsonPath("$.detail").value(Matchers.containsString("`cursor`")));
     }
 
     @Test
     void aCursorThatWasNotGivenIsRefused() throws Exception {
-        mvc.perform(get("/api/v1/clusters/{c}/audit", clusterId).param("after", "not-a-cursor"))
+        mvc.perform(get("/api/v1/clusters/{c}/audit", clusterId).param("cursor", "not-a-cursor"))
                 .andExpect(status().isBadRequest());
     }
 

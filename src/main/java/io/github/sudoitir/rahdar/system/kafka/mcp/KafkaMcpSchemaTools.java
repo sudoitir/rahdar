@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.system.kafka.mcp;
 
-import io.github.sudoitir.openbroker.messaging.Cursor;
 import io.github.sudoitir.rahdar.platform.mcp.McpArgs;
 import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaBindings;
@@ -43,12 +42,7 @@ public class KafkaMcpSchemaTools {
             @McpToolParam(required = false) String cursor,
             @McpToolParam(required = false) String q) {
         UUID id = McpArgs.uuid(CLUSTER_ID, clusterId);
-        return McpErrors.guard(() -> {
-            var page = registry.subjects(id, cursor, q);
-            return new KafkaSchemaViews.SubjectPage(
-                    page.items().stream().map(KafkaSchemaViews::row).toList(),
-                    page.next().map(Cursor::token).orElse(null));
-        });
+        return McpErrors.guard(() -> registry.subjects(id, cursor, q, null).map(KafkaSchemaViews::row));
     }
 
     @McpTool(

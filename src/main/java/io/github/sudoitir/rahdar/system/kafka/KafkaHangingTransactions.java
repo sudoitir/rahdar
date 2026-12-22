@@ -11,10 +11,10 @@ import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.operation.Operation.Resolve;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.openbroker.operation.Resolution;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingAbortPreview;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingPage;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingTransaction;
 import java.util.List;
 import java.util.Map;
@@ -43,11 +43,11 @@ public class KafkaHangingTransactions {
     private final BrokerGateway gateway;
     private final ClusterAccessGuard access;
 
-    /** The hanging transactions of the cluster, or of one topic, at most {@code limit} (default 100, at most 500). */
-    public HangingPage find(UUID clusterId, String topic, String cursor, Integer limit) {
+    /** The hanging transactions of the cluster, or of one topic, a page at a time. */
+    public CursorPage<HangingTransaction> find(UUID clusterId, String topic, String cursor, Integer size) {
+        int pageSize = CursorPage.size(size);
         access.requireCluster(clusterId, KafkaModule.TRANSACTION_READ);
-        ResourceQuery query = ResourceQuery.of(KIND)
-                .limit(limit == null ? KafkaGroups.DEFAULT_LIMIT : Math.clamp(limit, 1, KafkaGroups.MAX_LIMIT));
+        ResourceQuery query = ResourceQuery.of(KIND).limit(pageSize);
         if (topic != null && !topic.isBlank()) {
             query = query.where(Map.of("topic", topic));
         }
@@ -55,8 +55,9 @@ public class KafkaHangingTransactions {
             query = query.continueFrom(cursor);
         }
         ResourcePage page = KafkaGroups.read(gateway.cluster(clusterId), query);
-        return new HangingPage(
+        return CursorPage.of(
                 page.items().stream().map(KafkaHangingTransactions::row).toList(),
+                pageSize,
                 page.continueToken().orElse(null));
     }
 

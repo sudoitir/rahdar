@@ -6,6 +6,7 @@ import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.operation.Preview;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.rabbitmq.PolicyMatches.Candidate;
@@ -15,7 +16,6 @@ import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.PolicySet;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Policy;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyMatch;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyPreview;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RabbitMqChangePreview;
@@ -49,7 +49,8 @@ public class RabbitMqPolicies {
     private final RabbitMqOps ops;
     private final RabbitMqChanges changes;
 
-    public PolicyPage list(UUID clusterId, String vhost, String cursor, Integer limit) {
+    public CursorPage<Policy> list(UUID clusterId, String vhost, String cursor, Integer size) {
+        int pageSize = CursorPage.size(size);
         access.requireCluster(clusterId, RabbitMqModule.POLICY_READ);
         ClusterConnection connection = gateway.cluster(clusterId);
         Map<String, String> selector =
@@ -63,7 +64,7 @@ public class RabbitMqPolicies {
                 .thenComparing(r -> r.id().name())
                 .thenComparing(r -> r.id().kind().value()));
         int from = Math.min(RabbitMqReads.offset(cursor), found.size());
-        int to = Math.min(found.size(), from + RabbitMqReads.limit(limit));
+        int to = Math.min(found.size(), from + pageSize);
         Map<String, List<Candidate>> candidates = new HashMap<>();
         List<Policy> items = new ArrayList<>();
         for (Resource resource : found.subList(from, to)) {
@@ -72,7 +73,7 @@ public class RabbitMqPolicies {
                     host, v -> candidates(connection, v).items());
             items.add(policy(resource, named));
         }
-        return new PolicyPage(items, to < found.size() ? String.valueOf(to) : null);
+        return CursorPage.of(items, pageSize, to < found.size() ? String.valueOf(to) : null);
     }
 
     private static Policy policy(Resource resource, List<Candidate> candidates) {
