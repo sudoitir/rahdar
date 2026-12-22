@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -26,6 +27,9 @@ import tools.jackson.databind.ObjectMapper;
 public class TeamsSender implements NotificationSender {
 
     private static final String TEXT_BLOCK = "TextBlock";
+
+    /** Where a link's words end: before its address, the name of one, or the definition of one. */
+    private static final Pattern LINK = Pattern.compile("](?=[(\\[:])");
 
     /** Statuses retrying cannot fix: a malformed card, a revoked or deleted flow. */
     private static final Set<Integer> PERMANENT = Set.of(400, 401, 403, 404, 410);
@@ -84,7 +88,7 @@ public class TeamsSender implements NotificationSender {
                 "type",
                 TEXT_BLOCK,
                 "text",
-                AlertMessageFormatter.title(m),
+                literal(AlertMessageFormatter.title(m)),
                 "weight",
                 "Bolder",
                 "size",
@@ -106,7 +110,7 @@ public class TeamsSender implements NotificationSender {
         }
         bodyItems.add(Map.of("type", "FactSet", "facts", facts));
         for (AlertMessage.Line t : m.transitions()) {
-            bodyItems.add(Map.of("type", TEXT_BLOCK, "text", "• " + AlertMessageFormatter.line(t), "wrap", true));
+            bodyItems.add(Map.of("type", TEXT_BLOCK, "text", "• " + literal(AlertMessageFormatter.line(t)), "wrap", true));
         }
         return envelope(bodyItems, m.rahdarUrl());
     }
@@ -134,7 +138,7 @@ public class TeamsSender implements NotificationSender {
                 "type",
                 TEXT_BLOCK,
                 "text",
-                NoticeFormatter.headline(n),
+                literal(NoticeFormatter.headline(n)),
                 "weight",
                 "Bolder",
                 "size",
@@ -148,7 +152,7 @@ public class TeamsSender implements NotificationSender {
                     default -> "Default";
                 }));
         if (n.summary() != null && !n.summary().isBlank()) {
-            bodyItems.add(Map.of("type", TEXT_BLOCK, "text", n.summary(), "wrap", true));
+            bodyItems.add(Map.of("type", TEXT_BLOCK, "text", literal(n.summary()), "wrap", true));
         }
         if (!n.facts().isEmpty()) {
             List<Map<String, Object>> facts = new ArrayList<>();
@@ -159,6 +163,15 @@ public class TeamsSender implements NotificationSender {
     }
 
     private static Map<String, Object> fact(String title, String value) {
-        return Map.of("title", title, "value", value);
+        return Map.of("title", literal(title), "value", literal(value));
+    }
+
+    /**
+     * The text with no Markdown link in it. Teams renders {@code [Approve here](https://…)} in a text block and in a fact as
+     * a link that hides its address, and whoever names a queue writes such a text. A zero-width space after the bracket
+     * takes the link apart and leaves what is read as it is. A backslash would show on the mobile clients.
+     */
+    static String literal(String text) {
+        return text == null ? "" : LINK.matcher(text).replaceAll("]\u200B");
     }
 }
