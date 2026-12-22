@@ -105,6 +105,7 @@ const TAKEOVER: S['PluginApprovalsView'] = {
   takenBack: [],
   openRequests: requests(2),
   obstacles: [],
+  noticeRoutes: [{ channelId: '0198c1a0-0000-7000-8000-000000000301', channel: 'on-call', says: '' }],
   handedOverAt: AT,
   handedOverBy: 'nadia.rahimi',
   noticeRoutes: [

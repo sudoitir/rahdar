@@ -108,7 +108,7 @@ public class OutboundNoticeService implements PluginScopedBeans {
     }
 
     /** The notice as it is queued: the exact body a webhook receives. */
-    public String body(String source, NoticeMessage notice) {
+    String body(String source, NoticeMessage notice) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", TYPE);
         payload.put("source", source);
