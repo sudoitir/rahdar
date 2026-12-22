@@ -129,6 +129,7 @@ export function DecisionPanel({ detail, refresh }: Readonly<{ detail: HeldOperat
     setPending({ vote, reason: reason || null, paramsHash: detail.paramsHash, version: detail.version });
   };
 
+  const lacksFactor = Boolean(detail.policyRule?.mfaRequired) && !detail.mfaVerified;
   const approving = pending?.vote === 'APPROVE';
   const destructive = detail.traits.includes('DESTRUCTIVE');
   const refused = error !== null && !needsReauthentication(error);
@@ -140,6 +141,13 @@ export function DecisionPanel({ detail, refresh }: Readonly<{ detail: HeldOperat
   return (
     <Stack gap="sm">
       {stale ? <StaleNotice stale={stale} /> : null}
+      {lacksFactor ? (
+        <div id="approve-needs-factor">
+          <Notice tone="warning" title="Approving needs a second factor">
+            You signed in without one. Sign in again with your second factor to approve. You can reject now.
+          </Notice>
+        </div>
+      ) : null}
       <Textarea
         label="Reason"
         description="Required to reject, optional to approve. The requester reads it, and it is kept in the audit log."
@@ -150,7 +158,13 @@ export function DecisionPanel({ detail, refresh }: Readonly<{ detail: HeldOperat
         {...form.getInputProps('reason')}
       />
       <Group gap="xs">
-        <Button onClick={() => open('APPROVE')}>Approve…</Button>
+        <Button
+          disabled={lacksFactor}
+          aria-describedby={lacksFactor ? 'approve-needs-factor' : undefined}
+          onClick={() => open('APPROVE')}
+        >
+          Approve…
+        </Button>
         <Button variant="default" onClick={() => open('REJECT')}>
           Reject…
         </Button>
