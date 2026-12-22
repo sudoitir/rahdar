@@ -17,7 +17,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * How large the database may get (ADR-0290). PostgreSQL does not say how much room its disk has, so the owner does. Near
+ * How large the database may get (ADR-0291). PostgreSQL does not say how much room its disk has, so the owner does. Near
  * the limit the oldest data that is cheap to lose goes, a day or a month at a time, and never the audit trail: a full
  * disk would stop everything Rahdar records.
  */

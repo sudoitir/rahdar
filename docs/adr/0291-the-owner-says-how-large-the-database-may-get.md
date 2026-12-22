@@ -1,4 +1,4 @@
-# ADR-0290: The owner says how large the database may get
+# ADR-0291: The owner says how large the database may get
 
 - **Status**: accepted (extends [ADR-0134](0134-one-data-lifecycle-for-every-store.md) and [ADR-0284](0284-a-quota-removes-data-only-when-its-store-says-so.md))
 - **Date**: 2026-12-22
