@@ -33,7 +33,7 @@ _Others_
 * `i.g.s.r.p.s.ScrapeCadence` (in Scraping)
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
 * `i.g.s.r.p.s.DestinationNames` (in Scraping)
-* `i.g.s.r.k.l.LifecycleRegistry` (in Data lifecycle)
+* `i.g.s.r.p.s.SeriesHistory` (in Scraping)
 * `i.g.s.r.p.c.ClusterEnvironmentIndex` (in Clusters)
 * `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
 * `i.g.s.r.k.a.Approvals` (in Approvals)
