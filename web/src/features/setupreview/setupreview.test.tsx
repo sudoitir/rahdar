@@ -86,7 +86,7 @@ function shell(reviewBody: () => Record<string, unknown>) {
     http.get(`*/api/v1/clusters/${CLUSTER}/subscriptions`, () =>
       HttpResponse.json({ data: [], count: 0, page: 1, pageSize: 50 }),
     ),
-    http.get(`*/api/v1/clusters/${CLUSTER}/artemis/setup-review`, () => HttpResponse.json(reviewBody())),
+    http.get(`*/api/v1/clusters/${CLUSTER}/setup-review`, () => HttpResponse.json(reviewBody())),
     http.get(`*/api/v1/clusters/${CLUSTER}`, () =>
       HttpResponse.json({
         system: ARTEMIS_SYSTEM,
@@ -105,7 +105,7 @@ function shell(reviewBody: () => Record<string, unknown>) {
 /** The application at the view, with the toast host the real application mounts above the router. */
 function renderView(search = '') {
   renderWithProviders(<Notifications />);
-  return renderAppAt(`/clusters/${CLUSTER}/artemis/setup-review${search}`);
+  return renderAppAt(`/clusters/${CLUSTER}/setup-review${search}`);
 }
 
 /** A finding's row, opened: its evidence, fix and actions show only once the row is expanded. */
@@ -125,7 +125,7 @@ describe('Setup review', () => {
     renderView();
 
     expect(await screen.findByText('Not reviewed yet')).toBeInTheDocument();
-    expect(screen.getByText(/22 rules run every 15 minutes/)).toBeInTheDocument();
+    expect(screen.getByText(/The first review runs shortly/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review now' })).toBeEnabled();
   });
 
@@ -138,7 +138,7 @@ describe('Setup review', () => {
       'Replication Primary w/quorum voting',
     );
     expect(
-      within(card).getByRole('button', { name: 'Copy the broker.xml fix for HA_SINGLE_PAIR_QUORUM' }),
+      within(card).getByRole('button', { name: 'Copy the configuration for HA_SINGLE_PAIR_QUORUM' }),
     ).toBeInTheDocument();
     expect(within(card).getByText(/Note: network-check-list/)).toBeInTheDocument();
     const summary = screen.getByRole('region', { name: 'Review' });
@@ -168,10 +168,8 @@ describe('Setup review', () => {
 
     expect(await screen.findByText('1 node not reviewed')).toBeInTheDocument();
     expect(screen.getByText(/Nothing answered at this address/)).toBeInTheDocument();
-    expect(
-      screen.getByText(/Cluster-wide rules, such as quorum and version skew, were not evaluated/),
-    ).toBeInTheDocument();
-    expect(screen.getByText(/That is not proof of a sound setup/)).toBeInTheDocument();
+    expect(screen.getByText(/Some rules did not run/)).toBeInTheDocument();
+    expect(screen.getByText(/Settings the brokers do not report were not checked/)).toBeInTheDocument();
   });
 
   it('says a filter emptied the view and offers to clear it', async () => {
@@ -186,7 +184,7 @@ describe('Setup review', () => {
   it('accepts a risk with a required reason, by keyboard, and returns focus', async () => {
     let body: Record<string, unknown> | null = null;
     server.use(
-      http.post(`*/api/v1/clusters/${CLUSTER}/artemis/setup-review/acceptances`, async ({ request }) => {
+      http.post(`*/api/v1/clusters/${CLUSTER}/setup-review/acceptances`, async ({ request }) => {
         body = (await request.json()) as Record<string, unknown>;
         return HttpResponse.json(
           review({
@@ -238,7 +236,7 @@ describe('Setup review', () => {
 
   it('reports a review that was too soon as one that did not run, in words', async () => {
     server.use(
-      http.post(`*/api/v1/clusters/${CLUSTER}/artemis/setup-review/run`, () =>
+      http.post(`*/api/v1/clusters/${CLUSTER}/setup-review/run`, () =>
         HttpResponse.json(
           review({ notice: 'Reviewed 3s ago; the next review can run in 27s. Showing the last review.' }),
         ),
@@ -257,7 +255,7 @@ describe('Setup review', () => {
 
   it('says the review could not be loaded, with a retry, instead of showing nothing', async () => {
     server.use(
-      http.get(`*/api/v1/clusters/${CLUSTER}/artemis/setup-review`, () =>
+      http.get(`*/api/v1/clusters/${CLUSTER}/setup-review`, () =>
         HttpResponse.json({ title: 'Unavailable', detail: 'The database is down' }, { status: 503 }),
       ),
     );
@@ -271,7 +269,7 @@ describe('Setup review', () => {
 
   it('says a review that failed to run did not run, and what next', async () => {
     server.use(
-      http.post(`*/api/v1/clusters/${CLUSTER}/artemis/setup-review/run`, () =>
+      http.post(`*/api/v1/clusters/${CLUSTER}/setup-review/run`, () =>
         HttpResponse.json({ title: 'Unavailable', detail: 'No node answered.' }, { status: 503 }),
       ),
     );
@@ -285,7 +283,7 @@ describe('Setup review', () => {
   });
 
   it('announces a finished review', async () => {
-    server.use(http.post(`*/api/v1/clusters/${CLUSTER}/artemis/setup-review/run`, () => HttpResponse.json(review())));
+    server.use(http.post(`*/api/v1/clusters/${CLUSTER}/setup-review/run`, () => HttpResponse.json(review())));
     const user = userEvent.setup();
     renderView();
 
@@ -313,7 +311,7 @@ describe('Setup review', () => {
 
   it('keeps the dialog open and says why a risk was not accepted', async () => {
     server.use(
-      http.post(`*/api/v1/clusters/${CLUSTER}/artemis/setup-review/acceptances`, () =>
+      http.post(`*/api/v1/clusters/${CLUSTER}/setup-review/acceptances`, () =>
         HttpResponse.json({ title: 'Conflict', detail: 'This finding no longer exists.' }, { status: 409 }),
       ),
     );
@@ -342,7 +340,7 @@ describe('Setup review', () => {
     });
     shell(() => review({ findings: [accepted], open: { critical: 0, warning: 0, info: 0 }, accepted: 1 }));
     let reply: Response = HttpResponse.json({ title: 'Conflict', detail: 'It was revoked already.' }, { status: 409 });
-    server.use(http.delete(`*/api/v1/clusters/${CLUSTER}/artemis/setup-review/acceptances`, () => reply));
+    server.use(http.delete(`*/api/v1/clusters/${CLUSTER}/setup-review/acceptances`, () => reply));
     const user = userEvent.setup();
     renderView();
 
@@ -363,8 +361,7 @@ describe('Setup review', () => {
     await opened(/single replication pair/);
     await opened(/No expiry address/);
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByRole('heading', { level: 2, name: 'High availability (1)' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Message safety (1)' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: '2 open findings' })).toBeInTheDocument();
     expect(screen.getAllByRole('table')).toHaveLength(2);
   });
 
@@ -373,7 +370,7 @@ describe('Setup review', () => {
     renderView();
     const card = await screen.findByRole('article', { name: /single replication pair/ });
     const toggle = within(card).getByRole('button', { expanded: false });
-    expect(toggle).toHaveTextContent(/Critical.*single replication pair.*Whole cluster.*first seen/);
+    expect(toggle).toHaveTextContent(/Critical.*single replication pair.*High availability.*first seen/);
     expect(within(card).queryByRole('table')).toBeNull();
     toggle.focus();
     await user.keyboard('{Enter}');
@@ -386,7 +383,7 @@ describe('Setup review', () => {
 
   it('says an acceptance waits for approval, and closes the dialog', async () => {
     server.use(
-      http.post(`*/api/v1/clusters/${CLUSTER}/artemis/setup-review/acceptances`, () =>
+      http.post(`*/api/v1/clusters/${CLUSTER}/setup-review/acceptances`, () =>
         HttpResponse.json(
           { heldOperation: { id: 'h-1', summary: 'Accept the risk' } },
           { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },

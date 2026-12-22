@@ -9,8 +9,6 @@ export const CATEGORY_LABELS: Record<string, string> = {
   SECURITY: 'Security',
 };
 
-export const CATEGORY_ORDER = ['HIGH_AVAILABILITY', 'CLUSTERING', 'DURABILITY', 'MESSAGE_SAFETY', 'SECURITY'];
-
 export const SEVERITY_WORDS: Record<string, string> = {
   CRITICAL: 'Critical',
   WARNING: 'Warning',

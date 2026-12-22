@@ -522,6 +522,10 @@ describe('the Dashboard', () => {
   });
 
   it('names no columns over a list whose backlogs are all in trouble above', async () => {
+    const billing = {
+      ...backlogRow('s2', 'billing', { consumers: 0, standing: { ...STANDING, verdict: 'NO_CONSUMERS' } }),
+      alerts: [],
+    };
     mockReads(() =>
       overview({
         topBacklogs: { items: [backlogRow('s2', 'billing')], truncated: 9 },

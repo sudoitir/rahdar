@@ -207,6 +207,23 @@ class KafkaQuotaChangesTest {
     }
 
     @Test
+    void aQuotaWhoseReachIsNotKnownIsEstimatedAsZeroAndNotAsOne() {
+        when(driver.preview(any(), any()))
+                .thenReturn(preview(ALL_USERS, Count.unavailable("A default's reach cannot be listed."), "e1", false));
+
+        assertThat(changes.estimate(new QuotaChangeParams(
+                                CLUSTER,
+                                List.of(new EntityPart("user", null)),
+                                Map.of(LIMIT, 1.0),
+                                List.of(),
+                                Map.of(),
+                                "e1",
+                                true))
+                        .count())
+                .isZero();
+    }
+
+    @Test
     void aRoleThatMayOnlyReadIsRefusedTheBeforeAnyBrokerCall() {
         doThrow(new SecurityException("quota:write"))
                 .when(access)

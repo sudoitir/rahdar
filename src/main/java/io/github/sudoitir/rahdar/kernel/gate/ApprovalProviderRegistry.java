@@ -4,9 +4,11 @@ import io.github.sudoitir.rahdar.kernel.plugin.PluginBridge;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginHandle;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginInstallStatus;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginStatusChanged;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
@@ -113,13 +115,30 @@ public class ApprovalProviderRegistry implements PluginBridge {
     }
 
     /**
-     * The permission that enough people must keep: the armed provider's while it holds anything. Asked inside the
-     * transaction of an access change, which is refused when this throws.
+     * The permissions that enough people must keep: the armed provider's while it holds anything, and the built-in
+     * one's while it would hold something as soon as the plugin that decides now is gone. Asked inside the transaction
+     * of an access change, which is refused when this throws.
      *
      * @throws ApprovalUnavailableException as {@link #armed()} does
      */
-    public Optional<String> enforcedApproverPermission() {
-        return armed().filter(this::enforcing).map(Armed::approverPermission);
+    public Set<String> keptApproverPermissions() {
+        Set<String> kept = new LinkedHashSet<>();
+        Optional<Armed> armed = armed();
+        armed.filter(this::enforcing).map(Armed::approverPermission).ifPresent(kept::add);
+        if (armed.isPresent() && !armed.get().builtIn()) {
+            try {
+                Optional.ofNullable(builtIn.getIfAvailable())
+                        .filter(BuiltInApprovalProvider::enforcing)
+                        .map(BuiltInApprovalProvider::approverPermission)
+                        .ifPresent(kept::add);
+            } catch (RuntimeException e) {
+                throw new ApprovalUnavailableException(
+                        "Whether approval policies wait behind the plugin could not be told, so nothing was changed."
+                                + " Try again.",
+                        e);
+            }
+        }
+        return kept;
     }
 
     /**

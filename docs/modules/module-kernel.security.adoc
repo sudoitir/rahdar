@@ -18,6 +18,7 @@ _Others_
 * `i.g.s.r.k.s.AccessLoader`
 * `i.g.s.r.k.s.AccountLockout`
 * `i.g.s.r.k.s.ActorResolver`
+* `i.g.s.r.k.s.ApproverHeadcount`
 * `i.g.s.r.k.s.ClusterAccessGuard`
 * `i.g.s.r.k.s.GrantLoader`
 * `i.g.s.r.k.s.IdentityProvisioner`

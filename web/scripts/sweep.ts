@@ -5,7 +5,7 @@
  *   … run sweep -- --label after --only subscriptions,admin --states default,error --widths 1280,zoom
  *
  * Needs the sessions `just qa-up` saved to `web/.sweep/auth` and the content `scripts/qa-seed.sh` made. Writes
- * `web/.sweep/<label>/<area>/<id>/<width>-<scheme>-<state>.png` and `web/.sweep/<label>/report.json`, one entry
+ * `web/.sweep/<label>/<area>/<id>/<width>-<scheme>-<state>.webp` and `web/.sweep/<label>/report.json`, one entry
  * per capture with the result of every check, and prints a summary. Exits 1 when any capture failed a check, or
  * when a signal stopped it (SIGINT or SIGTERM; the captures taken are still reported).
  *
@@ -28,6 +28,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { CLUSTERS } from './estate.ts';
 import { BASE } from './session.ts';
 import { BUSY, INIT_PROBES, MEASURE, storeScheme, type Measure } from './sweep/probes.ts';
 import { ROUTES, type DataCall, type RouteSpec, type Scene } from './sweep/routes.ts';
@@ -180,11 +181,11 @@ async function contextFor(browser: Browser, { width, scheme, auth }: Job): Promi
 const matcher = (call: DataCall, clusterId: string) =>
   new RegExp(`^/api/v1${ids(call.path, clusterId).replaceAll('*', '[^/]+')}$`);
 
-/** The Kafka cluster's id (`events`), for the routes that name it as `:kafka`; empty on a stack with none. */
+/** The Kafka cluster's id, for the routes that name it as `:kafka`; empty on a stack with none. */
 let kafkaCluster = '';
-/** The RabbitMQ cluster's id (`rabbit`), for the routes that name it as `:rabbit`; empty on a stack with none. */
+/** The RabbitMQ cluster's id, for the routes that name it as `:rabbit`; empty on a stack with none. */
 let rabbitCluster = '';
-/** The ActiveMQ Classic network (`activemq-network`), for the routes that name it as `:network`; empty on a stack with none. */
+/** The ActiveMQ Classic network's id, for the routes that name it as `:network`; empty on a stack with none. */
 let networkCluster = '';
 
 /** A path with the seeded clusters' ids in it: `:cluster` is the Artemis one, `:kafka` the Kafka one, `:rabbit` the RabbitMQ one, `:network` the Classic network. */
@@ -275,7 +276,7 @@ interface Capture {
   scheme: Scheme;
   state: string;
   auth: Auth;
-  png: string;
+  file: string;
   ok: boolean;
   /** The names of the checks this capture failed. */
   failures: string[];
@@ -298,8 +299,8 @@ interface Capture {
 
 async function capture(context: BrowserContext, job: Job, clusterId: string): Promise<Capture> {
   const { route, width, scheme, state, auth, scene } = job;
-  const file = `${width === 'zoom' ? 'zoom200' : width}-${scheme}-${state}.png`;
-  const png = resolve(OUT, route.area, route.id, file);
+  const name = `${width === 'zoom' ? 'zoom200' : width}-${scheme}-${state}.webp`;
+  const file = resolve(OUT, route.area, route.id, name);
   // The filter may name a seeded cluster too (`?cluster=:rabbit`), so the ids are put in after it is added.
   const path = ids(
     route.path.replaceAll(/:held:([A-Z]+)/g, (_, held: string) => heldIds.get(held) ?? held) +
@@ -314,7 +315,7 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
     scheme,
     state,
     auth,
-    png: relative(WEB, png),
+    file: relative(WEB, file),
     ok: false,
     failures: [],
   };
@@ -407,8 +408,11 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
       targets: v.nodes.slice(0, 3).map((n) => n.target.join(' ')),
     }));
 
-    await mkdir(dirname(png), { recursive: true });
-    await page.screenshot({ path: png, fullPage: true, animations: 'disabled' });
+    await mkdir(dirname(file), { recursive: true });
+    // WebP holds 16,383 pixels a side: a longer page at zoom is written at one pixel per CSS pixel.
+    const tall = (await page.evaluate('document.documentElement.scrollHeight')) as number;
+    const scale = tall * VIEWPORTS[width].deviceScaleFactor > 16_383 ? 'css' : 'device';
+    await page.screenshot({ path: file, fullPage: true, animations: 'disabled', scale });
 
     const fail = (name: string, when: boolean) => when && result.failures.push(name);
     fail('redirected-to-login', result.finalPath === '/login' && route.path !== '/login' && auth !== 'none');
@@ -452,7 +456,7 @@ async function clusterId(browser: Browser): Promise<string> {
   const response = await context.request.get(`${BASE}/api/v1/clusters?size=500`);
   const body = (await response.json()) as { data?: { id: string; name: string }[] };
   await context.close();
-  const found = body.data?.find((c) => c.name === 'demo') ?? body.data?.[0];
+  const found = body.data?.find((c) => c.name === CLUSTERS.artemis) ?? body.data?.[0];
   if (!response.ok()) throw new Error(`no cluster list at ${BASE}: run just qa-up first (${response.status()})`);
   return found?.id ?? '';
 }
@@ -495,9 +499,9 @@ async function main() {
     });
   }
   const cluster = await clusterId(browser);
-  kafkaCluster = await idNamed(browser, 'events');
-  rabbitCluster = await idNamed(browser, 'rabbit');
-  networkCluster = await idNamed(browser, 'activemq-network');
+  kafkaCluster = await idNamed(browser, CLUSTERS.kafka);
+  rabbitCluster = await idNamed(browser, CLUSTERS.rabbitmq);
+  networkCluster = await idNamed(browser, CLUSTERS.activemqNetwork);
   // A seeded cluster can be named in the address or in the filter-empty query.
   const names = (job: Job, id: string) => `${job.route.path}${job.route.filter ?? ''}`.includes(id);
   const needing = jobs.find(
@@ -528,13 +532,13 @@ async function main() {
         result = { ...(await capture(await contextOf(job), job, cluster)), retries: retry };
       }
       captures.push(result);
-      console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${result.png}${result.ok ? '' : `  ${result.failures.join(', ')}`}`);
+      console.log(`${result.ok ? 'ok  ' : 'FAIL'} ${result.file}${result.ok ? '' : `  ${result.failures.join(', ')}`}`);
     }
   };
   await Promise.all(Array.from({ length: Math.max(1, Number(flags.workers)) }, worker));
   await browser.close();
 
-  captures.sort((a, b) => a.png.localeCompare(b.png));
+  captures.sort((a, b) => a.file.localeCompare(b.file));
   await mkdir(OUT, { recursive: true });
   await writeFile(
     resolve(OUT, 'report.json'),

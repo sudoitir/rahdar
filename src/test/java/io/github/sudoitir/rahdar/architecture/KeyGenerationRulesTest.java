@@ -43,7 +43,9 @@ class KeyGenerationRulesTest {
             ROOT + ".feature.identitylocal.LocalIdentity",
             ROOT + ".feature.identityoidc.OidcAuthenticationSuccessHandler",
             ROOT + ".feature.alerting.NotificationChannelService",
-            ROOT + ".platform.clusters.TopologyDiscovery");
+            ROOT + ".platform.clusters.TopologyDiscovery",
+            // a transactional id nobody uses, to ask a cluster about
+            ROOT + ".system.kafka.KafkaAclRegions");
 
     @Test
     void noEntityIdUsesTheRandomUuidStrategy() {

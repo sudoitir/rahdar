@@ -33,6 +33,8 @@ class BuiltInRolesCoverageTest extends PostgresIntegrationTest {
             Map.entry("user:admin", "manages users, roles and grants"),
             Map.entry("token:admin", "sees and revokes every user's tokens"),
             Map.entry("diagnostics:bundle", "support bundles carry configuration"),
+            Map.entry("approval:decide", "approves other people's changes: whoever turns approvals on chooses who may"),
+            Map.entry("approval:manage", "chooses which changes need a second person"),
             Map.entry("audit:export", "takes the whole audit trail out of Rahdar as a file"),
             Map.entry("data:write", "changes retention and quotas"),
             Map.entry("environment:write", "changes how clusters are grouped and granted"),

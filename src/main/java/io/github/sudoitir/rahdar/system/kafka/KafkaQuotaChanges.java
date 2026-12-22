@@ -87,7 +87,7 @@ public class KafkaQuotaChanges {
         Previewed previewed = quotas.previewOf(p.clusterId(), request(p));
         Long count = previewed.view().affectedCount();
         return new Effect(
-                count == null ? 1 : count,
+                count == null ? 0 : count,
                 "quotas",
                 previewed.view().etag(),
                 previewed.view().affectedNote());

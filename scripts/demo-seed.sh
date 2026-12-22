@@ -16,10 +16,12 @@
 #   - a real dead-letter backlog, produced by messages that were rejected;
 #   - one stopped node, so the topology has a genuine warning rather than a staged
 #     one;
-#   - a three-node RabbitMQ cluster, "rabbit": two virtual hosts, a topic and a fanout exchange, a classic, a quorum
+#   - a three-node RabbitMQ cluster: two virtual hosts, a topic and a fanout exchange, a classic, a quorum
 #     (lagging, no consumer) and a stream queue with 200 messages, a policy, a permission and a shovel;
-#   - a three-broker Kafka cluster, "events": keyed and compacted topics, a consumer group that keeps up, one
+#   - a three-broker Kafka cluster: keyed and compacted topics, a consumer group that keeps up, one
 #     that lags and one that is empty and behind, a share group, ACLs and one transaction left open.
+#
+# The clusters' names come from lib/estate.sh.
 #
 # Metrics need real time to exist: tier B samples every 15s, so a credible 15m
 # chart needs about that long. TRAFFIC_MINUTES controls it.
@@ -40,6 +42,8 @@ CLIENT_JVM=(-e 'JAVA_ARGS_APPEND=-Xms16m -Xmx64m -XX:+UseSerialGC')
 COOKIES=$(mktemp)
 trap 'rm -f "$COOKIES"' EXIT
 
+# shellcheck source=lib/estate.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/estate.sh"
 # shellcheck source=lib/signin.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/signin.sh"
 
@@ -60,17 +64,18 @@ say "signing in to Rahdar"
 # prints its secret. Later runs need ADMIN_PASSWORD and ADMIN_TOTP_SECRET.
 rahdar_sign_in "${NEW_ADMIN_PASSWORD:-}" NEW_ADMIN_PASSWORD || exit 1
 
-say "registering the demo cluster"
+say "registering the Artemis cluster"
 # Re-registered rather than reused, so a second run cannot inherit a half-built
-# registration from the first.
+# registration from the first. A stack seeded under other names holds these brokers already, and Rahdar refuses
+# them a second time: recreate it, or export the names it has (lib/estate.sh).
 # Every node is seeded. Discovery finds the others from the first, but a node
 # discovered through a cluster connection carries no management URL, so it cannot
 # be scraped — it would render as an unreachable node in a cluster that is in fact
 # healthy.
-cluster=$(register_cluster demo '{
+cluster=$(register_cluster "$ARTEMIS_NAME" '{
   "system": "artemis",
-  "name": "demo",
-  "description": "Six-node replication estate — three live/backup pairs",
+  "name": "'"$ARTEMIS_NAME"'",
+  "description": "Orders, payments and shipping: three live and backup pairs",
   "connection": {
     "system": "artemis",
     "seedUrls": [

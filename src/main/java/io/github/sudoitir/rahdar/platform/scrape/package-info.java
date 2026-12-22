@@ -10,6 +10,7 @@
             "kernel.lifecycle::partition",
             "kernel.plugin",
             "kernel.plugin :: descriptor",
+            "kernel.replica",
             "kernel.security",
             "kernel.settings",
             "kernel.stream",

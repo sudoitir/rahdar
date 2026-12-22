@@ -12,7 +12,10 @@ import io.github.sudoitir.openbroker.model.StandardAttributes;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * One subscription as a listing reports it, tagged with the cluster and node it came from: what the scrape
@@ -34,7 +37,46 @@ public record QueueRow(
         long messagesExpired,
         boolean paused,
         String kind,
-        Map<String, String> attributes) {
+        Map<String, String> attributes,
+        Set<String> uncounted) {
+
+    /** A row whose counters are all known. */
+    public QueueRow(
+            UUID clusterId,
+            UUID nodeId,
+            String address,
+            String queueName,
+            String routingType,
+            boolean durable,
+            Long messageCount,
+            long consumerCount,
+            long deliveringCount,
+            long scheduledCount,
+            long messagesAdded,
+            long messagesAcked,
+            long messagesExpired,
+            boolean paused,
+            String kind,
+            Map<String, String> attributes) {
+        this(
+                clusterId,
+                nodeId,
+                address,
+                queueName,
+                routingType,
+                durable,
+                messageCount,
+                consumerCount,
+                deliveringCount,
+                scheduledCount,
+                messagesAdded,
+                messagesAcked,
+                messagesExpired,
+                paused,
+                kind,
+                attributes,
+                Set.of());
+    }
 
     /**
      * The path of a subscription whose id has more than one segment (a group on a topic), encoded as the id shows
@@ -53,8 +95,19 @@ public record QueueRow(
     /** Whether the subscription has a per-partition breakdown of its backlog to read. */
     public static final String BACKLOG_BREAKDOWN = "rahdar.backlog_breakdown";
 
+    /**
+     * How many partitions the counters add up, when more than one: a sum does not tell which of them waits.
+     */
+    public static final String PARTITIONS = "rahdar.partitions";
+
+    /** The counters the system did not give for it, by name and separated by commas; absent when it gave them all. */
+    public static final String UNCOUNTED = "rahdar.uncounted";
+
     /** The native attribute that holds a queue's routing type. */
     public static final String ROUTING_TYPE = "artemis.routing_type";
+
+    private static final List<AttributeKey<MetricValue>> COUNTERS =
+            List.of(MetricKeys.ENQUEUED, MetricKeys.ACKNOWLEDGED, MetricKeys.EXPIRED);
 
     /** A queue as the broker SDK lists it. */
     public static QueueRow of(UUID clusterId, UUID nodeId, Resource queue) {
@@ -82,6 +135,10 @@ public record QueueRow(
             if (!backlog.breakdown().isEmpty()) {
                 extra.put(BACKLOG_BREAKDOWN, "true");
             }
+            int partitions = backlog.breakdown().size() + unread(a);
+            if (partitions > 1) {
+                extra.put(PARTITIONS, String.valueOf(partitions));
+            }
         });
         return new QueueRow(
                 clusterId,
@@ -99,7 +156,19 @@ public record QueueRow(
                 metric(a, MetricKeys.EXPIRED),
                 a.get(StandardAttributes.PAUSED).orElse(false),
                 queue.id().kind().value(),
-                extra);
+                extra,
+                COUNTERS.stream()
+                        .filter(key -> a.get(key).isEmpty())
+                        .map(AttributeKey::name)
+                        .collect(Collectors.toUnmodifiableSet()));
+    }
+
+    /** The partitions whose lag the system could not tell, which its counters may hold all the same. */
+    private static int unread(Attributes a) {
+        return a.asMap().entrySet().stream()
+                .filter(e -> e.getKey().endsWith(".lag_unavailable") && e.getValue() instanceof Map<?, ?>)
+                .mapToInt(e -> ((Map<?, ?>) e.getValue()).size())
+                .sum();
     }
 
     private static long metric(Attributes a, AttributeKey<MetricValue> key) {
@@ -111,6 +180,7 @@ public record QueueRow(
         Map<String, String> kept = new LinkedHashMap<>(attributes);
         kept.remove(BACKLOG_PRECISION);
         kept.remove(BACKLOG_BREAKDOWN);
+        kept.remove(PARTITIONS);
         kept.put(BACKLOG_REASON, reason);
         return new QueueRow(
                 clusterId,
@@ -128,7 +198,16 @@ public record QueueRow(
                 messagesExpired,
                 paused,
                 kind,
-                kept);
+                kept,
+                uncounted);
+    }
+
+    /**
+     * Whether this read gave the counter. One it left out stands as zero in the row, and must not be stored as a sample:
+     * the next read would look like everything that was ever counted arriving at once.
+     */
+    public boolean counted(AttributeKey<MetricValue> counter) {
+        return !uncounted.contains(counter.name());
     }
 
     /** False when the system gave no backlog: {@link #messageCount} is then null, never zero. */
@@ -141,6 +220,9 @@ public record QueueRow(
         Map<String, String> all = new LinkedHashMap<>(attributes);
         if (routingType != null) {
             all.put(ROUTING_TYPE, routingType);
+        }
+        if (!uncounted.isEmpty()) {
+            all.put(UNCOUNTED, String.join(",", new TreeSet<>(uncounted)));
         }
         return all;
     }

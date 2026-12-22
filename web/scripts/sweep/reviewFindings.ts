@@ -4,7 +4,7 @@
  * message-store field and the network topology.
  *
  * Routes that name `:network` need the Classic network `just qa-up` makes with `scripts/qa-seed-activemq-network.sh`
- * (cluster "activemq-network", broker-a and broker-b joined by a duplex network connector). A Kafka account without
+ * (broker-a and broker-b joined by a duplex network connector). A Kafka account without
  * the ACLs, a ZooKeeper-mode cluster and a stack with no destination cannot be put in by the seed in one stack, so
  * those states are the real page answered with what the server answers there (`-stub` or a route's `stub`).
  *

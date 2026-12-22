@@ -18,7 +18,7 @@ export const RATE_METRICS = ['openbroker.enqueued', 'openbroker.acknowledged', '
  * subject universe is narrower than a raw metric's, so they carry their own
  * explanation in the rule form rather than looking like another gauge.
  */
-export const DERIVED_METRICS = ['ackRatePerConsumer', 'consumerHealth'] as const;
+export const DERIVED_METRICS = ['oldestWaiting', 'ackRatePerConsumer', 'consumerHealth'] as const;
 
 export function metricKind(metric: string): 'gauge' | 'rate' | 'derived' {
   if ((DERIVED_METRICS as readonly string[]).includes(metric)) return 'derived';
@@ -33,6 +33,7 @@ const METRIC_LABELS: Record<string, string> = {
   'openbroker.enqueued': 'openbroker.enqueued — messages in per second',
   'openbroker.acknowledged': 'openbroker.acknowledged — messages acknowledged per second',
   'openbroker.expired': 'openbroker.expired — messages expired per second',
+  oldestWaiting: 'oldestWaiting — seconds the oldest message has waited',
   ackRatePerConsumer: 'ackRatePerConsumer — slow consumers',
   consumerHealth: 'consumerHealth — consumer health verdict',
 };
@@ -64,6 +65,8 @@ export function metricLabel(metric: string): string {
  * cannot name the individual consumer, only the subscription on a node.
  */
 export const METRIC_NOTES: Record<string, string> = {
+  oldestWaiting:
+    'In seconds: 600 is ten minutes. Worked out from the count of arrivals, for subscriptions read in order. On a topic with several partitions it is the least it can be.',
   consumerHealth:
     'Fires on the same verdict the Consumer health screen shows, so an alert and the screen can never disagree. A subscription whose verdict cannot be computed yet — too few samples — is excluded entirely, so it neither fires nor resolves a firing that is still true. A paused subscription, and dead letters or expired messages at rest, rank below every threshold offered here and never page.',
   ackRatePerConsumer:
@@ -165,8 +168,6 @@ const ARTEMIS_ONLY: ReadonlySet<string> = new Set([
   'REPLICATION_BEHIND',
   'CLOCK_SKEW',
   'CONFIG_DRIFT',
-  'SETUP_RISK',
-  'ackRatePerConsumer',
 ]);
 
 const SYSTEM_NAMES: Readonly<Record<string, string>> = { kafka: 'Kafka', rabbitmq: 'RabbitMQ', artemis: 'Artemis' };
@@ -178,13 +179,20 @@ export function systemName(system: string): string {
 
 /** True when the cluster is known to be of a system that cannot answer the condition or metric. Unknown is not unavailable. */
 export function unavailableOn(system: string | undefined, conditionOrMetric: string): boolean {
-  return system !== undefined && system !== 'artemis' && ARTEMIS_ONLY.has(conditionOrMetric);
+  if (system === undefined) return false;
+  // Consumers of a topic acknowledge in steps, so a rate says nothing of how fast one is.
+  if (conditionOrMetric === 'ackRatePerConsumer') return system === 'kafka';
+  if (conditionOrMetric === 'SETUP_RISK') return system !== 'artemis' && system !== 'kafka';
+  return system !== 'artemis' && ARTEMIS_ONLY.has(conditionOrMetric);
 }
 
 /** Why the Artemis-only choices are disabled on this system, and what to watch instead. */
 export function artemisOnlyNote(system: string): string {
   const name = systemName(system);
-  return `Split-brain, node down, replication behind, clock skew, configuration drift, setup risk and slow consumers read what only Artemis reports, so they are unavailable on ${name}. Watch cluster degraded, which ${name}'s own health answers, or a backlog metric.`;
+  const slow = system === 'kafka' ? ' For slow consumers, watch consumer health.' : '';
+  const setup =
+    system === 'kafka' ? 'clock skew and configuration drift' : 'clock skew, configuration drift and setup risk';
+  return `Split-brain, node down, replication behind, ${setup} read what only Artemis reports, so they are unavailable on ${name}. Watch cluster degraded, which ${name}'s own health answers, or a backlog metric.${slow}`;
 }
 
 /** The cluster's own health, the state rule every system answers. */

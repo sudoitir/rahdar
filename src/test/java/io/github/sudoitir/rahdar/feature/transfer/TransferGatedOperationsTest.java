@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.TransferExec
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import java.util.List;
@@ -43,8 +44,17 @@ class TransferGatedOperationsTest {
         assertThat(operation.version()).isEqualTo(2);
         assertThat(operation.paramsType()).isEqualTo(TransferExecuteParams.class);
         assertThat(operation.traits(params(TransferMode.COPY, target, "x"))).containsExactly(Trait.DESTRUCTIVE);
-        assertThat(operation.redactedPaths()).containsExactly("/planHash");
+        assertThat(operation.redactedPaths()).containsExactlyInAnyOrder("/planHash", "/targetClusterId");
         assertThat(operation.scope(params(TransferMode.COPY, target, "x"))).isNotNull();
+    }
+
+    @Test
+    void aTransferAlsoActsOnTheClusterItGoesTo() {
+        UUID environment = UUID.randomUUID();
+        when(clusters.environmentOf(target)).thenReturn(environment);
+
+        assertThat(operation.alsoActsOn(params(TransferMode.COPY, target, "x")))
+                .containsExactly(OperationScope.cluster(target, environment));
     }
 
     @Test

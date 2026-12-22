@@ -6,6 +6,7 @@
 |_Repositories_
 
 * `i.g.s.r.p.s.MetricSamples`
+* `i.g.s.r.p.s.OldestWaiting`
 
 _Event listeners_
 
@@ -23,6 +24,7 @@ _Others_
 * `i.g.s.r.p.s.CurrentRates`
 * `i.g.s.r.p.s.DeadLetterCache`
 * `i.g.s.r.p.s.DestinationNames`
+* `i.g.s.r.p.s.LogProgress`
 * `i.g.s.r.p.s.MetricHistoryStore`
 * `i.g.s.r.p.s.MetricSampleStore`
 * `i.g.s.r.p.s.MetricSampleWriter`
@@ -52,6 +54,7 @@ _Others_
 * `i.g.s.r.k.s.SseHub` (in Event stream)
 |Events listened to
 |* `i.g.s.r.p.s.ScrapeTierCompleted` 
+* `i.g.s.r.k.r.ReplicaSignal` 
 * `i.g.s.r.p.s.ScrapeTierCompleted` 
 * `i.g.s.r.p.c.ClusterDutyAcquired` 
 * `i.g.s.r.p.c.ClusterDutyReleased` 

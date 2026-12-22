@@ -129,6 +129,26 @@ class ReplicaRegistryTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aLiveReplicaThatRecordedNoCapabilityIsOneOfAnOlderRelease() {
+        UUID older = UUID.randomUUID();
+        UUID draining = UUID.randomUUID();
+        UUID stopped = UUID.randomUUID();
+        UUID silent = UUID.randomUUID();
+        insert(older, "ready", "NULL", "1 second");
+        insert(draining, "draining", "NULL", "1 second");
+        insert(stopped, "stopped", "now()", "1 second");
+        insert(silent, "ready", "NULL", "1 hour");
+        try {
+            assertThat(running.without(ReplicaRegistry.APPROVAL_POLICIES))
+                    .extracting(ReplicaRegistry.Replica::id)
+                    .contains(older, draining)
+                    .doesNotContain(running.id(), stopped, silent);
+        } finally {
+            jdbc.update("DELETE FROM rahdar_replica WHERE id IN (?, ?, ?, ?)", older, draining, stopped, silent);
+        }
+    }
+
+    @Test
     void stoppingRecordsTheStop() {
         ReplicaRegistry replica = start();
 

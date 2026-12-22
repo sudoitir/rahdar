@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.platform.clusters;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -138,6 +139,33 @@ class ClusterKindsTest {
         when(clock.instant()).thenReturn(start.plus(ClusterKinds.EMPTY_TTL));
         kinds.registered(CLUSTER);
         verify(store, times(2)).load(CLUSTER);
+    }
+
+    @Test
+    void whatANewerReleaseStoredIsSeenByAReplicaThatDoesNotReadTheCluster() {
+        Instant start = Instant.parse("2026-12-05T10:00:00Z");
+        when(store.load(CLUSTER))
+                .thenReturn(List.of(registered("kafka.group", ResourceClass.SUBSCRIPTION, "openbroker.backlog")));
+        assertThat(kinds.reports(CLUSTER, "openbroker.enqueued")).isFalse();
+
+        when(store.load(CLUSTER))
+                .thenReturn(List.of(registered("kafka.group", ResourceClass.SUBSCRIPTION, "openbroker.enqueued")));
+        when(clock.instant()).thenReturn(start.plus(ClusterKinds.STORED_TTL).minusSeconds(1));
+        assertThat(kinds.reports(CLUSTER, "openbroker.enqueued")).isFalse();
+        verify(store, times(1)).load(CLUSTER);
+
+        when(clock.instant()).thenReturn(start.plus(ClusterKinds.STORED_TTL));
+        assertThat(kinds.reports(CLUSTER, "openbroker.enqueued")).isTrue();
+    }
+
+    @Test
+    void whatThisReplicasOwnDriverSaidIsKept() {
+        driverHas(kind("kafka.group", ResourceClass.SUBSCRIPTION, KindLabel.of("Consumer group", "Consumer groups")));
+        kinds.catalogue(CLUSTER);
+        when(clock.instant()).thenReturn(Instant.parse("2026-12-06T10:00:00Z"));
+
+        assertThat(kinds.registered(CLUSTER)).hasSize(1);
+        verify(store, never()).load(CLUSTER);
     }
 
     @Test

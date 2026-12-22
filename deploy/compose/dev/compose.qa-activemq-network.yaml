@@ -4,7 +4,7 @@
 #   QA_ACTIVEMQ_NETWORK=1 just qa-up <name> <port>   (qa-up adds this file and runs scripts/qa-seed-activemq-network.sh)
 #
 # activemq-net-a (brokerName broker-a) holds a duplex networkConnector to activemq-net-b (broker-b). Each has its own
-# store, so Rahdar registers them as one cluster, "activemq-network", with no shared store declared. Both use the dev
+# store, so Rahdar registers them as one cluster with no shared store declared. Both use the dev
 # stack's Jolokia and account settings (activemq/*.properties, admin / admin), and neither is published.
 services:
   activemq-net-a:

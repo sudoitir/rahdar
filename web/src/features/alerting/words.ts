@@ -41,6 +41,7 @@ const METRIC_WORDS: Readonly<Record<string, string>> = {
   'openbroker.enqueued': 'messages in per second',
   'openbroker.acknowledged': 'messages acknowledged per second',
   'openbroker.expired': 'messages expired per second',
+  oldestWaiting: 'seconds waited by the oldest message',
   ackRatePerConsumer: 'messages acknowledged per second by each consumer',
 };
 const COMPARED: Readonly<Record<string, string>> = {

@@ -43,7 +43,7 @@ public class ClusterKinds {
     private final SystemExtensions extensions;
     private final ClusterDirectory nodes;
 
-    /** Each cluster's kinds as this replica last knew them. A system's kinds do not change while Rahdar runs. */
+    /** Each cluster's kinds as this replica last knew them, from its own driver or from the database. */
     private final Map<UUID, List<KindInfo>> known = new ConcurrentHashMap<>();
 
     /** Each cluster's kinds as this replica's driver connection gave them, so the scrape asks a driver only once. */
@@ -59,8 +59,14 @@ public class ClusterKinds {
     /** How long a cluster with no stored kind is believed to have none, before the database is asked again. */
     static final Duration EMPTY_TTL = Duration.ofSeconds(30);
 
-    /** When each cluster whose store answered empty is asked again. Replaced by the kinds once they arrive. */
-    private final Map<UUID, Instant> emptyUntil = new ConcurrentHashMap<>();
+    /**
+     * How long kinds that another replica stored are believed. That replica may be replaced by a newer release, whose
+     * driver reports more, while this one goes on.
+     */
+    static final Duration STORED_TTL = Duration.ofMinutes(5);
+
+    /** When the database is asked again for a cluster whose kinds did not come from this replica's own driver. */
+    private final Map<UUID, Instant> askAgain = new ConcurrentHashMap<>();
 
     /**
      * The cluster's kinds from its driver, loaded through its connection and kept in the database for every replica.
@@ -86,33 +92,33 @@ public class ClusterKinds {
             store.replace(clusterId, infos);
             known.put(clusterId, infos);
         }
-        emptyUntil.remove(clusterId);
         loaded.put(clusterId, fresh);
+        askAgain.remove(clusterId);
         return fresh;
     }
 
     /**
      * The kinds some replica loaded for the cluster, empty before any did. From the database on first use, so a replica
-     * that holds no connection to the cluster has them too. An empty answer is kept for {@link #EMPTY_TTL}, so a cluster
-     * never contacted does not cost a query per read. Never touches a broker connection.
+     * that holds no connection to the cluster has them too. They are kept for {@link #STORED_TTL}, and an empty answer for
+     * {@link #EMPTY_TTL}, so a cluster never contacted does not cost a query per read. Never touches a broker connection.
      */
     public List<KindInfo> registered(UUID clusterId) {
-        List<KindInfo> cached = known.get(clusterId);
-        if (cached != null) {
+        List<KindInfo> cached = known.getOrDefault(clusterId, List.of());
+        if (loaded.containsKey(clusterId)) {
             return cached;
         }
         Instant now = clock.instant();
-        Instant until = emptyUntil.get(clusterId);
+        Instant until = askAgain.get(clusterId);
         if (until != null && now.isBefore(until)) {
-            return List.of();
+            return cached;
         }
         List<KindInfo> stored = store.load(clusterId);
         if (stored.isEmpty()) {
-            emptyUntil.put(clusterId, now.plus(EMPTY_TTL));
-        } else {
-            known.put(clusterId, stored);
-            emptyUntil.remove(clusterId);
+            askAgain.put(clusterId, now.plus(EMPTY_TTL));
+            return cached;
         }
+        known.put(clusterId, stored);
+        askAgain.put(clusterId, now.plus(STORED_TTL));
         return stored;
     }
 
@@ -126,6 +132,14 @@ public class ClusterKinds {
                 || registered.stream()
                         .anyMatch(k -> k.resourceClass() == ResourceClass.SUBSCRIPTION
                                 && k.metrics().contains(metric));
+    }
+
+    /**
+     * Whether the cluster's subscriptions read logs that they share, so that what arrives on one is counted by every
+     * subscription to it. Never touches a broker connection.
+     */
+    public boolean sharesLogs(UUID clusterId) {
+        return registered(clusterId).stream().anyMatch(k -> k.resourceClass() == ResourceClass.PARTITION);
     }
 
     /** Whether the cluster's kind of this id reads a partitioned log, so its messages are browsed by partition. */

@@ -20,12 +20,20 @@ import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
+import io.github.sudoitir.rahdar.platform.broker.PartialArrivals;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
+import io.github.sudoitir.rahdar.platform.scrape.LogProgress;
+import io.github.sudoitir.rahdar.platform.scrape.LogProgress.Course;
+import io.github.sudoitir.rahdar.platform.scrape.LogProgress.Progress;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
+import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Counted;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Judgement;
@@ -35,10 +43,13 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -65,6 +76,10 @@ public class ConsumerHealthService {
     private static final String ACKED = MetricKeys.ACKNOWLEDGED.name();
     private static final String BROKER_SLOW_EVENT = EventTypes.CONSUMER_SLOW;
 
+    private static final String NOT_COUNTED =
+            "What this subscription acknowledged is not counted, so whether its consumers keep up is not known. Watch"
+                    + " its backlog over time.";
+
     /** How many broker slow-consumer notifications to consider. Bounded; the newest win. */
     private static final int BROKER_SLOW_CAP = 200;
 
@@ -72,10 +87,18 @@ public class ConsumerHealthService {
     private static final Comparator<ConsumerHealth> BY_DEPTH =
             Comparator.comparing(ConsumerHealth::depth, Comparator.nullsFirst(Comparator.naturalOrder()));
 
+    private static final Comparator<ConsumerHealth> BY_WAIT = Comparator.comparing(
+            h -> h.oldestWaiting() == null ? null : h.oldestWaiting().since(),
+            Comparator.nullsFirst(Comparator.<Instant>reverseOrder()));
+
     private final CrossNodeAggregator queues;
     private final MetricSamples series;
     private final BrokerEventService brokerEvents;
     private final CurrentRates rates;
+    private final OldestWaiting oldestWaiting;
+    private final LogProgress logs;
+    private final QueueSnapshots snapshots;
+    private final SystemExtensions extensions;
     private final ScrapeCadence cadence;
     private final ConsumerHealthProperties properties;
     private final ClusterAccessGuard clusterAccess;
@@ -131,10 +154,15 @@ public class ConsumerHealthService {
     /**
      * As {@link #evaluate}, for a screen: everybody who looks at the cluster at about the same time gets one evaluation.
      * It holds every queue, so a caller keeps to those the person may read. An alert rule judges the newest readings and
-     * uses {@link #evaluate}.
+     * uses {@link #evaluate}. Only here is it said how long the oldest message has waited, which no verdict needs.
      */
     public List<ConsumerHealth> shared(UUID clusterId) {
-        return shared.get(clusterId, () -> evaluated(clusterId));
+        return shared.get(clusterId, () -> {
+            Map<String, OldestWaiting.Reading> waits = oldestWaiting.of(clusterId);
+            return evaluated(clusterId).stream()
+                    .map(h -> h.waiting(waits.get(subjectOf(h.subscriptionId(), h.subscription()))))
+                    .toList();
+        });
     }
 
     private List<ConsumerHealth> evaluated(UUID clusterId) {
@@ -165,8 +193,35 @@ public class ConsumerHealthService {
 
         boolean measured = kinds.reports(clusterId, ADDED) || kinds.reports(clusterId, ACKED);
 
+        Map<String, Counted> counted = snapshots.counted(clusterId, ACKED);
+        // A group stands behind a log between two commits, however healthy it is, so there only a longer time tells.
+        Map<String, Progress> progress = kinds.sharesLogs(clusterId)
+                ? logs.of(
+                        clusterId,
+                        rows.stream()
+                                .filter(row -> behind(row, counted.get(subjectOf(row))))
+                                .collect(Collectors.toMap(
+                                        ConsumerHealthService::subjectOf,
+                                        row -> partitions(counted.get(subjectOf(row))),
+                                        (a, b) -> a)))
+                : null;
+        boolean dispatches = kinds.reports(clusterId, MetricKeys.IN_FLIGHT.name());
+        boolean partial =
+                extensions.forCluster(clusterId, PartialArrivals.class).isPresent();
+
         return rows.stream()
-                .map(row -> classify(row, measured, addRates, ackRates, slopes, brokerSlow, judged.get(row.id())))
+                .map(row -> classify(
+                        row,
+                        measured,
+                        addRates,
+                        ackRates,
+                        slopes,
+                        brokerSlow,
+                        judged.get(row.id()),
+                        counted.get(subjectOf(row)),
+                        progress,
+                        dispatches,
+                        partial))
                 .toList();
     }
 
@@ -177,7 +232,11 @@ public class ConsumerHealthService {
             Map<String, Reading> ackRates,
             Map<String, Double> slopes,
             Map<String, BrokerEventView> brokerSlow,
-            Judgement judged) {
+            Judgement judged,
+            @Nullable Counted counted,
+            @Nullable Map<String, Progress> progress,
+            boolean dispatches,
+            boolean partial) {
 
         String subject = subjectOf(row);
         Reading added = addRates.get(subject);
@@ -187,7 +246,9 @@ public class ConsumerHealthService {
                 added == null ? null : added.seen(),
                 acked == null ? null : acked.seen(),
                 added != null && added.complete() && acked != null && acked.complete(),
-                slopes.get(subject));
+                slopes.get(subject),
+                measured && (counted == null || counted.counted()),
+                partial);
 
         // An unknown backlog is not an empty one: nothing below can say "caught up" about a figure it does not have.
         if (row.backlog().accuracy() == Backlog.Accuracy.UNAVAILABLE) {
@@ -202,11 +263,14 @@ public class ConsumerHealthService {
         boolean backlog = backedUp(row);
         boolean acking = b.ackRate != null && b.ackRate > properties.idleAckRate();
 
-        ConsumerHealth verdict =
-                unmeasuredOrUnattended(b, measured, backlog, judged, brokerSlow.get(row.destinationName()));
-        if (verdict == null) {
-            verdict = notAcknowledging(b, backlog, acking);
+        ConsumerHealth verdict = unmeasuredOrUnattended(b, backlog, judged, brokerSlow.get(row.destinationName()));
+        if (verdict != null) {
+            return verdict;
         }
+        if (progress != null) {
+            return behind(row, counted) ? ofLog(b, progress.get(subject)) : trend(b, false);
+        }
+        verdict = notAcknowledging(b, backlog, acking, dispatches);
         return verdict != null ? verdict : trend(b, backlog);
     }
 
@@ -241,15 +305,68 @@ public class ConsumerHealthService {
      * virtual host), else its name.
      */
     private static String subjectOf(SubscriptionView row) {
-        ResourceId id = ResourceId.parse(row.id());
+        return subjectOf(row.id(), row.name());
+    }
+
+    /** What the samples and the snapshot call a subscription: its whole path when it has one, or its name. */
+    private static String subjectOf(String subscriptionId, String name) {
+        ResourceId id = ResourceId.parse(subscriptionId);
         return id.path().segments().size() > 1
-                ? row.id().substring(id.kind().value().length() + 1)
-                : row.name();
+                ? subscriptionId.substring(id.kind().value().length() + 1)
+                : name;
+    }
+
+    /**
+     * Whether more waits for a subscription to a log than one message for each partition, which can be the mark that a
+     * transaction leaves at the end of each.
+     */
+    private boolean behind(SubscriptionView row, @Nullable Counted counted) {
+        return backedUp(row) && row.backlog().valueOrZero() > partitions(counted);
+    }
+
+    private static int partitions(@Nullable Counted counted) {
+        return counted == null ? 1 : counted.partitions();
+    }
+
+    /** A subscription to a log that is behind: whether it hangs, loses ground, catches up or is between two commits. */
+    private static ConsumerHealth ofLog(Builder b, @Nullable Progress progress) {
+        return switch (progress == null ? Course.UNKNOWN : progress.course()) {
+            case STUCK ->
+                b.verdict(
+                        Verdict.STARVED,
+                        "Messages waited and nothing was acknowledged for " + LogProgress.STEP.toMinutes()
+                                + " minutes, although consumers are attached. Look for a message they cannot process, or a"
+                                + " consumer that hangs.");
+            case GROWS ->
+                b.verdict(
+                        Verdict.FALLING_BEHIND,
+                        String.format(
+                                Locale.ROOT,
+                                "At its lowest the backlog was %,d, and %,d %d minutes later. Add consumer capacity, or look"
+                                        + " for one partition whose consumer hangs.",
+                                (long) progress.then(),
+                                (long) progress.now(),
+                                progress.over().toMinutes()));
+            case SHRINKS ->
+                b.eta(progress.left())
+                        .verdict(
+                                Verdict.DRAINING,
+                                "The backlog shrinks. At this rate it clears in about " + humanise(progress.left())
+                                        + ".");
+            case STEADY -> trend(b, false);
+            case UNKNOWN ->
+                b.verdict(
+                        Verdict.INSUFFICIENT_DATA,
+                        b.measurable
+                                ? "Its consumers acknowledge in steps, so it takes up to 30 minutes of readings to know"
+                                        + " whether they keep up."
+                                : NOT_COUNTED);
+        };
     }
 
     /** Rungs 1-4 of the ladder: paused, nobody attached, no rate to reason from, or the broker's own word. */
     private static ConsumerHealth unmeasuredOrUnattended(
-            Builder b, boolean measured, boolean backlog, Judgement judged, BrokerEventView slow) {
+            Builder b, boolean backlog, Judgement judged, BrokerEventView slow) {
         SubscriptionView row = b.row;
         // 1. Paused. Ahead of every consumer verdict: a paused subscription holds a backlog with
         //    no acknowledgements by design, which is indistinguishable from a stall by
@@ -281,11 +398,10 @@ public class ConsumerHealthService {
         if (b.ackRate == null && b.addRate == null) {
             return b.verdict(
                     Verdict.INSUFFICIENT_DATA,
-                    measured
+                    b.measurable
                             ? "Not enough samples yet to measure throughput. A rate needs two sweeps of this"
                                     + " subscription; one more sweep will settle it."
-                            : "This system reports no rates for a subscription, so whether its consumers keep up is"
-                                    + " not known. Watch its backlog over time.");
+                            : NOT_COUNTED);
         }
 
         // 4. The broker's own verdict, which outranks anything derived (ADR-0044).
@@ -305,15 +421,17 @@ public class ConsumerHealthService {
      * consumer that is holding messages from one that is being sent none, and the two lead
      * to opposite investigations.
      */
-    private static ConsumerHealth notAcknowledging(Builder b, boolean backlog, boolean acking) {
+    private static ConsumerHealth notAcknowledging(Builder b, boolean backlog, boolean acking, boolean dispatches) {
         SubscriptionView row = b.row;
         if (row.totalConsumerCount() > 0 && backlog && !acking) {
             // A node without a rate may be the one that acknowledges.
             if (!b.whole) {
                 return b.verdict(
                         Verdict.INSUFFICIENT_DATA,
-                        "A node that holds this subscription has not been sampled twice since it last started or"
-                                + " answered, so what it acknowledges is not known.");
+                        !b.measurable
+                                ? NOT_COUNTED
+                                : "A node that holds this subscription has not been sampled twice since it last started or"
+                                        + " answered, so what it acknowledges is not known.");
             }
             if (row.totalDeliveringCount() > 0) {
                 return b.verdict(
@@ -325,9 +443,12 @@ public class ConsumerHealthService {
             }
             return b.verdict(
                     Verdict.STARVED,
-                    "Consumers are attached but nothing is being dispatched to them. Check for a"
-                            + " message selector or filter that matches nothing, and whether the"
-                            + " consumers are in a transaction they never commit.");
+                    !dispatches
+                            ? "Messages wait and nothing is being acknowledged, although consumers are attached. Look for a"
+                                    + " message they cannot process, or a consumer that hangs."
+                            : "Consumers are attached but nothing is being dispatched to them. Check for a"
+                                    + " message selector or filter that matches nothing, and whether the"
+                                    + " consumers are in a transaction they never commit.");
         }
         return null;
     }
@@ -348,6 +469,12 @@ public class ConsumerHealthService {
         // 8. Recovering. Reported rather than hidden: an operator watching an incident
         //    needs to know it is ending, and when.
         if (netRate != null && netRate < 0 && backlog) {
+            if (b.partial && b.slope != null && b.slope > 0) {
+                return b.verdict(
+                        Verdict.INSUFFICIENT_DATA,
+                        "More is acknowledged than is counted as arriving, and the backlog grows all the same: messages come"
+                                + " in that are not counted, such as from a dead-letter exchange. Watch its backlog.");
+            }
             Duration eta = Duration.ofSeconds((long) (b.row.backlog().valueOrZero() / -netRate));
             return b.eta(eta)
                     .verdict(
@@ -423,6 +550,8 @@ public class ConsumerHealthService {
             case "depth" -> BY_DEPTH;
             case "consumers" -> Comparator.comparingLong(ConsumerHealth::consumers);
             case "delivering" -> Comparator.comparingLong(ConsumerHealth::delivering);
+            // The longest wait first when descending; none waits less than any.
+            case "waiting" -> BY_WAIT;
             case "severity" -> Comparator.comparingInt(h -> h.verdict().severity());
             default -> null;
         };
@@ -444,12 +573,23 @@ public class ConsumerHealthService {
         private final Instant asOf;
         private final Duration span;
         private final boolean stale;
+        private final boolean measurable;
+        private final boolean partial;
         private String brokerConsumerName;
         private Duration eta;
         private Judgement judged;
 
-        private Builder(SubscriptionView row, SubjectRate add, SubjectRate ack, boolean whole, Double slope) {
+        private Builder(
+                SubscriptionView row,
+                SubjectRate add,
+                SubjectRate ack,
+                boolean whole,
+                Double slope,
+                boolean measurable,
+                boolean partial) {
+            this.partial = partial;
             this.row = row;
+            this.measurable = measurable;
             this.addRate = add == null ? null : add.rate();
             this.ackRate = ack == null ? null : ack.rate();
             this.whole = whole;
@@ -527,7 +667,9 @@ public class ConsumerHealthService {
                     row.nodesTotal(),
                     judged == null ? null : judged.purpose(),
                     judged == null ? null : judged.arrived(),
-                    judged != null && judged.atLeast());
+                    judged != null && judged.atLeast(),
+                    null,
+                    measurable);
         }
     }
 }

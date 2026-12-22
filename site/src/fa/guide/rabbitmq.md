@@ -67,7 +67,7 @@ description: "مدیریت کلاستر RabbitMQ در Rahdar: گره‌ها، vi
 | Estate, health | بخش [Health](#health) را ببینید. |
 | Topology | **Observe → Topology**، همان‌طور که [بالاتر](#topology) آمد. |
 
-Producerها فهرست نمی‌شوند، چون RabbitMQ آن‌ها را در دسترس نمی‌گذارد. نماهایی که فقط برای Artemis یا Kafka وجود دارند، مثل flow، consumer groupها یا ACLها، برای کلاستر RabbitMQ نشان داده نمی‌شوند. سلامت consumerها در triage هنوز فقط consumerهای Artemis را می‌خواند و برای RabbitMQ آن را «نامشخص» نشان می‌دهد.
+Producerها فهرست نمی‌شوند، چون RabbitMQ آن‌ها را در دسترس نمی‌گذارد. نماهایی که فقط برای Artemis یا Kafka وجود دارند، مثل flow، consumer groupها یا ACLها، برای کلاستر RabbitMQ نشان داده نمی‌شوند. سلامت consumerها از آمار پیام‌های صف به دست می‌آید و اگر این آمار خاموش باشد «نامشخص» نشان داده می‌شود.
 
 ### Backlog {#backlog}
 

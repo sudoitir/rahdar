@@ -54,6 +54,7 @@ const GATE: S['GateStatusView'] = {
   enforcing: false,
   approvers: 0,
   quorate: false,
+  ungatedReplicas: 0,
 };
 
 /** No topic of the estate is bound to a schema: the records are plain JSON. */
@@ -104,11 +105,11 @@ function clusterAnswer(id: string, path: string, url: URL): unknown {
   const cluster = clusterOf(id);
   if (!cluster) return undefined;
   const records = `${resourcePath(ORDERS_RESOURCE)}/messages`;
-  if (cluster.name === 'events' && path.startsWith(`${records}/`)) {
+  if (cluster.name === 'us-east-kafka' && path.startsWith(`${records}/`)) {
     return orderRecord(url.searchParams.get('partition'), path.slice(records.length + 1));
   }
   const waiting = `${resourcePath(QUEUE_RESOURCE)}/messages`;
-  if (cluster.name === 'payments' && path.startsWith(waiting)) {
+  if (cluster.name === 'eu-west-artemis' && path.startsWith(waiting)) {
     const node = topology(cluster).nodes[0].endpoints[0].id;
     return path === waiting ? queued(node) : queuedMessage(path.slice(waiting.length + 1), node);
   }
@@ -138,11 +139,11 @@ function clusterAnswer(id: string, path: string, url: URL): unknown {
     case '/audit':
       return pageOf(auditOf(cluster.name), url);
     case '/events':
-      return pageOf(cluster.name === 'payments' ? NOTICES : [], url);
+      return pageOf(cluster.name === 'eu-west-artemis' ? NOTICES : [], url);
     case '/kafka/schemas/bindings':
-      return cluster.name === 'events' ? BINDINGS : undefined;
+      return cluster.name === 'us-east-kafka' ? BINDINGS : undefined;
     case records:
-      return cluster.name === 'events' ? orders : undefined;
+      return cluster.name === 'us-east-kafka' ? orders : undefined;
     default:
       return undefined;
   }

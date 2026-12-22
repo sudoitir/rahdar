@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Register the Kafka 2.1 cluster that compose.qa-kafka21.yaml starts, as "legacy", and give it two topics, for the
+# Register the Kafka 2.1 cluster that compose.qa-kafka21.yaml starts, as KAFKA21_NAME of lib/estate.sh, and give it two topics, for the
 # sweep of what an old cluster shows. Everything goes through Rahdar's own API; nothing reaches ZooKeeper.
 #
 # Idempotent by name. Needs what `just qa-up` exports: RAHDAR, ADMIN_PASSWORD, ADMIN_TOTP_SECRET.
@@ -14,14 +14,16 @@ ADMIN_TOTP_SECRET=${ADMIN_TOTP_SECRET:-}
 COOKIES=$(mktemp)
 trap 'rm -f "$COOKIES"' EXIT
 
+# shellcheck source=lib/estate.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/estate.sh"
 # shellcheck source=lib/signin.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/signin.sh"
 rahdar_sign_in "" || exit 1
 
-legacy=$(register_cluster legacy '{
+legacy=$(register_cluster "$KAFKA21_NAME" '{
   "system": "kafka",
-  "name": "legacy",
-  "description": "Kafka 2.1 in ZooKeeper mode: what its brokers serve, and no more",
+  "name": "'"$KAFKA21_NAME"'",
+  "description": "Orders and payments of the southern stores, on Kafka 2.1 until it is migrated",
   "connection": {"system": "kafka", "bootstrapServers": ["kafka-21:9092"], "securityProtocol": "PLAINTEXT"}
 }') || exit 1
 echo "registered: $legacy"

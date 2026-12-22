@@ -41,7 +41,7 @@ description: "每个集群打开时的页面：健康状态、最先要处理的
 
 每个来源都有各自的时间限制，所以一个慢的来源不会拖住整个页面。缺少的内容会在第一行下面各用一句话说明：
 “Alerts did not answer within 1.5 s.”、“Not shown: Alerts need alert:read on this cluster.”。待处理事项的某个来源缺失时，页面不会称集群为健康。
-集群不具备的功能，例如 Kafka 上的配置检查，则不显示。
+集群不具备的功能，例如 RabbitMQ 上的配置检查，则不显示。
 
 没有任何节点响应时，第一行会直接说明，所有数字显示 **Unavailable**。注册后 Rahdar 一直没连上的集群显示
 “has not been read yet”，点击这一行会打开连接设置。
@@ -52,7 +52,7 @@ Overview 负责概括，另外三个是你动手处理的地方。
 
 - **Topology** 展示东西在哪里：图、面板和表格。在 Overview 上点击节点名称会在那里打开它。
 - **Metrics** 展示数字在一段时间内如何变化。
-- **Setup review**（Artemis）保留它的发现、接受记录和 `broker.xml` 修复。Overview 会列出其中未处理的发现，并链接过去。
+- **Setup review**（Artemis 和 Kafka）保留它的发现、接受记录和修复方法。Overview 会列出其中未处理的发现，并链接过去。
 
 集群页头里的 degraded 和 split-brain 提示不会在 Overview 和 Topology 上重复，因为页面本身说的是同一件事；
 在集群的其他视图上它们仍然保留。

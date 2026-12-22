@@ -27,6 +27,13 @@ public interface SecondFactors {
     /** The ways the user can prove a second factor now, best first. Empty when they are not enrolled. */
     List<SessionFacts.Method> methods(UUID userId);
 
+    /**
+     * Whether the user can prove a second factor to Rahdar at all: they have one they can use, and sign in with a
+     * password, a directory's included. Never so for a user of a redirect provider, whose session does not say whether
+     * that provider asked for one.
+     */
+    boolean canProve(UUID userId);
+
     /** The factors the user has set up, for an administrator to see: TOTP and WEBAUTHN, never the recovery codes. */
     List<SessionFacts.Method> enrolledMethods(UUID userId);
 

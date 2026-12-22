@@ -175,7 +175,9 @@ class TriageMcpToolsTest {
                 total,
                 null,
                 null,
-                false);
+                false,
+                null,
+                true);
     }
 
     // ---- diagnose: cluster --------------------------------------------------

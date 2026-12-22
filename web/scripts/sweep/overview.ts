@@ -2,7 +2,7 @@
  * The cluster Overview of the seeded clusters, for the screenshot sweep (the cluster's own address, the first row of Observe).
  *
  * The live routes run against the clusters `scripts/qa-seed.sh` registers: the Artemis cluster (`:cluster`), the Kafka
- * cluster "events" (`:kafka`) and the RabbitMQ cluster "rabbit" (`:rabbit`). Nothing is stubbed: the page is read from the
+ * cluster (`:kafka`) and the RabbitMQ cluster (`:rabbit`). Nothing is stubbed: the page is read from the
  * live stack, and each route is captured as a plain page, then loading, error and empty from its `data` call (the
  * overview an endpoint answers when every section is unavailable, never `{}`).
  *
