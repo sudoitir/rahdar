@@ -160,15 +160,6 @@ class GateCoverageTest extends PostgresIntegrationTest {
             "feature.alerting.web.NotificationChannelsController.create",
             "feature.alerting.web.NotificationChannelsController.delete",
             "feature.alerting.web.NotificationChannelsController.update",
-            "feature.brokerconfig.web.BrokerConfigController.apply",
-            "feature.brokerconfig.web.BrokerConfigController.configure",
-            "feature.brokerconfig.web.BrokerConfigController.declareRecommended",
-            "feature.brokerconfig.web.BrokerConfigController.forgetBridgeCredential",
-            "feature.brokerconfig.web.BrokerConfigController.save",
-            "feature.brokerconfig.web.BrokerConfigController.setBridgeCredential",
-            "feature.messages.web.MessageController.send",
-            "feature.transfer.web.TransferController.returnOrphan",
-            "feature.transfer.web.TransferController.returnToSource",
             "kernel.security.web.UsersController.endSessionOf",
             "kernel.security.web.UsersController.endSessionsOf",
             "platform.clusters.web.ClusterController.resetWriteEvidence");
@@ -179,7 +170,10 @@ class GateCoverageTest extends PostgresIntegrationTest {
 
     /** Methods that open an audit row past the gate, by endpoint, and why nothing changes there. */
     private static final Map<String, String> UNGATED_BRANCH = Map.ofEntries(
+            Map.entry(
+                    "feature.brokerconfig.web.BrokerConfigController.apply by BrokerConfigApplyService.plan", DRY_RUN),
             Map.entry("feature.messages.web.MessageController.action by MessageService.begin", DRY_RUN),
+            Map.entry("feature.messages.web.MessageController.send by MessageService.begin", DRY_RUN),
             Map.entry("feature.messages.web.ProduceController.produce by ProduceService.produce", REFUSAL),
             Map.entry("kernel.settings.web.SecretsController.rotate by SecretRotationService.refused", REFUSAL),
             Map.entry("platform.clusters.web.ClusterController.register by ClusterService.checkConnection", DRY_RUN),

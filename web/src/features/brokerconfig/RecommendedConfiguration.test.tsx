@@ -210,4 +210,28 @@ describe('RecommendedConfiguration', () => {
     expect(screen.queryByRole('button', { name: 'Declare & review the plan' })).toBeNull();
     expect(screen.getByText(/Register the cluster first/)).toBeInTheDocument();
   });
+
+  it('does not open the review when declaring is held for approval: there is no revision yet', async () => {
+    server.use(
+      http.post('*/api/v1/clusters/c1/artemis/config/recommendations/declare', () =>
+        HttpResponse.json(
+          { outcome: 'held', heldOperation: { id: 'h1', summary: 'Save revision 1 of the declared configuration' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h1' } },
+        ),
+      ),
+    );
+    const held = vi.spyOn(notify, 'held');
+    const onDeclared = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(
+      <RecommendedConfiguration clusterId="c1" recommendations={view(SETTING)} onDeclared={onDeclared} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Declare & review the plan' }));
+
+    await waitFor(() => expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h1' })));
+    expect(onDeclared).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    held.mockRestore();
+  });
 });

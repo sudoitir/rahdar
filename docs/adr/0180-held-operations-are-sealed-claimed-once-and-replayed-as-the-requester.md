@@ -18,7 +18,7 @@ tell how far it got except from the audit row
 ## Decision
 
 1. **Parameters are bound by a hash.** Parameters are written as canonical JSON (sorted keys, nulls
-   dropped, floats refused, instants in UTC, lowercase UUIDs, NFC strings, at most 64 KB), and
+   dropped, floats refused, instants in UTC, lowercase UUIDs, NFC strings; of a held one, at most 64 KB once redacted), and
    `params_hash = SHA-256(type ‖ LF ‖ version ‖ LF ‖ canonical)`.
    Amended: the hash never leaves the server, because it lets whoever reads it test guesses of the redacted
    parameters. The API, the audit trail and the provider get a keyed digest of the requester and the hash, under

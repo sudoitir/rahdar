@@ -5,6 +5,7 @@ import { http, HttpResponse } from 'msw';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import { notify } from '../../ui/notify.ts';
 import type { MessageSelection } from '../../kernel/slots.ts';
 import type { OrphanView, TransferRunView } from './api.ts';
 import { clusterHandlers, finding, meHandler, previewHandler, problem, run } from './fixtures.ts';
@@ -517,5 +518,37 @@ describe('TransfersView', () => {
       target: 'artemis.queue/orders',
     });
     expect(await screen.findByText(/42 messages returned from rahdar\.transfer\.r9\./)).toBeInTheDocument();
+  });
+
+  it('closes and links to the request when returning stranded staging is held for approval', async () => {
+    const orphan: OrphanView = { nodeId: 'n1', nodeName: 'node-a', stagingQueue: 'rahdar.transfer.r9', depth: 42 };
+    server.use(
+      meHandler(),
+      ...clusterHandlers(),
+      http.get('*/api/v1/clusters/c1/transfers/runs', () => HttpResponse.json(paged([]))),
+      http.get('*/api/v1/clusters/c1/transfers/orphans', () => HttpResponse.json(paged([orphan]))),
+      http.post('*/api/v1/clusters/c1/transfers/orphans/return', () =>
+        HttpResponse.json(
+          {
+            outcome: 'held',
+            heldOperation: { id: 'h1', summary: 'Move the messages of staging queue rahdar.transfer.r9' },
+          },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h1' } },
+        ),
+      ),
+    );
+    const held = vi.spyOn(notify, 'held');
+    const user = userEvent.setup();
+    renderWithProviders(<TransfersView />);
+
+    await user.click(await screen.findByRole('button', { name: 'Return to…' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('textbox', { name: /Return them to/ }), 'orders');
+    await holdButton(within(dialog).getByRole('button', { name: 'Return the messages' }));
+
+    await waitFor(() => expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h1' })));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.queryByText(/returned from/)).not.toBeInTheDocument();
+    held.mockRestore();
   });
 });

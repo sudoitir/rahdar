@@ -9,6 +9,7 @@ import io.github.sudoitir.openbroker.messaging.MessageAction.Retry;
 import io.github.sudoitir.openbroker.messaging.MessageField;
 import io.github.sudoitir.openbroker.messaging.MessageFilter;
 import io.github.sudoitir.openbroker.messaging.MessageRef;
+import io.github.sudoitir.openbroker.messaging.OutboundMessage;
 import io.github.sudoitir.openbroker.messaging.Position;
 import io.github.sudoitir.openbroker.model.PartitionId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
@@ -1115,13 +1116,79 @@ public class MessageService {
 
     // ---- send (Slice 4) -------------------------------------------------
 
-    public Attempt<Outcome> send(
-            UUID clusterId, String queueName, UUID nodeId, SendMessageRequest req, boolean dryRun) {
+    /**
+     * What the gate holds of sending one message: where it goes and how large it is. What it says is {@code content}
+     * alone, which nobody but the broker reads.
+     *
+     * @param target the queue's name, or the name of the resource {@code id} names
+     * @param id the resource, on a cluster read as one and for a destination; null for a queue on a node
+     * @param destination whether {@code id} is a destination, which routes the message
+     * @param content the body, the headers and the properties, as {@link SealedContent}
+     */
+    record MessageSendParams(
+            UUID clusterId,
+            String target,
+            String id,
+            boolean destination,
+            UUID nodeId,
+            MessageKind kind,
+            boolean durable,
+            String routingKey,
+            int bodyLength,
+            int headerCount,
+            int propertyCount,
+            String content) {
+
+        /** The content is never printed. */
+        @Override
+        public String toString() {
+            return "MessageSendParams[clusterId=" + clusterId + ", target=" + target + ", kind=" + kind + "]";
+        }
+
+        private static MessageSendParams of(
+                UUID clusterId, String target, String id, boolean destination, UUID nodeId, SendMessageRequest req) {
+            return new MessageSendParams(
+                    clusterId,
+                    target,
+                    id,
+                    destination,
+                    nodeId,
+                    req.kind(),
+                    req.durable(),
+                    req.routingKey(),
+                    req.body().length(),
+                    req.headers().size(),
+                    req.properties().size(),
+                    SealedContent.of(req));
+        }
+
+        private OutboundMessage message() {
+            SealedContent sealed = SealedContent.read(content);
+            return SentMessages.of(kind, durable, sealed.body(), sealed.headers(), sealed.properties());
+        }
+    }
+
+    /**
+     * How a send ended. A failure is carried out of the gate instead of being thrown through it: its words can quote
+     * the message, and the gate keeps the words of what it sees thrown.
+     */
+    private record Delivery(Attempt<Outcome> attempt, RuntimeException failure) {
+
+        private Attempt<Outcome> orThrow() {
+            if (failure != null) {
+                throw failure;
+            }
+            return attempt;
+        }
+    }
+
+    /** Where a queue's messages are sent, once the caller is known to read the queue and to send there. */
+    private record Route(ResolvedQueue queue, ResourceRef target) {}
+
+    private Route sendRoute(UUID clusterId, String queueName, UUID nodeId) {
         // A message is sent to the address the queue is bound to; a queue whose address the caller may not
         // use is, to them, a queue that is not there.
         clusterAccess.requireResource(clusterId, ResourceRef.subscription(queueName), Permissions.SUBSCRIPTION_READ);
-        SendNames.validate(req.headers(), req.properties());
-        requireDecodableBody(req);
         ResolvedQueue resolved = resolve(clusterId, queueName, nodeId);
         // A queue with no address of its own (ActiveMQ Classic's) is sent to directly: there is no address to route by.
         ResourceRef sendTarget = resolved.address() == null
@@ -1132,39 +1199,35 @@ public class MessageService {
         } catch (NotFoundException _) {
             throw new NotFoundException("queue", queueName);
         }
-        AuditEvent event = begin(
-                "SEND_MESSAGE",
-                queueName,
+        return new Route(resolved, sendTarget);
+    }
+
+    private void requireSendById(UUID clusterId, String name, boolean destination) {
+        clusterAccess.requireResource(
                 clusterId,
-                resolved.node().getId(),
-                Map.of("kind", req.kind().name()),
-                dryRun);
+                destination ? ResourceRef.destination(name) : ResourceRef.subscription(name),
+                MessagePermissions.MESSAGE_SEND);
+    }
+
+    public Attempt<Outcome> send(
+            UUID clusterId, String queueName, UUID nodeId, SendMessageRequest req, boolean dryRun) {
+        SendNames.validate(req.headers(), req.properties());
+        requireDecodableBody(req);
+        Route route = sendRoute(clusterId, queueName, nodeId);
         if (dryRun) {
-            audit.succeed(event, 1);
-            return new Attempt.Ok<>(new Outcome.DryRun(
-                    1,
-                    settings.intValue(BrokerSettings.BULK_CAP),
-                    false,
-                    resolved.node().getId()));
-        }
-        try {
-            messages.sendTo(
+            UUID node = route.queue().node().getId();
+            AuditEvent event = begin(
+                    "SEND_MESSAGE",
+                    queueName,
                     clusterId,
-                    resolved.node().getId(),
-                    sendTarget,
-                    SentMessages.of(req.kind(), req.durable(), req.body(), req.headers(), req.properties()));
+                    node,
+                    Map.of("kind", req.kind().name()),
+                    true);
             audit.succeed(event, 1);
-            publishQueuesAfterCommit(clusterId, queueName);
-            return new Attempt.Ok<>(new Outcome.Affected(1, resolved.node().getId()));
-        } catch (SendInDoubtException e) {
-            audit.inDoubt(event, e.getMessage());
-            publishQueuesAfterCommit(clusterId, queueName);
-            return new Attempt.Ok<>(
-                    new Outcome.InDoubt(e.getMessage(), resolved.node().getId()));
-        } catch (BrokerConnectionException e) {
-            audit.fail(event, e.getMessage());
-            return new Attempt.Failed<>(e.kind(), e.getMessage());
+            return new Attempt.Ok<>(new Outcome.DryRun(1, settings.intValue(BrokerSettings.BULK_CAP), false, node));
         }
+        return gatedSend(MessageSendParams.of(clusterId, queueName, null, false, nodeId, req))
+                .orThrow();
     }
 
     /**
@@ -1181,39 +1244,106 @@ public class MessageService {
             throw new IllegalArgumentException(
                     "A routing key goes to an exchange; a message sent straight to a queue is not routed.");
         }
-        ResourceRef ref = queue ? ResourceRef.subscription(target.name()) : ResourceRef.destination(target.name());
-        clusterAccess.requireResource(clusterId, ref, MessagePermissions.MESSAGE_SEND);
+        requireSendById(clusterId, target.name(), !queue);
         SendNames.validate(req.headers(), req.properties());
         requireDecodableBody(req);
-        Map<String, Object> params = new LinkedHashMap<>();
-        params.put("kind", req.kind().name());
-        params.put("id", target.format());
-        AuditEvent event = begin("SEND_MESSAGE", target.name(), clusterId, null, params, dryRun);
+        MessageSendParams params = MessageSendParams.of(clusterId, target.name(), target.format(), !queue, null, req);
         if (dryRun) {
+            AuditEvent event = begin("SEND_MESSAGE", target.name(), clusterId, null, sendAudit(params), true);
             audit.succeed(event, 1);
             return new Attempt.Ok<>(new Outcome.DryRun(1, settings.intValue(BrokerSettings.BULK_CAP), false, null));
         }
+        return gatedSend(params).orThrow();
+    }
+
+    private static Map<String, Object> sendAudit(MessageSendParams p) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("kind", p.kind().name());
+        if (p.id() != null) {
+            params.put("id", p.id());
+        }
+        return params;
+    }
+
+    /**
+     * Where the message would go now, for the gate, as the caller who must be allowed to send there. A queue bound to
+     * another address since is another destination.
+     */
+    String sendState(MessageSendParams p) {
+        if (p.id() != null) {
+            requireSendById(p.clusterId(), p.target(), p.destination());
+            return p.id();
+        }
+        ResourceRef target = sendRoute(p.clusterId(), p.target(), p.nodeId()).target();
+        return target.type() + "|" + target.name();
+    }
+
+    /**
+     * Sends an approved message as its requester. What the broker said of a failure stays out of the request's record,
+     * because it can quote the message.
+     */
+    void replay(MessageSendParams p) {
+        sendState(p);
+        Delivery delivery = gatedSend(p);
+        if (delivery.failure() instanceof ConflictException refused && isNotRouted(refused)) {
+            throw refused;
+        }
+        if (delivery.failure() != null) {
+            throw new IllegalStateException(SEND_FAILED);
+        }
+        if (delivery.attempt() instanceof Attempt.Failed<Outcome>(var kind, var _)) {
+            throw new BrokerConnectionException(kind, notSent(kind));
+        }
+    }
+
+    @Gated("message.send")
+    private Delivery gatedSend(MessageSendParams params) {
+        return gate.run(Operation.of(params), () -> deliver(params));
+    }
+
+    private static final String SEND_FAILED = "The broker did not take the message.";
+
+    private static String notSent(BrokerConnectionException.Kind kind) {
+        return SEND_FAILED + " " + kind.defaultMessage();
+    }
+
+    private Delivery deliver(MessageSendParams p) {
+        Route route = p.id() == null ? sendRoute(p.clusterId(), p.target(), p.nodeId()) : null;
+        UUID node = route == null ? null : route.queue().node().getId();
+        AuditEvent event = begin("SEND_MESSAGE", p.target(), p.clusterId(), node, sendAudit(p), false);
         try {
-            messages.sendById(
-                    clusterId,
-                    target,
-                    resourceClass,
-                    req.routingKey(),
-                    SentMessages.of(req.kind(), req.durable(), req.body(), req.headers(), req.properties()));
-            audit.succeed(event, 1);
-            publishQueuesAfterCommit(clusterId, target.name());
-            return new Attempt.Ok<>(new Outcome.Affected(1, null));
+            if (route != null) {
+                messages.sendTo(p.clusterId(), node, route.target(), p.message());
+            } else {
+                messages.sendById(
+                        p.clusterId(),
+                        ResourceId.parse(p.id()),
+                        p.destination() ? ResourceClass.DESTINATION : ResourceClass.SUBSCRIPTION,
+                        p.routingKey(),
+                        p.message());
+            }
         } catch (SendInDoubtException e) {
             audit.inDoubt(event, e.getMessage());
-            publishQueuesAfterCommit(clusterId, target.name());
-            return new Attempt.Ok<>(new Outcome.InDoubt(e.getMessage(), null));
+            publishQueuesAfterCommit(p.clusterId(), p.target());
+            return new Delivery(new Attempt.Ok<>(new Outcome.InDoubt(e.getMessage(), node)), null);
         } catch (BrokerConnectionException e) {
-            audit.fail(event, e.getMessage());
-            return new Attempt.Failed<>(e.kind(), e.getMessage());
+            audit.fail(event, notSent(e.kind()));
+            return new Delivery(new Attempt.Failed<>(e.kind(), e.getMessage()), null);
+        } catch (ConflictException e) {
+            audit.fail(event, isNotRouted(e) ? e.getMessage() : SEND_FAILED);
+            return new Delivery(null, e);
         } catch (RuntimeException e) {
-            audit.fail(event, e.getMessage());
-            throw e;
+            audit.fail(event, SEND_FAILED);
+            return new Delivery(null, e);
         }
+        audit.succeed(event, 1);
+        publishQueuesAfterCommit(p.clusterId(), p.target());
+        return new Delivery(new Attempt.Ok<>(new Outcome.Affected(1, node)), null);
+    }
+
+    /** An exchange that routed the message nowhere: its words name the exchange and the key, not the message. */
+    private static boolean isNotRouted(ConflictException e) {
+        return BrokerProblems.NOT_ROUTED.equals(e.type());
     }
 
     private static void requireDecodableBody(SendMessageRequest req) {

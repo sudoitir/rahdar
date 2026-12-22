@@ -25,13 +25,17 @@ public final class SecretRedactor {
             Pattern.compile("(?i)totp|recovery[-_]?code|trusted[-_]?device|webauthn");
 
     /**
-     * {@code key=value}, {@code key: value} and {@code "key":"value"}. A value is a quoted string, an
+     * {@code key=value}, {@code key: value}, {@code "key":"value"} and {@code \\"key\\":\\"value\\"}. A value is a quoted string, an
      * {@code Authorization} scheme with its token (see {@link #SCHEME_TOKEN}), or a run up to the next delimiter. The key is bounded and
      * possessive and every run is possessive, so no input makes the match super-linear; {@link #isCredentialKey}
      * decides afterwards whether the key is one. A key longer than the bound is judged on its last characters.
      */
-    private static final Pattern ASSIGNMENT = Pattern.compile("([\\w.-]{1,64}+)([\"']?\\s*+[=:]\\s*+)"
-            + "(?!\\[redacted])(\"(?:[^\"\\\\]|\\\\.)*+\"|'[^']*+'|[^\\s,;&\"'}\\]]++)");
+    private static final Pattern ASSIGNMENT = Pattern.compile("([\\w.-]{1,64}+)((?:\\\\*+[\"'])?+\\s*+[=:]\\s*+)"
+            + "(?!\\[redacted])(\"(?:[^\"\\\\]|\\\\.)*+\""
+            // JSON written inside a JSON string: its quotes carry backslashes, and so does its end. A quote with
+            // more of them is part of the value. Text that was cut has no end, and is masked to where it stops.
+            + "|(\\\\++)\"(?:[^\"\\\\]++|\\\\++(?!\")|(?!\\4\")\\\\++\")*+(?:\\4\")?+"
+            + "|'[^']*+'|[^\\s,;&\"'}\\]]++)");
 
     /** The token that follows a bare {@code Bearer} or {@code Basic} value. */
     private static final Pattern SCHEME_TOKEN = Pattern.compile("\\s++[^\\s,;&\"'}\\]]++");
@@ -84,7 +88,13 @@ public final class SecretRedactor {
             }
             String value = m.group(3);
             char quote = value.charAt(0);
-            out.append(text, copied, m.start(3)).append(quote == '"' || quote == '\'' ? quote + MASK + quote : MASK);
+            String escaped = m.group(4);
+            out.append(text, copied, m.start(3));
+            if (escaped != null) {
+                out.append(escaped).append('"').append(MASK).append(escaped).append('"');
+            } else {
+                out.append(quote == '"' || quote == '\'' ? quote + MASK + quote : MASK);
+            }
             copied = m.end();
             if (value.equals("Bearer") || value.equals("Basic")) {
                 Matcher token = SCHEME_TOKEN.matcher(text).region(copied, text.length());

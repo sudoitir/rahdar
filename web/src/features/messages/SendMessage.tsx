@@ -83,6 +83,12 @@ export function SendMessage({
     validate: check,
   });
 
+  const clear = () => {
+    form.setFieldValue('body', '');
+    form.setFieldValue('props', []);
+    form.clearErrors();
+  };
+
   const submit = form.onSubmit(({ kind, durable, body, props, routingKey }) => {
     const properties = Object.fromEntries(props.map((p) => [p.k.trim(), p.v]));
     const target = subjectOf ?? `subscription "${subscriptionName}"`;
@@ -108,14 +114,15 @@ export function SendMessage({
             return;
           }
           notify.succeeded({ action: VERBS.send, subject });
-          form.setFieldValue('body', '');
-          form.setFieldValue('props', []);
-          form.clearErrors();
+          clear();
         },
         onError: (e) => {
           // Not routed stays in the dialog, beside the routing key it names, so the key can be corrected.
           if (isNotRouted(e)) return;
-          announceFailure('send', subject, e);
+          announceFailure('send', subject, e, () => {
+            onClose();
+            clear();
+          });
         },
       },
     );

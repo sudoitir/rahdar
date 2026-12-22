@@ -985,6 +985,32 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
         assertThat(stateOf(id)).isEqualTo(HeldState.HELD);
     }
 
+    @Test
+    void onlyWhatAnApproverWouldReadOfAHeldRequestIsBounded() {
+        Person alice = requester();
+        Person bob = approver();
+        approversAre(bob);
+        signIn(alice);
+        PurgeParams tooLong = new PurgeParams("q".repeat(70_000), null);
+        PurgeParams longSecret = new PurgeParams("orders", "s".repeat(70_000));
+
+        assertThat(gate.preview(Operation.of(tooLong)).outcome()).isEqualTo(GatePreview.Outcome.DENY);
+        assertThatThrownBy(() -> service.purge(tooLong))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("too large to be held");
+        assertThat(service.purged).isEmpty();
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM held_operation WHERE requester_id = ?", Long.class, alice.id()))
+                .isZero();
+        assertThat(gate.preview(Operation.of(longSecret)).outcome()).isEqualTo(GatePreview.Outcome.HOLD);
+        assertThatThrownBy(() -> service.purge(longSecret)).isInstanceOf(OperationHeldException.class);
+
+        // One that no policy holds runs at any size.
+        provider.decide = request -> new GateDecision.Allow(GateTestKit.POLICY);
+        service.purge(tooLong);
+        assertThat(service.purged).containsExactly(tooLong.queue());
+    }
+
     /** What the previous release showed, and what anyone can work out for a guess of the parameters. */
     private String storedHash(UUID id) {
         return jdbc.queryForObject(
