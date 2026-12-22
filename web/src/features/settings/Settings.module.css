@@ -25,7 +25,7 @@
 .setting {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(14rem, 24rem) minmax(12rem, 20rem);
+  grid-template-columns: minmax(14rem, 1.4fr) minmax(10rem, 16rem) minmax(11rem, 1fr);
   grid-template-areas:
     'label control state'
     'hint message state'
@@ -33,18 +33,23 @@
   column-gap: var(--mantine-spacing-xl);
   align-items: start;
   padding-block: var(--mantine-spacing-sm) 0;
-  padding-inline-start: var(--mantine-spacing-sm);
   border-block-start: var(--as-border-w) solid var(--as-border);
-  border-inline-start: var(--as-border-w-strong) solid transparent;
 }
 
 .setting:first-child {
+  padding-block-start: 0;
   border-block-start: 0;
 }
 
-/* An edited setting is marked at its edge too, besides the words that say so. */
-.setting[data-changed] {
-  border-inline-start-color: var(--as-accent);
+/* An edited setting is marked beside it too, in the gutter, besides the words that say so: its words stay on the
+   heading's edge. */
+.setting[data-changed]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: -0.625rem;
+  inline-size: var(--as-border-w-strong);
+  background: var(--as-accent);
 }
 
 /* The wrappers Mantine puts around a field's parts step aside, so the parts themselves are the row's cells. */
@@ -100,7 +105,7 @@
 }
 
 /* Too narrow for three columns: the setting reads top to bottom, its control under its label. */
-@container settings (max-inline-size: 44rem) {
+@container settings (max-inline-size: 40rem) {
   .setting {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas: 'label' 'control' 'message' 'hint' 'state' 'pending';
@@ -170,7 +175,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-sm);
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  padding: var(--as-space-controls) var(--as-space-card);
   background: var(--as-surface-raised);
   border: var(--as-border-w) solid var(--as-border-strong);
   border-radius: var(--mantine-radius-md);
@@ -199,10 +204,7 @@
   max-inline-size: 28rem;
 }
 
-/* The filter beside the labelled search lines up with its input box, not with its label and box together. */
-.modifiedOnly {
-  align-self: flex-end;
-  display: flex;
-  align-items: center;
-  min-block-size: var(--input-height-xs);
+/* A quiet button under other words starts where they do: its padding goes out. */
+.flush {
+  margin-inline-start: calc(var(--button-padding-x) * -1);
 }

@@ -34,5 +34,10 @@ export function quotaUnit(store: StoreView): string {
 export function quotaWords(store: StoreView): string {
   if (store.quota === 0) return 'None';
   const used = store.quotaUsedPercent == null ? '' : ` · ${store.quotaUsedPercent}% used`;
-  return `${store.quota.toLocaleString()} ${quotaUnit(store)}${used}`;
+  // The quota is set in thousands of rows; it reads in rows, as the column beside it does.
+  const limit =
+    store.quotaUnit === 'BYTES'
+      ? `${store.quota.toLocaleString()} MiB`
+      : `${(store.quota * 1000).toLocaleString()} rows`;
+  return `${limit}${used}`;
 }

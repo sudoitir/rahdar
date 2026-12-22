@@ -81,6 +81,7 @@ button.title {
 }
 
 .body {
+  max-inline-size: 80ch;
   color: var(--as-text-dimmed);
   overflow-wrap: anywhere;
 }

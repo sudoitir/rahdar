@@ -215,7 +215,7 @@ function AuditEmpty({ filtered, onClearFilters }: Readonly<{ filtered: boolean; 
       <EmptyState
         kind="filtered"
         title="No audit event matches these filters"
-        description="Events are recorded on this cluster, but none has this user, action or outcome, falls in this time range, or belongs to the run you are looking at. Clear the filters to see them all."
+        description="Events are recorded on this cluster, but none fits every filter."
         onClearFilters={onClearFilters}
       />
     );
@@ -224,7 +224,7 @@ function AuditEmpty({ filtered, onClearFilters }: Readonly<{ filtered: boolean; 
     <EmptyState
       kind="empty"
       title="No audit events yet"
-      description="The audit log records every message operation, purge and cluster change the moment it runs, with who did it and how it ended. Nothing has been recorded on this cluster yet; run an operation and it appears here."
+      description="Every message operation, purge and cluster change is recorded here the moment it runs."
     />
   );
 }
@@ -268,7 +268,7 @@ function AuditEventDetail({
     { term: 'From', value: selected.sourceIp ?? '—' },
   ];
   return (
-    <Stack gap="lg">
+    <Stack gap="var(--as-space-group)">
       <DescriptionList label="Audit event" columns={2} items={items} />
       {selected.params ? (
         <Section headingLevel={3} title="Parameters">
@@ -422,7 +422,7 @@ export function AuditView() {
     <Page fill>
       <PageHeader
         title="Audit log"
-        description="Every operation that changed something, newest first, with who ran it and how it ended."
+        description="Every change, who made it and how it ended."
         actions={<ExportMenu clusterId={clusterId} filter={filter} total={query.data?.count ?? undefined} />}
       />
 

@@ -21,8 +21,8 @@
 .group {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xs);
-  padding: var(--mantine-spacing-sm);
+  gap: var(--as-space-control);
+  padding: 0.75rem;
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--as-radius-surface);
   background: var(--as-surface-raised);

@@ -38,7 +38,8 @@ export function consumerHealthColumns(system?: string): Column<ConsumerHealthVie
       priority: 'essential',
       sortKey: 'subscription',
     },
-    kindColumn<ConsumerHealthView>(),
+    // Wide enough for its longest word, "Quorum queue".
+    { ...kindColumn<ConsumerHealthView>(), min: 12 },
     rabbit
       ? {
           id: 'vhost',
@@ -61,7 +62,7 @@ export function consumerHealthColumns(system?: string): Column<ConsumerHealthVie
     {
       id: 'depth',
       header: 'Depth',
-      accessor: (r) => r.depth ?? 'Unavailable',
+      accessor: (r) => r.depth?.toLocaleString() ?? 'Unavailable',
       kind: 'number',
       priority: 'high',
       sortKey: 'depth',
@@ -89,6 +90,6 @@ export function consumerHealthColumns(system?: string): Column<ConsumerHealthVie
       kind: 'number',
       priority: 'high',
     },
-    { id: 'trend', header: 'Trend', accessor: trendPhrase, kind: 'text', priority: 'high' },
+    { id: 'trend', header: 'Trend', accessor: trendPhrase, kind: 'text', priority: 'high', min: 18 },
   ];
 }

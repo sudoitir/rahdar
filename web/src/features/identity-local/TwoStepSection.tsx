@@ -95,7 +95,7 @@ function TwoStep({ status }: Readonly<{ status: MfaStatusView }>) {
       <RecoveryCodesBlock status={status} onRegenerate={() => setPending({ kind: 'regenerate' })} />
       <TrustedDevicesBlock devices={devices} trusted={status.trustedDevices} now={now} />
 
-      <div aria-live="polite">
+      <div aria-live="polite" className={classes.live}>
         {devices.busy ? (
           <Text size="sm" c="dimmed">
             Revoking…
@@ -391,9 +391,7 @@ function TrustedDevicesBlock({
     <Block
       title="Trusted devices"
       detail={
-        any
-          ? undefined
-          : 'None. When you sign in, you can trust that browser so it asks for your password only, until the trust expires. Trusted browsers are listed here.'
+        any ? undefined : 'None. A browser you trust at sign-in asks for your password only, until the trust expires.'
       }
       actions={
         any ? (

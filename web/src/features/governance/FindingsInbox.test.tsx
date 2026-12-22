@@ -66,9 +66,7 @@ describe('FindingsInbox', () => {
     mockApis(['governance:read'], { OPEN: [] });
     renderInbox();
 
-    expect(
-      await screen.findByText(/No personal data has been detected in a field that no rule covers/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/No personal data was detected in a field without a rule/)).toBeInTheDocument();
   });
 
   it('says a filtered-empty view is filtered, and offers to clear the filter', async () => {

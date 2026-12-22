@@ -9,9 +9,8 @@ import { RahdarHealth } from './RahdarHealth.tsx';
 export function DisplaySection() {
   return (
     <>
-      <Text size="sm" c="dimmed" mb="sm">
-        Yours alone. Stored in this browser, applied immediately, and never sent to the server — changing it needs no
-        permission and affects nobody else&rsquo;s screen.
+      <Text size="sm" c="dimmed">
+        Yours alone, kept in this browser.
       </Text>
       <DisplayPreferences />
     </>
@@ -23,7 +22,7 @@ export function EncryptionKeysPanel() {
   return (
     <Section
       title="Encryption keys"
-      description="Rahdar encrypts the secrets it stores (connection passwords, tokens) under a key that lives in your key provider, never in Rahdar’s database. Rotating re-wraps them under a newer key version."
+      description="Stored passwords and tokens are encrypted under a key from your provider."
     >
       <SecuritySettings />
     </Section>
@@ -35,7 +34,7 @@ export function RahdarHealthPanel() {
   return (
     <Section
       title="Rahdar health"
-      description="Rahdar watching itself: its background jobs, its calls to each broker node, its database connections and its open event streams. Refreshed every 5 seconds."
+      description="Jobs, broker calls, database connections and event streams, read every 5 seconds."
     >
       <RahdarHealth />
     </Section>

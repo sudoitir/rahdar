@@ -193,6 +193,7 @@ function SettingState({
         <Button
           size="compact-xs"
           variant="subtle"
+          className={classes.flush}
           leftSection={<IconArrowBackUp size={ICON.sm} aria-hidden />}
           onClick={onUndo}
           aria-label={`Undo the change to ${setting.label}`}
@@ -209,6 +210,7 @@ function SettingState({
         <Button
           size="compact-xs"
           variant="subtle"
+          className={classes.flush}
           leftSection={<IconRestore size={ICON.sm} aria-hidden />}
           onClick={onReset}
           disabled={!canWrite}

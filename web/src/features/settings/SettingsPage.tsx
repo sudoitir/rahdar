@@ -102,7 +102,7 @@ export function SettingsPage() {
     <Page>
       <PageHeader
         title="Settings"
-        description="What applies to the whole installation, across every cluster. A cluster's own connection is on that cluster's Settings."
+        description="Applies to every cluster. A cluster's own connection is in its Settings."
       />
       <Toolbar
         label="Find settings"
@@ -113,8 +113,6 @@ export function SettingsPage() {
               label="Modified only"
               checked={Boolean(search.modified)}
               onChange={(event) => setSearch({ modified: event.currentTarget.checked || undefined })}
-              size="xs"
-              className={classes.modifiedOnly}
             />
           </>
         }
@@ -149,7 +147,6 @@ function SearchBox({ value, onChange }: Readonly<{ value: string; onChange: (val
         onChange(event.currentTarget.value);
       }}
       w="20rem"
-      size="xs"
       type="search"
     />
   );

@@ -107,7 +107,7 @@ export function UsersPanel() {
   const count = users.data?.length;
 
   return (
-    <Section title="Users" description="Accounts that can sign in, how each signs in, and the roles each holds.">
+    <Section title="Users" description="Who can sign in, how, and with which roles.">
       <DataTable
         variant="static"
         label="Users"
@@ -118,13 +118,13 @@ export function UsersPanel() {
         loading={users.isPending}
         error={users.isError ? <ErrorState error={users.error} onRetry={() => void users.refetch()} /> : undefined}
         toolbar={{
-          start: <Button onClick={() => setCreateOpen(true)}>New user</Button>,
           end:
             count === undefined ? undefined : (
               <Text size="sm" c="dimmed">
                 {count} user{count === 1 ? '' : 's'}
               </Text>
             ),
+          primary: <Button onClick={() => setCreateOpen(true)}>New user</Button>,
         }}
         empty={
           <EmptyState

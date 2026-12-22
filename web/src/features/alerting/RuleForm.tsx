@@ -335,6 +335,8 @@ export function RuleForm({
           <NumberInput
             label="For (seconds)"
             description="0 fires immediately"
+            // Under the box, so this field's box stands level with its neighbours'.
+            inputWrapperOrder={['label', 'input', 'description', 'error']}
             {...form.getInputProps('forSeconds')}
             min={0}
           />

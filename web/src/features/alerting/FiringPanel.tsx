@@ -31,7 +31,7 @@ export function FiringPanel({ clusterId }: Readonly<{ clusterId: string }>) {
         <EmptyState
           kind="empty"
           title="Nothing is firing"
-          description='Every enabled rule is currently OK. A rule debounces through a "pending" state for its configured duration before it fires here.'
+          description="Every enabled rule is OK. A rule fires here once its condition has held for its set time."
         />
       }
     />

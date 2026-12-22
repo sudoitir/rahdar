@@ -34,7 +34,7 @@ import { OPERATIONS, plural, runStatus } from './words.ts';
 const STOP = { verb: 'Stop', past: 'Stopped', progressive: 'Stopping' } as const;
 
 /** What the page says before the run has loaded, so the header holds its two lines when it arrives. */
-const ABOUT = "One bulk run: its status, how far it has got and each subscription's outcome.";
+const ABOUT = "How far the run has got, and each subscription's outcome.";
 
 /** An acted-on subscription's per-node result, in the single-subscription command's shape. */
 function outcomeOf(item: BulkItemView, run: Run): LifecycleOutcomeView | null {
@@ -231,7 +231,7 @@ export function BulkRunView() {
             <EmptyState
               kind="empty"
               title="No subscriptions in this run"
-              description="A run acts on the subscriptions frozen at its preview. This one froze none, so nothing was or will be acted on. Start a new run from the Subscriptions screen with a selection."
+              description="Its preview matched none, so nothing was or will be acted on."
             />
           }
         />

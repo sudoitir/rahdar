@@ -35,7 +35,7 @@
   flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
   margin-inline-start: auto;
 }
 

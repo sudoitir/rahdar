@@ -1,7 +1,6 @@
 import { SegmentedControl } from '@mantine/core';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
-import { Page } from '../../ui/Page.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { HealthTable } from './HealthTable.tsx';
 import { RetentionTable } from './RetentionTable.tsx';
@@ -13,28 +12,23 @@ export function DataPanel() {
   const view = search.view === 'health' ? 'health' : 'retention';
 
   return (
-    <Page>
-      <SegmentedControl
-        w="fit-content"
-        aria-label="Data view"
-        value={view}
-        onChange={(v) =>
-          navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, view: v }), replace: true })
-        }
-        data={[
-          { value: 'retention', label: 'Retention' },
-          { value: 'health', label: 'Storage health' },
-        ]}
-      />
-      {view === 'retention' ? (
-        <Section title="Retention and quotas">
-          <RetentionTable />
-        </Section>
-      ) : (
-        <Section title="Storage health">
-          <HealthTable />
-        </Section>
-      )}
-    </Page>
+    <Section
+      title={view === 'health' ? 'Storage health' : 'Retention and quotas'}
+      actions={
+        <SegmentedControl
+          aria-label="Data view"
+          value={view}
+          onChange={(v) =>
+            navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, view: v }), replace: true })
+          }
+          data={[
+            { value: 'retention', label: 'Retention' },
+            { value: 'health', label: 'Storage health' },
+          ]}
+        />
+      }
+    >
+      {view === 'retention' ? <RetentionTable /> : <HealthTable />}
+    </Section>
   );
 }

@@ -7,7 +7,12 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
+}
+
+/* Announces how a change went. With nothing to say it takes no room and no gap. */
+.live:empty {
+  position: absolute;
 }
 
 .warning {

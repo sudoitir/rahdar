@@ -263,14 +263,14 @@ function SubscriptionsInRun({
             <EmptyState
               kind="filtered"
               title="No subscription has a refusal or a warning"
-              description="Every subscription in this run will act without a warning. Clear the filter to review the whole set."
+              description="Every subscription in this run will act without a warning."
               onClearFilters={() => onOnlyProblems(false)}
             />
           ) : (
             <EmptyState
               kind="empty"
               title="No subscription matched the selection"
-              description="A run acts on the subscriptions the selection matched when this preview was taken. None matched, so there is nothing to run. Close this and change the selection."
+              description="There is nothing to run. Close this and change the selection."
             />
           )
         }
@@ -359,7 +359,7 @@ export function BulkPreviewDialog({
       title={`${op.verb} the selected subscriptions`}
       size="xl"
     >
-      <Stack gap="md">
+      <Stack gap="var(--as-space-card)">
         <PreviewStatus
           preview={preview}
           operation={operation}

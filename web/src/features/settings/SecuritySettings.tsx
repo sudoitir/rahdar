@@ -128,14 +128,14 @@ export function SecuritySettings() {
   const verdict = rotationVerdict(!loading && !can('settings:write'), running, rotatable);
 
   return (
-    <Stack gap="lg">
+    <Stack gap="var(--as-space-group)">
       <VisuallyHidden role="status">{announcement(rotate.isPending, last)}</VisuallyHidden>
 
       <Section
         title="Key provider"
         headingLevel={3}
         variant="card"
-        description="Rahdar reads its key versions from here; the keys themselves never reach Rahdar’s database or this screen."
+        description="The keys themselves never reach Rahdar’s database or this screen."
       >
         <Text fw="strong">{PROVIDERS[s.provider] ?? s.provider}</Text>
       </Section>
@@ -152,14 +152,16 @@ export function SecuritySettings() {
         ) : null}
       </Section>
 
-      <Text size="sm">{guidance(s, target, running, last?.status === 'SUCCEEDED')}</Text>
-      <Group gap="sm">
-        <PermissionGate verdict={verdict} what="rotating the key">
-          <Button disabled={verdict.kind === 'blocked'} loading={rotate.isPending} onClick={() => setOpen(true)}>
-            Rotate key
-          </Button>
-        </PermissionGate>
-      </Group>
+      <Stack gap="var(--as-space-controls)">
+        <Text size="sm">{guidance(s, target, running, last?.status === 'SUCCEEDED')}</Text>
+        <Group gap="var(--as-space-control)">
+          <PermissionGate verdict={verdict} what="rotating the key">
+            <Button disabled={verdict.kind === 'blocked'} loading={rotate.isPending} onClick={() => setOpen(true)}>
+              Rotate key
+            </Button>
+          </PermissionGate>
+        </Group>
+      </Stack>
 
       {last ? (
         <RotationSummary rotation={last} />

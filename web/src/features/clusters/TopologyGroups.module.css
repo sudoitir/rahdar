@@ -1,9 +1,8 @@
 .diagram {
   --tile-w: 13rem;
-  --column-w: calc(var(--tile-w) + 2 * var(--mantine-spacing-sm) + 2 * var(--as-border-w));
-  --rack-w: calc(
-    2 * var(--tile-w) + var(--mantine-spacing-xs) + 2 * var(--mantine-spacing-sm) + 2 * var(--as-border-w)
-  );
+  --group-pad: 0.75rem;
+  --column-w: calc(var(--tile-w) + 2 * var(--group-pad) + 2 * var(--as-border-w));
+  --rack-w: calc(2 * var(--tile-w) + var(--as-space-control) + 2 * var(--group-pad) + 2 * var(--as-border-w));
 
   display: flex;
   flex-direction: column;
@@ -76,7 +75,7 @@
   display: flex;
   flex: none;
   margin-inline-start: auto;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
 }
 
 /* Equal columns, one tile wide with the group's own padding: a pair is one column, and a cluster or the outside a whole
@@ -87,7 +86,7 @@
   grid-template-columns: repeat(auto-fill, minmax(var(--column-w), 1fr));
   grid-auto-columns: 0;
   align-items: start;
-  gap: var(--mantine-spacing-md);
+  gap: var(--as-space-controls);
   min-inline-size: 0;
 }
 
@@ -96,8 +95,8 @@
   min-inline-size: 0;
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xs);
-  padding: var(--mantine-spacing-sm);
+  gap: var(--as-space-control);
+  padding: var(--group-pad);
   /* A quiet panel, as the node panel beside it is. One border width whatever the tone, so a group turning troubled
      changes its colour and moves nothing; the inset shadow doubles the edge of a troubled one without taking room. */
   border: var(--as-border-w) solid var(--as-border);
@@ -179,7 +178,7 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
   min-inline-size: 0;
   transition: opacity var(--as-duration-fast) var(--as-ease);
 
@@ -191,7 +190,7 @@
 .tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--tile-w), 1fr));
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
 }
 
 .pair {

@@ -28,6 +28,13 @@ type Search = { filter?: string; q?: string; feature?: string };
 /** The cluster's metadata mode as a fact, for a Kafka cluster. */
 
 /**
+ * A remedy that says again what the reason above it says is only its snippet.
+ */
+function unrepeated({ remedy, reason }: FeatureEntry): FeatureEntry['remedy'] {
+  return remedy?.snippet && remedy.text === reason ? { ...remedy, text: '' } : remedy;
+}
+
+/**
  * A remedy that names only its cause (the driver says a release is missing but not which) has nothing to show under
  * "How to turn it on": the reason above it already says what is missing. A cause of mode is worded by the block itself.
  */
@@ -110,7 +117,7 @@ function FeatureRow({
                   {entry.remedy?.cause === 'mode' ? 'What it depends on' : 'How to turn it on'}
                 </div>
                 <RemedyBlock
-                  remedy={entry.remedy}
+                  remedy={unrepeated(entry)}
                   redacted={redacted}
                   action={
                     entry.remedy?.kind === 'CREDENTIALS' && can('cluster:write', clusterId) ? (
@@ -272,15 +279,10 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
 
   return (
     <>
-      <Text size="sm" c="dimmed" mb="sm">
-        What this cluster can do. A feature it cannot do is not offered anywhere else; here is why, and how to turn it
-        on.
+      <Text size="sm" c="dimmed">
+        What this cluster offers, what it does not, and why.
       </Text>
-      {mode ? (
-        <Text size="sm" mb="sm">
-          {mode}
-        </Text>
-      ) : null}
+      {mode ? <Text size="sm">{mode}</Text> : null}
       {features.pending ? (
         <Notice tone="info" title="Rahdar is checking this cluster">
           Features show as unknown until it has finished.
@@ -301,7 +303,6 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
         start={
           <>
             <SegmentedControl
-              size="xs"
               aria-label="Show"
               value={filter}
               onChange={(v) => setParam({ filter: v === 'unavailable' ? 'unavailable' : undefined })}
@@ -312,7 +313,6 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
             />
             <TextInput
               label="Filter features"
-              size="xs"
               w="15rem"
               value={q}
               onChange={(e) => setParam({ q: e.currentTarget.value || undefined })}

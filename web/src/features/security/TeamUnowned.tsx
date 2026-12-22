@@ -4,9 +4,9 @@ import { Pagination, SegmentedControl, Select, Stack, Text } from '@mantine/core
 import type { PagedView } from '../../kernel/api/paging.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
-import { FieldRow } from '../../ui/FieldRow.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { Section } from '../../ui/Section.tsx';
+import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { useClusters } from '../clusters/index.ts';
 import { UNOWNED_PAGE_SIZE, useUnowned, type PatternKind, type UnownedView } from './api.ts';
@@ -63,41 +63,46 @@ export function TeamUnowned({
     <Section
       title="Unowned resources"
       headingLevel={3}
-      description="Subscriptions and destinations that no team's pattern covers. Only role grants reach them, so a team member sees none of them."
+      description="No team's pattern covers these; only role grants reach them."
     >
       {userAdmin ? null : (
         <Notice title="Needs user:admin">
           Listing what no team owns, and assigning it, needs the user:admin permission. Ask a user administrator.
         </Notice>
       )}
-      <Stack gap="sm">
-        <FieldRow>
-          <Select
-            label="Cluster"
-            data={(clusters.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
-            value={clusterId}
-            onChange={(next) => {
-              setClusterId(next);
-              setPage(1);
-            }}
-            searchable
-            placeholder={clusters.isPending ? 'Loading' : 'Select a cluster'}
-            nothingFoundMessage="No clusters"
-            disabled={!userAdmin}
-          />
-        </FieldRow>
-        <SegmentedControl
-          aria-label="Unowned kind"
-          data={[
-            { value: 'SUBSCRIPTION', label: 'Subscriptions' },
-            { value: 'DESTINATION', label: 'Destinations' },
-          ]}
-          value={kind}
-          onChange={(next) => {
-            setKind(next as Kind);
-            setPage(1);
-          }}
-          disabled={!userAdmin}
+      <Stack gap="var(--as-space-controls)">
+        <Toolbar
+          label="Unowned filters"
+          start={
+            <>
+              <Select
+                label="Cluster"
+                data={(clusters.data ?? []).map((c) => ({ value: c.id, label: c.name }))}
+                value={clusterId}
+                onChange={(next) => {
+                  setClusterId(next);
+                  setPage(1);
+                }}
+                searchable
+                placeholder={clusters.isPending ? 'Loading' : 'Select a cluster'}
+                nothingFoundMessage="No clusters"
+                disabled={!userAdmin}
+              />
+              <SegmentedControl
+                aria-label="Unowned kind"
+                data={[
+                  { value: 'SUBSCRIPTION', label: 'Subscriptions' },
+                  { value: 'DESTINATION', label: 'Destinations' },
+                ]}
+                value={kind}
+                onChange={(next) => {
+                  setKind(next as Kind);
+                  setPage(1);
+                }}
+                disabled={!userAdmin}
+              />
+            </>
+          }
         />
         {clusterId === null ? (
           <Text size="sm" c="dimmed">
@@ -123,7 +128,15 @@ export function TeamUnowned({
                 />
               }
             />
-            {pages > 1 ? <Pagination total={pages} value={page} onChange={setPage} aria-label="Unowned pages" /> : null}
+            {pages > 1 ? (
+              <Pagination
+                total={pages}
+                value={page}
+                onChange={setPage}
+                aria-label="Unowned pages"
+                mt="var(--as-space-controls)"
+              />
+            ) : null}
           </>
         )}
       </Stack>

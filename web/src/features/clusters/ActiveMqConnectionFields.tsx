@@ -65,7 +65,7 @@ export function ActiveMqConnectionFields({
   return (
     <div className={classes.form}>
       {f.nodes.map((row, i) => (
-        <Fieldset key={row.key} legend={`Node ${i + 1}`}>
+        <Fieldset key={row.key} legend={`Node ${i + 1}`} className={classes.node}>
           <div className={classes.form}>
             <TextInput
               label={`Node ${i + 1} name`}
@@ -170,7 +170,7 @@ export function ActiveMqConnectionFields({
       <Button
         variant="subtle"
         size="compact-sm"
-        className={classes.start}
+        className={classes.startText}
         onClick={() => setAdvancedOpen((o) => !o)}
         aria-expanded={open}
         leftSection={

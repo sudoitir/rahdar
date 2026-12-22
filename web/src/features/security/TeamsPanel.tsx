@@ -100,8 +100,7 @@ function TeamList({ search, onCreated }: Readonly<{ search: TeamsSearch; onCreat
   const rows = order ? [...matching].sort((a, b) => direction * order(a, b)) : matching;
 
   const title = 'Teams';
-  const description =
-    'A team owns subscription and destination name patterns on clusters. Its members see and operate only what those patterns cover. Open a team by its name.';
+  const description = "Members act only on the names their team's patterns cover.";
 
   // Until access is known the caller counts as an admin, so a non-admin's notice would appear late and push the
   // table down: wait for it, so the notice and the table arrive together.
@@ -136,7 +135,7 @@ function TeamList({ search, onCreated }: Readonly<{ search: TeamsSearch; onCreat
       <EmptyState
         kind="empty"
         title="No teams"
-        description="A team owns subscription and destination name patterns on clusters, and its members see and operate only what those patterns cover. Create one to share a cluster between groups of people."
+        description="Create one to share a cluster between groups of people."
         action={
           <Button size="xs" onClick={() => setNaming('new')}>
             Create team
@@ -175,18 +174,14 @@ function TeamList({ search, onCreated }: Readonly<{ search: TeamsSearch; onCreat
         error={teams.isError ? <ErrorState error={teams.error} onRetry={() => void teams.refetch()} /> : undefined}
         toolbar={{
           start: (
-            <>
-              <TextInput
-                ref={filterRef}
-                label="Filter teams"
-                placeholder="Team name or pattern"
-                value={query}
-                onChange={(e) => setSearch({ teamQ: e.currentTarget.value || undefined })}
-                w="17.5rem"
-                size="xs"
-              />
-              {create}
-            </>
+            <TextInput
+              ref={filterRef}
+              label="Filter teams"
+              placeholder="Team name or pattern"
+              value={query}
+              onChange={(e) => setSearch({ teamQ: e.currentTarget.value || undefined })}
+              w="17.5rem"
+            />
           ),
           end:
             teams.data === undefined ? undefined : (
@@ -195,6 +190,7 @@ function TeamList({ search, onCreated }: Readonly<{ search: TeamsSearch; onCreat
                 {all.length} team{all.length === 1 ? '' : 's'}
               </Text>
             ),
+          primary: create,
         }}
         empty={empty}
       />

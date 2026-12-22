@@ -1,6 +1,7 @@
 import { Tabs } from '@mantine/core';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
+import { TabsRow } from '../../kernel/operations/TabsRow.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { useFiringAlerts } from './api.ts';
@@ -22,25 +23,23 @@ export function AlertsView() {
 
   return (
     <Page>
-      <PageHeader
-        title="Alerts"
-        description="What is firing on this cluster now, what fired before, and the rules that decide both."
-      />
+      <PageHeader title="Alerts" />
 
       <Tabs value={tab} onChange={setTab}>
-        <Tabs.List>
+        <TabsRow>
           <Tabs.Tab value="firing">Firing{firing.data?.length ? ` (${firing.data.length})` : ''}</Tabs.Tab>
           <Tabs.Tab value="history">History</Tabs.Tab>
           <Tabs.Tab value="rules">Rules</Tabs.Tab>
-        </Tabs.List>
+        </TabsRow>
 
-        <Tabs.Panel value="firing" pt="md">
+        <Tabs.Panel value="firing" pt="var(--as-space-controls)" keepMounted={false}>
           <FiringPanel clusterId={clusterId} />
         </Tabs.Panel>
-        <Tabs.Panel value="history" pt="md">
+        <Tabs.Panel value="history" pt="var(--as-space-controls)" keepMounted={false}>
           <HistoryPanel clusterId={clusterId} />
         </Tabs.Panel>
-        <Tabs.Panel value="rules" pt="md">
+        {/* Kept, so a rule half written is still there after a look at what is firing. */}
+        <Tabs.Panel value="rules">
           <RulesPanel clusterId={clusterId} />
         </Tabs.Panel>
       </Tabs>

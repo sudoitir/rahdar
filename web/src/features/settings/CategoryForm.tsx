@@ -48,12 +48,10 @@ export function CategoryForm({
 
   return (
     <form noValidate onSubmit={submit} aria-label={`${category.title} settings`}>
-      <Stack gap="lg">
-        <Text size="sm" c="dimmed">
-          {canWrite
-            ? 'Changes override the packaged defaults, are stored in the database and take effect without a restart.'
-            : WRITE_REASON}
-        </Text>
+      <Text size="sm" c="dimmed" mb="var(--as-space-title)">
+        {canWrite ? 'Changes take effect without a restart.' : WRITE_REASON}
+      </Text>
+      <Stack gap="var(--as-space-group)">
         {groups.map((group) => {
           const rows = group.keys.map((key) => (
             <SettingRow key={key} settingKey={key} terms={terms} canWrite={canWrite} username={username} />

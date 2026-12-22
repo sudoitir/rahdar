@@ -40,10 +40,7 @@ export function ClusterSettingsPage() {
 
   return (
     <Page>
-      <PageHeader
-        title="Settings"
-        description="This cluster's connection and what it can do. What applies to every cluster is under Settings in the estate."
-      />
+      <PageHeader title="Settings" description="This cluster's connection and what it can do." />
       {known ? (
         <SectionNav label="Cluster settings sections" groups={groups} />
       ) : (

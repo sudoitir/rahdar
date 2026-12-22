@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
 
 import { Frame, renderThemed, settle } from '../../test/browser.tsx';
+import { Section } from '../../ui/Section.tsx';
 import { SessionsManager } from './SessionsManager.tsx';
 
 /**
@@ -37,7 +38,9 @@ async function mounted() {
   const { container } = renderThemed(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <Frame width={640} height={1200}>
-        <SessionsManager />
+        <Section title="Sessions">
+          <SessionsManager />
+        </Section>
         <p>Below the sessions</p>
       </Frame>
     </QueryClientProvider>,

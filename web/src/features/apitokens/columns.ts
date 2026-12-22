@@ -21,10 +21,10 @@ const grantsLabel = (t: TokenView) =>
 const nameColumn: Column<TokenView> = {
   id: 'name',
   header: 'Name',
-  accessor: (t) => `${t.name} ${t.prefix}`,
+  // Measured by the name alone: its prefix stands on a line of its own beneath it.
+  accessor: (t) => t.name,
   cell: (t) => createElement(KeyName, { token: t }),
-  kind: 'text',
-  wrap: true,
+  kind: 'identifier',
   priority: 'essential',
 };
 
@@ -65,13 +65,14 @@ const lastUsedColumn: Column<TokenView> = {
   priority: 'low',
 };
 
-const actionsColumn = (actions: (t: TokenView) => ReactNode, accessible: string): Column<TokenView> => ({
+const actionsColumn = (actions: (t: TokenView) => ReactNode, accessible: string, min: number): Column<TokenView> => ({
   id: 'actions',
   header: 'Actions',
   accessor: () => accessible,
   cell: actions,
   kind: 'status',
-  wrap: true,
+  // Its icons stand side by side.
+  min,
   priority: 'essential',
 });
 
@@ -86,7 +87,7 @@ export function keyColumns({ controls }: Readonly<{ controls: KeyControls }>): C
     expiresColumn,
     lastUsedColumn,
     toolsColumn,
-    actionsColumn((t) => createElement(KeyActions, { token: t, controls }), 'Usage Rotate Revoke'),
+    actionsColumn((t) => createElement(KeyActions, { token: t, controls }), 'Usage Rotate Revoke', 15),
   ];
 }
 
@@ -117,7 +118,7 @@ export function adminKeyColumns({
     toolsColumn,
     { id: 'expires', header: 'Expires', accessor: (t) => absoluteLabel(t.expiresAt), kind: 'time', priority: 'high' },
     lastUsedColumn,
-    actionsColumn((t) => createElement(AdminKeyActions, { token: t, controls }), 'Usage Revoke'),
+    actionsColumn((t) => createElement(AdminKeyActions, { token: t, controls }), 'Usage Revoke', 10),
   ];
 }
 

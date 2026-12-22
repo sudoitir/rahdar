@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type Ref } from 'react';
-import { Button, Fieldset, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Fieldset, Select, Stack, Text, TextInput, VisuallyHidden } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { useDebouncedValue } from '@mantine/hooks';
 
@@ -78,12 +78,8 @@ export function TeamPatterns({
   });
 
   return (
-    <Stack gap="lg">
-      <Section
-        title="Owned patterns"
-        headingLevel={3}
-        description="The subscription and destination names this team owns on each cluster. Two teams cannot own the same name on one cluster."
-      >
+    <Stack gap="var(--as-space-group)">
+      <Section title="Owned patterns" headingLevel={3} description="No two teams can own the same name on one cluster.">
         <DataTable
           variant="static"
           label={`Patterns of ${team.name}`}
@@ -95,7 +91,7 @@ export function TeamPatterns({
             <EmptyState
               kind="empty"
               title="No patterns"
-              description="A pattern gives this team the subscriptions and destinations whose names it matches on one cluster. Until one is added, the team owns nothing and its members see no subscription or destination."
+              description="Until one is added, the team owns nothing and its members see no subscription or destination."
               action={
                 userAdmin ? (
                   <Button size="xs" variant="default" onClick={() => firstField.current?.focus()}>
@@ -114,7 +110,15 @@ export function TeamPatterns({
             Adding and removing a team&apos;s patterns needs the user:admin permission. Ask a user administrator.
           </Notice>
         )}
-        <Fieldset legend="New pattern" disabled={!userAdmin}>
+        <Fieldset
+          variant="unstyled"
+          bd={0}
+          p={0}
+          m={0}
+          legend={<VisuallyHidden>New pattern</VisuallyHidden>}
+          disabled={!userAdmin}
+          className={classes.form}
+        >
           <AddPattern key={draft?.nonce ?? 'blank'} team={team} initial={draft} firstField={firstField} />
         </Fieldset>
       </Section>

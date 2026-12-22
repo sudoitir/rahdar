@@ -25,14 +25,14 @@ function Loaded({ health }: Readonly<{ health: Health }>) {
   const answeringNote = answering ? ` (${answering})` : '';
   const pool = health.dbPool;
   return (
-    <Stack gap="xl">
+    <Stack gap="var(--as-space-group)">
       <Section
         title="Overall"
         headingLevel={3}
         variant="card"
         description={
           health.degraded
-            ? 'A job has stalled, a broker node is failing, or a replica is gone or draining; the rows marked Degraded say which.'
+            ? 'A job, a broker node or a replica needs attention; its row below says Degraded.'
             : 'Every job is on schedule and every broker node answered its latest call.'
         }
       >

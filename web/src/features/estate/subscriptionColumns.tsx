@@ -5,7 +5,7 @@ import { BacklogCell } from '../../ui/BacklogCell.tsx';
 import { backlogWords } from '../../ui/backlog.ts';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
-import { kindColumn, type Column } from '../../ui/table/index.ts';
+import { kindColumn, MiddleTruncate, type Column } from '../../ui/table/index.ts';
 import type { EstateSubscription } from './api.ts';
 
 /** A cluster's name as a link to the cluster. */
@@ -46,7 +46,7 @@ export function estateSubscriptionColumns(
           search={{ subscription: r.subscription.id }}
           className={linkClasses.link}
         >
-          {r.subscription.name}
+          <MiddleTruncate text={r.subscription.name} />
         </Link>
       ),
       kind: 'identifier',

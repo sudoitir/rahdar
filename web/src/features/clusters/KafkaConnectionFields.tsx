@@ -67,7 +67,7 @@ export function KafkaConnectionFields({
     <div className={classes.form}>
       <Textarea
         label="Bootstrap servers"
-        description="host:port, one or more, separated by commas, spaces or new lines. The port defaults to 9092. Rahdar finds the other brokers from them. Apache Kafka 2.1 and later is supported."
+        description="host:port, one or more. The port defaults to 9092. Rahdar finds the other brokers."
         autosize
         minRows={2}
         autoComplete="off"
@@ -96,7 +96,9 @@ export function KafkaConnectionFields({
           if (value && !usesSasl(value as SecurityProtocol)) form.clearFieldError('saslMechanism');
         }}
       />
-      <ProtocolNote protocol={f.securityProtocol} />
+      <div className={classes.choiceNote}>
+        <ProtocolNote protocol={f.securityProtocol} />
+      </div>
 
       {sasl ? (
         <>
@@ -131,7 +133,7 @@ export function KafkaConnectionFields({
             description="Optional. Name of a Spring SSL bundle holding the trust store and a client certificate."
             {...form.getInputProps('tlsBundle')}
           />
-          <Text size="xs" c="dimmed">
+          <Text size="xs" c="dimmed" className={classes.note}>
             Host name verification is always on: a broker whose certificate does not name the address it advertises is
             refused.
           </Text>
@@ -140,7 +142,6 @@ export function KafkaConnectionFields({
 
       <Select
         label="Schema registry"
-        description="None, or a Confluent-compatible registry."
         data={[
           { value: 'none', label: 'None' },
           { value: 'confluent', label: 'Confluent-compatible' },
@@ -159,7 +160,7 @@ export function KafkaConnectionFields({
         <>
           <TextInput
             label="Registry URL"
-            description="An http or https URL. For example: https://registry:8081"
+            description="An http or https URL, such as https://registry:8081."
             autoComplete="off"
             spellCheck={false}
             {...form.getInputProps('registryUrl')}
@@ -175,7 +176,7 @@ export function KafkaConnectionFields({
 
       <TextInput
         label="Kafka Connect URL"
-        description="Optional. The REST API of a Connect worker, an http or https URL. For example: https://connect:8083. Empty means no Connect."
+        description="Optional. The REST API of a Connect worker, such as https://connect:8083."
         autoComplete="off"
         spellCheck={false}
         {...form.getInputProps('connectUrl')}
@@ -191,7 +192,7 @@ export function KafkaConnectionFields({
           <Button
             variant="subtle"
             size="compact-sm"
-            className={classes.start}
+            className={classes.startText}
             onClick={() => {
               form.setFieldValue('connectUrl', '');
               form.setFieldValue('connectCredentials', '');
@@ -207,7 +208,7 @@ export function KafkaConnectionFields({
       <Button
         variant="subtle"
         size="compact-sm"
-        className={classes.start}
+        className={classes.startText}
         onClick={() => setAdvancedOpen((o) => !o)}
         aria-expanded={advancedOpen}
         leftSection={

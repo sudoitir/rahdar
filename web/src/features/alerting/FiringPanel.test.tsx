@@ -30,7 +30,7 @@ describe('FiringPanel', () => {
     renderWithProviders(<FiringPanel clusterId="c-1" />);
 
     expect(await screen.findByText('Nothing is firing')).toBeInTheDocument();
-    expect(screen.getByText(/Every enabled rule is currently OK/)).toBeInTheDocument();
+    expect(screen.getByText(/Every enabled rule is OK/)).toBeInTheDocument();
   });
 
   it('says the firing alerts could not be loaded instead of saying nothing is firing', async () => {

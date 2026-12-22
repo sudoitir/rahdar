@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Button, Group, Modal, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { Button, Modal, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
 import type { ApiError } from '../../kernel/api/request.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
+import { DialogActions } from '../../ui/DialogActions.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
@@ -216,19 +217,8 @@ export function RulesPanel() {
   });
 
   return (
-    <Section
-      title="Masking rules"
-      description={
-        <>
-          A rule masks a header, a property or a JSON body value wherever message content leaves Rahdar or is stored.
-          Values the detectors recognise are masked even without a rule. Credentials are never shown, and users with{' '}
-          <code>message:clear</code> see every other value in clear.
-        </>
-      }
-    >
+    <Section title="Masking rules" description="Masks a value wherever message content leaves Rahdar or is stored.">
       {canWrite ? null : <Text size="sm">{WRITE_REASON}</Text>}
-      <RemaskStatus />
-
       <DataTable
         variant="static"
         label="Masking rules"
@@ -239,8 +229,8 @@ export function RulesPanel() {
         loading={rules.isPending}
         error={rules.isError ? <ErrorState error={rules.error} onRetry={() => void rules.refetch()} /> : undefined}
         toolbar={{
-          start: (
-            <Button size="xs" onClick={openNew} disabled={!canWrite}>
+          primary: (
+            <Button onClick={openNew} disabled={!canWrite}>
               New rule
             </Button>
           ),
@@ -254,10 +244,15 @@ export function RulesPanel() {
           <EmptyState
             kind="empty"
             title="No masking rules"
-            description="A rule names a header, property or JSON body path whose value is masked wherever message content leaves Rahdar. Add one with New rule."
+            description="A rule names a header, property or JSON body path whose value is masked."
           />
         }
       />
+      <RemaskStatus />
+      <Text size="sm" c="dimmed">
+        Detectors mask what they recognise without a rule. Credentials are never shown; users with{' '}
+        <code>message:clear</code> see every other value.
+      </Text>
 
       <Modal
         opened={editing !== null}
@@ -294,7 +289,7 @@ export function RulesPanel() {
             />
             <Switch label="Enabled" {...form.getInputProps('enabled', { type: 'checkbox' })} />
             {saveError ? <ErrorState variant="inline" error={saveError} /> : null}
-            <Group justify="flex-end">
+            <DialogActions>
               <Button
                 variant="default"
                 onClick={() => setEditing(null)}
@@ -305,7 +300,7 @@ export function RulesPanel() {
               <Button type="submit" loading={create.isPending || update.isPending}>
                 Save rule
               </Button>
-            </Group>
+            </DialogActions>
           </Stack>
         </form>
       </Modal>

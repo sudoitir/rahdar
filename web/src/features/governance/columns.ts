@@ -32,7 +32,6 @@ export function ruleColumns({ controls }: RuleRows): Column<RuleView>[] {
       accessor: (r) => r.selector,
       cell: (r) => createElement(SelectorCell, { rule: r }),
       kind: 'code',
-      wrap: true,
       priority: 'essential',
     },
     {
@@ -43,7 +42,7 @@ export function ruleColumns({ controls }: RuleRows): Column<RuleView>[] {
       wrap: true,
       priority: 'high',
     },
-    { id: 'class', header: 'Class', accessor: (r) => r.dataClassLabel, kind: 'text', priority: 'low' },
+    { id: 'class', header: 'Class', accessor: (r) => r.dataClassLabel, kind: 'text', priority: 'low', min: 18 },
     { id: 'action', header: 'Action', accessor: actionWords, kind: 'text', priority: 'low' },
     {
       id: 'enabled',
@@ -56,10 +55,11 @@ export function ruleColumns({ controls }: RuleRows): Column<RuleView>[] {
     {
       id: 'changes',
       header: 'Changes',
-      accessor: (r) => (r.builtin ? 'Can be disabled, not deleted.' : 'Edit Delete'),
+      accessor: (r) => (r.builtin ? 'Cannot be deleted' : 'Edit Delete'),
       cell: (r) => createElement(RuleChanges, { rule: r, controls }),
       kind: 'status',
-      wrap: true,
+      // Two icons side by side.
+      min: 10,
       priority: 'essential',
     },
   ];
@@ -118,7 +118,8 @@ export function findingColumns({ zone, controls }: FindingRows): Column<FindingV
       accessor: (f) => (f.status === 'OPEN' ? 'Confirm Dismiss' : ''),
       cell: (f) => createElement(FindingDecision, { finding: f, controls }),
       kind: 'status',
-      wrap: true,
+      // Two buttons side by side, each with its padding.
+      min: 22,
       priority: 'essential',
     },
   ];

@@ -116,7 +116,13 @@ function Rest({ items }: Readonly<{ items: Trouble[] }>) {
     <>
       <TroubleRows items={long && !all ? items.slice(0, LISTED) : items} />
       {long ? (
-        <Button variant="subtle" size="compact-sm" aria-expanded={all} onClick={() => setAll(!all)}>
+        <Button
+          variant="subtle"
+          size="compact-sm"
+          className={classes.show}
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+        >
           {all ? 'Show fewer' : `Show all ${items.length}`}
         </Button>
       ) : null}

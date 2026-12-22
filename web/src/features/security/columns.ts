@@ -18,6 +18,7 @@ import {
   PermissionName,
   RoleActions,
   RoleName,
+  RolePermissions,
   TwoStepStatus,
   UserActions,
   UserEnabled,
@@ -87,13 +88,11 @@ export function userColumns({ controls }: UserRows): Column<UserView>[] {
     {
       id: 'actions',
       header: 'Actions',
-      accessor: () => 'Unlock Sessions Access check',
+      accessor: (u) => (u.lockedUntil ? 'Unlock Sessions Access' : 'Sessions'),
       cell: (u) => createElement(UserActions, { user: u, controls }),
       kind: 'status',
-      wrap: true,
-      // The buttons stack and never wrap their labels: the column is as wide as the longest, "Access check",
-      // with a button's padding, or that label is cut off.
-      min: 15,
+      // Two icons side by side.
+      min: 10,
       priority: 'essential',
     },
   ];
@@ -124,6 +123,7 @@ export function roleColumns({ onEdit, onDelete }: RoleRows): Column<RoleView>[] 
       id: 'permissions',
       header: 'Permissions',
       accessor: (r) => r.permissions.join(', '),
+      cell: (r) => createElement(RolePermissions, { role: r }),
       kind: 'code',
       wrap: true,
       priority: 'low',

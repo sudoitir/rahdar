@@ -54,7 +54,7 @@ export function ClustersPage() {
     <Page>
       <PageHeader
         title="Clusters"
-        description="Every cluster of every connected system you may read. Health is read the same way for every system, from each cluster’s conditions."
+        description="Every cluster you may read, with its health."
         actions={clusters.data && clusters.data.length > 0 ? <RegisterCluster /> : undefined}
       />
       {body}

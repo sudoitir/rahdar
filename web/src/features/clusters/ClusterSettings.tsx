@@ -28,18 +28,11 @@ function SectionBody({
   return <LoadingState label="Loading the cluster" blockSize={blockSize} />;
 }
 
-/** What each system's connection is made of, for the section's opening line. */
-function connectionWords(system: string | undefined): ReactNode {
-  if (system === 'kafka') {
-    return 'the bootstrap servers, the security protocol and mechanism, the credentials and the TLS bundle. A secret left empty keeps the stored one.';
-  }
-  if (system === 'rabbitmq') {
-    return 'the management URLs, the AMQP endpoints, the account or token and the TLS bundle. A secret left empty keeps the stored one, unless the URLs, endpoints or account change.';
-  }
-  if (system === 'activemq') {
-    return "each node's OpenWire and Jolokia addresses, the account and the TLS bundle. A password left empty keeps the stored one, unless the addresses or the user change.";
-  }
-  return 'the management address you gave, the pattern that gives every other node its own, and the management and Core accounts, which are stored separately.';
+/** When a stored secret has to be entered again, for the systems that ask for it. */
+function secretWords(system: string | undefined): string {
+  if (system === 'rabbitmq') return ' A changed URL, endpoint or account needs its secret again.';
+  if (system === 'activemq') return ' A changed address or user needs the password again.';
+  return '';
 }
 
 /** Settings section: how Rahdar connects to this cluster, checked before it is saved. */
@@ -47,9 +40,8 @@ export function ConnectionSection({ clusterId }: Readonly<{ clusterId: string }>
   const cluster = useCluster(clusterId);
   return (
     <>
-      <Text size="sm" c="dimmed" mb="sm" className={classes.intro}>
-        How Rahdar reaches <strong>{cluster.data?.name ?? 'this cluster'}</strong>:{' '}
-        {connectionWords(cluster.data?.system.id)} Check a change first; nothing is saved until you save it.
+      <Text size="sm" c="dimmed" className={classes.intro}>
+        Check a change first; nothing is saved until you save it.{secretWords(cluster.data?.system.id)}
       </Text>
       <SectionBody cluster={cluster} blockSize="24rem">
         {(data) => {
