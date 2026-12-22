@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.jobs;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -14,6 +15,9 @@ class JobHistory {
 
     /** @param outcome null for a job that has not run yet; {@code completedAt} is then when it was first scheduled */
     record LastRun(Instant completedAt, Instant startedAt, JobStatus.JobOutcome outcome) {}
+
+    /** How many runs of a job the log keeps. */
+    private static final int KEPT = 50;
 
     private final JdbcTemplate jdbc;
 
@@ -54,5 +58,32 @@ class JobHistory {
                 Timestamp.from(run.startedAt()),
                 run.outcome().name(),
                 jobId);
+    }
+
+    /** The job's last runs, newest first. */
+    List<JobRun> runs(String jobId) {
+        return jdbc.query(
+                "SELECT started_at, completed_at, outcome, error FROM job_run_log WHERE job_id = ? ORDER BY id DESC",
+                (rs, _) -> new JobRun(
+                        rs.getTimestamp("started_at").toInstant(),
+                        rs.getTimestamp("completed_at").toInstant(),
+                        JobStatus.JobOutcome.valueOf(rs.getString("outcome")),
+                        rs.getString("error")),
+                jobId);
+    }
+
+    /** Adds a run to the job's log, and removes what is beyond the last {@value #KEPT}. */
+    void log(String jobId, LastRun run, String error) {
+        jdbc.update(
+                "INSERT INTO job_run_log (started_at, completed_at, job_id, outcome, error) VALUES (?, ?, ?, ?, ?)",
+                Timestamp.from(run.startedAt()),
+                Timestamp.from(run.completedAt()),
+                jobId,
+                run.outcome().name(),
+                error);
+        jdbc.update("""
+                DELETE FROM job_run_log WHERE job_id = ? AND id <=
+                    (SELECT id FROM job_run_log WHERE job_id = ? ORDER BY id DESC OFFSET ? LIMIT 1)
+                """, jobId, jobId, KEPT);
     }
 }

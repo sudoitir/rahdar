@@ -84,6 +84,49 @@ const TABLES = [
   },
 ];
 
+const DATABASE = {
+  bytes: 88_000_000_000,
+  limitBytes: 108_000_000_000,
+  usedPercent: 81,
+  growthBytes: 7_000_000_000,
+  daysToLimit: 19,
+};
+
+const COUNTS = { runs: 3, failures: 0, timeouts: 0, lockLost: 0, overruns: 0, degraded: false };
+const JOBS = [
+  {
+    ...COUNTS,
+    id: 'metric-packing',
+    featureId: 'scrape',
+    scope: 'INSTALLATION',
+    lastStart: '2026-09-30T02:00:00Z',
+    lastEnd: '2026-09-30T02:00:04Z',
+    lastOutcome: 'SUCCEEDED',
+    nextRun: '2026-09-30T02:05:04Z',
+  },
+  {
+    ...COUNTS,
+    id: 'housekeeping',
+    featureId: 'lifecycle',
+    scope: 'INSTALLATION',
+    lastStart: '2026-09-30T03:30:00Z',
+    lastEnd: '2026-09-30T03:31:00Z',
+    lastOutcome: 'FAILED',
+    lastError: 'canceling statement due to lock timeout',
+    failures: 1,
+    nextRun: '2026-10-01T03:30:00Z',
+  },
+];
+const RUNS = [
+  {
+    startedAt: '2026-09-30T03:30:00Z',
+    completedAt: '2026-09-30T03:31:00Z',
+    outcome: 'FAILED',
+    error: 'canceling statement due to lock timeout',
+  },
+  { startedAt: '2026-09-29T03:30:00Z', completedAt: '2026-09-29T03:30:20Z', outcome: 'SUCCEEDED' },
+];
+
 const ME = {
   id: 'u1',
   username: 'admin',
@@ -95,7 +138,9 @@ function bodyFor(path: string): unknown {
   if (path.endsWith('/auth/me')) return ME;
   if (path.endsWith('/me/access')) return accessFor(ME.grants);
   if (path.endsWith('/data/stores')) return { stores: STORES };
-  if (path.endsWith('/data/health')) return { tables: TABLES };
+  if (path.endsWith('/data/health')) return { database: DATABASE, tables: TABLES };
+  if (path.endsWith('/system/jobs')) return { data: JOBS, page: 0, size: 500, total: JOBS.length };
+  if (path.endsWith('/runs')) return { runs: RUNS };
   return {};
 }
 
@@ -144,6 +189,7 @@ function watchShift(): () => number {
 const VIEWS = [
   { name: 'retention', search: '', ready: /^Broker events/ },
   { name: 'storage health', search: '?view=health', ready: 'broker_event' },
+  { name: 'jobs', search: '?view=jobs', ready: /^Housekeeping/ },
 ] as const;
 
 describe.each(VIEWS)('Data, $name', ({ search, ready }) => {

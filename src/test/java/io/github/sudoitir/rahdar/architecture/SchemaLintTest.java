@@ -109,6 +109,32 @@ class SchemaLintTest extends PostgresIntegrationTest {
     }
 
     /**
+     * An index whose columns another one begins with costs every write and serves no read the other does not. One that is
+     * unique, partial or over an expression is there for another reason.
+     */
+    @Test
+    void noIndexRepeatsTheStartOfAnother() {
+        List<String> repeated = jdbc.queryForList("""
+                SELECT i.indexrelid::regclass || ' repeats ' || o.indexrelid::regclass
+                  FROM pg_index i
+                  JOIN pg_class c ON c.oid = i.indrelid AND NOT c.relispartition
+                  JOIN pg_namespace n ON n.oid = c.relnamespace
+                  JOIN pg_class ic ON ic.oid = i.indexrelid
+                  JOIN pg_index o ON o.indrelid = i.indrelid AND o.indexrelid <> i.indexrelid
+                  JOIN pg_class oc ON oc.oid = o.indexrelid AND oc.relam = ic.relam
+                 WHERE NOT i.indisunique AND i.indpred IS NULL AND o.indpred IS NULL
+                   AND i.indexprs IS NULL AND o.indexprs IS NULL
+                   AND ic.relam = (SELECT oid FROM pg_am WHERE amname = 'btree')
+                   AND (o.indkey::text || ' ') LIKE (i.indkey::text || ' %%')
+                   AND (o.indoption::text || ' ') LIKE (i.indoption::text || ' %%')
+                   AND (o.indclass::text || ' ') LIKE (i.indclass::text || ' %%')
+                   AND %s
+                 ORDER BY 1
+                """.formatted(SCHEMA), String.class);
+        assertThat(repeated).as("indexes another one makes redundant").isEmpty();
+    }
+
+    /**
      * The insert-heavy partitioned tables, whose PartitionSpec sets {@code autovacuum_vacuum_insert_threshold}
      * (insert-only history vacuums on inserts). {@code message_index} is absent on purpose: its rows are
      * re-observed and updated, so its spec sets the dead-row scale factor instead.
