@@ -11,6 +11,24 @@ function whoDecides(approvals: PluginApprovalsView): string {
     : 'It handed nothing over. Only these policies decide afterwards:';
 }
 
+const DECIDE = 'approval:decide';
+
+/**
+ * How many roles gain or lose the right to approve. What a role got at the hand-over counts from the moment the plugin
+ * stops, so it gains it then, unless it loses it at the same time.
+ */
+function whoMayApprove({ given, grants, takenBack }: PluginApprovalsView): string | null {
+  const roles = (list: PluginApprovalsView['grants']) =>
+    new Set(list.filter((grant) => grant.permission === DECIDE).map((grant) => grant.roleId));
+  const losing = roles(takenBack);
+  const gain = [...roles([...given, ...grants])].filter((role) => !losing.has(role)).length;
+  const lose = losing.size;
+  const gains = gain > 0 ? `${count(gain, 'role')} ${gain === 1 ? 'gains' : 'gain'}` : null;
+  const verb = lose === 1 ? 'loses' : 'lose';
+  if (lose === 0) return gains && `${gains} the right to approve.`;
+  return gains ? `${gains} and ${lose} ${verb} the right to approve.` : `${count(lose, 'role')} ${verb} the right to approve.`;
+}
+
 /** What stopping the plugin that decides about approvals leads to, and the tick it needs when changes would run unheld. */
 export function ApprovalsAfter({
   approvals,
@@ -24,6 +42,7 @@ export function ApprovalsAfter({
   onAccept: (accepted: boolean) => void;
 }>) {
   const open = count(approvals.openRequests.length, 'open request');
+  const approvers = whoMayApprove(approvals);
   return (
     <Stack gap="xs">
       <Text size="sm">{whoDecides(approvals)}</Text>
@@ -56,7 +75,7 @@ export function ApprovalsAfter({
       ) : null}
       {approvals.noticeRoutes.length > 0 ? (
         <>
-          <Text size="sm">These channels hear about requests from then on:</Text>
+          <Text size="sm">Then told about requests:</Text>
           <List size="sm" aria-label="Channels that hear about requests">
             {approvals.noticeRoutes.map((route) => (
               <List.Item key={route.channelId}>{route.channel}</List.Item>
@@ -64,6 +83,7 @@ export function ApprovalsAfter({
           </List>
         </>
       ) : null}
+      {approvers ? <Text size="sm">{approvers}</Text> : null}
       {open ? <Text size="sm">{open} will be cancelled.</Text> : null}
       {approvals.needsConfirmation ? (
         <Checkbox

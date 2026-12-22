@@ -35,6 +35,7 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Result;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteOutcome;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteResult;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.SwitchObstacle;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Version;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Clearance;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
@@ -708,6 +709,44 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
 
         assertThat(shown(disabling)).contains("got at the hand-over", ApprovalPermissions.DECIDE, "cannot be told");
+    }
+
+    @Test
+    void thePluginIsToldWhatIsInTheWayAndWhatRolesGotAsTheRemovalSaysIt() {
+        Result preview = handOver.preview(purges());
+        assertThat(preview.given()).as("nothing was given yet").isEmpty();
+
+        Result first = stage(purges());
+        Result again = stage(purges());
+
+        assertThat(first.given()).containsExactlyInAnyOrderElementsOf(first.grants());
+        assertThat(first.obstacles()).isEmpty();
+        assertThat(again.grants()).as("by this call").isEmpty();
+        assertThat(again.given()).as("so far").isNotEmpty().isEqualTo(outlook().given());
+
+        jdbc.update("UPDATE app_user SET disabled = true WHERE id = ?", carol.id());
+        Result blocked = stage(purges());
+
+        assertThat(blocked.stored()).isTrue();
+        assertThat(blocked.obstacles())
+                .contains(new SwitchObstacle(
+                        ApprovalProblems.APPROVER_QUORUM.slug(),
+                        outlook().obstacles().getFirst().detail()))
+                .hasSameSizeAs(outlook().obstacles());
+        assertThat(handOver.preview(purges()).obstacles()).isEqualTo(blocked.obstacles());
+        handOver.withdraw();
+        assertThat(handOver.preview(purges()).given()).isEmpty();
+    }
+
+    /** One that is refused stored nothing, and what is said is what was there before. */
+    @Test
+    void aRefusedHandOverStillSaysHowThingsStand() {
+        stage(purges());
+
+        Result refused = stage(offer(new Policy(UUID.randomUUID(), List.of(version(1, "Gone", "no.longer.there")))));
+
+        assertThat(refused.stored()).isFalse();
+        assertThat(refused.given()).isNotEmpty().isEqualTo(outlook().given());
     }
 
     // ---- a plugin that is in the way ---------------------------------------------------------------------

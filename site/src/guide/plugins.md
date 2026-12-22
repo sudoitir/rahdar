@@ -709,6 +709,7 @@ named `<plugin id>:<name>`, and no two operations share a type or a parameters r
 - **Its policies can move to Rahdar's own.** Inject `ApprovalHandOver` and call `stage` with every policy, all its versions,
   and what your operation types are called in Rahdar; call it again after each change. They wait, and decide from the moment
   the plugin is disabled. Roles that hold your approver permission get `approval:decide`. `preview` says what would happen,
+  both say what is in the way of disabling the plugin and what roles got so far,
   and `withdraw` takes it back. Call it from a job or a request, never while the plugin starts. Pass `noticeRoutes` when your
   plugin tells notification channels about requests: Rahdar goes on with it from the moment the plugin is disabled, and
   drops what the approval provider queues after that. What it had not sent yet is lost, so do not fall behind. If it is enabled again later, start from the newest event, or it repeats old ones.

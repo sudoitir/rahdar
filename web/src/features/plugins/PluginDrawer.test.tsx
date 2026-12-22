@@ -436,6 +436,25 @@ describe('PluginDrawer: confirmations', () => {
     },
   );
 
+  it.each([
+    { given: ['a', 'b'], grants: ['b'], takenBack: [], says: '2 roles gain the right to approve.' },
+    { given: ['a', 'b'], grants: [], takenBack: ['b'], says: '1 role gains and 1 loses the right to approve.' },
+    { given: ['a', 'b'], grants: [], takenBack: ['a', 'b'], says: '2 roles lose the right to approve.' },
+  ])('says that $says', async ({ given, grants, takenBack, says }) => {
+    const roles = (ids: string[]) =>
+      ids.flatMap((id) => [
+        { roleId: id, role: id, permission: 'approval:decide' },
+        { roleId: `${id}-other`, role: id, permission: 'approval:manage' },
+      ]);
+    server.use(removal(approvals({ given: roles(given), grants: roles(grants), takenBack: roles(takenBack) })));
+    const { user } = setup(plugin());
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    expect(await within(dialog).findByText(says)).toBeInTheDocument();
+  });
+
   it.each(['Disable', 'Uninstall'])(
     '%s needs a tick, by keyboard too, when nothing is held afterwards',
     async (verb) => {
