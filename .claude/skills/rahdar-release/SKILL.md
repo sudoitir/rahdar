@@ -27,9 +27,9 @@ See [ADR-0042](../../../docs/adr/0042-calver-releases-on-docker-hub.md) for why.
 ## `main` is published each night as `:nightly`
 
 Pull requests carry the whole verification; `main` does not re-test ([ADR-0126](../../../docs/adr/0126-pull-requests-verify-main-releases-what-changed.md)).
-The ruleset requires the one `ci-ok` check on a branch that is up to date with `main`,
-so the merge commit is the tree CI verified. A ready PR is merged with `gh pr merge <n> --merge` once the gate and Sonar have passed, and
-not before ([ADR-0278](../../../docs/adr/0278-a-pull-request-is-brought-up-to-date-by-its-author.md)).
+The ruleset requires the one `ci-ok` check, on a branch that may be behind `main`, so check that the newest pull
+requests are green before a release. A ready PR is merged with `gh pr merge <n> --merge` once the gate and Sonar have passed, and
+not before ([ADR-0280](../../../docs/adr/0280-a-pull-request-merges-on-its-own-green-check.md)).
 
 `nightly.yml` runs at 02:17 UTC (and by hand, with `force` to build regardless). It publishes
 `sudoit1/rahdar:nightly` when `main` changed what the image is built from (`src/`, `web/`, `clients/`,
