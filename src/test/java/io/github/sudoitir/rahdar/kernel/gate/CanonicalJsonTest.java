@@ -134,6 +134,14 @@ class CanonicalJsonTest {
     }
 
     @Test
+    void whatNobodyStoresHasNoCapAndIsTheSameForm() {
+        String large = "a".repeat(CanonicalJson.MAX_BYTES * 2);
+
+        assertThat(CanonicalJson.writeAnySize(new Text(large))).isEqualTo("{\"text\":\"" + large + "\"}");
+        assertThat(CanonicalJson.writeAnySize(golden())).isEqualTo(GOLDEN);
+    }
+
+    @Test
     void countsTheCapInUtf8Bytes() {
         int overhead = "{\"text\":\"\"}".length();
         String twoByteChars = "é".repeat((CanonicalJson.MAX_BYTES - overhead) / 2 + 1);

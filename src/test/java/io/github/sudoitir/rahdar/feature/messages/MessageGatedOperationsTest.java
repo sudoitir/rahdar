@@ -12,10 +12,13 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.MessageDeleteParams;
 import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.MessageMoveParams;
 import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.QueuePurgeParams;
+import io.github.sudoitir.rahdar.feature.messages.MessageService.MessageSendParams;
 import io.github.sudoitir.rahdar.feature.messages.MessageService.Outcome;
 import io.github.sudoitir.rahdar.feature.messages.MessageService.Reach;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.MessageActionRequest;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.SendMessageRequest;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
+import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -24,8 +27,10 @@ import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.broker.MessageKind;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.assertj.core.groups.Tuple;
@@ -192,5 +197,52 @@ class MessageGatedOperationsTest {
         assertThat(effect.detail()).isEqualTo("same configuration");
         assertThat(effect.count()).isEqualTo(40);
         verify(messages).purge(CLUSTER, id, false, false);
+    }
+
+    // ---- send --------------------------------------------------------------------
+
+    private static MessageSendParams sendParams() {
+        SendMessageRequest request = new SendMessageRequest(
+                MessageKind.TEXT, true, "s3cret body", Map.of("correlationId", "s3cret-c"), Map.of("p", "s3cret-p"));
+        return new MessageSendParams(
+                CLUSTER,
+                "orders",
+                null,
+                false,
+                null,
+                MessageKind.TEXT,
+                true,
+                null,
+                11,
+                1,
+                1,
+                SealedContent.of(request));
+    }
+
+    @Test
+    void aSendShowsWhereItGoesAndHowLargeItIsAndRedactsWhatItSays() {
+        GatedOperation<MessageSendParams> send = operations.messageSendOperation(messages, clusters);
+        MessageSendParams params = sendParams();
+
+        assertThat(send.type()).isEqualTo("message.send");
+        assertThat(send.traits(params)).isEmpty();
+        assertThat(send.summary(params)).isEqualTo("Send 1 message to orders on prod-eu");
+        assertThat(send.display(params))
+                .contains(DisplayRow.of("To", "orders"), DisplayRow.of("Body", "text, 11 characters, not shown"));
+        assertThat(send.display(params).toString()).doesNotContain("s3cret");
+        assertThat(params.toString()).doesNotContain(params.content());
+        assertThat(send.redactedPaths()).containsExactly("/content");
+    }
+
+    @Test
+    void aSendIsPinnedToWhereTheQueueIsBoundAndReplaysItself() {
+        MessageSendParams params = sendParams();
+        when(messages.sendState(params)).thenReturn("DESTINATION|orders.addr");
+        GatedOperation<MessageSendParams> send = operations.messageSendOperation(messages, clusters);
+
+        assertThat(send.estimate(params)).isEqualTo(new Effect(1, "messages", "DESTINATION|orders.addr", null));
+        send.replay(params);
+
+        verify(messages).replay(params);
     }
 }

@@ -558,7 +558,8 @@ class MessageServiceTest {
 
         assertThat(result)
                 .isEqualTo(new Attempt.Failed<Outcome>(BrokerConnectionException.Kind.CREDENTIALS_REJECTED, "denied"));
-        verify(audit).fail(event, "denied");
+        // The caller reads the broker's words; the trail does not keep them, because they can quote the message.
+        verify(audit).fail(event, "The broker did not take the message. The broker rejected these credentials.");
         verify(hub, never()).publishAbout(any(UUID.class), anyString(), anyCollection(), anyCollection());
     }
 

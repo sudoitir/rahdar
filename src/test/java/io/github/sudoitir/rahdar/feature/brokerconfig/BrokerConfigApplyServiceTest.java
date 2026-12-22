@@ -15,6 +15,7 @@ import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigApplyOutcome.N
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigApplyOutcome.StepApply;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigApplyOutcome.StepStatus;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigApplyOutcome.Verification;
+import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigApplyService.ConfigApplyParams;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigDocument.AddressSettingDecl;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigService.Source;
 import io.github.sudoitir.rahdar.feature.brokerconfig.internal.persistence.BrokerConfigApplyEntity.Outcome;
@@ -23,9 +24,17 @@ import io.github.sudoitir.rahdar.feature.brokerconfig.internal.persistence.Broke
 import io.github.sudoitir.rahdar.feature.brokerconfig.internal.persistence.BrokerConfigNodeStateEntity.Basis;
 import io.github.sudoitir.rahdar.feature.brokerconfig.internal.persistence.BrokerConfigNodeStateEntity.State;
 import io.github.sudoitir.rahdar.feature.brokerconfig.internal.persistence.BrokerConfigNodeStateRepository;
+import io.github.sudoitir.rahdar.kernel.approval.OperationTypes;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventEntity;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventRepository;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
+import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
+import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
+import io.github.sudoitir.rahdar.kernel.gate.Trait;
+import io.github.sudoitir.rahdar.kernel.security.Grant;
+import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
+import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
@@ -50,13 +59,18 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The apply contract (ADR-0067 D3, D4, D7, D12): canary first, verified by a
@@ -97,6 +111,15 @@ class BrokerConfigApplyServiceTest extends PostgresIntegrationTest {
 
     @Autowired
     BrokerConfigNodeStateRepository nodeStates;
+
+    @Autowired
+    OperationTypes types;
+
+    @Autowired
+    GatedOperation<ConfigApplyParams> configApplyOperation;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @MockitoBean
     BrokerConnections connections;
@@ -689,5 +712,186 @@ class BrokerConfigApplyServiceTest extends PostgresIntegrationTest {
                 .filter(s -> s.getNodeId().equals(nodeId))
                 .findFirst()
                 .orElseThrow();
+    }
+
+    // ---- as an operation -----------------------------------------------------
+
+    private List<String> recorded() {
+        return jdbc.queryForList(
+                "SELECT type || ' ' || state FROM operation_run WHERE cluster_id = ? ORDER BY id",
+                String.class,
+                clusterId);
+    }
+
+    @Test
+    void anApplyIsOneOperationAndOneThatHaltsIsPartial() {
+        declare(MATCH, Map.of("maxSizeBytes", 10_485_760L));
+        apply.apply(clusterId, confirmed(apply.plan(clusterId, BrokerConfigApplyRequest.everything())));
+        declare(MATCH, Map.of("maxSizeBytes", 20_971_520L));
+        doAnswer(inv -> {
+                    UUID nodeId = nodeFor(inv.getArgument(0));
+                    if (nodeId.equals(secondId)) {
+                        throw new ManagementRefusal(ManagementRefusal.Kind.ARGUMENT, "no");
+                    }
+                    broker.get(nodeId).put(inv.getArgument(2), inv.getArgument(3));
+                    return null;
+                })
+                .when(ops)
+                .addAddressSettings(any(), anyString(), anyString(), any());
+
+        apply.apply(clusterId, confirmed(apply.plan(clusterId, BrokerConfigApplyRequest.everything())));
+
+        assertThat(recorded())
+                .containsExactly(
+                        "artemis.configuration.declare SUCCEEDED",
+                        "artemis.configuration.apply SUCCEEDED",
+                        "artemis.configuration.declare SUCCEEDED",
+                        "artemis.configuration.apply PARTIAL");
+    }
+
+    @Test
+    void whatWasApprovedIsRefusedOnceTheClusterOrTheDeclarationMoved() {
+        declare(MATCH, Map.of("maxSizeBytes", 10_485_760L));
+        ConfigApplyParams asked = apply.planApply(clusterId, BrokerConfigApplyRequest.everything());
+        assertThat(asked.planHash()).isNotBlank();
+        String key = configApplyOperation.estimate(asked).etag();
+        assertThat(configApplyOperation.estimate(asked).etag()).isEqualTo(key);
+
+        // The value it replaces is another one now, though what it would write is the same.
+        broker.computeIfAbsent(firstId, _ -> new HashMap<>()).put(MATCH, Map.of("maxSizeBytes", 5L));
+        assertThat(configApplyOperation.estimate(asked).etag()).isNotEqualTo(key);
+
+        // And the run compares the plan again under the lock.
+        broker.get(firstId).put(MATCH, Map.of("maxSizeBytes", 10_485_760L));
+        assertThatThrownBy(() -> apply.replay(asked))
+                .isInstanceOfSatisfying(
+                        ConflictException.class,
+                        e -> assertThat(e.type()).isEqualTo(BrokerConfigProblems.PLAN_CHANGED));
+        declare(MATCH, Map.of("maxSizeBytes", 1L));
+        assertThatThrownBy(() -> apply.replay(asked))
+                .isInstanceOfSatisfying(
+                        ConflictException.class,
+                        e -> assertThat(e.type()).isEqualTo(BrokerConfigProblems.STALE_REVISION));
+
+        verify(ops, never()).addAddressSettings(any(), anyString(), anyString(), any());
+        assertThat(recorded()).filteredOn(r -> r.contains("apply")).containsOnly("artemis.configuration.apply FAILED");
+    }
+
+    @Test
+    void theValuesAnApproverReadAreComparedAgainUnderTheLock() {
+        broker.computeIfAbsent(firstId, _ -> new HashMap<>()).put(MATCH, Map.of("maxSizeBytes", 5L));
+        declare(MATCH, Map.of("maxSizeBytes", 10_485_760L));
+        ConfigApplyParams asked = apply.planApply(clusterId, BrokerConfigApplyRequest.everything());
+
+        // It would still write the same, so the plan has the same hash; it would replace something else.
+        broker.get(firstId).put(MATCH, Map.of("maxSizeBytes", 7L));
+        assertThat(apply.planApply(clusterId, BrokerConfigApplyRequest.everything())
+                        .planHash())
+                .isEqualTo(asked.planHash());
+        assertThatThrownBy(() -> apply.replay(asked))
+                .isInstanceOfSatisfying(
+                        ConflictException.class,
+                        e -> assertThat(e.type()).isEqualTo(BrokerConfigProblems.PLAN_CHANGED));
+
+        verify(ops, never()).addAddressSettings(any(), anyString(), anyString(), any());
+    }
+
+    @Test
+    void whatAnAddressHoldsRightNowIsNotPartOfTheRequest() {
+        AtomicLong held = new AtomicLong(1_000);
+        when(ops.read(any(), any(), anyString(), any()))
+                .thenAnswer(inv -> new ObservedNodeConfig(
+                        inv.getArgument(1),
+                        inv.getArgument(2),
+                        true,
+                        Map.of("orders.in", Set.of("ANYCAST")),
+                        Map.of(),
+                        Map.of(),
+                        Map.of(),
+                        Map.of(),
+                        Map.of(),
+                        Map.of("orders.in", new ObservedNodeConfig.AddressUsage(held.incrementAndGet(), held.get())),
+                        null));
+        declare(MATCH, Map.of("maxSizeBytes", 10L));
+        BrokerConfigApplyRequest request = confirmed(apply.plan(clusterId, BrokerConfigApplyRequest.everything()));
+        assertThat(request.acknowledgedHazards()).anyMatch(id -> id.contains("LIMIT_BELOW_USAGE"));
+
+        ConfigApplyParams asked = apply.planApply(clusterId, request);
+
+        assertThat(apply.planApply(clusterId, request)).isEqualTo(asked);
+        assertThat(configApplyOperation.estimate(asked)).isEqualTo(configApplyOperation.estimate(asked));
+    }
+
+    @Test
+    void whatABrokerSaysOfAStepItRefusedIsKeptWithoutThePasswordItQuotes() {
+        declare(MATCH, Map.of("maxSizeBytes", 10L));
+        doThrow(new ManagementRefusal(ManagementRefusal.Kind.ARGUMENT, "refused {\\\"password\\\":\\\"s3 cret\\\"}"))
+                .when(ops)
+                .addAddressSettings(any(), anyString(), anyString(), any());
+
+        BrokerConfigApplyOutcome outcome =
+                apply.apply(clusterId, confirmed(apply.plan(clusterId, BrokerConfigApplyRequest.everything())));
+
+        assertThat(outcome.toString()).contains("refused").doesNotContain("s3 cret");
+    }
+
+    @Test
+    void aPlanThatOnlyRetriesMoreIsNotDestructiveAndOneThatDropsPagedMessagesIs() {
+        broker.computeIfAbsent(firstId, _ -> new HashMap<>()).put(MATCH, Map.of("maxDeliveryAttempts", 3));
+        broker.computeIfAbsent(secondId, _ -> new HashMap<>()).put(MATCH, Map.of("maxDeliveryAttempts", 3));
+        declare(MATCH, Map.of("maxDeliveryAttempts", 9));
+        assertThat(traitsOfApply()).containsExactly(Trait.SETTINGS);
+
+        declare(MATCH, Map.of("maxDeliveryAttempts", 9, "pageFullMessagePolicy", "DROP"));
+        assertThat(traitsOfApply()).containsExactlyInAnyOrder(Trait.SETTINGS, Trait.DESTRUCTIVE);
+    }
+
+    private Set<Trait> traitsOfApply() {
+        BrokerConfigApplyRequest all = confirmed(apply.plan(clusterId, BrokerConfigApplyRequest.everything()));
+        return configApplyOperation.traits(apply.planApply(clusterId, all));
+    }
+
+    @Test
+    void theApproverReadsEachChangeAndAPlanThatDropsMessagesIsDestructive() {
+        declare(MATCH, Map.of("maxSizeBytes", 10_485_760L, "addressFullMessagePolicy", "DROP"));
+        BrokerConfigApplyOutcome preview = apply.plan(clusterId, BrokerConfigApplyRequest.everything());
+
+        ConfigApplyParams asked = apply.planApply(clusterId, confirmed(preview));
+
+        assertThat(configApplyOperation.traits(asked)).containsExactlyInAnyOrder(Trait.SETTINGS, Trait.DESTRUCTIVE);
+        assertThat(configApplyOperation.summary(asked)).startsWith("Apply revision 1 of the declared configuration on");
+        assertThat(configApplyOperation.display(asked))
+                .contains(DisplayRow.of("Nodes", "a-first, b-second"))
+                .anySatisfy(row -> assertThat(row.label()).isEqualTo("Warning"))
+                .anySatisfy(row -> {
+                    assertThat(row.label()).isEqualTo("Address setting " + MATCH);
+                    assertThat(row.to()).contains("maxSizeBytes 10485760").contains("DROP");
+                });
+        assertThat(JsonMapper.builder().build().readValue(CanonicalJson.write(asked), ConfigApplyParams.class))
+                .isEqualTo(asked);
+    }
+
+    @Test
+    void anApplyRunsByItsTypeAndIsRefusedWhenThereIsNothingToApply() {
+        declare(MATCH, Map.of("maxSizeBytes", 10_485_760L));
+        Map<String, Object> input = Map.of("clusterId", clusterId.toString());
+        // The record of a run is its requester's to read, so there has to be one.
+        RahdarPrincipal operator = new RahdarPrincipal(
+                UUID.randomUUID(),
+                "operator",
+                Set.of(new Grant(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, Set.of("*"))),
+                false);
+        SecurityContextHolder.getContext()
+                .setAuthentication(
+                        UsernamePasswordAuthenticationToken.authenticated(operator, null, operator.getAuthorities()));
+
+        String etag = types.preview("artemis.configuration.apply", input).etag();
+        types.run("artemis.configuration.apply", input, etag);
+
+        assertThat(broker.get(secondId)).containsKey(MATCH);
+        assertThatThrownBy(() -> types.preview("artemis.configuration.apply", input))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("nothing to apply");
+        assertThat(recorded()).filteredOn(r -> r.contains("apply")).hasSize(1);
     }
 }

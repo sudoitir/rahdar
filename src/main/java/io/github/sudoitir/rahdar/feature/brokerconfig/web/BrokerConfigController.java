@@ -29,6 +29,7 @@ import io.github.sudoitir.rahdar.feature.brokerconfig.web.BrokerConfigViews.Revi
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import jakarta.validation.Valid;
@@ -83,6 +84,7 @@ public class BrokerConfigController {
     }
 
     /** Save a new revision; {@code 409 stale-revision} when someone saved first. */
+    @HeldResponse
     @PutMapping
     @ResponseStatus(HttpStatus.CREATED)
     public DeclarationView save(@PathVariable UUID clusterId, @Valid @RequestBody SaveDeclarationRequest request) {
@@ -95,6 +97,7 @@ public class BrokerConfigController {
                 request.confirm()));
     }
 
+    @HeldResponse
     @PatchMapping("/mode")
     public DeclarationView configure(@PathVariable UUID clusterId, @Valid @RequestBody ConfigureRequest request) {
         return DeclarationView.of(config.configure(
@@ -166,6 +169,7 @@ public class BrokerConfigController {
      * Declare the appliable recommendations as a new revision. Nothing is written to
      * a broker: the caller opens the plan and applies it through the ordinary gates.
      */
+    @HeldResponse
     @PostMapping("/recommendations/declare")
     @ResponseStatus(HttpStatus.CREATED)
     public DeclarationView declareRecommended(
@@ -202,6 +206,7 @@ public class BrokerConfigController {
      * refuses when the plan changed since the preview, when a High hazard is not
      * acknowledged, or when another apply holds the cluster.
      */
+    @HeldResponse
     @PostMapping("/apply")
     public ApplyOutcomeView apply(
             @PathVariable UUID clusterId,
@@ -257,6 +262,7 @@ public class BrokerConfigController {
     }
 
     /** Store or replace one. The declaration carries only {@code ref}; the secret goes into the vault. */
+    @HeldResponse
     @PutMapping("/bridge-credentials/{ref}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void setBridgeCredential(
@@ -266,6 +272,7 @@ public class BrokerConfigController {
         config.setBridgeCredential(clusterId, ref, request.username(), request.password());
     }
 
+    @HeldResponse
     @DeleteMapping("/bridge-credentials/{ref}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void forgetBridgeCredential(@PathVariable UUID clusterId, @PathVariable String ref) {

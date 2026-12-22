@@ -31,6 +31,7 @@ import io.github.sudoitir.rahdar.feature.brokerconfig.internal.persistence.Broke
 import io.github.sudoitir.rahdar.feature.brokerconfig.internal.persistence.BrokerConfigRevisionRepository;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
@@ -47,6 +48,7 @@ import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.platform.clusters.RegistrationAdoption;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.support.NoApprovalGate;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisNode;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisNodes;
 import io.github.sudoitir.rahdar.system.artemis.BrokerConnectors;
@@ -63,6 +65,8 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -120,7 +124,10 @@ class BrokerConfigServiceTest {
                 audit,
                 actors,
                 mapper,
-                artemisNodes);
+                artemisNodes,
+                NoApprovalGate.operationGate(),
+                new AuditedChange(audit, new TransactionTemplate(mock(PlatformTransactionManager.class))));
+        when(secrets.stateKey(eq(CLUSTER), anyString())).thenReturn("sealed-1");
         when(cluster.getName()).thenReturn("prod");
         when(clusters.cluster(CLUSTER)).thenReturn(Optional.of(cluster));
         when(settings.duration(BrokerConfigSettings.DRIFT_INTERVAL)).thenReturn(Duration.ofMillis(200));
@@ -304,7 +311,8 @@ class BrokerConfigServiceTest {
         when(revisions.findById(101L))
                 .thenAnswer(invocation -> Optional.of(revisionEntity(1, 101L, document("orders"), Source.EDIT)));
         when(declarations.findById(CLUSTER))
-                .thenReturn(Optional.empty())
+                .thenReturn(Optional.empty()) // what the change is planned against
+                .thenReturn(Optional.empty()) // and what it is saved over
                 .thenReturn(Optional.of(new BrokerConfigDeclarationEntity(CLUSTER, 101L)));
 
         saved = service.save(CLUSTER, document("orders"), null, "  first  ", Source.EDIT);
@@ -395,7 +403,8 @@ class BrokerConfigServiceTest {
         when(lock.isHeld(CLUSTER, ClusterLock.Scope.CONFIG_APPLY)).thenReturn(false);
         when(revisions.findById(101L)).thenReturn(Optional.of(revisionEntity(1, 101L, document("a"), Source.ADOPT)));
         when(declarations.findById(CLUSTER))
-                .thenReturn(Optional.empty())
+                .thenReturn(Optional.empty()) // what the change is planned against
+                .thenReturn(Optional.empty()) // and what it is saved over
                 .thenReturn(Optional.of(new BrokerConfigDeclarationEntity(CLUSTER, 101L)));
 
         service.save(CLUSTER, document("a"), null, null, Source.ADOPT, null);

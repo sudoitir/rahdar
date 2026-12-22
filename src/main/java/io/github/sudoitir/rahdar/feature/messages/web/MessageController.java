@@ -136,6 +136,7 @@ public class MessageController {
             description = "The message was sent, but the broker's confirmation never came back: it may or may not"
                     + " be on the broker.",
             content = @Content(schema = @Schema(implementation = InDoubtView.class)))
+    @HeldResponse
     @PostMapping("/{path}/messages")
     public ResponseEntity<Object> send(
             @PathVariable UUID clusterId,

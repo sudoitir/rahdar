@@ -25,6 +25,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
@@ -133,6 +134,36 @@ public class TransferService {
             boolean override,
             List<String> acknowledged,
             String confirmSubscription) {}
+
+    /**
+     * What the gate holds of returning a move's held messages to their source.
+     *
+     * @param held how many messages are held
+     * @param state where the run stood, so a request made before it was resumed or returned is refused
+     */
+    record TransferReturnParams(
+            UUID clusterId,
+            UUID runId,
+            UUID sourceClusterId,
+            String sourceNode,
+            String sourceQueue,
+            long held,
+            String state) {}
+
+    /**
+     * What the gate holds of emptying a staging queue no run knows.
+     *
+     * @param target the id of the subscription the messages go to
+     * @param messages how many it holds, or null when the broker did not say
+     */
+    record OrphanReturnParams(
+            UUID clusterId,
+            UUID nodeId,
+            String nodeName,
+            String stagingQueue,
+            String target,
+            String address,
+            Long messages) {}
 
     // ---- preview -----------------------------------------------------------
 
@@ -696,20 +727,79 @@ public class TransferService {
 
     /** Put every message a stopped, interrupted or failed move holds in staging back on its source queue. */
     public TransferRunView returnToSource(UUID clusterId, UUID runId) {
-        TransferRunEntity loaded = load(clusterId, runId);
-        asRun(
-                loaded,
-                () -> access.requireResource(
-                        loaded.getSourceClusterId(),
-                        ResourceRef.subscription(loaded.getSourceQueue()),
-                        MessagePermissions.MESSAGE_MOVE));
-        TransferRunEntity run = loaded;
-        requireReadable(run);
+        return gatedReturn(planReturn(clusterId, runId));
+    }
+
+    /** What {@link #returnToSource} would do, once the caller may do it and the run holds messages. */
+    TransferReturnParams planReturn(UUID clusterId, UUID runId) {
+        TransferRunEntity found = load(clusterId, runId);
+        if (found.log()) {
+            logs.requireReadable(found);
+            throw new ConflictException(BrokerProblems.ACTION_UNAVAILABLE, LogTransferService.RETURN_UNAVAILABLE);
+        }
+        TransferRunEntity run = returnable(clusterId, runId);
         requireResumable(run);
         if (run.getMode() != TransferMode.MOVE || run.isSameNode()) {
             throw new TransferRefusedException(
                     TransferProblems.TRANSFER_NOT_RETURNABLE,
                     "Only a move between two nodes holds messages in staging; this run holds none to return.");
+        }
+        return new TransferReturnParams(
+                clusterId,
+                runId,
+                run.getSourceClusterId(),
+                run.getSourceNodeName(),
+                run.getSourceQueue(),
+                heldBy(run),
+                stateOf(run));
+    }
+
+    /** The run, for a caller who may move messages on its source and read both of its ends. */
+    private TransferRunEntity returnable(UUID clusterId, UUID runId) {
+        TransferRunEntity run = load(clusterId, runId);
+        asRun(
+                run,
+                () -> access.requireResource(
+                        run.getSourceClusterId(),
+                        ResourceRef.subscription(run.getSourceQueue()),
+                        MessagePermissions.MESSAGE_MOVE));
+        requireReadable(run);
+        return run;
+    }
+
+    private static long heldBy(TransferRunEntity run) {
+        return Math.max(0, run.getStaged() - run.getDelivered() - run.getExpired() - run.getReturned());
+    }
+
+    /** Where the run stands: each time it runs again it has another audit event. */
+    private static String stateOf(TransferRunEntity run) {
+        return run.getState() + "|" + run.getAuditEventId() + "|" + heldBy(run);
+    }
+
+    /** What the return would put back now, for the gate, as the caller who must be allowed to. */
+    Effect effectOf(TransferReturnParams p) {
+        TransferRunEntity run = returnable(p.clusterId(), p.runId());
+        return new Effect(heldBy(run), "messages", stateOf(run), null);
+    }
+
+    /** Runs an approved return as its requester. */
+    void replay(TransferReturnParams p) {
+        returnable(p.clusterId(), p.runId());
+        gatedReturn(p);
+    }
+
+    @Gated("transfer.return")
+    private TransferRunView gatedReturn(TransferReturnParams params) {
+        return gate.run(Operation.of(params), () -> startReturn(params));
+    }
+
+    private TransferRunView startReturn(TransferReturnParams p) {
+        UUID runId = p.runId();
+        TransferRunEntity run = load(p.clusterId(), runId);
+        if (!stateOf(run).equals(p.state())) {
+            throw new ConflictException(
+                    TransferProblems.TRANSFER_RUN_STATE,
+                    "This transfer changed state meanwhile. Reload it and try again.");
         }
         Operator operator = handoff.capture();
         claim(run, TransferState.RESUMABLE, TransferState.RETURNING);
@@ -966,6 +1056,11 @@ public class TransferService {
 
     /** Put an orphaned staging queue's messages on a queue of the same node, then remove the staging queue. */
     public OrphanReturnView returnOrphan(UUID clusterId, OrphanReturnRequest request) {
+        return gatedOrphanReturn(planOrphanReturn(clusterId, request));
+    }
+
+    /** What {@link #returnOrphan} would do, once the caller may do it and no run owns the staging queue. */
+    OrphanReturnParams planOrphanReturn(UUID clusterId, OrphanReturnRequest request) {
         // A staging queue is named by no team's pattern, so only a grant that reaches the cluster passes; the queue the
         // messages go back into is read and sent to through its own address, as in a transfer.
         access.requireVisible(clusterId);
@@ -984,6 +1079,12 @@ public class TransferService {
                         new Requirement(ResourceRef.destination(returnAddress), MessagePermissions.MESSAGE_SEND)));
         ClusterNode node = nodes.node(clusterId, request.nodeId());
         String queue = request.stagingQueue();
+        requireOrphaned(queue);
+        return new OrphanReturnParams(
+                clusterId, node.getId(), node.getName(), queue, request.target(), returnAddress, depth(node, queue));
+    }
+
+    private void requireOrphaned(String queue) {
         if (!queue.startsWith(RahdarNames.TRANSFER_PREFIX)) {
             throw new IllegalArgumentException(queue + " is not a Rahdar staging queue.");
         }
@@ -994,7 +1095,53 @@ public class TransferService {
                     "Staging queue %s belongs to transfer %s. Resume or return that run instead."
                             .formatted(queue, runId));
         }
+    }
+
+    private OrphanReturnParams orphanNow(OrphanReturnParams p) {
+        return planOrphanReturn(p.clusterId(), new OrphanReturnRequest(p.nodeId(), p.stagingQueue(), p.target()));
+    }
+
+    /** What the staging queue holds now, for the gate, as the caller who must be allowed to empty it. */
+    Effect effectOf(OrphanReturnParams p) {
+        OrphanReturnParams now = orphanNow(p);
+        return new Effect(
+                now.messages() == null ? 0 : now.messages(),
+                "messages",
+                now.address() + "|" + now.messages(),
+                now.messages() == null ? "How many messages it holds is not known." : null);
+    }
+
+    /** Runs an approved return as its requester. One that left messages behind is a failure of the request. */
+    void replay(OrphanReturnParams p) {
+        orphanNow(p);
+        OrphanReturnView done = gatedOrphanReturn(p);
+        if (!done.removed()) {
+            throw new ConflictException(
+                    BrokerProblems.PRECONDITION_REFUSED, keptBecause(done.remaining(), done.stagingQueue()));
+        }
+    }
+
+    private static String keptBecause(long remaining, String queue) {
+        return "%d messages are still in %s (in delivery or scheduled); it was kept.".formatted(remaining, queue);
+    }
+
+    @Gated("transfer.return-orphan")
+    private OrphanReturnView gatedOrphanReturn(OrphanReturnParams params) {
+        return gate.run(Operation.of(params), () -> emptyOrphan(params));
+    }
+
+    private OrphanReturnView emptyOrphan(OrphanReturnParams p) {
+        // Run as the operator, which gives back the hold on the operation that capturing them took: nothing outlives
+        // this.
         Operator operator = handoff.capture();
+        return handoff.callAs(operator, () -> emptyOrphan(p, operator));
+    }
+
+    private OrphanReturnView emptyOrphan(OrphanReturnParams p, Operator operator) {
+        UUID clusterId = p.clusterId();
+        String queue = p.stagingQueue();
+        String target = ResourceIds.nameOf(p.target());
+        ClusterNode node = nodes.node(clusterId, p.nodeId());
         AuditEvent event = audit.begin(
                 operator.actor(),
                 AUDIT_ACTION + ".orphan-return",
@@ -1019,11 +1166,7 @@ public class TransferService {
             if (removed) {
                 audit.succeed(event, returned);
             } else {
-                audit.failPartial(
-                        event,
-                        returned,
-                        "%d messages are still in %s (in delivery or scheduled); it was kept."
-                                .formatted(remaining, queue));
+                audit.failPartial(event, returned, keptBecause(remaining, queue));
             }
             return new OrphanReturnView(queue, returned, remaining, removed);
         } catch (RuntimeException e) {

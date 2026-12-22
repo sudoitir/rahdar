@@ -95,7 +95,7 @@ export function ForwardingAddressField({
     isPending,
     error: saveError,
     reset,
-  } = useSaveDocument(declaration, () => added(creating!, queue.values.queueName.trim()));
+  } = useSaveDocument(declaration, () => added(creating!, queue.values.queueName.trim()), collapse);
 
   const openCreate = () => {
     queue.setValues({ queueName: typed, routingType: 'ANYCAST', durable: true });

@@ -23,7 +23,6 @@ import io.github.sudoitir.rahdar.feature.messages.WholeClusterPurge;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.web.ApiExceptionHandler;
-import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
@@ -40,6 +39,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets.Target;
 import io.github.sudoitir.rahdar.platform.governance.ClearViewAudit;
 import io.github.sudoitir.rahdar.platform.governance.ContentPolicy;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
+import io.github.sudoitir.rahdar.support.NoApprovalGate;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -82,7 +82,7 @@ class MessageControllerWholeClusterTest {
                 mock(ClusterAccessGuard.class),
                 mock(ContentPolicy.class),
                 mock(ClearViewAudit.class),
-                mock(OperationGate.class),
+                NoApprovalGate.operationGate(),
                 mock(SystemExtensions.class),
                 mock(WholeClusterPurge.class),
                 mock(LogFilterScan.class),

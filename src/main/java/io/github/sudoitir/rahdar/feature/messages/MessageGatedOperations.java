@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.MessageExp
 import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.MessageMoveParams;
 import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.MessageRetryParams;
 import io.github.sudoitir.rahdar.feature.messages.MessageActionParams.QueuePurgeParams;
+import io.github.sudoitir.rahdar.feature.messages.MessageService.MessageSendParams;
 import io.github.sudoitir.rahdar.feature.messages.MessageService.Reach;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.MessageActionRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews;
@@ -19,6 +20,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.broker.MessageKind;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -299,6 +301,85 @@ class MessageGatedOperations {
             @Override
             public void replay(ProduceService.ProduceParams p) {
                 produce.run(p);
+            }
+        };
+    }
+
+    /**
+     * {@code message.send}: one message to a queue, or to what routes it. Like a produce it removes nothing, so it has
+     * no traits, and its content is redacted whole: an approver reads where it goes, its kind and its size. It cannot
+     * be run by its type. Its own endpoint and tool send a message already, and they alone say when the broker never
+     * confirmed one, which decides whether to send it again; and no message passes through the previews every type has.
+     */
+    @Bean
+    GatedOperation<MessageSendParams> messageSendOperation(MessageService messages, ClusterEnvironmentIndex clusters) {
+        return new GatedOperation<>() {
+            @Override
+            public String type() {
+                return "message.send";
+            }
+
+            @Override
+            public int version() {
+                return 1;
+            }
+
+            @Override
+            public Class<MessageSendParams> paramsType() {
+                return MessageSendParams.class;
+            }
+
+            @Override
+            public Set<Trait> traits(MessageSendParams p) {
+                return Set.of();
+            }
+
+            @Override
+            public ExecutionMode mode() {
+                return ExecutionMode.ON_APPROVAL;
+            }
+
+            @Override
+            public OperationScope scope(MessageSendParams p) {
+                return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));
+            }
+
+            @Override
+            public String summary(MessageSendParams p) {
+                return "Send 1 message to " + p.target() + " on " + clusters.labelOf(p.clusterId());
+            }
+
+            @Override
+            public List<DisplayRow> display(MessageSendParams p) {
+                List<DisplayRow> rows = new ArrayList<>();
+                rows.add(DisplayRow.of(LABEL_CLUSTER, clusters.labelOf(p.clusterId())));
+                rows.add(DisplayRow.of("To", p.target()));
+                if (p.routingKey() != null) {
+                    rows.add(DisplayRow.of("Routing key", p.routingKey()));
+                }
+                rows.add(DisplayRow.of(
+                        "Body",
+                        (p.kind() == MessageKind.BYTES ? "base64" : "text") + ", " + p.bodyLength()
+                                + " characters, not shown"));
+                rows.add(DisplayRow.of("Headers", Integer.toString(p.headerCount())));
+                rows.add(DisplayRow.of("Properties", Integer.toString(p.propertyCount())));
+                rows.add(DisplayRow.of("Durable", p.durable() ? "yes" : "no"));
+                return rows;
+            }
+
+            @Override
+            public Set<String> redactedPaths() {
+                return Set.of("/content");
+            }
+
+            @Override
+            public Effect estimate(MessageSendParams p) {
+                return new Effect(1, "messages", messages.sendState(p), null);
+            }
+
+            @Override
+            public void replay(MessageSendParams p) {
+                messages.replay(p);
             }
         };
     }

@@ -1,25 +1,39 @@
 package io.github.sudoitir.rahdar.feature.transfer;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
+import io.github.sudoitir.rahdar.feature.transfer.TransferService.OrphanReturnParams;
 import io.github.sudoitir.rahdar.feature.transfer.TransferService.Reach;
 import io.github.sudoitir.rahdar.feature.transfer.TransferService.TransferExecuteParams;
+import io.github.sudoitir.rahdar.feature.transfer.TransferService.TransferReturnParams;
+import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.OrphanReturnRequest;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.TransferExecuteRequest;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
+import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
+import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureGuard;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * The gated {@code transfer.execute} (ADR-0179). A transfer is held as destructive whichever its mode: a move removes
- * the messages from their source, and a copy is held with it so the two cannot be told apart by what they let through.
- * Its estimate is the previewed plan, and the plan's hash is the state key, so a plan that changed is refused when it
- * would start.
+ * The gated transfer operations (ADR-0179): starting one, and putting back what a stopped or a lost one holds. A
+ * transfer is held as destructive whichever its mode: a move removes the messages from their source, and a copy is held
+ * with it so the two cannot be told apart by what they let through. Its estimate is the previewed plan, and the plan's
+ * hash is the state key, so a plan that changed is refused when it would start.
  */
 @Configuration(proxyBeanMethods = false)
 class TransferGatedOperations {
@@ -118,5 +132,174 @@ class TransferGatedOperations {
                                 p.planHash(), p.override(), p.acknowledged(), p.confirmSubscription()));
             }
         };
+    }
+
+    /**
+     * {@code transfer.return}: the messages a stopped move holds go back to their source. It moves them, and the move
+     * cannot be resumed afterwards, so it is destructive as the transfer itself is. It is scoped to the source, where it
+     * happens, whichever end it was asked from, and never names the other one.
+     */
+    @Bean
+    GatedOperation<TransferReturnParams> transferReturnOperation(
+            TransferService transfers, ClusterEnvironmentIndex clusters) {
+        return new Return<>(
+                "transfer.return",
+                TransferReturnParams.class,
+                p -> OperationScope.cluster(p.sourceClusterId(), clusters.environmentOf(p.sourceClusterId())),
+                p -> "Return the messages of a transfer to queue " + p.sourceQueue() + " on "
+                        + clusters.labelOf(p.sourceClusterId()),
+                p -> List.of(
+                        DisplayRow.of("Back to", p.sourceQueue() + " on " + clusters.labelOf(p.sourceClusterId())),
+                        DisplayRow.of("Node", p.sourceNode()),
+                        DisplayRow.of("Messages held", Long.toString(p.held())),
+                        DisplayRow.of("The transfer", "ends, and cannot be resumed")),
+                transfers::effectOf,
+                transfers::replay);
+    }
+
+    /** {@code transfer.return-orphan}: a staging queue no run knows is emptied into a named queue and removed. */
+    @Bean
+    GatedOperation<OrphanReturnParams> orphanReturnOperation(
+            TransferService transfers, ClusterEnvironmentIndex clusters) {
+        return new Return<>(
+                "transfer.return-orphan",
+                OrphanReturnParams.class,
+                p -> OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId())),
+                p -> "Move the messages of staging queue " + p.stagingQueue() + " to queue "
+                        + ResourceIds.nameOf(p.target()) + " on " + clusters.labelOf(p.clusterId()),
+                p -> List.of(
+                        DisplayRow.of("Cluster", clusters.labelOf(p.clusterId())),
+                        DisplayRow.of("Node", p.nodeName()),
+                        new DisplayRow("Staging queue", p.stagingQueue(), null),
+                        DisplayRow.of("Into queue", ResourceIds.nameOf(p.target())),
+                        DisplayRow.of(
+                                "Messages",
+                                p.messages() == null
+                                        ? "not known"
+                                        : p.messages().toString())),
+                transfers::effectOf,
+                transfers::replay);
+    }
+
+    /** What the two returns share: destructive, and run again as the requester once approved. */
+    private record Return<P extends Record>(
+            String type,
+            Class<P> paramsType,
+            Function<P, OperationScope> scopeOf,
+            Function<P, String> what,
+            Function<P, List<DisplayRow>> rows,
+            Function<P, Effect> effect,
+            Consumer<P> run)
+            implements GatedOperation<P> {
+
+        @Override
+        public int version() {
+            return 1;
+        }
+
+        @Override
+        public Set<Trait> traits(P params) {
+            return Set.of(Trait.DESTRUCTIVE);
+        }
+
+        @Override
+        public ExecutionMode mode() {
+            return ExecutionMode.ON_APPROVAL;
+        }
+
+        @Override
+        public OperationScope scope(P params) {
+            return scopeOf.apply(params);
+        }
+
+        @Override
+        public String summary(P params) {
+            return what.apply(params);
+        }
+
+        @Override
+        public List<DisplayRow> display(P params) {
+            return rows.apply(params);
+        }
+
+        @Override
+        public Set<String> redactedPaths() {
+            return Set.of();
+        }
+
+        @Override
+        public Effect estimate(P params) {
+            return effect.apply(params);
+        }
+
+        @Override
+        public void replay(P params) {
+            run.accept(params);
+        }
+    }
+
+    // ---- by type -----------------------------------------------------------------
+
+    record ReturnInput(
+            @Schema(requiredMode = REQUIRED, description = "The id of a cluster of the transfer.")
+            UUID clusterId,
+
+            @Schema(requiredMode = REQUIRED, description = "The id of the transfer.")
+            UUID runId) {}
+
+    record OrphanReturnInput(
+            @Schema(requiredMode = REQUIRED, description = "The id of the cluster.")
+            UUID clusterId,
+
+            @Schema(requiredMode = REQUIRED, description = "The node that holds the staging queue.")
+            UUID nodeId,
+
+            @Schema(requiredMode = REQUIRED) String stagingQueue,
+
+            @Schema(requiredMode = REQUIRED, description = "The id of the subscription the messages go to.")
+            String target) {}
+
+    private record Published<I extends Record, P extends Record>(
+            Class<P> paramsType, Class<I> inputType, String description, Function<I, P> resolver)
+            implements PublishedOperation<I, P> {
+
+        @Override
+        public P resolve(I input) {
+            return resolver.apply(input);
+        }
+    }
+
+    @Bean
+    PublishedOperation<ReturnInput, TransferReturnParams> publishedTransferReturn(
+            TransferService transfers, ClusterFeatureGuard guard) {
+        return new Published<>(
+                TransferReturnParams.class,
+                ReturnInput.class,
+                "Puts the messages a stopped, interrupted or failed move holds back on their source queue. The move"
+                        + " cannot be resumed afterwards.",
+                i -> {
+                    TransferReturnParams params = transfers.planReturn(i.clusterId(), i.runId());
+                    guard.require(i.clusterId(), ClusterFeatureIds.TRANSFERS);
+                    return params;
+                });
+    }
+
+    @Bean
+    PublishedOperation<OrphanReturnInput, OrphanReturnParams> publishedOrphanReturn(
+            TransferService transfers, ClusterFeatureGuard guard) {
+        return new Published<>(
+                OrphanReturnParams.class,
+                OrphanReturnInput.class,
+                "Moves the messages of a staging queue whose transfer is gone to a queue of the same node, then"
+                        + " removes the staging queue.",
+                i -> {
+                    OrphanReturnParams params = transfers.planOrphanReturn(
+                            i.clusterId(), new OrphanReturnRequest(i.nodeId(), i.stagingQueue(), i.target()));
+                    guard.require(i.clusterId(), ClusterFeatureIds.TRANSFERS);
+                    if (params.messages() == null) {
+                        throw new NotFoundException("staging queue", i.stagingQueue());
+                    }
+                    return params;
+                });
     }
 }

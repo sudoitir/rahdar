@@ -35,6 +35,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.PluginScopedBeans;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.TokenPrincipal;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HexFormat;
@@ -200,6 +201,13 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 new GatePreview(GatePreview.Outcome.RUN, policy, built.effect(), null);
             case GateDecision.Deny(var reason) ->
                 new GatePreview(GatePreview.Outcome.DENY, null, built.effect(), reason);
+            case GateDecision.Hold hold
+            when tooLarge(built).isPresent() ->
+                new GatePreview(
+                        GatePreview.Outcome.DENY,
+                        hold.policy(),
+                        built.effect(),
+                        tooLarge(built).orElseThrow());
             case GateDecision.Hold hold ->
                 rules.eligible(
                                         requester.userId(),
@@ -225,8 +233,8 @@ class GateEngine implements OperationGate, PluginScopedBeans {
 
     /** An issued replay ticket lets its approved request through once, and covers what it does. */
     private <R> R replay(GateTicket ticket, GatedOperation<Record> type, Record params, Supplier<R> action) {
-        String hash =
-                HexFormat.of().formatHex(CanonicalJson.hash(type.type(), type.version(), CanonicalJson.write(params)));
+        String hash = HexFormat.of()
+                .formatHex(CanonicalJson.hash(type.type(), type.version(), CanonicalJson.writeAnySize(params)));
         if (!ticket.type().equals(type.type()) || !ticket.paramsHash().equals(hash)) {
             throw new ReplayMismatchException("The approved request's replay asked for a different operation ("
                     + type.type() + "), so nothing was run.");
@@ -267,8 +275,8 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     }
 
     private <R> R bypass(GatedOperation<Record> type, Record params, Supplier<R> action) {
-        String hash =
-                HexFormat.of().formatHex(CanonicalJson.hash(type.type(), type.version(), CanonicalJson.write(params)));
+        String hash = HexFormat.of()
+                .formatHex(CanonicalJson.hash(type.type(), type.version(), CanonicalJson.writeAnySize(params)));
         UUID clusterId = null;
         String summary = type.type();
         try {
@@ -351,7 +359,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     }
 
     private Built build(GatedOperation<Record> type, Record params, Requester requester) {
-        String canonical = CanonicalJson.write(params);
+        String canonical = CanonicalJson.writeAnySize(params);
         String hashHex = HexFormat.of().formatHex(CanonicalJson.hash(type.type(), type.version(), canonical));
         Effect effect;
         try {
@@ -400,6 +408,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                     hold.ttl(),
                     ttl);
         }
+        requireHoldable(built);
         Requester requester = built.requester();
         Optional<HeldRow> existing = store.openDuplicate(requester.userId(), built.hash());
         if (existing.isPresent()) {
@@ -519,6 +528,27 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         return new OperationDeniedException(reason);
     }
 
+    /**
+     * Why the request cannot be held, when what is kept of it to be read is too large. Only a hold is stored and shown
+     * to an approver, so a request that runs at once has no such bound; and what is redacted does not count, because
+     * nobody reads it.
+     */
+    private static Optional<String> tooLarge(Built built) {
+        int bytes = built.redacted().getBytes(StandardCharsets.UTF_8).length;
+        return bytes <= CanonicalJson.MAX_BYTES
+                ? Optional.empty()
+                : Optional.of(
+                        "This needs approval, and it is too large to be held: what an approver would read of it is "
+                                + bytes + " bytes, more than the " + CanonicalJson.MAX_BYTES
+                                + " allowed. Ask for less at once.");
+    }
+
+    private static void requireHoldable(Built built) {
+        tooLarge(built).ifPresent(why -> {
+            throw new IllegalArgumentException(why);
+        });
+    }
+
     // ---- helpers -------------------------------------------------------------------------------------
 
     /** What the audit rows of an operation the gate let through carry about it. */
@@ -584,7 +614,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 array.set(Integer.parseInt(last), JSON.getNodeFactory().textNode(REDACTED));
             }
         }
-        return CanonicalJson.write(tree);
+        return CanonicalJson.writeAnySize(tree);
     }
 
     private static JsonNode child(JsonNode node, String token) {

@@ -1,4 +1,5 @@
 import { useSaveBrokerConfig, type ConfigDeclarationView, type ConfigDocumentView } from './api.ts';
+import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 
 const SAVE: ActionVerb = { verb: 'Save', past: 'Saved', progressive: 'Saving' };
@@ -8,9 +9,10 @@ const SAVE: ActionVerb = { verb: 'Save', past: 'Saved', progressive: 'Saving' };
  * revision the editor was opened on. Every editor does exactly this, so the
  * shape lives once, with its outcomes: the control that saves is busy while the request runs (`isPending`),
  * a failure is the editor's to show (`error`), and a saved revision is announced, because the editor
- * closes and focus moves with it.
+ * closes and focus moves with it. A save held for approval is neither: the editor closes (`onHeld`, which is
+ * `onSaved` unless what follows needs the revision to be there) and the toast links to the request.
  */
-export function useSaveDocument(declaration: ConfigDeclarationView, onSaved: () => void) {
+export function useSaveDocument(declaration: ConfigDeclarationView, onSaved: () => void, onHeld: () => void = onSaved) {
   const save = useSaveBrokerConfig(declaration.clusterId);
   return {
     /**
@@ -30,10 +32,14 @@ export function useSaveDocument(declaration: ConfigDeclarationView, onSaved: () 
             notify.succeeded({ action: SAVE, subject: `revision ${saved.revision}: ${note}` });
             onSaved();
           },
+          onError: (error) => {
+            if (!heldOf(error)) return;
+            notify.settle(error, { action: SAVE, subject: note, cause: error.message, next: '', onHeld });
+          },
         },
       ),
     isPending: save.isPending,
-    error: save.isError ? save.error : null,
+    error: save.isError && !heldOf(save.error) ? save.error : null,
     reset: save.reset,
   };
 }

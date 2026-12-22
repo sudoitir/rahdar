@@ -130,7 +130,7 @@ public class OperationTypes {
 
     /** Over the parameters too: they carry what the feature worked out, such as the groups that read a topic. */
     private static String etag(GatedOperation<Record> operation, Record params, Effect effect) {
-        String pinned = CanonicalJson.write(params) + '\n' + effect.etag();
+        String pinned = CanonicalJson.writeAnySize(params) + '\n' + effect.etag();
         return HexFormat.of().formatHex(CanonicalJson.hash(operation.type(), operation.version(), pinned), 0, 16);
     }
 }
