@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.operation.Operation;
 import io.github.sudoitir.openbroker.operation.OperationResult;
 import io.github.sudoitir.openbroker.operation.Preview;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.platform.broker.IdentityBasis;
 import io.github.sudoitir.rahdar.platform.broker.WholeClusterOperations;
@@ -67,13 +68,16 @@ class RabbitMqOps {
         return basis.note() == null ? summary : summary + " " + basis.note();
     }
 
+    /** What changes, as it is shown and recorded: the addresses in a shovel's definition can hold a password. */
     static List<RabbitMqDiff> diff(Preview preview) {
         return preview.diff().stream()
                 .map(c -> new RabbitMqDiff(
-                        c.key(),
-                        c.before().map(String::valueOf).orElse(null),
-                        c.after().map(String::valueOf).orElse(null)))
+                        c.key(), shown(c.before().orElse(null)), shown(c.after().orElse(null))))
                 .toList();
+    }
+
+    private static String shown(Object value) {
+        return value == null ? null : SecretRedactor.redact(String.valueOf(value));
     }
 
     /** Fails with the stale problem unless the caller's etag is the preview's. */

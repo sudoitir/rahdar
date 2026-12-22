@@ -136,6 +136,29 @@ class RabbitMqChangesTest {
     }
 
     @Test
+    void whatAShovelWasDefinedWithIsShownWithoutItsPasswords() {
+        String definition = "{\"src-uri\":\"amqp://app:s3cret@old:5672/%2f\",\"src-queue\":\"orders\","
+                + "\"dest-uri\":[\"amqps://app:0ther@new\"]}";
+        when(ops.preview(eq(CLUSTER), any(), any(), any()))
+                .thenReturn(preview(ETAG, 0, change("shovel.definition", definition, null)));
+        when(ops.execute(eq(CLUSTER), any(), any(), any(), any())).thenReturn(OperationResult.done());
+
+        RabbitMqChangeResult result = changes.apply(new RouteDelete(
+                CLUSTER, ResourceId.of(RabbitMqIds.SHOVEL, "/", "s").format(), Map.of(), ETAG));
+
+        assertThat(result.changes().getFirst().before())
+                .contains("orders", "old:5672", "new")
+                .doesNotContain("s3cret", "0ther");
+        assertThat(RabbitMqOps.view(
+                                preview(ETAG, 0, change("shovel.definition", definition, null)),
+                                Verb.DELETE,
+                                "",
+                                List.of())
+                        .toString())
+                .doesNotContain("s3cret", "0ther");
+    }
+
+    @Test
     void aCreateCarriesThePreviewsEtagWhenItIsSent() {
         ResourceId queue = ResourceId.of(RabbitMqIds.CLASSIC_QUEUE, "/", "q");
         when(ops.preview(eq(CLUSTER), eq(queue), eq(Verb.CREATE), any())).thenReturn(preview(ETAG, 0));

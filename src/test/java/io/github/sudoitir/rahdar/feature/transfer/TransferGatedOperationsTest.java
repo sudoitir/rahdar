@@ -43,7 +43,7 @@ class TransferGatedOperationsTest {
         assertThat(operation.version()).isEqualTo(2);
         assertThat(operation.paramsType()).isEqualTo(TransferExecuteParams.class);
         assertThat(operation.traits(params(TransferMode.COPY, target, "x"))).containsExactly(Trait.DESTRUCTIVE);
-        assertThat(operation.redactedPaths()).isEmpty();
+        assertThat(operation.redactedPaths()).containsExactly("/planHash");
         assertThat(operation.scope(params(TransferMode.COPY, target, "x"))).isNotNull();
     }
 

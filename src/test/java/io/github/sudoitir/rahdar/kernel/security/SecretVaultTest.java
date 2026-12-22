@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -104,6 +105,30 @@ class SecretVaultTest {
 
         assertThat(vault.open(AAD, blob)).isEqualTo("s3cr3t");
         assertThat(SecretVault.kekVersion(blob)).isEqualTo(1);
+    }
+
+    @Test
+    void aDigestIsTheSameOnEveryReplicaAndDiffersByPurposeAndByKey() {
+        byte[] input = "yes".getBytes(StandardCharsets.UTF_8);
+        byte[] digest = vault(new FakeProvider(1)).digest("a", input);
+
+        assertThat(vault(new FakeProvider(1)).digest("a", input))
+                .isEqualTo(digest)
+                .hasSize(32);
+        assertThat(vault(new FakeProvider(1)).digest("b", input)).isNotEqualTo(digest);
+        assertThat(vault(new FakeProvider(1, 2), stored(2), new TestClock()).digest("a", input))
+                .isNotEqualTo(digest);
+    }
+
+    @Test
+    void noDigestIsMadeWithAnOlderKeyThanTheCurrentOne() {
+        TestClock clock = new TestClock();
+        int[] stored = {1};
+        SecretVault vault = vault(new FakeProvider(1), storedVersion(stored), clock);
+        stored[0] = 2; // another replica rotated, and this one does not hold version 2 yet
+        clock.now = clock.now.plus(SecretVault.REFRESH_INTERVAL).plusSeconds(1);
+
+        assertThatThrownBy(() -> vault.digest("a", new byte[] {1})).isInstanceOf(IllegalStateException.class);
     }
 
     @Test

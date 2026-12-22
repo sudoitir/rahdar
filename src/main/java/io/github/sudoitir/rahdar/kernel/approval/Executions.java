@@ -331,7 +331,9 @@ class Executions {
         }
         RunCheck verdict;
         try {
-            verdict = calls.call("checkRun", () -> provider.provider().checkRun(row.view(), now));
+            verdict = calls.call(
+                    "checkRun",
+                    () -> provider.provider().checkRun(seals.view(row), seals.shown(row.requesterId(), now)));
         } catch (ApprovalUnavailableException e) {
             throw new Refusal("The approval provider did not confirm the run: " + e.getMessage());
         }

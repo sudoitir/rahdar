@@ -38,6 +38,7 @@ public class Approvals {
     private final ApproverRules rules;
     private final ApprovalProviderRegistry providers;
     private final PermissionResolver permissions;
+    private final Seals seals;
     private final Decisions decisions;
     private final Executions executions;
     private final BreakGlass breakGlass;
@@ -49,6 +50,7 @@ public class Approvals {
             ApproverRules rules,
             ApprovalProviderRegistry providers,
             PermissionResolver permissions,
+            Seals seals,
             Decisions decisions,
             Executions executions,
             BreakGlass breakGlass,
@@ -58,6 +60,7 @@ public class Approvals {
         this.rules = rules;
         this.providers = providers;
         this.permissions = permissions;
+        this.seals = seals;
         this.decisions = decisions;
         this.executions = executions;
         this.breakGlass = breakGlass;
@@ -136,7 +139,7 @@ public class Approvals {
         boolean more = rows.size() > limit;
         List<HeldRow> page = more ? rows.subList(0, limit) : rows;
         return new Page(
-                page.stream().map(HeldRow::view).toList(), more ? page.getLast().id() : null);
+                page.stream().map(seals::view).toList(), more ? page.getLast().id() : null);
     }
 
     public Detail get(UUID id) {
@@ -186,7 +189,7 @@ public class Approvals {
             refusal = refusal(me, row, provider.get()).orElse(null);
         }
         return new Detail(
-                row.view(),
+                seals.view(row),
                 row.tokenName(),
                 row.version(),
                 row.approverHint(),

@@ -94,7 +94,8 @@ class TransferGatedOperations {
 
             @Override
             public Set<String> redactedPaths() {
-                return Set.of();
+                // A hash of the plan, the message filter included, which the request does not show.
+                return Set.of("/planHash");
             }
 
             @Override

@@ -28,11 +28,14 @@ class HeldOperationsService implements PluginScopedBeans {
     static final int MAX_EVENTS = 1000;
 
     private final HeldStore store;
+    private final Seals seals;
     private final ApprovalNotices notices;
     private final TransactionTemplate tx;
 
-    HeldOperationsService(HeldStore store, ApprovalNotices notices, PlatformTransactionManager transactions) {
+    HeldOperationsService(
+            HeldStore store, Seals seals, ApprovalNotices notices, PlatformTransactionManager transactions) {
         this.store = store;
+        this.seals = seals;
         this.notices = notices;
         this.tx = new TransactionTemplate(transactions);
     }
@@ -43,7 +46,7 @@ class HeldOperationsService implements PluginScopedBeans {
     }
 
     Optional<HeldOperationView> get(String providerId, UUID id) {
-        return store.get(id).filter(row -> row.providerId().equals(providerId)).map(HeldRow::view);
+        return store.get(id).filter(row -> row.providerId().equals(providerId)).map(seals::view);
     }
 
     List<HeldOperationView> list(String providerId, HeldFilter filter) {
@@ -51,7 +54,7 @@ class HeldOperationsService implements PluginScopedBeans {
         return store
                 .list(filter.states(), filter.requesterId(), providerId, filter.clusterId(), null, filter.limit())
                 .stream()
-                .map(HeldRow::view)
+                .map(seals::view)
                 .toList();
     }
 

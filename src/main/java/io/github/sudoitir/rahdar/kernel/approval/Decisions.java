@@ -24,6 +24,8 @@ import io.github.sudoitir.rahdar.kernel.security.SecurityProblems;
 import io.github.sudoitir.rahdar.kernel.security.SessionAuthentication;
 import io.github.sudoitir.rahdar.kernel.security.SessionFacts;
 import io.github.sudoitir.rahdar.kernel.security.TokenPrincipal;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -94,7 +96,7 @@ class Decisions {
     /**
      * Records the current user's vote on a held request.
      *
-     * @param paramsHash the hex hash of the request the voter was shown
+     * @param paramsHash the hash of the request as the voter was shown it, which is not the stored one
      * @param version the version of the request the voter was shown
      * @throws VoteRefusedException when a rule refuses the vote, after auditing it
      * @throws ReauthenticationRequiredException when the voter's sign-in is not fresh enough
@@ -202,7 +204,9 @@ class Decisions {
         if (row.state() != HeldState.HELD || !row.expiresAt().isAfter(store.now())) {
             throw new ConflictException(ApprovalProblems.HELD_OPERATION_CLOSED, closedMessage(row));
         }
-        if (paramsHash == null || !paramsHash.equalsIgnoreCase(row.paramsHashHex()) || version != row.version()) {
+        // Only what was shown counts. Taking the stored hash as well would tell a voter whether a guess is right.
+        String shown = seals.shownHash(row.requesterId(), row.paramsHashHex());
+        if (paramsHash == null || !same(paramsHash, shown) || version != row.version()) {
             throw refuse(
                     row,
                     me,
@@ -223,6 +227,11 @@ class Decisions {
         }
     }
 
+    private static boolean same(String sent, String shown) {
+        return MessageDigest.isEqual(
+                sent.toLowerCase(Locale.ROOT).getBytes(StandardCharsets.UTF_8), shown.getBytes(StandardCharsets.UTF_8));
+    }
+
     /** Rahdar's rules say whether this person may vote, then the provider's check does. */
     private void requireVotePermitted(
             HeldRow row, RahdarPrincipal me, Vote vote, SessionFacts session, AttachedProvider provider) {
@@ -239,7 +248,7 @@ class Decisions {
                 session.authenticatedAt(),
                 session.mfaVerifiedAt(),
                 session.mfaMethod() == null ? null : session.mfaMethod().name().toLowerCase(Locale.ROOT));
-        VoteCheck check = calls.call("checkVote", () -> provider.provider().checkVote(row.view(), approver, vote));
+        VoteCheck check = calls.call("checkVote", () -> provider.provider().checkVote(seals.view(row), approver, vote));
         if (!check.allowed()) {
             throw refuse(
                     row,

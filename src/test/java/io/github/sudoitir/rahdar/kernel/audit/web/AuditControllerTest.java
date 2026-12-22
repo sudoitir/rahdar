@@ -93,6 +93,44 @@ class AuditControllerTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void oneEventReadByItsIdShowsNoHashEither() throws Exception {
+        AuditEventEntity held = audit.save(new AuditEventEntity(
+                "OPERATION_HELD",
+                new Actor("anonymous", null, "req", null),
+                new AuditEventEntity.Target("HELD_OPERATION", "x", clusterId, "prod", null),
+                "{\"type\":\"message.produce\",\"paramsHash\":\"abc\"}",
+                false));
+        AuditEventEntity produced = audit.save(new AuditEventEntity(
+                "PRODUCE_RECORD",
+                new Actor("anonymous", null, "req", null),
+                new AuditEventEntity.Target("DESTINATION", "orders", clusterId, "prod", null),
+                "{\"key\":{\"bytes\":6,\"sha256\":\"aa1\"},\"headers\":[{\"name\":\"h\",\"sha256\":\"aa3\"},\"odd\"]}",
+                false));
+
+        mvc.perform(get("/api/v1/clusters/{c}/audit/{id}", clusterId, held.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.params").value("{\"type\": \"message.produce\"}"));
+        mvc.perform(get("/api/v1/clusters/{c}/audit/{id}", clusterId, produced.getId()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.params")
+                        .value("{\"key\": {\"bytes\": 6}, \"headers\": [{\"name\": \"h\"}, \"odd\"]}"));
+    }
+
+    @Test
+    void theHashOfARequestThatAnOlderReleaseWroteIsNotShown() throws Exception {
+        audit.save(new AuditEventEntity(
+                "OPERATION_HELD",
+                new Actor("anonymous", null, "req", null),
+                new AuditEventEntity.Target("HELD_OPERATION", "x", clusterId, "prod", null),
+                "{\"type\":\"message.produce\",\"paramsHash\":\"abc\"}",
+                false));
+
+        mvc.perform(get("/api/v1/clusters/{c}/audit", clusterId).param("action", "OPERATION_HELD"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].params").value("{\"type\": \"message.produce\"}"));
+    }
+
+    @Test
     void aCursorPagesWithoutOverlapOrATotal() throws Exception {
         String body = mvc.perform(get("/api/v1/clusters/{c}/audit", clusterId).param("size", "3"))
                 .andExpect(status().isOk())
