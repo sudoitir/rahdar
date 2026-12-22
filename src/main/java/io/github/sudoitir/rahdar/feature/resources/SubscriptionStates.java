@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
 import io.github.sudoitir.openbroker.operation.Preview;
+import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateDestinationRequest;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateSubscriptionRequest;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
@@ -90,8 +91,15 @@ class SubscriptionStates {
 
     /** Creating it: the nodes that lack it, as the driver previews the create. */
     Effect creation(UUID clusterId, CreateSubscriptionRequest request) {
-        Preview preview =
-                BrokerFailures.translated(() -> QueueCalls.previewCreate(gateway.cluster(clusterId), request));
+        return creation(BrokerFailures.translated(() -> QueueCalls.previewCreate(gateway.cluster(clusterId), request)));
+    }
+
+    /** Creating a destination, the same. */
+    Effect creation(UUID clusterId, CreateDestinationRequest request) {
+        return creation(BrokerFailures.translated(() -> QueueCalls.previewCreate(gateway.cluster(clusterId), request)));
+    }
+
+    private static Effect creation(Preview preview) {
         return new Effect(QueueCalls.total(preview.estimate().count()), "resources", preview.etag(), null);
     }
 

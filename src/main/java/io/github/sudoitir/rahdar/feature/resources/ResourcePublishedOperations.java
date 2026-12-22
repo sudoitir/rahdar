@@ -7,6 +7,7 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.resources.ConnectionControlService.ConnectionCloseParams;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateSubscriptionRequest;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.CounterResetParams;
+import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.DestinationCreateParams;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.SubscriptionCreateParams;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.SubscriptionPauseParams;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.SubscriptionResumeParams;
@@ -21,6 +22,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterOperationInput;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets.Target;
 import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.context.annotation.Bean;
@@ -66,6 +68,24 @@ class ResourcePublishedOperations {
 
             @Schema(description = "Keep at most this many messages; -1 for no limit.")
             Long ringSize) {}
+
+    record DestinationCreateInput(
+            @Schema(requiredMode = REQUIRED, description = CLUSTER)
+            UUID clusterId,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The kind of destination, as the cluster lists it, such as artemis.address.")
+            String kind,
+
+            @Schema(requiredMode = REQUIRED, description = "The name of the new destination.")
+            String destination,
+
+            @Schema(description = "Artemis only, and needed there: ANYCAST, MULTICAST or both, comma-separated.")
+            String routingTypes,
+
+            @Schema(description = "ActiveMQ Classic only. True when absent.")
+            Boolean durable) {}
 
     record SubscriptionUpdateInput(
             @Schema(requiredMode = REQUIRED, description = CLUSTER)
@@ -124,11 +144,7 @@ class ResourcePublishedOperations {
                 "Creates a subscription on every live node of a cluster.",
                 i -> {
                     targets.requireKind(i.clusterId(), i.kind(), ResourceClass.SUBSCRIPTION);
-                    if (kinds.readAsOne(i.clusterId())) {
-                        throw new ConflictException(
-                                BrokerProblems.UNSUPPORTED_ON_KIND,
-                                "This cluster's system has its own operation to create this kind.");
-                    }
+                    requirePerNode(kinds, i.clusterId());
                     LifecycleKindRules.requireNotKafka(kinds, i.clusterId(), "This kind cannot be created here.");
                     Map<String, Object> attributes = settings(
                                     i.filter(),
@@ -152,6 +168,36 @@ class ResourcePublishedOperations {
                             request.hasDestination() ? i.destination() : null,
                             attributes);
                 });
+    }
+
+    @Bean
+    PublishedOperation<DestinationCreateInput, DestinationCreateParams> publishedDestinationCreate(
+            QueueLifecycleService lifecycle, ResourceTargets targets, ClusterKinds kinds, ClusterFeatureGuard guard) {
+        return new ClusterOperationInput<>(
+                DestinationCreateParams.class,
+                DestinationCreateInput.class,
+                "Creates an address or a topic on every live node of an Artemis or ActiveMQ Classic cluster.",
+                i -> {
+                    targets.requireKind(i.clusterId(), i.kind(), ResourceClass.DESTINATION);
+                    Map<String, Object> attributes = new LinkedHashMap<>();
+                    put(attributes, "routingTypes", i.routingTypes());
+                    put(attributes, "durable", i.durable());
+                    DestinationCreateParams params =
+                            new DestinationCreateParams(i.clusterId(), i.kind(), i.destination(), attributes);
+                    lifecycle.requireCreate(i.clusterId(), params.request());
+                    guard.require(i.clusterId(), ClusterFeatureIds.DESTINATIONS_MANAGE);
+                    requirePerNode(kinds, i.clusterId());
+                    return params;
+                });
+    }
+
+    /** A cluster read as one has an operation of its own for each kind, which takes that kind's settings. */
+    private static void requirePerNode(ClusterKinds kinds, UUID clusterId) {
+        if (kinds.readAsOne(clusterId)) {
+            throw new ConflictException(
+                    BrokerProblems.UNSUPPORTED_ON_KIND,
+                    "This cluster's system has its own operation to create this kind.");
+        }
     }
 
     @Bean

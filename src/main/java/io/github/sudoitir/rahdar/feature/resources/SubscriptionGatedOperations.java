@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.resources;
 
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.CounterResetParams;
+import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.DestinationCreateParams;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.SubscriptionCreateParams;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.SubscriptionPauseParams;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.SubscriptionResumeParams;
@@ -19,8 +20,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * The gated changes to a subscription that keep it: creating it, its settings, pausing and resuming it, and resetting
- * its counters. Pausing is destructive in the gate's terms, because its consumers stop receiving; a settings change is
+ * The gated creates of a subscription and a destination, and the changes to a subscription that keep it: its settings,
+ * pausing and resuming it, and resetting its counters. Pausing is destructive in the gate's terms, because its consumers stop receiving; a settings change is
  * when it can lose or withhold messages.
  */
 @Configuration(proxyBeanMethods = false)
@@ -35,7 +36,8 @@ class SubscriptionGatedOperations {
             "purgeOnNoConsumers", "Purge when the last consumer disconnects",
             "exclusive", "Exclusive",
             "nonDestructive", "Non-destructive",
-            "ringSize", "Ring size");
+            "ringSize", "Ring size",
+            "routingTypes", "Routing types");
 
     @Bean
     GatedOperation<SubscriptionCreateParams> subscriptionCreateOperation(
@@ -59,12 +61,41 @@ class SubscriptionGatedOperations {
         if (p.destination() != null) {
             rows.add(DisplayRow.of("Destination", ResourceIds.nameOf(p.destination())));
         }
-        p.attributes().forEach((name, value) -> {
+        attributes(rows, p.attributes());
+        return rows;
+    }
+
+    /**
+     * A destination of a system whose driver or queue lifecycle creates it. Kafka's topics have {@code
+     * destination.create}, which pins what their own preview saw.
+     */
+    @Bean
+    GatedOperation<DestinationCreateParams> destinationCreateOperation(
+            QueueLifecycleService lifecycle, ClusterEnvironmentIndex clusters) {
+        return new ClusterOperation<>(
+                "destination.create-address",
+                DestinationCreateParams.class,
+                DestinationCreateParams::clusterId,
+                p -> Set.of(),
+                p -> "Create destination " + p.name(),
+                p -> {
+                    List<DisplayRow> rows = new ArrayList<>();
+                    rows.add(DisplayRow.of("Destination", p.name()));
+                    rows.add(DisplayRow.of("Kind", p.kind()));
+                    attributes(rows, p.attributes());
+                    return rows;
+                },
+                lifecycle::effectOf,
+                p -> ClusterOperation.requireDone(lifecycle.createAddress(p.clusterId(), p.request(), false)),
+                clusters);
+    }
+
+    private static void attributes(List<DisplayRow> rows, Map<String, Object> attributes) {
+        attributes.forEach((name, value) -> {
             if (value != null) {
                 rows.add(DisplayRow.of(LABELS.getOrDefault(name, name), String.valueOf(value)));
             }
         });
-        return rows;
     }
 
     @Bean

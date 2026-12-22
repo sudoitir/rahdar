@@ -17,8 +17,10 @@ import io.github.sudoitir.openbroker.operation.Estimate;
 import io.github.sudoitir.openbroker.operation.EtagBasis;
 import io.github.sudoitir.openbroker.operation.PreconditionEnforcement;
 import io.github.sudoitir.openbroker.operation.Preview;
+import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateDestinationRequest;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateSubscriptionRequest;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.CounterResetParams;
+import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.DestinationCreateParams;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.SubscriptionCreateParams;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.SubscriptionPauseParams;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.SubscriptionResumeParams;
@@ -84,6 +86,7 @@ class SubscriptionOperationsTest extends PostgresIntegrationTest {
 
     enum Change {
         CREATE("subscription.create"),
+        CREATE_DESTINATION("destination.create-address"),
         UPDATE("subscription.update"),
         PAUSE("subscription.pause"),
         RESUME("subscription.resume"),
@@ -221,6 +224,8 @@ class SubscriptionOperationsTest extends PostgresIntegrationTest {
     private void run(Change change, boolean dryRun) {
         switch (change) {
             case CREATE -> lifecycle.createQueue(clusterId, createRequest(), dryRun);
+            case CREATE_DESTINATION ->
+                lifecycle.createAddress(clusterId, LifecycleFixtures.createAddress(QUEUE, "anycast"), dryRun);
             case UPDATE ->
                 lifecycle.updateQueue(
                         clusterId, QUEUE, LifecycleFixtures.updateQueue(null, null, null, null, null, 50L), dryRun);
@@ -239,6 +244,8 @@ class SubscriptionOperationsTest extends PostgresIntegrationTest {
                         QUEUE,
                         "artemis.address/orders.addr",
                         Map.of("routingType", "ANYCAST"));
+            case CREATE_DESTINATION ->
+                new DestinationCreateParams(clusterId, "artemis.address", QUEUE, Map.of("routingTypes", "ANYCAST"));
             case UPDATE ->
                 new SubscriptionUpdateParams(
                         clusterId,
@@ -307,7 +314,7 @@ class SubscriptionOperationsTest extends PostgresIntegrationTest {
         assertThat(OperationRecords.estimate(operations, params).etag()).isEqualTo(asked);
 
         switch (change) {
-            case CREATE -> previewsCreate("somebody created it");
+            case CREATE, CREATE_DESTINATION -> previewsCreate("somebody created it");
             case UPDATE -> when(settings.read(any(), anyString(), any(), any())).thenReturn(Map.of("ring-size", 7));
             case PAUSE, RESUME -> paused(true);
             case RESET -> when(messages.identity(clusterId, QUEUE)).thenReturn("incarnation-2");
@@ -338,7 +345,7 @@ class SubscriptionOperationsTest extends PostgresIntegrationTest {
         var operation = (GatedOperation<Record>) OperationRecords.operationOf(operations, params);
 
         assertThat(operation.type()).isEqualTo(change.type);
-        assertThat(operation.summary(params)).contains(" subscription orders on c-");
+        assertThat(operation.summary(params)).contains("n orders on c-");
         assertThat(operation.scope(params).clusterId()).isEqualTo(clusterId);
     }
 
@@ -392,6 +399,36 @@ class SubscriptionOperationsTest extends PostgresIntegrationTest {
         paused(true);
         assertThatThrownBy(() -> types.run("subscription.pause", input, etag))
                 .isInstanceOf(StalePreviewException.class);
+    }
+
+    @Test
+    void aDestinationWithoutRoutingTypesIsRefusedBeforeItIsRecorded() {
+        var request = new CreateDestinationRequest("artemis.address", QUEUE, Map.of());
+
+        assertThatThrownBy(() -> lifecycle.createAddress(clusterId, request, false))
+                .isInstanceOf(IllegalArgumentException.class);
+
+        assertThat(OperationRecords.of(jdbc, clusterId)).isEmpty();
+    }
+
+    @Test
+    void aDestinationIsCreatedByTheTypeOfTheOperationAndIsNotDestructive() {
+        signInWithAnAccount();
+        Map<String, Object> input = Map.of(
+                "clusterId",
+                clusterId.toString(),
+                "kind",
+                "artemis.address",
+                "destination",
+                QUEUE,
+                "routingTypes",
+                "ANYCAST");
+        OperationTypes.Plan plan = types.preview("destination.create-address", input);
+
+        types.run("destination.create-address", input, plan.etag());
+
+        assertThat(plan.traits()).isEmpty();
+        assertThat(OperationRecords.of(jdbc, clusterId)).containsExactly("destination.create-address SUCCEEDED");
     }
 
     @Test

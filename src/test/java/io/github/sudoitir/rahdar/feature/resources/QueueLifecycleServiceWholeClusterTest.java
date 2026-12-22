@@ -126,6 +126,26 @@ class QueueLifecycleServiceWholeClusterTest {
                 mock(SubscriptionStates.class));
     }
 
+    @Test
+    void creatingADestinationPassesTheGateOnceAndADryRunDoesNot() {
+        CreateDestinationRequest request = new CreateDestinationRequest("rabbitmq.exchange", "events", Map.of());
+        when(driver.preview(any(), any(), any()))
+                .thenReturn(preview(new Count.Exact(1), "resource", EtagBasis.CONFIGURATION));
+        when(driver.execute(any(), any(), any())).thenReturn(done(OperationResult.done()));
+        when(driver.execute(any(), any(), any(), any())).thenReturn(done(OperationResult.done()));
+
+        lifecycle.createAddress(CLUSTER, request, true);
+        verify(gate, never()).run(any(), any());
+
+        lifecycle.createAddress(CLUSTER, request, false);
+        verify(gate).run(any(), any());
+        assertThat(lifecycle
+                        .effectOf(new QueueLifecycleService.DestinationCreateParams(
+                                CLUSTER, "rabbitmq.exchange", "events", Map.of()))
+                        .etag())
+                .isEqualTo("etag-1");
+    }
+
     private static Preview preview(Count count, String unit, EtagBasis basis) {
         return new Preview(
                 List.of(),

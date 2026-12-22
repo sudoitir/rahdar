@@ -193,6 +193,11 @@ final class QueueCalls {
         }
     }
 
+    /** What creating the destination would do across the cluster, from the driver. */
+    static Preview previewCreate(ClusterConnection c, CreateDestinationRequest req) {
+        return c.operations().preview(address(c, req.name()), createAddressOperation(c, req), Scope.whole());
+    }
+
     private static Operation.Create createAddressOperation(ClusterConnection c, CreateDestinationRequest req) {
         if (classic(c)) {
             return new Operation.Create(Attributes.builder()

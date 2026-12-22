@@ -126,6 +126,17 @@ public class QueueLifecycleService {
         }
     }
 
+    /**
+     * What the gate holds of a destination create on any system but Kafka's own topic lifecycle: an address, a topic
+     * or an exchange, by its kind.
+     */
+    record DestinationCreateParams(UUID clusterId, String kind, String name, Map<String, Object> attributes) {
+
+        CreateDestinationRequest request() {
+            return new CreateDestinationRequest(kind, name, attributes);
+        }
+    }
+
     /** What the gate holds of a settings change. {@code before} is what they were when it was asked for. */
     record SubscriptionUpdateParams(
             UUID clusterId, String subscription, SubscriptionSettings set, Map<String, String> before) {}
@@ -697,8 +708,39 @@ public class QueueLifecycleService {
     }
 
     public Attempt<LifecycleOutcome> createAddress(UUID clusterId, CreateDestinationRequest req, boolean dryRun) {
+        requireCreate(clusterId, req);
+        if (dryRun) {
+            return runCreateAddress(clusterId, req, true);
+        }
+        return gatedCreateAddress(new DestinationCreateParams(clusterId, req.kind(), req.name(), req.attributes()));
+    }
+
+    @Gated("destination.create-address")
+    private Attempt<LifecycleOutcome> gatedCreateAddress(DestinationCreateParams p) {
+        return gate.run(Operation.of(p), () -> runCreateAddress(p.clusterId(), p.request(), false));
+    }
+
+    /** What creating the destination would do now, for the gate. */
+    Effect effectOf(DestinationCreateParams p) {
+        CreateDestinationRequest req = p.request();
+        requireCreate(p.clusterId(), req);
+        if (kinds.readAsOne(p.clusterId())) {
+            return wholeCluster.effectOfCreate(p.clusterId(), createdId(req.kind(), req.name()), attributesOf(req));
+        }
+        return states.creation(p.clusterId(), req);
+    }
+
+    /** Refuses a create the caller may not make, or whose values do not read. */
+    void requireCreate(UUID clusterId, CreateDestinationRequest req) {
         access.requireCreate(
                 clusterId, ResourceRef.destination(req.name()), LifecycleKind.CREATE_DESTINATION.permission());
+        // Only Artemis addresses carry routing types; the other systems have no such attribute.
+        if (ARTEMIS.equals(kinds.systemId(clusterId))) {
+            req.routingTypes();
+        }
+    }
+
+    private Attempt<LifecycleOutcome> runCreateAddress(UUID clusterId, CreateDestinationRequest req, boolean dryRun) {
         if (kinds.readAsOne(clusterId)) {
             return createWhole(clusterId, req, dryRun);
         }
@@ -801,16 +843,20 @@ public class QueueLifecycleService {
         ResourceId id = createdId(req.kind(), req.name());
         Map<String, Object> audited = new LinkedHashMap<>(req.attributes());
         audited.put("id", id.format());
-        Attributes.Builder attributes = Attributes.builder();
-        req.attributes().forEach(attributes::putRaw);
         return wholeCluster.create(
                 clusterId,
                 id,
                 LifecycleKind.CREATE_DESTINATION,
-                attributes.build(),
+                attributesOf(req),
                 audited,
                 dryRun,
                 () -> sseHub.publishAbout(clusterId, QUEUES_TOPIC, List.of(ResourceRef.destination(id.name()))));
+    }
+
+    private static Attributes attributesOf(CreateDestinationRequest req) {
+        Attributes.Builder attributes = Attributes.builder();
+        req.attributes().forEach(attributes::putRaw);
+        return attributes.build();
     }
 
     /** A name with a slash is a path of several segments, such as a virtual host and a queue; any other is one. */
