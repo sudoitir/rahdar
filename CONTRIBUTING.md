@@ -17,7 +17,7 @@ just verify     # what CI runs
 just fmt        # Palantir Java Format (Spotless) + oxlint --fix
 ```
 
-- JDK 25, Node 24, Docker. Or open the dev container (`.devcontainer/`).
+- JDK 25, Node 26, Docker. Or open the dev container (`.devcontainer/`).
 - Backend formatting is enforced (Spotless / Palantir) — `just fmt` before you
   commit, or CI will fail on the diff.
 - Frontend: no raw colour/spacing literals in components — tokens only

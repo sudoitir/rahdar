@@ -939,7 +939,7 @@ html:is([data-motion='timeline'], [data-motion='io']) .rd-s3:not(.is-in) .rd-num
 .rd-num {
   transition-delay: 150ms;
 }
-.rd-disabled {
+.rd-unsupported {
   margin-block-start: 20px;
   padding-block-start: 18px;
   border-block-start: 1px solid var(--line);
@@ -1990,19 +1990,19 @@ html[data-motion='timeline'] .rd-tline {
   filter: none;
   transition-delay: 0s;
 }
-.rd-cols3 {
+.rd-cols2 {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 48px;
 }
-.rd-cols3 h3 {
+.rd-cols2 h3 {
   font-size: 22px;
 }
-.rd-cols3 article {
+.rd-cols2 article {
   display: flex;
   flex-direction: column;
 }
-.rd-cols3 .rd-links {
+.rd-cols2 .rd-links {
   margin-block-start: auto;
   padding-block-start: 16px;
 }
@@ -2381,7 +2381,7 @@ html[data-motion='io'] .rd-close:not(.in) .rd-sym-1 {
     grid-template-columns: minmax(0, 1fr);
     gap: 40px;
   }
-  .rd-cols3 {
+  .rd-cols2 {
     grid-template-columns: minmax(0, 1fr);
     gap: 48px;
   }

@@ -37,9 +37,9 @@ import QueueDots from '../road/QueueDots.vue';
           </tbody>
         </table>
         <p class="rd-caption">{{ s3.updated }}</p>
-        <div class="rd-disabled">
-          <button type="button" class="rd-btn rd-btn-ghost" disabled aria-describedby="s3-why">{{ s3.disabled }}</button>
-          <p id="s3-why" class="rd-why">{{ s3.reason }}</p>
+        <div class="rd-unsupported">
+          <p>{{ s3.unsupported }}</p>
+          <p class="rd-why">{{ s3.reason }}</p>
         </div>
       </div>
     </div>
