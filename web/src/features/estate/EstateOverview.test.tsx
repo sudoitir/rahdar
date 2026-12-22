@@ -531,7 +531,10 @@ describe('the Dashboard', () => {
     const { unmount } = renderWithProviders(<EstateOverview />);
     const one = (await screen.findByText('4,210')).closest('p')!;
     expect(one).toHaveTextContent('4,210 dead letters · 955 expired in prod-emea');
-    expect(within(one).getByRole('link', { name: 'prod-emea' })).toHaveAttribute('href', '/clusters/c1/dead-letters');
+    expect(within(one).getByRole('link', { name: 'Dead letters in prod-emea' })).toHaveAttribute(
+      'href',
+      '/clusters/c1/dead-letters',
+    );
     unmount();
 
     clusters = ['a', 'b', 'c', 'd', 'e'].map((id, i) => row(id, `cluster-${id}`, resting(10 - i, null)));

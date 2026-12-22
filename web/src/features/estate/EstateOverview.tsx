@@ -261,7 +261,9 @@ function Resting({ overview }: Readonly<{ overview: Overview }>) {
       {named.map((c, i) => (
         <span key={c.id}>
           {i > 0 ? (i === clusters.length - 1 ? ' and ' : ', ') : null}
-          <Link to={`/clusters/${c.id}/dead-letters`}>{c.name}</Link>
+          <Link to={`/clusters/${c.id}/dead-letters`} aria-label={`Dead letters in ${c.name}`}>
+            {c.name}
+          </Link>
         </span>
       ))}
       {clusters.length > NAMED ? ` and ${clusters.length - NAMED} more` : null}
