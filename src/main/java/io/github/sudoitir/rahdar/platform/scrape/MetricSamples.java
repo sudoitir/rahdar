@@ -425,7 +425,7 @@ public class MetricSamples {
                 ), spans AS (
                   -- The bucket ends at which this sample is the queue's latest, still-fresh value.
                   SELECT cluster_id, metric, value,
-                         date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01')
+                         date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00')
                              + make_interval(secs => :stepSeconds) AS first_end,
                          LEAST(COALESCE(next_ts, 'infinity'),
                                ts + COALESCE(gap, make_interval(secs => :fallbackSeconds)) * 1.5,
@@ -435,7 +435,7 @@ public class MetricSamples {
                 SELECT cluster_id, metric, bucket_end - make_interval(secs => :stepSeconds) AS bucket, sum(value) AS v
                   FROM spans, generate_series(first_end, last_end, make_interval(secs => :stepSeconds)) AS bucket_end
                  WHERE bucket_end - make_interval(secs => :stepSeconds)
-                           >= date_bin(make_interval(secs => :stepSeconds), CAST(:from AS timestamptz), TIMESTAMPTZ '2000-01-01')
+                           >= date_bin(make_interval(secs => :stepSeconds), CAST(:from AS timestamptz), TIMESTAMPTZ '2000-01-01 00:00+00')
                    AND bucket_end - make_interval(secs => :stepSeconds) < :to
                  GROUP BY cluster_id, metric, bucket_end ORDER BY cluster_id, metric, bucket_end
                 """;
@@ -489,7 +489,7 @@ public class MetricSamples {
                 SELECT cluster_id, metric, bucket, sum(delta) / :stepSeconds AS v
                   FROM (SELECT cluster_id, metric, bucket, GREATEST(value - previous, 0) AS delta
                           FROM (SELECT cluster_id, metric, ts, value,
-                                       date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01') AS bucket,
+                                       date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket,
                                        lag(value) OVER (PARTITION BY cluster_id, metric, subject_path, node_id ORDER BY ts) AS previous
                                   FROM """ + SAMPLES_LOOKING_BACK + """
                                  WHERE cluster_id IN (:clusterIds) AND subject_kind = 'QUEUE' AND metric IN (:metrics)
@@ -515,7 +515,7 @@ public class MetricSamples {
     static final String TOTAL = "CLUSTER";
 
     private static final String TOTALS = """
-            SELECT cluster_id, date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01') AS bucket,
+            SELECT cluster_id, date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket,
                    min(ts) AS first, max(ts) AS last, sum(value) AS added,
                    (array_agg(value ORDER BY ts DESC))[1] AS at_end,
                    array_agg(before ORDER BY ts) FILTER (WHERE ts - before > interval '90 seconds') AS gap_after,
@@ -644,7 +644,7 @@ public class MetricSamples {
             Instant to,
             Duration step) {
         String sql = """
-                SELECT date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01') AS bucket,
+                SELECT date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket,
                        avg(value) AS v, max(value) AS peak
                   FROM """ + SAMPLES + """
                  WHERE cluster_id = :clusterId AND subject_kind = :subjectType AND metric = :metric
@@ -685,7 +685,7 @@ public class MetricSamples {
     private static final String DELTAS = """
             SELECT node_id, bucket, GREATEST(value - previous, 0) AS delta
               FROM (SELECT node_id, ts, value,
-                           date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01') AS bucket,
+                           date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket,
                            lag(value) OVER (PARTITION BY subject_path, node_id ORDER BY ts) AS previous
                       FROM """ + SAMPLES_LOOKING_BACK + """
                      WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
@@ -719,7 +719,7 @@ public class MetricSamples {
             UUID clusterId, String metric, String subjectName, Instant from, Instant to, Duration step) {
         String sql = """
                 SELECT node_id,
-                       date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01') AS bucket,
+                       date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket,
                        avg(value) AS v, max(value) AS peak
                   FROM """ + SAMPLES + """
                  WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
