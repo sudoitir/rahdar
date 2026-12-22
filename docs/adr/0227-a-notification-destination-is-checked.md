@@ -42,6 +42,8 @@ to act on. Plain `http` also puts alert content on the wire in clear.
   caught, because closing it needs the connection pinned to the address that was checked. That is recorded here
   rather than implied to be closed.
 - A channel that already points inside starts failing at delivery with a message naming the reason.
+- **A redirect is not followed** (added 2026-12-22). The policy checks the address of the channel, and a receiver could
+  answer with a redirect to one inside. It is a failed delivery that names the status.
 
 ## Alternatives considered
 
