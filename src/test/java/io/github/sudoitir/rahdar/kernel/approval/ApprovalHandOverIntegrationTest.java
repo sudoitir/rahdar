@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.approval;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
@@ -670,16 +671,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
 
     @Test
     void aPluginThatDoesNotSayWhetherItHoldsAnythingIsTakenToAndNotAskedInTheTransaction() {
-        AtomicInteger asked = new AtomicInteger();
-        CountDownLatch never = new CountDownLatch(1);
-        provider.duringEnforcing = () -> {
-            asked.incrementAndGet();
-            try {
-                never.await();
-            } catch (InterruptedException _) {
-                Thread.currentThread().interrupt();
-            }
-        };
+        AtomicInteger asked = doesNotSayWhetherItEnforces();
 
         assertThat(outlook().holdsNow()).isTrue();
         refused(this::cleared, ApprovalProblems.APPROVAL_UNHELD_UNCONFIRMED);
@@ -690,6 +682,33 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
 
         assertThat(asked).as("not again under the lock").hasValue(before);
         assertThat(installs.findById(PROVIDER).orElseThrow().status()).isEqualTo(PluginInstallStatus.DISABLED);
+    }
+
+    /** Handing over changes roles, so the guard on access changes asks, inside the transaction. */
+    @Test
+    void anAccessChangeDoesNotWaitForeverForAPluginThatDoesNotAnswer() {
+        AtomicInteger asked = doesNotSayWhetherItEnforces();
+
+        Result result = assertTimeoutPreemptively(Duration.ofSeconds(30), () -> stage(purges()));
+
+        assertThat(asked.get()).as("the guard asked").isPositive();
+        assertThat(result.grants()).isNotEmpty();
+        assertThat(holding(bob)).contains(ApprovalPermissions.DECIDE);
+        assertThat(providers.keptApproverPermissions()).as("no answer counts as yes").contains(APPROVE);
+    }
+
+    private AtomicInteger doesNotSayWhetherItEnforces() {
+        AtomicInteger asked = new AtomicInteger();
+        CountDownLatch never = new CountDownLatch(1);
+        provider.duringEnforcing = () -> {
+            asked.incrementAndGet();
+            try {
+                never.await();
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        return asked;
     }
 
     @Test

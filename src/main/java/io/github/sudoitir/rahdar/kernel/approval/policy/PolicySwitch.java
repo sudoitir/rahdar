@@ -4,7 +4,6 @@ import io.github.sudoitir.rahdar.kernel.approval.ApprovalModule;
 import io.github.sudoitir.rahdar.kernel.approval.ApprovalPermissions;
 import io.github.sudoitir.rahdar.kernel.approval.ApprovalProblems;
 import io.github.sudoitir.rahdar.kernel.approval.BreakGlass;
-import io.github.sudoitir.rahdar.kernel.approval.ProviderCalls;
 import io.github.sudoitir.rahdar.kernel.approval.policy.HandOverStore.Granted;
 import io.github.sudoitir.rahdar.kernel.approval.policy.HandOverStore.HandOver;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
@@ -15,7 +14,6 @@ import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
-import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.ApproverPool;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
 import io.github.sudoitir.rahdar.kernel.gate.HeldOperationQueries;
@@ -63,7 +61,6 @@ public class PolicySwitch implements ApprovalSwitch {
     private final PolicySafeguards safeguards;
     private final HandOverGrants grants;
     private final ApprovalProviderRegistry providers;
-    private final ProviderCalls calls;
     private final HeldOperationQueries requests;
     private final ApproverHeadcount approvers;
     private final BreakGlass breakGlass;
@@ -98,7 +95,8 @@ public class PolicySwitch implements ApprovalSwitch {
     @Override
     public Optional<Outlook> outlook(Set<String> leaving) {
         return leavingProvider(leaving).map(plugin -> {
-            boolean holdsNow = holdsNow(plugin);
+            // Before the reads, and never inside a transaction: a plugin may take its time to answer.
+            boolean holdsNow = providers.enforcing(plugin);
             Situation now = situation(plugin);
             return new Outlook(
                     plugin.id(),
@@ -142,7 +140,7 @@ public class PolicySwitch implements ApprovalSwitch {
         if (plugin.isEmpty()) {
             return new Clearance(null, acceptUnheld, false);
         }
-        Clearance clearance = new Clearance(seen, acceptUnheld, holdsNow(plugin.get()));
+        Clearance clearance = new Clearance(seen, acceptUnheld, providers.enforcing(plugin.get()));
         Situation now = situation(plugin.get());
         requireSeen(now, seen);
         requireNoObstacle(now);
@@ -157,7 +155,7 @@ public class PolicySwitch implements ApprovalSwitch {
             try {
                 leavingProvider(leaving)
                         .ifPresent(plugin -> requireConfirmed(
-                                situation(plugin), new Clearance(null, false, holdsNow(plugin))));
+                                situation(plugin), new Clearance(null, false, providers.enforcing(plugin))));
             } catch (ConflictException e) {
                 throw e;
             } catch (RuntimeException e) {
@@ -237,15 +235,6 @@ public class PolicySwitch implements ApprovalSwitch {
     }
 
     // ---- what decides afterwards -----------------------------------------------------------------------
-
-    /** Never asked inside a transaction. A plugin that fails or does not answer in time is taken to hold something. */
-    private boolean holdsNow(Armed plugin) {
-        try {
-            return calls.call("enforcing", () -> providers.enforcing(plugin));
-        } catch (ApprovalUnavailableException _) {
-            return true;
-        }
-    }
 
     private Optional<Armed> leavingProvider(Set<String> leaving) {
         return providers.armed().filter(armed -> !armed.builtIn() && leaving.contains(armed.id()));

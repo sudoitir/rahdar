@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Slf4j
-public class ProviderCalls {
+class ProviderCalls {
 
     private final ExecutorService executor = Executors.newVirtualThreadPerTaskExecutor();
     private final GateBounds bounds;
@@ -29,8 +29,7 @@ public class ProviderCalls {
         this.bounds = bounds;
     }
 
-    /** @throws ApprovalUnavailableException when it fails, answers nothing or is not done in time */
-    public <T> T call(String what, Callable<T> call) {
+    <T> T call(String what, Callable<T> call) {
         Duration timeout = bounds.decideTimeout();
         Future<T> future = executor.submit(call);
         try {
