@@ -60,8 +60,8 @@ import org.springframework.stereotype.Component;
  *   <li><b>Tier A</b> (~5s): one HA-attribute read per manageable node, each on its own
  *       so a stalled node delays only itself, then a per-cluster split-brain corroboration
  *       pass. It is the only tier that decides whether a node is reachable.
- *   <li><b>Tier B</b> (~15s): the first {@code listQueues} page per node, so the
- *       busiest queues get a fast refresh without waiting for the full sweep.
+ *   <li><b>Tier B</b> (~15s): the first {@code listQueues} page per node and the next few of the others in
+ *       turn, so a node of up to a thousand queues is read whole and a larger one well before the full sweep.
  *   <li><b>Tier C</b> (~5m): every {@code listQueues} page per node, one after the
  *       other in the same tick, then reaping rows the sweep did not touch, so a
  *       node is fully known one tick after it is registered.
@@ -75,9 +75,8 @@ import org.springframework.stereotype.Component;
  * read that fails to reach the broker lands on {@code broker_node.last_error}; a failure
  * of any other job is logged and leaves the node's reachability as it was.
  */
-// ponytail: tier B just refreshes listQueues page 1. Artemis 2.44 sortColumn /
-// GREATER_THAN both 500 with an NPE (Slice 0), so a broker-sorted "hot page" is
-// not fetchable — tier C is the coverage guarantee, tier B is best-effort speed.
+// ponytail: tier B takes pages in turn. Artemis 2.44 sortColumn / GREATER_THAN both 500 with an NPE (Slice 0),
+// so a broker-sorted "hot page" is not fetchable — tier C is the coverage guarantee, tier B is best-effort speed.
 @Component
 @DependsOn("settingsService")
 @RequiredArgsConstructor
@@ -130,6 +129,12 @@ public class ScrapeScheduler implements DisposableBean {
     private final Semaphore storing = new Semaphore(STORING);
 
     private static final int PAGE_SIZE = 200;
+
+    /** How many pages after the first a tier B read takes, going on where the last one stopped. */
+    private static final int ROTATING_PAGES = 4;
+
+    /** By cluster and node, the page the next tier B read goes on from; none when it starts from the second again. */
+    private final Map<String, String> resumeAt = new ConcurrentHashMap<>();
 
     private final SettingsService settings;
     private final ClusterDirectory clusters;
@@ -324,6 +329,7 @@ public class ScrapeScheduler implements DisposableBean {
         scrapeCycle.forget(clusterId);
         streamSignals.forget(clusterId);
         lastFailures.keySet().removeIf(key -> key.startsWith(clusterId + "/"));
+        resumeAt.keySet().removeIf(key -> key.startsWith(clusterId + "/"));
         Thread.startVirtualThread(() -> notifications.forget(clusterId));
     }
 
@@ -494,7 +500,16 @@ public class ScrapeScheduler implements DisposableBean {
     }
 
     private void scrapeHotQueues(UUID clusterId, ClusterNode node) {
-        store(clusterId, listQueues(clusterId, node, Optional.empty()).rows());
+        String key = clusterId + "/" + node.getId();
+        QueuesPage page = listQueues(clusterId, node, Optional.empty());
+        store(clusterId, page.rows());
+        Optional<String> next = Optional.ofNullable(resumeAt.remove(key)).or(page::next);
+        for (int i = 0; i < ROTATING_PAGES && next.isPresent() && ownership.owns(clusterId); i++) {
+            page = listQueues(clusterId, node, next);
+            store(clusterId, page.rows());
+            next = page.next();
+        }
+        next.ifPresent(from -> resumeAt.put(key, from));
     }
 
     private void store(UUID clusterId, List<QueueRow> rows) {

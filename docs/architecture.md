@@ -218,7 +218,7 @@ via `rahdar_setting`; the values below are the defaults.
 | Tier | Content | Interval |
 |---|---|---|
 | A | HA state (`Active`, `Started`, `ReplicaSync`, …) + per-cluster split-brain corroboration | 5s |
-| B | the first `listQueues` page per node — a fast refresh of the busiest queues | 15s |
+| B | the first `listQueues` page per node, and up to four of the others in turn | 15s |
 | C | every `listQueues` page per node in one tick, walking the whole set, then reaping removed queues | 5m |
 
 Each tick is **one management call per node** through the broker SDK; for Artemis the
@@ -226,7 +226,7 @@ driver sends one Jolokia POST (and caches the resolved broker MBean name, so a t
 not pay an extra `search`). Artemis 2.44's
 `sortColumn` / `GREATER_THAN` options both 500 with an NPE
 (`docs/broker-management-notes.md` §10), so there is no broker-sorted "hot page":
-tier B is best-effort speed on page 1, tier C is the coverage guarantee.
+tier B reads page 1 and then up to four of the others in turn, tier C is the coverage guarantee.
 `NodeCallLimiter` caps management calls per node. Network I/O runs on virtual
 threads, one slow node never blocks its siblings, and it never runs inside a DB
 transaction — each node's result is handed to a short `@Transactional` persist

@@ -70,6 +70,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.AfterEach;
@@ -817,6 +818,33 @@ class ScrapeSchedulerTest {
         } finally {
             release.countDown();
         }
+    }
+
+    @Test
+    void tierBReadsTheFirstPageAndGoesRoundTheOthers() {
+        ClusterEntity cluster = cluster("c");
+        BrokerNodeEntity n = node(cluster.getId(), "n", GOOD);
+        when(clusters.owned()).thenReturn(List.of(cluster));
+        when(clusters.nodes(cluster.getId())).thenReturn(List.of(n));
+        List<String> read = new CopyOnWriteArrayList<>();
+        int pages = 7;
+        when(resources.read(any(ResourceQuery.class))).thenAnswer(call -> {
+            ResourceQuery query = call.getArgument(0);
+            int page = query.continueToken().map(Integer::parseInt).orElse(1);
+            read.add(String.valueOf(page));
+            return queues(1, page < pages ? Optional.of(String.valueOf(page + 1)) : Optional.empty());
+        });
+
+        scheduler.tierB();
+        assertThat(read).containsExactly("1", "2", "3", "4", "5");
+
+        read.clear();
+        scheduler.tierB();
+        assertThat(read).containsExactly("1", "6", "7");
+
+        read.clear();
+        scheduler.tierB();
+        assertThat(read).containsExactly("1", "2", "3", "4", "5");
     }
 
     @Test
