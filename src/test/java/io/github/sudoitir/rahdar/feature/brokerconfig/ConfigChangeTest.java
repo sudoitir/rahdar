@@ -95,6 +95,12 @@ class ConfigChangeTest {
     }
 
     @Test
+    void aRemovalOfWhatWasNotReadIsStillARemoval() {
+        assertThat(ConfigChange.of(plan(node("a", step(Op.REMOVE, "#", Map.of(), Map.of())))))
+                .containsExactly(new ConfigChange("Address setting", "Address setting #", "present", null));
+    }
+
+    @Test
     void aLongPlanIsCutAndCountsTheOthersByKindWhileItsKeyCoversThemAll() {
         List<ConfigChange> all = IntStream.range(0, 25)
                 .mapToObj(i -> {

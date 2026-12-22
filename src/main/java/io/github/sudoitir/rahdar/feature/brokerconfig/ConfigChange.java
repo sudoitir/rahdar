@@ -128,11 +128,12 @@ record ConfigChange(String kind, String item, String from, String to) {
     }
 
     private static ConfigChange of(String kind, String item, Map<String, Object> from, Map<String, Object> to) {
+        if (to == null) {
+            // What is removed may not have been read: it is removed all the same.
+            return new ConfigChange(kind, item, from == null ? "present" : text(from, from.keySet(), "present"), null);
+        }
         if (from == null) {
             return new ConfigChange(kind, item, null, text(to, to.keySet(), "added"));
-        }
-        if (to == null) {
-            return new ConfigChange(kind, item, text(from, from.keySet(), "present"), null);
         }
         Set<String> differing = new LinkedHashSet<>();
         new TreeMap<>(from)
