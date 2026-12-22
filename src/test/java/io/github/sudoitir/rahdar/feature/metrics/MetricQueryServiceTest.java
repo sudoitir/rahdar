@@ -12,6 +12,7 @@ import static org.mockito.Mockito.when;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.MetricSeriesResponse;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleRegistry;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor.PluginDescriptor;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
@@ -78,6 +79,7 @@ class MetricQueryServiceTest {
                         repository,
                         new StaticListableBeanFactory(Map.of("lifecycle", lifecycle))
                                 .getBeanProvider(LifecycleRegistry.class),
+                        mock(PartitionDrops.class),
                         new NamedParameterJdbcTemplate(mock(JdbcTemplate.class)),
                         Clock.systemUTC()),
                 clusterAccess,

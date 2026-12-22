@@ -38,26 +38,32 @@ class MetricFolder {
             .map(metric -> "'" + metric + "'")
             .collect(Collectors.joining(", ", "(", ")"));
 
-    /** Every hour of the day: packed, or added up from single rows an earlier release stored. */
+    /**
+     * Every hour of the day: packed, and added up from single rows an earlier release stored. The hour of the upgrade has
+     * a part of each, which are put together.
+     */
     private static final String HOURS = """
-            SELECT c.series_id, c.hour, c.average, c.peak, c.growth,
-                   c.average * cardinality(c.samples) AS added, c.samples[cardinality(c.samples)] AS at_end
-              FROM metric_chunk c WHERE c.hour >= :day AND c.hour < :next
-            UNION ALL
-            SELECT s.id, m.hour, avg(m.value), max(m.value),
-                   coalesce(sum(greatest(m.value - m.previous, 0)) FILTER (WHERE m.previous IS NOT NULL), 0),
-                   NULL, NULL
-              FROM (SELECT cluster_id, subject_kind, subject_path, metric, node_id, value,
-                           date_trunc('hour', ts, 'UTC') AS hour,
-                           lag(value) OVER (PARTITION BY cluster_id, subject_kind, subject_path, metric, node_id
-                                                ORDER BY ts) AS previous
-                      FROM metric_sample WHERE ts >= :day - interval '1 hour' AND ts < :next) m
-              JOIN metric_series s ON s.cluster_id = m.cluster_id AND s.subject_kind = m.subject_kind
-                                  AND s.metric = m.metric AND s.subject_path = m.subject_path
-                                  AND s.node_id IS NOT DISTINCT FROM m.node_id
-             -- The hour before is read for the first sample's predecessor only.
-             WHERE m.hour >= :day
-             GROUP BY s.id, m.hour
+            SELECT series_id, hour, sum(average * n) / sum(n) AS average, max(peak) AS peak, sum(growth) AS growth,
+                   sum(added) AS added, max(at_end) AS at_end
+              FROM (SELECT c.series_id, c.hour, c.average, c.peak, c.growth, cardinality(c.samples)::bigint AS n,
+                           c.average * cardinality(c.samples) AS added, c.samples[cardinality(c.samples)] AS at_end
+                      FROM metric_chunk c WHERE c.hour >= :day AND c.hour < :next
+                    UNION ALL
+                    SELECT s.id, m.hour, avg(m.value), max(m.value),
+                           coalesce(sum(greatest(m.value - m.previous, 0)) FILTER (WHERE m.previous IS NOT NULL), 0),
+                           count(*), NULL, NULL
+                      FROM (SELECT cluster_id, subject_kind, subject_path, metric, node_id, value,
+                                   date_trunc('hour', ts, 'UTC') AS hour,
+                                   lag(value) OVER (PARTITION BY cluster_id, subject_kind, subject_path, metric, node_id
+                                                        ORDER BY ts) AS previous
+                              FROM metric_sample WHERE ts >= :day - interval '1 hour' AND ts < :next) m
+                      JOIN metric_series s ON s.cluster_id = m.cluster_id AND s.subject_kind = m.subject_kind
+                                          AND s.metric = m.metric AND s.subject_path = m.subject_path
+                                          AND s.node_id IS NOT DISTINCT FROM m.node_id
+                     -- The hour before is read for the first sample's predecessor only.
+                     WHERE m.hour >= :day
+                     GROUP BY s.id, m.hour) parts
+             GROUP BY series_id, hour
             """;
 
     private static final String FOLD = """
@@ -110,7 +116,7 @@ class MetricFolder {
                 return;
             }
             partitions.ensureFor(MetricHistoryStore.DAYS.table(), day.get());
-            foldOldTotals(day.get());
+            foldTotals(day.get());
             transactions.executeWithoutResult(status -> fold(day.get()));
         }
     }
@@ -138,28 +144,29 @@ class MetricFolder {
         Timestamp to = Timestamp.from(day.plus(DAY));
         jdbc.update(NAME_OLD_SERIES, from, to);
         int rows = jdbc.update(FOLD, from, from, to, from, to, from);
-        jdbc.update("UPDATE metric_packing SET folded_until = ?", to);
+        jdbc.update("UPDATE metric_packing SET folded_until = ?, folded_from = coalesce(folded_from, ?)", to, from);
         log.info("Folded {} series of {} into hourly values", rows, day);
     }
 
     /**
-     * The earlier release stored no totals: they are added up from the queues before the day is folded, for each cluster
-     * in a transaction of its own. One that fails leaves a gap in that cluster's totals and holds up nothing.
+     * Each cluster's totals of the day are folded first, for each cluster in a transaction of its own: a minute without a
+     * total is added up from the queues, as a chart does, and an earlier release stored none. One that fails leaves that
+     * cluster with the totals it has and holds up nothing.
      */
-    private void foldOldTotals(Instant day) {
-        List<UUID> old = transactions.execute(status -> {
+    private void foldTotals(Instant day) {
+        List<UUID> clusterIds = transactions.execute(status -> {
             jdbc.execute(StatementTimeout.setLocal(StatementTimeout.LONG));
-            return jdbc.queryForList(
-                    "SELECT DISTINCT cluster_id FROM metric_sample WHERE ts >= ? AND ts < ? AND subject_kind = 'QUEUE'",
-                    UUID.class,
-                    Timestamp.from(day),
-                    Timestamp.from(day.plus(DAY)));
+            return jdbc.queryForList("""
+                    SELECT cluster_id FROM metric_series WHERE subject_kind = 'QUEUE'
+                    UNION
+                    SELECT cluster_id FROM metric_sample WHERE ts >= ? AND ts < ? AND subject_kind = 'QUEUE'
+                    """, UUID.class, Timestamp.from(day), Timestamp.from(day.plus(DAY)));
         });
-        for (UUID clusterId : old) {
+        for (UUID clusterId : clusterIds) {
             try {
                 transactions.executeWithoutResult(status -> foldTotals(clusterId, day));
             } catch (RuntimeException e) {
-                log.warn("The totals of cluster {} on {} were not kept", clusterId, day, e);
+                log.warn("The totals of cluster {} on {} may have gaps", clusterId, day, e);
             }
         }
     }
@@ -168,9 +175,10 @@ class MetricFolder {
         jdbc.execute(StatementTimeout.setLocal(StatementTimeout.LONG));
         Instant to = day.plus(DAY);
         List<UUID> cluster = List.of(clusterId);
-        List<ClusterBucket> totals =
-                new ArrayList<>(samples.addedUpGauge(cluster, MetricTotals.GAUGES, day, to, HOUR, null));
-        samples.addedUpRate(cluster, MetricTotals.COUNTERS, day, to, HOUR, null)
+        List<ClusterBucket> totals = new ArrayList<>();
+        MetricTotals.GAUGES.forEach(
+                metric -> totals.addAll(samples.gaugeTotalByCluster(cluster, metric, day, to, HOUR, null)));
+        samples.rateSeriesByCluster(cluster, MetricTotals.COUNTERS, day, to, HOUR, null)
                 .forEach(b ->
                         totals.add(new ClusterBucket(b.clusterId(), b.metric(), b.ts(), b.value() * HOUR.toSeconds())));
         Map<MetricSeriesIds.Key, Float[]> days = new HashMap<>();

@@ -162,6 +162,23 @@ describe('the bucket grid', () => {
     expect(rows.map((r) => r.added)).toEqual([1, 2, undefined, undefined, 5]);
   });
 
+  it('does not fill between wider buckets that sit on the grid', () => {
+    const rows = mergeByTimestamp(
+      [
+        {
+          name: 'added',
+          series: series([
+            { ts: '2026-09-04T09:00:00.000Z', value: 1 },
+            { ts: '2026-09-04T11:00:00.000Z', value: 2 },
+            { ts: '2026-09-04T13:00:00.000Z', value: 3 },
+          ]),
+        },
+      ],
+      { fill: bucketGrid(T0, T0 + 5 * 3_600_000, 3_600) },
+    );
+    expect(rows.map((r) => r.added)).toEqual([1, 2, 3]);
+  });
+
   it('does not fill a window whose points are not on the grid, so a widened bucket leaves no false gaps', () => {
     const rows = mergeByTimestamp([{ name: 'added', series: series([{ ts: '2026-09-04T09:00:30.000Z', value: 1 }]) }], {
       fill: bucketGrid(T0, T0 + 5 * 60_000, 60),

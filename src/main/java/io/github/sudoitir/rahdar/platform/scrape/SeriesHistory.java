@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleRegistry;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.Bucket;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.ClusterBucket;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.NodeBucket;
@@ -11,12 +12,14 @@ import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -68,6 +71,7 @@ public class SeriesHistory {
     /** Asked for when a window is worked out: the data lifecycle is not there in every module's test. */
     private final ObjectProvider<LifecycleRegistry> lifecycle;
 
+    private final PartitionDrops partitions;
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
 
@@ -76,12 +80,12 @@ public class SeriesHistory {
         return window(from, to, requested, MetricWindow.MAX_POINTS);
     }
 
-    /** As {@link #window(Instant, Instant, Duration)} with fewer points for each series. */
+    /** As {@link #window(Instant, Instant, Duration)} with wider buckets, so that a series has about {@code maxPoints}. */
     public Window window(Instant from, Instant to, Duration requested, int maxPoints) {
         Instant now = clock.instant();
-        Instant sampled = now.minus(sampleRetention());
-        boolean hourly = requested != null && requested.compareTo(HOUR) >= 0;
-        if (!from.isBefore(hourly ? sampled : sampled.minus(HOUR))) {
+        // A fine window that begins just before the samples do is cut to them rather than drawn in hours.
+        boolean fine = requested == null || requested.compareTo(HOUR) < 0;
+        if (!readsHours(from, fine ? HOUR : Duration.ZERO, now)) {
             Window window = MetricWindow.clamp(from, to, requested, sampleRetention(), now);
             long widest = Duration.between(window.from(), to)
                     .dividedBy(maxPoints)
@@ -91,7 +95,7 @@ public class SeriesHistory {
                     ? window
                     : new Window(window.from(), Duration.ofSeconds(widest), true);
         }
-        Instant start = latest(from, now.minus(retention()), to.minus(DAY.multipliedBy(maxPoints)));
+        Instant start = latest(from, now.minus(retention()), to.minus(DAY.multipliedBy(MetricWindow.MAX_POINTS)));
         Duration range = Duration.between(start, to);
         Duration step = IntStream.of(STEPS)
                 .mapToObj(Duration::ofHours)
@@ -102,11 +106,43 @@ public class SeriesHistory {
         return new Window(start, step, start.isAfter(from) || !step.equals(requested));
     }
 
+    /**
+     * Whether a window that begins at {@code from} needs the hourly values: it begins before the samples do. That is
+     * their retention, or later while a longer retention has yet to fill or a quota has taken the oldest.
+     */
+    private boolean readsHours(Instant from, Duration slack, Instant now) {
+        Duration sampled = sampleRetention();
+        if (hourlyRetention().compareTo(sampled) <= 0) {
+            return false;
+        }
+        if (from.isBefore(now.minus(sampled).minus(slack))) {
+            return true;
+        }
+        Optional<Instant> held = Stream.of(MetricSampleStore.PARTITIONS, MetricSampleStore.CHUNKS)
+                .flatMap(spec -> partitions.heldSince(spec).stream())
+                .min(Comparator.naturalOrder());
+        if (held.isEmpty() || !from.isBefore(held.get().minus(slack))) {
+            return false;
+        }
+        Instant folded = mark("folded_from");
+        return folded != null && folded.isBefore(held.get());
+    }
+
+    private Instant mark(String column) {
+        Timestamp mark =
+                jdbc.getJdbcTemplate().queryForObject("SELECT " + column + " FROM metric_packing", Timestamp.class);
+        return mark == null ? null : mark.toInstant();
+    }
+
     /** How far back a chart can reach: as long as the hourly values are kept, or the samples if that is longer. */
     public Duration retention() {
-        Duration hourly = lifecycle.getObject().retention(MetricHistoryStore.ID).orElse(FOREVER);
+        Duration hourly = hourlyRetention();
         Duration sampled = sampleRetention();
         return hourly.compareTo(sampled) > 0 ? hourly : sampled;
+    }
+
+    private Duration hourlyRetention() {
+        return lifecycle.getObject().retention(MetricHistoryStore.ID).orElse(FOREVER);
     }
 
     private Duration sampleRetention() {
@@ -229,15 +265,14 @@ public class SeriesHistory {
     /** Where the hourly values end and the samples take over; {@code from} when the samples cover the window. */
     private Instant seam(Instant from, Instant to, Duration step) {
         boolean dividesADay = step.toSeconds() % HOUR.toSeconds() == 0 && DAY.toSeconds() % step.toSeconds() == 0;
-        if (!dividesADay || !from.isBefore(clock.instant().minus(sampleRetention()))) {
+        if (!dividesADay || !readsHours(from, Duration.ZERO, clock.instant())) {
             return from;
         }
-        Timestamp folded =
-                jdbc.getJdbcTemplate().queryForObject("SELECT folded_until FROM metric_packing", Timestamp.class);
-        if (folded == null || !folded.toInstant().isAfter(from)) {
+        Instant folded = mark("folded_until");
+        if (folded == null || !folded.isAfter(from)) {
             return from;
         }
-        return folded.toInstant().isBefore(to) ? folded.toInstant().truncatedTo(ChronoUnit.DAYS) : to;
+        return folded.isBefore(to) ? folded : to;
     }
 
     private static MapSqlParameterSource params(

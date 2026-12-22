@@ -30,7 +30,7 @@ import org.springframework.stereotype.Component;
  * shared by every viewer (ADR-0245). A read is built once at a time (single flight, as {@link EstateDigests}), with no
  * signed-in caller, so it can never carry the permissions of whoever asked first; filtering it for a caller is
  * {@link EstateSeriesService}'s job. It holds for as long as its newest complete bucket is the newest: one step. A
- * statement that fails or runs past {@link #TIMEOUT} fails history alone, and is held for that one step so a slow
+ * statement that fails or runs past {@link #TIMEOUT} fails history alone, and is held for {@link #RETRY} so a slow
  * database is not asked again on every request.
  */
 @Slf4j
@@ -73,7 +73,18 @@ public class EstateHistory {
         }
     }
 
-    private record Held(Instant to, CompletableFuture<Read> read) {}
+    /** How long a failure is held: a slow database is not asked again at once, and a long range not only after a day. */
+    private static final Duration RETRY = Duration.ofMinutes(1);
+
+    private record Held(Instant to, Instant since, CompletableFuture<Read> read) {
+
+        boolean serves(Instant end, Instant now) {
+            boolean failed = read.isDone()
+                    && !read.isCompletedExceptionally()
+                    && !read.join().readable();
+            return to.equals(end) && !(failed && now.isAfter(since.plus(RETRY)));
+        }
+    }
 
     private final ClusterDirectory directory;
     private final SeriesHistory history;
@@ -88,7 +99,7 @@ public class EstateHistory {
         Instant to = range.to(now);
         CompletableFuture<Read> mine = new CompletableFuture<>();
         Held winner = held.compute(
-                range, (k, current) -> current != null && current.to().equals(to) ? current : new Held(to, mine));
+                range, (k, current) -> current != null && current.serves(to, now) ? current : new Held(to, now, mine));
         if (winner.read() == mine) {
             try {
                 mine.complete(NoCaller.run(() -> build(range, to)));

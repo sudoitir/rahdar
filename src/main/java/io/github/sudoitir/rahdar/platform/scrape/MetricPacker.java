@@ -152,6 +152,11 @@ class MetricPacker {
                 ? hour.minus(SLOTS - 2L, ChronoUnit.HOURS)
                 : last.toInstant().plus(1, ChronoUnit.HOURS);
         mark(packed);
+        // A day that is packed again is folded again, from what is really in it.
+        Timestamp day = Timestamp.from(packed.truncatedTo(ChronoUnit.DAYS));
+        jdbc.update("DELETE FROM metric_day WHERE day >= ?", day);
+        jdbc.update(
+                "UPDATE metric_packing SET folded_until = least(folded_until, ?) WHERE folded_until IS NOT NULL", day);
         log.warn("The database clock went back: samples are packed again from {}", packed);
     }
 

@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.estate.EstateHistory.Read;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleRegistry;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.platform.scrape.MetricHistoryStore;
@@ -76,6 +77,7 @@ class EstateHistoryTest {
                     samples,
                     new StaticListableBeanFactory(Map.of("lifecycle", lifecycle))
                             .getBeanProvider(LifecycleRegistry.class),
+                    mock(PartitionDrops.class),
                     new NamedParameterJdbcTemplate(mock(JdbcTemplate.class)),
                     clock),
             clock);
@@ -184,7 +186,7 @@ class EstateHistoryTest {
     }
 
     @Test
-    void aFailureFailsHistoryAloneAndIsHeldForTheRestOfTheBucket() {
+    void aFailureFailsHistoryAloneAndIsHeldForAMinute() {
         when(samples.rateSeriesByCluster(any(), any(), any(), any(), any(), any()))
                 .thenThrow(new IllegalStateException("canceling statement due to statement timeout"));
 
@@ -198,6 +200,21 @@ class EstateHistoryTest {
         assertThat(failed.samples()).isEmpty();
         assertThat(again).isSameAs(failed);
         verify(samples, times(2)).rateSeriesByCluster(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aFailureOfALongRangeIsNotHeldUntilItsNextBucket() {
+        when(samples.rateSeriesByCluster(any(), any(), any(), any(), any(), any()))
+                .thenThrow(new IllegalStateException("canceling statement due to statement timeout"))
+                .thenReturn(List.of());
+
+        Read failed = history.of(EstateRange.THIRTEEN_MONTHS);
+        clock.now = NOW.plusSeconds(90);
+        Read again = history.of(EstateRange.THIRTEEN_MONTHS);
+
+        assertThat(failed.readable()).isFalse();
+        assertThat(again.readable()).isTrue();
+        assertThat(again.to()).isEqualTo(failed.to());
     }
 
     @Test

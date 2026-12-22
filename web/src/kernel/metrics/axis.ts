@@ -160,8 +160,9 @@ export function rangeGrid(range: MetricRange, from: number, to: number): number[
  *
  * With `fill` (a {@link bucketGrid}) every slot of the window gets a row, empty where no series has a value, so a
  * bucket missing from every series is a gap in the line and not a stretch the line is drawn across. The grid is
- * used only when every point sits on a multiple of its step: a server that widened the bucket (an absolute window
- * over many days) would otherwise leave false gaps between its wider buckets.
+ * used only when it is the points' own: each sits on a multiple of its step, and some two are one step apart. A
+ * server that widened the bucket (an absolute window over many days, a split over many nodes) would otherwise leave
+ * false gaps between its wider buckets, and a line of single points is not drawn at all.
  */
 export function mergeByTimestamp(
   named: Array<{ name: string; series: MetricSeries | undefined; field?: 'value' | 'peak' }>,
@@ -169,14 +170,12 @@ export function mergeByTimestamp(
 ): Array<Record<string, number>> {
   const rows = new Map<number, Record<string, number>>();
   const step = fill && fill.length > 1 ? fill[1] - fill[0] : 0;
-  const onGrid =
-    step > 0 &&
-    named.every(({ series }) =>
-      (series?.points ?? []).every((point) => {
-        const ts = Date.parse(point.ts);
-        return Number.isNaN(ts) || ts % step === 0;
-      }),
-    );
+  const at = new Set(
+    named
+      .flatMap(({ series }) => (series?.points ?? []).map((point) => Date.parse(point.ts)))
+      .filter((ts) => !Number.isNaN(ts)),
+  );
+  const onGrid = step > 0 && [...at].every((ts) => ts % step === 0) && [...at].some((ts) => at.has(ts + step));
   if (onGrid) for (const ts of fill!) rows.set(ts, { ts });
   for (const { name, series, field = 'value' } of named) {
     for (const point of series?.points ?? []) {

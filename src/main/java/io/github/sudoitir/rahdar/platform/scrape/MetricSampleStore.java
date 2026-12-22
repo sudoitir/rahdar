@@ -108,11 +108,11 @@ public class MetricSampleStore implements HousekeepingContributor, ManagedStore 
      */
     private Instant foldedOr(Instant cutoff) {
         Timestamp folded = jdbc.queryForObject("SELECT folded_until FROM metric_packing", Timestamp.class);
-        if (folded == null || folded.toInstant().isAfter(cutoff)) {
-            return cutoff;
-        }
         Instant longest = cutoff.minus(3, ChronoUnit.DAYS);
-        return folded.toInstant().isBefore(longest) ? longest : folded.toInstant();
+        if (folded == null || folded.toInstant().isBefore(longest)) {
+            return longest;
+        }
+        return folded.toInstant().isAfter(cutoff) ? cutoff : folded.toInstant();
     }
 
     @Override
