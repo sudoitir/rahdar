@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.security.ResourceNames;
 import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilityProbe;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterOwnership;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeScheduler;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.Arrays;
 import java.util.Deque;
@@ -178,7 +179,17 @@ public abstract class ModuleIntegrationTest {
         @Bean
         @Primary
         PartitionProvisioner partitionProvisioner() {
-            return () -> {};
+            return new PartitionProvisioner() {
+                @Override
+                public void ensureAhead() {
+                    // in place
+                }
+
+                @Override
+                public void ensureFor(String table, Instant at) {
+                    // in place
+                }
+            };
         }
 
         /**

@@ -1,8 +1,8 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
+import io.github.sudoitir.rahdar.kernel.core.PartitionProvisioner;
 import io.github.sudoitir.rahdar.kernel.core.SqlIdentifier;
 import io.github.sudoitir.rahdar.kernel.core.StatementTimeout;
-import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionMaintainer;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -62,7 +62,7 @@ class MetricPacker {
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
-    private final PartitionMaintainer partitions;
+    private final PartitionProvisioner partitions;
 
     /** Packs every hour that has passed, oldest first, then empties what is no longer read. */
     void pack() {
@@ -74,7 +74,7 @@ class MetricPacker {
                 break;
             }
             // The day may be past: Rahdar was down since, and housekeeping has dropped it or it never had one.
-            partitions.ensureFor(MetricSampleStore.CHUNKS, hour.get());
+            partitions.ensureFor(MetricSampleStore.CHUNKS.table(), hour.get());
             transactions.executeWithoutResult(status -> pack(hour.get()));
         }
         emptySlots();

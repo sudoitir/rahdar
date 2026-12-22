@@ -106,8 +106,12 @@ public class PartitionMaintainer implements PartitionProvisioner, SmartLifecycle
         create(spec, spec.grain().startOf(today()), spec.ahead());
     }
 
-    /** Creates the partition that holds {@code at}, which may be long past, when it is missing. */
-    public void ensureFor(PartitionSpec spec, Instant at) {
+    @Override
+    public void ensureFor(String table, Instant at) {
+        PartitionSpec spec = specs.stream()
+                .filter(s -> s.table().equals(table))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("no partitions are kept for " + table));
         transactions.executeWithoutResult(status -> {
             jdbc.execute(StatementTimeout.setLocal(StatementTimeout.LONG));
             jdbc.query("SELECT pg_advisory_xact_lock(hashtext(?))", rs -> {}, LOCK);
