@@ -47,6 +47,7 @@ class ApproverQuorumGuard implements AccessChangeGuard {
     private final JdbcClient jdbc;
     private final EntityManager entities;
     private final PlatformTransactionManager transactions;
+    private final AccessChangeLock lock;
 
     @Override
     public void beforeCommit() {
@@ -59,6 +60,7 @@ class ApproverQuorumGuard implements AccessChangeGuard {
         }
         // The change's own writes must be in the tables this reads.
         entities.flush();
+        lock.take();
         int after = holders(permission);
         if (after >= ApproverPool.QUORUM) {
             return;

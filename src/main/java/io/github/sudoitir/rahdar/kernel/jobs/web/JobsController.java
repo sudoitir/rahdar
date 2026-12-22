@@ -2,16 +2,24 @@ package io.github.sudoitir.rahdar.kernel.jobs.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
+import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.jobs.JobRunner;
 import io.github.sudoitir.rahdar.kernel.jobs.JobStatus;
 import io.github.sudoitir.rahdar.kernel.jobs.JobStatuses;
 import io.github.sudoitir.rahdar.kernel.jobs.ScheduledJob;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
+import java.util.List;
+import java.util.NoSuchElementException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.ProblemDetail;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -21,6 +29,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class JobsController {
 
     private final JobStatuses statuses;
+    private final JobRunner runner;
 
     public record JobStatusView(
             @Schema(requiredMode = REQUIRED) String id,
@@ -111,5 +120,33 @@ public class JobsController {
                                 .map(s -> JobStatusView.of(s, now))
                                 .toList(),
                         null);
+    }
+
+    public record JobRunView(
+            @Schema(requiredMode = REQUIRED) Instant startedAt,
+            @Schema(requiredMode = REQUIRED) Instant completedAt,
+            @Schema(requiredMode = REQUIRED) JobStatus.JobOutcome outcome,
+
+            @Schema(nullable = true, description = "Why it did not succeed; absent when it did.")
+            String error) {}
+
+    public record JobRunsResponse(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description =
+                            "At most the last 50 runs on any instance, newest first. A job that runs more often than every five minutes lists only those that did not succeed.")
+            List<JobRunView> runs) {}
+
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.SettingsPermissions).SETTINGS_READ)")
+    @GetMapping("/system/jobs/{id}/runs")
+    public JobRunsResponse runs(@PathVariable String id) {
+        return new JobRunsResponse(runner.runs(id).stream()
+                .map(r -> new JobRunView(r.startedAt(), r.completedAt(), r.outcome(), r.error()))
+                .toList());
+    }
+
+    @ExceptionHandler(NoSuchElementException.class)
+    ProblemDetail notFound(NoSuchElementException e) {
+        return Problems.of(CoreProblems.NOT_FOUND_TYPE, e.getMessage());
     }
 }

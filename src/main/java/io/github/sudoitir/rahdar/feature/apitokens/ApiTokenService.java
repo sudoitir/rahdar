@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.feature.apitokens.internal.persistence.ApiToken
 import io.github.sudoitir.rahdar.feature.apitokens.internal.persistence.ApiTokenRepository;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
@@ -42,9 +43,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Mints, authenticates, rotates and revokes personal API tokens (api-tokens spec,
@@ -71,6 +70,7 @@ public class ApiTokenService implements PersonalTokens {
     private final ApiTokenGrantRepository tokenGrants;
     private final UserAccounts accounts;
     private final AuditService audit;
+    private final AuditedChange changes;
     private final ActorResolver actorResolver;
     private final SettingsService settings;
     private final TokenUsage usage;
@@ -78,7 +78,6 @@ public class ApiTokenService implements PersonalTokens {
     /** Looked up per call: the approval engine runs approved requests as the owner through this service. */
     private final ObjectProvider<OperationGate> gate;
 
-    private final TransactionTemplate tx;
     /** Absent when the module holding the factors is off, when nobody is required to hold one. */
     private final Optional<SecondFactors> secondFactors;
 
@@ -95,23 +94,23 @@ public class ApiTokenService implements PersonalTokens {
             ApiTokenGrantRepository tokenGrants,
             UserAccounts accounts,
             AuditService audit,
+            AuditedChange changes,
             ActorResolver actorResolver,
             SettingsService settings,
             TokenUsage usage,
             RahdarBus bus,
             ObjectProvider<OperationGate> gate,
-            PlatformTransactionManager transactions,
             Optional<SecondFactors> secondFactors) {
         this.tokens = tokens;
         this.tokenGrants = tokenGrants;
         this.accounts = accounts;
         this.audit = audit;
+        this.changes = changes;
         this.actorResolver = actorResolver;
         this.settings = settings;
         this.usage = usage;
         this.bus = bus;
         this.gate = gate;
-        this.tx = new TransactionTemplate(transactions);
         this.secondFactors = secondFactors;
     }
 
@@ -186,8 +185,9 @@ public class ApiTokenService implements PersonalTokens {
         return gate.getObject()
                 .run(
                         Operation.of(params),
-                        () -> tx.execute(
-                                status -> store(userId, name, expiresAt, requestedGrants, tools, mintedWithMfa)));
+                        () -> changes.run(
+                                begin("TOKEN_CREATE", name, Map.of()),
+                                () -> store(userId, name, expiresAt, requestedGrants, tools, mintedWithMfa)));
     }
 
     private Minted store(
@@ -210,9 +210,6 @@ public class ApiTokenService implements PersonalTokens {
                     g.limited() ? g.kind().name() : "",
                     g.limited() ? g.pattern().text() : ""));
         }
-        AuditEvent event =
-                audit.begin(actorResolver.resolve(), "TOKEN_CREATE", RESOURCE, name, null, null, Map.of(), false);
-        audit.succeed(event, 1);
         return new Minted(entity, plaintext);
     }
 
@@ -241,20 +238,19 @@ public class ApiTokenService implements PersonalTokens {
                 limited ? ResourcePattern.parse(row.getResourcePattern()) : null);
     }
 
-    @Transactional
     public void revoke(UUID userId, UUID tokenId) {
         revoke(owned(userId, tokenId), Map.of());
     }
 
     /**
      * An administrator revokes any user's token; the audit row names the owner. Revoking a token of another user
-     * is the gated operation {@code token.revoke-any}; an administrator's own token is not gated.
+     * is the operation {@code token.revoke-any}, which is recorded and never held; an administrator's own token is not one.
      */
     @Gated(TokenOperations.REVOKE_ANY)
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.feature.apitokens.TokenPermissions).TOKEN_ADMIN)")
     public void revokeAny(UUID tokenId) {
         ApiTokenEntity token = tokens.findById(tokenId).orElseThrow(() -> new NotFoundException(RESOURCE, tokenId));
-        Runnable revoke = () -> tx.executeWithoutResult(status -> revokeOf(tokenId));
+        Runnable revoke = () -> revokeOf(tokenId);
         if (token.getUserId().equals(actorResolver.resolve().userId())) {
             revoke.run();
             return;
@@ -273,38 +269,49 @@ public class ApiTokenService implements PersonalTokens {
         revoke(token, Map.of("owner", owner));
     }
 
-    private void revoke(ApiTokenEntity token, Map<String, Object> params) {
-        if (token.getRevokedAt() == null) {
-            token.setRevokedAt(Instant.now());
-            tokens.save(token);
-            streamsEnd(token);
-        }
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(), "TOKEN_REVOKE", RESOURCE, token.getName(), null, null, params, false);
-        audit.succeed(event, 1);
+    /** The outcome is recorded once the revocation is committed: until then the token still works. */
+    private void revoke(ApiTokenEntity seen, Map<String, Object> params) {
+        changes.run(begin("TOKEN_REVOKE", seen.getName(), params), () -> {
+            ApiTokenEntity token =
+                    tokens.findById(seen.getId()).orElseThrow(() -> new NotFoundException(RESOURCE, seen.getId()));
+            if (token.getRevokedAt() == null) {
+                token.setRevokedAt(Instant.now());
+                tokens.save(token);
+                streamsEnd(token);
+            }
+            return token;
+        });
     }
 
     /**
      * A new secret for the same token. The replaced one keeps working until the overlap ends;
      * grants, allow-list, creation time and expiry stay, so rotation never extends a lifetime.
      */
-    @Transactional
     public Minted rotate(UUID userId, UUID tokenId) {
+        ApiTokenEntity seen = requireRotatable(userId, tokenId);
+        return changes.run(begin("TOKEN_ROTATE", seen.getName(), Map.of()), () -> {
+            ApiTokenEntity token = requireRotatable(userId, tokenId);
+            Secret secret = newSecret();
+            token.rotate(
+                    secret.prefix(),
+                    secret.hash(),
+                    Instant.now().plus(settings.duration(ApiTokensSettings.ROTATION_OVERLAP)));
+            tokens.save(token);
+            return new Minted(token, secret.plaintext());
+        });
+    }
+
+    private ApiTokenEntity requireRotatable(UUID userId, UUID tokenId) {
         ApiTokenEntity token = owned(userId, tokenId);
         if (!token.isActive(Instant.now(), maxLifetime())) {
             throw new ConflictException(
                     ApiTokensProblems.TOKEN_INACTIVE, "A revoked or expired token cannot be rotated");
         }
-        Secret secret = newSecret();
-        token.rotate(
-                secret.prefix(),
-                secret.hash(),
-                Instant.now().plus(settings.duration(ApiTokensSettings.ROTATION_OVERLAP)));
-        tokens.save(token);
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(), "TOKEN_ROTATE", RESOURCE, token.getName(), null, null, Map.of(), false);
-        audit.succeed(event, 1);
-        return new Minted(token, secret.plaintext());
+        return token;
+    }
+
+    private AuditEvent begin(String action, String name, Map<String, Object> params) {
+        return audit.begin(actorResolver.resolve(), action, RESOURCE, name, null, null, params, false);
     }
 
     public TokenUsage.Summary usage(UUID userId, UUID tokenId, int days) {

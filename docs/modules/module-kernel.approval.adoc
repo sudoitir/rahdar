@@ -15,6 +15,7 @@ _Others_
 
 * `i.g.s.r.k.a.ApprovalSettings`
 * `i.g.s.r.k.a.Approvals`
+* `i.g.s.r.k.a.EmergencyBrakes`
 * `i.g.s.r.k.a.Operations`
 |Bean references
 |* `i.g.s.r.k.i.InboxService` (in Inbox)

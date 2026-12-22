@@ -19,6 +19,10 @@ import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.MemberRequest;
 import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.PrincipalType;
 import io.github.sudoitir.rahdar.kernel.security.web.UserViews.GrantRequest;
 import io.github.sudoitir.rahdar.kernel.security.web.UserViews.RoleRequest;
+import io.github.sudoitir.rahdar.platform.clusters.EnvironmentService;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
+import io.github.sudoitir.rahdar.platform.clusters.web.EnvironmentViews.EnvironmentRequest;
 import io.github.sudoitir.rahdar.support.OperatorFixture;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.time.Instant;
@@ -61,6 +65,12 @@ class AccessChangeLogIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     GroupMappingService groupMappings;
+
+    @Autowired
+    EnvironmentService environments;
+
+    @Autowired
+    ClusterRepository clusters;
 
     @Autowired
     AccessChanges accessChanges;
@@ -156,6 +166,38 @@ class AccessChangeLogIntegrationTest extends PostgresIntegrationTest {
         groupMappings.delete("log-sso", mapping);
 
         assertThat(subjectsLogged()).hasSize(4);
+        assertThat(audited())
+                .contains("GROUP_MAPPING_CREATE ops", "DEFAULT_ROLE_SET log-sso", "GROUP_MAPPING_DELETE ops");
+    }
+
+    @Test
+    void everyEnvironmentChangeIsAudited() {
+        String name = "log-env-" + UUID.randomUUID();
+        UUID cluster = clusters.save(new ClusterEntity("artemis", "log-cluster-" + UUID.randomUUID(), null, null))
+                .getId();
+        String clusterName = clusters.findById(cluster).orElseThrow().getName();
+
+        UUID environment =
+                environments.create(new EnvironmentRequest(name, null, 1)).id();
+        environments.update(environment, new EnvironmentRequest(name + "-2", null, 1));
+        environments.assignCluster(cluster, environment);
+        environments.delete(environment);
+
+        assertThat(audited())
+                .containsExactly(
+                        "ENVIRONMENT_CREATE " + name,
+                        "ENVIRONMENT_UPDATE " + name,
+                        "CLUSTER_ASSIGN_ENVIRONMENT " + clusterName,
+                        "ENVIRONMENT_DELETE " + name + "-2");
+    }
+
+    /** What this person changed, oldest first, as {@code ACTION target}. */
+    private List<String> audited() {
+        return jdbc.queryForList(
+                "SELECT action || ' ' || target_name FROM audit_event"
+                        + " WHERE user_id = ? AND outcome = 'SUCCESS' ORDER BY id",
+                String.class,
+                actor);
     }
 
     @Test

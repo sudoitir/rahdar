@@ -28,6 +28,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -200,6 +201,56 @@ class ApiTokenPolicyIntegrationTest extends PostgresIntegrationTest {
 
         mvc.perform(get("/api/v1/admin/tokens").header("Authorization", plain.bearer()))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void aRevocationThatDoesNotCommitIsRecordedAsFailed() {
+        McpFixture.Key key = key(Set.of(Permissions.CLUSTER_READ));
+        UUID tokenId = tokens.listFor(key.userId()).getFirst().getId();
+
+        refusedAtCommit(() -> tokens.revoke(key.userId(), tokenId));
+
+        assertThat(tokens.authenticate(key.plaintext())).isNotNull();
+        assertThat(outcomes("TOKEN_REVOKE")).containsExactly("FAILURE");
+    }
+
+    @Test
+    void aRotationOrANewTokenThatDoesNotCommitIsRecordedAsFailed() {
+        McpFixture.Key key = key(Set.of(Permissions.CLUSTER_READ));
+        UUID tokenId = tokens.listFor(key.userId()).getFirst().getId();
+        auditEvents.deleteAll();
+        List<TokenGrant> grants = List.of(TokenGrant.of(Grant.ScopeType.GLOBAL, null, Permissions.CLUSTER_READ));
+        Instant tomorrow = Instant.now().plus(Duration.ofDays(1));
+
+        refusedAtCommit(() -> tokens.rotate(key.userId(), tokenId));
+        refusedAtCommit(() -> tokens.mint(key.userId(), "never", tomorrow, grants, List.of(), false));
+
+        assertThat(tokens.authenticate(key.plaintext())).isNotNull();
+        assertThat(tokens.listFor(key.userId())).hasSize(1);
+        assertThat(outcomes("TOKEN_ROTATE")).containsExactly("FAILURE");
+        assertThat(outcomes("TOKEN_CREATE")).containsExactly("FAILURE");
+    }
+
+    private List<String> outcomes(String action) {
+        return auditEvents.findAll().stream()
+                .filter(e -> action.equals(e.getAction()))
+                .map(AuditEventEntity::getOutcome)
+                .toList();
+    }
+
+    /** Runs {@code change} while every write of a token fails, but only when its transaction commits. */
+    private void refusedAtCommit(ThrowingCallable change) {
+        jdbc.sql("""
+                        CREATE FUNCTION refuse_token_change() RETURNS trigger LANGUAGE plpgsql
+                        AS $$ BEGIN RAISE EXCEPTION 'refused at commit'; END $$""").update();
+        jdbc.sql("""
+                        CREATE CONSTRAINT TRIGGER refuse_token_change AFTER INSERT OR UPDATE ON api_token
+                        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse_token_change()""").update();
+        try {
+            assertThatThrownBy(change).isInstanceOf(RuntimeException.class);
+        } finally {
+            jdbc.sql("DROP FUNCTION refuse_token_change CASCADE").update();
+        }
     }
 
     private McpFixture.Key key(Set<String> permissions) {

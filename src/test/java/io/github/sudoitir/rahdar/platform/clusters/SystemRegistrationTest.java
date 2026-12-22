@@ -107,7 +107,8 @@ class SystemRegistrationTest {
         TransactionTemplate transactions = mock(TransactionTemplate.class);
         SystemRegistration registration = registration(systems, transactions);
 
-        assertThatThrownBy(() -> registration.update(clusterId, new UpdateClusterRequest("orders", null, null, null)))
+        assertThatThrownBy(() ->
+                        registration.update(clusterId, new UpdateClusterRequest("orders", null, null, null), () -> {}))
                 .isInstanceOfSatisfying(
                         ConflictException.class,
                         e -> assertThat(e.type().slug()).isEqualTo("cluster-identity-unknown"))
@@ -263,7 +264,8 @@ class SystemRegistrationTest {
         UpdateClusterRequest edit = new UpdateClusterRequest("orders", null, null, null);
         assertThatThrownBy(() -> registration.checkUpdate(clusterId, edit))
                 .isInstanceOf(EndpointRefusedException.class);
-        assertThatThrownBy(() -> registration.update(clusterId, edit)).isInstanceOf(EndpointRefusedException.class);
+        assertThatThrownBy(() -> registration.update(clusterId, edit, () -> {}))
+                .isInstanceOf(EndpointRefusedException.class);
 
         verify(registrar, never()).check(any());
     }

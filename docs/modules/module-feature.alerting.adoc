@@ -57,9 +57,12 @@ _Others_
 * `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
 * `i.g.s.r.p.c.ClusterKinds` (in Clusters)
+* `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
+* `i.g.s.r.k.a.AuditedChange` (in Audit log)
 * `i.g.s.r.k.c.HeavyRequests` (in Core)
 * `i.g.s.r.k.c.ReadRouting` (in Core)
 * `i.g.s.r.p.c.RahdarInfo` (in Clusters)
+* `i.g.s.r.p.c.ClusterEnvironmentIndex` (in Clusters)
 * `i.g.s.r.k.a.AuditDeliveryHealth` (in Audit delivery)
 * `i.g.s.r.p.s.QueueSnapshots` (in Scraping)
 * `i.g.s.r.p.c.NodeLoads` (in Clusters)
@@ -72,6 +75,7 @@ _Others_
 * `i.g.s.r.p.c.ClusterService` (in Clusters)
 * `i.g.s.r.k.l.StorageHealthService` (in Data lifecycle)
 * `i.g.s.r.k.l.LifecycleService` (in Data lifecycle)
+* `i.g.s.r.k.l.DatabaseLimit` (in Data lifecycle)
 |Events listened to
 |* `i.g.s.r.p.s.ScrapeTierCompleted` 
 * `i.g.s.r.p.c.ClusterRegistered` 

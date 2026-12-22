@@ -19,6 +19,7 @@ public final class LifecycleModule {
             .permission(PermissionDef.global(DataPermissions.DATA_WRITE, "Change data retention and quotas"))
             .settingKey(LifecycleSettings.HOUSEKEEPING_CRON)
             .settingKey(LifecycleSettings.STORAGE_SAMPLE_CRON)
+            .settingKey(LifecycleSettings.DATABASE_LIMIT)
             .build();
 
     private LifecycleModule() {}

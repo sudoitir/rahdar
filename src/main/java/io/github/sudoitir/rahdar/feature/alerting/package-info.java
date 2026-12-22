@@ -7,6 +7,7 @@
             "kernel.audit",
             "kernel.auditfeed",
             "kernel.core",
+            "kernel.gate",
             "kernel.jobs",
             "kernel.lifecycle",
             "kernel.plugin",

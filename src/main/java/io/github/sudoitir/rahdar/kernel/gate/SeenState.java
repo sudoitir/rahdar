@@ -34,7 +34,15 @@ public final class SeenState {
      * change was, which normalises its text, so a name in another Unicode form is still the same name.
      */
     public static void requireSame(Record seen, Record now) {
-        if (!key(seen).equals(key(now))) {
+        requireSameKey(key(seen), key(now));
+    }
+
+    /**
+     * {@link #requireSame} for a change that carries only the key of what it saw. One held by a release that did not
+     * carry it has none, and is as safe as it was then: its request was compared before it ran.
+     */
+    public static void requireSameKey(String seen, String now) {
+        if (seen != null && !seen.equals(now)) {
             throw new StalePreviewException(
                     "What this changes was changed in the meantime, so nothing was changed. Look at it again.");
         }

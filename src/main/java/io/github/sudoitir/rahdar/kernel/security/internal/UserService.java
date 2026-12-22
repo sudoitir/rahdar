@@ -38,7 +38,6 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * User administration: create/disable local accounts and grant/revoke role
@@ -66,7 +65,8 @@ public class UserService {
     private final IdentityProviderListing providers;
     private final AccessChanges accessChanges;
     private final OperationGate gate;
-    private final TransactionTemplate tx;
+    private final GatedWrites writes;
+    private final AccessStates states;
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
     @Transactional(readOnly = true)
@@ -83,7 +83,7 @@ public class UserService {
         requireNewUser(request);
         return gate.run(
                 Operation.of(new UserOperations.CreateUser(request.username(), request.email(), request.password())),
-                GatedWrites.inTx(tx, () -> createNow(request)));
+                writes.inTx(() -> createNow(request)));
     }
 
     private void requireNewUser(CreateUserRequest request) {
@@ -107,19 +107,27 @@ public class UserService {
     @Gated("user.disable")
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
     public UserView disable(UUID userId) {
+        return gate.run(Operation.of(planDisable(userId)), writes.inTx(() -> setDisabled(userId, true)));
+    }
+
+    /** What {@link #disable} would change. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public UserOperations.DisableUser planDisable(UUID userId) {
         guardNotLastAdmin(requireUser(userId), "disable");
-        return gate.run(
-                Operation.of(new UserOperations.DisableUser(userId)),
-                GatedWrites.inTx(tx, () -> setDisabled(userId, true)));
+        return new UserOperations.DisableUser(userId);
     }
 
     @Gated("user.enable")
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
     public UserView enable(UUID userId) {
+        return gate.run(Operation.of(planEnable(userId)), writes.inTx(() -> setDisabled(userId, false)));
+    }
+
+    /** What {@link #enable} would change. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public UserOperations.EnableUser planEnable(UUID userId) {
         requireUser(userId);
-        return gate.run(
-                Operation.of(new UserOperations.EnableUser(userId)),
-                GatedWrites.inTx(tx, () -> setDisabled(userId, false)));
+        return new UserOperations.EnableUser(userId);
     }
 
     private UserView setDisabled(UUID userId, boolean disabled) {
@@ -142,9 +150,14 @@ public class UserService {
     @Gated("user.unlock")
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
     public UserView unlock(UUID userId) {
+        return gate.run(Operation.of(planUnlock(userId)), writes.inTx(() -> unlockNow(userId)));
+    }
+
+    /** What {@link #unlock} would change. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public UserOperations.UnlockUser planUnlock(UUID userId) {
         requireUser(userId);
-        return gate.run(
-                Operation.of(new UserOperations.UnlockUser(userId)), GatedWrites.inTx(tx, () -> unlockNow(userId)));
+        return new UserOperations.UnlockUser(userId);
     }
 
     private UserView unlockNow(UUID userId) {
@@ -155,22 +168,47 @@ public class UserService {
         return toView(user, null, credentialProviders());
     }
 
-    @Gated("user.grant")
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
     public void addGrant(UUID userId, GrantRequest request) {
+        gatedGrant(planGrant(userId, request));
+    }
+
+    /** Runs a grant of the role as it was when it was asked for. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public void replay(UserOperations.GrantRole p) {
+        gatedGrant(p);
+    }
+
+    @Gated("user.grant")
+    private void gatedGrant(UserOperations.GrantRole p) {
+        GrantRequest request = new GrantRequest(p.roleId(), p.scopeType(), p.scopeId());
+        gate.run(
+                Operation.of(p),
+                writes.inTxVoid(
+                        p.seen(),
+                        () -> states.grant(p.userId(), p.roleId(), p.scopeType(), p.scopeId()),
+                        () -> addGrantNow(p.userId(), request)));
+    }
+
+    /** What {@link #addGrant} would change. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public UserOperations.GrantRole planGrant(UUID userId, GrantRequest request) {
         requireUser(userId);
         roles.findById(request.roleId()).orElseThrow(() -> new NotFoundException("role", request.roleId()));
-        UUID scopeId = request.scopeId() != null ? request.scopeId() : ScopeIds.GLOBAL;
-        gate.run(
-                Operation.of(new UserOperations.GrantRole(userId, request.roleId(), request.scopeType(), scopeId)),
-                GatedWrites.inTxVoid(tx, () -> addGrantNow(userId, request)));
+        UUID scopeId = ScopeIds.of(request.scopeType(), request.scopeId());
+        return new UserOperations.GrantRole(
+                userId,
+                request.roleId(),
+                request.scopeType(),
+                scopeId,
+                states.grant(userId, request.roleId(), request.scopeType(), scopeId));
     }
 
     private void addGrantNow(UUID userId, GrantRequest request) {
         AppUserEntity user = requireUser(userId);
         RoleEntity role =
                 roles.findById(request.roleId()).orElseThrow(() -> new NotFoundException("role", request.roleId()));
-        UUID scopeId = request.scopeId() != null ? request.scopeId() : ScopeIds.GLOBAL;
+        UUID scopeId = ScopeIds.of(request.scopeType(), request.scopeId());
         userRoles.save(new UserRoleEntity(userId, role.getId(), request.scopeType(), scopeId));
         audit.changed(
                 "GRANT_ADD",
@@ -187,17 +225,29 @@ public class UserService {
     @Gated("user.revoke")
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
     public void removeGrant(UUID userId, UUID roleId, String scopeType, UUID scopeId) {
-        UUID resolvedScopeId = scopeId != null ? scopeId : ScopeIds.GLOBAL;
-        requireRevocable(userId, roleId, scopeType, resolvedScopeId);
+        UserOperations.RevokeRole revoke = planRevoke(userId, roleId, scopeType, scopeId);
         gate.run(
-                Operation.of(new UserOperations.RevokeRole(userId, roleId, scopeType, resolvedScopeId)),
-                GatedWrites.inTxVoid(tx, () -> removeGrantNow(userId, roleId, scopeType, resolvedScopeId)));
+                Operation.of(revoke),
+                writes.inTxVoid(() -> removeGrantNow(userId, roleId, scopeType, revoke.scopeId())));
+    }
+
+    /** What {@link #removeGrant} would change. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public UserOperations.RevokeRole planRevoke(UUID userId, UUID roleId, String scopeType, UUID scopeId) {
+        UUID resolvedScopeId = ScopeIds.of(scopeType, scopeId);
+        requireRevocable(userId, roleId, scopeType);
+        return new UserOperations.RevokeRole(userId, roleId, scopeType, resolvedScopeId);
     }
 
     private void removeGrantNow(UUID userId, UUID roleId, String scopeType, UUID resolvedScopeId) {
-        AppUserEntity user = requireRevocable(userId, roleId, scopeType, resolvedScopeId);
+        AppUserEntity user = requireRevocable(userId, roleId, scopeType);
         RoleEntity role = roles.findById(roleId).orElseThrow(() -> new NotFoundException("role", roleId));
-        userRoles.deleteById(new UserRoleEntity(userId, roleId, scopeType, resolvedScopeId).getId());
+        // By what each reaches: a global grant stored with another id is as global as the others.
+        userRoles.deleteAll(userRoles.findByIdUserId(userId).stream()
+                .filter(held -> held.getRoleId().equals(roleId)
+                        && held.getScopeType().equals(scopeType)
+                        && ScopeIds.of(scopeType, held.getScopeId()).equals(resolvedScopeId))
+                .toList());
         audit.changed(
                 "GRANT_REMOVE", "user", user.getUsername(), Map.of("role", role.getName(), "scopeType", scopeType));
         accessChanges.changedFor(userId);
@@ -205,17 +255,16 @@ public class UserService {
     }
 
     /** The checks a revoke must pass; they read state, so they run before the gate and again when it runs. */
-    private AppUserEntity requireRevocable(UUID userId, UUID roleId, String scopeType, UUID resolvedScopeId) {
+    private AppUserEntity requireRevocable(UUID userId, UUID roleId, String scopeType) {
         AppUserEntity user = requireUser(userId);
         RoleEntity role = roles.findById(roleId).orElseThrow(() -> new NotFoundException("role", roleId));
 
-        boolean isGlobalAdminGrant = GLOBAL_SCOPE.equals(scopeType)
-                && role.getName().equals("ADMIN")
-                && ScopeIds.GLOBAL.equals(resolvedScopeId);
+        boolean isGlobalAdminGrant =
+                GLOBAL_SCOPE.equals(scopeType) && role.getName().equals("ADMIN");
         if (isGlobalAdminGrant) {
             guardNotLastAdmin(user, "strip the administrator role from");
             RahdarPrincipal principal = currentPrincipalOrNull();
-            if (principal != null && principal.userId().equals(userId)) {
+            if (principal != null && userId.equals(principal.userId())) {
                 throw new ConflictException(
                         SecurityProblems.SELF_REVOKE_ADMIN, "You cannot remove your own administrator grant.");
             }
@@ -237,7 +286,7 @@ public class UserService {
         requireResettable(userId);
         return gate.run(
                 Operation.of(new UserOperations.ResetSecondFactors(userId)),
-                GatedWrites.inTx(tx, () -> resetSecondFactorsNow(userId)));
+                writes.inTx(() -> resetSecondFactorsNow(userId)));
     }
 
     /** Whether the user must hold a second factor; the web layer asks it before the request reaches the gate. */
@@ -313,7 +362,10 @@ public class UserService {
                         roles.findById(ur.getRoleId()).map(RoleEntity::getName).orElse("?"),
                         ur.getRoleId(),
                         ur.getScopeType(),
-                        ScopeIds.GLOBAL.equals(ur.getScopeId()) ? null : ur.getScopeId()))
+                        GLOBAL_SCOPE.equals(ur.getScopeType()) || ScopeIds.GLOBAL.equals(ur.getScopeId())
+                                ? null
+                                : ur.getScopeId()))
+                .distinct()
                 .toList();
         return new UserView(
                 user.getId(),

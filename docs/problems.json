@@ -313,6 +313,12 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "A notification channel with this name already exists. Choose another name.",
+    "module" : "feature.alerting",
+    "slug" : "duplicate-channel-name",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
     "description" : "An environment with this name already exists. Choose another name.",
     "module" : "platform.clusters",
     "slug" : "duplicate-environment-name",
@@ -546,6 +552,12 @@
     "slug" : "invalid-value",
     "statuses" : [ 400 ],
     "title" : "Invalid value"
+  }, {
+    "description" : "It runs on this or another instance, or ended within the last five minutes. Read its status and try again later.",
+    "module" : "kernel.lifecycle",
+    "slug" : "job-busy",
+    "statuses" : [ 409 ],
+    "title" : "The job is already running"
   }, {
     "description" : "The account signed in, but no Kafka ACL lets it read access control lists: that needs the Describe operation on the Cluster resource. Grant it that ACL, or use an account that has it.",
     "module" : "system.kafka",

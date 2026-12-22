@@ -72,6 +72,12 @@ public class MetricHistoryStore implements HousekeepingContributor, ManagedStore
         return drops.dropOldest(DAYS, cutoff);
     }
 
+    /** The last to go: nothing else has it. */
+    @Override
+    public int reclaimOrder() {
+        return 30;
+    }
+
     @Override
     public long trimOldestBytes(long excessBytes, int limit) {
         return drops.trimOldest(DAYS, DEF.minRetention());

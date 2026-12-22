@@ -18,6 +18,7 @@ public class LifecycleSettings implements SettingsContribution {
 
     public static final String HOUSEKEEPING_CRON = "lifecycle.housekeeping-cron";
     public static final String STORAGE_SAMPLE_CRON = "lifecycle.storage-sample-cron";
+    public static final String DATABASE_LIMIT = "lifecycle.database-limit";
 
     private static final String GROUP = "Data lifecycle";
 
@@ -49,6 +50,18 @@ public class LifecycleSettings implements SettingsContribution {
                         "When table sizes are sampled for growth and storage alerts are evaluated. Six-field cron.",
                         Kind.CRON,
                         () -> "0 0 * * * *",
+                        null),
+                new SettingDef(
+                        DATABASE_LIMIT,
+                        GROUP,
+                        "Database size limit (GB)",
+                        "0 means no limit. The Storage quota alert warns at 80%. From 95%, the oldest metric samples, message"
+                                + " index and metric history are removed, in that order. Audit events never are. A limit more"
+                                + " than 10% below the current size only warns.",
+                        Kind.INT,
+                        () -> "0",
+                        null,
+                        "0",
                         null));
     }
 

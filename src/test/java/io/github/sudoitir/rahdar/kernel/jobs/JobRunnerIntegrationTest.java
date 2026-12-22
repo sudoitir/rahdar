@@ -198,4 +198,41 @@ class JobRunnerIntegrationTest extends PostgresIntegrationTest {
         history.ended(id, ran);
         assertThat(history.resume(id, Instant.now())).isEqualTo(ran);
     }
+
+    @Test
+    void aRunAskedForOnOneInstanceIsLoggedForAll() {
+        String id = "it-now-" + System.nanoTime();
+        Instance first = instance();
+        Instance second = instance();
+        ScheduledJob nightly =
+                ScheduledJob.fixedDelay(id, "jobs", ScheduledJob.Scope.INSTALLATION, () -> Duration.ofDays(1), () -> {
+                    throw new IllegalStateException("no room");
+                });
+        first.runner.schedule(nightly);
+        second.runner.schedule(nightly);
+
+        assertThat(first.runner.runNow(id)).isEqualTo(JobRunner.Requested.STARTED);
+
+        await().atMost(Duration.ofSeconds(10))
+                .until(() -> !second.runner.runs(id).isEmpty());
+        assertThat(second.runner.runs(id)).singleElement().satisfies(run -> {
+            assertThat(run.outcome()).isEqualTo(JobStatus.JobOutcome.FAILED);
+            assertThat(run.error()).isEqualTo("no room");
+        });
+        // The lock is kept for a while after the run, so the other instance does not repeat it.
+        assertThat(second.runner.runNow(id)).isEqualTo(JobRunner.Requested.BUSY);
+    }
+
+    @Test
+    void theLogKeepsTheLastFiftyRuns() {
+        String id = "it-log-" + System.nanoTime();
+        Instant start = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        for (int i = 0; i < 53; i++) {
+            Instant at = start.plusSeconds(i);
+            history.log(id, new JobHistory.LastRun(at, at, JobStatus.JobOutcome.SUCCEEDED), null);
+        }
+
+        assertThat(history.runs(id)).hasSize(50);
+        assertThat(history.runs(id).getFirst().startedAt()).isEqualTo(start.plusSeconds(52));
+    }
 }

@@ -63,6 +63,7 @@ _Others_
 * `i.g.s.r.k.s.ScopedGrants` (in Security)
 * `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
 * `i.g.s.r.p.b.EndpointPolicy` (in Broker connectivity)
+* `i.g.s.r.k.s.AdministrationAudit` (in Security)
 * `i.g.s.r.k.p.RahdarVersion` (in Plugin contract)
 * `i.g.s.r.k.c.HeavyRequests` (in Core)
 |Events listened to

@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.within;
 
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.Bucket;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.github.sudoitir.rahdar.support.QuietPacking;
 import io.github.sudoitir.rahdar.support.TestPartitions;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -58,6 +59,7 @@ class SeriesHistoryTest extends PostgresIntegrationTest {
 
     @BeforeEach
     void twoDaysOfSamples() {
+        QuietPacking.hold(jdbc);
         today = Instant.now().truncatedTo(ChronoUnit.DAYS);
         first = today.minus(10, ChronoUnit.DAYS);
         packedUntil = jdbc.queryForObject("SELECT packed_until FROM metric_packing", Timestamp.class);
@@ -95,6 +97,7 @@ class SeriesHistoryTest extends PostgresIntegrationTest {
         }
         jdbc.update("DELETE FROM metric_series WHERE cluster_id = ?", cluster);
         jdbc.update("UPDATE metric_packing SET packed_until = ?, folded_until = NULL, folded_from = NULL", packedUntil);
+        QuietPacking.release(jdbc);
     }
 
     private void sample(List<Object[]> rows, Instant at, String queue, String metric, UUID node, double value) {
