@@ -8,7 +8,7 @@
 
 你运行的每一个集群都在同一个资产视图中，延迟如实标为估算值，破坏性操作先预览，审批闸门对人和助手一视同仁。
 
-**[试用](#试用)** · **[快速开始](#快速开始)** · **[跟随一条消息，2 分钟（英文）](https://rahdar.dev/)** · **[文档](https://rahdar.dev/zh/guide/)**
+**[试用](#试用)** · **[快速开始](#快速开始)** · **[网站](https://rahdar.dev/zh/)** · **[文档](https://rahdar.dev/zh/guide/)**
 
 [English](README.md) · **简体中文** · [فارسی](README.fa.md)
 
@@ -20,7 +20,7 @@
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="仪表盘：“需要关注”表格列出每个集群及其原因；汇总卡片：集群数、可达节点、标注为估算的积压、在途消息、消费者、死信和正在触发的告警；下方是吞吐量与积压图表。"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="仪表盘：节点 payments-b2 已有 7 分钟没有应答，ledger.postings 中有 61,218 条消息在等待，每秒增加 143 条；Artemis、Kafka、RabbitMQ 与 ActiveMQ Classic 上的四个集群各自显示流入、等待与流出的消息。"></picture>
 
 <sub>所有集群在同一个资产视图中：先看谁需要人处理，再看会说明自身把握程度的汇总数字。</sub>
 
@@ -77,7 +77,7 @@ docker run -p 8080:8080 \
 
 | | |
 |---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-dark.webp"><img src="docs/img/readme/overview-light.webp" alt="一个 Artemis 集群的概览，其中一个节点宕机：集群结论与待处理项显示为两个标记，需要关注的告警与配置审查发现，从 7 个节点中的 5 个读取并标为下限的关键数字，以及系统自身的数字。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-kafka-dark.webp"><img src="docs/img/readme/overview-kafka-light.webp" alt="一个健康 Kafka 集群的概览，布局相同：没有需要关注的事项，Kafka 不报告的数字注明了原因，以及 Kafka 数字、近期变更与三个 broker。"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-dark.webp"><img src="docs/img/readme/overview-light.webp" alt="一个 Artemis 集群的概览，其中一个节点宕机：至少有 79,896 条消息在等待，读取自 6 个节点中的 5 个；每个 live 节点的积压、没有应答的备用节点，以及三个需要处理的队列。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-kafka-dark.webp"><img src="docs/img/readme/overview-kafka-light.webp" alt="一个健康 Kafka 集群的概览，布局相同：没有需要关注的事项，Kafka 不报告的数字注明了原因，以及 Kafka 数字、近期变更与三个 broker。"></picture> |
 | 每个集群都从它的概览打开：健康状况、待处理项、关键数字、近期活动与节点。 | Kafka、RabbitMQ 与 ActiveMQ Classic 上是同一布局，系统不报告的数字会如实说明。 |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-trends-dark.webp"><img src="docs/img/readme/dashboard-trends-light.webp" alt="“随时间变化”面板：最近 15 分钟每秒新增与确认的消息数以及积压，每张图都写明覆盖了几个集群、其余集群为何未计入。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-clusters-dark.webp"><img src="docs/img/readme/dashboard-clusters-light.webp" alt="按系统分组的集群：需要关注的 Artemis 集群完整显示原因、节点、积压、在途消息、消费者、死信与告警，健康的 Kafka 与 RabbitMQ 集群以紧凑形式显示；下方是积压最多的订阅与停滞的订阅及其原因。"></picture> |
 | 所有集群的吞吐量与积压，并说明每张图覆盖了哪些集群。 | 按系统分组的集群，需要关注的在前，其后是积压最多的订阅与停滞的订阅。 |
@@ -148,10 +148,6 @@ Rahdar 通过 [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker �
 *Rahdar*（波斯语 راهدار，意为“守路人”）= *rah*（路）+ *dar*（守护者）：守护消息走过的每一条路，让它畅通而安全。
 
 Rahdar 把**你运行的每一个集群放进同一个资产视图**，不论 Broker 是哪种。健康状况按同一标尺判断，所有积压汇总在一张表里、最严重的排最前：Artemis 队列与 Kafka 消费者组并列，各自使用自己的名称。每个数字都会说明它有多确定：Artemis 队列的深度是精确值，Kafka 消费者组的延迟是估算值，并附逐分区明细；Rahdar 读不到的数字会如实说明，而不是显示为 0。任何破坏性操作在你看到它将做什么之前都不会执行；启用审批闸门后，还需要第二个人批准。
-
-<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="1000" alt="rahdar.dev 首页：跟随一条消息穿过 Kafka、RabbitMQ 与 Artemis。在浏览器里亲自体验。"></a>
-
-**[▶ 跟随一条消息](https://rahdar.dev/)**（英文）：让一笔订单穿过 Kafka、RabbitMQ 和 Artemis，看它在哪里停下、为什么停，再亲手按住按钮重新打通这条路。全程在浏览器里约两分钟，其中的名称和数字都是虚构的。
 
 ## 工作原理
 

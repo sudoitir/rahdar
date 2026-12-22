@@ -82,7 +82,7 @@ test('a copy is for indexable prose pages only', () => {
   assert.ok(!hasMarkdownCopy('blog/index.md', NOINDEX));
   assert.ok(!hasMarkdownCopy('fa/blog/index.md', NOINDEX));
   assert.ok(!hasMarkdownCopy('reference/adr/0001-x.md', NOINDEX));
-  assert.ok(!hasMarkdownCopy('guide/kafka.md', NOINDEX, 'road'));
+  assert.ok(!hasMarkdownCopy('guide/kafka.md', NOINDEX, 'product'));
 });
 
 test('llms.txt is a title, a quote, facts and sections of links', () => {

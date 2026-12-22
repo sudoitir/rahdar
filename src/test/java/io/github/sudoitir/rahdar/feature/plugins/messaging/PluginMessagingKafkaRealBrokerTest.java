@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.internal.runtime.PluginRuntimeFac
 import io.github.sudoitir.rahdar.kernel.plugin.internal.runtime.PluginRuntimeRegistry;
 import io.github.sudoitir.rahdar.kernel.plugin.support.PluginJarBuilder;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
+import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
@@ -31,6 +32,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetai
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.kafka.KafkaModule;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.security.SecureRandom;
 import java.util.ArrayList;
@@ -211,6 +213,37 @@ class PluginMessagingKafkaRealBrokerTest extends PostgresIntegrationTest {
         assertThat(reg.releasesCounted()).isFalse();
         await().atMost(30, TimeUnit.SECONDS)
                 .untilAsserted(() -> assertThat(committed(group, topic, 0)).isEqualTo(3));
+    }
+
+    @Test
+    void aPluginSendsToATopicThroughTheWholeCluster() throws Exception {
+        String topic = topic("out", 1);
+        UUID sender = user(Set.of("message:read", "message:send"));
+        String plugin = activate("out");
+
+        messaging(plugin)
+                .send(new OutboundMessage(
+                        clusterId,
+                        ResourceRef.destination(topic),
+                        "hello".getBytes(StandardCharsets.UTF_8),
+                        true,
+                        Map.of("origin", "flow"),
+                        Map.of("attempt", 2),
+                        true,
+                        sender));
+
+        messaging(plugin)
+                .register(new RegistrationSpec(
+                        "back",
+                        clusterId,
+                        SubscriptionId.of(KIND, "g-out-" + run, topic),
+                        RegistrationMode.CONSUME,
+                        1,
+                        operator));
+        PluginMessage back = MessagingProbe.inbox(plugin).poll(30, TimeUnit.SECONDS);
+        assertThat(back).isNotNull();
+        assertThat(back.bodyText()).isEqualTo("hello");
+        assertThat(back.properties()).containsEntry("origin", "flow");
     }
 
     @Test

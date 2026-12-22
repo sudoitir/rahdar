@@ -1,3 +1,3 @@
 ---
-layout: road
+layout: product
 ---

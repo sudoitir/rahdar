@@ -185,7 +185,7 @@ Two actions, both previewed, confirmed by holding, and audited:
 - **Elect preferred leaders** for the partitions you select. A partition already led by its first replica is left as it is. There is no unclean election.
 - **Reassign** one partition. The form starts from the replicas it has. **Suggest placement** keeps those replicas and adds a broker for a rack that is not yet represented. The suggestion is labeled as a suggestion. Closing the form sends nothing. The preview shows both replica sets, both replication factors, the bytes to copy as an estimate, the throttle in bytes per second, and a duration estimate. A throttle is required. A replication factor below the topic's `min.insync.replicas` leaves confirm disabled and names both numbers. When the move finishes, a throttle this move added is removed, and a throttle that was already set is put back. The preview says which of those will happen.
 
-A move that is in progress is listed, and cancelling it is its own preview and confirmation. Both actions need `destination:update`. Without it they stay visible and disabled, and they name the permission. Where the broker cannot do the operation, the action stays visible and disabled with the broker's reason.
+A move that is in progress is listed, and cancelling it is its own preview and confirmation. Both actions need `destination:update`. Without it they stay visible and disabled, and they name the permission. An operation the brokers cannot do is not shown; the cluster's Supported features lists it with the reason.
 
 ## The shared screens on Kafka
 
@@ -193,7 +193,7 @@ A move that is in progress is listed, and cancelling it is its own preview and c
 
 **Messaging → Subscriptions** is headed **Groups on topics**. The columns are the group, the topic, the lag and the members. A group appears in this list only after a committed offset or a live assignment. A group with neither stays on **Messaging → Consumer groups**.
 
-There is nothing to create here, so the create control stays visible and disabled: the driver cannot make a group on a topic by hand. Routing type, durability, pause and ring size are not on this page. Purge and an offset reset stay available on a group on a topic. Deleting an empty group stays on the group's own page. Deleting the row does not remove the group's members.
+There is nothing to create here: a group appears on a topic when it reads it. Routing type, durability, pause and ring size are not on this page. Purge and an offset reset stay available on a group on a topic. Deleting an empty group stays on the group's own page. Deleting the row does not remove the group's members.
 
 ### Topics
 
@@ -290,8 +290,8 @@ Kafka keeps records by retention, not by consumption, so the two ways to remove 
 ### Per-record actions
 
 A Kafka record is immutable and shared, so moving, copying, retrying and deleting one record cannot be done.
-Those actions stay visible and are disabled with the system's reason on a row, on a selection and by selector,
-and the API refuses them with the same reason. The same holds for any action the system's kind does not have.
+Those actions are not shown, Supported features lists them with the reason, and the API refuses them with the same one.
+The same holds for any action the system's kind does not have.
 
 ## Permissions
 
