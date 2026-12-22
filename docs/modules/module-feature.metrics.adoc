@@ -1,0 +1,25 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`io.github.sudoitir.rahdar.feature.metrics`
+|Spring components
+|_Controllers_
+
+* `i.g.s.r.f.m.web.MetricsController`
+
+_Services_
+
+* `i.g.s.r.f.m.MetricQueryService`
+
+_Others_
+
+* `i.g.s.r.f.m.MetricHistory`
+* `i.g.s.r.f.m.MetricsFeature`
+|Bean references
+|* `i.g.s.r.k.s.OperatorHandoff` (in Security)
+* `i.g.s.r.p.s.SeriesHistory` (in Scraping)
+* `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
+* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
+* `i.g.s.r.p.s.PluginMetrics` (in Scraping)
+* `i.g.s.r.p.m.McpResources` (in MCP server)
+|===

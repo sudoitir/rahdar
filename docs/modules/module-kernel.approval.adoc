@@ -1,0 +1,44 @@
+[%autowidth.stretch, cols="h,a"]
+|===
+|Base package
+|`io.github.sudoitir.rahdar.kernel.approval`
+|Spring components
+|_Services_
+
+* `i.g.s.r.k.a.OperationTypes`
+
+_Event listeners_
+
+* `i.g.s.r.k.a.BreakGlass`
+
+_Others_
+
+* `i.g.s.r.k.a.ApprovalSettings`
+* `i.g.s.r.k.a.Approvals`
+* `i.g.s.r.k.a.EmergencyBrakes`
+* `i.g.s.r.k.a.Operations`
+|Bean references
+|* `i.g.s.r.k.i.InboxService` (in Inbox)
+* `i.g.s.r.k.s.UserSignals` (in Event stream)
+* `i.g.s.r.k.g.ApprovalProviderRegistry` (in Approval gate contract)
+* `i.g.s.r.k.s.PermissionResolver` (in Security)
+* `i.g.s.r.k.s.SessionAuthentication` (in Security)
+* `i.g.s.r.k.s.PermissionHolders` (in Security)
+* `i.g.s.r.k.s.UserIdentityFacts` (in Security)
+* `i.g.s.r.k.s.AccessChangeLog` (in Security)
+* `i.g.s.r.k.a.AuditService` (in Audit log)
+* `i.g.s.r.k.s.ActorResolver` (in Security)
+* `i.g.s.r.k.g.GatedOperationRegistry` (in Approval gate contract)
+* `i.g.s.r.k.s.OperatorHandoff` (in Security)
+* `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)
+* `i.g.s.r.k.s.SettingsService` (in Settings)
+* `i.g.s.r.k.g.PublishedOperationRegistry` (in Approval gate contract)
+* `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
+* `i.g.s.r.k.s.SecretVault` (in Security)
+* `i.g.s.r.k.g.GatedOperationCatalogue` (in Approval gate contract)
+|Events listened to
+|* `org.springframework.boot.context.event.ApplicationReadyEvent` 
+* `i.g.s.r.k.r.ReplicaSignal` 
+* `i.g.s.r.k.p.PluginStatusChanged` 
+* `i.g.s.r.k.a.AuditOutcomeRecorded` 
+|===
