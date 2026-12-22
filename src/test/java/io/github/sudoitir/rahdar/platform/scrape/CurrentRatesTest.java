@@ -98,6 +98,18 @@ class CurrentRatesTest {
                 .isGreaterThan(4);
     }
 
+    /** The sweep and tier B's rotation read the same queue at unrelated times. */
+    @Test
+    void aRateStandsUntilTheNextSampleOfAnUnevenSeries() {
+        SamplePair afterAShortGap =
+                new SamplePair(LEFT, NOW.minusSeconds(200), 700, NOW.minusSeconds(270), 0, Duration.ofSeconds(208));
+        SamplePair stopped =
+                new SamplePair(LEFT, NOW.minusSeconds(400), 700, NOW.minusSeconds(470), 0, Duration.ofSeconds(208));
+
+        assertThat(CurrentRates.rate(afterAShortGap, Instant.EPOCH, NOW).rate()).isEqualTo(10);
+        assertThat(CurrentRates.rate(stopped, Instant.EPOCH, NOW)).isNull();
+    }
+
     @Test
     void aSubjectNeverSampledIsSilentEverywhere() {
         Reading reading = read(node(LEFT, "a"), node(RIGHT, "b"), new SamplePair(LEFT, null, 0, null, 0, null));

@@ -42,7 +42,7 @@ class ScrapeJobs {
         return ScheduledJob.fixedDelay(
                 "scrape-tier-c",
                 FEATURE,
-                ScheduledJob.Scope.INSTALLATION,
+                ScheduledJob.Scope.INSTANCE,
                 () -> settings.duration(ScrapeSettings.TIER_C),
                 timed(meters, "C", scheduler::tierC));
     }
@@ -52,14 +52,15 @@ class ScrapeJobs {
         return ScheduledJob.fixedDelay(
                 "scrape-discovery",
                 FEATURE,
-                ScheduledJob.Scope.INSTALLATION,
+                ScheduledJob.Scope.INSTANCE,
                 () -> settings.duration(ScrapeSettings.DISCOVERY),
                 timed(meters, "discovery", scheduler::discovery));
     }
 
     /**
      * A pass of one tier over every cluster this replica scrapes, timed as {@code rahdar.scrape.cycle} tagged by
-     * tier, so that how long a cycle takes can be set against the interval it must fit in.
+     * tier, so that how long a cycle takes can be set against the interval it must fit in. A pass does not wait for a slow
+     * cluster to the end; {@code rahdar.scrape.read}, tagged by kind, times each cluster's read in full.
      */
     static Runnable timed(MeterRegistry meters, String tier, Runnable pass) {
         Timer timer = Timer.builder("rahdar.scrape.cycle")

@@ -8,8 +8,10 @@ import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import io.micrometer.observation.ObservationRegistry;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -32,6 +34,9 @@ import org.springframework.jdbc.core.JdbcTemplate;
 class JobRunnerIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
+    private JobHistory history;
+
+    @Autowired
     DataSource dataSource;
 
     @Autowired
@@ -46,7 +51,8 @@ class JobRunnerIntegrationTest extends PostgresIntegrationTest {
 
     private Instance instance() {
         Instance instance = new Instance();
-        instance.runner = new JobRunner(List.of(), instance.statuses, jobLockProvider, ObservationRegistry.NOOP);
+        instance.runner =
+                new JobRunner(List.of(), instance.statuses, history, jobLockProvider, ObservationRegistry.NOOP);
         started.add(instance.runner);
         return instance;
     }
@@ -177,5 +183,19 @@ class JobRunnerIntegrationTest extends PostgresIntegrationTest {
                     return ran.get() > 0;
                 });
         assertThat(ran).hasValue(1);
+    }
+
+    @Test
+    void theLastRunOutlivesTheInstanceThatMadeIt() {
+        String id = "history-" + UUID.randomUUID();
+        Instant first = Instant.now().minus(Duration.ofDays(2)).truncatedTo(ChronoUnit.MILLIS);
+
+        assertThat(history.resume(id, first)).isEqualTo(new JobHistory.LastRun(first, null, null));
+        assertThat(history.resume(id, first.plusSeconds(60)).completedAt()).isEqualTo(first);
+
+        JobHistory.LastRun ran =
+                new JobHistory.LastRun(first.plusSeconds(90), first.plusSeconds(80), JobStatus.JobOutcome.TIMED_OUT);
+        history.ended(id, ran);
+        assertThat(history.resume(id, Instant.now())).isEqualTo(ran);
     }
 }

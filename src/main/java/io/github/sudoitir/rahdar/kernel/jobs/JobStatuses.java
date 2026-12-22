@@ -72,6 +72,13 @@ public class JobStatuses {
         byId.computeIfPresent(jobId, (k, s) -> change.apply(s));
     }
 
+    /** What is known of an installation-wide job's last run from before this start, or from another instance. */
+    void resumed(String jobId, JobHistory.LastRun last) {
+        if (last.outcome() != null) {
+            update(jobId, s -> s.resumed(last));
+        }
+    }
+
     void started(String jobId, Instant at) {
         update(jobId, s -> s.started(at));
     }

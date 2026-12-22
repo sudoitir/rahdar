@@ -12,7 +12,9 @@ import io.micrometer.observation.ObservationRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -38,8 +40,32 @@ class JobRunnerTest {
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final JobStatuses statuses = new JobStatuses(meters);
     private final FakeLocks locks = new FakeLocks();
+    private final Map<String, JobHistory.LastRun> remembered = new ConcurrentHashMap<>();
+    private final JobHistory history = new JobHistory(null) {
+        @Override
+        LastRun resume(String jobId, Instant now) {
+            return remembered.computeIfAbsent(jobId, k -> new LastRun(now, null, null));
+        }
+
+        @Override
+        Optional<LastRun> last(String jobId) {
+            return Optional.ofNullable(remembered.get(jobId));
+        }
+
+        @Override
+        void ended(String jobId, LastRun run) {
+            remembered.put(jobId, run);
+        }
+    };
     private final JobRunner runner = new JobRunner(
-            List.of(), statuses, locks, ObservationRegistry.NOOP, Duration.ofMillis(50), Duration.ofMillis(100));
+            List.of(),
+            statuses,
+            history,
+            locks,
+            ObservationRegistry.NOOP,
+            Duration.ofMillis(50),
+            Duration.ofMillis(100),
+            Duration.ofMillis(200));
 
     @AfterEach
     void stop() throws Exception {
@@ -371,5 +397,97 @@ class JobRunnerTest {
 
         assertThat(status("broken").nextRun()).isEqualTo(planned);
         assertThat(status("broken").invalidSchedule()).isNull();
+    }
+
+    private void lastRan(String id, Duration ago, JobStatus.JobOutcome outcome) {
+        Instant at = Instant.now().minus(ago);
+        remembered.put(id, new JobHistory.LastRun(at, at, outcome));
+    }
+
+    @Test
+    void aDailyJobRunsAfterARestartWhenItsDayHasPassed() {
+        AtomicInteger runs = new AtomicInteger();
+        lastRan("daily", Duration.ofHours(25), JobStatus.JobOutcome.SUCCEEDED);
+        lastRan("nightly", Duration.ofHours(25), JobStatus.JobOutcome.FAILED);
+        ScheduledJob.Scope once = ScheduledJob.Scope.INSTALLATION;
+
+        runner.schedule(every("daily", Duration.ofDays(1), once, runs::incrementAndGet));
+        runner.schedule(ScheduledJob.cron("nightly", "test", once, () -> "0 0 3 * * *", runs::incrementAndGet));
+
+        assertThat(status("nightly").lastOutcome()).isEqualTo(JobStatus.JobOutcome.FAILED);
+        await().atMost(LONG).until(() -> runs.get() == 2);
+        await().atMost(LONG)
+                .untilAsserted(() -> assertThat(status("daily").nextRun())
+                        .isAfter(Instant.now().plus(Duration.ofHours(23))));
+        assertThat(remembered.get("daily").completedAt()).isAfter(Instant.now().minus(Duration.ofMinutes(1)));
+    }
+
+    @Test
+    void aRestartDoesNotStartTheIntervalAgain() {
+        lastRan("daily", Duration.ofHours(20), JobStatus.JobOutcome.SUCCEEDED);
+
+        runner.schedule(every("daily", Duration.ofDays(1), ScheduledJob.Scope.INSTALLATION, () -> {}));
+        runner.schedule(every("new", Duration.ofDays(1), ScheduledJob.Scope.INSTALLATION, () -> {}));
+
+        assertThat(Duration.between(Instant.now(), status("daily").nextRun()))
+                .isBetween(Duration.ofMinutes(235), Duration.ofMinutes(241));
+        assertThat(Duration.between(Instant.now(), status("new").nextRun())).isGreaterThan(Duration.ofHours(23));
+        assertThat(remembered).containsKey("new");
+    }
+
+    @Test
+    void aMissedRunThatAnotherInstanceMadeUpIsNotRunAgain() {
+        AtomicInteger runs = new AtomicInteger();
+        lastRan("daily", Duration.ofHours(25), JobStatus.JobOutcome.SUCCEEDED);
+
+        runner.schedule(every("daily", Duration.ofDays(1), ScheduledJob.Scope.INSTALLATION, runs::incrementAndGet));
+        lastRan("daily", Duration.ZERO, JobStatus.JobOutcome.SUCCEEDED);
+
+        await().atMost(LONG).until(() -> status("daily").lastSkippedElsewhere() != null);
+        assertThat(runs).hasValue(0);
+    }
+
+    @Test
+    void aJobThatRunsOncePerStartStillDoes() {
+        AtomicInteger runs = new AtomicInteger();
+        ScheduledJob once = new ScheduledJob(
+                "once",
+                "test",
+                ScheduledJob.Scope.INSTALLATION,
+                context -> context.lastCompletion() == null ? Instant.now() : null,
+                () -> Duration.ZERO,
+                () -> LONG,
+                runs::incrementAndGet);
+
+        runner.schedule(once);
+
+        await().atMost(LONG).until(() -> runs.get() == 1);
+    }
+
+    @Test
+    void onlyAJobThatRunsSeldomIsWrittenDownHoweverCloseItsNextRunIs() {
+        lastRan("often", Duration.ofDays(3), JobStatus.JobOutcome.FAILED);
+        lastRan("yearly", Duration.ofDays(800), JobStatus.JobOutcome.FAILED);
+        ScheduledJob.Scope once = ScheduledJob.Scope.INSTALLATION;
+
+        runner.schedule(every("often", Duration.ofMinutes(1), once, () -> {}));
+        runner.schedule(ScheduledJob.cron("yearly", "test", once, () -> "0 0 0 1 1 *", () -> {}));
+
+        await().atMost(LONG)
+                .until(() -> status("often").lastOutcome() == JobStatus.JobOutcome.SUCCEEDED
+                        && remembered.get("yearly").outcome() == JobStatus.JobOutcome.SUCCEEDED);
+        assertThat(remembered.get("often").outcome()).isEqualTo(JobStatus.JobOutcome.FAILED);
+    }
+
+    @Test
+    void aSettingsChangeDoesNotPutAMissedRunOff() {
+        lastRan("daily", Duration.ofHours(25), JobStatus.JobOutcome.SUCCEEDED);
+        runner.schedule(every("daily", Duration.ofDays(1), ScheduledJob.Scope.INSTALLATION, () -> {}));
+        Instant due = status("daily").nextRun();
+
+        sleep(Duration.ofMillis(50));
+        runner.onSettingsChanged(new ReplicaSignal("settings", null));
+
+        assertThat(status("daily").nextRun()).isEqualTo(due);
     }
 }

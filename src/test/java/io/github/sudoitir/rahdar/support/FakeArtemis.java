@@ -57,7 +57,8 @@ public final class FakeArtemis {
         return new FixtureJolokia().otherwise(this::answer);
     }
 
-    private String answer(String body) {
+    /** What this broker answers to one Jolokia request body. */
+    public String answer(String body) {
         JsonNode request = json.readTree(body);
         if (request.isArray()) {
             ArrayNode out = json.createArrayNode();

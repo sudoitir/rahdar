@@ -58,6 +58,11 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
     /** How long the runner waits for interrupted runs to end at shutdown. */
     private static final Duration INTERRUPT_GRACE = Duration.ofSeconds(2);
 
+    /** How long after a start a missed run waits: long enough for the start itself to be over. */
+    private static final Duration CATCH_UP_GRACE = Duration.ofMinutes(2);
+
+    private static final Duration WORTH_REMEMBERING = Duration.ofMinutes(5);
+
     private static final ClassLoader HOST = JobRunner.class.getClassLoader();
 
     /** Why a run was interrupted; the first reason stands. */
@@ -80,13 +85,21 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
 
         boolean cancelled;
 
+        /** Until its first run here: the context's times are of a run before this start, or on another instance. */
+        boolean resumed;
+
+        final Instant takenUpAt;
+
         Entry(ScheduledJob job, Clock clock) {
             this.job = job;
             this.context = new SimpleTriggerContext(clock);
+            this.takenUpAt = clock.instant();
         }
     }
 
     private final List<ScheduledJob> jobs;
+    private final JobHistory history;
+    private final Duration catchUpGrace;
     private final JobStatuses statuses;
     private final LockProvider locks;
     private final ObservationRegistry observations;
@@ -100,18 +113,27 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
     private int running;
 
     @Autowired
-    JobRunner(List<ScheduledJob> jobs, JobStatuses statuses, LockProvider locks, ObservationRegistry observations) {
-        this(jobs, statuses, locks, observations, INVALID_RETRY, LOCK_AT_MOST);
+    JobRunner(
+            List<ScheduledJob> jobs,
+            JobStatuses statuses,
+            JobHistory history,
+            LockProvider locks,
+            ObservationRegistry observations) {
+        this(jobs, statuses, history, locks, observations, INVALID_RETRY, LOCK_AT_MOST, CATCH_UP_GRACE);
     }
 
     JobRunner(
             List<ScheduledJob> jobs,
             JobStatuses statuses,
+            JobHistory history,
             LockProvider locks,
             ObservationRegistry observations,
             Duration invalidRetry,
-            Duration lockAtMost) {
+            Duration lockAtMost,
+            Duration catchUpGrace) {
         this.jobs = jobs;
+        this.history = history;
+        this.catchUpGrace = catchUpGrace;
         this.statuses = statuses;
         this.locks = locks;
         this.observations = observations;
@@ -138,7 +160,52 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
         statuses.register(job);
         Entry entry = new Entry(job, clock);
         entries.put(job.id(), entry);
+        resume(entry);
         arm(entry);
+    }
+
+    /** Takes an installation-wide job's schedule up from its last run, whichever instance ran it. */
+    private void resume(Entry entry) {
+        String id = entry.job.id();
+        if (entry.job.scope() != ScheduledJob.Scope.INSTALLATION) {
+            return;
+        }
+        try {
+            JobHistory.LastRun last = history.resume(id, clock.instant());
+            entry.context.update(last.completedAt(), last.completedAt(), last.completedAt());
+            entry.resumed = true;
+            statuses.resumed(id, last);
+        } catch (RuntimeException e) {
+            log.warn("The last run of job {} could not be read; it is scheduled from now", id, e);
+        }
+    }
+
+    /**
+     * When the job is due next. Until its first run here that is counted from its last run anywhere: one missed while
+     * nothing was running comes a moment after the start, not in the middle of it, and never later than the job would
+     * run without a history.
+     */
+    private Instant due(Entry entry) {
+        Instant next = entry.job.trigger().nextExecution(entry.context);
+        if (!entry.resumed) {
+            return next;
+        }
+        Instant fresh = entry.job.trigger().nextExecution(new SimpleTriggerContext(clock));
+        if (next == null) {
+            return fresh;
+        }
+        Instant earliest = entry.takenUpAt.plus(catchUpGrace);
+        Instant resumed = next.isBefore(earliest) ? earliest : next;
+        return fresh != null && fresh.isBefore(resumed) ? fresh : resumed;
+    }
+
+    /** Whether another instance has run the job since this one took up its schedule. */
+    private boolean ranElsewhere(Entry entry) {
+        Instant known = entry.context.lastCompletion();
+        return entry.resumed
+                && history.last(entry.job.id())
+                        .filter(last -> last.completedAt().isAfter(known))
+                        .isPresent();
     }
 
     /**
@@ -169,7 +236,7 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
             Instant now = clock.instant();
             Instant next;
             try {
-                next = entry.job.trigger().nextExecution(entry.context);
+                next = due(entry);
             } catch (RuntimeException e) {
                 JobStatus before = statuses.get(id);
                 if (before != null && before.invalidSchedule() == null) {
@@ -210,7 +277,7 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
                 }
                 Instant next;
                 try {
-                    next = entry.job.trigger().nextExecution(entry.context);
+                    next = due(entry);
                 } catch (RuntimeException _) {
                     next = null; // an unreadable schedule is reported by arm on its own retry
                 }
@@ -257,7 +324,7 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
         boolean ended = false;
         try {
             if (job.scope() == ScheduledJob.Scope.INSTALLATION) {
-                held = acquire(entry);
+                held = ranElsewhere(entry) ? null : acquire(entry);
                 skipped = held == null;
             }
             if (!skipped) {
@@ -294,9 +361,10 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
                 if (!recorded) {
                     statuses.started(job.id(), started);
                 }
-                record(entry, failure, timeout, completed);
+                record(entry, failure, timeout, started, completed);
             }
             entry.context.update(entry.scheduledFor, started, completed);
+            entry.resumed = false;
             if (!skipped && overran(entry, started, completed)) {
                 statuses.overran(job.id());
             }
@@ -319,7 +387,7 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
     }
 
     /** Records how a run ended, and logs the first failure and the recovery. */
-    private void record(Entry entry, Throwable failure, Duration timeout, Instant at) {
+    private void record(Entry entry, Throwable failure, Duration timeout, Instant started, Instant at) {
         String id = entry.job.id();
         JobStatus before = statuses.get(id);
         boolean failing = before != null && before.lastError() != null;
@@ -344,6 +412,7 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
                 error = failure == null ? null : String.valueOf(failure.getMessage());
             }
         }
+        remember(entry, new JobHistory.LastRun(at, started, outcome));
         if (outcome == JobStatus.JobOutcome.SUCCEEDED) {
             statuses.succeeded(id, at);
             if (failing) {
@@ -355,6 +424,33 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
         if (!failing) {
             log.warn("Job {} did not succeed: {}", id, error, failure);
         }
+    }
+
+    /**
+     * Writes the run down, unless it did not get to its end (it is still due then) or the job runs so often that a
+     * restart costs it nothing.
+     */
+    private void remember(Entry entry, JobHistory.LastRun run) {
+        if (entry.job.scope() != ScheduledJob.Scope.INSTALLATION
+                || run.outcome() == JobStatus.JobOutcome.INTERRUPTED
+                || run.outcome() == JobStatus.JobOutcome.LOCK_LOST) {
+            return;
+        }
+        try {
+            // The job's own period, from one regular run to the next: a run that was made up may be close to either.
+            Instant next = entry.job.trigger().nextExecution(at(run.completedAt()));
+            Instant after = next == null ? null : entry.job.trigger().nextExecution(at(next));
+            if (after != null && Duration.between(next, after).compareTo(WORTH_REMEMBERING) < 0) {
+                return;
+            }
+            history.ended(entry.job.id(), run);
+        } catch (RuntimeException e) {
+            log.warn("The run of job {} could not be written down", entry.job.id(), e);
+        }
+    }
+
+    private static SimpleTriggerContext at(Instant run) {
+        return new SimpleTriggerContext(run, run, run);
     }
 
     /** Whether the run lasted past the time its next run was due, counted from when it started. */

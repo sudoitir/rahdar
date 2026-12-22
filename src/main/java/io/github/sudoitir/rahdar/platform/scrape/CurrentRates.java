@@ -113,7 +113,9 @@ public class CurrentRates {
                 && span.compareTo(pair.usualGap().multipliedBy(2).plus(SLACK)) > 0) {
             return null;
         }
-        Duration expected = span.multipliedBy(3).dividedBy(2).plus(SLACK);
+        // By the longest gap: a queue read by the sweep and in turn by tier B is sampled at uneven times.
+        Duration gap = pair.usualGap() != null && pair.usualGap().compareTo(span) > 0 ? pair.usualGap() : span;
+        Duration expected = gap.multipliedBy(3).dividedBy(2).plus(SLACK);
         Duration standsFor = expected.compareTo(FRESH) > 0 ? expected : FRESH;
         if (Duration.between(pair.newerAt(), now).compareTo(standsFor) > 0) {
             return null;

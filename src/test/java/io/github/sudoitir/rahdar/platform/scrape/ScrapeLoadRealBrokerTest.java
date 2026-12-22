@@ -24,6 +24,7 @@ import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.Registrations;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
@@ -108,7 +109,8 @@ class ScrapeLoadRealBrokerTest extends PostgresIntegrationTest {
                 mock(ApplicationEventPublisher.class),
                 List.of(),
                 mock(BrokerSystems.class),
-                mock(DiscoveryReads.class));
+                mock(DiscoveryReads.class),
+                new SimpleMeterRegistry());
     }
 
     @AfterEach

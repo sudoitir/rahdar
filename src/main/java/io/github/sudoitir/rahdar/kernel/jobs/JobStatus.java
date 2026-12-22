@@ -6,7 +6,8 @@ import lombok.AccessLevel;
 import lombok.Builder;
 
 /**
- * What is known about one job's runs since Rahdar started (operational-health spec).
+ * What is known about one job's runs. The counts are since Rahdar started; an installation-wide job's last run is known
+ * across restarts (operational-health spec).
  *
  * @param scope whether it runs on every instance or once per installation (ADR-0125)
  * @param registeredAt when the job was scheduled; the reference for a job that has never finished
@@ -62,6 +63,15 @@ public record JobStatus(
                 .featureId(job.featureId())
                 .scope(job.scope())
                 .registeredAt(at)
+                .build();
+    }
+
+    JobStatus resumed(JobHistory.LastRun last) {
+        return toBuilder()
+                .lastStart(last.startedAt())
+                .lastEnd(last.completedAt())
+                .lastOutcome(last.outcome())
+                .lastError(last.outcome() == JobOutcome.SUCCEEDED ? null : "Did not succeed before the last restart")
                 .build();
     }
 
