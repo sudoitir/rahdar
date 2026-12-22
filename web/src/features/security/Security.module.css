@@ -105,14 +105,14 @@
    bottom padding, so what saving does and the Save button are always in reach. */
 .dialogActions {
   position: sticky;
-  inset-block-end: calc(-1 * var(--mb-padding, var(--mantine-spacing-md)));
+  inset-block-end: 0;
   z-index: var(--as-z-sticky);
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-sm);
   margin-block-end: calc(-1 * var(--mb-padding, var(--mantine-spacing-md)));
-  padding-block: var(--mantine-spacing-sm) var(--mb-padding, var(--mantine-spacing-md));
-  background: var(--as-surface-raised);
+  padding-block: var(--as-space-controls) var(--mb-padding, var(--mantine-spacing-md));
+  background: var(--as-surface-overlay);
   border-block-start: var(--as-border-w) solid var(--as-border);
 }
 
@@ -152,6 +152,15 @@
 /* A form under a table keeps a readable width instead of stretching across the page. */
 .form {
   max-inline-size: 40rem;
+}
+
+/* Beside words that wrap, the button keeps its own on one line, and two lines of them are as tall as it. */
+.whole {
+  flex: none;
+}
+
+.beside {
+  line-height: calc(var(--as-control-h) / 2);
 }
 
 /* Announces how ending a session went. With nothing to say it takes no room and no gap. */

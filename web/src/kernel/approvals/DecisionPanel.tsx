@@ -149,7 +149,7 @@ export function DecisionPanel({ detail, refresh }: Readonly<{ detail: HeldOperat
         maxLength={REASON_MAX}
         {...form.getInputProps('reason')}
       />
-      <Group gap="xs">
+      <Group gap="var(--as-space-control)">
         <Button onClick={() => open('APPROVE')}>Approve…</Button>
         <Button variant="default" onClick={() => open('REJECT')}>
           Reject…

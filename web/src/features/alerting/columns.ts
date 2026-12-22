@@ -213,7 +213,7 @@ export function channelColumns({ now, controls }: ChannelRows): Column<Notificat
       accessor: (c) => `${destination(c.kind, c.config)}${missingSecretHint(c)}`,
       kind: 'text',
       wrap: true,
-      min: 20,
+      min: 16,
       priority: 'high',
     },
     { id: 'rules', header: 'Rules', accessor: (c) => c.boundRuleCount, kind: 'number', priority: 'low' },
@@ -225,7 +225,7 @@ export function channelColumns({ now, controls }: ChannelRows): Column<Notificat
       kind: 'text',
       wrap: true,
       // Room for a cause to read as a sentence, not a word a line.
-      min: 30,
+      min: 18,
       priority: 'high',
     },
     {

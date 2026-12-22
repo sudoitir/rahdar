@@ -197,6 +197,8 @@ export function memberColumns({
         />
       ),
       kind: 'text',
+      // The name of a role and the select's own box around it.
+      min: 22,
       priority: 'essential',
     },
     {

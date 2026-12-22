@@ -24,8 +24,11 @@ const LIST_ROWS = 4;
     the controls stand in the heading, and the frame is its rows alone. */
 const TABLE_TOOLBAR = 'calc(var(--as-control-h) + var(--as-space-controls))';
 const listBlock = (admin: boolean) => `calc(var(--as-row-h) * ${LIST_ROWS + 1} + ${admin ? TABLE_TOOLBAR : '0rem'})`;
+/** The account page's heading grows from its line to a control when the list brings its Columns control into it. */
+const HEADING_GROWS = 'calc(var(--as-control-h) - var(--mantine-h2-font-size) * var(--mantine-h2-line-height))';
 /** The list and the row under it, a control high, and the gap between them. */
-const frameBlock = (admin: boolean) => `calc(${listBlock(admin)} + var(--as-control-h) + var(--as-space-controls))`;
+const frameBlock = (admin: boolean) =>
+  `calc(${listBlock(admin)} + var(--as-control-h) + var(--as-space-controls) + ${admin ? '0rem' : HEADING_GROWS})`;
 
 /** Ending sessions, one or every other, and saying how it went. */
 function useSessionEnding(userId: string | undefined) {
@@ -120,9 +123,10 @@ function EndOthers({
   ending,
 }: Readonly<{ others: number; admin: boolean; ending: ReturnType<typeof useSessionEnding> }>) {
   return (
-    <Group gap="var(--as-space-title)">
+    <Group gap="var(--as-space-title)" wrap="nowrap">
       <Button
         variant="default"
+        className={classes.whole}
         loading={ending.endingAll}
         disabled={ending.busy || others === 0}
         onClick={ending.endAllOthers}
@@ -131,12 +135,12 @@ function EndOthers({
         {others > 0 ? ` (${others})` : ''}
       </Button>
       {others === 0 ? (
-        <Text size="xs" c="dimmed">
+        <Text size="xs" c="dimmed" className={classes.beside}>
           {admin ? 'This user has no other sessions.' : 'You are not signed in anywhere else.'}
         </Text>
       ) : null}
       {admin ? null : (
-        <Text size="xs" c="dimmed">
+        <Text size="xs" c="dimmed" className={classes.beside}>
           A session ends by itself when idle, or at its maximum age.
         </Text>
       )}
