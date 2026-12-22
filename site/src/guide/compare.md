@@ -27,7 +27,7 @@ We build Rahdar, so read this as a sourced opinion. The facts about the others c
 | Kafka Connect | Yes | Yes | Yes |
 | Schema registry | Confluent-compatible | Confluent-compatible, AWS Glue by plugin | Confluent, TIBCO, AWS Glue |
 | Offset reset | Preview for each partition, refused if anything changed since | Yes | Yes |
-| Approval by a second person | Yes, with a plugin that sets the policy | Not described in its documentation | Not described in its documentation |
+| Approval by a second person | Yes, for the changes [your policies](/guide/approvals) name | Not described in its documentation | Not described in its documentation |
 | Audit log | Every change, written before the broker is called | Yes | Chosen actions, to a Kafka topic |
 | Sign-in | Local with a second factor, OIDC, API keys, LDAP by plugin | OAuth 2.0, LDAP, basic, cloud IAM | Basic, LDAP, OIDC, GitHub, header, JWT, AWS MSK IAM |
 | MCP server | Reads and changes | Yes | Reads |

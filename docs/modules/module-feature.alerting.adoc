@@ -8,6 +8,7 @@
 * `i.g.s.r.f.a.web.AlertAnswersController`
 * `i.g.s.r.f.a.web.AlertSummaryController`
 * `i.g.s.r.f.a.web.AlertsController`
+* `i.g.s.r.f.a.web.ApprovalRoutesController`
 * `i.g.s.r.f.a.web.MaintenanceController`
 * `i.g.s.r.f.a.web.NotificationChannelsController`
 
@@ -17,6 +18,7 @@ _Services_
 * `i.g.s.r.f.a.AlertEvaluator`
 * `i.g.s.r.f.a.AlertRuleService`
 * `i.g.s.r.f.a.AlertService`
+* `i.g.s.r.f.a.ApprovalRouteService`
 * `i.g.s.r.f.a.MaintenanceWindows`
 * `i.g.s.r.f.a.NotificationChannels` (via `i.g.s.r.f.a.NotificationChannelDirectory`)
 * `i.g.s.r.f.a.NotificationChannelService`
@@ -68,6 +70,7 @@ _Others_
 * `i.g.s.r.k.c.ReadRouting` (in Core)
 * `i.g.s.r.p.c.RahdarInfo` (in Clusters)
 * `i.g.s.r.p.c.ClusterEnvironmentIndex` (in Clusters)
+* `i.g.s.r.k.g.ApprovalProviderRegistry` (in Approval gate contract)
 * `i.g.s.r.k.a.AuditDeliveryHealth` (in Audit delivery)
 * `i.g.s.r.p.s.QueueSnapshots` (in Scraping)
 * `i.g.s.r.p.c.NodeLoads` (in Clusters)
@@ -84,6 +87,7 @@ _Others_
 |Events listened to
 |* `i.g.s.r.k.r.ReplicaSignal` 
 * `i.g.s.r.p.s.ScrapeTierCompleted` 
+* `i.g.s.r.k.g.HeldRequestChanged` 
 * `i.g.s.r.p.c.ClusterRegistered` 
 * `i.g.s.r.k.l.StorageSampled` 
 * `i.g.s.r.p.c.ClusterRegistered` 

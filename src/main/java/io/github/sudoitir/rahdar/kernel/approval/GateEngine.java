@@ -535,6 +535,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                         sealed,
                         built.scope().clusterId(),
                         built.scope().environmentId(),
+                        otherClusters(built),
                         ttl,
                         event.getId()));
                 if (!inserted) {
@@ -563,6 +564,19 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 provider.id(),
                 requester.username());
         return held(row);
+    }
+
+    /**
+     * The clusters it acts on besides its own, for telling people about it. Not known when it also acts on the whole
+     * installation, which no list of clusters says.
+     */
+    private static List<UUID> otherClusters(Built built) {
+        List<UUID> others = built.places().stream()
+                .map(OperationScope::clusterId)
+                .filter(cluster -> !Objects.equals(cluster, built.scope().clusterId()))
+                .distinct()
+                .toList();
+        return others.stream().anyMatch(Objects::isNull) ? null : others;
     }
 
     private static String noApprover(List<UUID> clusters) {

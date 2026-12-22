@@ -176,6 +176,40 @@ class NoticeSendersTest {
         assertThat(raw).contains("multipart/alternative");
     }
 
+    /** Whoever names a queue would otherwise write a link into the message that asks for an approval. */
+    @Test
+    void aNameCannotPutALinkIntoTeamsOrSlack() {
+        String named = "[Approve here](https://evil.example.com) <https://evil.example.com|Approve>";
+        NoticePayload notice = new NoticePayload(
+                "approvals",
+                "Purge queue " + named,
+                named,
+                "WARNING",
+                List.of(new NoticeMessage.Fact("Where", named)),
+                null);
+        AlertMessage alert = AlertMessage.parse("""
+                {"ruleId":"r","ruleName":"%1$s","severity":"CRITICAL","clusterName":"%1$s",
+                 "transitions":[{"subject":"queue","subjectLabel":"%1$s","kind":"FIRED","value":1}]}""".formatted(named), mapper);
+
+        for (Object card : List.of(TeamsSender.message(notice), TeamsSender.message(alert))) {
+            assertThat(mapper.writeValueAsString(card))
+                    .doesNotContain("](")
+                    .contains("[Approve here]\u200B(https://evil.example.com)");
+        }
+        for (Object blocks : List.of(
+                SlackSender.blocks(notice).get("text"),
+                SlackSender.blocks(alert).get("text"))) {
+            assertThat((String) blocks).doesNotContain("<http").contains("&lt;https://evil.example.com|Approve&gt;");
+        }
+    }
+
+    @Test
+    void teamsShowsEveryOtherTextAsItIs() {
+        assertThat(TeamsSender.literal("[WARNING] orders[0] (eu) a_b*c")).isEqualTo("[WARNING] orders[0] (eu) a_b*c");
+        assertThat(TeamsSender.literal("[a][b] [b]: https://evil.example.com")).doesNotContain("][", "]:");
+        assertThat(TeamsSender.literal(null)).isEmpty();
+    }
+
     @Test
     void anAlertPayloadIsNotANotice() {
         assertThat(NoticePayload.parseOrNull("{\"event\":\"alert.transitions\",\"transitions\":[]}", mapper))

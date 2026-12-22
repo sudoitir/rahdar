@@ -49,6 +49,23 @@ class BreakGlassTest {
         assertThat(BreakGlass.reasonFrom(environment)).isEqualTo("INC-42 provider down");
     }
 
+    /** The compose files pass the variable on also when nobody set it. */
+    @Test
+    void anEmptyVariableIsOff() {
+        for (String empty : new String[] {"", "  "}) {
+            StandardEnvironment environment = environment();
+            environment
+                    .getPropertySources()
+                    .replace(
+                            StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                            new SystemEnvironmentPropertySource(
+                                    StandardEnvironment.SYSTEM_ENVIRONMENT_PROPERTY_SOURCE_NAME,
+                                    Map.of("RAHDAR_GATE_BREAK_GLASS", empty)));
+
+            assertThat(BreakGlass.reasonFrom(environment)).isNull();
+        }
+    }
+
     @Test
     void aSystemPropertySetsIt() {
         StandardEnvironment environment = environment();

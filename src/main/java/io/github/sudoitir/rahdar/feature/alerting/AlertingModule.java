@@ -21,6 +21,7 @@ public final class AlertingModule {
             .apiPrefix("/api/v1/clusters/{clusterId}/alerts")
             .apiPrefix("/api/v1/alerts")
             .apiPrefix("/api/v1/channels")
+            .apiPrefix("/api/v1/approval-notice-routes")
             .settingKey(AlertingSettings.DISPATCH_INTERVAL)
             .settingKey(AlertingSettings.MAX_ATTEMPTS)
             .settingKey(AlertingSettings.INITIAL_BACKOFF)

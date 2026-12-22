@@ -685,8 +685,8 @@ class CorporateDirectory implements PluginCredentialProvider {
 
 ### Approval providers
 
-A plugin can decide whether Rahdar's gated operations may run, for example by holding them until a
-second person approves. **Declare** it in `plugin.json`, naming the permission the people who approve
+Rahdar has [approval policies](./approvals.md) of its own, so nobody needs a plugin to require a second person. A plugin
+can decide in their place, by rules they cannot express: while it is enabled, Rahdar's policies hold nothing. **Declare** it in `plugin.json`, naming the permission the people who approve
 hold, which must be one the plugin declares under `permissions`:
 
 ```json
@@ -709,7 +709,12 @@ named `<plugin id>:<name>`, and no two operations share a type or a parameters r
 - **Its policies can move to Rahdar's own.** Inject `ApprovalHandOver` and call `stage` with every policy, all its versions,
   and what your operation types are called in Rahdar; call it again after each change. They wait, and decide from the moment
   the plugin is disabled. Roles that hold your approver permission get `approval:decide`. `preview` says what would happen,
-  and `withdraw` takes it back. Call it from a job or a request, never while the plugin starts.
+  and `withdraw` takes it back. `preview` and `stage` also say what is in the way of disabling the plugin, and what roles got
+  so far. Call them from a job or a request, never while the plugin starts. What an operator does is under
+  [Move from an approval plugin](./approvals.md#move-from-a-plugin).
+- **Its notices can move too.** Pass `noticeRoutes` when your plugin tells notification channels about requests: Rahdar goes on
+  with it from the moment the plugin is disabled, and drops what the plugin queues after that. What it had not sent yet is
+  lost, so do not fall behind. If the plugin is enabled again later, start from the newest event, or it repeats old ones.
 - **Disabling a provider that holds something** needs `acceptUnheld=true` when it handed no policy over since it was enabled, because
   Rahdar cannot tell what would run unheld. `GET /api/v1/admin/plugins/{id}/removal` says what follows.
 - Rahdar logs `approval-gate` at INFO when it boots and whenever the gate arms or disarms.

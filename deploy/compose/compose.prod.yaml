@@ -58,6 +58,8 @@ services:
       # The broker role Rahdar's own broker user holds. Required for message capture only:
       # capture queues are restricted to it, and capture is refused until it is set.
       RAHDAR_CAPTURE_BROKER_ROLE: ${CAPTURE_BROKER_ROLE:-}
+      # A reason here runs every change without approval, for when nobody can approve any more. Empty is off.
+      RAHDAR_GATE_BREAK_GLASS: ${RAHDAR_GATE_BREAK_GLASS:-}
       # A plugin that needs a restart restarts Rahdar itself; `restart: unless-stopped` below
       # is what starts it again. Remove both together, never one (ADR-0104).
       RAHDAR_PLUGINS_RESTART_SUPERVISED: "true"
