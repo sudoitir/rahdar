@@ -756,7 +756,8 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
         assertThat(approvals.status().breakGlass()).isFalse();
         breakTheGlass();
 
-        assertThat(approvals.status()).isEqualTo(new Approvals.Status(true, null, false, true, true, 1, false, 0, null));
+        assertThat(approvals.status())
+                .isEqualTo(new Approvals.Status(true, null, false, true, true, 1, false, 0, null));
     }
 
     @Test

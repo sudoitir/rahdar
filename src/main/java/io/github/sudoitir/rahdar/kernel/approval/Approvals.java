@@ -212,15 +212,7 @@ public class Approvals {
                     .map(pool::holding)
                     .orElse(0);
             return new Status(
-                    true,
-                    null,
-                    false,
-                    breakGlass.active(),
-                    true,
-                    approvers,
-                    approvers >= ApproverPool.QUORUM,
-                    0,
-                    null);
+                    true, null, false, breakGlass.active(), true, approvers, approvers >= ApproverPool.QUORUM, 0, null);
         }
         int approvers = armed.map(Armed::approverPermission).map(pool::holding).orElse(0);
         return new Status(
