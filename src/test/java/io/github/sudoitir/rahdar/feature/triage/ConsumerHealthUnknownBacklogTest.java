@@ -26,9 +26,12 @@ import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
+import io.github.sudoitir.rahdar.platform.scrape.LogProgress;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
 import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Counted;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
 import java.time.Duration;
@@ -50,6 +53,7 @@ class ConsumerHealthUnknownBacklogTest {
     private final CrossNodeAggregator subscriptions = mock(CrossNodeAggregator.class);
     private final CurrentRates rates = mock(CurrentRates.class);
     private final ClusterKinds kinds = mock(ClusterKinds.class);
+    private final QueueSnapshots snapshots = mock(QueueSnapshots.class);
     private ConsumerHealthService service;
 
     @BeforeEach
@@ -70,6 +74,8 @@ class ConsumerHealthUnknownBacklogTest {
                 events,
                 rates,
                 mock(OldestWaiting.class),
+                mock(LogProgress.class),
+                snapshots,
                 cadence,
                 new ConsumerHealthProperties(0.01, 1, Duration.ofMinutes(10)),
                 mock(ClusterAccessGuard.class),
@@ -137,14 +143,16 @@ class ConsumerHealthUnknownBacklogTest {
 
     @Test
     void aSystemThatReportsNoRatesIsNotPromisedOneByTheNextSweep() {
-        when(rates.read(any(), anyString())).thenReturn(Map.of());
-
         when(kinds.reports(CLUSTER, MetricKeys.ENQUEUED.name())).thenReturn(true);
+        Reading once = new Reading(Map.of(), Set.of(NODE), Set.of());
+        when(rates.read(any(), anyString())).thenReturn(Map.of("behind", once));
         assertThat(service.evaluate(CLUSTER).getLast().cause()).contains("one more sweep");
+
+        when(rates.read(any(), anyString())).thenReturn(Map.of());
         when(kinds.reports(CLUSTER, MetricKeys.ENQUEUED.name())).thenReturn(false);
         ConsumerHealth health = service.evaluate(CLUSTER).getLast();
         assertThat(health.verdict()).isEqualTo(Verdict.INSUFFICIENT_DATA);
-        assertThat(health.cause()).contains("reports no rates").doesNotContain("sweep");
+        assertThat(health.cause()).contains("is not counted").doesNotContain("sweep");
     }
 
     @Test
@@ -207,7 +215,14 @@ class ConsumerHealthUnknownBacklogTest {
 
         assertThat(evaluated(false).universe()).containsExactly("subscription:orders");
         assertThat(evaluated(false).unknown()).containsOnlyKeys("subscription:unknown");
+        // The system counts, and never this one: no later reading would end the alert either.
+        when(kinds.reports(eq(CLUSTER), anyString())).thenReturn(true);
+        when(snapshots.counted(CLUSTER, MetricKeys.ACKNOWLEDGED.name()))
+                .thenReturn(Map.of("orders", new Counted(1, false)));
+        assertThat(evaluated(true).universe()).containsExactly("subscription:orders");
+
         // Where a rate is only missing for now, a stall may still be happening.
+        when(snapshots.counted(CLUSTER, MetricKeys.ACKNOWLEDGED.name())).thenReturn(Map.of());
         assertThat(evaluated(true).universe()).isEmpty();
     }
 }

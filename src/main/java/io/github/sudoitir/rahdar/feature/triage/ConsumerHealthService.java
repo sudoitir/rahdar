@@ -24,9 +24,13 @@ import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
+import io.github.sudoitir.rahdar.platform.scrape.LogProgress;
+import io.github.sudoitir.rahdar.platform.scrape.LogProgress.Progress;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
 import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Counted;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Judgement;
@@ -36,10 +40,12 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -66,6 +72,10 @@ public class ConsumerHealthService {
     private static final String ACKED = MetricKeys.ACKNOWLEDGED.name();
     private static final String BROKER_SLOW_EVENT = EventTypes.CONSUMER_SLOW;
 
+    private static final String NOT_COUNTED =
+            "What this subscription acknowledged is not counted, so whether its consumers keep up is not known. Watch"
+                    + " its backlog over time.";
+
     /** How many broker slow-consumer notifications to consider. Bounded; the newest win. */
     private static final int BROKER_SLOW_CAP = 200;
 
@@ -82,6 +92,8 @@ public class ConsumerHealthService {
     private final BrokerEventService brokerEvents;
     private final CurrentRates rates;
     private final OldestWaiting oldestWaiting;
+    private final LogProgress logs;
+    private final QueueSnapshots snapshots;
     private final ScrapeCadence cadence;
     private final ConsumerHealthProperties properties;
     private final ClusterAccessGuard clusterAccess;
@@ -176,8 +188,30 @@ public class ConsumerHealthService {
 
         boolean measured = kinds.reports(clusterId, ADDED) || kinds.reports(clusterId, ACKED);
 
+        Map<String, Counted> counted = snapshots.counted(clusterId, ACKED);
+        // A group stands behind a log between two commits, however healthy it is, so there only a longer time tells.
+        Map<String, Progress> progress = kinds.sharesLogs(clusterId)
+                ? logs.of(
+                        clusterId,
+                        rows.stream()
+                                .filter(row -> behind(row, counted.get(subjectOf(row))))
+                                .map(ConsumerHealthService::subjectOf)
+                                .toList())
+                : null;
+        boolean dispatches = kinds.reports(clusterId, MetricKeys.IN_FLIGHT.name());
+
         return rows.stream()
-                .map(row -> classify(row, measured, addRates, ackRates, slopes, brokerSlow, judged.get(row.id())))
+                .map(row -> classify(
+                        row,
+                        measured,
+                        addRates,
+                        ackRates,
+                        slopes,
+                        brokerSlow,
+                        judged.get(row.id()),
+                        counted.get(subjectOf(row)),
+                        progress,
+                        dispatches))
                 .toList();
     }
 
@@ -188,7 +222,10 @@ public class ConsumerHealthService {
             Map<String, Reading> ackRates,
             Map<String, Double> slopes,
             Map<String, BrokerEventView> brokerSlow,
-            Judgement judged) {
+            Judgement judged,
+            @Nullable Counted counted,
+            @Nullable Map<String, Progress> progress,
+            boolean dispatches) {
 
         String subject = subjectOf(row);
         Reading added = addRates.get(subject);
@@ -198,7 +235,8 @@ public class ConsumerHealthService {
                 added == null ? null : added.seen(),
                 acked == null ? null : acked.seen(),
                 added != null && added.complete() && acked != null && acked.complete(),
-                slopes.get(subject));
+                slopes.get(subject),
+                measured && (counted == null || counted.counted()));
 
         // An unknown backlog is not an empty one: nothing below can say "caught up" about a figure it does not have.
         if (row.backlog().accuracy() == Backlog.Accuracy.UNAVAILABLE) {
@@ -213,11 +251,14 @@ public class ConsumerHealthService {
         boolean backlog = backedUp(row);
         boolean acking = b.ackRate != null && b.ackRate > properties.idleAckRate();
 
-        ConsumerHealth verdict =
-                unmeasuredOrUnattended(b, measured, backlog, judged, brokerSlow.get(row.destinationName()));
-        if (verdict == null) {
-            verdict = notAcknowledging(b, backlog, acking);
+        ConsumerHealth verdict = unmeasuredOrUnattended(b, backlog, judged, brokerSlow.get(row.destinationName()));
+        if (verdict != null) {
+            return verdict;
         }
+        if (progress != null) {
+            return behind(row, counted) ? ofLog(b, counted, progress.get(subject)) : trend(b, false);
+        }
+        verdict = notAcknowledging(b, backlog, acking, dispatches);
         return verdict != null ? verdict : trend(b, backlog);
     }
 
@@ -263,9 +304,68 @@ public class ConsumerHealthService {
                 : name;
     }
 
+    /**
+     * Whether more waits for a subscription to a log than one message for each partition, which can be the mark that a
+     * transaction leaves at the end of each.
+     */
+    private boolean behind(SubscriptionView row, @Nullable Counted counted) {
+        return backedUp(row) && row.backlog().valueOrZero() > partitions(counted);
+    }
+
+    private static int partitions(@Nullable Counted counted) {
+        return counted == null ? 1 : counted.partitions();
+    }
+
+    /** A subscription to a log that is behind: whether it hangs, loses ground, catches up or is between two commits. */
+    private static ConsumerHealth ofLog(Builder b, @Nullable Counted counted, @Nullable Progress progress) {
+        if (!b.measurable) {
+            return b.verdict(Verdict.INSUFFICIENT_DATA, NOT_COUNTED);
+        }
+        long minutes = LogProgress.STEP.toMinutes();
+        if (progress == null) {
+            return b.verdict(
+                    Verdict.INSUFFICIENT_DATA,
+                    "Its consumers acknowledge in steps, so whether they keep up is known after " + minutes
+                            + " minutes of readings.");
+        }
+        if (progress.stuck(partitions(counted))) {
+            return b.verdict(
+                    Verdict.STARVED,
+                    "Messages waited and nothing was acknowledged for " + minutes + " minutes, although consumers are"
+                            + " attached. Look for a message they cannot process, or a consumer that hangs.");
+        }
+        if (progress.grows()) {
+            return b.verdict(
+                    Verdict.FALLING_BEHIND,
+                    String.format(
+                            Locale.ROOT,
+                            "The backlog grew from %,d to %,d in %d minutes and did not come back down. Add consumer"
+                                    + " capacity, or look for one partition whose consumer hangs.",
+                            (long) progress.then(),
+                            (long) progress.now(),
+                            minutes));
+        }
+        if (progress.shrinks()) {
+            double perSecond = (progress.then() - progress.now()) / LogProgress.STEP.toSeconds();
+            Duration eta = Duration.ofSeconds((long) (progress.now() / perSecond));
+            return b.eta(eta)
+                    .verdict(
+                            Verdict.DRAINING,
+                            String.format(
+                                    Locale.ROOT,
+                                    "The backlog shrank from %,d to %,d in %d minutes. At this rate it clears in about"
+                                            + " %s.",
+                                    (long) progress.then(),
+                                    (long) progress.now(),
+                                    minutes,
+                                    humanise(eta)));
+        }
+        return trend(b, false);
+    }
+
     /** Rungs 1-4 of the ladder: paused, nobody attached, no rate to reason from, or the broker's own word. */
     private static ConsumerHealth unmeasuredOrUnattended(
-            Builder b, boolean measured, boolean backlog, Judgement judged, BrokerEventView slow) {
+            Builder b, boolean backlog, Judgement judged, BrokerEventView slow) {
         SubscriptionView row = b.row;
         // 1. Paused. Ahead of every consumer verdict: a paused subscription holds a backlog with
         //    no acknowledgements by design, which is indistinguishable from a stall by
@@ -297,11 +397,10 @@ public class ConsumerHealthService {
         if (b.ackRate == null && b.addRate == null) {
             return b.verdict(
                     Verdict.INSUFFICIENT_DATA,
-                    measured
+                    b.measurable
                             ? "Not enough samples yet to measure throughput. A rate needs two sweeps of this"
                                     + " subscription; one more sweep will settle it."
-                            : "This system reports no rates for a subscription, so whether its consumers keep up is"
-                                    + " not known. Watch its backlog over time.");
+                            : NOT_COUNTED);
         }
 
         // 4. The broker's own verdict, which outranks anything derived (ADR-0044).
@@ -321,15 +420,17 @@ public class ConsumerHealthService {
      * consumer that is holding messages from one that is being sent none, and the two lead
      * to opposite investigations.
      */
-    private static ConsumerHealth notAcknowledging(Builder b, boolean backlog, boolean acking) {
+    private static ConsumerHealth notAcknowledging(Builder b, boolean backlog, boolean acking, boolean dispatches) {
         SubscriptionView row = b.row;
         if (row.totalConsumerCount() > 0 && backlog && !acking) {
             // A node without a rate may be the one that acknowledges.
             if (!b.whole) {
                 return b.verdict(
                         Verdict.INSUFFICIENT_DATA,
-                        "A node that holds this subscription has not been sampled twice since it last started or"
-                                + " answered, so what it acknowledges is not known.");
+                        !b.measurable
+                                ? NOT_COUNTED
+                                : "A node that holds this subscription has not been sampled twice since it last started or"
+                                        + " answered, so what it acknowledges is not known.");
             }
             if (row.totalDeliveringCount() > 0) {
                 return b.verdict(
@@ -341,9 +442,12 @@ public class ConsumerHealthService {
             }
             return b.verdict(
                     Verdict.STARVED,
-                    "Consumers are attached but nothing is being dispatched to them. Check for a"
-                            + " message selector or filter that matches nothing, and whether the"
-                            + " consumers are in a transaction they never commit.");
+                    !dispatches
+                            ? "Messages wait and nothing is being acknowledged, although consumers are attached. Look for a"
+                                    + " message they cannot process, or a consumer that hangs."
+                            : "Consumers are attached but nothing is being dispatched to them. Check for a"
+                                    + " message selector or filter that matches nothing, and whether the"
+                                    + " consumers are in a transaction they never commit.");
         }
         return null;
     }
@@ -462,12 +566,20 @@ public class ConsumerHealthService {
         private final Instant asOf;
         private final Duration span;
         private final boolean stale;
+        private final boolean measurable;
         private String brokerConsumerName;
         private Duration eta;
         private Judgement judged;
 
-        private Builder(SubscriptionView row, SubjectRate add, SubjectRate ack, boolean whole, Double slope) {
+        private Builder(
+                SubscriptionView row,
+                SubjectRate add,
+                SubjectRate ack,
+                boolean whole,
+                Double slope,
+                boolean measurable) {
             this.row = row;
+            this.measurable = measurable;
             this.addRate = add == null ? null : add.rate();
             this.ackRate = ack == null ? null : ack.rate();
             this.whole = whole;
@@ -546,7 +658,8 @@ public class ConsumerHealthService {
                     judged == null ? null : judged.purpose(),
                     judged == null ? null : judged.arrived(),
                     judged != null && judged.atLeast(),
-                    null);
+                    null,
+                    measurable);
         }
     }
 }

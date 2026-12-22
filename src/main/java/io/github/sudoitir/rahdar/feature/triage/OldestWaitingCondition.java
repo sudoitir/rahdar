@@ -64,12 +64,14 @@ public class OldestWaitingCondition implements AlertCondition {
                     ? 0
                     : Math.max(0, Duration.between(waiting.since(), now).toSeconds());
             boolean holds = waiting != null && Comparators.test(rule.comparator(), seconds, rule.threshold());
-            // A lower bound that is long enough settles it. One that is not says nothing: the wait may be longer.
-            boolean exact = reading.whole() && (waiting == null || !waiting.atLeast());
-            if (holds && (exact || longer)) {
+            // A wait known only in part settles it when it is long enough, and says nothing when it is not. Over
+            // several
+            // partitions the sum is all there is to judge by, so an alert on it ends when the sum says so.
+            boolean known = reading.whole() && (waiting == null || !waiting.atLeast());
+            if (holds && (longer || (known && !reading.lowerBound()))) {
                 universe.add(key);
                 active.put(key, seconds);
-            } else if (exact) {
+            } else if (known) {
                 universe.add(key);
             } else {
                 unknown.put(key, "how long its oldest message has waited is not known");
