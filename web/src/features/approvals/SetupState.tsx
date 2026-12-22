@@ -1,0 +1,48 @@
+import { Button } from '@mantine/core';
+import { Link } from '@tanstack/react-router';
+
+import { EmptyState } from '../../ui/EmptyState.tsx';
+import { LoadingState } from '../../ui/LoadingState.tsx';
+import { useGatedTypes, usePlaces, usePolicyPreview } from './api.ts';
+import { Blocker } from './parts.tsx';
+import classes from './Policies.module.css';
+import { templates } from './policy.ts';
+
+/**
+ * No policy yet: what is missing before the first one can be created, then the policies to start from. The server is
+ * asked whether it would take one, so what is missing is said before anybody writes anything.
+ */
+export function SetupState() {
+  const places = usePlaces();
+  const types = useGatedTypes();
+  const starts = templates(places, types.data);
+  // Access changes name no place and no type, so nothing but the installation itself can stand in the way.
+  const probe = usePolicyPreview({ kind: 'create', policy: starts.find((start) => start.id === 'access')!.draft });
+
+  if (places.loading || probe.isPending) return <LoadingState label="Checking what is needed" blockSize="16rem" />;
+  return (
+    <>
+      {probe.isError ? <Blocker error={probe.error} onRetry={() => void probe.refetch()} /> : null}
+      <EmptyState
+        kind="empty"
+        title="No change needs a second person"
+        description="Start from one of these and adjust it, or write your own."
+        action={
+          <Button component={Link} to="/admin/approvals/new" variant="default">
+            Write your own
+          </Button>
+        }
+      />
+      <ul className={classes.starts} aria-label="Policies to start from">
+        {starts.map((start) => (
+          <li key={start.id}>
+            <Link to="/admin/approvals/new" search={{ from: start.id } as never} className={classes.start}>
+              <span className={classes.startTitle}>{start.title}</span>
+              <span className={classes.startAbout}>{start.about}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}

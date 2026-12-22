@@ -173,6 +173,10 @@ const ADMIN_TABS: { tab: string; data: DataCall[] }[] = [
   { tab: 'users', data: [paged('/users'), paged('/roles')] },
   { tab: 'roles', data: [paged('/roles'), paged('/permissions')] },
   { tab: 'api-keys', data: [paged('/admin/tokens')] },
+  {
+    tab: 'approvals',
+    data: [{ path: '/approval-policies', empty: { data: [], pageSize: 50, hasNext: false, next: null } }],
+  },
   { tab: 'environments', data: [paged('/environments')] },
   { tab: 'group-mappings', data: [paged('/identity/providers/*/group-mappings')] },
   { tab: 'data', data: [{ path: '/data/stores', empty: { stores: [] } }, { path: '/data/health' }] },
