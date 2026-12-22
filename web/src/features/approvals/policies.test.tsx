@@ -50,6 +50,12 @@ const held = (summary: string) =>
     { status: 202, headers: { 'X-Rahdar-Held-Operation': REQUEST_ID } },
   );
 
+/** What the plugin that decides would leave behind: its policies, or nothing. */
+const handsOver = (handedOverAt: string | null) =>
+  http.get('*/api/v1/admin/plugins/:id/removal', () =>
+    HttpResponse.json({ approvals: { handedOverAt, policies: handedOverAt ? [{ id: 'p1', name: 'Purges' }] : [] } }),
+  );
+
 function serve({
   policies = [],
   pending = [],
@@ -67,6 +73,7 @@ function serve({
       }),
     ),
     http.get('*/api/v1/gate/status', () => HttpResponse.json(gate)),
+    handsOver(null),
     http.get('*/api/v1/gate/operations', () =>
       HttpResponse.json({ items: TYPES.map((type) => ({ type, version: 1, mode: 'ON_APPROVAL' })) }),
     ),
@@ -160,6 +167,34 @@ describe('the Approvals section', () => {
     expect(await screen.findByText('The plugin acme-gate decides')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'New policy' })).not.toBeInTheDocument();
     expect(screen.queryByRole('list', { name: 'Policies to start from' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Its own policies decide here/)).not.toBeInTheDocument();
+  });
+
+  it('says that the policies of the plugin can move here, with the way to it', async () => {
+    serve({ gate: { ...GATE, providerId: 'acme-gate' } });
+    server.use(handsOver('2026-12-01T00:00:00Z'));
+    renderAppAt(LIST);
+
+    expect(await screen.findByText(/Its own policies decide here once you disable it/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open plugin' })).toHaveAttribute(
+      'href',
+      '/admin?tab=plugins&plugin=acme-gate',
+    );
+  });
+
+  it('does not ask about the plugin for somebody who may not read plugins', async () => {
+    serve({ gate: { ...GATE, providerId: 'acme-gate' }, permissions: ['approval:manage', 'role:manage'] });
+    let asked = false;
+    server.use(
+      http.get('*/api/v1/admin/plugins/:id/removal', () => {
+        asked = true;
+        return problem('forbidden', 403, 'No.');
+      }),
+    );
+    renderAppAt('/admin/approvals/new');
+
+    expect(await screen.findByText('The plugin acme-gate decides')).toBeInTheDocument();
+    expect(asked).toBe(false);
   });
 
   it('keeps New policy visible and disabled without the permission, with the reason', async () => {

@@ -3,26 +3,15 @@ import { detail } from '../../kernel/approvals/fixtures.ts';
 import { operationDetail } from '../../kernel/operations/fixtures.ts';
 import { pendingChange, plan, policy } from '../../features/approvals/fixtures.ts';
 import { accessFor } from '../accessSummary.ts';
-import { CLUSTER_IDS, POLICY, WAITING_REQUEST } from './screens.ts';
+import { pluginsAnswer } from './plugins.ts';
+import { NEVER, Refusal } from './refusal.ts';
+import { CLUSTER_IDS, DECIDING_PLUGIN, POLICY, WAITING_REQUEST } from './screens.ts';
 
 /**
  * What the server would answer about approvals, in each state their screens have. The rest of the estate is the one of
  * `answers.ts`. A screen asks for a state by name (`&case=empty`); without one, three policies are in force.
  */
 type S = components['schemas'];
-
-/** An answer that is no success. */
-export class Refusal {
-  readonly status: number;
-  readonly body: Record<string, unknown>;
-
-  constructor(status: number, body: Record<string, unknown>) {
-    this.status = status;
-    this.body = body;
-  }
-}
-/** The answer never comes: what the screen shows while it loads. */
-export const NEVER = Symbol('never');
 
 const refuse = (slug: string, status: number, detailText: string) =>
   new Refusal(status, { type: `https://rahdar.dev/problems/${slug}`, title: slug, status, detail: detailText });
@@ -171,7 +160,7 @@ function gate(state: string): S['GateStatusView'] {
     case 'release':
       return OFF;
     case 'plugin':
-      return { ...GATE, providerId: 'acme-gate' };
+      return { ...GATE, providerId: DECIDING_PLUGIN };
     case 'ungated':
       return { ...GATE, ungatedReplicas: 1 };
     default:
@@ -252,6 +241,7 @@ export function approvalsAnswer(state: string, method: string, url: URL): unknow
     case `/held-operations/${WAITING_REQUEST}`:
       return request(state);
     default:
-      return undefined;
+      // The plugin that decides has handed its policies over.
+      return state === 'plugin' ? pluginsAnswer('takeover', method, url) : undefined;
   }
 }

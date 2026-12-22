@@ -5,15 +5,17 @@ import '../../styles.ts';
 import { renderApp } from '../appShell.tsx';
 import { SCHEMES, type Scheme } from '../browser.tsx';
 import { answer } from './answers.ts';
-import { approvalsAnswer, NEVER, Refusal } from './approvals.ts';
+import { approvalsAnswer } from './approvals.ts';
+import { pluginsAnswer } from './plugins.ts';
 import { quietAnswer } from './quiet.ts';
+import { NEVER, Refusal } from './refusal.ts';
 import { SCREENS, type ScreenName } from './screens.ts';
 import { SilentEventSource } from './stream.ts';
 
 /**
  * One screen of the real application over the one dataset, for `scripts/captures.ts` to photograph:
  * `?screen=dashboard&scheme=dark`, and `&quiet` for the same estate with nothing wrong. A screen about approvals takes
- * its state from `&case=<name>` (`approvals.ts`). The queries run as they do against a server; `fetch` answers from
+ * its state from `&case=<name>` (`approvals.ts`, `plugins.ts`). The queries run as they do against a server; `fetch` answers from
  * `data.ts` and the event stream opens and stays silent, so the header reads as a live page.
  */
 declare global {
@@ -53,11 +55,16 @@ window.harness = harness;
 
 const params = new URLSearchParams(location.search);
 const respond = params.has('quiet') ? quietAnswer : answer;
-const approvals = params.get('screen')?.startsWith('approvals') ?? false;
+const shown = params.get('screen') ?? '';
+const state = params.get('case') ?? '';
 
 /** The answer of a screen's own state first, then the estate's, which only reads. */
 function answerTo(method: string, url: URL): unknown {
-  const own = approvals ? approvalsAnswer(params.get('case') ?? '', method, url) : undefined;
+  const own = shown.startsWith('approvals')
+    ? approvalsAnswer(state, method, url)
+    : shown === 'approval-plugin'
+      ? pluginsAnswer(state, method, url)
+      : undefined;
   return own ?? (method === 'GET' ? respond(url) : undefined);
 }
 

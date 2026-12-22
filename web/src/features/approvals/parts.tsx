@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { problemSlug } from '../../kernel/approvals/api.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
-import { MANAGE } from './api.ts';
+import { MANAGE, useHandedOver } from './api.ts';
 import classes from './Policies.module.css';
 
 /** The way back from a policy to all of them. */
@@ -17,9 +17,9 @@ export function AllPolicies() {
   );
 }
 
-function AdminLink({ tab, children }: Readonly<{ tab: string; children: string }>) {
+function AdminLink({ tab, plugin, children }: Readonly<{ tab: string; plugin?: string; children: string }>) {
   return (
-    <Button component={Link} to="/admin" search={{ tab } as never} variant="default" size="xs">
+    <Button component={Link} to="/admin" search={{ tab, plugin } as never} variant="default" size="xs">
       {children}
     </Button>
   );
@@ -34,15 +34,21 @@ export function NotAllowed() {
   );
 }
 
-/** A plugin decides, so a policy written here holds nothing for as long as it does. */
+/** A plugin decides, so a policy written here holds nothing for as long as it does; its own can move here. */
 export function PluginDecides({ plugin }: Readonly<{ plugin: string }>) {
+  const handedOver = useHandedOver(plugin);
   return (
     <Notice
       tone="info"
       title={`The plugin ${plugin} decides`}
-      action={<AdminLink tab="plugins">Open plugins</AdminLink>}
+      action={
+        <AdminLink tab="plugins" plugin={plugin}>
+          Open plugin
+        </AdminLink>
+      }
     >
       It says which changes need a second person. Policies here hold nothing while it is enabled.
+      {handedOver ? ' Its own policies decide here once you disable it.' : null}
     </Notice>
   );
 }

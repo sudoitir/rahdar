@@ -5,6 +5,7 @@ import { MAX_PAGE_SIZE } from '../../kernel/api/paging.ts';
 import { heldOperationsKey, request, type ApiError } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 import { BUILT_IN_PROVIDER, heldKeys, useGateStatus } from '../../kernel/approvals/api.ts';
+import { useCan } from '../../kernel/auth/useCan.ts';
 import type { OperationPlan } from '../../kernel/operations/api.ts';
 import { useClusters, useEnvironments } from '../clusters/index.ts';
 
@@ -156,6 +157,21 @@ export function useDecider() {
   const plugin =
     status?.armed && status.providerId && status.providerId !== BUILT_IN_PROVIDER ? status.providerId : undefined;
   return { gate, status, plugin };
+}
+
+/**
+ * Whether the plugin that decides has handed its policies over, so they decide here once it is stopped. Asked only for
+ * somebody who may read plugins; anybody else is told nothing about it.
+ */
+export function useHandedOver(plugin: string): boolean {
+  const { can } = useCan();
+  const removal = useQuery<Schemas['PluginRemovalView'], ApiError>({
+    queryKey: ['approval-hand-over', plugin],
+    queryFn: () => request(`/admin/plugins/${encodeURIComponent(plugin)}/removal`),
+    enabled: can('user:admin'),
+  });
+  const approvals = removal.data?.approvals;
+  return Boolean(approvals?.handedOverAt) && approvals!.policies.length > 0;
 }
 
 export interface Places {

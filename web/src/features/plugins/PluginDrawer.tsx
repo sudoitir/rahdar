@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Button, Checkbox, Code, CopyButton, Drawer, Group, List, Stack, Tabs, Text } from '@mantine/core';
 
+import { useGateStatus } from '../../kernel/approvals/api.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { absoluteLabel } from '../../kernel/time/time.ts';
 import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
@@ -12,7 +13,7 @@ import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { safeHref } from '../../ui/safeHref.ts';
 import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { ApprovalsAfter } from './ApprovalsAfter.tsx';
+import { ApprovalsAfter, Obstacles } from './ApprovalsAfter.tsx';
 import { ConfirmAction } from './ConfirmAction.tsx';
 import { LicenseTab } from './LicenseTab.tsx';
 import {
@@ -352,6 +353,10 @@ function Confirmations({
   onPurged: () => void;
 }>) {
   const approvals = removal.data?.approvals;
+  const gate = useGateStatus();
+  // Break-glass passes by what is in the way; while it is not known, the server has the last word.
+  const inTheWay = !!approvals?.obstacles.length && gate.data?.breakGlass === false;
+  const reading = removal.isFetching && !removal.data;
   return (
     <>
       <ConfirmAction
@@ -385,12 +390,16 @@ function Confirmations({
         confirmLabel={pending === 'uninstall' ? `Uninstall ${info.title}` : `Disable ${info.title}`}
         danger={pending === 'uninstall'}
         pending={lifecycle.isPending}
-        waiting={removal.isFetching}
+        waiting={removal.isFetching || inTheWay}
         error={lifecycle.error}
         onConfirm={() => onRun(pending as LifecycleAction)}
       >
-        <Stack gap="xs">
-          <Text size="sm">{whatStops(pending === 'uninstall', !!approvals)}</Text>
+        <Stack gap="sm">
+          {approvals ? <Obstacles obstacles={approvals.obstacles} passedBy={gate.data?.breakGlass === true} /> : null}
+          {/* What stops is said once it is known whether approvals are part of it, so no sentence changes while it is read. */}
+          <Text size="sm">
+            {reading ? 'Checking what stops with it…' : whatStops(pending === 'uninstall', !!approvals)}
+          </Text>
           {approvals ? (
             <ApprovalsAfter
               approvals={approvals}
@@ -399,7 +408,6 @@ function Confirmations({
               onAccept={unheld.onChange}
             />
           ) : null}
-          {removal.isFetching ? <Text size="sm">Checking what follows for approvals…</Text> : null}
           {removal.error ? (
             <Text size="sm">What follows for approvals is unavailable: {removal.error.message}</Text>
           ) : null}

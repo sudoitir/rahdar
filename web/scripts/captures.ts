@@ -30,7 +30,7 @@ interface State {
   screens: readonly ScreenName[];
   /** The healthy estate. */
   quiet?: boolean;
-  /** What the server says about approvals, by the names in `src/test/captures/approvals.ts`. */
+  /** What the server says about approvals, by the names in `approvals.ts` and `plugins.ts` of `src/test/captures`. */
   case?: string;
   window?: { width: number; height: number };
   /** The window is this many times smaller and each pixel as many times larger, which is what zoom does. */
@@ -48,6 +48,23 @@ const rowNamed = (page: Page, n: number) => page.getByRole('grid').getByRole('ro
 
 /** A state of the approval screens: all of it, in the narrowest window they are made for. */
 const approvals = (state: State): State => ({ window: { width: 1280, height: 800 }, whole: true, ...state });
+
+/** The dialog that stops the plugin deciding about approvals; `more` is done in it once it is open. */
+const stopping = (
+  verb: 'Disable' | 'Uninstall',
+  name: string,
+  { zoom, more }: { zoom?: number; more?: (page: Page) => Promise<unknown> } = {},
+): State => ({
+  screens: ['approval-plugin'],
+  case: name,
+  window: zoom ? { width: 640, height: 400 } : { width: 1280, height: 800 },
+  zoom,
+  act: async (page) => {
+    await page.getByRole('tab', { name: 'Actions' }).click();
+    await page.getByRole('button', { name: `${verb}…` }).click();
+    await more?.(page);
+  },
+});
 
 const STATES: Record<string, State> = {
   quiet: { screens: ['dashboard', 'overview', 'subscriptions'], quiet: true },
@@ -176,6 +193,24 @@ const STATES: Record<string, State> = {
     case: 'last',
     act: (page) => page.getByRole('button', { name: 'Delete…' }).click(),
   }),
+  // Stopping a plugin that decides about approvals: each thing its dialog can have to say.
+  takeover: stopping('Disable', 'takeover'),
+  'takeover-uninstall': stopping('Uninstall', 'takeover'),
+  nothing: stopping('Disable', 'nothing'),
+  'nothing-uninstall': stopping('Uninstall', 'nothing'),
+  unticked: stopping('Disable', 'nothing', {
+    more: (page) => page.getByRole('button', { name: 'Disable Acme Gate' }).click(),
+  }),
+  partly: stopping('Disable', 'partly'),
+  obstacles: stopping('Disable', 'obstacles'),
+  'obstacles-uninstall': stopping('Uninstall', 'obstacles'),
+  reading: stopping('Disable', 'reading'),
+  signin: stopping('Uninstall', 'signin'),
+  many: stopping('Uninstall', 'many'),
+  'many-all': stopping('Uninstall', 'many', {
+    more: (page) => page.getByRole('button', { name: /^Show all/ }).click(),
+  }),
+  many200: stopping('Uninstall', 'many', { zoom: 2 }),
 };
 
 /** Every picture there is, by the name of its file. */
