@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.triage.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.QuietMarkView;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts.Of;
@@ -121,9 +122,15 @@ public final class TriageViews {
             Instant oldestWaitingSince,
 
             @Schema(requiredMode = REQUIRED, description = "Whether it may have waited longer than that.")
-            boolean oldestWaitingAtLeast) {
+            boolean oldestWaitingAtLeast,
 
-        public static ConsumerHealthView of(Of ids, ConsumerHealth h) {
+            @Schema(
+                    nullable = true,
+                    description = "How many messages an operator said may wait here without consumers; null when nobody"
+                            + " marked it.")
+            QuietMarkView quietMark) {
+
+        public static ConsumerHealthView of(Of ids, ConsumerHealth h, QuietMarkView quietMark) {
             String subscription = h.subscriptionId();
             return new ConsumerHealthView(
                     ids.destination(h.destination()),
@@ -156,7 +163,8 @@ public final class TriageViews {
                     h.newDeadLetters(),
                     h.newDeadLetters() == null ? null : h.newDeadLettersAtLeast(),
                     h.oldestWaiting() == null ? null : h.oldestWaiting().since(),
-                    h.oldestWaiting() != null && h.oldestWaiting().atLeast());
+                    h.oldestWaiting() != null && h.oldestWaiting().atLeast(),
+                    quietMark);
         }
     }
 }

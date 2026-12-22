@@ -4,6 +4,7 @@ import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.feature.resources.ResourceViewMapper.SubscriptionKey;
 import io.github.sudoitir.rahdar.feature.resources.ResourceViewMapper.SubscriptionKinds;
+import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.QuietMarkView;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionView;
 import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
@@ -24,6 +25,8 @@ import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Totals;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks.Mark;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -61,6 +64,7 @@ public class CrossNodeAggregator {
     private final ClusterKinds clusterKinds;
     private final ObjectProvider<DeadLetterLookup> deadLetterLookup;
     private final ListGaps gaps;
+    private final QuietMarks quietMarks;
 
     /** One subscription the caller may read, with what a list is filtered and sorted by. */
     record Listed(String name, Totals totals) {
@@ -68,14 +72,27 @@ public class CrossNodeAggregator {
         boolean matches(ResourceQuery query) {
             return query.matches(name) || query.matches(totals.destination());
         }
+
+        /** Whether it is among the marked, or among the others; null asks for all. */
+        boolean marked(Boolean marked, Map<String, Mark> marks) {
+            return marked == null || marked == marks.containsKey(totals.subscription());
+        }
+
+        QuietMarkView markOf(Map<String, Mark> marks) {
+            return QuietMarkView.of(marks.get(totals.subscription()));
+        }
     }
 
-    public PagedView<SubscriptionView> subscriptions(UUID clusterId, ResourceQuery query) {
-        List<Listed> rows = listed(List.of(clusterId)).stream()
-                .filter(row -> row.matches(query))
+    /** @param marked true for the subscriptions an operator marked, false for the others, null for all */
+    public PagedView<SubscriptionView> subscriptions(UUID clusterId, ResourceQuery query, Boolean marked) {
+        List<Listed> readableRows = listed(List.of(clusterId));
+        Map<String, Mark> marks = quietMarks.of(clusterId);
+        List<Listed> rows = readableRows.stream()
+                .filter(row -> row.matches(query) && row.marked(marked, marks))
                 .toList();
         PagedView<Listed> page = query.paginate(rows, comparatorFor(query.sortField()));
-        Collection<SubscriptionView> views = views(clusterId, page.data()).values();
+        List<SubscriptionView> views = new ArrayList<>();
+        views(clusterId, page.data()).forEach((row, view) -> views.add(view.withQuietMark(row.markOf(marks))));
         ResourceFilter readable = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
         DeadLetterLookup deadLetterQueues = deadLetterLookup.getIfAvailable();
         DeadLetterLookup.Lookup deadLetters = deadLetterQueues == null ? null : deadLetterQueues.of(clusterId);

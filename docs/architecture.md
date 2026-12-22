@@ -263,8 +263,11 @@ messages to (Artemis, ActiveMQ Classic) is asked another question (ADR-0293):
 `NO_CONSUMERS_EXPECTED` when none did or when it holds expired messages, and
 `INSUFFICIENT_DATA` while arrivals are not measured. Above
 `rahdar.consumer-health.quiet-up-to` messages it is `NO_CONSUMERS` again.
-`platform/scrape/UnattendedQueues` decides this for the ladder and for Flow alike, from
-`dead_letter_destination` and the stored samples of those queues only.
+An operator's mark on one subscription, of any system, comes before all of that (ADR-0299):
+`NO_CONSUMERS_EXPECTED` up to its limit, `NO_CONSUMERS` above it, and a limit of 0 makes it
+ordinary work. `platform/scrape/UnattendedQueues` decides this for the ladder and for Flow
+alike, from `subscription_quiet_mark`, `dead_letter_destination` and the stored samples of
+those queues only.
 
 The ladder is derived from `subscription_snapshot` and windowed
 sample aggregates — a fixed number of queries per request whatever the

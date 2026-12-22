@@ -1,7 +1,8 @@
 # ADR-0293: A dead-letter queue is judged by what arrives
 
 - **Status**: accepted; supersedes the second rung of
-  [ADR-0290](0290-a-backlog-with-no-consumers-needs-no-rate.md) in part
+  [ADR-0290](0290-a-backlog-with-no-consumers-needs-no-rate.md) in part; amended by
+  [ADR-0299](0299-an-operator-says-that-a-queue-needs-no-consumers.md)
 - **Date**: 2026-12-22
 - **Deciders**: Mahdi Amirabdollahi
 

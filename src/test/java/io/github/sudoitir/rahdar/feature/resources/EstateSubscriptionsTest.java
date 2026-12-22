@@ -17,6 +17,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Totals;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -33,8 +34,9 @@ class EstateSubscriptionsTest {
     private final ClusterDirectory clusters = mock(ClusterDirectory.class);
     private final CrossNodeAggregator aggregator = mock(CrossNodeAggregator.class);
     private final PermissionResolver permissions = mock(PermissionResolver.class);
+    private final QuietMarks quietMarks = mock(QuietMarks.class);
     private final EstateSubscriptions estate =
-            new EstateSubscriptions(clusters, mock(ClusterKinds.class), aggregator, permissions);
+            new EstateSubscriptions(clusters, mock(ClusterKinds.class), aggregator, permissions, quietMarks);
 
     private List<String> sortedBy(String sort) {
         RegisteredCluster cluster = mock(RegisteredCluster.class);
@@ -64,9 +66,10 @@ class EstateSubscriptionsTest {
                                     0)),
                     view);
         }
+        when(quietMarks.ofClusters(any())).thenReturn(Map.of(CLUSTER, Map.of()));
         when(aggregator.listed(any())).thenReturn(List.copyOf(rows.keySet()));
         when(aggregator.views(eq(CLUSTER), any())).thenReturn(rows);
-        return estate.list(ResourceQuery.of(null, 1, 50, sort), null).data().stream()
+        return estate.list(ResourceQuery.of(null, 1, 50, sort), null, null).data().stream()
                 .map(v -> v.subscription().name())
                 .toList();
     }
@@ -90,6 +93,7 @@ class EstateSubscriptionsTest {
                 false,
                 List.of(),
                 List.of(),
+                null,
                 null,
                 null);
     }

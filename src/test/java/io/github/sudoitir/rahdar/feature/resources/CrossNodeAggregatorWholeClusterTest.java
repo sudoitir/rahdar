@@ -18,6 +18,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import java.time.Duration;
 import java.time.Instant;
@@ -85,7 +86,8 @@ class CrossNodeAggregatorWholeClusterTest {
                 mock(TeamIndex.class),
                 mock(ClusterKinds.class),
                 mock(ObjectProvider.class),
-                gaps);
+                gaps,
+                mock(QuietMarks.class));
     }
 
     /** The rows come from what was stored, so nothing in the read itself fails for a node that is down. */
@@ -99,7 +101,7 @@ class CrossNodeAggregatorWholeClusterTest {
         when(directory.nodes(CLUSTER)).thenReturn(nodes);
 
         assertThat(aggregator()
-                        .subscriptions(CLUSTER, ResourceQuery.of(null, 1, 50, null))
+                        .subscriptions(CLUSTER, ResourceQuery.of(null, 1, 50, null), null)
                         .gaps())
                 .containsExactly(ListGap.missing("b did not answer. Its subscriptions are missing."));
     }

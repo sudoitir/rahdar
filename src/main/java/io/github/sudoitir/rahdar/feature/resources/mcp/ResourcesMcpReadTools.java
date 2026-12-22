@@ -105,7 +105,7 @@ public class ResourcesMcpReadTools {
             // subscription_snapshot, not fanned out live, and that is the cheap read.
             case SUBSCRIPTION ->
                 subscriptions
-                        .subscriptions(clusterId, query)
+                        .subscriptions(clusterId, query, null)
                         .map(q -> new McpViews.ResourceRow(
                                 q.id(),
                                 q.kind(),
@@ -113,7 +113,10 @@ public class ResourcesMcpReadTools {
                                 q.name(),
                                 q.nodesPresent() + "/" + q.nodesTotal() + " nodes",
                                 null,
-                                "destination=" + q.destination() + " consumers=" + q.totalConsumerCount(),
+                                "destination=" + q.destination() + " consumers=" + q.totalConsumerCount()
+                                        + (q.quietMark() == null
+                                                ? ""
+                                                : " quietUpTo=" + q.quietMark().quietUpTo()),
                                 q.backlog().value()));
             case DESTINATION ->
                 lists.destinations(clusterId, query)

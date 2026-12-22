@@ -39,5 +39,6 @@ _Others_
 * `i.g.s.r.k.a.Approvals` (in Approvals)
 * `i.g.s.r.k.a.AuditQueryService` (in Audit log)
 |Events listened to
-|* `i.g.s.r.p.s.ScrapeTierCompleted` 
+|* `i.g.s.r.p.s.QuietMarkChanges.QuietMarksChanged` 
+* `i.g.s.r.p.s.ScrapeTierCompleted` 
 |===
