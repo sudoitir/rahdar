@@ -26,6 +26,7 @@ import io.github.sudoitir.rahdar.feature.setupreview.web.SetupReviewViews.SetupF
 import io.github.sudoitir.rahdar.feature.setupreview.web.SetupReviewViews.SetupReviewView;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -39,6 +40,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
+import io.github.sudoitir.rahdar.support.NoApprovalGate;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisNodes;
 import java.time.Duration;
 import java.time.Instant;
@@ -50,6 +52,8 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -96,7 +100,9 @@ class SetupReviewServiceTest {
                 actors,
                 mapper,
                 artemisNodes,
-                kinds);
+                kinds,
+                NoApprovalGate.operationGate(),
+                new AuditedChange(audit, new TransactionTemplate(mock(PlatformTransactionManager.class))));
         when(settings.duration(SetupReviewSettings.MIN_INTERVAL)).thenReturn(Duration.ofMinutes(1));
         when(clusters.nodes(CLUSTER)).thenReturn(List.of());
         when(reviews.findById(CLUSTER)).thenReturn(Optional.empty());

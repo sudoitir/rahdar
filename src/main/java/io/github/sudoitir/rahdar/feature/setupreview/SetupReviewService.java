@@ -18,8 +18,14 @@ import io.github.sudoitir.rahdar.feature.setupreview.web.SetupReviewViews.SetupR
 import io.github.sudoitir.rahdar.feature.setupreview.web.SetupReviewViews.SeverityCountsView;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
+import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -80,6 +86,8 @@ public class SetupReviewService {
     private final ObjectMapper mapper;
     private final ArtemisNodes artemisNodes;
     private final ClusterKinds kinds;
+    private final OperationGate gate;
+    private final AuditedChange changes;
 
     /** The latest review of a cluster, never running one. */
     @Transactional(readOnly = true)
@@ -157,73 +165,192 @@ public class SetupReviewService {
         hub.publish(clusterId, TOPIC);
     }
 
-    @Transactional
+    /** An acceptance as a change to it saw it. */
+    record Acceptance(String reason, String acceptedBy, Instant createdAt, Instant expiresAt) {}
+
+    /**
+     * What the gate holds of accepting a finding as a known risk.
+     *
+     * @param severity how bad the finding was when this was asked for; a worse one is another decision
+     * @param before the acceptance this replaces, or null
+     */
+    record SetupRiskAcceptParams(
+            UUID clusterId,
+            String code,
+            String subject,
+            String title,
+            String severity,
+            String reason,
+            Instant expiresAt,
+            Acceptance before) {}
+
+    /** What the gate holds of taking an acceptance back. */
+    record SetupRiskRevokeParams(UUID clusterId, String code, String subject, Acceptance before) {}
+
+    private record Pinned(String severity, Acceptance acceptance) {}
+
     public SetupReviewView accept(UUID clusterId, AcceptRiskRequest request) {
+        return gatedAccept(planAccept(clusterId, request));
+    }
+
+    public SetupReviewView revoke(UUID clusterId, String code, String subject) {
+        return gatedRevoke(planRevoke(clusterId, code, subject));
+    }
+
+    /** What {@link #accept} would change, once the caller is known to decide on alerts. */
+    SetupRiskAcceptParams planAccept(UUID clusterId, AcceptRiskRequest request) {
         clusterAccess.requireCluster(clusterId, AlertPermissions.ALERT_WRITE);
-        FindingKey key = new FindingKey(clusterId, request.code(), request.subject());
-        SetupFindingEntity finding =
-                findings.findById(key).orElseThrow(() -> new NotFoundException("setup finding", request.code()));
-        Instant now = Instant.now();
-        if (request.expiresAt() != null && !request.expiresAt().isAfter(now)) {
+        SetupFindingEntity finding = findings.findById(new FindingKey(clusterId, request.code(), request.subject()))
+                .orElseThrow(() -> new NotFoundException("setup finding", request.code()));
+        requireFuture(request.expiresAt());
+        return new SetupRiskAcceptParams(
+                clusterId,
+                finding.getCode(),
+                finding.getSubject(),
+                mapper.readValue(finding.getFinding(), Finding.class).title(),
+                finding.getSeverity(),
+                request.reason().trim(),
+                request.expiresAt(),
+                acceptanceNow(clusterId, request.code(), request.subject()));
+    }
+
+    /** What {@link #revoke} would change, once the caller is known to decide on alerts. */
+    SetupRiskRevokeParams planRevoke(UUID clusterId, String code, String subject) {
+        clusterAccess.requireCluster(clusterId, AlertPermissions.ALERT_WRITE);
+        Acceptance before = acceptanceNow(clusterId, code, subject);
+        if (before == null) {
+            throw new NotFoundException("risk acceptance", code);
+        }
+        return new SetupRiskRevokeParams(clusterId, code, subject, before);
+    }
+
+    /** The finding's severity and acceptance now, for the gate, as the caller who must decide on alerts. */
+    String stateNow(SetupRiskAcceptParams p) {
+        clusterAccess.requireCluster(p.clusterId(), AlertPermissions.ALERT_WRITE);
+        return SeenState.key(new Pinned(
+                findings.findById(new FindingKey(p.clusterId(), p.code(), p.subject()))
+                        .map(SetupFindingEntity::getSeverity)
+                        .orElse(null),
+                acceptanceNow(p.clusterId(), p.code(), p.subject())));
+    }
+
+    /** The acceptance now, for the gate, as the caller who must decide on alerts. */
+    String stateNow(SetupRiskRevokeParams p) {
+        clusterAccess.requireCluster(p.clusterId(), AlertPermissions.ALERT_WRITE);
+        return SeenState.key(acceptanceNow(p.clusterId(), p.code(), p.subject()));
+    }
+
+    /** Runs an approved acceptance as its requester. */
+    void replay(SetupRiskAcceptParams p) {
+        clusterAccess.requireCluster(p.clusterId(), AlertPermissions.ALERT_WRITE);
+        gatedAccept(p);
+    }
+
+    /** Runs an approved revocation as its requester. */
+    void replay(SetupRiskRevokeParams p) {
+        clusterAccess.requireCluster(p.clusterId(), AlertPermissions.ALERT_WRITE);
+        gatedRevoke(p);
+    }
+
+    /** What a finding is about, for a sentence an operator reads: a node's name, or the cluster. */
+    String subjectLabel(UUID clusterId, String subject) {
+        return labels(clusterId).getOrDefault(subject, subject);
+    }
+
+    @Gated("setup-risk.accept")
+    private SetupReviewView gatedAccept(SetupRiskAcceptParams p) {
+        return gate.run(Operation.of(p), () -> {
+            Actor actor = actorResolver.resolve();
+            AuditEvent event = audit.begin(
+                    actor,
+                    "ACCEPT_SETUP_RISK",
+                    "SETUP_FINDING",
+                    p.code() + " on " + p.subject(),
+                    p.clusterId(),
+                    null,
+                    p.expiresAt() == null
+                            ? Map.of(REASON, p.reason())
+                            : Map.of(
+                                    REASON,
+                                    p.reason(),
+                                    "expiresAt",
+                                    p.expiresAt().toString()),
+                    false);
+            changes.run(event, () -> {
+                SetupFindingEntity finding = findings.findById(new FindingKey(p.clusterId(), p.code(), p.subject()))
+                        .orElseThrow(() -> new NotFoundException("setup finding", p.code()));
+                SeenState.requireSame(
+                        new Pinned(p.severity(), p.before()),
+                        new Pinned(finding.getSeverity(), acceptanceNow(p.clusterId(), p.code(), p.subject())));
+                requireFuture(p.expiresAt());
+                return acceptances.save(new SetupFindingAcceptanceEntity(
+                        p.clusterId(),
+                        p.code(),
+                        p.subject(),
+                        p.reason(),
+                        actor.displayName(),
+                        Instant.now(),
+                        p.expiresAt()));
+            });
+            hub.publish(p.clusterId(), TOPIC);
+            return render(p.clusterId(), null);
+        });
+    }
+
+    @Gated("setup-risk.revoke")
+    private SetupReviewView gatedRevoke(SetupRiskRevokeParams p) {
+        return gate.run(Operation.of(p), () -> {
+            AuditEvent event = audit.begin(
+                    actorResolver.resolve(),
+                    "REVOKE_SETUP_RISK",
+                    "SETUP_FINDING",
+                    p.code() + " on " + p.subject(),
+                    p.clusterId(),
+                    null,
+                    Map.of("acceptedBy", p.before().acceptedBy()),
+                    false);
+            changes.run(event, () -> {
+                SetupFindingAcceptanceEntity acceptance = acceptances
+                        .findById(new FindingKey(p.clusterId(), p.code(), p.subject()))
+                        .orElseThrow(() -> new NotFoundException("risk acceptance", p.code()));
+                SeenState.requireSame(p.before(), seen(acceptance));
+                acceptances.delete(acceptance);
+                return acceptance;
+            });
+            hub.publish(p.clusterId(), TOPIC);
+            return render(p.clusterId(), null);
+        });
+    }
+
+    private static void requireFuture(Instant expiresAt) {
+        if (expiresAt != null && !expiresAt.isAfter(Instant.now())) {
             throw new IllegalArgumentException("expiresAt: must be in the future");
         }
-        var actor = actorResolver.resolve();
-        AuditEvent event = audit.begin(
-                actor,
-                "ACCEPT_SETUP_RISK",
-                "SETUP_FINDING",
-                finding.getCode() + " on " + finding.getSubject(),
-                clusterId,
-                null,
-                request.expiresAt() == null
-                        ? Map.of(REASON, request.reason())
-                        : Map.of(
-                                REASON,
-                                request.reason(),
-                                "expiresAt",
-                                request.expiresAt().toString()),
-                false);
-        acceptances.save(new SetupFindingAcceptanceEntity(
-                clusterId,
-                request.code(),
-                request.subject(),
-                request.reason().trim(),
-                actor.displayName(),
-                now,
-                request.expiresAt()));
-        audit.succeed(event, 1);
-        hub.publish(clusterId, TOPIC);
-        return render(clusterId, null);
     }
 
-    @Transactional
-    public SetupReviewView revoke(UUID clusterId, String code, String subject) {
-        clusterAccess.requireCluster(clusterId, AlertPermissions.ALERT_WRITE);
-        FindingKey key = new FindingKey(clusterId, code, subject);
-        SetupFindingAcceptanceEntity acceptance =
-                acceptances.findById(key).orElseThrow(() -> new NotFoundException("risk acceptance", code));
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(),
-                "REVOKE_SETUP_RISK",
-                "SETUP_FINDING",
-                code + " on " + subject,
-                clusterId,
-                null,
-                Map.of("acceptedBy", acceptance.getAcceptedBy()),
-                false);
-        acceptances.delete(acceptance);
-        audit.succeed(event, 1);
-        hub.publish(clusterId, TOPIC);
-        return render(clusterId, null);
+    private Acceptance acceptanceNow(UUID clusterId, String code, String subject) {
+        return acceptances
+                .findById(new FindingKey(clusterId, code, subject))
+                .map(SetupReviewService::seen)
+                .orElse(null);
     }
 
-    private SetupReviewView render(UUID clusterId, String notice) {
-        SetupReviewEntity review = reviews.findById(clusterId).orElse(null);
+    private static Acceptance seen(SetupFindingAcceptanceEntity a) {
+        return new Acceptance(a.getReason(), a.getAcceptedBy(), a.getCreatedAt(), a.getExpiresAt());
+    }
+
+    private Map<String, String> labels(UUID clusterId) {
         Map<String, String> labels = new HashMap<>();
         for (ClusterNode node : clusters.nodes(clusterId)) {
             labels.put("node:" + node.getId(), node.getName());
         }
         labels.put(SetupRules.CLUSTER, "cluster");
+        return labels;
+    }
+
+    private SetupReviewView render(UUID clusterId, String notice) {
+        SetupReviewEntity review = reviews.findById(clusterId).orElse(null);
+        Map<String, String> labels = labels(clusterId);
 
         Map<FindingKey, SetupFindingAcceptanceEntity> accepted = new HashMap<>();
         for (SetupFindingAcceptanceEntity a : acceptances.findByClusterId(clusterId)) {

@@ -10,6 +10,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
 import { serverFieldErrors } from '../../ui/formErrors.ts';
+import { heldOf } from '../../ui/held.ts';
 import { Rows } from '../../ui/ListRows.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { notify } from '../../ui/notify.ts';
@@ -255,7 +256,9 @@ function AddRule({
     validate: { pattern: (v) => namingRuleProblem(v.trim()) },
   });
   const unplaced =
-    add.isError && !(add.error instanceof ApiError && add.error.fieldErrors.some((f) => f.field === 'pattern'));
+    add.isError &&
+    !heldOf(add.error) &&
+    !(add.error instanceof ApiError && add.error.fieldErrors.some((f) => f.field === 'pattern'));
 
   const submit = form.onSubmit(
     (values) => {
@@ -265,7 +268,19 @@ function AddRule({
           notify.succeeded({ action: ADD, subject: `rule ${pattern}` });
           form.reset();
         },
-        onError: (error) => form.setErrors(serverFieldErrors(error, ['pattern'])),
+        onError: (error) => {
+          if (heldOf(error)) {
+            notify.settle(error, {
+              action: ADD,
+              subject: `rule ${pattern}`,
+              cause: error.message,
+              next: '',
+              onHeld: form.reset,
+            });
+            return;
+          }
+          form.setErrors(serverFieldErrors(error, ['pattern']));
+        },
       });
     },
     () => form.getInputNode('pattern')?.focus(),

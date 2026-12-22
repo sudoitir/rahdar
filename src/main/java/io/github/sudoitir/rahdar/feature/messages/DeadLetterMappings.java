@@ -10,7 +10,12 @@ import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterMap
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterWatermark;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
@@ -47,6 +52,8 @@ public class DeadLetterMappings {
     private final AuditService audit;
     private final ClusterKinds kinds;
     private final SystemExtensions extensions;
+    private final OperationGate gate;
+    private final AuditedChange changes;
 
     @Transactional(readOnly = true)
     public List<DeadLetterMapping> list(UUID clusterId) {
@@ -83,86 +90,163 @@ public class DeadLetterMappings {
                         new Mapped(m.getDeadLetter(), List.copyOf(m.getOrigins()), Map.copyOf(m.getRedrivenThrough())));
     }
 
+    /** A mapping as a change to it saw it. The re-drive watermark is left out: it moves while a request waits. */
+    record Seen(UUID mappingId, List<String> origins) {}
+
+    /**
+     * What the gate holds of a change to a dead-letter topic's mapping.
+     *
+     * @param before the mapping there is, or null when there is none
+     * @param origins the topics it collects for afterwards, or null when the mapping is removed
+     * @param excluded whether the topic is kept out of the list now, which mapping it ends
+     */
+    record DeadLetterMappingParams(
+            UUID clusterId, String deadLetter, Seen before, List<String> origins, boolean excluded) {
+
+        static DeadLetterMappingParams removal(DeadLetterMappingEntity mapping) {
+            return new DeadLetterMappingParams(
+                    mapping.getClusterId(), mapping.getDeadLetter(), seen(mapping), null, false);
+        }
+
+        boolean removes() {
+            return origins == null;
+        }
+
+        String topicName() {
+            return ResourceId.parse(deadLetter).name();
+        }
+    }
+
     /** Maps the dead-letter topic to its origin topics, replacing the earlier mapping of the same topic. */
-    @Transactional
     public DeadLetterMapping put(UUID clusterId, DeadLetterMappingRequest request) {
-        ResourceId deadLetter = topic(clusterId, request.deadLetter(), "deadLetter");
-        access.requireResource(
-                clusterId, ResourceRef.destination(deadLetter.name()), MessagePermissions.DEAD_LETTER_MANAGE);
+        return gated(planPut(clusterId, request));
+    }
+
+    /** Removes the mapping. The topic and its records are not touched. */
+    public void delete(UUID clusterId, UUID mappingId) {
+        gated(planDelete(clusterId, mappingId));
+    }
+
+    /** What {@link #put} would change, once the caller is known to manage the topic. */
+    DeadLetterMappingParams planPut(UUID clusterId, DeadLetterMappingRequest request) {
+        ResourceId deadLetter = parsed(request.deadLetter(), "deadLetter");
+        requireManage(clusterId, deadLetter);
+        requireLog(clusterId, deadLetter, "deadLetter");
         List<String> origins = new ArrayList<>();
         List<String> requested = request.originsOrEmpty();
         for (int i = 0; i < requested.size(); i++) {
-            ResourceId origin = topic(clusterId, requested.get(i), "origins[" + i + "]");
+            String field = "origins[" + i + "]";
+            ResourceId origin = parsed(requested.get(i), field);
+            requireLog(clusterId, origin, field);
             if (!origins.contains(origin.format())) {
                 origins.add(origin.format());
             }
         }
-        AuditEvent event = audit.begin(
-                actors.resolve(),
-                MAP,
-                "DESTINATION",
-                deadLetter.name(),
+        return new DeadLetterMappingParams(
                 clusterId,
-                null,
-                Map.of("deadLetter", deadLetter.format(), "origins", origins),
-                false);
-        try {
-            DeadLetterMappingEntity entity = mappings.findByClusterIdAndDeadLetter(clusterId, deadLetter.format())
-                    .orElseGet(() -> new DeadLetterMappingEntity(
-                            clusterId,
-                            deadLetter.format(),
-                            origins,
-                            actors.resolve().displayName()));
-            entity.origins(origins);
-            DeadLetterMapping saved = view(mappings.save(entity));
-            liftExclusion(clusterId, deadLetter);
-            audit.succeed(event, origins.size());
-            return saved;
-        } catch (RuntimeException e) {
-            audit.fail(event, e.getClass().getSimpleName());
-            throw e;
-        }
+                deadLetter.format(),
+                seenNow(clusterId, deadLetter.format()),
+                List.copyOf(origins),
+                exclusions.existsById(new Key(clusterId, deadLetter.format())));
     }
 
-    /** A mapped topic is listed as the operator's, so an exclusion of it goes, audited as an inclusion. */
-    private void liftExclusion(UUID clusterId, ResourceId deadLetter) {
-        Key key = new Key(clusterId, deadLetter.format());
-        if (!exclusions.existsById(key)) {
-            return;
-        }
-        AuditEvent event = audit.begin(
-                actors.resolve(),
-                DeadLetterExclusions.INCLUDE,
-                "DESTINATION",
-                deadLetter.name(),
-                clusterId,
-                null,
-                Map.of("topic", deadLetter.format(), "reason", "mapped"),
-                false);
-        exclusions.deleteById(key);
-        audit.succeed(event, 1);
-    }
-
-    /** Removes the mapping. The topic and its records are not touched. */
-    @Transactional
-    public void delete(UUID clusterId, UUID mappingId) {
+    /** What {@link #delete} would change, once the caller is known to manage the topic. */
+    DeadLetterMappingParams planDelete(UUID clusterId, UUID mappingId) {
         DeadLetterMappingEntity mapping = mappings.findById(mappingId)
                 .filter(m -> m.getClusterId().equals(clusterId))
                 .orElseThrow(() -> new NotFoundException("dead-letter mapping", mappingId));
-        ResourceId deadLetter = ResourceId.parse(mapping.getDeadLetter());
+        requireManage(clusterId, ResourceId.parse(mapping.getDeadLetter()));
+        return DeadLetterMappingParams.removal(mapping);
+    }
+
+    /** The mapping there is now, for the gate, as the caller who must manage the topic. */
+    String stateNow(DeadLetterMappingParams p) {
+        requireManage(p.clusterId(), ResourceId.parse(p.deadLetter()));
+        return SeenState.key(seenNow(p.clusterId(), p.deadLetter()))
+                + (!p.removes() && exclusions.existsById(new Key(p.clusterId(), p.deadLetter())) ? "|excluded" : "");
+    }
+
+    /** Runs an approved change as its requester. */
+    void replay(DeadLetterMappingParams p) {
+        ResourceId deadLetter = ResourceId.parse(p.deadLetter());
+        requireManage(p.clusterId(), deadLetter);
+        if (!p.removes()) {
+            requireLog(p.clusterId(), deadLetter, "deadLetter");
+        }
+        gated(p);
+    }
+
+    @Gated("dead-letter-mapping.change")
+    private DeadLetterMapping gated(DeadLetterMappingParams p) {
+        return gate.run(Operation.of(p), () -> p.removes() ? remove(p) : save(p));
+    }
+
+    private DeadLetterMapping remove(DeadLetterMappingParams p) {
+        AuditEvent event = begin(UNMAP, p, Map.of("deadLetter", p.deadLetter()));
+        return changes.run(event, () -> {
+            DeadLetterMappingEntity mapping = mappings.findByClusterIdAndDeadLetter(p.clusterId(), p.deadLetter())
+                    .orElse(null);
+            SeenState.requireSame(p.before(), seen(mapping));
+            mappings.delete(mapping);
+            return view(mapping);
+        });
+    }
+
+    /** The mapping as saved, and the audit event of the exclusion it ended, if it ended one. */
+    private record Saved(DeadLetterMapping mapping, AuditEvent included) {}
+
+    private DeadLetterMapping save(DeadLetterMappingParams p) {
+        AuditEvent event = begin(MAP, p, Map.of("deadLetter", p.deadLetter(), "origins", p.origins()));
+        String author = actors.resolve().displayName();
+        Saved saved = changes.run(
+                event,
+                () -> {
+                    DeadLetterMappingEntity existing = mappings.findByClusterIdAndDeadLetter(
+                                    p.clusterId(), p.deadLetter())
+                            .orElse(null);
+                    SeenState.requireSame(p.before(), seen(existing));
+                    DeadLetterMappingEntity entity = existing != null
+                            ? existing
+                            : new DeadLetterMappingEntity(p.clusterId(), p.deadLetter(), p.origins(), author);
+                    entity.origins(p.origins());
+                    return new Saved(view(mappings.save(entity)), liftExclusion(p));
+                },
+                _ -> p.origins().size());
+        if (saved.included() != null) {
+            audit.succeed(saved.included(), 1);
+        }
+        return saved.mapping();
+    }
+
+    /**
+     * A mapped topic is listed as the operator's, so an exclusion of it goes, audited as an inclusion. The event is
+     * begun inside the transaction, which fails it when it rolls back.
+     */
+    private AuditEvent liftExclusion(DeadLetterMappingParams p) {
+        Key key = new Key(p.clusterId(), p.deadLetter());
+        if (!exclusions.existsById(key)) {
+            return null;
+        }
+        AuditEvent event = begin(DeadLetterExclusions.INCLUDE, p, Map.of("topic", p.deadLetter(), "reason", "mapped"));
+        exclusions.deleteById(key);
+        return event;
+    }
+
+    private AuditEvent begin(String action, DeadLetterMappingParams p, Map<String, ?> params) {
+        return audit.begin(actors.resolve(), action, "DESTINATION", p.topicName(), p.clusterId(), null, params, false);
+    }
+
+    private Seen seenNow(UUID clusterId, String deadLetter) {
+        return seen(mappings.findByClusterIdAndDeadLetter(clusterId, deadLetter).orElse(null));
+    }
+
+    private static Seen seen(DeadLetterMappingEntity mapping) {
+        return mapping == null ? null : new Seen(mapping.getId(), List.copyOf(mapping.getOrigins()));
+    }
+
+    private void requireManage(UUID clusterId, ResourceId deadLetter) {
         access.requireResource(
                 clusterId, ResourceRef.destination(deadLetter.name()), MessagePermissions.DEAD_LETTER_MANAGE);
-        AuditEvent event = audit.begin(
-                actors.resolve(),
-                UNMAP,
-                "DESTINATION",
-                deadLetter.name(),
-                clusterId,
-                null,
-                Map.of("deadLetter", mapping.getDeadLetter()),
-                false);
-        mappings.delete(mapping);
-        audit.succeed(event, 1);
     }
 
     /** Raises the re-drive watermark of the dead-letter topic's mapping; no mapping, no watermark to keep. */
@@ -174,13 +258,16 @@ public class DeadLetterMappings {
         });
     }
 
-    private ResourceId topic(UUID clusterId, String text, String field) {
-        ResourceId id;
+    private static ResourceId parsed(String text, String field) {
         try {
-            id = ResourceId.parse(text);
+            return ResourceId.parse(text);
         } catch (RuntimeException _) {
             throw new DeadLetterMappingException(MessagesProblems.UNKNOWN_TOPIC, field, "That is not a topic id.");
         }
+    }
+
+    /** The id must name a topic the cluster has. */
+    private void requireLog(UUID clusterId, ResourceId id, String field) {
         if (!kinds.partitioned(clusterId, id.kind().value())) {
             throw new DeadLetterMappingException(
                     MessagesProblems.NOT_A_LOG, field, "That resource is not a topic: it is not a log.");
@@ -195,7 +282,6 @@ public class DeadLetterMappings {
             throw new DeadLetterMappingException(
                     MessagesProblems.UNKNOWN_TOPIC, field, "This cluster has no such topic.");
         }
-        return id;
     }
 
     private static DeadLetterMapping view(DeadLetterMappingEntity m) {

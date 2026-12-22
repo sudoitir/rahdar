@@ -9,9 +9,11 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.feature.messages.DeadLetterExclusions.DeadLetterExclusionParams;
 import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterExclusionEntity;
 import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterExclusionEntity.Key;
 import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterExclusionRepository;
@@ -21,8 +23,10 @@ import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterExc
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterExclusionRequest;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -30,12 +34,15 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import io.github.sudoitir.rahdar.support.NoApprovalGate;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Topics an operator keeps out of the dead-letter list: audited, idempotent, never together with a mapping (ADR-0273). */
 class DeadLetterExclusionsTest {
@@ -53,8 +60,18 @@ class DeadLetterExclusionsTest {
     private final PermissionResolver permissions = mock(PermissionResolver.class);
     private final ResourceFilter readable = mock(ResourceFilter.class);
     private final AuditEvent event = mock(AuditEvent.class);
-    private final DeadLetterExclusions exclusions =
-            new DeadLetterExclusions(repository, mappings, conventions, access, actors, audit, kinds, permissions);
+    private final OperationGate gate = NoApprovalGate.operationGate();
+    private final DeadLetterExclusions exclusions = new DeadLetterExclusions(
+            repository,
+            mappings,
+            conventions,
+            access,
+            actors,
+            audit,
+            kinds,
+            permissions,
+            gate,
+            new AuditedChange(audit, new TransactionTemplate(mock(PlatformTransactionManager.class))));
 
     {
         when(actors.resolve()).thenReturn(new Actor("alice", null, null, UUID.randomUUID(), null));
@@ -187,5 +204,39 @@ class DeadLetterExclusionsTest {
 
         assertThat(exclusions.excluded(cluster)).containsExactly(TOPIC);
         assertThat(exclusions.count(cluster)).isEqualTo(1);
+    }
+
+    @Test
+    void anExclusionPassesTheGateOnceAndOneThatChangesNothingDoesNot() {
+        exclusions.exclude(cluster, new DeadLetterExclusionRequest(TOPIC));
+        verify(gate, times(1)).run(any(), any());
+
+        when(repository.findById(new Key(cluster, TOPIC)))
+                .thenReturn(Optional.of(new DeadLetterExclusionEntity(cluster, TOPIC, "bob")));
+        exclusions.exclude(cluster, new DeadLetterExclusionRequest(TOPIC));
+        verify(gate, times(1)).run(any(), any());
+    }
+
+    @Test
+    void aTopicMappedSinceTheRequestIsADifferentStateAndIsNotExcluded() {
+        DeadLetterExclusionParams asked = exclusions.planExclude(cluster, TOPIC);
+        String before = exclusions.stateNow(asked);
+        when(mappings.findByClusterIdAndDeadLetter(cluster, TOPIC))
+                .thenReturn(Optional.of(new DeadLetterMappingEntity(cluster, TOPIC, List.of(), "bob")));
+
+        assertThat(exclusions.stateNow(asked)).isNotEqualTo(before);
+        assertThatThrownBy(() -> exclusions.replay(asked)).isInstanceOf(ConflictException.class);
+        verify(repository, never()).save(any());
+        verify(audit).fail(event, "That topic is mapped by an operator. Remove the mapping first.");
+    }
+
+    @Test
+    void theStateAndTheReplayAreForWhoManagesTheTopic() {
+        DeadLetterExclusionParams asked = exclusions.planExclude(cluster, TOPIC);
+        doThrow(new AccessDeniedException("no")).when(access).requireResource(eq(cluster), any(), any());
+
+        assertThatThrownBy(() -> exclusions.stateNow(asked)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> exclusions.replay(asked)).isInstanceOf(AccessDeniedException.class);
+        verify(gate, never()).run(any(), any());
     }
 }

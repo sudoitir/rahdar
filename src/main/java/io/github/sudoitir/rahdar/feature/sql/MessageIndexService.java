@@ -7,8 +7,13 @@ import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSu
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionRepository;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleRegistry;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -30,18 +35,16 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Index subscriptions: the deliberate act of storing message payload (ADR-0059).
  *
  * <p>Creating one is a configuration change, not a query, so it takes the settings
- * write permission and is audited — including what it will keep and for how long.
+ * write permission, passes the approval gate and is audited — including what it will keep and for how long.
  * Deleting one destroys everything it captured, so the count that will be destroyed
  * is available before the deletion is armed, and the deletion reports what it
  * actually removed.
@@ -67,6 +70,8 @@ public class MessageIndexService {
     private final RahdarInstance instance;
     private final LifecycleRegistry lifecycle;
     private final ClusterKinds kinds;
+    private final OperationGate gate;
+    private final AuditedChange changes;
 
     /** What creating a capture subscription would do on the broker, resolved without changing anything. */
     public record Preview(
@@ -189,129 +194,92 @@ public class MessageIndexService {
                 .toList();
     }
 
-    @Transactional
-    public Subscription create(UUID clusterId, Spec spec) {
-        CaptureMode mode = spec.mode() == null ? CaptureMode.SAMPLE : spec.mode();
-        String pattern = validPattern(spec.subscriptionPattern());
-        requireMayChange(clusterId, mode, pattern);
+    /**
+     * What an index subscription says, as a change to it reads and pins it.
+     *
+     * @param mode {@code SAMPLE} reads what is on a queue now and then; {@code CAPTURE} copies everything sent
+     */
+    record Indexing(
+            CaptureMode mode,
+            boolean enabled,
+            long intervalMs,
+            int retentionDays,
+            long ringSize,
+            String filterString,
+            long maxBytes,
+            int maxRate,
+            int bodyCapBytes) {
 
-        MessageIndexSubscriptionEntity entity = new MessageIndexSubscriptionEntity();
-        entity.setId(Ids.v7());
-        entity.setClusterId(clusterId);
-        entity.setSubscriptionPattern(pattern);
-        entity.setIntervalMs(spec.intervalMs() == null ? 5000L : validInterval(spec.intervalMs()));
-        entity.setRetentionDays(
-                spec.retentionDays() == null
-                        ? Math.min(7, storeRetentionDays())
-                        : validRetention(spec.retentionDays()));
-        entity.setCaptureFrom(Instant.now());
-        entity.setCreatedAt(Instant.now());
-        entity.setCreatedBy(actorName());
-        entity.setEnabled(true);
-        entity.setMode(mode);
-        applyBounds(entity, spec);
-
-        Map<String, Object> params = new LinkedHashMap<>();
-        params.put("subscriptionPattern", pattern);
-        params.put("mode", mode.name());
-        params.put(INTERVAL_MS, entity.getIntervalMs());
-        params.put(RETENTION_DAYS, entity.getRetentionDays());
-        params.put("storesMessageBodies", true);
-        // What sets exposure is exactly what gets audited: every bound the capture runs under.
-        params.putAll(bounds(entity));
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(), "sql.index.create", CLUSTER, pattern, clusterId, null, params, false);
-        try {
-            MessageIndexSubscriptionEntity saved = subscriptions.save(entity);
-            audit.succeed(event, 1);
-            converge(saved);
-            return describe(saved, new Footprint(0, 0, null));
-        } catch (RuntimeException e) {
-            audit.fail(event, e.getMessage());
-            throw e;
+        static Indexing of(MessageIndexSubscriptionEntity e) {
+            return new Indexing(
+                    e.getMode(),
+                    e.isEnabled(),
+                    e.getIntervalMs(),
+                    e.getRetentionDays(),
+                    e.getRingSize(),
+                    e.getFilterString(),
+                    e.getMaxBytes(),
+                    e.getMaxRate(),
+                    e.getBodyCapBytes());
         }
+
+        void applyTo(MessageIndexSubscriptionEntity e) {
+            e.setMode(mode);
+            e.setEnabled(enabled);
+            e.setIntervalMs(intervalMs);
+            e.setRetentionDays(retentionDays);
+            e.setRingSize(ringSize);
+            e.setFilterString(filterString);
+            e.setMaxBytes(maxBytes);
+            e.setMaxRate(maxRate);
+            e.setBodyCapBytes(bodyCapBytes);
+        }
+
+        boolean captures() {
+            return enabled && mode == CaptureMode.CAPTURE;
+        }
+
+        /** Every bound that sets what a subscription copies and keeps. */
+        Map<String, Object> bounds() {
+            Map<String, Object> bounds = new LinkedHashMap<>();
+            bounds.put("ringSize", ringSize);
+            bounds.put("maxBytes", maxBytes);
+            bounds.put("maxRate", maxRate);
+            bounds.put("bodyCapBytes", bodyCapBytes);
+            bounds.put("filterString", String.valueOf(filterString));
+            return bounds;
+        }
+    }
+
+    /** What the gate holds of storing the messages of the queues a pattern names. */
+    record IndexCreateParams(UUID clusterId, String pattern, Indexing after) {}
+
+    /** What the gate holds of changing how they are stored, and for how long. */
+    record IndexUpdateParams(UUID clusterId, UUID subscriptionId, String pattern, Indexing before, Indexing after) {
+
+        /** Whether fewer messages, or less of each, are recorded from now on, or stored ones are removed sooner. */
+        boolean losesMessages() {
+            boolean stops = before.enabled() && !after.enabled();
+            boolean samplesOnly = before.captures() && after.mode() != CaptureMode.CAPTURE;
+            boolean narrows =
+                    after.filterString() != null && !after.filterString().equals(before.filterString());
+            boolean lowers = after.ringSize() < before.ringSize()
+                    || after.maxBytes() < before.maxBytes()
+                    || after.maxRate() < before.maxRate()
+                    || after.bodyCapBytes() < before.bodyCapBytes();
+            return stops || samplesOnly || narrows || lowers || after.retentionDays() < before.retentionDays();
+        }
+    }
+
+    /** What the gate holds of no longer storing them and deleting those stored. */
+    record IndexDeleteParams(UUID clusterId, UUID subscriptionId, String pattern, Indexing before) {}
+
+    public Subscription create(UUID clusterId, Spec spec) {
+        return gatedCreate(planCreate(clusterId, spec));
     }
 
     public Subscription update(UUID clusterId, UUID id, Spec spec) {
-        return committing(() -> change(clusterId, id, spec));
-    }
-
-    private Subscription change(UUID clusterId, UUID id, Spec spec) {
-        MessageIndexSubscriptionEntity entity = subscriptions
-                .findById(id)
-                .filter(sub -> sub.getClusterId().equals(clusterId))
-                .filter(sub -> readable(clusterId, sub))
-                .orElseThrow(() -> new NotFoundException("Index subscription", id));
-        CaptureMode target = spec.mode() == null ? entity.getMode() : spec.mode();
-        // Gated on what the subscription will be as well as what it is: turning capture
-        // on is the act that needs the authority, and turning it off needs it too —
-        // stopping capture stops recording payload someone is relying on.
-        requireMayChange(
-                clusterId,
-                target == CaptureMode.CAPTURE || entity.getMode() == CaptureMode.CAPTURE
-                        ? CaptureMode.CAPTURE
-                        : CaptureMode.SAMPLE,
-                entity.getSubscriptionPattern());
-
-        Map<String, Object> before = bounds(entity);
-        CaptureMode modeBefore = entity.getMode();
-        boolean enabledBefore = entity.isEnabled();
-        Map<String, Object> params = new LinkedHashMap<>();
-        params.put("enabled", String.valueOf(spec.enabled()));
-        params.put("mode", String.valueOf(target));
-        params.put(INTERVAL_MS, String.valueOf(spec.intervalMs()));
-        params.put(RETENTION_DAYS, String.valueOf(spec.retentionDays()));
-        before.forEach((k, v) -> params.put(k + "Before", String.valueOf(v)));
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(),
-                "sql.index.update",
-                CLUSTER,
-                entity.getSubscriptionPattern(),
-                clusterId,
-                null,
-                params,
-                false);
-        try {
-            if (spec.enabled() != null) {
-                entity.setEnabled(spec.enabled());
-            }
-            if (spec.intervalMs() != null) {
-                entity.setIntervalMs(validInterval(spec.intervalMs()));
-            }
-            if (spec.retentionDays() != null) {
-                entity.setRetentionDays(validRetention(spec.retentionDays()));
-            }
-            entity.setMode(target);
-            applyBounds(entity, spec);
-            MessageIndexSubscriptionEntity saved = subscriptions.save(entity);
-            Map<String, Object> after = bounds(saved);
-            audit.succeed(event, 1);
-            // A disabled subscription stops recording at once rather than at the next
-            // reconcile: an operator who turns capture off has usually just decided
-            // that this payload should not be stored.
-            capture.stop(id);
-            boolean stillCapturing = saved.getMode() == CaptureMode.CAPTURE && saved.isEnabled();
-            if (modeBefore == CaptureMode.CAPTURE && (!stillCapturing || !enabledBefore)) {
-                consumers.stopSubscription(id);
-            }
-            if (modeBefore == CaptureMode.CAPTURE && !stillCapturing) {
-                // With the drain stopped, the divert would keep copying into a capture queue
-                // nothing empties until the next scheduled pass. Remove it now, the way a
-                // deletion does, once this change has committed. A pass already holding the
-                // cluster's lock skips this sweep, and the pass after it removes the divert.
-                afterCommit(() -> reconciler.reconcileNow(clusterId));
-            }
-            if (stillCapturing && !after.equals(before)) {
-                // The tap on the broker still carries the old filter and bounds, and a divert is
-                // never changed in place: re-create it once this change has committed.
-                afterCommit(() -> reconciler.reinstall(clusterId, id));
-            }
-            converge(saved);
-            return describe(saved, footprint(saved));
-        } catch (RuntimeException e) {
-            audit.fail(event, e.getMessage());
-            throw e;
-        }
+        return gatedUpdate(planUpdate(clusterId, id, spec));
     }
 
     /** What a deletion destroyed, and whether it left broker objects to be swept. */
@@ -319,47 +287,250 @@ public class MessageIndexService {
 
     /** Deletes the subscription and every message it captured. Returns how many were destroyed. */
     public Deleted delete(UUID clusterId, UUID id) {
-        return committing(() -> remove(clusterId, id));
+        return gatedDelete(planDelete(clusterId, id));
     }
 
-    private Deleted remove(UUID clusterId, UUID id) {
-        MessageIndexSubscriptionEntity entity = require(clusterId, id);
-        if (!readable(clusterId, entity)) {
-            throw new NotFoundException("Index subscription", id);
-        }
-        requireMayChange(clusterId, entity.getMode(), entity.getSubscriptionPattern());
-        Footprint before = footprint(entity);
+    /** What {@link #create} would change, once the caller is known to be allowed to store what the pattern names. */
+    IndexCreateParams planCreate(UUID clusterId, Spec spec) {
+        CaptureMode mode = spec.mode() == null ? CaptureMode.SAMPLE : spec.mode();
+        String pattern = validPattern(spec.subscriptionPattern());
+        requireMayChange(clusterId, mode, pattern);
 
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(),
-                "sql.index.delete",
-                CLUSTER,
+        MessageIndexSubscriptionEntity draft = draft(clusterId, pattern);
+        draft.setIntervalMs(spec.intervalMs() == null ? 5000L : validInterval(spec.intervalMs()));
+        draft.setRetentionDays(
+                spec.retentionDays() == null
+                        ? Math.min(7, storeRetentionDays())
+                        : validRetention(spec.retentionDays()));
+        draft.setEnabled(true);
+        draft.setMode(mode);
+        applyBounds(draft, spec);
+        return new IndexCreateParams(clusterId, pattern, Indexing.of(draft));
+    }
+
+    /** What {@link #update} would change, once the caller is known to be allowed to make it. */
+    IndexUpdateParams planUpdate(UUID clusterId, UUID id, Spec spec) {
+        MessageIndexSubscriptionEntity entity = seenByCaller(clusterId, id);
+        Indexing before = Indexing.of(entity);
+        CaptureMode target = spec.mode() == null ? before.mode() : spec.mode();
+        requireMayUpdate(clusterId, entity.getSubscriptionPattern(), before.mode(), target);
+
+        MessageIndexSubscriptionEntity draft = draft(clusterId, entity.getSubscriptionPattern());
+        before.applyTo(draft);
+        draft.setMode(target);
+        if (spec.enabled() != null) {
+            draft.setEnabled(spec.enabled());
+        }
+        if (spec.intervalMs() != null) {
+            draft.setIntervalMs(validInterval(spec.intervalMs()));
+        }
+        if (spec.retentionDays() != null) {
+            draft.setRetentionDays(validRetention(spec.retentionDays()));
+        }
+        applyBounds(draft, spec);
+        return new IndexUpdateParams(clusterId, id, entity.getSubscriptionPattern(), before, Indexing.of(draft));
+    }
+
+    /** What {@link #delete} would change, once the caller is known to be allowed to make it. */
+    IndexDeleteParams planDelete(UUID clusterId, UUID id) {
+        MessageIndexSubscriptionEntity entity = seenByCaller(clusterId, id);
+        requireMayChange(clusterId, entity.getMode(), entity.getSubscriptionPattern());
+        return new IndexDeleteParams(clusterId, id, entity.getSubscriptionPattern(), Indexing.of(entity));
+    }
+
+    // ---- for the gate ---------------------------------------------------
+
+    /** How many queues or addresses it would store the messages of now, as a caller who may. */
+    int matchesNow(IndexCreateParams p) {
+        requireMayChange(p.clusterId(), p.after().mode(), p.pattern());
+        return queuesOf(draftOf(p)).size();
+    }
+
+    /** Why a capture would record nothing as things are, or null. */
+    String refusalNow(IndexCreateParams p) {
+        if (p.after().mode() != CaptureMode.CAPTURE) {
+            return null;
+        }
+        MessageIndexSubscriptionEntity draft = draftOf(p);
+        return refusal(List.copyOf(captureAddresses.of(p.clusterId(), draft)), draft);
+    }
+
+    /** What the subscription says and holds now, as a caller who may change it. */
+    record Standing(String state, long messages) {}
+
+    Standing standing(IndexUpdateParams p) {
+        MessageIndexSubscriptionEntity entity = seenByCaller(p.clusterId(), p.subscriptionId());
+        requireMayUpdate(
+                p.clusterId(),
                 entity.getSubscriptionPattern(),
-                clusterId,
-                null,
-                Map.of("subscriptionPattern", entity.getSubscriptionPattern(), "capturedMessages", before.messages()),
-                false);
-        try {
-            // Recording stops before any row is deleted, so nothing captured after the operator's
-            // decision survives it (message-capture spec).
-            capture.stop(id);
+                entity.getMode(),
+                p.after().mode());
+        return new Standing(
+                SeenState.key(Indexing.of(entity)), footprint(entity).messages());
+    }
+
+    Standing standing(IndexDeleteParams p) {
+        MessageIndexSubscriptionEntity entity = seenByCaller(p.clusterId(), p.subscriptionId());
+        requireMayChange(p.clusterId(), entity.getMode(), entity.getSubscriptionPattern());
+        return new Standing(
+                SeenState.key(Indexing.of(entity)), footprint(entity).messages());
+    }
+
+    /** Runs an approved change as its requester. */
+    void replay(IndexCreateParams p) {
+        requireMayChange(p.clusterId(), p.after().mode(), p.pattern());
+        gatedCreate(p);
+    }
+
+    /** Runs an approved change as its requester. */
+    void replay(IndexUpdateParams p) {
+        seenByCaller(p.clusterId(), p.subscriptionId());
+        requireMayUpdate(
+                p.clusterId(), p.pattern(), p.before().mode(), p.after().mode());
+        gatedUpdate(p);
+    }
+
+    /** Runs an approved change as its requester. */
+    void replay(IndexDeleteParams p) {
+        seenByCaller(p.clusterId(), p.subscriptionId());
+        requireMayChange(p.clusterId(), p.before().mode(), p.pattern());
+        gatedDelete(p);
+    }
+
+    // ---- the changes ----------------------------------------------------
+
+    @Gated("message-index.create")
+    private Subscription gatedCreate(IndexCreateParams p) {
+        return gate.run(Operation.of(p), () -> {
+            Map<String, Object> params = new LinkedHashMap<>();
+            params.put("subscriptionPattern", p.pattern());
+            params.put("mode", p.after().mode().name());
+            params.put(INTERVAL_MS, p.after().intervalMs());
+            params.put(RETENTION_DAYS, p.after().retentionDays());
+            params.put("storesMessageBodies", true);
+            // What sets exposure is exactly what gets audited: every bound the capture runs under.
+            params.putAll(p.after().bounds());
+            AuditEvent event = begin("sql.index.create", p.clusterId(), p.pattern(), params);
+            MessageIndexSubscriptionEntity saved = changes.run(event, () -> {
+                validRetention(p.after().retentionDays());
+                MessageIndexSubscriptionEntity entity = draftOf(p);
+                entity.setCaptureFrom(Instant.now());
+                entity.setCreatedAt(Instant.now());
+                entity.setCreatedBy(actorName());
+                return subscriptions.save(entity);
+            });
+            converge(saved);
+            return describe(saved, new Footprint(0, 0, null));
+        });
+    }
+
+    @Gated("message-index.update")
+    private Subscription gatedUpdate(IndexUpdateParams p) {
+        return gate.run(Operation.of(p), () -> {
+            Map<String, Object> params = new LinkedHashMap<>();
+            params.put("enabled", String.valueOf(p.after().enabled()));
+            params.put("mode", String.valueOf(p.after().mode()));
+            params.put(INTERVAL_MS, String.valueOf(p.after().intervalMs()));
+            params.put(RETENTION_DAYS, String.valueOf(p.after().retentionDays()));
+            p.before().bounds().forEach((k, v) -> params.put(k + "Before", String.valueOf(v)));
+            AuditEvent event = begin("sql.index.update", p.clusterId(), p.pattern(), params);
+            MessageIndexSubscriptionEntity saved = changes.run(event, () -> {
+                if (p.after().retentionDays() != p.before().retentionDays()) {
+                    validRetention(p.after().retentionDays());
+                }
+                MessageIndexSubscriptionEntity entity = unchanged(p.clusterId(), p.subscriptionId(), p.before());
+                p.after().applyTo(entity);
+                return subscriptions.save(entity);
+            });
+            follow(p, saved);
+            return describe(saved, footprint(saved));
+        });
+    }
+
+    /** Makes the running capture match a change that has committed. It calls brokers, so never inside a transaction. */
+    private void follow(IndexUpdateParams p, MessageIndexSubscriptionEntity saved) {
+        UUID id = p.subscriptionId();
+        // A disabled subscription stops recording at once rather than at the next
+        // reconcile: an operator who turns capture off has usually just decided
+        // that this payload should not be stored.
+        capture.stop(id);
+        boolean captured = p.before().mode() == CaptureMode.CAPTURE;
+        boolean stillCapturing = p.after().captures();
+        if (captured && (!stillCapturing || !p.before().enabled())) {
             consumers.stopSubscription(id);
-            long destroyed = deleteCaptured(entity);
-            subscriptions.delete(entity);
-            audit.succeed(event, destroyed);
-            boolean hadCapture = entity.getMode() == CaptureMode.CAPTURE;
+        }
+        if (captured && !stillCapturing) {
+            // With the drain stopped, the divert would keep copying into a capture queue
+            // nothing empties until the next scheduled pass. Remove it now, the way a
+            // deletion does. A pass already holding the cluster's lock skips this sweep,
+            // and the pass after it removes the divert.
+            reconciler.reconcileNow(p.clusterId());
+        }
+        if (stillCapturing && !p.after().bounds().equals(p.before().bounds())) {
+            // The tap on the broker still carries the old filter and bounds, and a divert is
+            // never changed in place: re-create it.
+            reconciler.reinstall(p.clusterId(), id);
+        }
+        converge(saved);
+    }
+
+    @Gated("message-index.delete")
+    private Deleted gatedDelete(IndexDeleteParams p) {
+        return gate.run(Operation.of(p), () -> {
+            long held = footprint(require(p.clusterId(), p.subscriptionId())).messages();
+            AuditEvent event = begin(
+                    "sql.index.delete",
+                    p.clusterId(),
+                    p.pattern(),
+                    Map.of("subscriptionPattern", p.pattern(), "capturedMessages", held));
+            boolean hadCapture = p.before().mode() == CaptureMode.CAPTURE;
+            long destroyed = changes.run(
+                    event,
+                    () -> {
+                        MessageIndexSubscriptionEntity entity =
+                                unchanged(p.clusterId(), p.subscriptionId(), p.before());
+                        // Recording stops before any row is deleted, so nothing captured after the operator's
+                        // decision survives it (message-capture spec).
+                        capture.stop(p.subscriptionId());
+                        consumers.stopSubscription(p.subscriptionId());
+                        long rows = deleteCaptured(entity);
+                        subscriptions.delete(entity);
+                        return rows;
+                    },
+                    Long::longValue);
             if (hadCapture) {
                 // The taps this subscription owned are now orphans. The reconciler is the only
-                // thing that removes one (ADR-0062 D4), under the cluster lock, once this
-                // transaction has committed — never from in here, which would make broker calls
-                // inside the transaction that deleted the rows.
-                afterCommit(() -> reconciler.reconcileNow(clusterId));
+                // thing that removes one (ADR-0062 D4), under the cluster lock, once the
+                // transaction that deleted the rows has committed.
+                reconciler.reconcileNow(p.clusterId());
             }
             return new Deleted(destroyed, hadCapture);
-        } catch (RuntimeException e) {
-            audit.fail(event, e.getMessage());
-            throw e;
-        }
+        });
+    }
+
+    private AuditEvent begin(String action, UUID clusterId, String pattern, Map<String, ?> params) {
+        return audit.begin(actorResolver.resolve(), action, CLUSTER, pattern, clusterId, null, params, false);
+    }
+
+    /** The subscription, unless it is no longer the one the change was asked for. */
+    private MessageIndexSubscriptionEntity unchanged(UUID clusterId, UUID id, Indexing before) {
+        MessageIndexSubscriptionEntity entity = require(clusterId, id);
+        SeenState.requireSame(before, Indexing.of(entity));
+        return entity;
+    }
+
+    private static MessageIndexSubscriptionEntity draft(UUID clusterId, String pattern) {
+        MessageIndexSubscriptionEntity draft = new MessageIndexSubscriptionEntity();
+        draft.setId(Ids.v7());
+        draft.setClusterId(clusterId);
+        draft.setSubscriptionPattern(pattern);
+        return draft;
+    }
+
+    private static MessageIndexSubscriptionEntity draftOf(IndexCreateParams p) {
+        MessageIndexSubscriptionEntity draft = draft(p.clusterId(), p.pattern());
+        p.after().applyTo(draft);
+        return draft;
     }
 
     // ---- internals ------------------------------------------------------
@@ -374,6 +545,28 @@ public class MessageIndexService {
         } else {
             clusterAccess.requireCluster(clusterId, SettingsPermissions.SETTINGS_WRITE);
         }
+    }
+
+    /**
+     * Gated on what the subscription will be as well as what it is: turning capture on is the act that needs the
+     * authority, and turning it off needs it too — stopping capture stops recording payload someone is relying on.
+     */
+    private void requireMayUpdate(UUID clusterId, String pattern, CaptureMode before, CaptureMode after) {
+        requireMayChange(
+                clusterId,
+                before == CaptureMode.CAPTURE || after == CaptureMode.CAPTURE
+                        ? CaptureMode.CAPTURE
+                        : CaptureMode.SAMPLE,
+                pattern);
+    }
+
+    /** The subscription, when the caller may read what it indexes: otherwise it is not there for them. */
+    private MessageIndexSubscriptionEntity seenByCaller(UUID clusterId, UUID id) {
+        MessageIndexSubscriptionEntity entity = require(clusterId, id);
+        if (!readable(clusterId, entity)) {
+            throw new NotFoundException("Index subscription", id);
+        }
+        return entity;
     }
 
     /** A subscription is seen by a caller who may read every message it indexes. */
@@ -461,51 +654,11 @@ public class MessageIndexService {
         return value;
     }
 
-    /** Every bound that sets what a subscription copies and keeps. */
-    private static Map<String, Object> bounds(MessageIndexSubscriptionEntity entity) {
-        Map<String, Object> bounds = new LinkedHashMap<>();
-        bounds.put("ringSize", entity.getRingSize());
-        bounds.put("maxBytes", entity.getMaxBytes());
-        bounds.put("maxRate", entity.getMaxRate());
-        bounds.put("bodyCapBytes", entity.getBodyCapBytes());
-        bounds.put("filterString", String.valueOf(entity.getFilterString()));
-        return bounds;
-    }
-
-    /** Broker work to do once the transaction of {@link #committing} has committed and released its connection. */
-    private static final ThreadLocal<List<Runnable>> AFTER_COMMIT = new ThreadLocal<>();
-
-    private final TransactionTemplate transactions;
-
-    /**
-     * Runs the body in a transaction, then the broker work it asked for through {@link #afterCommit}. Spring's
-     * own after-commit hook runs with the transaction's connection still held, which is a broker call inside a
-     * database transaction.
-     */
-    private <T> T committing(Supplier<T> body) {
-        List<Runnable> after = new ArrayList<>();
-        AFTER_COMMIT.set(after);
-        T result;
-        try {
-            result = transactions.execute(status -> body.get());
-        } finally {
-            AFTER_COMMIT.remove();
-        }
-        after.forEach(Runnable::run);
-        return result;
-    }
-
-    private static void afterCommit(Runnable action) {
-        AFTER_COMMIT.get().add(action);
-    }
-
     /**
      * Make the world match the subscription that was just written.
      *
      * <p>Only the sampled path converges inline. A capture pass makes management calls
-     * to every live node, and this method runs inside the transaction that wrote the
-     * subscription — holding a database connection open across broker HTTP is the
-     * shape of an outage, not of a fast response. The reconciler runs on its own
+     * to every live node, which a request does not wait for. The reconciler runs on its own
      * schedule and is idempotent, so the tap is installed on the next pass; the screen
      * says exactly that rather than implying it already happened. Removal usually does not
      * wait for it: turning capture off or deleting it sweeps once the change has committed,

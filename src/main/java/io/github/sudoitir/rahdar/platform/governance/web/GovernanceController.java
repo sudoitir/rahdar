@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.platform.governance.web;
 
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.platform.governance.FindingsService;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceRemasking;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceRuleService;
@@ -43,11 +44,13 @@ public class GovernanceController {
                 .paginate(findings.list("ALL".equalsIgnoreCase(status) ? null : status.toUpperCase(Locale.ROOT)), null);
     }
 
+    @HeldResponse
     @PostMapping("/findings/{findingId}/confirm")
     public FindingViews.FindingView confirm(@PathVariable UUID findingId) {
         return findings.confirm(findingId);
     }
 
+    @HeldResponse
     @PostMapping("/findings/{findingId}/dismiss")
     public FindingViews.FindingView dismiss(@PathVariable UUID findingId) {
         return findings.dismiss(findingId);
@@ -65,17 +68,20 @@ public class GovernanceController {
         return ResourceQuery.ofPage(page, size).paginate(rules.list(), null);
     }
 
+    @HeldResponse
     @PostMapping("/rules")
     @ResponseStatus(HttpStatus.CREATED)
     public RuleView create(@Valid @RequestBody RuleRequest request) {
         return rules.create(request);
     }
 
+    @HeldResponse
     @PutMapping("/rules/{ruleId}")
     public RuleView update(@PathVariable UUID ruleId, @Valid @RequestBody RuleRequest request) {
         return rules.update(ruleId, request);
     }
 
+    @HeldResponse
     @DeleteMapping("/rules/{ruleId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID ruleId) {

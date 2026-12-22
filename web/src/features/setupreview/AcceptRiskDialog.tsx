@@ -4,6 +4,7 @@ import { useForm } from '@mantine/form';
 import { serverNow } from '../../kernel/time/time.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
+import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { useAcceptRisk, type SetupFindingView } from './api.ts';
 
@@ -65,6 +66,16 @@ function Form({
           notify.succeeded({ action: ACCEPT, subject: `${finding.code} as a known risk` });
           onClose();
         },
+        onError: (error) => {
+          if (!heldOf(error)) return;
+          notify.settle(error, {
+            action: ACCEPT,
+            subject: `${finding.code} as a known risk`,
+            cause: error.message,
+            next: '',
+            onHeld: onClose,
+          });
+        },
       },
     );
   }, focusFirstInvalid(form.getInputNode));
@@ -90,7 +101,7 @@ function Form({
           data-autofocus
         />
         <Select label="Accepted" data={EXPIRY} {...form.getInputProps('expiry')} allowDeselect={false} />
-        {accept.isError ? <ErrorState variant="inline" error={accept.error} /> : null}
+        {accept.isError && !heldOf(accept.error) ? <ErrorState variant="inline" error={accept.error} /> : null}
         <Group justify="flex-end">
           <Button variant="subtle" onClick={onClose} disabled={accept.isPending}>
             Cancel
