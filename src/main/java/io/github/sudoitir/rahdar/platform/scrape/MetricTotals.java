@@ -9,11 +9,13 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +26,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @RequiredArgsConstructor
+@Slf4j
 class MetricTotals {
 
     static final Duration EVERY = Duration.ofMinutes(1);
@@ -34,6 +37,8 @@ class MetricTotals {
     /** How far back a total that was missed is made up; {@link MetricPacker} may have packed what is older. */
     private static final Duration CATCH_UP = Duration.ofHours(1);
 
+    private static final Duration SLICE = Duration.ofMinutes(10);
+
     private static final List<String> GAUGES =
             List.of(MetricKeys.BACKLOG.name(), MetricKeys.CONSUMER_COUNT.name(), MetricKeys.IN_FLIGHT.name());
     private static final List<String> COUNTERS =
@@ -41,7 +46,7 @@ class MetricTotals {
 
     private static final String LAST = """
             SELECT max(r.ts) FROM metric_series s JOIN metric_recent r ON r.series_id = s.id
-             WHERE s.cluster_id = ? AND s.subject_kind = 'CLUSTER'
+             WHERE s.cluster_id = ? AND s.subject_kind = 'CLUSTER' AND r.ts <= ?
             """;
 
     private static final String INSERT = """
@@ -57,6 +62,9 @@ class MetricTotals {
     private final MetricSeriesIds series;
     private final JdbcTemplate jdbc;
 
+    /** The clusters whose last run failed, so that each is logged once. */
+    private final Set<UUID> failing = ConcurrentHashMap.newKeySet();
+
     void store() {
         store(clusters.owned().stream().map(RegisteredCluster::getId).toList());
     }
@@ -67,23 +75,38 @@ class MetricTotals {
         Instant packed = jdbc.queryForObject("SELECT packed_until FROM metric_packing", Timestamp.class)
                 .toInstant();
         Instant earliest = until.minus(CATCH_UP).isBefore(packed) ? packed : until.minus(CATCH_UP);
-        Map<Instant, List<UUID>> since = new HashMap<>();
         for (UUID id : clusterIds) {
-            Timestamp last = jdbc.queryForObject(LAST, Timestamp.class, id);
-            Instant next = last == null ? earliest : last.toInstant().plus(EVERY);
-            Instant from = next.isBefore(earliest) ? earliest : next;
-            if (from.isBefore(until)) {
-                since.computeIfAbsent(from, k -> new ArrayList<>()).add(id);
+            if (Thread.currentThread().isInterrupted()) {
+                return;
+            }
+            try {
+                store(id, earliest, until, now);
+                failing.remove(id);
+            } catch (RuntimeException e) {
+                if (failing.add(id)) {
+                    log.warn("The totals of cluster {} were not stored; its charts add up its queues", id, e);
+                }
             }
         }
-        since.forEach((from, ids) -> {
-            List<ClusterBucket> totals = new ArrayList<>();
-            GAUGES.forEach(metric -> totals.addAll(samples.addedUpGauge(ids, metric, from, until, EVERY, null)));
-            COUNTERS.forEach(metric -> samples.addedUpRate(ids, metric, from, until, EVERY, null)
+    }
+
+    /** A few minutes at a time, so that what is made up after a pause is kept as far as it got. */
+    private void store(UUID id, Instant earliest, Instant until, Instant now) {
+        Timestamp last = jdbc.queryForObject(LAST, Timestamp.class, id, Timestamp.from(now));
+        Instant from = last == null ? earliest : last.toInstant().plus(EVERY);
+        if (from.isBefore(earliest)) {
+            from = earliest;
+        }
+        while (from.isBefore(until)) {
+            Instant end = from.plus(SLICE).isBefore(until) ? from.plus(SLICE) : until;
+            List<ClusterBucket> totals =
+                    new ArrayList<>(samples.addedUpGauge(List.of(id), GAUGES, from, end, EVERY, null));
+            samples.addedUpRate(List.of(id), COUNTERS, from, end, EVERY, null)
                     .forEach(b -> totals.add(
-                            new ClusterBucket(b.clusterId(), b.metric(), b.ts(), b.value() * EVERY.toSeconds()))));
+                            new ClusterBucket(b.clusterId(), b.metric(), b.ts(), b.value() * EVERY.toSeconds())));
             insert(totals, now);
-        });
+            from = end;
+        }
     }
 
     private void insert(List<ClusterBucket> totals, Instant now) {

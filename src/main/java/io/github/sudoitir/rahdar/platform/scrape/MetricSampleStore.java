@@ -101,6 +101,12 @@ public class MetricSampleStore implements HousekeepingContributor, ManagedStore 
     @Override
     public long trimOldestBytes(long excessBytes, int limit) {
         long freed = drops.trimOldest(PARTITIONS, DEF.minRetention());
-        return freed > 0 ? freed : drops.trimOldest(CHUNKS, DEF.minRetention());
+        if (freed == 0) {
+            freed = drops.trimOldest(CHUNKS, DEF.minRetention());
+        }
+        if (freed > 0) {
+            jdbc.update(UNUSED, limit); // a store that keeps everything is never purged, only trimmed
+        }
+        return freed;
     }
 }

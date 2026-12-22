@@ -47,6 +47,7 @@ public class MetricSamples {
     private static final String NODE_ID = "node_id";
     private static final String CLUSTER_ID = "cluster_id";
     private static final String BUCKET = "bucket";
+    private static final String METRIC = "metric";
 
     public record Bucket(Instant ts, double value, Double peak) {}
 
@@ -406,22 +407,24 @@ public class MetricSamples {
 
     /** {@link #gaugeTotalByCluster} worked out from every queue's own samples. */
     List<ClusterBucket> addedUpGauge(
-            Collection<UUID> clusterIds, String metric, Instant from, Instant to, Duration step, Duration timeout) {
-        if (clusterIds.isEmpty()) {
-            return List.of();
-        }
+            Collection<UUID> clusterIds,
+            Collection<String> metrics,
+            Instant from,
+            Instant to,
+            Duration step,
+            Duration timeout) {
         String sql = """
                 WITH samples AS (
-                  SELECT cluster_id, ts, value,
+                  SELECT cluster_id, metric, ts, value,
                          lead(ts) OVER w AS next_ts,
                          ts - lag(ts) OVER w AS gap
                     FROM """ + SAMPLES_LOOKING_BACK + """
-                   WHERE cluster_id IN (:clusterIds) AND subject_kind = 'QUEUE' AND metric = :metric
+                   WHERE cluster_id IN (:clusterIds) AND subject_kind = 'QUEUE' AND metric IN (:metrics)
                      AND ts >= :lookbackFrom AND ts < :to
-                  WINDOW w AS (PARTITION BY cluster_id, subject_path, node_id ORDER BY ts)
+                  WINDOW w AS (PARTITION BY cluster_id, metric, subject_path, node_id ORDER BY ts)
                 ), spans AS (
                   -- The bucket ends at which this sample is the queue's latest, still-fresh value.
-                  SELECT cluster_id, value,
+                  SELECT cluster_id, metric, value,
                          date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01')
                              + make_interval(secs => :stepSeconds) AS first_end,
                          LEAST(COALESCE(next_ts, 'infinity'),
@@ -429,14 +432,15 @@ public class MetricSamples {
                                CAST(:to AS timestamptz) + make_interval(secs => :stepSeconds)) AS last_end
                     FROM samples
                 )
-                SELECT cluster_id, bucket_end - make_interval(secs => :stepSeconds) AS bucket, sum(value) AS v
+                SELECT cluster_id, metric, bucket_end - make_interval(secs => :stepSeconds) AS bucket, sum(value) AS v
                   FROM spans, generate_series(first_end, last_end, make_interval(secs => :stepSeconds)) AS bucket_end
                  WHERE bucket_end - make_interval(secs => :stepSeconds)
                            >= date_bin(make_interval(secs => :stepSeconds), CAST(:from AS timestamptz), TIMESTAMPTZ '2000-01-01')
                    AND bucket_end - make_interval(secs => :stepSeconds) < :to
-                 GROUP BY cluster_id, bucket_end ORDER BY cluster_id, bucket_end
+                 GROUP BY cluster_id, metric, bucket_end ORDER BY cluster_id, metric, bucket_end
                 """;
-        MapSqlParameterSource p = clusterParams(clusterIds, metric, from, to, step)
+        MapSqlParameterSource p = clusterParams(clusterIds, null, from, to, step)
+                .addValue("metrics", metrics)
                 .addValue("fallbackSeconds", (double) lookback().toSeconds());
         return template(timeout)
                 .query(
@@ -444,7 +448,7 @@ public class MetricSamples {
                         p,
                         (rs, i) -> new ClusterBucket(
                                 rs.getObject(CLUSTER_ID, UUID.class),
-                                metric,
+                                rs.getString(METRIC),
                                 rs.getTimestamp(BUCKET).toInstant(),
                                 rs.getDouble("v")));
     }
@@ -475,10 +479,12 @@ public class MetricSamples {
 
     /** {@link #rateSeriesByCluster} worked out from every queue's own samples. */
     List<ClusterBucket> addedUpRate(
-            Collection<UUID> clusterIds, String metric, Instant from, Instant to, Duration step, Duration timeout) {
-        if (clusterIds.isEmpty()) {
-            return List.of();
-        }
+            Collection<UUID> clusterIds,
+            Collection<String> metrics,
+            Instant from,
+            Instant to,
+            Duration step,
+            Duration timeout) {
         String sql = """
                 SELECT cluster_id, metric, bucket, sum(delta) / :stepSeconds AS v
                   FROM (SELECT cluster_id, metric, bucket, GREATEST(value - previous, 0) AS delta
@@ -486,20 +492,21 @@ public class MetricSamples {
                                        date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01') AS bucket,
                                        lag(value) OVER (PARTITION BY cluster_id, metric, subject_path, node_id ORDER BY ts) AS previous
                                   FROM """ + SAMPLES_LOOKING_BACK + """
-                                 WHERE cluster_id IN (:clusterIds) AND subject_kind = 'QUEUE' AND metric = :metric
+                                 WHERE cluster_id IN (:clusterIds) AND subject_kind = 'QUEUE' AND metric IN (:metrics)
                                    AND ts >= :lookbackFrom AND ts < :to) samples
                          -- Tested before the clamp: GREATEST skips NULLs, so it would read "no predecessor" as 0.
                          WHERE ts >= :from AND previous IS NOT NULL) deltas
                  GROUP BY cluster_id, metric, bucket ORDER BY cluster_id, metric, bucket
                 """;
-        MapSqlParameterSource p = clusterParams(clusterIds, metric, from, to, step);
+        MapSqlParameterSource p =
+                clusterParams(clusterIds, null, from, to, step).addValue("metrics", metrics);
         return template(timeout)
                 .query(
                         sql,
                         p,
                         (rs, i) -> new ClusterBucket(
                                 rs.getObject(CLUSTER_ID, UUID.class),
-                                rs.getString("metric"),
+                                rs.getString(METRIC),
                                 rs.getTimestamp(BUCKET).toInstant(),
                                 rs.getDouble("v")));
     }
@@ -510,24 +517,36 @@ public class MetricSamples {
     private static final String TOTALS = """
             SELECT cluster_id, date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01') AS bucket,
                    min(ts) AS first, max(ts) AS last, sum(value) AS added,
-                   (array_agg(value ORDER BY ts DESC))[1] AS at_end
-              FROM """ + SAMPLES + """
-             WHERE cluster_id IN (:clusterIds) AND subject_kind = 'CLUSTER' AND metric = :metric
-               AND ts >= :from AND ts < :to
+                   (array_agg(value ORDER BY ts DESC))[1] AS at_end,
+                   array_agg(before ORDER BY ts) FILTER (WHERE ts - before > interval '90 seconds') AS gap_after,
+                   array_agg(ts ORDER BY ts) FILTER (WHERE ts - before > interval '90 seconds') AS gap_until
+              FROM (SELECT cluster_id, ts, value, lag(ts) OVER (PARTITION BY cluster_id ORDER BY ts) AS before
+                      FROM """ + SAMPLES + """
+                     WHERE cluster_id IN (:clusterIds) AND subject_kind = 'CLUSTER' AND metric = :metric
+                       AND ts >= :from AND ts < :to) totals
              GROUP BY cluster_id, bucket ORDER BY cluster_id, bucket
             """;
 
-    /** The minutes of a window that a cluster has totals for: {@code [from, until)}. */
-    private static final class Covered {
-        private Instant from;
-        private Instant until;
+    /** Minutes without a total: what is in them is added up from the queues. */
+    private record Gap(Instant from, Instant until) {}
+
+    /** One cluster's buckets as they are put together, and the gaps still to be filled. */
+    private static final class Assembly {
         private final NavigableMap<Instant, Double> buckets = new TreeMap<>();
+        private final List<Gap> gaps = new ArrayList<>();
+        private Instant until;
+
+        void gap(Instant from, Instant until) {
+            if (from.isBefore(until)) {
+                gaps.add(new Gap(from, until));
+            }
+        }
     }
 
     /**
-     * A cluster's buckets from its totals of each minute, which cost the same however many queues it has. The minutes
-     * after the last total are added up from the queues here, and so is the time before the first one where an earlier
-     * release stored samples and no totals.
+     * A cluster's buckets from its totals of each minute, which cost the same however many queues it has. Minutes
+     * without a total are added up from the queues here: the newest ones, those before an earlier release was replaced,
+     * and any in between. A minute in which nothing was sampled costs nothing to add up.
      */
     private List<ClusterBucket> byCluster(
             Collection<UUID> clusterIds,
@@ -540,61 +559,52 @@ public class MetricSamples {
         if (clusterIds.isEmpty()) {
             return List.of();
         }
-        Map<UUID, Covered> covered = new TreeMap<>();
-        double seconds = step.toSeconds();
+        Map<UUID, Assembly> clusters = new TreeMap<>();
+        clusterIds.forEach(id -> clusters.put(id, new Assembly()));
         template(timeout).query(TOTALS, clusterParams(clusterIds, metric, from, to, step), rs -> {
-            Covered c = covered.computeIfAbsent(rs.getObject(CLUSTER_ID, UUID.class), k -> new Covered());
-            if (c.from == null) {
-                c.from = rs.getTimestamp("first").toInstant();
+            Assembly cluster = clusters.get(rs.getObject(CLUSTER_ID, UUID.class));
+            Instant first = rs.getTimestamp("first").toInstant();
+            if (cluster.until == null && first.isAfter(from.plus(MetricTotals.EVERY))) {
+                cluster.gap(from, first);
             }
-            c.until = rs.getTimestamp("last").toInstant().plus(MetricTotals.EVERY);
-            c.buckets.put(
+            if (rs.getArray("gap_after") != null) {
+                Timestamp[] after = (Timestamp[]) rs.getArray("gap_after").getArray();
+                Timestamp[] until = (Timestamp[]) rs.getArray("gap_until").getArray();
+                for (int i = 0; i < after.length; i++) {
+                    cluster.gap(after[i].toInstant().plus(MetricTotals.EVERY), until[i].toInstant());
+                }
+            }
+            cluster.until = rs.getTimestamp("last").toInstant().plus(MetricTotals.EVERY);
+            cluster.buckets.put(
                     rs.getTimestamp(BUCKET).toInstant(),
-                    gauge ? rs.getDouble("at_end") : rs.getDouble("added") / seconds);
+                    gauge ? rs.getDouble("at_end") : rs.getDouble("added") / step.toSeconds());
         });
-        Map<Instant, List<UUID>> tails = new HashMap<>();
-        Map<Instant, List<UUID>> heads = new HashMap<>();
-        for (UUID id : clusterIds) {
-            Covered c = covered.computeIfAbsent(id, k -> new Covered());
-            if (c.from == null) {
-                tails.computeIfAbsent(from, k -> new ArrayList<>()).add(id);
-                continue;
+        Map<Gap, List<UUID>> gaps = new HashMap<>();
+        clusters.forEach((id, cluster) -> {
+            cluster.gap(cluster.until == null ? from : cluster.until, to);
+            cluster.gaps.forEach(
+                    gap -> gaps.computeIfAbsent(gap, k -> new ArrayList<>()).add(id));
+        });
+        gaps.forEach((gap, ids) -> {
+            List<ClusterBucket> added = gauge
+                    ? addedUpGauge(ids, List.of(metric), gap.from(), gap.until(), step, timeout)
+                    : addedUpRate(ids, List.of(metric), gap.from(), gap.until(), step, timeout);
+            for (ClusterBucket b : added) {
+                NavigableMap<Instant, Double> buckets = clusters.get(b.clusterId()).buckets;
+                if (!gauge) {
+                    buckets.merge(b.ts(), b.value(), Double::sum);
+                } else if (b.ts().plus(step).isAfter(gap.until())) {
+                    // The bucket ends after the gap, so its own total is the better one: here only part is still fresh.
+                    buckets.putIfAbsent(b.ts(), b.value());
+                } else {
+                    buckets.put(b.ts(), b.value());
+                }
             }
-            if (c.until.isBefore(to)) {
-                tails.computeIfAbsent(c.until, k -> new ArrayList<>()).add(id);
-            }
-            if (c.from.isAfter(from.plus(MetricTotals.EVERY)) && storedBefore(id, metric, from, c.from)) {
-                heads.computeIfAbsent(c.from, k -> new ArrayList<>()).add(id);
-            }
-        }
-        heads.forEach((until, ids) -> addedUp(gauge, ids, metric, from, until, step, timeout)
-                .forEach(b -> covered.get(b.clusterId())
-                        .buckets
-                        // The bucket the totals begin in: its end is theirs, and what was added in it is both.
-                        .merge(b.ts(), b.value(), (total, before) -> gauge ? total : total + before)));
-        tails.forEach((since, ids) -> addedUp(gauge, ids, metric, since, to, step, timeout)
-                .forEach(b -> covered.get(b.clusterId())
-                        .buckets
-                        .merge(b.ts(), b.value(), (total, after) -> gauge ? after : total + after)));
+        });
         List<ClusterBucket> out = new ArrayList<>();
-        covered.forEach((id, c) -> c.buckets.forEach((ts, value) -> out.add(new ClusterBucket(id, metric, ts, value))));
+        clusters.forEach(
+                (id, cluster) -> cluster.buckets.forEach((ts, v) -> out.add(new ClusterBucket(id, metric, ts, v))));
         return out;
-    }
-
-    private List<ClusterBucket> addedUp(
-            boolean gauge, List<UUID> ids, String metric, Instant from, Instant to, Duration step, Duration timeout) {
-        return gauge
-                ? addedUpGauge(ids, metric, from, to, step, timeout)
-                : addedUpRate(ids, metric, from, to, step, timeout);
-    }
-
-    /** Whether a release from before the totals stored samples of the cluster in the window. */
-    private boolean storedBefore(UUID clusterId, String metric, Instant from, Instant to) {
-        return Boolean.TRUE.equals(jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM metric_sample
-                                WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
-                                  AND ts >= :from AND ts < :to)
-                """, windowParams(clusterId, metric, from, to), Boolean.class));
     }
 
     /** The template, or one over the same pool whose statements give up after {@code timeout}. */
@@ -616,7 +626,7 @@ public class MetricSamples {
                 .addValue("to", Timestamp.from(to))
                 .addValue("lookbackFrom", Timestamp.from(from.minus(lookback())))
                 .addValue("stepSeconds", (double) step.toSeconds());
-        return metric == null ? p : p.addValue("metric", metric);
+        return metric == null ? p : p.addValue(METRIC, metric);
     }
 
     /** A plugin metric's gauge buckets for one subject (ADR-0113). */

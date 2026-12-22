@@ -7,6 +7,7 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicReference;
@@ -87,6 +88,22 @@ class MetricSeriesIds {
             });
         }
         return ids;
+    }
+
+    /** Forgets the keys whose series no longer exists, and says which they were. */
+    Set<Key> forgetRemoved(Collection<Key> keys) {
+        Map<Long, Key> held = new HashMap<>();
+        keys.forEach(key -> {
+            Known one = known.get(key);
+            if (one != null) {
+                held.put(one.id(), key);
+            }
+        });
+        jdbc.queryForList("SELECT id FROM metric_series WHERE id = ANY(?::bigint[])", Long.class, (Object)
+                        held.keySet().stream().mapToLong(Long::longValue).toArray())
+                .forEach(held::remove);
+        held.values().forEach(known::remove);
+        return Set.copyOf(held.values());
     }
 
     private Map<Key, Long> find(Object[] columns) {

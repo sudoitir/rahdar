@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -33,7 +34,7 @@ public class MetricSampleWriter {
     private static final String INSERT = """
             INSERT INTO metric_recent (ts, value, series_id, slot)
             SELECT now(), v, id, (floor(extract(epoch FROM now()) / 3600)::bigint % 4)::smallint
-              FROM unnest(?::double precision[], ?::bigint[]) AS s(v, id)
+              FROM unnest(?::double precision[], ?::bigint[]) AS s(v, series) JOIN metric_series ON id = series
             ON CONFLICT DO NOTHING
             """;
 
@@ -88,12 +89,23 @@ public class MetricSampleWriter {
     }
 
     private void write(List<Value> values, Instant now) {
-        if (values.isEmpty()) {
+        if (values.isEmpty() || insert(values, now) == values.size()) {
             return;
         }
+        // Housekeeping removes a series that has no sample left, perhaps just as it gets one again.
+        Set<MetricSeriesIds.Key> removed =
+                series.forgetRemoved(values.stream().map(Value::series).toList());
+        List<Value> again =
+                values.stream().filter(v -> removed.contains(v.series())).toList();
+        if (!again.isEmpty()) {
+            insert(again, now);
+        }
+    }
+
+    private int insert(List<Value> values, Instant now) {
         Map<MetricSeriesIds.Key, Long> ids =
                 series.of(values.stream().map(Value::series).toList(), now);
-        jdbc.update(
+        return jdbc.update(
                 INSERT,
                 values.stream().mapToDouble(Value::value).toArray(),
                 values.stream().mapToLong(v -> ids.get(v.series())).toArray());

@@ -100,6 +100,7 @@ class MetricPackerTest extends PostgresIntegrationTest {
     }
 
     private void store(Instant at, String queue, String metric, UUID node, double value) {
+        TestPartitions.ensure(jdbc, "metric_sample", LocalDate.ofInstant(at, ZoneOffset.UTC));
         jdbc.update("""
                 INSERT INTO metric_sample (ts, value, subject_kind, subject_path, metric, cluster_id, node_id)
                 VALUES (?, ?, 'QUEUE', ?, ?, ?, ?)
@@ -205,19 +206,23 @@ class MetricPackerTest extends PostgresIntegrationTest {
         totals.store(List.of(now));
         jdbc.update(
                 """
-                DELETE FROM metric_recent WHERE ts >= ? AND series_id IN
+                DELETE FROM metric_recent WHERE (ts >= ? OR ts >= ? AND ts < ?) AND series_id IN
                     (SELECT id FROM metric_series WHERE cluster_id = ? AND subject_kind = 'CLUSTER')
                 """,
                 Timestamp.from(minute.minus(3, ChronoUnit.MINUTES)), // the newest minutes have no total yet
+                Timestamp.from(minute.minus(21, ChronoUnit.MINUTES)), // and seven are missing in between
+                Timestamp.from(minute.minus(14, ChronoUnit.MINUTES)),
                 now);
 
         for (Duration step : List.of(Duration.ofMinutes(1), Duration.ofMinutes(5))) {
             assertThat(samples.clusterGaugeTotal(now, BACKLOG, from, to, step).stream()
-                            // The bucket that is not over yet shows its latest minute; added up it has no value.
-                            .filter(b -> !b.ts().plus(step).isAfter(to)))
+                            // A bucket that ends after the last sample shows its latest minute; added up it has no
+                            // value.
+                            .filter(b -> !b.ts().plus(step).isAfter(minute)))
                     .as("backlog in steps of %s", step)
                     .hasSizeGreaterThan(7)
-                    .isEqualTo(samples.addedUpGauge(List.of(now), BACKLOG, from, to, step, null).stream()
+                    .isEqualTo(samples.addedUpGauge(List.of(now), List.of(BACKLOG), from, to, step, null).stream()
+                            .filter(b -> !b.ts().plus(step).isAfter(minute))
                             .map(b -> new MetricSamples.Bucket(b.ts(), b.value(), null))
                             .toList());
             assertThat(samples.rateSeries(now, ENQUEUED, null, from, to, step))
@@ -225,10 +230,74 @@ class MetricPackerTest extends PostgresIntegrationTest {
                     .usingRecursiveFieldByFieldElementComparator(RecursiveComparisonConfiguration.builder()
                             .withComparatorForType(Comparator.comparingLong(v -> Math.round(v * 1e6)), Double.class)
                             .build())
-                    .isEqualTo(samples.addedUpRate(List.of(now), ENQUEUED, from, to, step, null).stream()
+                    .isEqualTo(samples.addedUpRate(List.of(now), List.of(ENQUEUED), from, to, step, null).stream()
                             .map(b -> new MetricSamples.Bucket(b.ts(), b.value(), null))
                             .toList());
         }
+    }
+
+    @Test
+    void aPackedHourKnowsItsAverageItsPeakAndWhatItCounted() {
+        packer.pack();
+
+        Map<String, Object> row =
+                jdbc.queryForMap("""
+                SELECT c.average, c.peak, c.growth FROM metric_chunk c JOIN metric_series s ON s.id = c.series_id
+                 WHERE s.cluster_id = ? AND s.metric = ? AND s.node_id = ? AND c.hour = ?
+                """, now, ENQUEUED, left, Timestamp.from(start.plus(1, ChronoUnit.HOURS)));
+        // The queue counts 60 a minute; at minute 100 its broker restarts and the counter begins below where it was.
+        Double counted = jdbc.queryForObject(
+                """
+                SELECT sum(greatest(value - previous, 0)) FROM (
+                    SELECT ts, value, lag(value) OVER (ORDER BY ts) AS previous FROM metric_sample
+                     WHERE cluster_id = ? AND metric = ? AND node_id = ? AND subject_path = 'orders') s
+                 WHERE ts >= ? AND ts < ?
+                """,
+                Double.class,
+                before,
+                ENQUEUED,
+                left,
+                Timestamp.from(start.plus(1, ChronoUnit.HOURS)),
+                Timestamp.from(start.plus(2, ChronoUnit.HOURS)));
+
+        assertThat(((Number) row.get("growth")).doubleValue())
+                .isEqualTo(counted)
+                .isPositive();
+        assertThat(((Number) row.get("peak")).doubleValue()).isGreaterThan(((Number) row.get("average")).doubleValue());
+    }
+
+    /** Rahdar was down for longer than its retention, so the day of the last samples has no partition any more. */
+    @Test
+    void anHourOfADayWithoutAPartitionIsPacked() {
+        Instant old = start.minus(20, ChronoUnit.DAYS);
+        jdbc.update("UPDATE metric_packing SET packed_until = ?", Timestamp.from(old));
+        store(old.plusSeconds(60), "orders", ENQUEUED, left, 5);
+
+        packer.pack();
+
+        assertThat(jdbc.queryForList(
+                        "SELECT c.samples[1] FROM metric_chunk c JOIN metric_series s ON s.id = c.series_id"
+                                + " WHERE s.cluster_id = ? AND c.hour = ?",
+                        Double.class,
+                        now,
+                        Timestamp.from(old)))
+                .containsExactly(5.0);
+        assertThat(packedUntil()).isAfter(start);
+    }
+
+    @Test
+    void aClockThatIsPutBackHidesNoSample() {
+        packer.pack();
+        Instant hour = Instant.now().truncatedTo(ChronoUnit.HOURS);
+        // As in the first minutes of an hour: the one before is not packed yet.
+        jdbc.update("DELETE FROM metric_chunk WHERE hour >= ?", Timestamp.from(hour.minus(1, ChronoUnit.HOURS)));
+        cleanRecent();
+        jdbc.update("UPDATE metric_packing SET packed_until = ?", Timestamp.from(hour.plus(3, ChronoUnit.HOURS)));
+
+        packer.pack();
+
+        assertThat(packedUntil()).isBeforeOrEqualTo(hour);
+        theSameAsBefore("after the clock went back");
     }
 
     @Test
