@@ -28,7 +28,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * The Kafka operations that can be run by their type (ADR-0279). Each resolves its input through the same preview its own
+ * The Kafka operations that can be run by their type (ADR-0280). Each resolves its input through the same preview its own
  * endpoint uses, which checks the permission first, and pins the state that preview saw.
  */
 @Configuration(proxyBeanMethods = false)

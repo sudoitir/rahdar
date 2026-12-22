@@ -26,7 +26,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Records every change that runs through the gate, whether or not approvals are on: one row before it runs and its
- * outcome after (ADR-0278).
+ * outcome after (ADR-0279).
  *
  * <p>An operation ends when three things are true: its action returned, nothing still holds its ticket, and every audit
  * event it wrote has an outcome. So a bulk run or a transfer, whose action returns at once, stays running until its

@@ -23,7 +23,7 @@ import java.util.function.Function;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
-/** The message operations that can be run by their type (ADR-0279). */
+/** The message operations that can be run by their type (ADR-0280). */
 @Configuration(proxyBeanMethods = false)
 class MessagePublishedOperations {
 

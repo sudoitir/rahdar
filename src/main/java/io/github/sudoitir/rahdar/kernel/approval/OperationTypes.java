@@ -22,7 +22,7 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 
 /**
- * Previews and runs an operation by its type (ADR-0279): the same steps for every type, so a change is asked for the
+ * Previews and runs an operation by its type (ADR-0280): the same steps for every type, so a change is asked for the
  * same way whatever it changes. The input is resolved, which authorises it, then the effect is estimated and pinned in
  * one key; running does both again and refuses a key that no longer matches. It then passes the gate like any other
  * request, and is held, recorded and audited the same.
