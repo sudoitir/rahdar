@@ -98,6 +98,7 @@ function approvals(over: Partial<PluginApprovalsView> = {}): PluginApprovalsView
     obstacles: [],
     handedOverAt: NOW,
     handedOverBy: 'ops',
+    noticeRoutes: [],
     ...over,
   };
 }

@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.feature.alerting.AlertPermissions;
 import io.github.sudoitir.rahdar.feature.plugins.PluginAdministration;
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.PurgeParams;
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.TestService;
@@ -25,18 +26,22 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.NoticeRoute;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Outcome;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policies;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policy;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.PolicyResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Result;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteOutcome;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Version;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Clearance;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.BuiltInApprovalProvider;
 import io.github.sudoitir.rahdar.kernel.gate.GateDecision;
+import io.github.sudoitir.rahdar.kernel.gate.HeldEvent;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.gate.OperationDeniedException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
@@ -156,7 +161,8 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     @AfterEach
     void clear() {
         jdbc.execute("TRUNCATE approval_policy_version, approval_policy_staged, approval_hand_over,"
-                + " approval_hand_over_grant");
+                + " approval_hand_over_grant, approval_notice_route");
+        jdbc.update("DELETE FROM notification_channel WHERE name LIKE 'hand-over-%'");
         jdbc.update("DELETE FROM rahdar_replica WHERE host = 'old-host'");
         ReflectionTestUtils.setField(breakGlass, "reason", null);
     }
@@ -920,6 +926,160 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
                         + " VALUES (0, 3, 60, 0, 'Purges', 'bob', '{test.purge}', '{}', '{}', '{}', ?, false)",
                 PURGES);
         refused(this::switchOver, ApprovalProblems.APPROVAL_HAND_OVER_REFUSED, "Purges", "changed here");
+    }
+
+    // ---- who is told -----------------------------------------------------------------------------------
+
+    private UUID channel(String name) {
+        return jdbc.queryForObject(
+                "INSERT INTO notification_channel (name, kind, config) VALUES (?, 'WEBHOOK',"
+                        + " '{\"url\":\"https://alerting.invalid/hook\"}') RETURNING id",
+                UUID.class,
+                "hand-over-" + name + "-" + UUID.randomUUID());
+    }
+
+    private static NoticeRoute told(UUID channel, HeldEvent.Kind... events) {
+        return new NoticeRoute(channel, List.of(events), false, null, null);
+    }
+
+    private static Policies purgesTelling(NoticeRoute... noticeRoutes) {
+        Policies purges = purges();
+        return new Policies(
+                purges.policies(), purges.operationTypes(), purges.managePermission(), false, List.of(noticeRoutes));
+    }
+
+    private List<String> notices(UUID channel) {
+        return jdbc.queryForList(
+                "SELECT payload ->> 'title' FROM alert_delivery WHERE channel_id = ? AND source = 'approvals' ORDER BY seq",
+                String.class,
+                channel);
+    }
+
+    @Test
+    void routesWaitWithThePoliciesAndSpeakFromTheSwitchOn() {
+        UUID channel = channel("on-call");
+
+        Result result = stage(purgesTelling(told(channel, HeldEvent.Kind.REQUESTED, HeldEvent.Kind.CANCELLED)));
+
+        assertThat(result.noticeRoutes()).extracting(RouteResult::outcome).containsExactly(RouteOutcome.NEW);
+        hold(alice, () -> service.purge(new PurgeParams("orders", null)));
+        assertThat(notices(channel)).as("the plugin still tells it").isEmpty();
+        assertThat(outlook().noticeRoutes()).singleElement().satisfies(route -> assertThat(route.says())
+                .contains("requested", "cancelled"));
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+        assertThat(shown(disabling)).contains("Approval requests told to hand-over-on-call");
+
+        approve(bob, disabling);
+        awaitState(disabling, HeldState.SUCCEEDED);
+
+        assertThat(notices(channel))
+                .as("what the switch cancels is told by nobody else")
+                .contains("Cancelled: Purge queue orders");
+        hold(alice, () -> service.purge(new PurgeParams("payments", null)));
+        assertThat(notices(channel)).contains("Approval requested: Purge queue payments");
+    }
+
+    @Test
+    void aLaterHandOverReplacesItsRoutesAndNothingSaidLeavesThem() {
+        UUID first = channel("first");
+        UUID second = channel("second");
+        stage(purgesTelling(told(first, HeldEvent.Kind.REQUESTED)));
+
+        assertThat(stage(purges()).noticeRoutes()).isEmpty();
+        assertThat(outlook().noticeRoutes()).hasSize(1);
+        Result again = stage(purgesTelling(told(second, HeldEvent.Kind.REQUESTED)));
+
+        assertThat(again.noticeRoutes())
+                .extracting(RouteResult::channelId, RouteResult::outcome)
+                .containsExactly(tuple(second, RouteOutcome.NEW), tuple(first, RouteOutcome.REMOVED));
+        assertThat(stage(purgesTelling(told(second, HeldEvent.Kind.REQUESTED))).noticeRoutes())
+                .extracting(RouteResult::outcome)
+                .containsExactly(RouteOutcome.UNCHANGED);
+        handOver.withdraw();
+        assertThat(rows("approval_notice_route")).isZero();
+    }
+
+    @Test
+    void aRouteOfThisInstallationStaysAndOneThatCannotBeTakenHoldsNothingBack() {
+        UUID here = channel("here");
+        jdbc.update(
+                "INSERT INTO approval_notice_route (updated_by, content, events, environment_ids, cluster_ids, channel_id)"
+                        + " VALUES ('ops', 'MINIMAL', '{REQUESTED}', '{}', '{}', ?)",
+                here);
+        UUID gone = UUID.randomUUID();
+        UUID wrong = channel("wrong");
+
+        Result result = stage(purgesTelling(
+                told(here, HeldEvent.Kind.FAILED),
+                told(gone, HeldEvent.Kind.FAILED),
+                told(wrong, HeldEvent.Kind.VOTE_REFUSED)));
+
+        assertThat(result.stored()).isTrue();
+        assertThat(result.noticeRoutes())
+                .extracting(RouteResult::outcome)
+                .containsExactly(RouteOutcome.KEPT_HERE, RouteOutcome.LEFT_OUT, RouteOutcome.LEFT_OUT);
+        handOver.withdraw();
+        assertThat(jdbc.queryForObject(
+                        "SELECT content FROM approval_notice_route WHERE channel_id = ?", String.class, here))
+                .isEqualTo("MINIMAL");
+    }
+
+    @Test
+    void whenThePluginComesBackItTellsItsOwnRequestsAgainAndAWithdrawalKeepsTheRoute() {
+        UUID channel = channel("back");
+        stage(purgesTelling(told(channel, HeldEvent.Kind.REQUESTED)));
+        switchOver();
+        enableAgain();
+
+        hold(alice, () -> service.purge(new PurgeParams("orders", null)));
+        assertThat(notices(channel)).isEmpty();
+        stage(purges());
+        handOver.withdraw();
+
+        assertThat(rows("approval_notice_route")).isEqualTo(1);
+    }
+
+    @Test
+    void aRequestToDisableIsAskedAgainWhenTheRoutesWereSwapped() {
+        UUID channel = channel("swapped");
+        stage(purgesTelling(told(channel, HeldEvent.Kind.REQUESTED)));
+        Clearance clearance = cleared();
+        jdbc.update("UPDATE approval_notice_route SET events = '{FAILED}' WHERE channel_id = ?", channel);
+
+        assertThatThrownBy(() -> stopWith(clearance)).isInstanceOf(StalePreviewException.class);
+        assertThat(armed()).isEqualTo(PROVIDER);
+    }
+
+    @Test
+    void aFileBringsRoutesForWhoeverMayChangeChannelsAndAnExportHasThem() {
+        UUID channel = channel("filed");
+        jdbc.update("UPDATE plugin_install SET status = 'disabled' WHERE id = ?", PROVIDER);
+        ApprovalPolicyFile file = new ApprovalPolicyFile(
+                ApprovalPolicyFile.FORMAT,
+                ApprovalPolicyFile.FORMAT_VERSION,
+                null,
+                List.of(),
+                List.of(new ApprovalPolicyFile.FileRoute(
+                        channel, List.of(HeldEvent.Kind.REQUESTED), null, null, null)));
+        signInManager();
+        assertThatThrownBy(() -> files.importPolicies(file, null, null, false, false))
+                .isInstanceOf(AccessDeniedException.class);
+
+        signIn(newUser(ApprovalPermissions.MANAGE, AlertPermissions.ALERT_READ, AlertPermissions.ALERT_WRITE));
+        assertThat(files.importPolicies(file, null, null, false, true).noticeRoutes())
+                .extracting(RouteResult::outcome)
+                .containsExactly(RouteOutcome.NEW);
+        assertThat(rows("approval_notice_route")).as("a dry run").isZero();
+        files.importPolicies(file, null, null, false, false);
+
+        assertThat(files.export().notificationRoutes()).singleElement().satisfies(route -> {
+            assertThat(route.channelId()).isEqualTo(channel);
+            assertThat(route.content()).isEqualTo(ApprovalPolicyFile.RouteContent.MINIMAL);
+        });
+        assertThat(files.importPolicies(file, null, null, false, false).noticeRoutes())
+                .extracting(RouteResult::outcome)
+                .containsExactly(RouteOutcome.UNCHANGED);
+        assertThat(armed()).as("routes turn no approvals on").isNull();
     }
 
     // ---- a file ----------------------------------------------------------------------------------------

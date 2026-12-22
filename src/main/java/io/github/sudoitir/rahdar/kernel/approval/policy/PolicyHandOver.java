@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policies;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.PolicyResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Result;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
@@ -34,7 +35,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Takes the policies of the plugin that decides now, from the plugin itself or from a file, and keeps them until it is
+ * Takes the policies of the plugin that decides now, and the notification routes that come with them, from the plugin itself or from a file, and keeps them until it is
  * disabled (ADR-0301). It is audited and not gated: it changes nothing about what is held, and a provider that denies
  * everything would deny it too. What it leads to is held for a second person, and that request shows each policy.
  */
@@ -51,6 +52,7 @@ class PolicyHandOver {
     private final ApprovalPolicyStore policies;
     private final PolicyValidator validator;
     private final HandOverGrants grants;
+    private final HandedOverRoutes routes;
     private final ApprovalProviderRegistry providers;
     private final ApproverHeadcount approvers;
     private final AuditService audit;
@@ -72,7 +74,8 @@ class PolicyHandOver {
             HandOverGrants.Change grants,
             Optional<HandOver> before,
             List<LeftOut> leftOut,
-            boolean leaveOutInvalid) {
+            boolean leaveOutInvalid,
+            List<RouteResult> noticeRoutes) {
 
         boolean refused() {
             return !leaveOutInvalid && !plan.leftOut().isEmpty();
@@ -83,12 +86,13 @@ class PolicyHandOver {
             return before.isPresent()
                     && plan.added().isEmpty()
                     && grants.isEmpty()
+                    && !HandedOverRoutes.change(noticeRoutes)
                     && before.map(HandOver::managePermission).equals(Optional.ofNullable(managePermission))
                     && leftOut.equals(before.get().leftOut());
         }
 
         Result result(boolean stored) {
-            return new Result(stored, plan.results(), grants.give());
+            return new Result(stored, plan.results(), grants.give(), noticeRoutes);
         }
     }
 
@@ -113,7 +117,7 @@ class PolicyHandOver {
                     if (now.refused()) {
                         throw refusal(now.plan());
                     }
-                    write(now);
+                    write(now, offered);
                     return now.result(true);
                 },
                 result -> result.policies().stream()
@@ -143,6 +147,7 @@ class PolicyHandOver {
             approvers.holdStill();
             requireDeciding(pluginId);
             grants.takeBack(store.grants());
+            routes.withdraw(pluginId);
             store.clear();
             return true;
         });
@@ -163,6 +168,11 @@ class PolicyHandOver {
                 "revoked",
                 grants.described(store.grants()).stream()
                         .map(PolicyHandOver::granted)
+                        .toList());
+        params.put(
+                "noticeRoutes",
+                routes.waiting(handOver.pluginId()).stream()
+                        .map(route -> route.channel() + ": " + route.says())
                         .toList());
         return params;
     }
@@ -204,7 +214,8 @@ class PolicyHandOver {
                 grants.plan(plugin.approverPermission(), manage),
                 before,
                 leftOut(before, offers, plan),
-                offered.leaveOutInvalid());
+                offered.leaveOutInvalid(),
+                routes.plan(pluginId, offered.noticeRoutes()));
     }
 
     /** The plugin's policies in force that are not here, from this call and from earlier ones it says nothing about. */
@@ -227,9 +238,10 @@ class PolicyHandOver {
                 .toList();
     }
 
-    private void write(Work work) {
+    private void write(Work work, Policies offered) {
         work.plan().added().forEach(store::add);
         grants.apply(work.grants());
+        routes.take(work.plugin().id(), offered.noticeRoutes(), actor().username());
         store.save(new HandOver(
                 clock.instant().truncatedTo(ChronoUnit.MICROS),
                 work.plugin().id(),
@@ -278,6 +290,12 @@ class PolicyHandOver {
                 "granted",
                 work.grants().give().stream().map(PolicyHandOver::granted).toList());
         params.put("revoked", work.grants().takeBack().size());
+        params.put(
+                "noticeRoutes",
+                work.noticeRoutes().stream()
+                        .map(route -> (route.channel() == null ? route.channelId() : route.channel()) + ": "
+                                + route.outcome())
+                        .toList());
         return params;
     }
 

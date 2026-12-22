@@ -618,6 +618,11 @@ class PluginOperations {
         addRoles(rows, "got at the hand-over", follows.given());
         addRoles(rows, "gets", follows.grants());
         addRoles(rows, "loses", follows.takenBack());
+        shown(follows.noticeRoutes())
+                .forEach(route ->
+                        rows.add(DisplayRow.of("Approval requests told to " + route.channel(), route.says())));
+        more(follows.noticeRoutes())
+                .ifPresent(more -> rows.add(DisplayRow.of("More channels told about approval requests", more)));
         rows.add(DisplayRow.of(
                 "Open requests that are cancelled",
                 String.valueOf(follows.openRequests().size())));

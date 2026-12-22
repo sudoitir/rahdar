@@ -310,6 +310,7 @@ public final class PluginAdminViews {
      * @param takenBack permissions that roles got and lose then, because they lost the plugin's
      * @param handedOverAt when the plugin last handed over since it decides; absent when it did not. What it changed after
      *     that is not known
+     * @param noticeRoutes the channels that are told about requests afterwards, as the plugin handed them over
      */
     public record PluginApprovalsView(
             @Schema(requiredMode = REQUIRED) String pluginId,
@@ -323,7 +324,8 @@ public final class PluginAdminViews {
             @Schema(requiredMode = REQUIRED) List<CancelledRequestView> openRequests,
             @Schema(requiredMode = REQUIRED) List<PluginProblemReasonView> obstacles,
             @Schema(nullable = true) Instant handedOverAt,
-            @Schema(nullable = true) String handedOverBy) {
+            @Schema(nullable = true) String handedOverBy,
+            @Schema(requiredMode = REQUIRED) List<NoticeRouteTakingOverView> noticeRoutes) {
 
         static PluginApprovalsView of(Outlook outlook) {
             return new PluginApprovalsView(
@@ -347,7 +349,11 @@ public final class PluginAdminViews {
                             .map(o -> new PluginProblemReasonView(o.type().slug(), o.detail()))
                             .toList(),
                     outlook.handedOverAt(),
-                    outlook.handedOverBy());
+                    outlook.handedOverBy(),
+                    outlook.noticeRoutes().stream()
+                            .map(r -> new NoticeRouteTakingOverView(
+                                    r.route().channelId(), r.channel(), r.says()))
+                            .toList());
         }
 
         private static List<PluginRoleGrantView> roles(List<RoleGrant> grants) {
@@ -369,6 +375,12 @@ public final class PluginAdminViews {
             @Schema(nullable = true) UUID id,
             @Schema(nullable = true) String name,
             @Schema(requiredMode = REQUIRED) String reason) {}
+
+    /** A channel that is told about approval requests afterwards, and what it is told in one line. */
+    public record NoticeRouteTakingOverView(
+            @Schema(requiredMode = REQUIRED) UUID channelId,
+            @Schema(requiredMode = REQUIRED) String channel,
+            @Schema(requiredMode = REQUIRED) String says) {}
 
     /** A permission of a role that changes with the hand-over. */
     public record PluginRoleGrantView(

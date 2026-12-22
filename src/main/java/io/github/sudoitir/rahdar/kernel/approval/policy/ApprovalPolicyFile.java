@@ -2,8 +2,10 @@ package io.github.sudoitir.rahdar.kernel.approval.policy;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.NoticeRoute;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policy;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Version;
+import io.github.sudoitir.rahdar.kernel.gate.HeldEvent;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -34,9 +36,8 @@ public record ApprovalPolicyFile(
         @Schema(
                 nullable = true,
                 description =
-                        "Reserved for which channels are told about requests. An import does not read it yet and says how many"
-                                + " entries it passed over.")
-        List<Map<String, Object>> notificationRoutes) {
+                        "Which notification channels are told about approval requests. Absent says nothing about them.")
+        List<FileRoute> notificationRoutes) {
 
     public static final String FORMAT = "approval-policies";
     public static final int FORMAT_VERSION = 1;
@@ -70,7 +71,36 @@ public record ApprovalPolicyFile(
             @Schema(requiredMode = REQUIRED, description = "What it says; for a deletion, what it said until then.")
             ApprovalPolicyRequest policy) {}
 
-    static ApprovalPolicyFile of(List<PolicyVersion> versions, Instant now) {
+    /** How much a channel is told. */
+    public enum RouteContent {
+        SUMMARY,
+        MINIMAL
+    }
+
+    @Schema(name = "ApprovalPolicyFileRoute")
+    public record FileRoute(
+            @Schema(requiredMode = REQUIRED, description = "The id of the notification channel.")
+            UUID channelId,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "What it is told about: any but VOTE_REFUSED and EXECUTING.")
+            List<HeldEvent.Kind> events,
+
+            @Schema(
+                    description =
+                            "SUMMARY says what is asked, by whom and where. MINIMAL says only that there is a request and what"
+                                    + " became of it. MINIMAL when absent.")
+            RouteContent content,
+
+            @Schema(description = "Only about clusters in these environments. Any when absent or empty.")
+            List<UUID> environmentIds,
+
+            @Schema(description = "Only about these clusters. Any when absent or empty.")
+            List<UUID> clusterIds) {}
+
+    /** @param routes {@code null} to say nothing about them */
+    static ApprovalPolicyFile of(List<PolicyVersion> versions, List<NoticeRoute> routes, Instant now) {
         Map<UUID, List<FileVersion>> byPolicy = new LinkedHashMap<>();
         versions.forEach(version -> byPolicy.computeIfAbsent(version.policyId(), _ -> new ArrayList<>())
                 .add(fileVersion(version)));
@@ -81,7 +111,18 @@ public record ApprovalPolicyFile(
                 byPolicy.entrySet().stream()
                         .map(policy -> new FilePolicy(policy.getKey(), List.copyOf(policy.getValue())))
                         .toList(),
-                null);
+                routes == null
+                        ? null
+                        : routes.stream().map(ApprovalPolicyFile::fileRoute).toList());
+    }
+
+    private static FileRoute fileRoute(NoticeRoute route) {
+        return new FileRoute(
+                route.channelId(),
+                route.events(),
+                route.minimal() ? RouteContent.MINIMAL : RouteContent.SUMMARY,
+                route.environmentIds(),
+                route.clusterIds());
     }
 
     private static FileVersion fileVersion(PolicyVersion version) {
@@ -153,7 +194,19 @@ public record ApprovalPolicyFile(
                 says.mfaRequired());
     }
 
-    int routes() {
-        return notificationRoutes == null ? 0 : notificationRoutes.size();
+    /** The routes in it, or {@code null} when it says nothing about them. */
+    List<NoticeRoute> readRoutes() {
+        return notificationRoutes == null
+                ? null
+                : notificationRoutes.stream()
+                        .map(route -> route == null
+                                ? new NoticeRoute(null, null, true, null, null)
+                                : new NoticeRoute(
+                                        route.channelId(),
+                                        route.events(),
+                                        route.content() != RouteContent.SUMMARY,
+                                        route.environmentIds(),
+                                        route.clusterIds()))
+                        .toList();
     }
 }

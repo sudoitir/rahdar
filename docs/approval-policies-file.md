@@ -33,7 +33,15 @@ or with a script to bring policies from an approval plugin that cannot hand them
       ]
     }
   ],
-  "notificationRoutes": []
+  "notificationRoutes": [
+    {
+      "channelId": "0193f0a2-7d11-7c44-8a52-91b0c3d4e5f6",
+      "events": ["REQUESTED", "EXPIRED", "FAILED"],
+      "content": "SUMMARY",
+      "environmentIds": [],
+      "clusterIds": []
+    }
+  ]
 }
 ```
 
@@ -47,7 +55,11 @@ or with a script to bring policies from an approval plugin that cannot hand them
 | `changedAt`, `changedBy` | When and by whom. Kept as they are |
 | `changedById` | The id of that account, when this installation knows it |
 | `policy` | What the version says, as in `POST /api/v1/approval-policies` |
-| `notificationRoutes` | Reserved for which channels are told about requests. An import says how many it passed over |
+| `notificationRoutes` | Which notification channels are told about requests. Left out, nothing is said about them |
+| `channelId` | The id of the channel, from `GET /api/v1/channels`. A channel has one route |
+| `events` | `REQUESTED`, `APPROVED`, `REJECTED`, `CANCELLED`, `EXPIRED`, `SUCCEEDED`, `FAILED`, `REFUSED`, `OUTCOME_UNKNOWN` |
+| `content` | `SUMMARY` says what is asked, by whom and where. `MINIMAL`, also when left out, only that there is a request |
+| `environmentIds`, `clusterIds` | Only about these. Empty means any. Both have to match when both are set |
 
 ## Importing
 
@@ -67,6 +79,8 @@ or with a script to bring policies from an approval plugin that cannot hand them
 - **Without a plugin** it is a change of policies like any other. Once there is a policy, a second person approves it.
 - **`operationTypes`** translates what the plugin called its own operations. An entry replaces exactly that text in `types`.
 - **The same file again changes nothing.** A version that is here and says something else is refused.
-- **Limits:** 500 policies and 10,000 versions, with what waits already, and version numbers up to 1,000,000.
+- **Routes** need `alert:write` as well. While a plugin decides they wait like the policies, and replace those imported before
+  for that plugin. A channel that has a route here keeps it. One that cannot be taken is named and holds nothing back.
+- **Limits:** 500 routes, 500 policies and 10,000 versions, with what waits already, and version numbers up to 1,000,000.
 - **One policy that cannot be taken holds back all,** unless `leaveOutInvalid` is true.
 - A request that waits for approval holds at most 64 KiB. Import a longer history in parts, the newest versions first.
