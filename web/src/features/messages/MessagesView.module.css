@@ -1,29 +1,3 @@
-/* A subscription's name is broker-supplied and can be one long unbroken string, so it breaks anywhere
-   rather than widening the page. */
-.subscription {
-  overflow-wrap: anywhere;
-}
-
-/* The committed-records sentence is said from the first paint, so it arriving moves nothing. */
-.stableHeading {
-  display: block;
-}
-
-/* Follow is a 24px target the height of the buttons beside it, so the row of controls is one line. */
-.follow {
-  display: flex;
-  align-items: center;
-  block-size: var(--as-control-h-xs);
-}
-
-/* Where the group stands, on its own line under the toolbar at its start edge. The line is held while it is empty or
-   changing, so the table below never moves. */
-.helper {
-  min-block-size: calc(var(--mantine-font-size-xs) * var(--mantine-line-height));
-  color: var(--as-text-dimmed);
-  font-size: var(--mantine-font-size-xs);
-}
-
 /* Rows a resume releases fade in, opacity only; rows that arrive while following do not animate. */
 div.released {
   animation: released-in 150ms ease-out;
@@ -44,33 +18,78 @@ div.released {
   }
 }
 
-/* A log's filter keeps a line under its input for a refusal, which sits there instead of pushing the page down. */
-.logFilter {
-  position: relative;
-  padding-block-end: 1.25rem;
-  /* A refusal adds a couple of pixels inside the field; holding the height means it moves nothing. */
-  min-block-size: 6.25rem;
-}
-
-.logFilter :global(.mantine-TextInput-error) {
-  position: absolute;
-  inset-inline-start: 0;
-  inset-block-end: 0;
-}
-
-/* What a filtered read scanned sits beside the filter, in the row the filter already holds, so it arriving moves
-   nothing. Narrower than the room, it wraps under the field. */
-.scanSlot {
+/* One bar: where to read, what to keep, what to do. The filter takes what is left. */
+.bar {
   display: flex;
-  flex-direction: column;
-  gap: var(--mantine-spacing-xs);
-  flex: 1 1 22rem;
-  min-inline-size: 0;
-  align-self: flex-start;
-  margin-block-start: 1rem;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  inline-size: 100%;
 }
 
-/* Nothing scanned yet: no slot, so an empty box does not wrap under the filter and open a gap above the next line. */
-.scanSlot:empty {
-  display: none;
+.bar[data-picked] {
+  flex-wrap: wrap;
+}
+
+.bar[data-picked] > * {
+  inline-size: auto;
+}
+
+.filter {
+  flex: 1 1 5.5rem;
+  min-inline-size: 5.5rem;
+  max-inline-size: 30rem;
+}
+
+.bar > button,
+.bar > :global(.mantine-Switch-root) {
+  flex: none;
+}
+
+.filter input {
+  font-family: var(--mantine-font-family-monospace);
+}
+
+.parent {
+  color: var(--as-text-dimmed);
+  text-decoration: none;
+}
+
+.parent:hover {
+  color: var(--as-text);
+}
+
+/* Read out with its field, and drawn by its placeholder. */
+.unseen {
+  position: absolute;
+  inline-size: 0.0625rem;
+  block-size: 0.0625rem;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The words are drawn elsewhere, so the box stands where a box without them does. */
+div.flush {
+  margin-block: 0;
+}
+
+/* What the filter may name, over the field while it is in use, so that it covers neither the names of the columns nor a
+   record; a refused filter says its own words under it. */
+.help {
+  composes: unseen;
+}
+
+.filter:focus-within:not([data-error]) .help {
+  z-index: calc(var(--as-z-sticky) + 2);
+  inline-size: max-content;
+  max-inline-size: 30rem;
+  block-size: auto;
+  padding: 0.25rem 0.5rem;
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--mantine-radius-sm);
+  background: var(--as-surface);
+  color: var(--as-text-dimmed);
+  clip-path: none;
+  white-space: normal;
+  transform: translateY(calc(-100% - 0.25rem));
 }

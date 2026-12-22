@@ -60,6 +60,8 @@ function messageSearch(target: MessageTarget) {
     node: target.node,
     // 0 is a real partition. A missing partition is a queue, whose offset is not per partition.
     ...(target.partition != null ? { messagePartition: target.partition } : {}),
+    // A link to a message past the first page has to say which page it is on.
+    ...(target.listedOn && target.listedOn.page > 1 ? target.listedOn : {}),
   };
 }
 

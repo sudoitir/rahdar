@@ -1,0 +1,87 @@
+.lane,
+.hour {
+  margin-block-end: 1.5rem;
+}
+
+.hour > h3 {
+  margin: 0 0 0.25rem;
+  font-size: var(--as-font-size-md);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.state {
+  margin: 0.5rem 0 0;
+  font-size: var(--as-font-size-lg);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.state[data-tone='warning'] {
+  color: var(--as-warning);
+}
+
+.state[data-tone='danger'] {
+  color: var(--as-danger);
+}
+
+.alert {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
+}
+
+.nodes {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--as-font-size-sm);
+}
+
+.nodes :is(th, td) {
+  block-size: var(--as-row-h);
+  padding: 0;
+  padding-inline-start: 0.75rem;
+  border-block-end: var(--as-border-w) solid var(--as-border);
+  font-weight: var(--as-font-weight-regular);
+  text-align: end;
+}
+
+.nodes thead th {
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-xs);
+  font-weight: var(--as-font-weight-medium);
+}
+
+.nodes tr > :first-child {
+  padding-inline-start: 0;
+  text-align: start;
+}
+
+.nodes tbody th > span {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.nodes em {
+  color: var(--as-danger);
+  font-style: normal;
+}
+
+.facts {
+  margin: 1.5rem 0 0;
+  font-size: var(--as-font-size-sm);
+}
+
+.facts > div {
+  display: grid;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  min-block-size: 1.5rem;
+}
+
+.facts dt {
+  color: var(--as-text-dimmed);
+}
+
+.facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}

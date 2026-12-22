@@ -1,5 +1,18 @@
 import { useState } from 'react';
-import { Button, Collapse, Group, Modal, NumberInput, Radio, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
+import {
+  Button,
+  Collapse,
+  Group,
+  Modal,
+  NumberInput,
+  Radio,
+  SimpleGrid,
+  Stack,
+  Switch,
+  Text,
+  TextInput,
+} from '@mantine/core';
 import { useForm } from '@mantine/form';
 
 import { useCreateRule } from '../../kernel/auth/useCreateRule.ts';
@@ -7,6 +20,7 @@ import { kindOfRole } from '../../kernel/api/resourceId.ts';
 import { useCluster, useRoleIds } from '../clusters/index.ts';
 import { useCreateSubscription, type CreateSubscriptionRequest, type LifecycleOutcomeView } from './api.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { ICON } from '../../ui/icons.ts';
 import { focusFirstInvalid, serverFieldErrors } from '../../ui/formErrors.ts';
 import { heldOf } from '../../ui/held.ts';
 import { NodeOutcomeSummary } from '../../ui/NodeOutcomeSummary.tsx';
@@ -41,9 +55,6 @@ const EMPTY: FormState = {
 };
 
 const FIELDS = Object.keys(EMPTY);
-const ADDRESS_HELP =
-  'Messages are sent to a destination; the subscription binds to it. A destination that does not exist yet is created with the subscription.';
-
 /**
  * Create a subscription across every live node of a cluster.
  *
@@ -83,11 +94,9 @@ export function CreateSubscriptionForm({
     validate: {
       destination: (value) => {
         if (!bound) return null;
-        return value.trim()
-          ? destinationRule.problem(value)
-          : 'A destination is required — a subscription binds to one.';
+        return value.trim() ? destinationRule.problem(value) : 'Name a destination.';
       },
-      name: (value) => (value.trim() ? subscriptionRule.problem(value) : 'A subscription name is required.'),
+      name: (value) => (value.trim() ? subscriptionRule.problem(value) : 'Name the subscription.'),
     },
     // What was previewed or created no longer describes the form once a field changes.
     onValuesChange: () => {
@@ -156,70 +165,80 @@ export function CreateSubscriptionForm({
     <Modal opened={opened} onClose={close} title="New subscription" size="lg">
       <form noValidate onSubmit={submit(false)}>
         <Stack gap="md">
-          {bound ? (
-            <DestinationPicker
-              clusterId={clusterId}
-              {...form.getInputProps('destination')}
-              value={form.values.destination}
-              label="Destination"
-              description={[ADDRESS_HELP, destinationRule.restriction].filter(Boolean).join(' ')}
+          {/* Both are needed and everything else has a default, so neither is starred. */}
+          <SimpleGrid cols={bound ? 2 : 1} spacing="lg">
+            {bound ? (
+              <DestinationPicker
+                clusterId={clusterId}
+                {...form.getInputProps('destination')}
+                value={form.values.destination}
+                label="Destination"
+                description={destinationRule.restriction ?? undefined}
+                unknownHint="New: it is created with the subscription."
+              />
+            ) : null}
+            <TextInput
+              label="Name"
+              description={subscriptionRule.restriction ?? undefined}
+              {...form.getInputProps('name')}
+              required
+              withAsterisk={false}
             />
-          ) : null}
-
-          <TextInput
-            label="Subscription name"
-            description={subscriptionRule.restriction ?? undefined}
-            {...form.getInputProps('name')}
-            required
-          />
+          </SimpleGrid>
 
           {bound ? (
             <>
               <Radio.Group
                 label="Routing type"
-                description="ANYCAST delivers each message to one consumer; MULTICAST delivers to every subscriber. This cannot be changed once the subscription exists."
+                description="Anycast gives each message to one subscription of the destination, multicast to every one. It cannot be changed later."
                 {...form.getInputProps('routingType')}
               >
-                <Group gap="lg" mt="xs">
+                <SimpleGrid cols={2} spacing="lg" mt="sm">
                   <Radio value="ANYCAST" label="Anycast" />
                   <Radio value="MULTICAST" label="Multicast" />
-                </Group>
+                </SimpleGrid>
               </Radio.Group>
 
               <Switch
                 label="Durable"
-                description="A durable subscription and its messages survive a broker restart."
+                description="Kept when the broker restarts; without it the subscription and its messages are lost."
                 {...form.getInputProps('durable', { type: 'checkbox' })}
               />
 
               <div>
                 <Button
-                  variant="subtle"
+                  variant="default"
                   size="xs"
-                  px={0}
+                  leftSection={
+                    advanced ? (
+                      <IconChevronDown size={ICON.sm} aria-hidden />
+                    ) : (
+                      <IconChevronRight size={ICON.sm} aria-hidden />
+                    )
+                  }
                   onClick={() => setAdvanced((a) => !a)}
                   aria-expanded={advanced}
                 >
-                  {advanced ? 'Hide advanced configuration' : 'Advanced configuration'}
+                  More options
                 </Button>
                 <Collapse expanded={advanced}>
                   <Stack gap="sm" mt="sm">
                     <TextInput
                       label="Filter"
-                      description="A JMS selector; only matching messages are accepted. Leave empty to accept all."
+                      description="A JMS selector"
                       placeholder="colour = 'red'"
                       {...form.getInputProps('filter')}
                     />
                     <NumberInput
                       label="Max consumers"
-                      description="-1 for unlimited."
+                      description="-1 for no limit"
                       {...form.getInputProps('maxConsumers')}
                       allowDecimal={false}
                       min={-1}
                     />
                     <NumberInput
                       label="Ring size"
-                      description="Retain at most this many messages. -1 for unlimited."
+                      description="Keeps only the newest; -1 for no limit"
                       {...form.getInputProps('ringSize')}
                       allowDecimal={false}
                       min={-1}
@@ -228,11 +247,7 @@ export function CreateSubscriptionForm({
                       label="Purge when the last consumer disconnects"
                       {...form.getInputProps('purgeOnNoConsumers', { type: 'checkbox' })}
                     />
-                    <Switch
-                      label="Exclusive"
-                      description="Route to one consumer at a time."
-                      {...form.getInputProps('exclusive', { type: 'checkbox' })}
-                    />
+                    <Switch label="Exclusive" {...form.getInputProps('exclusive', { type: 'checkbox' })} />
                   </Stack>
                 </Collapse>
               </div>
@@ -247,7 +262,7 @@ export function CreateSubscriptionForm({
             {preview ? (
               <Stack gap="xs">
                 <Text size="xs" c="dimmed">
-                  Nothing has been created yet. This is what would happen:
+                  Nothing is created yet. This would happen:
                 </Text>
                 <NodeOutcomeSummary outcome={preview} />
               </Stack>

@@ -50,7 +50,7 @@ describe('CreateSubscriptionForm', () => {
     renderWithProviders(<Harness />);
 
     expect(await screen.findByRole('textbox', { name: /destination/i })).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: /subscription name/i })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /^name/i })).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: /routing type/i })).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: /durable/i })).toBeInTheDocument();
   });
@@ -60,11 +60,23 @@ describe('CreateSubscriptionForm', () => {
     const user = userEvent.setup();
     renderWithProviders(<Harness />);
 
-    const name = await screen.findByRole('textbox', { name: /subscription name/i });
+    const name = await screen.findByRole('textbox', { name: /^name/i });
     await user.click(name);
     await user.tab();
 
-    expect(await screen.findByText('A subscription name is required.')).toBeInTheDocument();
+    expect(await screen.findByText('Name the subscription.')).toBeInTheDocument();
+  });
+
+  it('says what a routing type does, that it cannot be changed, and what durable keeps', async () => {
+    server.use(emptySubscriptions());
+    renderWithProviders(<Harness />);
+
+    expect(await screen.findByRole('radiogroup', { name: 'Routing type' })).toHaveAccessibleDescription(
+      /Anycast .* one subscription .* multicast to every one\. It cannot be changed later\./,
+    );
+    expect(screen.getByRole('switch', { name: /^Durable/ })).toHaveAccessibleDescription(
+      /Kept when the broker restarts/,
+    );
   });
 
   it('keeps submit enabled and explains the problem on activation, never silently disabled', async () => {
@@ -78,7 +90,7 @@ describe('CreateSubscriptionForm', () => {
     await user.click(create);
 
     // It reported what is wrong rather than doing nothing.
-    expect(await screen.findByText('A subscription name is required.')).toBeInTheDocument();
+    expect(await screen.findByText('Name the subscription.')).toBeInTheDocument();
     expect(screen.getByText('Fix the fields above to continue.')).toBeInTheDocument();
   });
 
@@ -123,11 +135,11 @@ describe('CreateSubscriptionForm', () => {
     renderWithProviders(<Harness />);
 
     await user.type(await screen.findByRole('textbox', { name: /destination/i }), 'orders');
-    await user.type(screen.getByRole('textbox', { name: /subscription name/i }), 'orders');
+    await user.type(screen.getByRole('textbox', { name: /^name/i }), 'orders');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
 
     expect(await screen.findByText('Would apply to 1 of 2 nodes, 1 not live and will be skipped')).toBeInTheDocument();
-    expect(screen.getByText('Nothing has been created yet. This is what would happen:')).toBeInTheDocument();
+    expect(screen.getByText('Nothing is created yet. This would happen:')).toBeInTheDocument();
   });
 
   it('sends autoCreateAddress, the key the server reads', async () => {
@@ -151,7 +163,7 @@ describe('CreateSubscriptionForm', () => {
     renderWithProviders(<Harness />);
 
     await user.type(await screen.findByRole('textbox', { name: /destination/i }), 'orders');
-    await user.type(screen.getByRole('textbox', { name: /subscription name/i }), 'orders');
+    await user.type(screen.getByRole('textbox', { name: /^name/i }), 'orders');
     await user.click(screen.getByRole('button', { name: 'Preview' }));
 
     await waitFor(() => expect(bodies).toHaveLength(1));
@@ -196,7 +208,7 @@ describe('CreateSubscriptionForm', () => {
     const user = userEvent.setup();
     renderWithProviders(<Harness />);
 
-    await user.type(await screen.findByRole('textbox', { name: /subscription name/i }), 'orders');
+    await user.type(await screen.findByRole('textbox', { name: /^name/i }), 'orders');
     expect(screen.queryByRole('textbox', { name: /destination/i })).not.toBeInTheDocument();
     expect(screen.queryByRole('radiogroup', { name: /routing type/i })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Preview' }));
@@ -222,7 +234,7 @@ describe('CreateSubscriptionForm', () => {
     renderWithProviders(<CreateSubscriptionForm clusterId="c1" opened onClose={onClose} />);
 
     await user.type(await screen.findByRole('textbox', { name: /destination/i }), 'orders');
-    await user.type(screen.getByRole('textbox', { name: /subscription name/i }), 'orders');
+    await user.type(screen.getByRole('textbox', { name: /^name/i }), 'orders');
     await user.click(screen.getByRole('button', { name: 'Create subscription' }));
 
     await waitFor(() => expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h-1' })));
@@ -235,7 +247,7 @@ describe('CreateSubscriptionForm', () => {
       const user = userEvent.setup();
       renderWithProviders(<Harness />);
 
-      const name = await screen.findByRole('textbox', { name: /subscription name/i });
+      const name = await screen.findByRole('textbox', { name: /^name/i });
       expect(await screen.findByText('You may create subscriptions under: orders.#.')).toBeInTheDocument();
 
       // No blur, no submit: the problem shows while the name is being typed.
@@ -268,7 +280,7 @@ describe('CreateSubscriptionForm', () => {
       const user = userEvent.setup();
       renderWithProviders(<Harness />);
 
-      await user.type(await screen.findByRole('textbox', { name: /subscription name/i }), 'anything.at.all');
+      await user.type(await screen.findByRole('textbox', { name: /^name/i }), 'anything.at.all');
       expect(screen.queryByText(/You may create subscriptions under/)).not.toBeInTheDocument();
       expect(screen.queryByText(/is outside the patterns/)).not.toBeInTheDocument();
     });

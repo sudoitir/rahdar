@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
@@ -100,6 +100,9 @@ function mockRabbit(states: Parameters<typeof ledger>[0] = {}) {
   return seen;
 }
 
+/** The record is listed; the pane beside the list repeats its body. */
+const listed = () => waitFor(() => within(screen.getByRole('grid', { name: 'Messages' })).getByText('value-0'));
+
 describe('MessagesView on a RabbitMQ cluster', () => {
   it('replaces the page with why the cluster cannot browse, with the driver reason, and asks for no messages', async () => {
     subscriptionName = 'rabbitmq.stream/orders';
@@ -132,12 +135,39 @@ describe('MessagesView on a RabbitMQ cluster', () => {
     const seen = mockRabbit();
     renderWithProviders(<MessagesView />);
 
-    expect(await screen.findByText('value-0')).toBeInTheDocument();
+    await listed();
     expect(seen[0].searchParams.get('partition')).toBe('0');
     expect(screen.queryByRole('textbox', { name: 'Partition' })).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Partition' })).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Start from' })).toBeInTheDocument();
-    expect(screen.getByText('Stream')).toBeInTheDocument();
+    expect(screen.getByText('Stream, 1 record')).toBeInTheDocument();
+  });
+
+  it('goes on through a stream by its offsets, in both directions', async () => {
+    subscriptionName = 'rabbitmq.stream/orders';
+    searchState = { from: 'offset', value: '600' };
+    const seen = mockRabbit();
+    server.use(
+      http.get('*/api/v1/clusters/r1/resources/*/messages', ({ request }) => {
+        seen.push(new URL(request.url));
+        const at = Number(new URL(request.url).searchParams.get('value'));
+        return HttpResponse.json({
+          data: [{ position: String(at), size: 1, timestamp: null, bodyPreview: `value-${at}`, redactions: [] }],
+          count: null,
+          page: 1,
+          pageSize: 200,
+          hasNext: true,
+          node: null,
+          log: { partition: 0, start: 0, end: 900, next: at + 1, retentionMoved: false, uncommittedHidden: false },
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await user.click(await screen.findByRole('button', { name: 'Next records, from offset 601' }));
+    await user.click(await screen.findByRole('button', { name: 'Earlier records, from offset 401' }));
+    await waitFor(() => expect(seen.at(-1)!.searchParams.get('value')).toBe('401'));
+    expect(seen.at(-1)!.searchParams.get('partition')).toBe('0');
   });
 
   it('follows a stream from its end, and says the end is an estimate', async () => {
@@ -150,7 +180,7 @@ describe('MessagesView on a RabbitMQ cluster', () => {
     );
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
-    await screen.findByText('value-0');
+    await listed();
 
     await user.click(screen.getByRole('switch', { name: 'Follow' }));
     await waitFor(() => expect(EventSourceStub.instances).toHaveLength(1));

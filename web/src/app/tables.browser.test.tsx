@@ -80,7 +80,9 @@ const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => r
 /** The ids of the data columns the grid draws, in order: its header cells by name, the checkbox and menu columns aside. */
 function visibleIds(view: TableView_, grid: HTMLElement): string[] {
   return [...headerCells(grid)].flatMap((cell) => {
-    const column = view.columns.find((c) => c.label === cell.textContent.trim());
+    // A head that draws something other than its name, or a short form of it, carries the name itself.
+    const name = cell.getAttribute('aria-label') ?? cell.textContent.trim();
+    const column = view.columns.find((c) => c.header === name || c.label === name);
     return column ? [column.id] : [];
   });
 }

@@ -18,7 +18,7 @@ Artemis 只能在同一个 broker 内的队列之间移动消息，不能把消�
 | **复制（Copy）** | 源队列保持不变，目标队列收到一份完整的副本。 |
 | **重新分配到某个节点（Redistribute to a node）** | 把消息移到同一集群另一个在线节点上的*同名*队列，适用于集群队列的积压集中在某一个节点上的情况。 |
 
-迁移的对象就是 Messages 页面当前选中的内容：你勾选的行、筛选框里 selector 匹配的所有消息，或者整个队列。
+迁移的对象就是 Messages 页面当前选中的内容：你勾选的行、筛选框里 selector 匹配的所有消息，或者整个队列。**Transfer…** 和 **Redistribute to node…** 在该页面的 **Actions** 菜单里。
 
 ## 移动如何保证消息不丢 {#how-a-move-keeps-the-messages-safe}
 

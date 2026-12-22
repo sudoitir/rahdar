@@ -135,14 +135,14 @@ describe('MessagesView', () => {
     }
   });
 
-  it('is one page named Messages, with the subscription beside its title and the way back to all subscriptions', async () => {
+  it('is one page named by its subscription, with the way back to all subscriptions', async () => {
     mockCluster([endpoint('n1', 'primary')]);
     renderWithProviders(<MessagesView />);
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Messages' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'PHASE3.SRC' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    expect(screen.getByText('PHASE3.SRC')).toBeInTheDocument();
-    expect(screen.getByText('All subscriptions')).toBeInTheDocument();
+    expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Subscriptions')).toBeVisible();
+    expect(await screen.findByRole('grid', { name: 'Messages' })).toBeInTheDocument();
   });
 
   it('says the cluster cannot browse messages, with its reason, instead of listing a page it cannot read', async () => {
@@ -242,14 +242,14 @@ describe('MessagesView', () => {
     expect(await screen.findByText('This page is a window of the queue')).toBeInTheDocument();
     expect(screen.getByText('The broker returns at most 400 messages of a browse.')).toBeInTheDocument();
     expect(screen.getByText('Raise maxBrowsePageSize on the broker.')).toBeInTheDocument();
-    expect(screen.getByText(/5000 messages/)).toBeInTheDocument();
+    expect(screen.getByText(/5,000 messages/)).toBeInTheDocument();
   });
 
-  it('teaches what a subscription is when it has no messages, and clears the selector when one emptied it', async () => {
+  it('says the next action when the subscription has no messages, and clears the selector when one emptied it', async () => {
     mockCluster([endpoint('n1', 'primary')]);
     const { unmount } = renderWithProviders(<MessagesView />);
     expect(await screen.findByText('This subscription has no messages')).toBeInTheDocument();
-    expect(screen.getByText(/Messages wait in a subscription until a consumer takes them/)).toBeInTheDocument();
+    expect(screen.getByText('Send adds one.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
     unmount();
 
@@ -292,13 +292,16 @@ describe('MessagesView', () => {
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
 
-    // The gate wraps the button once the grants say no, so it is looked up again rather than held.
-    await vi.waitFor(() => expect(screen.getByRole('button', { name: 'Purge subscription' })).toBeDisabled());
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    const purge = await screen.findByRole('menuitem', { name: /^Purge subscription/ });
+    await vi.waitFor(() => expect(purge).toHaveAttribute('aria-disabled', 'true'));
     expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
 
-    await user.click(screen.getByRole('button', { name: 'Why purging this subscription is unavailable' }));
-    expect(await screen.findByText(/You do not have the "Purge subscriptions" permission/)).toBeInTheDocument();
+    await user.click(purge);
+    const why = await screen.findByRole('dialog', { name: 'Why purging this subscription is unavailable' });
+    expect(why).toHaveTextContent('You do not have the "Purge subscriptions" permission');
     await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     await user.click(screen.getByRole('button', { name: 'Why sending a message is unavailable' }));
     expect(await screen.findByText(/You do not have the "Send messages" permission/)).toBeInTheDocument();
   });
@@ -396,7 +399,7 @@ describe('MessagesView', () => {
     renderWithProviders(<MessagesView />);
 
     // The count and the node it was read from — the second endpoint, not the first listed.
-    expect(await screen.findByText(/3 messages · read from secondary/)).toBeInTheDocument();
+    expect(await screen.findByText('3 messages, read from secondary')).toBeInTheDocument();
     const rows = await screen.findAllByRole('row');
     // Row 0 is the header.
     expect(rows).toHaveLength(4);
@@ -408,8 +411,173 @@ describe('MessagesView', () => {
 
     await user.click(within(rows[2]).getByText('order A-2'));
 
+    const pane = screen.getByRole('region', { name: 'The open record' });
+    expect(within(pane).getByRole('heading', { name: '102' })).toBeInTheDocument();
+    expect(await within(pane).findByText('A-2')).toBeInTheDocument();
+    expect(searchState).toMatchObject({ record: '102' });
+
+    // Everything it carries is one step further, at an address of its own.
+    await user.click(within(pane).getByRole('button', { name: 'Details' }));
     const drawer = await screen.findByRole('dialog', { name: 'Message 102' });
     expect(await within(drawer).findByText('A-2')).toBeInTheDocument();
+  });
+
+  it('pages through a queue, and reads smaller pages when the broker cut one short, from the same message', async () => {
+    const seen: URLSearchParams[] = [];
+    mockCluster([endpoint('n1', 'primary')]);
+    server.use(
+      http.get('*/api/v1/clusters/c1/resources/artemis.queue/PHASE3.SRC/messages', ({ request }) => {
+        const asked = new URL(request.url).searchParams;
+        seen.push(asked);
+        const size = Number(asked.get('size'));
+        const from = (Number(asked.get('page') ?? 1) - 1) * size;
+        // The broker sends 60 at most: its byte budget.
+        const data = Array.from({ length: Math.min(size, 60) }, (_, i) => ({
+          position: String(from + i),
+          durable: true,
+          priority: 4,
+          timestamp: 1789847475826,
+          expiration: 0,
+          size: 100_000,
+          bodyPreview: `m-${from + i}`,
+          bodyTruncated: false,
+          propertyCount: 0,
+          redactions: [],
+        }));
+        return HttpResponse.json({
+          data,
+          count: 500,
+          page: Number(asked.get('page') ?? 1),
+          pageSize: size,
+          hasNext: true,
+          truncated: size > 60,
+          node: 'n1',
+        });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+
+    expect(await screen.findByText('page 1 of 3')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('page 2 of 3')).toBeInTheDocument();
+    expect(screen.getByText(/Cut short after 60 messages/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Pages of 50' }));
+    // Message 200 opened page 2 of 200, and opens page 5 of 50.
+    await waitFor(() => expect(seen.at(-1)!.get('page')).toBe('5'));
+    expect(seen.at(-1)!.get('size')).toBe('50');
+    expect(await screen.findByText('page 5 of 10')).toBeInTheDocument();
+    expect(screen.queryByText(/Cut short/)).not.toBeInTheDocument();
+  });
+
+  it('gives the fields of JSON messages a column each, and says in the pane what is not as usual', async () => {
+    const summary = (position: string, extra: object) => ({
+      position,
+      type: 3,
+      durable: true,
+      priority: 4,
+      timestamp: 1789847475826,
+      expiration: 0,
+      size: 40,
+      groupId: null,
+      correlationId: null,
+      bodyPreview: '{"state":"new","amount":12}',
+      bodyTruncated: false,
+      propertyCount: 1,
+      redactions: [],
+      ...extra,
+    });
+    mockCluster([endpoint('n1', 'primary')]);
+    server.use(
+      http.get('*/api/v1/clusters/c1/resources/artemis.queue/PHASE3.SRC/messages', () =>
+        HttpResponse.json({
+          data: [
+            summary('1', { durable: false, priority: 9, correlationId: 'corr-1' }),
+            // Dropped whole by a rule: its marker is not a list of values.
+            summary('2', { bodyPreview: '[dropped card data]' }),
+          ],
+          count: 2,
+          page: 1,
+          pageSize: 200,
+          node: 'n1',
+        }),
+      ),
+      http.get('*/api/v1/clusters/c1/resources/artemis.queue/PHASE3.SRC/messages/1', () =>
+        HttpResponse.json({
+          ...summary('1', {}),
+          body: null,
+          bodyEncoding: 'TEXT',
+          node: 'n1',
+          stringProperties: { region: 'eu', ssn: '[redacted national id]' },
+          intProperties: { attempt: 2 },
+          longProperties: {},
+          doubleProperties: {},
+          booleanProperties: {},
+          redactions: [
+            {
+              location: 'PROPERTY',
+              path: 'ssn',
+              dataClass: 'ID',
+              label: 'national id',
+              action: 'REDACT',
+              clear: false,
+            },
+          ],
+          withheld: [{ location: 'BODY', reason: 'The body is not text, so no rule can read it.' }],
+        }),
+      ),
+    );
+    renderWithProviders(<MessagesView />);
+
+    const grid = await screen.findByRole('grid', { name: 'Messages' });
+    expect(await within(grid).findByRole('columnheader', { name: 'state' })).toBeInTheDocument();
+    expect(within(grid).getByRole('gridcell', { name: '12' })).toBeInTheDocument();
+    expect(within(grid).getByText('[dropped card data]')).toBeInTheDocument();
+
+    const pane = within(screen.getByRole('region', { name: 'The open record' }));
+    const said = (term: string) => pane.getByText(term).nextSibling;
+    expect(said('Durable')).toHaveTextContent('No');
+    expect(said('Priority')).toHaveTextContent('9');
+    expect(said('Correlation ID')).toHaveTextContent('corr-1');
+    await pane.findByText('Properties');
+    expect(said('ssn')).toHaveTextContent('Masked');
+    expect(said('attempt')).toHaveTextContent('2');
+    expect(pane.getByText('Body withheld')).toBeInTheDocument();
+  });
+
+  it('opens the actions from the keyboard and hands the focus back', async () => {
+    mockCluster([endpoint('n1', 'primary')]);
+    server.use(
+      // More than none, so that a selector has something to match; the page itself could not be listed.
+      http.get('*/api/v1/clusters/c1/resources/artemis.queue/PHASE3.SRC/messages', () =>
+        HttpResponse.json({ data: [], count: 3, page: 1, pageSize: 200, node: 'n1' }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await screen.findByText(/^3 messages/);
+    const actions = await screen.findByRole('button', { name: 'Actions' });
+    actions.focus();
+    await user.keyboard('{Enter}');
+    const menu = await screen.findByRole('menu', { name: 'Actions' });
+    await waitFor(() => expect(menu).toContainElement(document.activeElement as HTMLElement));
+    // What destroys stands by itself, last, as in a row's menu.
+    const destroy = within(menu).getByRole('group', { name: 'Destroy' });
+    const names = within(destroy)
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent);
+    expect(names).toEqual(['Delete by selector…', 'Expire by selector…', 'Purge subscription…']);
+    expect(within(menu).queryByRole('button')).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(actions).toHaveFocus());
+
+    // So does a dialog that one of the items opened.
+    await user.click(actions);
+    await user.click(await screen.findByRole('menuitem', { name: 'Delete by selector…' }));
+    await screen.findByRole('dialog', { name: 'Delete by selector' });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(actions).toHaveFocus());
   });
 });
 
@@ -427,8 +595,9 @@ describe('the purge estimate', () => {
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
 
-    await user.click(await screen.findByRole('button', { name: 'Purge subscription' }));
-    const dialog = await screen.findByRole('dialog');
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Purge subscription/ }));
+    const dialog = await screen.findByRole('dialog', { name: /^Purge subscription/ });
 
     // An absent number reads as zero — the failure is stated instead.
     expect(await within(dialog).findByText(/The node timed out after 5s\./)).toBeInTheDocument();
@@ -456,8 +625,9 @@ describe('a purge the system refuses', () => {
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
 
-    await user.click(await screen.findByRole('button', { name: 'Purge subscription' }));
-    const dialog = await screen.findByRole('dialog');
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Purge subscription/ }));
+    const dialog = await screen.findByRole('dialog', { name: /^Purge subscription/ });
 
     expect(await within(dialog).findByText('The system refuses this purge right now')).toBeInTheDocument();
     expect(within(dialog).getAllByText(/The group has 2 members/).length).toBeGreaterThan(0);
@@ -485,8 +655,9 @@ describe('the purge and the bulk safety cap', () => {
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
 
-    await user.click(await screen.findByRole('button', { name: 'Purge subscription' }));
-    const dialog = await screen.findByRole('dialog');
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Purge subscription/ }));
+    const dialog = await screen.findByRole('dialog', { name: /^Purge subscription/ });
     expect(await within(dialog).findByText(/The node timed out after 5s\./)).toBeInTheDocument();
 
     await holdButton(within(dialog).getByRole('button', { name: 'Purge subscription' }));
@@ -512,8 +683,9 @@ describe('the purge and the bulk safety cap', () => {
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
 
-    await user.click(await screen.findByRole('button', { name: 'Purge subscription' }));
-    const dialog = await screen.findByRole('dialog');
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Purge subscription/ }));
+    const dialog = await screen.findByRole('dialog', { name: /^Purge subscription/ });
     expect(await within(dialog).findByText(/over the cap of 1,000/)).toBeInTheDocument();
 
     await holdButton(within(dialog).getByRole('button', { name: 'Purge anyway, over the cap' }));
@@ -639,5 +811,171 @@ describe('one message, from its row (ADR-0107)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Move message' }));
     expect(await screen.findByText('Moved message 206 in subscription "PHASE3.SRC"')).toBeInTheDocument();
     expect(posts).toEqual([{ positions: ['206'], target: 'artemis.queue/ARCHIVE' }]);
+  });
+});
+
+describe('what the open message is read from', () => {
+  const PATH = '*/api/v1/clusters/c1/resources/artemis.queue/PHASE3.SRC/messages';
+  const row = (position: string, extra: object = {}) => ({
+    position,
+    type: 3,
+    durable: true,
+    priority: 4,
+    timestamp: 1789847475826,
+    expiration: 0,
+    size: 40,
+    groupId: null,
+    correlationId: null,
+    bodyPreview: `m-${position}`,
+    bodyTruncated: false,
+    propertyCount: 1,
+    redactions: [],
+    ...extra,
+  });
+  const whole = (position: string) => ({
+    ...row(position),
+    body: `m-${position}`,
+    bodyEncoding: 'TEXT',
+    node: 'n1',
+    stringProperties: { tenant: 'acme' },
+    intProperties: {},
+    longProperties: {},
+    doubleProperties: {},
+    booleanProperties: {},
+    withheld: [],
+  });
+  const pageOf = (data: object[], page: number, count: number, pageSize = 200) => ({
+    data,
+    count,
+    page,
+    pageSize,
+    hasNext: page * pageSize < count,
+    node: 'n1',
+  });
+
+  it('is the page it is listed on, so a message past the first page opens with its properties', async () => {
+    mockCluster([endpoint('n1', 'primary')]);
+    server.use(
+      http.get(PATH, ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page') ?? 1);
+        return HttpResponse.json(pageOf([row(`${page}01`)], page, 250));
+      }),
+      // As a broker answers that cannot find a message by its id: it is on the page asked for, or nowhere.
+      http.get(`${PATH}/:position`, ({ request, params }) => {
+        const asked = new URL(request.url).searchParams;
+        return asked.get('page') === String(params.position)[0] && asked.get('size') === '200'
+          ? HttpResponse.json(whole(String(params.position)))
+          : HttpResponse.json({ title: 'Not found', detail: 'There is no such message.' }, { status: 404 });
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    const pane = within(await screen.findByRole('region', { name: 'The open record' }));
+    expect(await pane.findByText('acme')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Next' }));
+    const next = within(screen.getByRole('region', { name: 'The open record' }));
+    expect(await next.findByRole('heading', { name: '201' })).toBeInTheDocument();
+    expect(await next.findByText('acme')).toBeInTheDocument();
+    expect(screen.queryByText('There is no such message.')).not.toBeInTheDocument();
+
+    await user.click(next.getByRole('button', { name: 'Details' }));
+    expect(await within(await screen.findByRole('dialog')).findByText('acme')).toBeInTheDocument();
+  });
+
+  it('says that a listed message moved or was consumed, and not that it does not exist', async () => {
+    mockCluster([endpoint('n1', 'primary')]);
+    server.use(
+      http.get(PATH, () => HttpResponse.json(pageOf([row('1')], 1, 1))),
+      http.get(`${PATH}/:position`, () =>
+        HttpResponse.json({ title: 'Not found', detail: 'There is no such message.' }, { status: 404 }),
+      ),
+    );
+    renderWithProviders(<MessagesView />);
+    const pane = within(await screen.findByRole('region', { name: 'The open record' }));
+    expect(await pane.findByText(/it was consumed, or it moved to an earlier page/)).toBeInTheDocument();
+    expect(screen.queryByText('There is no such message.')).not.toBeInTheDocument();
+  });
+
+  it('stays the same message while its menu is open, though it is consumed meanwhile', async () => {
+    let consumed = false;
+    mockCluster([endpoint('n1', 'primary')]);
+    server.use(
+      http.get(PATH, () => HttpResponse.json(pageOf(consumed ? [row('2')] : [row('1'), row('2')], 1, 2))),
+      http.get(`${PATH}/:position`, ({ params }) => HttpResponse.json(whole(String(params.position)))),
+    );
+    const user = userEvent.setup();
+    const { client } = renderWithProviders(<MessagesView />);
+    const pane = () => within(screen.getByRole('region', { name: 'The open record' }));
+    await screen.findByRole('region', { name: 'The open record' });
+    await user.click(pane().getByRole('button', { name: 'Actions for 1' }));
+    const menu = await screen.findByRole('menu', { name: 'Actions for 1' });
+
+    consumed = true;
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole('rowheader', { name: /^1$/ })).not.toBeInTheDocument());
+    expect(pane().getByRole('heading', { name: '1' })).toBeInTheDocument();
+
+    await user.click(within(menu).getByRole('menuitem', { name: /^Delete…/ }));
+    expect(await screen.findByRole('dialog', { name: 'Delete message 1' })).toBeInTheDocument();
+    // The menu has closed: the pane goes on with what the page holds.
+    expect(await screen.findByRole('heading', { name: '2', hidden: true })).toBeInTheDocument();
+  });
+
+  it('is not the whole of a very large message, whose properties are said to be under Details', async () => {
+    const asked: string[] = [];
+    mockCluster([endpoint('n1', 'primary')]);
+    server.use(
+      http.get(PATH, () =>
+        HttpResponse.json(pageOf([row('1', { size: 70_000, propertyCount: 7, bodyTruncated: true })], 1, 1)),
+      ),
+      http.get(`${PATH}/:position`, ({ params }) => {
+        asked.push(String(params.position));
+        return HttpResponse.json(whole('1'));
+      }),
+    );
+    renderWithProviders(<MessagesView />);
+    const pane = within(await screen.findByRole('region', { name: 'The open record' }));
+    expect(pane.getByRole('heading', { name: 'Properties' })).toBeInTheDocument();
+    expect(pane.getByText(/^7 properties, not read .* Details shows them\.$/)).toBeInTheDocument();
+    expect(asked).toEqual([]);
+  });
+
+  it('says that a later page was drained, and not that the subscription is empty, and leads back to the first', async () => {
+    searchState = { page: 3 };
+    mockCluster([endpoint('n1', 'primary')]);
+    server.use(
+      http.get(PATH, ({ request }) => {
+        const page = Number(new URL(request.url).searchParams.get('page') ?? 1);
+        return HttpResponse.json(pageOf(page === 3 ? [] : [row('1')], page, 250));
+      }),
+      http.get(`${PATH}/:position`, () => HttpResponse.json(whole('1'))),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    expect(await screen.findByText('Nothing on this page any more')).toBeInTheDocument();
+    expect(screen.getByText(/250 are left, on earlier pages/)).toBeInTheDocument();
+    expect(screen.getByText('page 3, past the last of 2')).toBeInTheDocument();
+    expect(screen.queryByText('This subscription has no messages')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Go to the first page' }));
+    expect(await screen.findByText('page 1 of 2')).toBeInTheDocument();
+  });
+
+  it('is named by a copied link with the page and the filter it is listed under', async () => {
+    searchState = { page: 2, filter: "region = 'eu'" };
+    mockCluster([endpoint('n1', 'primary')]);
+    server.use(
+      http.get(PATH, () => HttpResponse.json(pageOf([row('201')], 2, 250))),
+      http.get(`${PATH}/:position`, () => HttpResponse.json(whole('201'))),
+    );
+    const user = userEvent.setup();
+    const copied = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue();
+    renderWithProviders(<MessagesView />);
+    await user.click(await screen.findByRole('button', { name: 'Actions for message 201' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Copy link to this message' }));
+    const link = new URL(copied.mock.lastCall![0]).searchParams;
+    expect(Object.fromEntries(link)).toMatchObject({ page: '2', filter: "region = 'eu'" });
+    copied.mockRestore();
   });
 });

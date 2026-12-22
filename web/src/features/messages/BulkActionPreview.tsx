@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Button, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
+import type { HostedDialogProps } from '../../kernel/actions/types.ts';
 import { subscriptionRefWords } from '../../kernel/api/resourceId.ts';
 import { useRoleIds } from '../clusters/index.ts';
 import { useClusterKinds } from '../../kernel/shell/useClusterSystem.ts';
@@ -25,16 +26,14 @@ export function BulkActionPreview({
   node,
   opened,
   onClose,
-  onDone,
-}: Readonly<{
-  clusterId: string;
-  subscriptionName: string;
-  action: MessageActionKind;
-  node?: string;
-  opened: boolean;
-  onClose: () => void;
-  onDone: () => void;
-}>) {
+}: Readonly<
+  HostedDialogProps & {
+    clusterId: string;
+    subscriptionName: string;
+    action: MessageActionKind;
+    node?: string;
+  }
+>) {
   const run = useMessageAction(clusterId, subscriptionName);
   const ids = useRoleIds(clusterId);
   const systemName = useClusterKinds(clusterId)?.system?.name ?? 'This system';
@@ -72,13 +71,9 @@ export function BulkActionPreview({
     focusFirstInvalid(form.getInputNode),
   );
 
-  const reset = () => {
+  const close = () => {
     form.reset();
     setPreview(null);
-  };
-
-  const close = () => {
-    reset();
     onClose();
   };
 
@@ -88,18 +83,14 @@ export function BulkActionPreview({
       {
         onSuccess: (r) => {
           announceResult(action, subscriptionRefWords(subscriptionName), r, preview?.affectedCount ?? 0);
-          reset();
-          onDone();
+          close();
         },
         onError: (e) =>
           announceFailure(
             action,
             `${messageCount(preview?.affectedCount ?? 0)} in subscription "${subscriptionRefWords(subscriptionName)}"`,
             e,
-            () => {
-              reset();
-              onDone();
-            },
+            close,
           ),
       },
     );

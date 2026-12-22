@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
-import { Button, Stack, Text } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
+import { IconEraser } from '@tabler/icons-react';
 
+import { useActionHost } from '../../kernel/actions/hostContext.ts';
+import type { HostedDialogProps } from '../../kernel/actions/types.ts';
 import type { ApiError } from '../../kernel/api/request.ts';
-import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { IdentityBasisNote } from '../../ui/IdentityBasisNote.tsx';
@@ -84,48 +87,51 @@ function Consequence({
   );
 }
 
-/**
- * Purge the whole subscription: the estimate first (the button is busy while it is taken), then a
- * held confirmation that states it and acts only when the button is pressed and held (ADR-0186).
- */
-export function PurgeSubscription({
-  clusterId,
-  subscriptionName,
-  node,
-  moves = false,
-}: Readonly<{
+interface PurgeProps {
   clusterId: string;
   subscriptionName: string;
   node?: string;
   /** The purge of a log moves the group's position to the end and deletes no record. */
   moves?: boolean;
-}>) {
+}
+
+/**
+ * Purge the whole subscription: the estimate first (the dialog is busy while it is taken), then a
+ * held confirmation that states it and acts only when the button is pressed and held (ADR-0186).
+ */
+function PurgeDialog({
+  clusterId,
+  subscriptionName,
+  node,
+  moves = false,
+  opened,
+  onClose,
+}: Readonly<PurgeProps & HostedDialogProps>) {
   const purge = usePurgeSubscription(clusterId, subscriptionName);
-  const [estimating, setEstimating] = useState(false);
-  const [opened, setOpened] = useState(false);
   // The whole preview, not just its count: the cap and whether the estimate is over it decide both
   // what the dialog says and whether the purge may override it.
   const [preview, setPreview] = useState<DryRunView | null>(null);
   const [failure, setFailure] = useState<ApiError | null>(null);
+  const [estimated, setEstimated] = useState(false);
   const overCap = preview?.overCap ?? false;
-  const gate = useMessageGate(clusterId, 'subscription:purge', 'Purge subscriptions', FEATURE.messagesPurge);
 
-  const estimate = () => {
-    setPreview(null);
-    setFailure(null);
-    setEstimating(true);
+  // Once for each time it is opened, however often React runs the effect: every estimate is a broker call and an audit row.
+  const asked = useRef(false);
+  const estimate = useEffectEvent(() => {
+    if (asked.current) return;
+    asked.current = true;
     purge.mutate(
       { node, dryRun: true },
       {
         onSuccess: (r) => setPreview('cap' in r ? r : null),
         onError: setFailure,
-        onSettled: () => {
-          setEstimating(false);
-          setOpened(true);
-        },
+        onSettled: () => setEstimated(true),
       },
     );
-  };
+  });
+  useEffect(() => {
+    if (opened) estimate();
+  }, [opened]);
 
   let confirmLabel = overCap ? 'Purge anyway, over the cap' : 'Purge subscription';
   if (moves) confirmLabel = preview ? `Skip ${records(preview.skippedCount)}` : 'Skip the records';
@@ -136,38 +142,51 @@ export function PurgeSubscription({
       {
         onSuccess: (r) => {
           announceResult('purge', subscriptionName, r, preview?.affectedCount ?? 0);
-          setOpened(false);
+          onClose();
         },
         onError: (e) => {
           // The system refuses it now (a group that began rebalancing after the estimate): its reason stays in
           // the dialog, which stays open and disabled, rather than passing in a toast.
           if (refusal(e)) setFailure(e);
-          announceFailure('purge', `subscription "${subscriptionName}"`, e, () => setOpened(false));
+          announceFailure('purge', `subscription "${subscriptionName}"`, e, onClose);
         },
       },
     );
 
+  return (
+    <ConfirmDialog
+      opened={opened}
+      onClose={onClose}
+      title={moves ? `Skip the records of ${subscriptionName}` : `Purge subscription ${subscriptionName}`}
+      consequence={
+        estimated ? (
+          <Consequence subscriptionName={subscriptionName} preview={preview} failure={failure} moves={moves} />
+        ) : (
+          `Counting what ${subscriptionName} holds…`
+        )
+      }
+      confirmLabel={confirmLabel}
+      tone="danger"
+      blocked={refusal(failure) ? failure.message : undefined}
+      pending={!estimated || purge.isPending}
+      onConfirm={confirm}
+    />
+  );
+}
+
+/** "Purge subscription…" in the subscription's menu: visible whatever the operator may do, with the reason when they may not. */
+export function PurgeSubscription(props: Readonly<PurgeProps>) {
+  const host = useActionHost();
+  const gate = useMessageGate(props.clusterId, 'subscription:purge', 'Purge subscriptions', FEATURE.messagesPurge);
   if (!gate) return null;
   return (
-    <>
-      <PermissionGate verdict={gate} what="purging this subscription">
-        <Button variant="default" disabled={gate.kind === 'blocked'} loading={estimating} onClick={estimate}>
-          Purge subscription
-        </Button>
-      </PermissionGate>
-      <ConfirmDialog
-        opened={opened}
-        onClose={() => setOpened(false)}
-        title={moves ? `Skip the records of ${subscriptionName}` : `Purge subscription ${subscriptionName}`}
-        consequence={
-          <Consequence subscriptionName={subscriptionName} preview={preview} failure={failure} moves={moves} />
-        }
-        confirmLabel={confirmLabel}
-        tone="danger"
-        blocked={refusal(failure) ? failure.message : undefined}
-        pending={purge.isPending}
-        onConfirm={confirm}
-      />
-    </>
+    <ActionMenuItem
+      label="Purge subscription…"
+      icon={<IconEraser size="1rem" aria-hidden />}
+      tone="danger"
+      verdict={gate}
+      onExplain={(verdict) => host.explain(verdict, 'purging this subscription')}
+      onSelect={() => host.open(PurgeDialog, props)}
+    />
   );
 }

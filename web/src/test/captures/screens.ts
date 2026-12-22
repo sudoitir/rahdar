@@ -1,5 +1,5 @@
 /**
- * The four screens that are captured, and the instant they are all seen at. Imported by the page
+ * The five screens that are captured, and the instant they are all seen at. Imported by the page
  * (`main.tsx`) and by the runner (`scripts/captures.ts`), so it imports nothing itself.
  */
 
@@ -16,11 +16,15 @@ export const CLUSTER_IDS = {
 /** The group on the topic whose messages are browsed. */
 export const BROWSED = 'kafka.group-topic/fulfilment/orders';
 
+/** The queue whose messages are browsed. */
+export const QUEUED = 'artemis.queue/DLQ';
+
 export const SCREENS = {
   dashboard: '/',
   overview: `/clusters/${CLUSTER_IDS.payments}`,
   subscriptions: `/clusters/${CLUSTER_IDS.payments}/subscriptions?sort=-depth`,
   messages: `/clusters/${CLUSTER_IDS.events}/subscriptions/${encodeURIComponent(BROWSED)}/messages?from=latest`,
+  queue: `/clusters/${CLUSTER_IDS.payments}/subscriptions/DLQ/messages`,
 } as const;
 
 export type ScreenName = keyof typeof SCREENS;

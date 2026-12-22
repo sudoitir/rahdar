@@ -9,11 +9,12 @@ import { routeColumns } from '../features/routing/columns.ts';
 import { eventColumns } from '../features/events/columns.ts';
 import { healthColumns, storeColumns } from '../features/lifecycle/columns.ts';
 import { itemColumns, previewColumns, runColumns } from '../features/bulk/columns.ts';
-import { deadLetterColumns, messageColumns, type DeadLetterRow } from '../features/messages/columns.ts';
+import { deadLetterColumns, type DeadLetterRow } from '../features/messages/columns.ts';
+import { recordColumns } from '../features/messages/recordColumns.tsx';
 import { consumerHealthColumns } from '../features/triage/columns.ts';
 import { nodeColumns, pathColumns, type NodeRow, type PathRow } from '../features/flow/columns.ts';
 import { pluginColumns } from '../features/plugins/columns.ts';
-import { subscriptionColumns } from '../features/resources/subscriptionColumns.ts';
+import { laneColumns } from '../features/resources/laneColumns.ts';
 import { resourceColumns } from '../features/resources/columns.tsx';
 import { searchColumns } from '../features/sql/columns.ts';
 import { transferColumns } from '../features/transfer/columns.ts';
@@ -27,6 +28,7 @@ import type { PluginUpdateView, PluginView } from '../features/plugins/api.ts';
 import { resourceId } from '../kernel/api/resourceId.ts';
 import { ADDRESS_KIND, destinationId, QUEUE_KIND, subscriptionId } from './wire.ts';
 import type { SubscriptionView } from '../features/resources/api.ts';
+import type { Standing } from '../features/resources/standing.ts';
 import type {
   DestinationView,
   ConnectionView,
@@ -206,9 +208,15 @@ const queue = (f: Fixture, i: number): SubscriptionView => ({
   totalScheduledCount: num(f, 2 + i),
   nodesPresent: 2,
   nodesTotal: 2,
+  clusterWide: false,
   paused: i === 2,
   perNode: [],
   allowedActions: [],
+});
+
+const laneOf = (s: SubscriptionView, i: number): Standing => ({
+  reading: { waiting: s.backlog.value ?? null, arriving: 118.4 + i, leaving: 97.2 + i, exit: 'open', tone: 'quiet' },
+  clock: { words: 'Growing 21.2/s', loud: true },
 });
 
 const address_ = (f: Fixture, i: number): DestinationView => ({
@@ -704,25 +712,19 @@ export const VIEWS: TableView_[] = [
   view({
     name: 'subscriptions',
     label: 'Subscriptions',
-    columns: subscriptionColumns(),
+    // Judged, so that the rates, which only a system that reports them has a column for, are there.
+    columns: laneColumns(
+      new Map((['normal', 'long'] as const).flatMap((f) => ROWS.map((i) => [queue(f, i).id, laneOf(queue(f, i), i)]))),
+      'artemis',
+      () => {},
+    ),
     rows: (f) => ROWS.map((i) => queue(f, i)),
     rowKey: (r) => r.name,
     selectable: true,
     menu: true,
-    identifiers: ['destination', 'subscription'],
-    visible1280: [
-      'destination',
-      'subscription',
-      'kind',
-      'owner',
-      'routingType',
-      'backlog',
-      'consumers',
-      'delivering',
-      'scheduled',
-      'paused',
-      'nodes',
-    ],
+    // The name stands before the destination in one cell, and is read from its start.
+    identifiers: [],
+    visible1280: ['subscription', 'in', 'lane', 'out', 'backlog', 'clock', 'consumers', 'delivering'],
   }),
   view({
     name: 'destinations',
@@ -798,13 +800,13 @@ export const VIEWS: TableView_[] = [
   view({
     name: 'messages',
     label: 'Messages',
-    columns: messageColumns(AUTO),
+    columns: recordColumns({ zone: AUTO, log: false, partitions: false, beside: false, shared: [] }),
     rows: (f) => ROWS.map((i) => message(f, i)),
     rowKey: (r) => r.position,
     selectable: true,
     menu: true,
     identifiers: [],
-    visible1280: ['position', 'timestamp', 'priority', 'durable', 'size', 'props', 'body'],
+    visible1280: ['time', 'position', 'body', 'priority', 'durable', 'props', 'size'],
   }),
   view({
     name: 'dead letters',
