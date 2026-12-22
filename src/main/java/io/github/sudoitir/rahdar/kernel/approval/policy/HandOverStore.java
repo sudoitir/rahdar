@@ -16,6 +16,7 @@ import tools.jackson.databind.json.JsonMapper;
 class HandOverStore {
 
     private static final String STAGED = "approval_policy_staged";
+    private static final String INSERT_STAGED = "INSERT INTO " + STAGED + ApprovalPolicyStore.VERSION_VALUES;
 
     private static final JsonMapper JSON = JsonMapper.builder().build();
     private static final TypeReference<List<LeftOut>> LEFT_OUT = new TypeReference<>() {};
@@ -84,7 +85,7 @@ class HandOverStore {
     }
 
     void add(PolicyVersion version) {
-        ApprovalPolicyStore.insert(jdbc, STAGED, version);
+        ApprovalPolicyStore.insert(jdbc, INSERT_STAGED, version);
     }
 
     /** Makes what waits part of the policies; a version that is there already stays as it is. How many moved. */
