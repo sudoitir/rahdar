@@ -1,10 +1,12 @@
 package io.github.sudoitir.rahdar.feature.triage;
 
+import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.rahdar.feature.alerting.AlertCondition;
 import io.github.sudoitir.rahdar.feature.alerting.AlertRuleSpec;
 import io.github.sudoitir.rahdar.feature.alerting.AlertScope;
 import io.github.sudoitir.rahdar.feature.alerting.Comparators;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth.Verdict;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -29,7 +31,9 @@ import tools.jackson.databind.ObjectMapper;
  * encoding; the rule form renders a severity select, so no operator types one.
  *
  * <p>A queue whose verdict is {@link Verdict#INSUFFICIENT_DATA} is unknown rather than inactive: a queue that merely
- * stopped being sampled must not resolve a stall that is still happening.
+ * stopped being sampled must not resolve a stall that is still happening. Where the system reports no rates at all that
+ * verdict is as far as the ladder ever goes, and the only fault it can find there is a backlog with no consumers: once
+ * that is over the alert must end, so such a queue is settled as soon as its backlog is known (ADR-0287).
  */
 @Component
 @Order(25)
@@ -40,6 +44,7 @@ public class HealthVerdictCondition implements AlertCondition {
     public static final String METRIC = "consumerHealth";
 
     private final ConsumerHealthService consumerHealth;
+    private final ClusterKinds kinds;
     private final ObjectMapper mapper;
 
     @Override
@@ -57,6 +62,8 @@ public class HealthVerdictCondition implements AlertCondition {
         Set<String> universe = new HashSet<>();
         Map<String, Double> active = new HashMap<>();
         Map<String, String> unknown = new HashMap<>();
+        boolean rated = kinds.reports(clusterId, MetricKeys.ENQUEUED.name())
+                || kinds.reports(clusterId, MetricKeys.ACKNOWLEDGED.name());
         for (ConsumerHealth health : consumerHealth.evaluate(clusterId)) {
             if (!scope.matchesDestination(health.destination()) || !scope.matchesSubscription(health.subscription())) {
                 continue;
@@ -64,6 +71,10 @@ public class HealthVerdictCondition implements AlertCondition {
             String key = "subscription:" + health.subscription();
             // No verdict this tick is not healthy, and not a resolution either.
             if (!health.verdict().known()) {
+                if (!rated && health.depth() != null) {
+                    universe.add(key);
+                    continue;
+                }
                 unknown.put(key, "no health verdict yet");
                 continue;
             }

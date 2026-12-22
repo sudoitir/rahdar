@@ -145,6 +145,16 @@ class ConsumerHealthServiceTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void backlogWithNoConsumersNeedsNoRate() {
+        givenCluster();
+        queue("orders", 0, 5_600, 0, false);
+        queue("done", 0, 0, 0, false);
+
+        assertThat(verdictFor("orders").verdict()).isEqualTo(Verdict.NO_CONSUMERS);
+        assertThat(verdictFor("done").verdict()).isEqualTo(Verdict.INSUFFICIENT_DATA);
+    }
+
+    @Test
     void consumersHoldingMessagesAndAckingNoneIsStalled() {
         givenCluster();
         // Delivering above zero: the consumers have the messages and are not acking.

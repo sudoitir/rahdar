@@ -46,7 +46,7 @@ public final class TriageViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "One of INSUFFICIENT_DATA, PAUSED, NO_CONSUMERS, BROKER_SLOW,"
+                    description = "One of PAUSED, NO_CONSUMERS, INSUFFICIENT_DATA, BROKER_SLOW,"
                             + " STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY.")
             String verdict,
 

@@ -23,6 +23,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
@@ -46,6 +47,7 @@ class ConsumerHealthUnknownBacklogTest {
 
     private final CrossNodeAggregator subscriptions = mock(CrossNodeAggregator.class);
     private final CurrentRates rates = mock(CurrentRates.class);
+    private final ClusterKinds kinds = mock(ClusterKinds.class);
     private ConsumerHealthService service;
 
     @BeforeEach
@@ -68,7 +70,8 @@ class ConsumerHealthUnknownBacklogTest {
                 cadence,
                 new ConsumerHealthProperties(0.01, 1, Duration.ofMinutes(10)),
                 mock(ClusterAccessGuard.class),
-                permissions);
+                permissions,
+                kinds);
         // Rates that would read as keeping up if the missing backlog were taken for an empty one.
         when(rates.read(CLUSTER, MetricKeys.ENQUEUED.name())).thenReturn(steady());
         when(rates.read(CLUSTER, MetricKeys.ACKNOWLEDGED.name())).thenReturn(steady());
@@ -86,6 +89,10 @@ class ConsumerHealthUnknownBacklogTest {
     }
 
     private static SubscriptionView view(String name, Backlog backlog) {
+        return view(name, backlog, 2, false);
+    }
+
+    private static SubscriptionView view(String name, Backlog backlog, long consumers, boolean paused) {
         return new SubscriptionView(
                 "kafka.group/" + name,
                 "kafka.group",
@@ -95,12 +102,13 @@ class ConsumerHealthUnknownBacklogTest {
                 Map.of(),
                 true,
                 backlog,
-                2,
+                consumers,
                 0,
                 0,
                 1,
                 1,
                 false,
+                paused,
                 List.of(),
                 List.of(),
                 null,
@@ -124,6 +132,18 @@ class ConsumerHealthUnknownBacklogTest {
     }
 
     @Test
+    void aSystemThatReportsNoRatesIsNotPromisedOneByTheNextSweep() {
+        when(rates.read(any(), anyString())).thenReturn(Map.of());
+
+        when(kinds.reports(CLUSTER, MetricKeys.ENQUEUED.name())).thenReturn(true);
+        assertThat(service.evaluate(CLUSTER).getLast().cause()).contains("one more sweep");
+        when(kinds.reports(CLUSTER, MetricKeys.ENQUEUED.name())).thenReturn(false);
+        ConsumerHealth health = service.evaluate(CLUSTER).getLast();
+        assertThat(health.verdict()).isEqualTo(Verdict.INSUFFICIENT_DATA);
+        assertThat(health.cause()).contains("reports no rates").doesNotContain("sweep");
+    }
+
+    @Test
     void itStandsBelowEveryKnownBacklogAndIsNotTheSameAsAnEmptyOne() {
         assertThat(sortedBy("-depth")).containsExactly("behind", "empty", "unknown");
         assertThat(sortedBy("depth")).containsExactly("unknown", "empty", "behind");
@@ -132,15 +152,58 @@ class ConsumerHealthUnknownBacklogTest {
 
     @Test
     void anAlertRuleReadsItAsUnknownSoItNeitherFiresNorResolves() {
-        Evaluation result = new HealthVerdictCondition(
-                        service, JsonMapper.builder().build())
-                .evaluate(
-                        CLUSTER,
-                        new AlertRuleSpec(
-                                UUID.randomUUID(), true, HealthVerdictCondition.METRIC, "GTE", 3.0, null, null));
+        Evaluation result = evaluated(true);
 
         assertThat(result.unknown()).containsKey("subscription:unknown");
         assertThat(result.universe()).contains("subscription:empty").doesNotContain("subscription:unknown");
         assertThat(result.active()).isEmpty();
+    }
+
+    /** A system that reports no rates, such as Kafka or RabbitMQ, with what the listing alone knows. */
+    private void withoutRates(SubscriptionView... rows) {
+        when(rates.read(eq(CLUSTER), anyString())).thenReturn(Map.of());
+        when(subscriptions.rollUp(CLUSTER)).thenReturn(List.of(rows));
+    }
+
+    private Evaluation evaluated(boolean rated) {
+        ClusterKinds kinds = mock(ClusterKinds.class);
+        when(kinds.reports(eq(CLUSTER), anyString())).thenReturn(rated);
+        return new HealthVerdictCondition(service, kinds, JsonMapper.builder().build())
+                .evaluate(
+                        CLUSTER,
+                        new AlertRuleSpec(
+                                UUID.randomUUID(), true, HealthVerdictCondition.METRIC, "GTE", 3.0, null, null));
+    }
+
+    @Test
+    void messagesThatWaitWithNoConsumersAreTroubleWithoutAnyRate() {
+        withoutRates(
+                view("deserted", Backlog.exact(5_600), 0, false),
+                view("caught-up", Backlog.exact(0), 0, false),
+                view("closed", Backlog.exact(9), 0, true),
+                view("read", Backlog.exact(9), 1, false),
+                view("unknown", new Backlog(null, Accuracy.UNAVAILABLE, "not given", false), 0, false));
+
+        assertThat(service.evaluate(CLUSTER))
+                .extracting(ConsumerHealth::verdict)
+                .containsExactly(
+                        Verdict.NO_CONSUMERS,
+                        Verdict.INSUFFICIENT_DATA,
+                        Verdict.PAUSED,
+                        Verdict.INSUFFICIENT_DATA,
+                        Verdict.INSUFFICIENT_DATA);
+        assertThat(evaluated(false).active()).containsOnlyKeys("subscription:deserted");
+    }
+
+    @Test
+    void anAlertOnThemEndsWhenConsumersReturnToASystemWithoutRates() {
+        withoutRates(
+                view("orders", Backlog.exact(40), 1, false),
+                view("unknown", new Backlog(null, Accuracy.UNAVAILABLE, "not given", false), 0, false));
+
+        assertThat(evaluated(false).universe()).containsExactly("subscription:orders");
+        assertThat(evaluated(false).unknown()).containsOnlyKeys("subscription:unknown");
+        // Where a rate is only missing for now, a stall may still be happening.
+        assertThat(evaluated(true).universe()).isEmpty();
     }
 }

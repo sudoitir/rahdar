@@ -10,15 +10,15 @@ queues worst-first and act on the cause rather than the symptom.
 ### Requirement: A queue's consumer health is one verdict from an ordered ladder
 
 The system SHALL classify each queue into exactly one verdict, evaluated as an ordered
-ladder where the first matching condition wins: `INSUFFICIENT_DATA`, `PAUSED`,
-`NO_CONSUMERS`, `BROKER_SLOW`, `STALLED`, `STARVED`, `FALLING_BEHIND`, `DRAINING`,
+ladder where the first matching condition wins: `PAUSED`, `NO_CONSUMERS`,
+`INSUFFICIENT_DATA`, `BROKER_SLOW`, `STALLED`, `STARVED`, `FALLING_BEHIND`, `DRAINING`,
 `HEALTHY`. The ladder SHALL be fixed and identical for every caller; it SHALL NOT be
 operator-configurable.
 
 #### Scenario: A queue with a backlog and no consumers
 
 - **WHEN** a queue has a depth above zero and no consumers attached
-- **THEN** its verdict is `NO_CONSUMERS`
+- **THEN** its verdict is `NO_CONSUMERS`, whether or not the system reports rates
 
 #### Scenario: A paused queue is not reported as a consumer fault
 
@@ -122,7 +122,7 @@ NOT substitute zero for a rate it could not compute.
 
 #### Scenario: A newly created queue
 
-- **WHEN** a queue has fewer than two samples within the evaluation window
+- **WHEN** a queue with consumers has fewer than two samples within the evaluation window
 - **THEN** its verdict is `INSUFFICIENT_DATA` and states that sampling has not yet
   established a rate
 

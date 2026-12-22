@@ -20,6 +20,7 @@ import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
@@ -75,6 +76,7 @@ public class ConsumerHealthService {
     private final ConsumerHealthProperties properties;
     private final ClusterAccessGuard clusterAccess;
     private final PermissionResolver permissions;
+    private final ClusterKinds kinds;
 
     /**
      * Every queue in the cluster, ranked worst-first unless the caller asked for another
@@ -136,13 +138,16 @@ public class ConsumerHealthService {
         Map<String, Double> slopes = series.depthSlopeBySubject(clusterId, DEPTH, from, to);
         Map<String, BrokerEventView> brokerSlow = brokerSlowByAddress(clusterId, to);
 
+        boolean measured = kinds.reports(clusterId, ADDED) || kinds.reports(clusterId, ACKED);
+
         return rows.stream()
-                .map(row -> classify(row, addRates, ackRates, slopes, brokerSlow))
+                .map(row -> classify(row, measured, addRates, ackRates, slopes, brokerSlow))
                 .toList();
     }
 
     private ConsumerHealth classify(
             SubscriptionView row,
+            boolean measured,
             Map<String, Reading> addRates,
             Map<String, Reading> ackRates,
             Map<String, Double> slopes,
@@ -171,7 +176,7 @@ public class ConsumerHealthService {
         boolean backlog = row.backlog().valueOrZero() >= properties.minBacklog();
         boolean acking = b.ackRate != null && b.ackRate > properties.idleAckRate();
 
-        ConsumerHealth verdict = unmeasuredOrUnattended(b, backlog, brokerSlow.get(row.destinationName()));
+        ConsumerHealth verdict = unmeasuredOrUnattended(b, measured, backlog, brokerSlow.get(row.destinationName()));
         if (verdict == null) {
             verdict = notAcknowledging(b, backlog, acking);
         }
@@ -189,19 +194,11 @@ public class ConsumerHealthService {
                 : row.name();
     }
 
-    /** Rungs 1-4 of the ladder: no rate to reason from, paused, nobody attached, or the broker's own word. */
-    private static ConsumerHealth unmeasuredOrUnattended(Builder b, boolean backlog, BrokerEventView slow) {
+    /** Rungs 1-4 of the ladder: paused, nobody attached, no rate to reason from, or the broker's own word. */
+    private static ConsumerHealth unmeasuredOrUnattended(
+            Builder b, boolean measured, boolean backlog, BrokerEventView slow) {
         SubscriptionView row = b.row;
-        // 1. No computable rate. Checked first: every verdict below reasons about rates,
-        //    and guessing from a depth alone is how "looks healthy" happens.
-        if (b.ackRate == null && b.addRate == null) {
-            return b.verdict(
-                    Verdict.INSUFFICIENT_DATA,
-                    "Not enough samples yet to measure throughput. A rate needs two sweeps of this"
-                            + " subscription; one more sweep will settle it.");
-        }
-
-        // 2. Paused. Ahead of every consumer verdict: a paused subscription holds a backlog with
+        // 1. Paused. Ahead of every consumer verdict: a paused subscription holds a backlog with
         //    no acknowledgements by design, which is indistinguishable from a stall by
         //    signal alone and entirely different in what the operator should do.
         if (row.paused()) {
@@ -214,12 +211,25 @@ public class ConsumerHealthService {
                                     + " a partial pause routes unevenly.");
         }
 
-        // 3. Nothing attached at all.
+        // 2. Nothing attached at all. Before any rate is asked for: messages that wait and nobody to take them are
+        //    the whole verdict, and a system that reports no rates would otherwise never get it (ADR-0287).
         if (row.totalConsumerCount() == 0 && backlog) {
             return b.verdict(
                     Verdict.NO_CONSUMERS,
                     "No consumers are attached, so nothing is draining this subscription. Start or fix the"
                             + " consuming application.");
+        }
+
+        // 3. No computable rate. Every verdict below reasons about rates, and guessing from a
+        //    depth alone is how "looks healthy" happens.
+        if (b.ackRate == null && b.addRate == null) {
+            return b.verdict(
+                    Verdict.INSUFFICIENT_DATA,
+                    measured
+                            ? "Not enough samples yet to measure throughput. A rate needs two sweeps of this"
+                                    + " subscription; one more sweep will settle it."
+                            : "This system reports no rates for a subscription, so whether its consumers keep up is"
+                                    + " not known. Watch its backlog over time.");
         }
 
         // 4. The broker's own verdict, which outranks anything derived (ADR-0044).
