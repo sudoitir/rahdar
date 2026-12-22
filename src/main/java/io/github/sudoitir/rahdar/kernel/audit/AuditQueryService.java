@@ -74,10 +74,10 @@ public class AuditQueryService {
     static final HeavyRequests.Endpoint EXPORT =
             new HeavyRequests.Endpoint("audit exports", 1, StatementTimeout.LONG, 1_000_000);
 
-    /** Without the hash of a gated request, which older releases wrote and which could confirm a guess of a secret. */
     private static final String COLUMNS = """
             id, parent_id, ts, username, host(source_ip) AS source_ip, request_id, action, target_type, target_name,
-            affected_count, outcome, dry_run, (params - 'paramsHash')::text AS params, error, cluster_name, node_id,
+            affected_count, outcome, dry_run, """ + ShownParams.SQL + """
+             AS params, error, cluster_name, node_id,
             outcome_detail::text AS outcome_detail""";
 
     /** The parameters that name a queue or address other than the one the event is about. */

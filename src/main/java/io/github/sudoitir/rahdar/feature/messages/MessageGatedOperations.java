@@ -283,7 +283,8 @@ class MessageGatedOperations {
 
             @Override
             public Set<String> redactedPaths() {
-                Set<String> paths = new LinkedHashSet<>(Set.of("/key/content", "/value/content"));
+                // The etag is taken of the content too, so a short record could be guessed from it.
+                Set<String> paths = new LinkedHashSet<>(Set.of("/key/content", "/value/content", "/etag"));
                 for (int i = 0; i < ProduceService.MAX_HEADERS; i++) {
                     paths.add("/headers/" + i + "/value");
                 }

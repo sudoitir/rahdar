@@ -197,7 +197,8 @@ class MessageServiceProduceTest {
         assertThat(params.getValue().toString())
                 .doesNotContain(SECRET)
                 .doesNotContain("order-7")
-                .contains("sha256");
+                .doesNotContain("sha256")
+                .contains("bytes=" + SECRET.length());
         ArgumentCaptor<Object> detail = ArgumentCaptor.forClass(Object.class);
         verify(audit).finish(eq(event), eq(false), eq(1L), eq(null), detail.capture());
         Map<String, Object> recorded = (Map<String, Object>) detail.getValue();

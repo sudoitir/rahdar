@@ -1,6 +1,6 @@
 # ADR-0240: Produce is previewed, pinned by an etag, gated, and audited without content
 
-- **Status**: accepted
+- **Status**: accepted. Amended 2026-12-22: the audit keeps sizes and no hashes
 - **Date**: 2026-12-03
 - **Deciders**: maintainers
 
@@ -20,7 +20,7 @@ Operators need to produce a record to a Kafka topic to prove a path: a key, a va
 ## Consequences
 
 - An operator sees what will be written and where before it is written, and an approver sees its shape without its content.
-- A low-entropy key's hash can be guessed. The key's preview is already governed, and the content itself is never stored.
+- The audit kept a SHA-256 of the key, the value and each header until 2026-12-22. Whoever could read it could check guesses of a short one offline, so it is no longer written, and what was written is left out when it is read.
 - Send and produce are two operations with two permissions; a role may send to queues without being able to write into topics.
 - Producing through a registry serde needs OpenBroker 0.15.0.
 
