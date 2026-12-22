@@ -24,6 +24,7 @@ _Others_
 * `i.g.s.r.p.s.CurrentRates`
 * `i.g.s.r.p.s.DeadLetterCache`
 * `i.g.s.r.p.s.DestinationNames`
+* `i.g.s.r.p.s.LogProgress`
 * `i.g.s.r.p.s.MetricHistoryStore`
 * `i.g.s.r.p.s.MetricSampleStore`
 * `i.g.s.r.p.s.MetricSampleWriter`

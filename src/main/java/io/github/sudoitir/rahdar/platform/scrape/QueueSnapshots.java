@@ -49,11 +49,49 @@ public class QueueSnapshots {
 
     private static final String OF_NODE = ROWS + "WHERE node_id = ?";
 
+    private static final String COUNTED = """
+            SELECT q.subscription, coalesce(max((q.native_attributes ->> '%1$s')::integer), 1) AS partitions,
+                   bool_and(coalesce(q.native_attributes ->> '%2$s', '') LIKE '%%' || ? || '%%')
+                   AND NOT EXISTS (SELECT 1 FROM metric_series s
+                                    WHERE s.cluster_id = ? AND s.subject_kind = 'QUEUE' AND s.metric = ?
+                                      AND s.subject_path = q.subscription) AS never
+              FROM subscription_snapshot q
+             WHERE q.cluster_id = ?
+               AND (q.native_attributes ->> '%1$s' IS NOT NULL OR q.native_attributes ->> '%2$s' IS NOT NULL)
+             GROUP BY q.subscription
+            """.formatted(QueueRow.PARTITIONS, QueueRow.UNCOUNTED);
+
     private static final TypeReference<Map<String, String>> ATTRIBUTES = new TypeReference<>() {};
 
     private final QueueSnapshotRepository repository;
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
+
+    /**
+     * What stands behind a subscription's counters.
+     *
+     * @param partitions how many partitions they add up
+     * @param counted false when the system never gave the counter asked about. One that it left out of a read, such as after a
+     *     broker restarted, may come back
+     */
+    public record Counted(int partitions, boolean counted) {}
+
+    /** What stands behind a counter of each subscription, for those with several partitions or without a counter. */
+    public Map<String, Counted> counted(UUID clusterId, String counter) {
+        Map<String, Counted> out = new HashMap<>();
+        jdbc.query(
+                COUNTED,
+                rs -> {
+                    out.put(
+                            rs.getString("subscription"),
+                            new Counted(rs.getInt("partitions"), !rs.getBoolean("never")));
+                },
+                counter,
+                clusterId,
+                counter,
+                clusterId);
+        return out;
+    }
 
     /** The reads in progress, by the clusters they are of. */
     private final ConcurrentMap<Set<UUID>, CompletableFuture<List<Totals>>> reading = new ConcurrentHashMap<>();
