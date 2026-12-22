@@ -17,7 +17,8 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
 }));
 
 const { BulkActionPreview } = await import('./BulkActionPreview.tsx');
-const { MessageActions } = await import('./MessageActions.tsx');
+const { ActionsMenu } = await import('./ActionsMenu.tsx');
+const { MessageActions, SelectorItem } = await import('./MessageActions.tsx');
 const { PurgeSubscription } = await import('./PurgeSubscription.tsx');
 const { SendMessage } = await import('./SendMessage.tsx');
 
@@ -68,14 +69,7 @@ function withToasts(ui: React.ReactElement) {
 describe('BulkActionPreview', () => {
   const open = (action: 'delete' | 'move' | 'retry') =>
     renderWithProviders(
-      <BulkActionPreview
-        clusterId="c1"
-        subscriptionName="ORDERS"
-        action={action}
-        opened
-        onClose={() => {}}
-        onDone={() => {}}
-      />,
+      <BulkActionPreview clusterId="c1" subscriptionName="ORDERS" action={action} opened onClose={() => {}} />,
     );
 
   it('gates "Run anyway" behind the typed subscription name when over cap', async () => {
@@ -135,14 +129,7 @@ describe('BulkActionPreview', () => {
     const user = userEvent.setup();
     renderWithProviders(
       withToasts(
-        <BulkActionPreview
-          clusterId="c1"
-          subscriptionName="ORDERS"
-          action="delete"
-          opened
-          onClose={() => {}}
-          onDone={() => {}}
-        />,
+        <BulkActionPreview clusterId="c1" subscriptionName="ORDERS" action="delete" opened onClose={() => {}} />,
       ),
     );
 
@@ -170,6 +157,15 @@ describe('BulkActionPreview', () => {
     expect(screen.queryByLabelText(/Type "ORDERS" to confirm/)).not.toBeInTheDocument();
   });
 });
+
+type User = ReturnType<typeof userEvent.setup>;
+
+/** The items in the subscription's menu, opened. */
+async function openMenu(user: User, items: React.ReactElement) {
+  const result = renderWithProviders(withToasts(<ActionsMenu>{items}</ActionsMenu>));
+  await user.click(await screen.findByRole('button', { name: 'Actions' }));
+  return result;
+}
 
 describe('MessageActions', () => {
   const selectTwo = () => (
@@ -298,7 +294,7 @@ describe('MessageActions', () => {
   it('keeps every action visible but disabled, with the reason, for an operator who may only read', async () => {
     signedInWith(['message:read']);
     const user = userEvent.setup();
-    renderWithProviders(selectTwo());
+    const { unmount } = renderWithProviders(selectTwo());
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled());
     expect(screen.getByRole('button', { name: 'Move' })).toBeDisabled();
@@ -307,12 +303,13 @@ describe('MessageActions', () => {
     expect(await screen.findByText(/You do not have the "Delete or expire messages" permission/)).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
-    // The selector menu keeps its items too; activating one explains instead of acting.
-    await user.click(screen.getByRole('button', { name: 'By selector…' }));
+    // The menu keeps its by-selector items too; activating one explains instead of acting.
+    unmount();
+    await openMenu(user, <SelectorItem clusterId="c1" subscriptionName="ORDERS" action="delete" />);
     const item = await screen.findByRole('menuitem', { name: /^Delete by selector/ });
-    expect(item).toHaveAttribute('aria-disabled', 'true');
+    await waitFor(() => expect(item).toHaveAttribute('aria-disabled', 'true'));
     await user.click(item);
-    const reason = await screen.findByRole('dialog', { name: 'Why delete by selector is unavailable' });
+    const reason = await screen.findByRole('dialog', { name: 'Why deleting by selector is unavailable' });
     expect(reason).toHaveTextContent('Delete or expire messages');
   });
 });
@@ -321,6 +318,8 @@ describe('Retry on a subscription that is or is not a dead-letter subscription',
   const selectTwo = () => (
     <MessageActions clusterId="c1" subscriptionName="ORDERS" selected={new Set(['1', '2'])} onCleared={() => {}} />
   );
+
+  const retryItem = <SelectorItem clusterId="c1" subscriptionName="ORDERS" action="retry" />;
 
   function serveOrders(deadLetter: boolean | null | undefined) {
     signedInWith(['*']);
@@ -354,7 +353,7 @@ describe('Retry on a subscription that is or is not a dead-letter subscription',
   it('is disabled, with the reason reachable by keyboard, on a queue that is not a dead-letter queue', async () => {
     serveOrders(false);
     const user = userEvent.setup();
-    renderWithProviders(selectTwo());
+    const { unmount } = renderWithProviders(selectTwo());
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Retry' })).toBeDisabled());
     await user.click(screen.getByRole('button', { name: 'Why retrying the selected messages is unavailable' }));
@@ -365,12 +364,11 @@ describe('Retry on a subscription that is or is not a dead-letter subscription',
     ).toBeInTheDocument();
     await user.keyboard('{Escape}');
 
-    // The by-selector entry says the same.
-    await user.click(screen.getByRole('button', { name: 'By selector…' }));
-    expect(await screen.findByRole('menuitem', { name: /^Retry by selector/ })).toHaveAttribute(
-      'aria-disabled',
-      'true',
-    );
+    // The by-selector entry of the menu says the same.
+    unmount();
+    await openMenu(user, retryItem);
+    const item = await screen.findByRole('menuitem', { name: /^Retry by selector/ });
+    await waitFor(() => expect(item).toHaveAttribute('aria-disabled', 'true'));
   });
 
   it('is enabled on a dead-letter queue', async () => {
@@ -383,7 +381,7 @@ describe('Retry on a subscription that is or is not a dead-letter subscription',
 
   it('is enabled while the subscription is still loading, and when the cluster has not said', async () => {
     serveOrders(undefined);
-    renderWithProviders(selectTwo());
+    const { unmount } = renderWithProviders(selectTwo());
 
     const user = userEvent.setup();
     expect(await screen.findByRole('button', { name: 'Retry' })).toBeEnabled();
@@ -391,15 +389,30 @@ describe('Retry on a subscription that is or is not a dead-letter subscription',
     expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
 
     // Said in its own words where an item can carry them, never as the connection being unproven.
-    await user.click(screen.getByRole('button', { name: 'By selector…' }));
+    unmount();
+    await openMenu(user, retryItem);
     const item = await screen.findByRole('menuitem', { name: /^Retry by selector/ });
+    await waitFor(() =>
+      expect(item).toHaveAccessibleDescription(/Not established whether this is a dead-letter queue/),
+    );
     expect(item).not.toHaveAttribute('aria-disabled', 'true');
-    expect(item).toHaveAccessibleDescription(/Not established whether this is a dead-letter queue/);
     expect(item).not.toHaveAccessibleDescription(/first attempt/);
   });
 });
 
+it('waits with a selector action on a subscription that holds nothing, and says why', async () => {
+  signedInWith(['*']);
+  const user = userEvent.setup();
+  await openMenu(user, <SelectorItem clusterId="c1" subscriptionName="ORDERS" action="move" empty />);
+  const item = await screen.findByRole('menuitem', { name: /^Move by selector/ });
+  expect(item).toHaveAttribute('aria-disabled', 'true');
+  expect(item).toHaveAccessibleDescription(/holds no messages/);
+});
+
 describe('PurgeSubscription', () => {
+  const purge = <PurgeSubscription clusterId="c1" subscriptionName="ORDERS" />;
+  const purgeItem = () => screen.findByRole('menuitem', { name: /^Purge subscription/ });
+
   const dry = (affectedCount: number) => HttpResponse.json({ affectedCount, cap: 10, overCap: false, node: 'n1' });
 
   it('states the estimate, arms on the typed name, and announces what it purged', async () => {
@@ -412,11 +425,11 @@ describe('PurgeSubscription', () => {
       ),
     );
     const user = userEvent.setup();
-    renderWithProviders(withToasts(<PurgeSubscription clusterId="c1" subscriptionName="ORDERS" />));
+    await openMenu(user, purge);
 
-    await user.click(await screen.findByRole('button', { name: 'Purge subscription' }));
+    await user.click(await purgeItem());
     const dialog = await screen.findByRole('dialog', { name: 'Purge subscription ORDERS' });
-    expect(dialog).toHaveTextContent('approximately 4 messages');
+    expect(await within(dialog).findByText(/approximately 4 messages/)).toBeInTheDocument();
     const confirm = within(dialog).getByRole('button', { name: 'Purge subscription' });
     await holdButton(confirm);
 
@@ -435,15 +448,15 @@ describe('PurgeSubscription', () => {
       ),
     );
     const user = userEvent.setup();
-    const { unmount } = renderWithProviders(withToasts(<PurgeSubscription clusterId="c1" subscriptionName="ORDERS" />));
-    await user.click(await screen.findByRole('button', { name: 'Purge subscription' }));
-    await screen.findByRole('dialog', { name: 'Purge subscription ORDERS' });
+    const { unmount } = await openMenu(user, purge);
+    await user.click(await purgeItem());
+    await screen.findByText(/approximately 4 messages/);
     expect(screen.queryByText('A recreated resource is not told apart')).not.toBeInTheDocument();
     unmount();
 
     basis = 'CONFIGURATION';
-    renderWithProviders(withToasts(<PurgeSubscription clusterId="c1" subscriptionName="ORDERS" />));
-    await user.click(await screen.findByRole('button', { name: 'Purge subscription' }));
+    await openMenu(user, purge);
+    await user.click(await purgeItem());
     expect(await screen.findByText('A recreated resource is not told apart')).toBeInTheDocument();
   });
 
@@ -460,10 +473,11 @@ describe('PurgeSubscription', () => {
       ),
     );
     const user = userEvent.setup();
-    renderWithProviders(withToasts(<PurgeSubscription clusterId="c1" subscriptionName="ORDERS" />));
+    await openMenu(user, purge);
 
-    await user.click(await screen.findByRole('button', { name: 'Purge subscription' }));
+    await user.click(await purgeItem());
     const dialog = await screen.findByRole('dialog', { name: 'Purge subscription ORDERS' });
+    await within(dialog).findByText(/approximately 4 messages/);
     await holdButton(within(dialog).getByRole('button', { name: 'Purge subscription' }));
 
     const alert = await screen.findByRole('alert');

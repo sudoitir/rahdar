@@ -28,6 +28,7 @@ class SubscriptionViewTest {
                 1,
                 1,
                 false,
+                false,
                 List.of(),
                 List.of(),
                 null,

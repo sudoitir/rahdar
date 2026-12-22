@@ -1,7 +1,9 @@
 /* Overpass, drawn from the lettering of road signs: read at a distance, at a glance. Its own ascent sets text high in a
    row, so the faces are declared here with the ascent and descent that centre a capital in its line.
    'Rahdar Name' is the sans with the monospace's marked zero, about as wide as its own (62 against 64 hundredths of an
-   em): a name with a 0 in it is never read as an O. */
+   em): a name with a 0 in it is never read as an O.
+   The sans draws the backtick, the middle dot and the free-standing accents with no width, on top of the letter beside
+   them, so its range leaves them to the fallback. */
 @font-face {
   font-family: 'Rahdar Sans';
   src: url('@fontsource-variable/overpass/files/overpass-latin-wght-normal.woff2') format('woff2-variations');
@@ -12,8 +14,8 @@
   descent-override: 28%;
   line-gap-override: 0%;
   unicode-range:
-    U+0000-00B6, U+00B8-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
-    U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    U+0000-005F, U+0061-00A7, U+00A9-00AE, U+00B0-00B3, U+00B5-00B6, U+00B9-00FF, U+0131, U+0152-0153, U+02BB-02BC,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: 'Rahdar Sans';
@@ -38,8 +40,8 @@
   descent-override: 28%;
   line-gap-override: 0%;
   unicode-range:
-    U+0000-00B6, U+00B8-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122,
-    U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+    U+0000-005F, U+0061-00A7, U+00A9-00AE, U+00B0-00B3, U+00B5-00B6, U+00B9-00FF, U+0131, U+0152-0153, U+02BB-02BC,
+    U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 @font-face {
   font-family: 'Rahdar Name';

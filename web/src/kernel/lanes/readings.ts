@@ -95,9 +95,11 @@ export interface DrainClock {
   loud: boolean;
 }
 
+/** Whether it reads a log, which keeps its records: with no lag it has caught up, and nothing is empty. */
+const readsLog = (h: Pick<SubscriptionHealth, 'kind'>) => h.kind.startsWith('kafka.');
+
 /** Kafka's groups have members; everything else has consumers. */
-export const consumerNoun = (h: Pick<SubscriptionHealth, 'kind'>) =>
-  h.kind.startsWith('kafka.') ? 'member' : 'consumer';
+export const consumerNoun = (h: Pick<SubscriptionHealth, 'kind'>) => (readsLog(h) ? 'member' : 'consumer');
 
 /** Below this many messages a second a backlog holds still. */
 const STILL = 0.05;
@@ -105,7 +107,7 @@ const STILL = 0.05;
 /** How a subscription stands, and when its backlog will be gone, in words. */
 export function clockOf(s: Stand): DrainClock {
   if (s.paused) return { words: 'Paused', loud: true };
-  if (s.waiting === 0) return { words: 'Empty', loud: false };
+  if (s.waiting === 0) return { words: readsLog(s) ? 'Caught up' : 'Empty', loud: false };
   if (s.consumers === 0) return { words: `No ${consumerNoun(s)}s`, loud: true };
   if (s.verdict === 'STALLED') return { words: 'Stalled', loud: true };
   const { net } = s;

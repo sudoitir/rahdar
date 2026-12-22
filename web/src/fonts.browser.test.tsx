@@ -63,6 +63,18 @@ describe('the typefaces', () => {
     expect(first).toBeCloseTo(second, 1);
   });
 
+  it.each(['--mantine-font-family', '--as-font-name', '--mantine-font-family-monospace'])(
+    'gives every character of %s a width, so that none is drawn over the letter beside it',
+    (family) => {
+      renderThemed(<div data-testid="host" style={{ fontFamily: `var(${family})` }} />, 'light');
+      const at = screen.getByTestId('host');
+      const printable = Array.from({ length: 0xff - 0x20 }, (_, i) => String.fromCodePoint(0x21 + i)).filter(
+        (c) => !/\p{C}/u.test(c),
+      );
+      expect([...printable, '\u02c6', '\u02da', '\u02dc'].filter((c) => widthOf(c, at) < 1.5)).toEqual([]);
+    },
+  );
+
   it('draws every character of a name', () => {
     renderThemed(<div data-testid="host" style={{ fontFamily: 'var(--as-font-name)' }} />, 'light');
     const at = screen.getByTestId('host');

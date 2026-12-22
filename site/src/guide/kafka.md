@@ -191,7 +191,7 @@ A move that is in progress is listed, and cancelling it is its own preview and c
 
 ### Groups on topics
 
-**Messaging → Subscriptions** is headed **Groups on topics**. The columns are the group, the topic, the lag and the members. A group appears in this list only after a committed offset or a live assignment. A group with neither stays on **Messaging → Consumer groups**.
+**Messaging → Subscriptions** is headed **Groups on topics**. Each row is a group on one topic: its lag, how it stands and its members. The groups in trouble come first, and the one you choose opens beside the list, with its last hour. A group appears in this list only after a committed offset or a live assignment. A group with neither stays on **Messaging → Consumer groups**.
 
 There is nothing to create here: a group appears on a topic when it reads it. Routing type, durability, pause and ring size are not on this page. Purge and an offset reset stay available on a group on a topic. Deleting an empty group stays on the group's own page. Deleting the row does not remove the group's members.
 
@@ -201,8 +201,10 @@ There is nothing to create here: a group appears on a topic when it reads it. Ro
 
 ### Browsing messages
 
-A topic, or a group on a topic, is read from **every partition** in one table by default. **Partition** is its
-own column, next to **Offset**, **Written**, **Key**, **Size** and **Body**. The page holds at most 200 records.
+A topic, or a group on a topic, is read from **every partition** in one table by default, under the groups that read
+the topic. A row has when the record was written, its key, its partition and offset, and a column for each field that
+the JSON bodies share. The record you choose opens beside the list with its headers and its body; **Details** has the
+rest. The page holds at most 200 records.
 It is ordered by timestamp, then partition, then offset. A record with no timestamp says so. When a record sorts
 after one the page already showed, the next page still delivers that earlier record and keeps reading after the
 shown one. Offsets belong to their own partition: there is no single offset for the topic. The next page
@@ -271,14 +273,14 @@ it produces.
 
 ### Exporting a page
 
-**Export** saves the page of a browse, or the records a follow holds, as CSV or JSON, with headers and the decoded
+**Export**, under **Actions**, saves the page of a browse, or the records a follow holds, as CSV or JSON, with headers and the decoded
 key and value. It holds exactly what the page shows: a masked value stays masked in the file.
 
 ### Purge and truncate
 
 Kafka keeps records by retention, not by consumption, so the two ways to remove them differ:
 
-- **Purge** (`subscription:purge`) on a group on a topic empties what that one group has not read. The preview
+- **Purge** (`subscription:purge`), under **Actions** on a group on a topic, empties what that one group has not read. The preview
   names the members or the rebalance that make the system refuse it, and the confirmation stays disabled with
   that reason.
 - **Truncate** (`destination:truncate`) on a topic deletes records before a cut for **every** reader: an offset

@@ -4,6 +4,7 @@ import { Link } from '@tanstack/react-router';
 import { Lane, LaneAxis, type LaneReading } from '../../ui/lane/Lane.tsx';
 import classes from './LaneRows.module.css';
 import { count, laneWords, type DrainClock } from './readings.ts';
+import { Beside } from './Beside.tsx';
 import { Signed } from './Signed.tsx';
 
 const WITH_ROADS = { width: 136, height: 14, road: 20, cut: 3 };
@@ -51,15 +52,11 @@ export function LaneRow({
 }>) {
   return (
     <li className={classes.row} data-tone={reading.tone}>
-      <span className={classes.name}>
+      <span className={classes.name} title={beside && `${name} ${beside}`}>
         <Link to={to} search={search as never} className={classes.link}>
           {name}
         </Link>
-        {beside ? (
-          <span className={classes.dim} title={beside}>
-            {beside}
-          </span>
-        ) : null}
+        <Beside words={beside} />
       </span>
       <Lane reading={reading} label={laneWords(reading, { rates: roads })} geometry={roads ? WITH_ROADS : CHANNEL} />
       <span className={classes.number}>

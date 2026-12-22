@@ -64,7 +64,7 @@ describe('MetricsView', () => {
 
     // 4,200 messages, compacted — the digits do not fit an axis tick or a tile.
     const current = await screen.findByRole('region', { name: 'Current values' });
-    expect(await within(current).findByText('4.2K')).toBeInTheDocument();
+    expect(await within(current).findByText('4.2k')).toBeInTheDocument();
     // An unsampled metric is stated as unavailable, with why, and never rendered as zero.
     // Added, acked and consumers were never sampled: three figures, each saying so, and the reason they share said
     // once under the band, which each of them names as its description.
@@ -117,7 +117,7 @@ describe('MetricsView', () => {
     // Newest first; a bucket with no sample for a metric reads "—", never zero.
     const rows = within(table).getAllByRole('row');
     expect(rows).toHaveLength(3);
-    expect(rows[1]).toHaveTextContent('4.2K');
+    expect(rows[1]).toHaveTextContent('4.2k');
     expect(rows[1]).toHaveTextContent('—');
   });
 

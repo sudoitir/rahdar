@@ -143,7 +143,7 @@ The Overview SHALL say "Nothing needs attention" only when every applicable sour
 
 ### Requirement: Recent activity is merged and bounded
 
-Recent activity SHALL list at most the 10 newest entries on the cluster, newest first, merged from changes made through the console, alerts fired and resolved, and broker events where the cluster has live events. Each entry SHALL give its time, kind, words, the actor and outcome of a change, and SHALL link to the full Audit and Events.
+Recent activity SHALL list at most the 10 newest entries on the cluster, newest first, merged from changes made through the console, alerts fired and resolved, and broker events where the cluster has live events. Broker events that are traffic SHALL be left out: a message delivered or expired, a channel opened or closed, a client connected and a consumer attached. Each entry SHALL give its time, kind, words, the actor and outcome of a change, and SHALL link to the full Audit and Events.
 
 #### Scenario: Merged by time
 

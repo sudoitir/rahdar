@@ -287,6 +287,16 @@ class ClusterOverviewServiceTest {
         assertThat(v.nodes().state()).isEqualTo(OverviewSectionState.OK);
     }
 
+    @Test
+    void whatWaitsBelongsToNoNodeWhereNoNodeHasAManagementAddress() {
+        assertThat(service().overview(id).nodes().clusterWide()).isTrue();
+
+        ClusterNode managed = node(true);
+        when(managed.getManagementUrl()).thenReturn("http://a:8161/console/jolokia");
+        when(directory.nodes(id)).thenReturn(List.of(managed));
+        assertThat(service().overview(id).nodes().clusterWide()).isFalse();
+    }
+
     @ParameterizedTest
     @CsvSource({"kafka,Apache Kafka", "rabbitmq,RabbitMQ", "activemq,Apache ActiveMQ Classic"})
     void aSystemThatDoesNotReportInFlightSaysSoByName(String systemId, String name) {

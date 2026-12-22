@@ -153,6 +153,7 @@ class BulkWholeClusterTest extends BulkTestSupport {
                 1,
                 1,
                 false,
+                false,
                 List.of(new SubscriptionNodeCell(nodeA, "a", false, Instant.now(), messages, 0, 0, 0, false)),
                 List.of(),
                 null,

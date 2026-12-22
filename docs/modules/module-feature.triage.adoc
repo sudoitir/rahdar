@@ -27,6 +27,7 @@ _Others_
 * `i.g.s.r.p.s.ScrapeCadence` (in Scraping)
 * `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
+* `i.g.s.r.p.c.ClusterKinds` (in Clusters)
 * `i.g.s.r.p.m.McpProperties` (in MCP server)
 * `i.g.s.r.p.c.ClusterService` (in Clusters)
 * `i.g.s.r.k.a.AuditQueryService` (in Audit log)

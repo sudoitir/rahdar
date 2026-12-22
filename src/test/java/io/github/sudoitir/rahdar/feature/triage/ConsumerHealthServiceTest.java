@@ -118,6 +118,7 @@ class ConsumerHealthServiceTest extends PostgresIntegrationTest {
 
         assertThat(health.verdict()).isEqualTo(Verdict.INSUFFICIENT_DATA);
         assertThat(health.cause()).contains("no committed offsets");
+        assertThat(health.depth()).isNull();
     }
 
     @Test
@@ -141,6 +142,16 @@ class ConsumerHealthServiceTest extends PostgresIntegrationTest {
 
         assertThat(health.verdict()).isEqualTo(Verdict.NO_CONSUMERS);
         assertThat(health.verdict().severity()).isEqualTo(4);
+    }
+
+    @Test
+    void backlogWithNoConsumersNeedsNoRate() {
+        givenCluster();
+        queue("orders", 0, 5_600, 0, false);
+        queue("done", 0, 0, 0, false);
+
+        assertThat(verdictFor("orders").verdict()).isEqualTo(Verdict.NO_CONSUMERS);
+        assertThat(verdictFor("done").verdict()).isEqualTo(Verdict.INSUFFICIENT_DATA);
     }
 
     @Test

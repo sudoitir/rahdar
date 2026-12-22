@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.resources;
 
+import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.ClusterRef;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.EstateSubscriptionView;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionView;
@@ -64,8 +65,8 @@ public class EstateSubscriptions {
             case "cluster" -> Comparator.comparing(v -> v.cluster().name(), String.CASE_INSENSITIVE_ORDER);
             case "destination" ->
                 Comparator.comparing(v -> v.subscription().destinationName(), String.CASE_INSENSITIVE_ORDER);
-            case "backlog" ->
-                Comparator.comparingLong(v -> v.subscription().backlog().valueOrZero());
+            case "depth", "backlog" ->
+                Comparator.comparing(v -> v.subscription().backlog(), Backlog.SHORTEST_FIRST);
             case "consumers", "consumerCount" ->
                 Comparator.comparingLong(v -> v.subscription().totalConsumerCount());
             default -> null;

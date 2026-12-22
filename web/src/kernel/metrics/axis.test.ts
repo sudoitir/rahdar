@@ -107,7 +107,7 @@ describe('the metric time axis', () => {
   });
 
   it('compacts a depth an axis tick could not otherwise carry', () => {
-    expect(formatCount(4200)).toBe('4.2K');
+    expect(formatCount(4200)).toBe('4.2k');
     expect(formatCount(1_500_000)).toBe('1.5M');
   });
 });
@@ -118,7 +118,7 @@ describe('the compact value axis', () => {
     expect(props.tickCount).toBe(5);
     expect(props.domain).toEqual([0, 'auto']);
     expect(props.tickFormatter?.(1_500_000)).toBe('1.5M');
-    expect(props.tickFormatter?.(4200)).toBe('4.2K');
+    expect(props.tickFormatter?.(4200)).toBe('4.2k');
     expect(props.padding?.top).toBeGreaterThan(0);
   });
 

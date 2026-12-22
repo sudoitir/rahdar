@@ -47,11 +47,14 @@ import { CreateDestinationForm } from './CreateDestinationForm.tsx';
 /** The subscriptions' own state, plus the one whose detail is open — a shareable address. */
 export interface SubscriptionsSearch extends ResourceSearch {
   subscription?: string;
+  /** The pane beside the list: closed by the reader, or opened to the subscription's configuration and history. */
+  pane?: 'closed' | 'details';
 }
 
 function validateSubscriptionsSearch(raw: Record<string, unknown>): SubscriptionsSearch {
   const out: SubscriptionsSearch = validateResourceSearch(raw);
   if (typeof raw.subscription === 'string' && raw.subscription) out.subscription = raw.subscription;
+  if (raw.pane === 'closed' || raw.pane === 'details') out.pane = raw.pane;
   return out;
 }
 

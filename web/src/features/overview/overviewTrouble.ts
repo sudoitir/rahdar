@@ -200,5 +200,7 @@ export function gapsOf(overview: ClusterOverviewView, candidates: readonly Candi
   if (nodes.state !== 'OK') said.push(nodes.reason);
   said.push(...unreadOf(overview, unread));
   said.push(...partialReasons);
-  return [...new Set(said.filter((words): words is string => !!words))];
+  // How many nodes answered stands beside the figure that lacks the others.
+  const counted = `${health.nodes.answered} of ${health.nodes.total} nodes answered.`;
+  return [...new Set(said.filter((words): words is string => !!words && words !== counted))];
 }

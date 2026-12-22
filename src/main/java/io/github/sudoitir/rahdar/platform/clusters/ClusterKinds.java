@@ -151,7 +151,11 @@ public class ClusterKinds {
      * An Artemis cluster is not, and a cluster with no stored node is not either.
      */
     public boolean readAsOne(UUID clusterId) {
-        List<ClusterNode> stored = nodes.nodes(clusterId);
+        return readAsOne(nodes.nodes(clusterId));
+    }
+
+    /** The same for a caller that has read the cluster's nodes. */
+    public static boolean readAsOne(List<ClusterNode> stored) {
         return !stored.isEmpty() && stored.stream().noneMatch(n -> n.getManagementUrl() != null);
     }
 

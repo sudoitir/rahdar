@@ -130,9 +130,12 @@ describe('SubscriptionsView selection', () => {
     expect(screen.getByText('All 140 subscriptions matching "orders" are selected.')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Clear selection' }));
-    expect(screen.getByText(/No subscriptions selected/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Selected subscriptions' })).not.toBeInTheDocument();
   });
 });
+
+/** The pane beside the list, which offers what is in trouble and shows what was chosen. */
+const pane = () => screen.findByRole('region', { name: 'The open subscription' });
 
 function serve({
   subscriptions = [],
@@ -222,11 +225,33 @@ describe('SubscriptionsView rows', () => {
     renderWithProviders(<SubscriptionsView />);
 
     const grid = await screen.findByRole('grid', { name: 'Subscriptions' });
-    expect(await within(grid).findByText('paused')).toBeInTheDocument();
-    expect(within(grid).getByText('paused on some nodes')).toBeInTheDocument();
-    expect(within(grid).getByText('no')).toBeInTheDocument();
-    expect(within(grid).getAllByText('yes')).toHaveLength(2);
-    expect(screen.getByText('1–3 of 3 subscriptions')).toBeInTheDocument();
+    expect(await within(grid).findByText('Paused')).toBeInTheDocument();
+    expect(within(grid).getByText('Paused on some nodes')).toBeInTheDocument();
+    // Only what is not as usual is said of a row: one is lost at a restart, the other two are not.
+    expect(within(grid).getAllByText('not durable')).toHaveLength(1);
+    expect(within(grid).getByText('running').parentElement).toHaveTextContent('running not durable');
+    expect(screen.getByRole('textbox', { name: 'Filter subscriptions' })).toHaveAttribute(
+      'placeholder',
+      'Filter 3 subscriptions',
+    );
+  });
+
+  it('says on how many nodes a subscription is only where the system reads node by node', async () => {
+    search = { subscription: subscriptionId('whole') };
+    const perNode = [{ nodeId: 'n1', nodeName: 'broker-1', consumerCount: 0, deliveringCount: 0, messageCount: 1 }];
+    serve({
+      subscriptions: [
+        { ...subscription('part'), nodesTotal: 3, perNode },
+        { ...subscription('whole'), nodesTotal: 3, clusterWide: true, perNode },
+      ] as never,
+    });
+    renderWithProviders(<SubscriptionsView />);
+
+    expect(await screen.findByRole('rowheader', { name: 'part on 1 of 3 nodes' })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'whole' })).toBeInTheDocument();
+    // Nor does the pane put its figures on the member they are filed under.
+    expect(within(await pane()).queryByText('broker-1')).not.toBeInTheDocument();
+    expect(within(await pane()).getByText('Consumers')).toBeInTheDocument();
   });
 
   it('says a queue bound to no destination has none, instead of repeating its own name', async () => {
@@ -235,8 +260,8 @@ describe('SubscriptionsView rows', () => {
     renderWithProviders(<SubscriptionsView />);
 
     const grid = await screen.findByRole('grid', { name: 'Subscriptions' });
-    expect(await within(grid).findByText('No destination')).toBeInTheDocument();
-    expect(within(grid).getAllByText('orders')).toHaveLength(1);
+    expect(await within(grid).findAllByText('orders')).toHaveLength(1);
+    expect(within(await pane()).getByText('Destination').nextSibling).toHaveTextContent('None');
   });
 
   it('puts the sort in the destination and starts again at the first page', async () => {
@@ -246,7 +271,7 @@ describe('SubscriptionsView rows', () => {
     renderWithProviders(<SubscriptionsView />);
 
     await screen.findByRole('grid', { name: 'Subscriptions' });
-    await user.click(within(screen.getByRole('columnheader', { name: /Backlog/ })).getByRole('button'));
+    await user.click(within(screen.getByRole('columnheader', { name: /Waiting/ })).getByRole('button'));
 
     expect(nextSearch({ page: 3, q: 'x' })).toEqual({ page: undefined, q: 'x', sort: 'depth' });
   });
@@ -278,6 +303,8 @@ describe('SubscriptionsView rows', () => {
 
   it('points a cluster with one named destination kind at where those destinations are listed', async () => {
     search = {};
+    // Who asks decides what an empty list says, so the account is answered too.
+    serve();
     server.use(
       http.get('*/api/v1/clusters/c1', () =>
         HttpResponse.json({
@@ -297,7 +324,7 @@ describe('SubscriptionsView rows', () => {
 
     const link = await screen.findByRole('link', { name: 'Destinations' });
     expect(link).toHaveAttribute('href', expect.stringContaining('/clusters/c1/destinations'));
-    expect(link.parentElement).toHaveTextContent(/Topics are listed under Destinations\.$/);
+    expect(link.parentElement).toHaveTextContent(/Topics are listed under Destinations\s?\.$/);
   });
 
   it('states why the subscriptions could not be listed instead of showing an empty grid', async () => {
@@ -325,16 +352,35 @@ describe('SubscriptionsView the open subscription', () => {
     const user = userEvent.setup();
     const { unmount } = renderWithProviders(<SubscriptionsView />);
 
-    await user.click(await screen.findByText('orders.a', { selector: '[role="gridcell"]' }));
-    expect(nextSearch({ q: 'x' })).toEqual({ q: 'x', subscription: subscriptionId('orders.a') });
+    const row = await screen.findByRole('rowheader', { name: 'orders.a on orders' });
+    await user.click(within(row).getByText('orders.a'));
+    expect(nextSearch({ q: 'x', pane: 'closed' })).toEqual({
+      q: 'x',
+      subscription: subscriptionId('orders.a'),
+      pane: undefined,
+    });
     unmount();
 
     search = { subscription: subscriptionId('orders.a') };
+    const shown = renderWithProviders(<SubscriptionsView />);
+    expect(within(await pane()).getByRole('heading', { name: 'orders.a' })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Close orders.a' }));
+    expect(nextSearch({ q: 'x', subscription: subscriptionId('orders.a') })).toEqual({
+      q: 'x',
+      subscription: undefined,
+      pane: 'closed',
+    });
+    // The keyboard goes on from the list, not from the top of the page.
+    expect(screen.getByRole('grid', { name: 'Subscriptions' })).toContainElement(document.activeElement as HTMLElement);
+    shown.unmount();
+
+    // The configuration and history are one step further, at an address of their own.
+    search = { subscription: subscriptionId('orders.a'), pane: 'details' };
     renderWithProviders(<SubscriptionsView />);
     const dialog = await screen.findByRole('dialog', { name: 'Subscription detail' });
     expect(dialog).toHaveTextContent('orders.a');
     await user.click(within(dialog).getByRole('button', { name: 'Close detail' }));
-    expect(nextSearch({ subscription: subscriptionId('orders.a') })).toEqual({ subscription: undefined });
+    expect(nextSearch({ ...search })).toEqual({ subscription: subscriptionId('orders.a'), pane: undefined });
   });
 
   it('looks up a subscription named by the destination that is not on the loaded page', async () => {
@@ -358,7 +404,151 @@ describe('SubscriptionsView the open subscription', () => {
     );
     renderWithProviders(<SubscriptionsView />);
 
-    expect(await screen.findByRole('dialog', { name: 'Subscription detail' })).toHaveTextContent('elsewhere');
+    expect(within(await pane()).getByRole('heading', { name: 'elsewhere' })).toBeInTheDocument();
+  });
+
+  it('offers what is in trouble until the pane is closed, and says so when the subscription cannot be looked up', async () => {
+    search = {};
+    serve({ subscriptions: [{ ...subscription('calm'), totalConsumerCount: 2 }, subscription('alone')] });
+    const { unmount } = renderWithProviders(<SubscriptionsView />);
+    expect(within(await pane()).getByRole('heading', { name: 'alone' })).toBeInTheDocument();
+    const [, first, second] = screen.getAllByRole('row');
+    expect(first).toHaveTextContent(/^alone.*No consumers/);
+    expect(second).toHaveTextContent(/^calm/);
+    unmount();
+
+    search = { pane: 'closed' };
+    const closed = renderWithProviders(<SubscriptionsView />);
+    await screen.findByText('alone');
+    expect(screen.queryByRole('region', { name: 'The open subscription' })).not.toBeInTheDocument();
+    closed.unmount();
+
+    search = { subscription: subscriptionId('lost') };
+    server.use(
+      http.get('*/api/v1/clusters/c1/subscriptions', ({ request }) =>
+        new URL(request.url).searchParams.get('q') === 'lost'
+          ? HttpResponse.json({ title: 'Listing failed', detail: 'No node answered.' }, { status: 502 })
+          : HttpResponse.json({ data: [subscription('alone')], count: 1, page: 1, pageSize: 200 }),
+      ),
+    );
+    renderWithProviders(<SubscriptionsView />);
+    expect(within(await pane()).getByRole('alert')).toBeInTheDocument();
+  });
+
+  it('marks the subscription an alert names, however the rule names it, and says when alerts and rates are not known', async () => {
+    search = {};
+    serve({ subscriptions: ['orders.a', 'orders.b'].map((n) => ({ ...subscription(n), totalConsumerCount: 2 })) });
+    server.use(
+      http.get('*/api/v1/clusters/c1/alerts/firing', () =>
+        HttpResponse.json({
+          data: [
+            { seq: 1, ruleName: 'Backlog growing', subjectKey: 'subscription:orders.b', startedAt: 1_790_000_000_000 },
+          ],
+          count: 1,
+          page: 1,
+          pageSize: 50,
+          hasNext: false,
+        }),
+      ),
+      http.get('*/api/v1/clusters/c1/consumer-health', () =>
+        HttpResponse.json({ title: 'Unavailable', detail: 'No node answered.' }, { status: 502 }),
+      ),
+    );
+    renderWithProviders(<SubscriptionsView />);
+    expect(within(await pane()).getByRole('heading', { name: 'orders.b' })).toBeInTheDocument();
+    expect(screen.getByText(/Alert since .*: Backlog growing/)).toBeInTheDocument();
+    expect(await screen.findByText('Rates could not be read')).toBeInTheDocument();
+  });
+
+  const healthOf = (name: string) => ({
+    ...subscriptionIdentity(name, name),
+    subscription: subscriptionId(name),
+    verdict: 'HEALTHY',
+    depth: 1,
+    consumers: 2,
+    delivering: 0,
+    scheduled: 0,
+    paused: false,
+    addRate: 5,
+    ackRate: 5,
+    netRate: 0,
+  });
+
+  it('keeps the pane on the subscription whose menu is open, though a refresh puts another first', async () => {
+    search = {};
+    const [alpha, beta] = [subscription('alpha'), subscription('beta')];
+    serve({ subscriptions: [alpha, beta] });
+    const user = userEvent.setup();
+    const { client } = renderWithProviders(<SubscriptionsView />);
+    await user.click(within(await pane()).getByRole('button', { name: 'Actions for alpha' }));
+    const menu = await screen.findByRole('menu', { name: 'Actions for alpha' });
+
+    serve({ subscriptions: [beta] });
+    await act(() => client.invalidateQueries());
+    await waitFor(() => expect(screen.queryByRole('rowheader', { name: /alpha/ })).not.toBeInTheDocument());
+    expect(within(await pane()).getByRole('heading', { name: 'alpha' })).toBeInTheDocument();
+    await user.click(within(menu).getByRole('menuitem', { name: /Delete subscription/ }));
+    expect(await screen.findByRole('dialog', { name: 'Delete alpha' })).toBeInTheDocument();
+    // With the menu closed the pane goes on with what is in trouble now.
+    expect(await screen.findByRole('heading', { name: 'beta', hidden: true })).toBeInTheDocument();
+  });
+
+  it('asks for the rates of the rows it lists, wherever they stand, and says which it has not', async () => {
+    search = { q: 'orders', sort: 'name', page: 3 };
+    const asked: Record<string, string>[] = [];
+    serve({ subscriptions: [subscription('orders.a'), subscription('orders.b')], count: 402 });
+    server.use(
+      http.get('*/api/v1/clusters/c1/consumer-health', ({ request }) => {
+        asked.push(Object.fromEntries(new URL(request.url).searchParams));
+        return HttpResponse.json({ data: [healthOf('orders.a')], count: 402, page: 3, pageSize: 200, hasNext: false });
+      }),
+    );
+    renderWithProviders(<SubscriptionsView />);
+    expect(await screen.findByText(/No rates for 1 of these/)).toBeInTheDocument();
+    // One page of the same size, in the list's own order under health's name for it.
+    expect(asked).toEqual([{ q: 'orders', sort: 'subscription', page: '3', size: '200' }]);
+    expect(screen.getByRole('columnheader', { name: /In \/s/ })).toBeInTheDocument();
+  });
+
+  it('gives no column to rates that the system reports for nobody', async () => {
+    search = {};
+    serve({ subscriptions: [{ ...subscription('orders.a'), totalConsumerCount: 2 }] });
+    server.use(
+      http.get('*/api/v1/clusters/c1/consumer-health', () =>
+        HttpResponse.json({
+          data: [{ ...healthOf('orders.a'), addRate: null, ackRate: null, netRate: null }],
+          count: 1,
+          page: 1,
+          pageSize: 200,
+          hasNext: false,
+        }),
+      ),
+    );
+    renderWithProviders(<SubscriptionsView />);
+    expect(await screen.findByText('Unknown')).toBeInTheDocument();
+    expect(screen.queryByRole('columnheader', { name: /In \/s/ })).not.toBeInTheDocument();
+  });
+
+  it('reads as many alerts as one page gives, and says when there are more', async () => {
+    search = {};
+    let size: string | null = null;
+    serve({ subscriptions: [{ ...subscription('orders.a'), totalConsumerCount: 2 }] });
+    server.use(
+      http.get('*/api/v1/clusters/c1/alerts/firing', ({ request }) => {
+        size = new URL(request.url).searchParams.get('size');
+        const data = Array.from({ length: 500 }, (_, i) => ({
+          seq: i,
+          ruleName: 'Backlog growing',
+          subjectKey: `subscription:${i === 499 ? 'orders.a' : `other.${i}`}`,
+          startedAt: 1_790_000_000_000,
+        }));
+        return HttpResponse.json({ data, count: 730, page: 1, pageSize: 500, hasNext: true });
+      }),
+    );
+    renderWithProviders(<SubscriptionsView />);
+    expect(within(await pane()).getByRole('heading', { name: 'orders.a' })).toBeInTheDocument();
+    expect(screen.getByText(/Only the first 500 alerts are shown/)).toBeInTheDocument();
+    expect(size).toBe('500');
   });
 });
 
@@ -372,14 +562,14 @@ describe('SubscriptionsView selection', () => {
     await user.click(await screen.findByRole('checkbox', { name: 'Select row orders.a::orders.a::ANYCAST' }));
     expect(screen.getByText('1 subscription selected')).toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: 'Select row orders.a::orders.a::ANYCAST' }));
-    expect(screen.getByText(/No subscriptions selected/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Selected subscriptions' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('checkbox', { name: 'Select all on this page' }));
     expect(screen.getByText('2 subscriptions selected')).toBeInTheDocument();
     // Every subscription is on this page, so there is nothing more to offer to select.
     expect(screen.queryByRole('button', { name: /Select all 2 subscriptions/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole('checkbox', { name: 'Deselect all on this page' }));
-    expect(screen.getByText(/No subscriptions selected/)).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Selected subscriptions' })).not.toBeInTheDocument();
   });
 
   it('turns "all matching" back into the names on this page when one row is changed', async () => {
@@ -410,7 +600,9 @@ describe('SubscriptionsView selection', () => {
 
     search = { q: 'orders' };
     rerender(<SubscriptionsView />);
-    await waitFor(() => expect(screen.getByText(/No subscriptions selected/)).toBeInTheDocument());
+    await waitFor(() =>
+      expect(screen.queryByRole('region', { name: 'Selected subscriptions' })).not.toBeInTheDocument(),
+    );
   });
 });
 
@@ -646,7 +838,7 @@ describe('SubscriptionsView with a subscription named like markup', () => {
     serve({ subscriptions: [subscription(name)] });
     renderWithProviders(<SubscriptionsView />);
 
-    const cells = await screen.findAllByRole('gridcell');
+    const cells = await screen.findAllByRole('rowheader');
     expect(cells.some((cell) => cell.textContent?.includes(name))).toBe(true);
     expect(document.body.querySelector('script, img, [onerror]')).toBeNull();
   });
@@ -686,14 +878,17 @@ describe('SubscriptionsView on a Kafka cluster', () => {
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Groups on topics' })).toBeInTheDocument();
     const grid = screen.getByRole('grid', { name: 'Groups on topics' });
-    for (const name of ['Group', 'Topic', 'Lag', 'Members']) {
+    for (const name of ['Group', 'Lag', 'State', 'Members']) {
       expect(within(grid).getByRole('columnheader', { name })).toBeInTheDocument();
     }
-    for (const name of ['Type', 'Durable', 'State']) {
+    for (const name of ['Type', 'Durable', 'In flight']) {
       expect(within(grid).queryByRole('columnheader', { name })).not.toBeInTheDocument();
     }
-    expect(within(grid).getByText('billing')).toBeInTheDocument();
-    expect(within(grid).getByText('orders')).toBeInTheDocument();
+    // The topic stands beside the group, which is one on each topic it reads.
+    const [, cells] = within(grid).getAllByRole('row');
+    expect(within(cells).getByRole('rowheader', { name: 'billing on orders' })).toBeInTheDocument();
+    expect(within(cells).getByRole('gridcell', { name: /≈\s12/ })).toBeInTheDocument();
+    expect(within(cells).getByRole('gridcell', { name: '2' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'New subscription' })).not.toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'New subscription form' })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/ring size/i)).not.toBeInTheDocument();
@@ -747,9 +942,9 @@ describe('SubscriptionsView on a group that reads two topics', () => {
     search = { subscription: 'kafka.group-topic/billing/payments' };
     serve({ subscriptions: [row('orders'), row('payments')] });
     const { unmount } = renderWithProviders(<SubscriptionsView />);
-    const dialog = await screen.findByRole('dialog', { name: 'Subscription detail' });
-    expect(dialog).toHaveTextContent('kafka.group-topic/billing/payments');
-    expect(dialog).not.toHaveTextContent('kafka.group-topic/billing/orders');
+    const opened = within(await pane());
+    expect(opened.getByRole('heading', { name: 'billing' })).toBeInTheDocument();
+    expect(opened.getByText('Destination').nextSibling).toHaveTextContent('payments');
     unmount();
 
     search = { subscription: 'kafka.group-topic/billing/shipping' };

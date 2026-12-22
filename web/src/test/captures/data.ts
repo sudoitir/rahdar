@@ -376,12 +376,14 @@ const teamId = (name: string) => `team-${name.toLowerCase()}`;
 const LAG_REASON = 'Estimated from the offsets of the last read.';
 
 export function subscriptions(c: Cluster): S['SubscriptionView'][] {
-  const nodes = c.ledger === 'kafka' ? [] : serving(c);
+  // Kafka and RabbitMQ answer for the cluster as a whole, and the server files what they say under one member.
+  const clusterWide = c.ledger === 'kafka' || c.ledger === 'rabbitmq';
+  const nodes = clusterWide ? c.nodes.slice(0, 1) : serving(c);
   return c.rows.map((r, i): S['SubscriptionView'] => {
-    const depth = share(r.depth, nodes.length || 1, i * 7 + 1);
-    const consumers = share(r.consumers, nodes.length || 1, i * 7 + 2);
-    const delivering = share(r.delivering ?? 0, nodes.length || 1, i * 7 + 3);
-    const scheduled = share(r.scheduled ?? 0, nodes.length || 1, i * 7 + 1);
+    const depth = share(r.depth, nodes.length, i * 7 + 1);
+    const consumers = share(r.consumers, nodes.length, i * 7 + 2);
+    const delivering = share(r.delivering ?? 0, nodes.length, i * 7 + 3);
+    const scheduled = share(r.scheduled ?? 0, nodes.length, i * 7 + 1);
     return {
       ...identity(c, r),
       name: r.name,
@@ -394,8 +396,9 @@ export function subscriptions(c: Cluster): S['SubscriptionView'][] {
       totalConsumerCount: r.consumers,
       totalDeliveringCount: r.delivering ?? 0,
       totalScheduledCount: r.scheduled ?? 0,
-      nodesPresent: nodes.length || c.nodes.length,
-      nodesTotal: nodes.length || c.nodes.length,
+      nodesPresent: clusterWide ? c.nodes.length : nodes.length,
+      nodesTotal: clusterWide ? c.nodes.length : nodes.length,
+      clusterWide,
       paused: r.paused ?? false,
       perNode: nodes.map((node, n) => ({
         nodeId: nodeId(c, node),
@@ -481,7 +484,7 @@ export function consumerHealth(c: Cluster): S['ConsumerHealthView'][] {
         nodesTotal: s.nodesTotal,
       };
     })
-    .sort((a, b) => b.severity - a.severity || b.depth - a.depth);
+    .sort((a, b) => b.severity - a.severity || (b.depth ?? 0) - (a.depth ?? 0));
 }
 
 /** The subscriptions the server calls stalled: none of them is being consumed while messages wait. */
@@ -1144,6 +1147,7 @@ export const paymentsOverview: S['ClusterOverviewView'] = {
     sources: [source('changes', 'Console changes'), source('alerts', 'Alerts'), source('events', 'Broker events')],
   },
   nodes: {
+    clusterWide: false,
     state: 'OK',
     reason: null,
     items: [...payments.nodes].sort((a, b) => Number(isDown(b)) - Number(isDown(a))).map(overviewNode),

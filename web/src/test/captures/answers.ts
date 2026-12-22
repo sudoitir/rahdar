@@ -23,6 +23,7 @@ import {
   subscriptions,
   topology,
 } from './data.ts';
+import { queued, queuedMessage, QUEUE_RESOURCE } from './queue.ts';
 
 /**
  * What the server would answer to each request the screens make, from `data.ts`; `undefined` when the dataset has
@@ -102,6 +103,11 @@ function clusterAnswer(id: string, path: string, url: URL): unknown {
   const records = `${resourcePath(ORDERS_RESOURCE)}/messages`;
   if (cluster.name === 'events' && path.startsWith(`${records}/`)) {
     return orderRecord(url.searchParams.get('partition'), path.slice(records.length + 1));
+  }
+  const waiting = `${resourcePath(QUEUE_RESOURCE)}/messages`;
+  if (cluster.name === 'payments' && path.startsWith(waiting)) {
+    const node = topology(cluster).nodes[0].endpoints[0].id;
+    return path === waiting ? queued(node) : queuedMessage(path.slice(waiting.length + 1), node);
   }
   switch (path) {
     case '':

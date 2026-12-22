@@ -48,7 +48,8 @@ public class ResourceViewMapper {
 
     /**
      * {@code subscription_snapshot} rows sharing a {@link SubscriptionKey} → one {@link SubscriptionView}: a
-     * per-node cell for each row, cluster totals, and node presence (ADR-0017).
+     * per-node cell for each row, cluster totals, and node presence (ADR-0017). A cluster read as one files its rows
+     * under one member, which says nothing about where they are: its figures cover every node.
      */
     public SubscriptionView subscription(
             SubscriptionKey key,
@@ -57,6 +58,7 @@ public class ResourceViewMapper {
             List<QueueSnapshot> rows,
             Map<UUID, String> nodeNames,
             int nodesTotal,
+            boolean clusterWide,
             Instant staleBefore) {
         List<SubscriptionNodeCell> cells = rows.stream()
                 .map(r -> new SubscriptionNodeCell(
@@ -100,11 +102,14 @@ public class ResourceViewMapper {
                 cells.stream().mapToLong(SubscriptionNodeCell::consumerCount).sum(),
                 cells.stream().mapToLong(SubscriptionNodeCell::deliveringCount).sum(),
                 cells.stream().mapToLong(SubscriptionNodeCell::scheduledCount).sum(),
-                (int) cells.stream()
-                        .map(SubscriptionNodeCell::nodeId)
-                        .distinct()
-                        .count(),
+                clusterWide
+                        ? nodesTotal
+                        : (int) cells.stream()
+                                .map(SubscriptionNodeCell::nodeId)
+                                .distinct()
+                                .count(),
                 nodesTotal,
+                clusterWide,
                 cells.stream().anyMatch(SubscriptionNodeCell::paused),
                 cells,
                 List.of(),

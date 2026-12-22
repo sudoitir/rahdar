@@ -47,6 +47,7 @@ import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.MessageAct
 import io.github.sudoitir.rahdar.feature.messages.web.MessageRequests.SendMessageRequest;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.MessageDetailView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.MessagePageView;
+import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.MessageSummaryView;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.PartitionResume;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
@@ -79,6 +80,7 @@ import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.LogPage;
 import io.github.sudoitir.rahdar.platform.broker.MessageExpiry;
 import io.github.sudoitir.rahdar.platform.broker.MessageKind;
+import io.github.sudoitir.rahdar.platform.broker.MessageLookup;
 import io.github.sudoitir.rahdar.platform.broker.SendInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.broker.WholeClusterOperations;
@@ -403,6 +405,56 @@ class MessageServiceTest {
         assertThat(MessageService.content(gzipped).base64()).isFalse();
         assertThat(service.detail(CLUSTER, "orders", "3", null, null).withheld())
                 .isEmpty();
+    }
+
+    @Test
+    void detailReadsThePageTheMessageWasListedOn() {
+        when(messages.browse(CLUSTER, NODE_A, "orders", 3, 50, "a = 1"))
+                .thenReturn(new BrowsePage(List.of(message(120, "deep", BodyEncoding.TEXT)), 250L, null));
+
+        MessageDetailView detail = service.detail(CLUSTER, "orders", "120", NODE_A, "a = 1", 3, 50);
+
+        assertThat(detail.body()).isEqualTo("deep");
+        verify(messages).browse(CLUSTER, NODE_A, "orders", 3, 50, "a = 1");
+        Mockito.verifyNoMoreInteractions(messages);
+        verify(access).requireResource(CLUSTER, ResourceRef.subscription("orders"), MessagePermissions.MESSAGE_READ);
+        verify(clearViews).recordClear(any(), eq("MESSAGE"), eq("orders/120"), anyList());
+    }
+
+    @Test
+    void detailNeverReadsMoreThanOnePageOfTheBroker() {
+        browses(List.of(message(120, "deep", BodyEncoding.TEXT)));
+
+        service.detail(CLUSTER, "orders", "120", NODE_A, null, 2, 500);
+
+        verify(messages).browse(CLUSTER, NODE_A, "orders", 2, MessageService.BROKER_PAGE_CAP, null);
+    }
+
+    @Test
+    void detailAsksForTheOneMessageWhereTheSystemSelectsByIdWhereverItLies() {
+        MessageLookup byId = mock(MessageLookup.class);
+        when(byId.selectorOf("120")).thenReturn("JMSMessageID = '120'");
+        when(extensions.forCluster(CLUSTER, MessageLookup.class)).thenReturn(Optional.of(byId));
+        when(messages.browse(CLUSTER, NODE_A, "orders", 1, 1, "JMSMessageID = '120'"))
+                .thenReturn(new BrowsePage(List.of(message(120, "deep", BodyEncoding.TEXT)), null, null));
+
+        assertThat(service.detail(CLUSTER, "orders", "120", NODE_A, "a = 1", 3, 50)
+                        .body())
+                .isEqualTo("deep");
+        verify(messages).browse(CLUSTER, NODE_A, "orders", 1, 1, "JMSMessageID = '120'");
+        Mockito.verifyNoMoreInteractions(messages);
+    }
+
+    @Test
+    void aRowSaysThatItsPreviewIsOnlyTheStartOfTheBody() {
+        browses(List.of(
+                message(1, "x".repeat(MessageService.PREVIEW_CHARS), BodyEncoding.TEXT),
+                message(2, "x".repeat(MessageService.PREVIEW_CHARS + 1), BodyEncoding.TEXT),
+                message(3, null, BodyEncoding.TEXT)));
+
+        assertThat(service.browse(CLUSTER, "orders", null, null, 1, 50).data())
+                .extracting(MessageSummaryView::bodyTruncated)
+                .containsExactly(false, true, false);
     }
 
     @Test

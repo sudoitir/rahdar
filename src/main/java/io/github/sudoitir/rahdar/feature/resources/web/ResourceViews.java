@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.security.TeamRef;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -66,6 +67,10 @@ public final class ResourceViews {
             ESTIMATE,
             UNAVAILABLE
         }
+
+        /** The shortest first; one the system did not give is below them all, and not the same as an empty one. */
+        public static final Comparator<Backlog> SHORTEST_FIRST =
+                Comparator.comparing(Backlog::value, Comparator.nullsFirst(Comparator.naturalOrder()));
 
         public static Backlog exact(long value) {
             return new Backlog(value, Accuracy.EXACT, null, false);
@@ -128,8 +133,20 @@ public final class ResourceViews {
             @Schema(requiredMode = REQUIRED) long totalConsumerCount,
             @Schema(requiredMode = REQUIRED) long totalDeliveringCount,
             @Schema(requiredMode = REQUIRED) long totalScheduledCount,
-            @Schema(requiredMode = REQUIRED) int nodesPresent,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many nodes the figures cover: the ones that hold the subscription, or every node"
+                            + " when clusterWide.")
+            int nodesPresent,
+
             @Schema(requiredMode = REQUIRED) int nodesTotal,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "True when the system answers for the cluster as a whole, so the figures belong to no"
+                            + " node in particular; perNode then names only the node they are filed under.")
+            boolean clusterWide,
 
             @Schema(
                     requiredMode = REQUIRED,
@@ -169,6 +186,7 @@ public final class ResourceViews {
                     totalScheduledCount,
                     nodesPresent,
                     nodesTotal,
+                    clusterWide,
                     paused,
                     perNode,
                     actions,

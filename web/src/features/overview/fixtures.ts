@@ -101,6 +101,7 @@ export function queue(name: string, waiting: number | null, over: Partial<Subscr
     totalScheduledCount: 0,
     nodesPresent: 1,
     nodesTotal: 1,
+    clusterWide: false,
     paused: false,
     perNode: [
       {

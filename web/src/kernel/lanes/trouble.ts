@@ -245,6 +245,7 @@ function alertTrouble(a: FiringAlert, cluster?: TroubledCluster): Trouble {
     clusterName: cluster?.name ?? '',
     tone: alertTone(a),
     fact: name ? a.ruleName : 'Firing',
+    on: cluster?.nodeNames?.get(subject.foundOn ?? ''),
     sentence: name ? `${name}: ${lowerFirst(a.ruleName)}` : `${a.ruleName}, on ${where}`,
     since: a.startedAt,
     to: cluster ? `/clusters/${cluster.id}/alerts` : '/alerts',

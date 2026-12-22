@@ -8,6 +8,7 @@ import type { SilentNode, Trouble } from '../../kernel/lanes/trouble.ts';
 import { LaneAxis, WideLane, type LaneLoad, type LanePart } from '../../ui/lane/Lane.tsx';
 import { NodeGlyph, type NodeState } from '../../ui/lane/NodeGlyph.tsx';
 import type { OverviewNode, OverviewNodes, SubscriptionRow } from './api.ts';
+import { nodeNamer } from './nodeNames.ts';
 import classes from './ClusterRoad.module.css';
 
 /** The road at both ends of the cluster's lane, as wide as the column of the nodes under it (ClusterRoad.module.css). */
@@ -58,7 +59,9 @@ function pairedOf(pairs: readonly NodePair[], nodes: OverviewNodes): { serving: 
 
 /**
  * The cluster as one lane, and under it, on the same scale, a lane for each node that serves: how much waits there, and
- * how much of it is the subscription in trouble. Every lane is drawn alone, so any two of them can be compared.
+ * how much of it is the subscription in trouble. Every lane is drawn alone, so any two of them can be compared. Where the
+ * system answers for the cluster as a whole, what waits is on no node in particular: the nodes stand on one line, without
+ * lanes and amounts.
  */
 export function ClusterRoad({
   clusterId,
@@ -112,8 +115,9 @@ export function ClusterRoad({
           .sort((a, b) => Number(troubled([b.serving, ...b.standby])) - Number(troubled([a.serving, ...a.standby])))
           .slice(0, DRAWN);
   const left = paired.length - drawn.length + (pairs.length === 0 ? nodes.truncated : 0);
+  const written = nodeNamer([...paired.flatMap((p) => [p.serving, ...p.standby]), ...known.keys()]);
   const lanes = drawn.map((pair) => {
-    const holds = holdsOf(pair.serving, subscriptions);
+    const holds = nodes.clusterWide ? [] : holdsOf(pair.serving, subscriptions);
     return { ...pair, holds, total: sumOf(holds) };
   });
   // The cluster's lane names the subscription in trouble; under it the same colour is the same one, and has its figure.
@@ -123,6 +127,7 @@ export function ClusterRoad({
     <Node
       key={name}
       name={name}
+      written={written(name)}
       clusterId={clusterId}
       known={known.get(name)}
       state={silent.has(name) ? 'silent' : otherwise}
@@ -149,7 +154,7 @@ export function ClusterRoad({
         part={partOf(worst?.lane?.waiting ?? 0, worst?.name)}
       />
       <LaneAxis road={ROAD} />
-      <ul className={classes.nodes} aria-label="Nodes">
+      <ul className={classes.nodes} data-line={nodes.clusterWide || undefined} aria-label="Nodes">
         {lanes.map((lane) => (
           <li key={lane.serving}>
             <span className={classes.pair}>
@@ -193,23 +198,41 @@ const STATE: Record<NodeState, string> = { serving: '', standby: 'standby', sile
 /** A node by its name, which opens it in Topology, and how it stands: in the system's own words when it is not well. */
 function Node({
   name,
+  written,
   clusterId,
   known,
   state,
-}: Readonly<{ name: string; clusterId: string; known: OverviewNode | undefined; state: NodeState }>) {
+}: Readonly<{
+  name: string;
+  /** The name as it is drawn, without what every node's name ends in. */
+  written: string;
+  clusterId: string;
+  known: OverviewNode | undefined;
+  state: NodeState;
+}>) {
   const unwell = state !== 'silent' && (known?.tone === 'WARN' || known?.tone === 'DANGER');
   const words = unwell ? known.state : STATE[state];
   return (
     <span className={classes.node} data-state={state} data-tone={unwell ? known.tone : undefined}>
       <NodeGlyph state={state} />
-      <Link
-        to={`/clusters/${clusterId}/topology`}
-        search={(known ? { node: known.id } : {}) as never}
-        className={classes.link}
-      >
-        {name}
-      </Link>{' '}
-      {words ? <span>{words}</span> : null}
+      {/* A name too long for its column goes on in the next line: cut, it could be another node's. */}
+      <span className={classes.words}>
+        <Link
+          to={`/clusters/${clusterId}/topology`}
+          search={(known ? { node: known.id } : {}) as never}
+          className={classes.link}
+          title={written === name ? undefined : name}
+          aria-label={written === name ? undefined : name}
+        >
+          {written}
+        </Link>
+        {words ? (
+          <>
+            {' '}
+            <span className={classes.state}>{words}</span>
+          </>
+        ) : null}
+      </span>
     </span>
   );
 }

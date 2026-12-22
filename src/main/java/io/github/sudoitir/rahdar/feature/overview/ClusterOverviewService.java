@@ -55,6 +55,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterReach.ReachState;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
@@ -203,7 +204,8 @@ public class ClusterOverviewService {
         }
     }
 
-    private record Health(ClusterHealth health, ClusterReach reach, SystemView system) {}
+    /** {@code clusterWide}: the system is read as one, so what waits belongs to none of its nodes. */
+    private record Health(ClusterHealth health, ClusterReach reach, SystemView system, boolean clusterWide) {}
 
     private record Signals(ClusterSignalSource source, Got<SignalRead> attention, Got<SignalRead> activity) {}
 
@@ -243,7 +245,7 @@ public class ClusterOverviewService {
         OverviewAttention attention = attention(figures, graph, read, partial);
         OverviewFigures figuresView = figuresView(clusterId, system, health, figures, graph, read, partial);
         OverviewActivity activity = activity(changes, read, partial);
-        OverviewNodes nodes = nodes(graph, partial);
+        OverviewNodes nodes = nodes(graph, health.ok() && health.value().clusterWide(), partial);
         List<String> reasons =
                 partial.stream().distinct().limit(MAX_PARTIAL_REASONS).toList();
         return new ClusterOverviewView(
@@ -310,8 +312,8 @@ public class ClusterOverviewService {
 
     private Health health(UUID clusterId) {
         ClusterHealth health = clusters.healthFor(clusterId);
-        ClusterReach reach = ClusterReach.of(directory.nodes(clusterId));
-        return new Health(health, reach, kinds.systemOf(clusterId));
+        List<ClusterNode> nodes = directory.nodes(clusterId);
+        return new Health(health, ClusterReach.of(nodes), kinds.systemOf(clusterId), ClusterKinds.readAsOne(nodes));
     }
 
     private OverviewHealth healthView(Got<Health> got, Got<ClusterFigures> figures, List<String> partial) {
@@ -1176,14 +1178,14 @@ public class ClusterOverviewService {
 
     // ---- nodes --------------------------------------------------------------------------------
 
-    private OverviewNodes nodes(Got<TopologyGraphView> graph, List<String> partial) {
+    private OverviewNodes nodes(Got<TopologyGraphView> graph, boolean clusterWide, List<String> partial) {
         if (!graph.ok()) {
             // A refusal written for the operator (no topology on this system, too many reads, too slow) says why in its
             // words; any other failure's message may carry internals (an address, a driver's text) and is not shown.
             String reason = operatorWords(graph.error())
                     ? orElse(graph.error().getMessage(), graph.failure())
                     : graph.failure();
-            return new OverviewNodes(OverviewSectionState.UNAVAILABLE, reason, List.of(), 0);
+            return new OverviewNodes(OverviewSectionState.UNAVAILABLE, reason, List.of(), 0, clusterWide);
         }
         TopologyGraphView g = graph.value();
         List<OverviewNode> all = g.nodes().stream()
@@ -1201,7 +1203,8 @@ public class ClusterOverviewService {
                 g.complete() ? OverviewSectionState.OK : OverviewSectionState.PARTIAL,
                 g.complete() ? null : g.incompleteReason(),
                 all.stream().limit(MAX_NODES).toList(),
-                Math.max(0, all.size() - MAX_NODES));
+                Math.max(0, all.size() - MAX_NODES),
+                clusterWide);
     }
 
     private static OverviewNode node(TopologyNode n) {
