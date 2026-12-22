@@ -178,10 +178,17 @@ type RuleDraft = {
   severity: string;
   enabled: boolean;
   channelIds: string[];
+  runbookUrl: string;
 };
 
+/** An empty address is fine; another has to be one a browser opens. */
+function runbookProblem(value: string): string | null {
+  if (value.trim() === '') return null;
+  return /^https?:\/\/[^\s/@]+(\/\S*)?$/i.test(value.trim()) ? null : 'Enter an http or https address.';
+}
+
 /** The request for a validated draft: only the fields of the chosen kind are sent. */
-function ruleRequest(d: RuleDraft): AlertRuleRequest {
+function ruleRequest(d: RuleDraft, hadRunbook: boolean): AlertRuleRequest {
   const metricRule = d.kind === 'METRIC_THRESHOLD';
   return {
     name: d.name.trim(),
@@ -194,6 +201,8 @@ function ruleRequest(d: RuleDraft): AlertRuleRequest {
     severity: d.severity,
     enabled: d.enabled,
     channelIds: d.channelIds,
+    // Empty removes the one the rule had.
+    runbookUrl: d.runbookUrl.trim() || (hadRunbook ? '' : undefined),
   };
 }
 
@@ -238,6 +247,7 @@ export function RuleForm({
       severity: initial?.severity ?? 'WARNING',
       enabled: initial?.enabled ?? true,
       channelIds: initial?.channelIds ?? [],
+      runbookUrl: initial?.runbookUrl ?? '',
     },
     validateInputOnBlur: true,
     // Only the fields of the chosen kind are checked.
@@ -252,6 +262,7 @@ export function RuleForm({
           : null,
       stateCondition: (v, values) =>
         values.kind === 'STATE' && !v ? 'Choose the cluster state the rule watches.' : null,
+      runbookUrl: runbookProblem,
     },
   });
   const { kind, metric } = form.values;
@@ -285,7 +296,10 @@ export function RuleForm({
   const pluginMetric = pluginMetrics.find((m) => m.metric === metric);
   const limited = system !== undefined && system !== 'artemis' && !installation;
 
-  const submit = form.onSubmit((values) => onSubmit(ruleRequest(values)), focusFirstInvalid(form.getInputNode));
+  const submit = form.onSubmit(
+    (values) => onSubmit(ruleRequest(values, Boolean(initial?.runbookUrl))),
+    focusFirstInvalid(form.getInputNode),
+  );
 
   return (
     <form noValidate onSubmit={submit}>
@@ -346,6 +360,7 @@ export function RuleForm({
             {...form.getInputProps('channelIds')}
             disabled={channels.length === 0}
           />
+          <TextInput label="Runbook" placeholder="https://" type="url" {...form.getInputProps('runbookUrl')} />
 
           <RuleNotes kind={kind} limited={limited} system={system} metric={metric} pluginMetric={pluginMetric} />
 

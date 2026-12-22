@@ -1,7 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
 /**
- * The permissions of Rahdar's own approval policies (ADR-0297). No built-in role is given either of them: only a role
+ * The permissions of Rahdar's own approval policies (ADR-0298). No built-in role is given either of them: only a role
  * that holds everything, as the administrator's does, has them until someone grants them.
  */
 public final class ApprovalPermissions {

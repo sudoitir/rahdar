@@ -1,4 +1,4 @@
-# ADR-0297: Approval policies are part of the product
+# ADR-0298: Approval policies are part of the product
 
 - Status: accepted. Amends [ADR-0295](0295-the-gate-may-be-decided-by-a-provider-of-its-own.md): what happens when an older
   replica joins, and which permissions keep their holders.

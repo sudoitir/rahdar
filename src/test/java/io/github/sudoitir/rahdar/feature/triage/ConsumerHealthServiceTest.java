@@ -12,12 +12,15 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterE
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.github.sudoitir.rahdar.support.TestPartitions;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqModule;
 import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionEntity;
 import io.github.sudoitir.rahdar.system.rabbitmq.internal.persistence.RabbitMqConnectionRepository;
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -142,6 +145,57 @@ class ConsumerHealthServiceTest extends PostgresIntegrationTest {
 
         assertThat(health.verdict()).isEqualTo(Verdict.NO_CONSUMERS);
         assertThat(health.verdict().severity()).isEqualTo(4);
+    }
+
+    /** The broker creates the queue with its first dead letter, so its first sample is already full (ADR-0293). */
+    @Test
+    void aNewDeadLetterQueueThatIsFullAtItsFirstSampleIsArriving() {
+        givenCluster();
+        TestPartitions.ensure(
+                jdbc.getJdbcTemplate(),
+                "metric_sample",
+                LocalDate.now(ZoneOffset.UTC).minusDays(1));
+        declares("DLQ", "dead-letter");
+        queue("orders", 1, 5, 0, false);
+        queue("DLQ", 0, 5_000, 0, false);
+        Instant now = Instant.now();
+        // The node was silent for hours before the sweep that found the queue.
+        sample("orders", "openbroker.backlog", 5, now.minusSeconds(10_800));
+        sample("DLQ", "openbroker.backlog", 5_000, now.minusSeconds(300));
+        sample("DLQ", "openbroker.enqueued", 5_000, now.minusSeconds(300));
+
+        ConsumerHealth health = verdictFor("DLQ");
+
+        assertThat(health.verdict()).isEqualTo(Verdict.DEAD_LETTERS_ARRIVING);
+        assertThat(health.newDeadLetters()).isEqualTo(5_000);
+    }
+
+    @Test
+    void anExpiryQueueRests() {
+        givenCluster();
+        declares("ExpiryQueue", "expiry");
+        queue("ExpiryQueue", 0, 955, 0, false);
+
+        assertThat(verdictFor("ExpiryQueue").verdict()).isEqualTo(Verdict.NO_CONSUMERS_EXPECTED);
+    }
+
+    @Test
+    void anExpiryQueueThatSomethingUsedToConsumeDoesNotRest() {
+        givenCluster();
+        declares("ExpiryQueue", "expiry");
+        queue("ExpiryQueue", 0, 955, 0, false);
+        sample("ExpiryQueue", "openbroker.consumer.count", 1, Instant.now().minusSeconds(30));
+
+        assertThat(verdictFor("ExpiryQueue").verdict()).isEqualTo(Verdict.NO_CONSUMERS);
+    }
+
+    private void declares(String name, String purpose) {
+        jdbc.update(
+                "INSERT INTO dead_letter_destination (read_at, name, purpose, cluster_id) VALUES (now(), :n, :p, :c)",
+                Map.of("n", name, "p", purpose, "c", clusterId));
+        jdbc.update(
+                "INSERT INTO discovery_status (dead_letters_read_at, cluster_id) VALUES (now(), :c)",
+                Map.of("c", clusterId));
     }
 
     @Test

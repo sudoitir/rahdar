@@ -21,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Rahdar's own approval policies, as the provider that decides when no plugin does (ADR-0297). A change is held by the
+ * Rahdar's own approval policies, as the provider that decides when no plugin does (ADR-0298). A change is held by the
  * strictest of the policies that cover it, and one that could weaken the gate is held also when none does. It answers
  * from the policy table alone, so a preview and a submission agree, and a vote or a run is checked against the versions
  * that held the request, whatever the policies say by then.

@@ -22,6 +22,9 @@ import {
   subscriptionHour,
   subscriptions,
   topology,
+  alertDetail,
+  auditOf,
+  NOTICES,
 } from './data.ts';
 import { queued, queuedMessage, QUEUE_RESOURCE } from './queue.ts';
 
@@ -133,6 +136,10 @@ function clusterAnswer(id: string, path: string, url: URL): unknown {
         firing.filter((a) => a.clusterId === id),
         url,
       );
+    case '/audit':
+      return pageOf(auditOf(cluster.name), url);
+    case '/events':
+      return pageOf(cluster.name === 'payments' ? NOTICES : [], url);
     case '/kafka/schemas/bindings':
       return cluster.name === 'events' ? BINDINGS : undefined;
     case records:
@@ -146,6 +153,8 @@ export function answer(url: URL): unknown {
   const path = url.pathname.replace('/api/v1', '');
   const inCluster = /^\/clusters\/([^/]+)(.*)$/.exec(path);
   if (inCluster) return clusterAnswer(inCluster[1], inCluster[2], url);
+  const alert = /^\/alerts\/(\d+)$/.exec(path);
+  if (alert) return alertDetail(Number(alert[1]));
   switch (path) {
     case '/auth/me':
       return ME;

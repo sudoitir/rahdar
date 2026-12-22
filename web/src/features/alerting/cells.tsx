@@ -3,6 +3,7 @@ import { Link } from '@tanstack/react-router';
 import { IconHistory, IconPencil, IconSend, IconTrash } from '@tabler/icons-react';
 
 import { elapsedLabel } from '../../kernel/time/time.ts';
+import link from '../../ui/InlineLink.module.css';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { AlertDeliveryView, AlertRuleView, NotificationChannelView } from './api.ts';
 import classes from './Alerting.module.css';
@@ -18,11 +19,30 @@ export function SeverityBadge({ severity }: Readonly<{ severity: string }>) {
 }
 
 /** A rule's or firing's name, marked when it belongs to Rahdar itself rather than a cluster. */
-export function NameWithMark({ name, clusterId }: Readonly<{ name: string; clusterId: string | null | undefined }>) {
+export function NameWithMark({
+  name,
+  clusterId,
+  alert,
+  held = false,
+}: Readonly<{
+  name: string;
+  clusterId: string | null | undefined;
+  /** The number of the alert the name leads to; none for a rule. */
+  alert?: number;
+  /** Nobody was told of it, because of maintenance. */
+  held?: boolean;
+}>) {
   return (
     <span className={classes.inline}>
-      {name}
+      {alert === undefined ? (
+        name
+      ) : (
+        <Link to={`/alerts/${alert}`} className={link.link}>
+          {name}
+        </Link>
+      )}
       <InstallationBadge clusterId={clusterId} />
+      {held ? <StatusBadge>not sent</StatusBadge> : null}
     </span>
   );
 }

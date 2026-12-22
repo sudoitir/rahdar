@@ -6,6 +6,7 @@ import { happeningsOf } from './happenings.ts';
 import { clockOf, floorEnd, lowerFirst, type Stand } from './readings.ts';
 import {
   causeOf,
+  leadOf,
   placeOf,
   sentenceOf,
   stateOf,
@@ -118,6 +119,15 @@ describe('how a subscription stands', () => {
     // A log keeps its records: a group with no lag has read them, and the topic is not empty.
     [{ waiting: 0, consumers: 0, kind: 'kafka.group-topic' }, 'Caught up'],
     [{ paused: true }, 'Paused'],
+    [{ consumers: 0, verdict: 'NO_CONSUMERS' }, 'No consumers'],
+    [{ consumers: 0, verdict: 'DEAD_LETTERS_ARRIVING', holds: 'DEAD_LETTERS' }, 'New dead letters'],
+    [{ consumers: 0, verdict: 'NO_CONSUMERS_EXPECTED', holds: 'DEAD_LETTERS' }, 'Dead letters'],
+    [{ consumers: 0, verdict: 'NO_CONSUMERS_EXPECTED', holds: 'EXPIRED' }, 'Expired'],
+    // Whether they arrive is not measured yet, and what it holds is known.
+    [{ consumers: 0, verdict: 'INSUFFICIENT_DATA', holds: 'DEAD_LETTERS' }, 'Dead letters'],
+    // More waits than may.
+    [{ consumers: 0, verdict: 'NO_CONSUMERS', holds: 'DEAD_LETTERS' }, 'No consumers'],
+    [{ consumers: 0, waiting: 0, verdict: 'NO_CONSUMERS_EXPECTED', holds: 'DEAD_LETTERS' }, 'Empty'],
   ])('%j is said as %s', (over, words) => {
     expect(clockOf(stand(over)).words).toBe(words);
   });
@@ -218,6 +228,53 @@ describe('what needs the operator', () => {
     expect(t).toMatchObject({ on: 'Page.Views', fact: 'Lag above limit' });
     expect(stateOf(t)).toBe('Lag above limit');
     expect(sentenceOf(t)).toBe('analytics: lag above limit, ≈\u00a0100 waiting');
+  });
+
+  const deadLetters = (over: Partial<Stand> = {}) => ({
+    id: 'q/DLQ',
+    name: 'DLQ',
+    estimate: false,
+    stand: stand({
+      consumers: 0,
+      waiting: 4_210,
+      net: 9,
+      verdict: 'DEAD_LETTERS_ARRIVING',
+      holds: 'DEAD_LETTERS',
+      newDeadLetters: 12,
+      ...over,
+    }),
+  });
+
+  it('is new dead letters, after work that nobody takes, and never the page’s lead beside it', () => {
+    const orders = {
+      id: 'q/orders',
+      name: 'orders',
+      estimate: false,
+      stand: stand({ waiting: 300, consumers: 0, verdict: 'NO_CONSUMERS', net: 0 }),
+    };
+    const both = troubleOf([cluster({ subscriptions: [deadLetters(), orders] })], []);
+    expect(both.map(sentenceOf)).toEqual([
+      'orders has no consumers, 300 waiting',
+      'DLQ: 12 new dead letters, 4,210 waiting',
+    ]);
+    expect(leadOf(both)?.name).toBe('orders');
+    const [alone] = troubleOf([cluster({ subscriptions: [deadLetters({ newDeadLetters: 1 })] })], []);
+    expect(alone.tone).toBe('warning');
+    expect(sentenceOf(alone)).toBe('DLQ: 1 new dead letter, 4,210 waiting');
+    expect(steadyOf(alone)).toBe('DLQ has new dead letters');
+    expect(leadOf([alone])).toBe(alone);
+    const floor = cluster({ subscriptions: [deadLetters({ newDeadLettersAtLeast: true })] });
+    expect(sentences(floor)).toEqual(['DLQ: at least 12 new dead letters, 4,210 waiting']);
+  });
+
+  it('is not a dead-letter or expiry queue at rest, unless an alert fires on it', () => {
+    const resting = { verdict: 'NO_CONSUMERS_EXPECTED', newDeadLetters: 0 };
+    const subscriptions = [deadLetters(resting), { ...deadLetters({ ...resting, holds: 'EXPIRED' }), id: 'q/e' }];
+    expect(sentences(cluster({ subscriptions }))).toEqual([]);
+    const rule = alert({ subjectKey: 'subscription:DLQ', ruleName: 'Backlog above 4,000' });
+    expect(sentences(cluster({ subscriptions: [deadLetters(resting)] }), [rule])).toEqual([
+      'DLQ: backlog above 4,000, 4,210 waiting',
+    ]);
   });
 
   it('is said to a listener without the figures that move', () => {

@@ -443,7 +443,10 @@ public class EstateDigests {
                 h.addRate(),
                 h.ackRate(),
                 h.netRate() != null ? h.netRate() : h.depthSlopePerSecond(),
-                h.drainEta() == null ? null : h.drainEta().toSeconds());
+                h.drainEta() == null ? null : h.drainEta().toSeconds(),
+                h.holds(),
+                h.newDeadLetters(),
+                h.newDeadLetters() == null ? null : h.newDeadLettersAtLeast());
     }
 
     private static StalledRow stalledRow(ConsumerHealth h) {

@@ -2,7 +2,7 @@ package io.github.sudoitir.rahdar.kernel.approval.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
-import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyInput;
+import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicyRequest;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyVersion;
 import io.github.sudoitir.rahdar.kernel.gate.HeldOperationView;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
@@ -68,7 +68,7 @@ public final class ApprovalPolicyViews {
             Integer baseVersion,
 
             @Schema(requiredMode = REQUIRED, description = "What the policy says afterwards, in full.")
-            PolicyInput policy) {}
+            ApprovalPolicyRequest policy) {}
 
     /** A change of a policy that waits for a second person. */
     public record PendingPolicyChangeView(

@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.estate;
 import io.github.sudoitir.rahdar.feature.alerting.AlertPermissions;
 import io.github.sudoitir.rahdar.feature.alerting.AlertService;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertFiringView;
+import io.github.sudoitir.rahdar.feature.estate.ClusterFigures.NewDeadLetters;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.Digest;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.StalledRow;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.SubscriptionRow;
@@ -67,6 +68,7 @@ import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -96,8 +98,13 @@ public class EstateOverviewService {
     static final int MAX_CHANGES = 15;
     static final int MAX_TROUBLED = 20;
 
-    /** The verdicts of a backlog nobody takes from; the digest calls the same ones stalled. */
-    private static final Set<String> UNATTENDED = Set.of(Verdict.STALLED.name(), Verdict.NO_CONSUMERS.name());
+    private static final String ARRIVING = Verdict.DEAD_LETTERS_ARRIVING.name();
+
+    /** The verdicts that need the operator: a backlog nobody takes from, which the digest calls stalled, and new dead letters. */
+    private static final Set<String> TROUBLED = Set.of(Verdict.STALLED.name(), Verdict.NO_CONSUMERS.name(), ARRIVING);
+
+    /** The purpose of an expiry destination, as the settings are kept. */
+    private static final String EXPIRY = "expiry";
 
     private static final String SEVERITY_CRITICAL = "critical";
     private static final String SEVERITY_WARNING = "warning";
@@ -118,6 +125,8 @@ public class EstateOverviewService {
             ClusterRow row,
             List<SubscriptionRow> readable,
             List<StalledRow> stalled,
+            List<SubscriptionRow> arriving,
+            boolean deadLettersAtRest,
             boolean figures,
             boolean backlogExact,
             String backlogNote) {}
@@ -200,6 +209,7 @@ public class EstateOverviewService {
                 .map(r -> new StalledSubscription(
                         ref(seen.digest()), r.id(), r.name(), r.verdict().name(), r.cause(), r.depth(), r.consumers()))
                 .toList();
+        List<SubscriptionRow> arriving = seen.figures() ? seen.arriving() : List.of();
         return new ClusterFigures(
                 seen.row(),
                 items,
@@ -209,7 +219,13 @@ public class EstateOverviewService {
                 alerts.getIfAvailable() != null,
                 !one.firing().failed(),
                 tracked,
-                seen.figures());
+                seen.figures(),
+                arriving.stream()
+                        .limit(MAX_STALLED)
+                        .map(r -> new NewDeadLetters(r.id(), r.name(), arrivingWords(r)))
+                        .toList(),
+                Math.max(0, arriving.size() - MAX_STALLED),
+                seen.deadLettersAtRest());
     }
 
     /** The environments the listed clusters live in, named for any caller who sees the cluster. */
@@ -238,6 +254,14 @@ public class EstateOverviewService {
                 readableRaw.stream().map(r -> masked(r, destinations)).toList();
         List<StalledRow> stalled =
                 d.stalled().stream().filter(r -> filter.readable(r.name())).toList();
+
+        List<SubscriptionRow> arriving = readable.stream()
+                .filter(r ->
+                        r.standing() != null && ARRIVING.equals(r.standing().verdict()))
+                .sorted(Comparator.comparing((SubscriptionRow r) -> r.standing().newDeadLetters())
+                        .reversed()
+                        .thenComparing(SubscriptionRow::name))
+                .toList();
 
         Freshness freshness = freshness(d);
         boolean figures = freshness.state() != FreshnessState.UNAVAILABLE;
@@ -304,19 +328,28 @@ public class EstateOverviewService {
                 figures ? consumers : null,
                 figures ? readable.size() : 0,
                 rate(d, filter, figures),
-                deadLetters(d, readableRaw, destinations, figures),
+                deadLetters(d, readableRaw, filter, destinations, figures),
                 firingAlerts,
                 stalledCount,
-                needsAttention(Standing.of(d), firingAlerts, stalledCount),
+                needsAttention(Standing.of(d), firingAlerts, stalledCount) || (figures && !arriving.isEmpty()),
                 LiveRates.arriving(d, filter.everything()),
                 LiveRates.leaving(d, filter.everything()),
                 d.silentNodes());
-        return new Seen(d, row, readable, stalled, figures, figures && !stale && unknown == 0 && estimates == 0, note);
+        return new Seen(
+                d,
+                row,
+                readable,
+                stalled,
+                arriving,
+                deadLettersAtRest(d, readableRaw, filter, destinations),
+                figures,
+                figures && !stale && unknown == 0 && estimates == 0,
+                note);
     }
 
     /**
      * The one rule for a cluster that needs attention: it is unreachable, degraded or critical, has an alert firing, or
-     * has a stalled subscription. The cards, the counts and the attention list all follow it.
+     * has a stalled subscription; new dead letters are the last reason, which the caller adds. The cards, the counts and the attention list all follow it.
      */
     private static boolean needsAttention(Standing d, Integer firingAlerts, Integer stalledSubscriptions) {
         return needsAttention(d)
@@ -417,33 +450,106 @@ public class EstateOverviewService {
     }
 
     private static DeadLetters deadLetters(
-            Digest d, List<SubscriptionRow> readable, ResourceFilter destinations, boolean figures) {
+            Digest d,
+            List<SubscriptionRow> readable,
+            ResourceFilter subscriptions,
+            ResourceFilter destinations,
+            boolean figures) {
         if (!d.deadLetters().applicable()) {
             return new DeadLetters(
                     DeadLetterState.NOT_APPLICABLE,
                     null,
-                    "This system declares no dead-letter destinations or topics.");
+                    "This system declares no dead-letter destinations or topics.",
+                    null);
         }
         if (!d.deadLetters().read() || !figures) {
             return new DeadLetters(
-                    DeadLetterState.UNAVAILABLE, null, "The dead-letter settings have not been read yet.");
+                    DeadLetterState.UNAVAILABLE, null, "The dead-letter settings have not been read yet.", null);
         }
-        Set<String> all = d.deadLetters().destinations().keySet();
-        Set<String> names = all.stream().filter(destinations::readable).collect(Collectors.toSet());
+        Map<String, String> purposes = d.deadLetters().destinations();
+        Set<String> all = purposes.keySet();
+        Declared declared = Declared.of(d, subscriptions, destinations);
+        Set<String> names = declared.names();
         if (names.isEmpty() && !all.isEmpty()) {
             // A count over nothing the caller may read would read as "no dead letters".
             return new DeadLetters(
-                    DeadLetterState.UNAVAILABLE, null, "You may read none of this cluster's dead-letter destinations.");
+                    DeadLetterState.UNAVAILABLE,
+                    null,
+                    "You may read none of this cluster's dead-letter destinations.",
+                    null);
         }
-        long count = readable.stream()
-                .filter(r -> r.destinationName() != null && names.contains(r.destinationName()))
-                .filter(r -> r.backlog().value() != null)
-                .mapToLong(r -> r.backlog().value())
-                .sum();
+        long count = 0;
+        long expired = 0;
+        for (SubscriptionRow r : readable) {
+            String purpose = declared.purposeOf(r);
+            if (purpose == null || r.backlog().value() == null) {
+                continue;
+            }
+            if (EXPIRY.equals(purpose)) {
+                expired += r.backlog().value();
+            } else {
+                count += r.backlog().value();
+            }
+        }
         return new DeadLetters(
                 DeadLetterState.OK,
                 count,
-                names.size() < all.size() ? "Counts only the dead-letter destinations you may read." : null);
+                names.size() < all.size() ? "Counts only the dead-letter destinations you may read." : null,
+                names.stream().anyMatch(n -> EXPIRY.equals(purposes.get(n))) ? expired : null);
+    }
+
+    /**
+     * The dead-letter and expiry destinations the caller may read.
+     *
+     * @param ofQueues whether the settings name the queues themselves: no queue has a destination above it
+     */
+    private record Declared(Map<String, String> purposes, Set<String> names, boolean ofQueues) {
+
+        static Declared of(Digest d, ResourceFilter subscriptions, ResourceFilter destinations) {
+            Map<String, String> purposes = d.deadLetters().destinations();
+            boolean ofQueues = !d.subscriptions().isEmpty()
+                    && d.subscriptions().stream().allMatch(r -> r.destinationName() == null);
+            ResourceFilter reads = ofQueues ? subscriptions : destinations;
+            return new Declared(
+                    purposes, purposes.keySet().stream().filter(reads::readable).collect(Collectors.toSet()), ofQueues);
+        }
+
+        /** Null for a subscription the settings do not name. */
+        String purposeOf(SubscriptionRow r) {
+            String name = ofQueues ? r.name() : r.destinationName();
+            return name != null && names.contains(name) ? purposes.get(name) : null;
+        }
+    }
+
+    /** Whether consumer health judged every queue that holds dead letters and found that none needs anybody. */
+    private static boolean deadLettersAtRest(
+            Digest d, List<SubscriptionRow> readable, ResourceFilter subscriptions, ResourceFilter destinations) {
+        Declared declared = Declared.of(d, subscriptions, destinations);
+        return readable.stream()
+                .filter(r -> r.backlog().valueOrZero() > 0)
+                .filter(r -> declared.purposeOf(r) != null && !EXPIRY.equals(declared.purposeOf(r)))
+                .allMatch(r -> r.standing() != null
+                        && Verdict.NO_CONSUMERS_EXPECTED
+                                .name()
+                                .equals(r.standing().verdict()));
+    }
+
+    /** "12 new dead letters, 4,210 waiting". */
+    private static String arrivingWords(SubscriptionRow r) {
+        return newDeadLetters(r.standing().newDeadLetters(), atLeast(r)) + ", "
+                + figure(r.backlog().valueOrZero()) + " waiting";
+    }
+
+    private static boolean atLeast(SubscriptionRow r) {
+        return Boolean.TRUE.equals(r.standing().newDeadLettersAtLeast());
+    }
+
+    private static String newDeadLetters(long n, boolean atLeast) {
+        return (atLeast ? "at least " : "") + figure(n) + (n == 1 ? " new dead letter" : " new dead letters");
+    }
+
+    private static String figure(long n) {
+        return String.format(Locale.ROOT, "%,d", n);
     }
 
     private static String age(Instant at) {
@@ -468,11 +574,11 @@ public class EstateOverviewService {
         List<Seen> readable = seen.stream().filter(Seen::figures).toList();
         if (clusters == 0) {
             Measure none = new Measure(0L, EstateAccuracy.EXACT, null);
-            return new Totals(0, health, nodes, none, none, none, none, firingTotal);
+            return new Totals(0, health, nodes, none, none, none, none, none, firingTotal);
         }
         if (readable.isEmpty()) {
             Measure none = new Measure(null, EstateAccuracy.UNAVAILABLE, "No cluster could be read.");
-            return new Totals(clusters, health, nodes, none, none, none, none, firingTotal);
+            return new Totals(clusters, health, nodes, none, none, none, none, none, firingTotal);
         }
         List<String> left = seen.stream()
                 .filter(s -> !s.figures())
@@ -524,6 +630,7 @@ public class EstateOverviewService {
                 inFlightTotal(readable, leftOut, staleAny),
                 consumersTotal,
                 deadLettersTotal(readable, leftOut, staleAny),
+                expiredTotal(readable, leftOut, staleAny),
                 firingTotal);
     }
 
@@ -630,6 +737,35 @@ public class EstateOverviewService {
                 ? new Measure(sum, EstateAccuracy.EXACT, null)
                 : new Measure(sum, EstateAccuracy.ESTIMATE, capitalised(String.join("; ", causes)) + ".");
         return noted(measure, excluded);
+    }
+
+    /** Expired messages over the clusters that declare where they go; one that declares nothing has nothing to add. */
+    private static Measure expiredTotal(List<Seen> readable, String leftOut, boolean stale) {
+        List<DeadLetters> counted =
+                readable.stream().map(s -> s.row().deadLetters()).toList();
+        long unread = counted.stream()
+                .filter(d -> d.state() == DeadLetterState.UNAVAILABLE)
+                .count();
+        boolean declared = counted.stream().anyMatch(d -> d.expired() != null);
+        if (!declared) {
+            return new Measure(
+                    null,
+                    EstateAccuracy.UNAVAILABLE,
+                    unread > 0
+                            ? "The expiry settings of " + count((int) unread, "cluster") + " have not been read yet."
+                            : "No cluster declares an expiry destination.");
+        }
+        long sum = counted.stream()
+                .filter(d -> d.expired() != null)
+                .mapToLong(DeadLetters::expired)
+                .sum();
+        return plain(
+                sum,
+                unread > 0
+                        ? "the expiry settings of " + count((int) unread, "cluster") + " have not been read yet"
+                                + (leftOut == null ? "" : "; " + leftOut)
+                        : leftOut,
+                stale);
     }
 
     /** The measure with a note that names what it leaves out, without lowering its accuracy. */
@@ -748,6 +884,9 @@ public class EstateOverviewService {
                         null,
                         new Target("cluster", id.toString())));
             }
+            if (s.figures() && !s.arriving().isEmpty()) {
+                items.add(arrivingItem(d, s.arriving()));
+            }
             Integer alertsFiring =
                     s.row().firingAlerts() == null ? null : firing.byCluster().get(id);
             if (alertsFiring != null && alertsFiring > 0) {
@@ -765,12 +904,34 @@ public class EstateOverviewService {
             }
         }
         items.addAll(approvalItems(names, partial));
-        // Most severe first; within a severity the longest-standing first, a finding with no start last.
+        // Most severe first, new dead letters after what else is as severe; then the longest-standing first, a finding
+        // with no start last.
         items.sort(Comparator.comparing((AttentionItem i) -> severityRank(i.severity()))
+                .thenComparing(i -> i.kind() == AttentionKind.DEAD_LETTERS_ARRIVING)
                 .thenComparing(AttentionItem::since, Comparator.nullsLast(Comparator.<Instant>naturalOrder()))
                 .thenComparing(i -> i.clusterName() == null ? "" : i.clusterName(), String.CASE_INSENSITIVE_ORDER));
         int truncated = Math.max(0, items.size() - MAX_ATTENTION);
         return new Attention(items.size() > MAX_ATTENTION ? items.subList(0, MAX_ATTENTION) : items, truncated);
+    }
+
+    /** The queue by its name while there is one; past that, how many there are. */
+    private static AttentionItem arrivingItem(Digest d, List<SubscriptionRow> arriving) {
+        boolean one = arriving.size() == 1;
+        long sum =
+                arriving.stream().mapToLong(r -> r.standing().newDeadLetters()).sum();
+        return new AttentionItem(
+                AttentionKind.DEAD_LETTERS_ARRIVING,
+                SEVERITY_WARNING,
+                d.clusterId(),
+                d.name(),
+                one ? arriving.getFirst().name() : d.name(),
+                one
+                        ? arrivingWords(arriving.getFirst())
+                        : newDeadLetters(sum, arriving.stream().anyMatch(EstateOverviewService::atLeast)) + " in "
+                                + count(arriving.size(), "queue"),
+                null,
+                null,
+                new Target("cluster", d.clusterId().toString()));
     }
 
     private static int severityRank(String severity) {
@@ -845,7 +1006,10 @@ public class EstateOverviewService {
         return new TopBacklogs(items, Math.max(0, all.size() - MAX_TOP_BACKLOGS));
     }
 
-    /** The readable subscriptions an alert fires on, and those with messages waiting that nobody takes. */
+    /**
+     * The readable subscriptions an alert fires on, those with messages waiting that nobody takes, and after them those
+     * new dead letters came to: such a queue is often the largest and never the most urgent.
+     */
     static TroubledSubscriptions troubled(List<Candidate> candidates, Troubles alerting) {
         List<TroubledSubscription> all = candidates.stream()
                 .map(c -> new TroubledSubscription(
@@ -858,8 +1022,10 @@ public class EstateOverviewService {
                         c.row().consumers(),
                         c.row().standing(),
                         alerting.on(c.digest().clusterId(), c.row())))
-                .filter(t -> !t.alerts().isEmpty() || unattended(t))
-                .sorted(Comparator.comparing(
+                .filter(t -> !t.alerts().isEmpty() || needsOperator(t))
+                .sorted(Comparator.comparing((TroubledSubscription t) -> t.standing() != null
+                                && ARRIVING.equals(t.standing().verdict()))
+                        .thenComparing(
                                 (TroubledSubscription t) -> t.backlog().value(),
                                 Comparator.nullsLast(Comparator.reverseOrder()))
                         .thenComparing(TroubledSubscription::name))
@@ -880,9 +1046,9 @@ public class EstateOverviewService {
                 alerting);
     }
 
-    private static boolean unattended(TroubledSubscription t) {
+    private static boolean needsOperator(TroubledSubscription t) {
         return t.standing() != null
-                && UNATTENDED.contains(t.standing().verdict())
+                && TROUBLED.contains(t.standing().verdict())
                 && t.backlog().value() != null
                 && t.backlog().value() > 0;
     }

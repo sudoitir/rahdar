@@ -8,7 +8,7 @@ import java.util.List;
 import java.util.UUID;
 
 /** A policy as a caller writes it. */
-public record PolicyInput(
+public record ApprovalPolicyRequest(
         @Schema(requiredMode = REQUIRED, description = "1 to 100 characters, unlike any other policy's.")
         String name,
 

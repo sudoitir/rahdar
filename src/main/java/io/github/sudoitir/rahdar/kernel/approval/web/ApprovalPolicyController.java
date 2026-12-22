@@ -1,7 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.approval.web;
 
 import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicies;
-import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyInput;
+import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicyRequest;
 import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.ApprovalPolicyUpdateRequest;
 import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.ApprovalPolicyView;
 import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.PendingPolicyChangeView;
@@ -65,7 +65,7 @@ public class ApprovalPolicyController {
     @HeldResponse
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public ApprovalPolicyView create(@RequestBody PolicyInput policy) {
+    public ApprovalPolicyView create(@RequestBody ApprovalPolicyRequest policy) {
         return ApprovalPolicyView.of(policies.create(policy.toDraft()));
     }
 

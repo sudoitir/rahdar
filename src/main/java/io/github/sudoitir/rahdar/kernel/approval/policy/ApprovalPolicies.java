@@ -43,7 +43,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 /**
- * Rahdar's own approval policies: which changes need a second person (ADR-0297). Every change of them could weaken the
+ * Rahdar's own approval policies: which changes need a second person (ADR-0298). Every change of them could weaken the
  * gate, so once there is a policy it waits for a second person itself. It is checked when it is asked for, and again
  * under the lock that access changes take, so that no two changes together can leave too few people to approve.
  *

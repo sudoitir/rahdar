@@ -55,7 +55,7 @@ public class ReplicaRegistry implements SmartLifecycle {
      */
     public record Seen(Replica replica, long heartbeatAgeMillis, boolean gone) {}
 
-    /** This release holds changes for the approval policies, and keeps what they held (ADR-0297). */
+    /** This release holds changes for the approval policies, and keeps what they held (ADR-0298). */
     public static final String APPROVAL_POLICIES = "approval-policies";
 
     /**

@@ -20,7 +20,7 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Who may approve a request, on every cluster it acts on (ADR-0297). {@link ApproverRules} say it for one place. What the
+ * Who may approve a request, on every cluster it acts on (ADR-0298). {@link ApproverRules} say it for one place. What the
  * built-in provider holds needs the permission in each, or somebody could let messages into a cluster they have no say
  * over. A plugin's API knows one place, so for a plugin nothing changes.
  *

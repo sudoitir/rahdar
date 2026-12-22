@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts.Of;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Purpose;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 
@@ -46,8 +47,9 @@ public final class TriageViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "One of PAUSED, NO_CONSUMERS, INSUFFICIENT_DATA, BROKER_SLOW,"
-                            + " STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY.")
+                    description = "One of PAUSED, NO_CONSUMERS, DEAD_LETTERS_ARRIVING,"
+                            + " NO_CONSUMERS_EXPECTED, INSUFFICIENT_DATA, BROKER_SLOW, STALLED, STARVED,"
+                            + " FALLING_BEHIND, DRAINING, HEALTHY.")
             String verdict,
 
             @Schema(requiredMode = REQUIRED, description = "0-4; higher needs attention sooner.")
@@ -91,7 +93,25 @@ public final class TriageViews {
 
             @Schema(requiredMode = REQUIRED) boolean stale,
             @Schema(requiredMode = REQUIRED) int nodesPresent,
-            @Schema(requiredMode = REQUIRED) int nodesTotal) {
+            @Schema(requiredMode = REQUIRED) int nodesTotal,
+
+            @Schema(
+                    nullable = true,
+                    description = "What the broker sends to a queue nobody is meant to consume, while it has messages"
+                            + " and no consumers; null for any other.")
+            Purpose holds,
+
+            @Schema(
+                    nullable = true,
+                    description = "The dead letters that arrived in the last 24 hours; null when not asked for or not"
+                            + " measured.")
+            Long newDeadLetters,
+
+            @Schema(
+                    nullable = true,
+                    description = "True when a node that holds the queue could not be counted: there are at least"
+                            + " newDeadLetters. Null without that figure.")
+            Boolean newDeadLettersAtLeast) {
 
         public static ConsumerHealthView of(Of ids, ConsumerHealth h) {
             String subscription = h.subscriptionId();
@@ -121,7 +141,10 @@ public final class TriageViews {
                     h.sampleSpan() == null ? null : h.sampleSpan().toSeconds(),
                     h.stale(),
                     h.nodesPresent(),
-                    h.nodesTotal());
+                    h.nodesTotal(),
+                    h.holds(),
+                    h.newDeadLetters(),
+                    h.newDeadLetters() == null ? null : h.newDeadLettersAtLeast());
         }
     }
 }

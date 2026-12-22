@@ -96,7 +96,7 @@ class PolicyOperations {
 
     // ---- by type -------------------------------------------------------------------------------------
 
-    record CreateInput(@Schema(requiredMode = REQUIRED) PolicyInput policy) {}
+    record CreateInput(@Schema(requiredMode = REQUIRED) ApprovalPolicyRequest policy) {}
 
     record UpdateInput(
             @Schema(requiredMode = REQUIRED, description = "The id of the policy.")
@@ -108,7 +108,7 @@ class PolicyOperations {
             Integer baseVersion,
 
             @Schema(requiredMode = REQUIRED, description = "What the policy says afterwards, in full.")
-            PolicyInput policy) {}
+            ApprovalPolicyRequest policy) {}
 
     record DeleteInput(
             @Schema(requiredMode = REQUIRED, description = "The id of the policy.")

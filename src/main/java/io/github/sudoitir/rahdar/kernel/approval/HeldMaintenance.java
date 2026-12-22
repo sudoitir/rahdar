@@ -21,6 +21,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -82,6 +83,7 @@ public class HeldMaintenance {
     private final ApproverHeadcount access;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
+    private final TransactionTemplate own;
 
     HeldMaintenance(
             HeldStore store,
@@ -102,6 +104,8 @@ public class HeldMaintenance {
         this.access = access;
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(transactions);
+        this.own = new TransactionTemplate(transactions);
+        this.own.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
 
     /** The {@code approval-expiry} job: expiry, run deadlines, lost runs and orphans, each until none is left. */
@@ -189,6 +193,8 @@ public class HeldMaintenance {
         if (changed.to().desiredActive()) {
             return;
         }
+        // The events below belong to the caller's transaction and the audit event commits on its own, before it.
+        own.executeWithoutResult(status -> store.settlePositions());
         String plugin = changed.pluginId();
         String ownTypes = plugin.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + ":%";
         int cancelled = cancelOpen("provider_id = ?", plugin, PROVIDER_REMOVED)
@@ -224,7 +230,9 @@ public class HeldMaintenance {
     /**
      * Cancels every open request of the built-in provider, in the caller's transaction, which starts or stops its
      * holding. Unlike the sweep it waits for one that is being decided right now, so none is missed. A request that
-     * already runs, such as the one for this very change, is left to finish.
+     * already runs, such as the one for this very change, is left to finish. The audit event of the change has to be
+     * committed before: the events written here may be the first after a PostgreSQL start, and would hold it back
+     * (ADR-0296).
      *
      * @return how many were cancelled
      */

@@ -13,7 +13,6 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -31,9 +30,6 @@ public class AuditRetentionGuard {
 
     /** The most holds one plugin may name; a plugin that names more is refused rather than trusted. */
     static final int MAX_HOLDS = 200;
-
-    private static final String DESIRED_ACTIVE =
-            PluginInstallStatus.desiredActiveDbValues().stream().collect(Collectors.joining(",", "{", "}"));
 
     /**
      * What one purge batch must respect.
@@ -59,23 +55,37 @@ public class AuditRetentionGuard {
     private final Clock clock;
 
     /**
-     * Asks every plugin that declares a retention hold, each call bounded by {@code audit.delivery.timeout}.
+     * Asks every plugin that declares a retention hold, each call bounded by {@code audit.delivery.timeout}. A
+     * disabled one still counts, because it cannot say what it holds: only uninstalling it ends its holds.
      *
-     * @throws AuditPurgeRefused when a declared plugin is not running on this replica, throws, times out or names more than 200 holds
+     * @throws AuditPurgeRefused when a declared plugin is disabled or not running on this replica, throws, times out or
+     *     names more than 200 holds
      */
     public Plan plan() {
         List<AuditHold> holds = new ArrayList<>();
-        for (String pluginId : jdbc.queryForList("""
-                SELECT id FROM plugin_install
-                WHERE status = ANY (?::text[]) AND coalesce((descriptor->'audit'->>'retentionHold')::boolean, false)
-                ORDER BY id""", String.class, DESIRED_ACTIVE)) {
-            holds.addAll(holdsOf(pluginId));
+        for (Holder holder : jdbc.query(
+                """
+                SELECT id, status FROM plugin_install
+                WHERE status <> ? AND coalesce((descriptor->'audit'->>'retentionHold')::boolean, false)
+                ORDER BY id""",
+                (rs, i) -> new Holder(rs.getString(1), PluginInstallStatus.fromDbValue(rs.getString(2))),
+                PluginInstallStatus.UNINSTALLED.dbValue())) {
+            holds.addAll(holdsOf(holder));
         }
         return new Plan(
                 floor(), clock.instant().minus(settings.duration(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE)), holds);
     }
 
-    private List<AuditHold> holdsOf(String pluginId) {
+    /** A plugin that is installed and declares a retention hold. */
+    private record Holder(String pluginId, PluginInstallStatus status) {}
+
+    private List<AuditHold> holdsOf(Holder holder) {
+        String pluginId = holder.pluginId();
+        if (holder.status() == PluginInstallStatus.DISABLED) {
+            throw new AuditPurgeRefused(
+                    "Plugin \"%s\" may hold audit records back and is disabled, so nothing was purged. Enable it, or uninstall it to end its holds"
+                            .formatted(pluginId));
+        }
         Attached<AuditRetentionHold> hold = receivers.hold(pluginId);
         if (hold == null) {
             throw new AuditPurgeRefused(
@@ -109,7 +119,8 @@ public class AuditRetentionGuard {
     private AuditPosition floor() {
         return jdbc
                 .query(
-                        "SELECT pos_txid::text, pos_seq FROM audit_receiver ORDER BY pos_txid, pos_seq LIMIT 1",
+                        // Named with its table: a bare pos_txid is the text in the select list, which puts 10 before 9.
+                        "SELECT pos_txid::text, pos_seq FROM audit_receiver r ORDER BY r.pos_txid, r.pos_seq LIMIT 1",
                         (rs, i) -> new AuditPosition(Long.parseLong(rs.getString(1)), rs.getLong(2)))
                 .stream()
                 .findFirst()

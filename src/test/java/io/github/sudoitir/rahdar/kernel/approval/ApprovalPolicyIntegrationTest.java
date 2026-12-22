@@ -66,7 +66,7 @@ import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Rahdar's own approval policies through the real gate, with no plugin (ADR-0297): the first policy turns approvals on,
+ * Rahdar's own approval policies through the real gate, with no plugin (ADR-0298): the first policy turns approvals on,
  * each change of a policy then needs a second person, and deleting the last one turns them off again; and none of it can
  * leave the installation with nobody who may approve, or with a replica that ignores the policies unnoticed.
  */

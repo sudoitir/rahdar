@@ -65,7 +65,7 @@ const seen = (row: Element) =>
 it('keeps the cluster and both rates of every row at 200% zoom', async () => {
   const main = await open('dashboard', ZOOMED);
 
-  expect(seen(rowOf('DLQ'))).toEqual(expect.arrayContaining(['payments', '0.3', '0', '137', 'No consumers']));
+  expect(seen(rowOf('DLQ'))).toEqual(expect.arrayContaining(['payments', '0.3', '0', '137', 'New dead letters']));
   const cluster = within(screen.getByRole('region', { name: 'Clusters' })).getByRole('link', { name: 'payments' });
   const words = seen(cluster.closest('li')!).map((t) => t.replaceAll('\u00a0', ' '));
   expect(words).toEqual(expect.arrayContaining(['ActiveMQ Artemis', '≥ 761.5', '≥ 633.8', '5 of 6 answer']));
@@ -86,7 +86,7 @@ it.each([WIDE, ZOOMED])(
     };
     const column = start('State', lead);
     expect(start('Growing 143/s', lead)).toBe(column);
-    expect(start('No consumers', rowOf('DLQ'))).toBe(column);
+    expect(start('New dead letters', rowOf('DLQ'))).toBe(column);
   },
 );
 

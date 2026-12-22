@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 import { NOW_ISO, type ScreenName } from '../src/test/captures/screens.ts';
 
 /**
- * Photographs five screens of the real application, in light and dark, over the one dataset of
+ * Photographs six screens of the real application, in light and dark, over the one dataset of
  * `src/test/captures/data.ts`, with no backend:
  *
  *   npm run captures -- <outDir> [screen | screen-state | states ...]
@@ -17,7 +17,7 @@ import { NOW_ISO, type ScreenName } from '../src/test/captures/screens.ts';
  * `<screen>-<scheme>-full.png` with all of it. It fails on a request the dataset does not answer, on an uncaught error
  * and on a console error.
  *
- * Besides the five screens it photographs their states (`STATES`): a healthy estate, narrow windows, 200% zoom, a
+ * Besides the six screens it photographs their states (`STATES`): a healthy estate, narrow windows, 200% zoom, a
  * paused page, and what the pointer and the keyboard bring up. A screen's name takes the screen, `<screen>-<state>` one
  * state, `states` all.
  */
@@ -34,7 +34,7 @@ interface State {
   act?: (page: Page) => Promise<unknown>;
 }
 
-const EVERY = ['dashboard', 'overview', 'subscriptions', 'messages', 'queue'] as const;
+const EVERY = ['dashboard', 'overview', 'subscriptions', 'messages', 'queue', 'alert'] as const;
 const LISTS = ['subscriptions', 'messages', 'queue'] as const;
 const rowNamed = (page: Page, n: number) => page.getByRole('grid').getByRole('row').nth(n);
 
