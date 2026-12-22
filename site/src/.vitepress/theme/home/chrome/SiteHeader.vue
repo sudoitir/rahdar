@@ -2,7 +2,6 @@
 import { onMounted, ref } from 'vue';
 import { useData } from 'vitepress';
 import { header, NAME } from '../content';
-import { tier } from '../motion';
 
 defineProps<{ scrolled: boolean }>();
 const { isDark } = useData();
@@ -12,12 +11,6 @@ onMounted(() => (mounted.value = true));
 
 function toggle() {
   isDark.value = !isDark.value;
-}
-function jump(e: Event) {
-  e.preventDefault();
-  const el = document.getElementById('install');
-  el?.scrollIntoView({ behavior: tier.value === 'still' ? 'auto' : 'smooth', block: 'start' });
-  el?.focus({ preventScroll: true });
 }
 </script>
 
@@ -33,7 +26,7 @@ function jump(e: Event) {
         <button type="button" class="rd-themebtn" :aria-label="mounted ? (isDark ? 'Switch to light scheme' : 'Switch to dark scheme') : undefined" @click="toggle">
           <span class="rd-tl">Light</span><span class="rd-td">Dark</span>
         </button>
-        <a class="rd-btn rd-btn-sm" href="#install" @click="jump">{{ header.install }}</a>
+        <a class="rd-btn rd-btn-sm" href="#install">{{ header.install }}</a>
       </nav>
     </div>
   </header>

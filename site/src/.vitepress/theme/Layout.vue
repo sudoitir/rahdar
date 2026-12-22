@@ -6,7 +6,7 @@ import CopyPage from './CopyPage.vue';
 import PostCta from './PostCta.vue';
 
 // The docs do not pay for the home: its script and styles load as their own chunk.
-const RoadHome = defineAsyncComponent(() => import('./home/RoadHome.vue'));
+const ProductHome = defineAsyncComponent(() => import('./home/Home.vue'));
 
 const { frontmatter } = useData();
 
@@ -19,7 +19,7 @@ const DocsLayout = DefaultTheme.Layout;
 </script>
 
 <template>
-  <RoadHome v-if="frontmatter.layout === 'road'" />
+  <ProductHome v-if="frontmatter.layout === 'product'" />
   <DocsLayout v-else>
     <template #doc-before>
       <CopyPage />

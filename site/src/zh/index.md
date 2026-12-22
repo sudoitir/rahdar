@@ -1,23 +1,23 @@
 ---
 layout: home
 title: "Rahdar"
-titleTemplate: 一条消息，三个 Broker，跟着它走
+titleTemplate: 一个控制台，管理 Kafka、RabbitMQ、ActiveMQ 与 Artemis
 head:
   - - meta
     - name: description
-      content: 跟着一条消息穿过 Apache Kafka、RabbitMQ 与 Apache ActiveMQ Artemis，看一个开源运维控制台在每一站做了什么。
+      content: 看清 Apache Kafka、RabbitMQ、Apache ActiveMQ Classic 与 Apache ActiveMQ Artemis 上哪里卡住、为什么卡住，再先预览后修复。开源，运行在你自己的服务器上。
 
 hero:
   name: Rahdar
-  text: 一条消息。三个 Broker。跟着它走。
-  tagline: Rahdar 是面向 Apache Kafka®、RabbitMQ、Apache ActiveMQ® Classic 与 Apache ActiveMQ® Artemis 的运维控制台。所有集群都在同一个全局视图中。每个数字都说明它有多确定。任何破坏性操作，都要等你看过它将做什么之后才会执行。
+  text: 一个控制台，管理 Kafka、RabbitMQ、ActiveMQ 与 Artemis
+  tagline: 看清所有集群里哪里卡住、为什么卡住，然后先预览、再修复。开源，运行在你自己的服务器上。
   actions:
     - theme: brand
-      text: 快速开始
-      link: /zh/guide/quickstart
+      text: 一条命令试用
+      link: /zh/guide/quickstart#try-it
     - theme: alt
-      text: 跟着订单 48213 走（英文）
-      link: https://rahdar.dev/
+      text: 安装
+      link: /zh/guide/quickstart#install-it
     - theme: alt
       text: GitHub
       link: https://github.com/sudoitir/rahdar
@@ -36,6 +36,8 @@ features:
     details: 其余的列在 Supported features 中，说明原因以及怎样才能启用。
     link: /zh/guide/
 ---
+
+![Rahdar 仪表盘：节点 payments-b2 已有 7 分钟没有应答，ledger.postings 中有 61,218 条消息在等待。应用是真实的，集群是示例数据](/img/readme/dashboard-light.webp)
 
 ## 四个系统，各用各的话说
 
