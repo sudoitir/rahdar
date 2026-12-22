@@ -200,7 +200,7 @@ class HeldStore {
                 SELECT e.txid::text, e.seq, e.held_id, e.kind, e.actor_id, e.actor_username, e.detail, e.at
                 FROM held_operation_event e JOIN held_operation h ON h.id = e.held_id
                 WHERE h.provider_id = ? AND (e.txid, e.seq) > (?::text::xid8, ?)
-                  AND e.txid < pg_snapshot_xmin(pg_current_snapshot())
+                  AND e.txid < commit_horizon()
                 ORDER BY e.txid, e.seq
                 LIMIT ?""", HeldStore::event, providerId, Long.toString(cursor.txid()), cursor.seq(), limit);
     }

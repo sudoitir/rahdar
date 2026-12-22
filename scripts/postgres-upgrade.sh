@@ -178,6 +178,10 @@ fi
 db_user=$(dc exec -T postgres printenv POSTGRES_USER)
 db_name=$(dc exec -T postgres printenv POSTGRES_DB)
 
+# A release without commit_counter (ADR-0291) would lose track of which audit records its plugins have, once its server is a new one.
+[ -n "$(psql_ -c "SELECT to_regclass('commit_counter')")" ] \
+  || die "This Rahdar release cannot follow its audit trail to a new server. Upgrade Rahdar first, then run this again. Nothing was changed."
+
 # A dump holds one database, without what belongs to the server.
 extra=$(psql_ -c "SELECT 'role ' || rolname FROM pg_roles WHERE rolname !~ '^pg_' AND rolname <> current_user
   UNION ALL SELECT 'database ' || datname FROM pg_database WHERE NOT datistemplate AND datname NOT IN (current_database(), 'postgres')

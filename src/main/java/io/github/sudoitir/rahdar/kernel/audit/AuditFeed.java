@@ -41,7 +41,7 @@ public class AuditFeed {
         return jdbc.query(SELECT + """
 
                         WHERE (pos_txid, pos_seq) > (?::text::xid8, ?)
-                          AND pos_txid < pg_snapshot_xmin(pg_current_snapshot())
+                          AND pos_txid < commit_horizon()
                         ORDER BY pos_txid, pos_seq
                         LIMIT ?""", AuditFeed::record, Long.toString(after.txid()), after.seq(), capped(limit));
     }
