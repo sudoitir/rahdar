@@ -32,14 +32,14 @@ features:
   - title: وضعیت از بروکرها، نه از پیکربندی
     details: این‌که کدام نود live است در هر poll از خود نودهای live پرسیده می‌شود.
     link: /fa/guide/
-  - title: «در دسترس نیست» گفته می‌شود، هرگز پنهان نمی‌شود
-    details: کنترل می‌ماند، غیرفعال، با دلیل و آنچه فعالش می‌کند.
+  - title: فقط کاری که کلاستر شما می‌تواند
+    details: بقیه در Supported features فهرست می‌شود، با دلیل و آنچه فعالش می‌کند.
     link: /fa/guide/
 ---
 
 ## چهار سیستم، با زبان خودشان
 
-- **Apache Kafka®** نسخهٔ ۲٫۸ و بالاتر، در حالت KRaft و ZooKeeper. گروه‌ها و lag به تفکیک partition، reset کردن offset با پیش‌نمایش، پیکربندی topic با منبع هر مقدار، ACLها، تراکنش‌ها، بروکرها به تفکیک rack. [راهنمای Kafka](/fa/guide/kafka) و [نسخه‌های پشتیبانی‌شدهٔ بروکر](/fa/guide/supported-versions) را ببینید.
+- **Apache Kafka®** نسخهٔ ۲٫۱ و بالاتر، در حالت KRaft و ZooKeeper. گروه‌ها و lag به تفکیک partition، reset کردن offset با پیش‌نمایش، پیکربندی topic با منبع هر مقدار، ACLها، تراکنش‌ها، بروکرها به تفکیک rack. [راهنمای Kafka](/fa/guide/kafka) و [نسخه‌های پشتیبانی‌شدهٔ بروکر](/fa/guide/supported-versions) را ببینید.
 - **RabbitMQ** نسخهٔ ۳٫۱۳ و بالاتر (۴.x آزمایش شده). نودها با alarmها و partitionهایشان، virtual hostها، bindingها، policyها همراه با صف‌هایی که با آن‌ها می‌خوانند، shovel و federation، صف‌های classic، quorum و stream. [راهنمای RabbitMQ](/fa/guide/rabbitmq) را ببینید.
 - **Apache ActiveMQ® Classic** نسخهٔ ۵٫۱۸ و بالاتر (۶.x آزمایش شده). یک بروکر یا جفت shared-store، destinationها، پیام‌ها، dead letterها، هشدار فضای store و حافظه، و انتقال backlog به Artemis. [راهنمای ActiveMQ Classic](/fa/guide/activemq) را ببینید.
 - **Apache ActiveMQ® Artemis** نسخهٔ ۲٫۳۳٫۰ و بالاتر. جفت‌های live و backup، Flow، Message search، ردیابی درخواست و پاسخ، پیکربندی بروکر با drift به تفکیک نود، بررسی راه‌اندازی.
@@ -49,7 +49,7 @@ Rahdar از طریق [OpenBroker](https://github.com/sudoitir/openbroker)، یک
 ## فهرست کوتاه «نه»
 
 - عددی را که نتوانسته بخواند صفر نشان نمی‌دهد.
-- دکمه‌ای را که نمی‌تواند استفاده کند پنهان نمی‌کند. دکمه می‌ماند، غیرفعال، با دلیل.
+- کاری را که کلاستر شما نمی‌تواند انجام دهد پیشنهاد نمی‌کند. Supported features آن را با دلیل فهرست می‌کند.
 - یک رکورد Kafka را جابه‌جا یا حذف نمی‌کند. رکورد تغییرناپذیر است و میان همهٔ خواننده‌ها مشترک.
 - گروه مصرف‌کننده‌ای را که هنوز عضو دارد reset نمی‌کند.
 - صف classic یا quorum در RabbitMQ را browse نمی‌کند. خواندن، پیام‌ها را از مصرف‌کننده‌هایشان می‌گیرد.
@@ -57,15 +57,16 @@ Rahdar از طریق [OpenBroker](https://github.com/sudoitir/openbroker)، یک
 - منبع RabbitMQ را که با همان پیکربندی دوباره ساخته شده از قبلی تشخیص نمی‌دهد. تأییدیه این را می‌گوید.
 - پرس‌وجوی بیش از حد بزرگ را کوتاه نمی‌کند. رد می‌کند و تخمین را می‌دهد.
 - دیسک شما را آزاد نمی‌کند، مصرف‌کننده‌هایتان را restart نمی‌کند و بروکرهایتان را راه‌اندازی، متوقف یا میزبانی نمی‌کند.
-- پیش از نخستین انتشار پایدار سازگاری schema را تضمین نمی‌کند. تا آن زمان ارتقا ممکن است به معنی ساختن دوبارهٔ پایگاه دادهٔ آن باشد.
+- از شما نمی‌خواهد پایگاه داده‌اش را دوباره بسازید. ارتقا آن را درجا تغییر می‌دهد و داده‌هایتان را نگه می‌دارد.
 
-## با یک فرمان نصبش کنید
+## با یک فرمان امتحانش کنید
 
 ```bash
-git clone https://github.com/sudoitir/rahdar && cd rahdar
-just up          # دو replica از Rahdar + HAProxy + Postgres، با کلیدهای تولیدشده و پین‌شده به آخرین انتشار
+curl -fsSL https://rahdar.dev/try.yaml | docker compose -p rahdar-try -f - up
 ```
 
-بروکرهای شما از پیش وجود دارند؛ Rahdar آن‌ها را ثبت می‌کند، اجرا نمی‌کند. کلاستر را در رابط کاربری با URL مدیریتی Artemis، bootstrap serverهای Kafka یا URLهای مدیریت RabbitMQ ثبت کنید؛ پیش از ذخیره، بررسی می‌شود که به تک‌تک بروکرها می‌رسد. [شروع سریع کامل ←](/fa/guide/quickstart)
+Rahdar را همراه با بروکرهای نمونهٔ Kafka، RabbitMQ و Artemis راه می‌اندازد و راه ورود را چاپ می‌کند. حدود ۳ گیگابایت حافظه و ۹۰۰ مگابایت دانلود می‌خواهد و چیزی نگه نمی‌دارد.
+
+برای نصب، بروکرهای شما از پیش وجود دارند؛ Rahdar آن‌ها را ثبت می‌کند، اجرا نمی‌کند. کلاستر را در رابط کاربری با URL مدیریتی Artemis، bootstrap serverهای Kafka یا URLهای مدیریت RabbitMQ ثبت کنید؛ پیش از ذخیره، بررسی می‌شود که به تک‌تک بروکرها می‌رسد. [شروع سریع کامل ←](/fa/guide/quickstart)
 
 <small>Apache، Apache Kafka، Kafka، Apache ActiveMQ، ActiveMQ و Artemis نشان‌های تجاری بنیاد نرم‌افزار Apache هستند؛ RabbitMQ نشان تجاری مالک آن است. Rahdar به آن‌ها وابسته نیست و از سوی آن‌ها تأیید نشده است.</small>

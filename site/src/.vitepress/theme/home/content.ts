@@ -69,9 +69,9 @@ export const s3 = {
   caption: 'Lag by partition',
   marker: 'fulfilment',
   dotsNote: 'Each dot is about 450 records.',
-  disabled: 'Move this record',
-  reason: 'Unavailable: a Kafka record is immutable and shared by every reader.',
-  aside: 'You cannot jump the queue. The console says so instead of hiding the button.',
+  unsupported: 'Supported features: moving a message is not one',
+  reason: 'A Kafka record is immutable and shared by every reader.',
+  aside: 'You cannot jump the queue. The console offers no button for it, and says why.',
   sr: 'Order ' + ORDER + ' waits on partition 4, about 12,480th behind the group fulfilment.',
 };
 
@@ -208,7 +208,7 @@ export const screens = {
 };
 
 export const systems = {
-  headline: 'Three systems, in their own words.',
+  headline: 'Four systems, in their own words.',
   items: [
     {
       name: 'Apache Kafka®',
@@ -221,6 +221,12 @@ export const systems = {
       version: '3.13 and later, 4.x tested',
       body: 'Nodes with their alarms and partitions, virtual hosts, bindings, policies with the queues they match, shovels and federation, classic, quorum and stream queues.',
       links: [{ text: 'RabbitMQ guide', href: '/guide/rabbitmq' }, { text: 'Supported versions', href: '/guide/supported-versions' }],
+    },
+    {
+      name: 'Apache ActiveMQ® Classic',
+      version: '5.18 and later, 6.x tested',
+      body: 'A single broker or a shared-store pair, destinations, messages, dead letters, store and memory alerts, and moving a backlog to Artemis.',
+      links: [{ text: 'ActiveMQ Classic guide', href: '/guide/activemq' }, { text: 'Supported versions', href: '/guide/supported-versions' }],
     },
     {
       name: 'Apache ActiveMQ® Artemis',
@@ -238,7 +244,7 @@ export const rules = {
     { title: 'Easy on the broker', body: 'Batched reads, tiered polling, a rate limit per node. ' + NAME + ' must never be the reason a broker falls over.' },
     { title: 'A preview before anything destructive', body: 'A dry run states the reach. A hold confirms it.' },
     { title: 'State from the brokers, not from config', body: 'Who is live is asked of the live nodes, on every poll.' },
-    { title: 'Unavailable is said, never hidden', body: 'The control stays, disabled, with the reason and what would enable it.' },
+    { title: 'Only what your cluster can do', body: 'The rest is listed under Supported features, with the reason and what would enable it.' },
   ],
 };
 
@@ -249,7 +255,7 @@ export const no = {
       title: 'Numbers and controls',
       items: [
         ['It will not show 0', ' for a number it could not read.'],
-        ['It will not hide a button it cannot use.', ' The button stays, disabled, with the reason.'],
+        ['It will not offer what your cluster cannot do.', ' Supported features lists it, with the reason.'],
       ],
     },
     {
@@ -267,7 +273,7 @@ export const no = {
       title: 'Your deployment',
       items: [
         ['It will not free your disk, restart your consumers,', ' or start, stop or host your brokers.'],
-        ['It will not promise schema compatibility', ' before the first stable release. Until then an upgrade can mean recreating its database.'],
+        ['It will not ask you to recreate its database.', ' An upgrade changes it in place and keeps your data.'],
       ],
     },
   ],
@@ -291,7 +297,9 @@ export const also = {
 export const close = {
   headline: 'Put your own clusters on the road.',
   trust: { text: 'Signed images, attested on GitHub. OpenSSF Scorecard. Apache-2.0.', href: '/guide/verify-releases' },
-  lead: NAME + ' and its Postgres, from the published image. Your brokers stay as they are: you register them in the UI, and nothing here starts one.',
+  tryLead: 'Look around first: one command starts ' + NAME + ' with sample Kafka, RabbitMQ and Artemis brokers, and prints how to sign in.',
+  tryNeeds: 'Docker with Compose 2.23.1 or later, about 3 GB of memory and a 900 MB download. It keeps nothing.',
+  lead: 'To install it: ' + NAME + ' and its Postgres, from the published image. Your brokers stay as they are: you register them in the UI, and nothing here starts one.',
   copy: 'Copy',
   copied: 'Copied',
   after: 'Open http://localhost:8080 and sign in as admin. The password is printed once. You choose your own at the first sign-in and set up two-step verification.',
