@@ -6,15 +6,16 @@ import java.util.function.Consumer;
 import java.util.function.Function;
 
 /**
- * A {@link GatedOperation} written as its parts, for a change that is at its first version, runs once approved and whose
- * parameters hold no secret.
+ * A {@link GatedOperation} written as its parts, for a change that is at its first version and runs once approved.
  *
+ * @param redactedPaths what approvers do not see of the parameters; left out when they hold no secret
  * @param estimate checks the current user's permission before it reads anything
  * @param replay checks the permission again, and that nothing changed since the request
  */
 public record OperationDeclaration<P extends Record>(
         String type,
         Class<P> paramsType,
+        Set<String> redactedPaths,
         Function<P, Set<Trait>> traitsOf,
         Function<P, OperationScope> scopeOf,
         Function<P, String> summaryOf,
@@ -22,6 +23,18 @@ public record OperationDeclaration<P extends Record>(
         Function<P, Effect> estimate,
         Consumer<P> replay)
         implements GatedOperation<P> {
+
+    public OperationDeclaration(
+            String type,
+            Class<P> paramsType,
+            Function<P, Set<Trait>> traitsOf,
+            Function<P, OperationScope> scopeOf,
+            Function<P, String> summaryOf,
+            Function<P, List<DisplayRow>> displayOf,
+            Function<P, Effect> estimate,
+            Consumer<P> replay) {
+        this(type, paramsType, Set.of(), traitsOf, scopeOf, summaryOf, displayOf, estimate, replay);
+    }
 
     @Override
     public int version() {
@@ -51,11 +64,6 @@ public record OperationDeclaration<P extends Record>(
     @Override
     public List<DisplayRow> display(P params) {
         return displayOf.apply(params);
-    }
-
-    @Override
-    public Set<String> redactedPaths() {
-        return Set.of();
     }
 
     @Override

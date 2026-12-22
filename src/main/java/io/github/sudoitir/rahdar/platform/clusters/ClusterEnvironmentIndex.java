@@ -45,6 +45,14 @@ public class ClusterEnvironmentIndex implements ScopeHierarchy {
         return clusters.findById(clusterId).map(ClusterEntity::getName).orElse(null);
     }
 
+    @Override
+    public String environmentName(UUID environmentId) {
+        return environments
+                .findById(environmentId)
+                .map(EnvironmentEntity::getName)
+                .orElse(null);
+    }
+
     /** The names of the given environments, by id; an id that is not registered has no entry. */
     public Map<UUID, String> environmentNames(Set<UUID> environmentIds) {
         if (environmentIds.isEmpty()) {

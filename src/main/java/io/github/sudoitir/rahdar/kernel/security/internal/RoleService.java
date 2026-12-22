@@ -37,7 +37,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Custom role CRUD. Built-in roles ({@code ADMIN}/{@code OPERATOR}/{@code VIEWER},
@@ -62,7 +61,8 @@ public class RoleService {
     private final AccessChanges accessChanges;
     private final SessionTerminator sessions;
     private final OperationGate gate;
-    private final TransactionTemplate tx;
+    private final GatedWrites writes;
+    private final AccessStates states;
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
     @Transactional(readOnly = true)
@@ -92,11 +92,15 @@ public class RoleService {
     @Gated("role.create")
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
     public RoleView create(RoleRequest request) {
+        return gate.run(Operation.of(planCreate(request)), writes.inTx(() -> createNow(request)));
+    }
+
+    /** What {@link #create} would change. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public RoleOperations.CreateRole planCreate(RoleRequest request) {
         requireNewRole(request);
-        return gate.run(
-                Operation.of(new RoleOperations.CreateRole(
-                        request.name(), request.permissions(), request.requiresMfa(), request.teamAssignable())),
-                GatedWrites.inTx(tx, () -> createNow(request)));
+        return new RoleOperations.CreateRole(
+                request.name(), request.permissions(), request.requiresMfa(), request.teamAssignable());
     }
 
     private void requireNewRole(RoleRequest request) {
@@ -119,18 +123,36 @@ public class RoleService {
         return toView(role);
     }
 
-    @Gated("role.update")
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
     public RoleView update(UUID roleId, RoleRequest request) {
-        requireUpdatable(roleId, request);
+        return gatedUpdate(planUpdate(roleId, request));
+    }
+
+    /** Runs an update against the state it was asked for. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public void replay(RoleOperations.UpdateRole p) {
+        gatedUpdate(p);
+    }
+
+    @Gated("role.update")
+    private RoleView gatedUpdate(RoleOperations.UpdateRole p) {
+        RoleRequest request = new RoleRequest(p.name(), p.permissions(), p.requiresMfa(), p.teamAssignable());
         return gate.run(
-                Operation.of(new RoleOperations.UpdateRole(
-                        roleId,
-                        request.name(),
-                        request.permissions(),
-                        request.requiresMfa(),
-                        request.teamAssignable())),
-                GatedWrites.inTx(tx, () -> updateNow(roleId, request)));
+                Operation.of(p),
+                writes.inTx(p.seen(), () -> states.role(p.roleId()), () -> updateNow(p.roleId(), request)));
+    }
+
+    /** What {@link #update} would change. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public RoleOperations.UpdateRole planUpdate(UUID roleId, RoleRequest request) {
+        requireUpdatable(roleId, request);
+        return new RoleOperations.UpdateRole(
+                roleId,
+                request.name(),
+                request.permissions(),
+                request.requiresMfa(),
+                request.teamAssignable(),
+                states.role(roleId));
     }
 
     private RoleEntity requireUpdatable(UUID roleId, RoleRequest request) {
@@ -175,12 +197,28 @@ public class RoleService {
         return toView(role);
     }
 
-    @Gated("role.delete")
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
     public void delete(UUID roleId) {
-        requireDeletable(roleId);
+        gatedDelete(planDelete(roleId));
+    }
+
+    /** Runs a delete against the state it was asked for. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public void replay(RoleOperations.DeleteRole p) {
+        gatedDelete(p);
+    }
+
+    @Gated("role.delete")
+    private void gatedDelete(RoleOperations.DeleteRole p) {
         gate.run(
-                Operation.of(new RoleOperations.DeleteRole(roleId)), GatedWrites.inTxVoid(tx, () -> deleteNow(roleId)));
+                Operation.of(p), writes.inTxVoid(p.seen(), () -> states.role(p.roleId()), () -> deleteNow(p.roleId())));
+    }
+
+    /** What {@link #delete} would change. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public RoleOperations.DeleteRole planDelete(UUID roleId) {
+        requireDeletable(roleId);
+        return new RoleOperations.DeleteRole(roleId, states.role(roleId));
     }
 
     private RoleEntity requireDeletable(UUID roleId) {
@@ -194,6 +232,8 @@ public class RoleService {
     }
 
     private void deleteNow(UUID roleId) {
+        // A sign-in can grant it at the same moment, and deleting it would take that grant along.
+        roles.lockForDelete(roleId);
         RoleEntity role = requireDeletable(roleId);
         roles.delete(role); // cascades role_permission
         audit.changed("ROLE_DELETE", "role", role.getName(), null);

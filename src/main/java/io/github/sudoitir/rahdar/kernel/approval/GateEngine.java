@@ -64,7 +64,8 @@ import tools.jackson.databind.node.ObjectNode;
  * the action runs without being asked about; break-glass runs it and audits the bypass; a provider that is armed but not
  * attached here fails closed. Otherwise the request is built as the requester sees it and the provider, bounded,
  * allows it (it runs, covered, with the policy on its audit row), denies it (refused and audited) or holds it (stored
- * with its seal, its audit row, its first event and the approvers' inbox items in one transaction). Whatever runs is
+ * with its seal, its audit row, its first event and the approvers' inbox items in one transaction). An emergency brake
+ * runs without being asked about whatever is armed ({@link EmergencyBrakes}, ADR-0283). Whatever runs is
  * recorded as one operation, with or without a provider ({@link OperationRuns}, ADR-0281).
  */
 @Component
@@ -153,6 +154,9 @@ class GateEngine implements OperationGate, PluginScopedBeans {
             throw new IllegalStateException("The approval gate was called inside a transaction for '" + type.type()
                     + "'. Call OperationGate.run outside any transaction: a hold commits on its own.");
         }
+        if (EmergencyBrakes.covers(type)) {
+            return covered(type, params, null, action);
+        }
         Optional<String> armed = providers.armedProviderId();
         if (armed.isEmpty()) {
             return covered(type, params, null, action);
@@ -183,7 +187,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     @Override
     public GatePreview preview(Operation operation) {
         GatedOperation<Record> type = typeOf(operation);
-        Optional<String> armed = providers.armedProviderId();
+        Optional<String> armed = EmergencyBrakes.covers(type) ? Optional.empty() : providers.armedProviderId();
         if (armed.isEmpty() || breakGlass.active()) {
             return new GatePreview(GatePreview.Outcome.RUN, null, null, null);
         }

@@ -313,6 +313,12 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "A notification channel with this name already exists. Choose another name.",
+    "module" : "feature.alerting",
+    "slug" : "duplicate-channel-name",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
     "description" : "An environment with this name already exists. Choose another name.",
     "module" : "platform.clusters",
     "slug" : "duplicate-environment-name",

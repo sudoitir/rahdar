@@ -140,6 +140,17 @@ export function useNotificationChannels(): UseQueryResult<NotificationChannelVie
   });
 }
 
+/** Reads the channels again and answers with them, for a form whose channel was changed meanwhile. */
+export function useReadChannelsAgain(): () => Promise<NotificationChannelView[]> {
+  const qc = useQueryClient();
+  return () =>
+    qc.fetchQuery({
+      queryKey: keys.channels,
+      queryFn: () => requestAll<NotificationChannelView>('/channels'),
+      staleTime: 0,
+    });
+}
+
 export function useCreateNotificationChannel() {
   const qc = useQueryClient();
   return useMutation<NotificationChannelView, ApiError, NotificationChannelRequest>({

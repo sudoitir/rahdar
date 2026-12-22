@@ -702,28 +702,22 @@ class SettingsAndTokenGatingIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void revokingSomeoneElsesTokenIsHeldButYourOwnIsNot() {
+    void revokingSomeoneElsesTokenIsRecordedAndNeverHeld() {
         Person owner = newUser();
         Person admin = newUser(TokenPermissions.TOKEN_ADMIN);
-        Person bob = approver();
-        approversAre(bob);
         UUID theirs = mintFor(owner, "theirs");
         UUID mine = mintFor(admin, "mine");
         signIn(admin);
 
         tokens.revokeAny(mine);
-        UUID id = held(() -> tokens.revokeAny(theirs));
+        tokens.revokeAny(theirs);
 
         assertThat(revokedAt(mine)).isNotNull();
-        assertThat(revokedAt(theirs)).isNull();
-        assertThat(provider.decisions.get()).isEqualTo(1);
-        assertThat(lastRequest().type()).isEqualTo("token.revoke-any");
-        assertThat(lastRequest().traits()).containsExactly(Trait.ACCESS_CONTROL);
-
-        approve(bob, id);
-
-        awaitState(id, HeldState.SUCCEEDED);
         assertThat(revokedAt(theirs)).isNotNull();
+        assertThat(provider.decisions.get()).isZero();
+        assertThat(jdbc.queryForList(
+                        "SELECT type || ' ' || state FROM operation_run WHERE user_id = ?", String.class, admin.id()))
+                .containsExactly("token.revoke-any SUCCEEDED");
     }
 
     private Object revokedAt(UUID tokenId) {

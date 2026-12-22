@@ -14,4 +14,9 @@ public interface ScopeHierarchy {
 
     /** The cluster's name, or {@code null} when it does not exist. Audit records it beside the id. */
     String clusterName(UUID clusterId);
+
+    /** The environment's name, or {@code null} when it does not exist. */
+    default String environmentName(UUID environmentId) {
+        return null;
+    }
 }

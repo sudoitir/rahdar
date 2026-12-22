@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.kernel.core.Cursor;
 import io.github.sudoitir.rahdar.kernel.core.HistoryPage;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.swagger.v3.oas.annotations.Parameter;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -70,18 +71,21 @@ public class AlertsController {
         return ResourceQuery.ofPage(page, size).paginate(ruleService.pluginMetrics(clusterId), null);
     }
 
+    @HeldResponse
     @PostMapping("/rules")
     @ResponseStatus(HttpStatus.CREATED)
     public AlertRuleView createRule(@PathVariable UUID clusterId, @Valid @RequestBody AlertRuleRequest request) {
         return ruleService.create(clusterId, request);
     }
 
+    @HeldResponse
     @PutMapping("/rules/{ruleId}")
     public AlertRuleView updateRule(
             @PathVariable UUID clusterId, @PathVariable UUID ruleId, @Valid @RequestBody AlertRuleRequest request) {
         return ruleService.update(clusterId, ruleId, request);
     }
 
+    @HeldResponse
     @DeleteMapping("/rules/{ruleId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteRule(@PathVariable UUID clusterId, @PathVariable UUID ruleId) {

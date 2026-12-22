@@ -5,12 +5,18 @@ import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRule
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleEntity.Condition;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleRepository;
+import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.NotificationChannelRepository;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertRuleRequest;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertRuleView;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.PluginMetricView;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -20,6 +26,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -28,9 +35,9 @@ import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Alert rule CRUD. Every mutation is audited in-transaction, following
- * {@code ClusterService}'s pattern (ADR-0023) — rule/channel changes are
- * operator actions; the firings a rule later produces are not (alerting spec).
+ * Alert rule CRUD. Every mutation passes the approval gate and is audited once it is
+ * committed: rule/channel changes are operator actions; the firings a rule later
+ * produces are not (alerting spec).
  */
 @Service
 @RequiredArgsConstructor
@@ -50,10 +57,13 @@ public class AlertRuleService {
     private static final Set<String> INSTALLATION_CONDITIONS =
             Set.of("STORAGE_QUOTA", "STORAGE_HEALTH", "AUDIT_DELIVERY");
 
+    private static final Set<String> SEVERITIES = Set.of("INFO", "WARNING", "CRITICAL");
+
     private static final Set<String> COMPARATORS = Set.of("GT", "GTE", "LT", "LTE", "EQ", "NE");
 
     private final AlertRuleRepository rules;
     private final AlertRuleChannelRepository ruleChannels;
+    private final NotificationChannelRepository channels;
     private final AuditService audit;
     private final ActorResolver actorResolver;
     private final AlertViewMapper mapper;
@@ -62,6 +72,8 @@ public class AlertRuleService {
     private final ClusterKinds clusterKinds;
     private final PluginMetricCondition pluginMetrics;
     private final ObjectMapper json;
+    private final OperationGate gate;
+    private final AuditedChange changes;
 
     /** Every rule kind's predicate, so validation accepts exactly what evaluation can run. */
     private final List<AlertCondition> conditions;
@@ -93,86 +105,189 @@ public class AlertRuleService {
                 .toList();
     }
 
-    @Transactional
+    /** What the gate holds of adding a rule to a cluster. */
+    record AlertRuleCreateParams(UUID clusterId, AlertRuleFacts rule) {}
+
+    /**
+     * What the gate holds of changing a rule.
+     *
+     * @param clusterId the cluster it was reached through, whose holders may change it
+     * @param installation it is a rule of the installation, whichever cluster it was reached through
+     */
+    record AlertRuleUpdateParams(
+            UUID clusterId, UUID ruleId, boolean installation, AlertRuleFacts before, AlertRuleFacts after) {}
+
+    /** What the gate holds of deleting a rule; see {@link AlertRuleUpdateParams}. */
+    record AlertRuleDeleteParams(UUID clusterId, UUID ruleId, boolean installation, AlertRuleFacts before) {}
+
     public AlertRuleView create(UUID clusterId, AlertRuleRequest request) {
+        return gatedCreate(planCreate(clusterId, request));
+    }
+
+    public AlertRuleView update(UUID clusterId, UUID ruleId, AlertRuleRequest request) {
+        return gatedUpdate(planUpdate(clusterId, ruleId, request));
+    }
+
+    public void delete(UUID clusterId, UUID ruleId) {
+        gatedDelete(planDelete(clusterId, ruleId));
+    }
+
+    // ---- for the gate: each checks the permission before anything else ---------------------
+
+    AlertRuleCreateParams planCreate(UUID clusterId, AlertRuleRequest request) {
         clusterAccess.requireCluster(clusterId, AlertPermissions.ALERT_WRITE);
         AlertRuleEntity rule = validated(request, false);
         SystemRules.requireOn(clusterKinds.systemId(clusterId), rule);
         requireMayWatch(clusterId, rule);
-        rule.setClusterId(clusterId);
-        rule.setEnabled(request.enabled());
-        rules.save(rule);
-        bindChannels(rule.getId(), request.channelIds());
-
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(),
-                "CREATE_ALERT_RULE",
-                AUDIT_TARGET,
-                rule.getName(),
-                clusterId,
-                null,
-                Map.of("kind", rule.getKind()),
-                false);
-        audit.succeed(event, 1);
-        return view(rule, channelIds(rule.getId()));
+        List<UUID> channelIds = request.channelIds() == null ? List.of() : request.channelIds();
+        return new AlertRuleCreateParams(
+                clusterId, AlertRuleFacts.of(rule, request.enabled(), requireChannels(channelIds)));
     }
 
-    @Transactional
-    public AlertRuleView update(UUID clusterId, UUID ruleId, AlertRuleRequest request) {
+    AlertRuleUpdateParams planUpdate(UUID clusterId, UUID ruleId, AlertRuleRequest request) {
         clusterAccess.requireCluster(clusterId, AlertPermissions.ALERT_WRITE);
         AlertRuleEntity existing = requireRule(clusterId, ruleId);
-        AlertRuleEntity updated = validated(request, existing.getClusterId() == null);
-        if (existing.getClusterId() != null) {
+        boolean installation = existing.getClusterId() == null;
+        AlertRuleEntity updated = validated(request, installation);
+        if (!installation) {
             SystemRules.requireOn(clusterKinds.systemId(clusterId), updated);
         }
         requireMayWatch(clusterId, updated);
-
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(),
-                "UPDATE_ALERT_RULE",
-                AUDIT_TARGET,
-                existing.getName(),
-                existing.getClusterId(),
-                null,
-                Map.of("kind", updated.getKind()),
-                false);
-
-        existing.setName(updated.getName());
-        existing.setKind(updated.getKind());
-        existing.setMetric(updated.getMetric());
-        existing.setComparator(updated.getComparator());
-        existing.setThreshold(updated.getThreshold());
-        existing.setStateCondition(updated.getStateCondition());
-        existing.setForSeconds(updated.getForSeconds());
-        existing.setSeverity(updated.getSeverity());
-        existing.setScope(updated.getScope());
-        existing.setEnabled(request.enabled());
-        rules.save(existing);
-
-        if (request.channelIds() != null) {
-            ruleChannels.deleteByRuleId(ruleId);
-            bindChannels(ruleId, request.channelIds());
-        }
-
-        audit.succeed(event, 1);
-        return view(existing, channelIds(ruleId));
+        return new AlertRuleUpdateParams(
+                clusterId,
+                ruleId,
+                installation,
+                factsOf(existing),
+                AlertRuleFacts.of(updated, request.enabled(), requireChannels(request.channelIds())));
     }
 
-    @Transactional
-    public void delete(UUID clusterId, UUID ruleId) {
+    AlertRuleDeleteParams planDelete(UUID clusterId, UUID ruleId) {
         clusterAccess.requireCluster(clusterId, AlertPermissions.ALERT_WRITE);
         AlertRuleEntity rule = requireRule(clusterId, ruleId);
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(),
-                "DELETE_ALERT_RULE",
-                AUDIT_TARGET,
-                rule.getName(),
-                rule.getClusterId(),
-                null,
-                Map.of(),
-                false);
-        rules.delete(rule); // cascades alert_state / alert_firing / alert_delivery / alert_rule_channel
-        audit.succeed(event, 1);
+        return new AlertRuleDeleteParams(clusterId, ruleId, rule.getClusterId() == null, factsOf(rule));
+    }
+
+    /** The key of the rule as it is now, for a request that is held: another key refuses it. */
+    String stateNow(AlertRuleCreateParams p) {
+        return SeenState.key(planCreate(p.clusterId(), p.rule().toRequest()).rule());
+    }
+
+    String stateNow(AlertRuleUpdateParams p) {
+        return SeenState.key(
+                planUpdate(p.clusterId(), p.ruleId(), p.after().toRequest()).before());
+    }
+
+    String stateNow(AlertRuleDeleteParams p) {
+        return SeenState.key(planDelete(p.clusterId(), p.ruleId()).before());
+    }
+
+    /** Runs an approved change as its requester, against the rule it was asked for. */
+    void replay(AlertRuleCreateParams p) {
+        planCreate(p.clusterId(), p.rule().toRequest());
+        gatedCreate(p);
+    }
+
+    void replay(AlertRuleUpdateParams p) {
+        planUpdate(p.clusterId(), p.ruleId(), p.after().toRequest());
+        gatedUpdate(p);
+    }
+
+    void replay(AlertRuleDeleteParams p) {
+        planDelete(p.clusterId(), p.ruleId());
+        gatedDelete(p);
+    }
+
+    // ---- the changes ------------------------------------------------------------------------
+
+    @Gated("alert-rule.create")
+    private AlertRuleView gatedCreate(AlertRuleCreateParams p) {
+        return gate.run(Operation.of(p), () -> {
+            AuditEvent event = begin("CREATE_ALERT_RULE", p.rule().name(), p.clusterId(), kind(p.rule()));
+            return changes.run(event, () -> {
+                AlertRuleEntity rule = validated(p.rule().toRequest(), false);
+                rule.setClusterId(p.clusterId());
+                rule.setEnabled(p.rule().enabled());
+                rules.save(rule);
+                bindChannels(rule.getId(), p.rule().channelIds());
+                return view(rule, channelIds(rule.getId()));
+            });
+        });
+    }
+
+    @Gated("alert-rule.update")
+    private AlertRuleView gatedUpdate(AlertRuleUpdateParams p) {
+        return gate.run(Operation.of(p), () -> {
+            AuditEvent event = begin(
+                    "UPDATE_ALERT_RULE", p.before().name(), p.installation() ? null : p.clusterId(), kind(p.after()));
+            return changes.run(event, () -> {
+                AlertRuleEntity existing = requireUnchanged(p.clusterId(), p.ruleId(), p.before());
+                AlertRuleEntity updated =
+                        validated(p.after().spelledAs(factsOf(existing), json).toRequest(), p.installation());
+                existing.setName(updated.getName());
+                existing.setKind(updated.getKind());
+                existing.setMetric(updated.getMetric());
+                existing.setComparator(updated.getComparator());
+                existing.setThreshold(updated.getThreshold());
+                existing.setStateCondition(updated.getStateCondition());
+                existing.setForSeconds(updated.getForSeconds());
+                existing.setSeverity(updated.getSeverity());
+                existing.setScope(updated.getScope());
+                existing.setEnabled(p.after().enabled());
+                rules.save(existing);
+
+                if (p.after().channelIds() != null) {
+                    ruleChannels.deleteByRuleId(p.ruleId());
+                    ruleChannels.flush();
+                    bindChannels(p.ruleId(), p.after().channelIds());
+                }
+                return view(existing, channelIds(p.ruleId()));
+            });
+        });
+    }
+
+    @Gated("alert-rule.delete")
+    private void gatedDelete(AlertRuleDeleteParams p) {
+        gate.run(Operation.of(p), () -> {
+            AuditEvent event =
+                    begin("DELETE_ALERT_RULE", p.before().name(), p.installation() ? null : p.clusterId(), Map.of());
+            return changes.run(event, () -> {
+                // cascades alert_state / alert_firing / alert_delivery / alert_rule_channel
+                rules.delete(requireUnchanged(p.clusterId(), p.ruleId(), p.before()));
+                return p.ruleId();
+            });
+        });
+    }
+
+    private AuditEvent begin(String action, String name, UUID clusterId, Map<String, ?> params) {
+        return audit.begin(actorResolver.resolve(), action, AUDIT_TARGET, name, clusterId, null, params, false);
+    }
+
+    private static Map<String, ?> kind(AlertRuleFacts rule) {
+        return Map.of("kind", rule.kind());
+    }
+
+    /** The rule, locked until the change commits, so nobody changes it after this looked. */
+    private AlertRuleEntity requireUnchanged(UUID clusterId, UUID ruleId, AlertRuleFacts seen) {
+        AlertRuleEntity rule = requireVisible(clusterId, ruleId, rules.findWithLockById(ruleId));
+        SeenState.requireSame(seen, factsOf(rule));
+        return rule;
+    }
+
+    private AlertRuleFacts factsOf(AlertRuleEntity rule) {
+        return AlertRuleFacts.of(rule, rule.isEnabled(), channelIds(rule.getId()));
+    }
+
+    /** The channels a rule asks for, all of which must exist; {@code null} when a change leaves them as they are. */
+    private List<UUID> requireChannels(List<UUID> channelIds) {
+        if (channelIds == null) {
+            return null;
+        }
+        for (UUID channelId : channelIds) {
+            if (channelId == null || !channels.existsById(channelId)) {
+                throw new NotFoundException("NotificationChannel", channelId);
+            }
+        }
+        return channelIds;
     }
 
     // ---- what a caller may see of a rule -------------------------------------------------
@@ -207,6 +322,9 @@ public class AlertRuleService {
     // ---- helpers ------------------------------------------------------------
 
     private AlertRuleEntity validated(AlertRuleRequest r, boolean installation) {
+        if (!SEVERITIES.contains(r.severity())) {
+            throw new IllegalArgumentException("unknown severity: " + r.severity());
+        }
         if (installation && !"STATE".equals(r.kind())) {
             throw new IllegalArgumentException("an installation rule must be a state rule");
         }
@@ -263,9 +381,6 @@ public class AlertRuleService {
     }
 
     private void bindChannels(UUID ruleId, List<UUID> channelIds) {
-        if (channelIds == null) {
-            return;
-        }
         for (UUID channelId : channelIds) {
             ruleChannels.save(new AlertRuleChannelEntity(ruleId, channelId));
         }
@@ -283,7 +398,11 @@ public class AlertRuleService {
      * rule does not exist.
      */
     private AlertRuleEntity requireRule(UUID clusterId, UUID ruleId) {
-        AlertRuleEntity rule = rules.findById(ruleId).orElseThrow(() -> new NotFoundException("AlertRule", ruleId));
+        return requireVisible(clusterId, ruleId, rules.findById(ruleId));
+    }
+
+    private AlertRuleEntity requireVisible(UUID clusterId, UUID ruleId, Optional<AlertRuleEntity> found) {
+        AlertRuleEntity rule = found.orElseThrow(() -> new NotFoundException("AlertRule", ruleId));
         boolean visible = rule.getClusterId() == null
                 ? perm.can(AlertPermissions.ALERT_WRITE)
                 : clusterId.equals(rule.getClusterId()) && seen(clusterId, rule);
