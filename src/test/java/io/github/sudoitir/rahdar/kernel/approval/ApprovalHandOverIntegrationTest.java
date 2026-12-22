@@ -63,7 +63,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
 
 /**
- * An installation moves from a plugin that decides about approvals to the built-in policies (ADR-0299): nothing is lost,
+ * An installation moves from a plugin that decides about approvals to the built-in policies (ADR-0301): nothing is lost,
  * nobody gains anything, and at no moment does a change run that both would hold.
  */
 class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {

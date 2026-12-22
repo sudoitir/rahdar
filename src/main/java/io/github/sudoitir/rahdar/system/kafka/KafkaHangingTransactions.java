@@ -11,15 +11,19 @@ import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.operation.Operation.Resolve;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.openbroker.operation.Resolution;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.system.kafka.KafkaAdminReads.TransactionSight;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingAbortPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingTransaction;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingVerdict;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 /**
@@ -27,7 +31,13 @@ import org.springframework.stereotype.Service;
  * the coordinator, which aborts the ones it knows within seconds. One holds the partition's last stable offset back for
  * ever, so a read-committed consumer stalls behind it. They are found on demand, for the cluster or one topic, because
  * finding them reads every partition in scope; they are never on a watch or a screen's refresh.
+ *
+ * <p>Kafka does not name the transactions the account may not describe, nor those of a coordinator that is away, so a
+ * running transaction whose records carry old timestamps, such as a replay, can be reported as hanging. Aborting it
+ * loses its records while the producer's commit still succeeds. Unless the account is known to see every transaction,
+ * such a row says that it may be running, and is not aborted.
  */
+@Slf4j
 @Service
 @RequiredArgsConstructor
 public class KafkaHangingTransactions {
@@ -42,6 +52,7 @@ public class KafkaHangingTransactions {
 
     private final BrokerGateway gateway;
     private final ClusterAccessGuard access;
+    private final KafkaAdminReads admin;
 
     /** The hanging transactions of the cluster, or of one topic, a page at a time. */
     public CursorPage<HangingTransaction> find(UUID clusterId, String topic, String cursor, Integer size) {
@@ -55,18 +66,41 @@ public class KafkaHangingTransactions {
             query = query.continueFrom(cursor);
         }
         ResourcePage page = KafkaGroups.read(gateway.cluster(clusterId), query);
+        TransactionSight sight = page.items().isEmpty() ? null : sight(clusterId);
         return CursorPage.of(
-                page.items().stream().map(KafkaHangingTransactions::row).toList(),
+                page.items().stream().map(r -> row(r, sight)).toList(),
                 pageSize,
                 page.continueToken().orElse(null));
     }
 
-    /** What aborting one would do, and the state key it pins. */
+    /** What can be said of the transactions found; a question that fails is no proof that the account sees them all. */
+    private TransactionSight sight(UUID clusterId) {
+        try {
+            return admin.transactionSight(clusterId);
+        } catch (RuntimeException e) {
+            log.warn("Could not tell whether the account sees every transaction of {}", clusterId, e);
+            return new TransactionSight(
+                    HangingVerdict.NOT_CHECKED,
+                    "The cluster did not say whether its account sees every transaction. Find again.");
+        }
+    }
+
+    /**
+     * What aborting one would do, and the state key it pins. Refused where the transaction may still be running; every
+     * abort reads this right before it acts, a replayed one too. A question that fails fails the abort with its cause.
+     */
     public HangingAbortPreview abortPreview(UUID clusterId, String topic, int partition, long producerId) {
         access.requireCluster(clusterId, KafkaModule.TRANSACTION_ABORT);
         Preview preview = KafkaFailures.call(() -> gateway.cluster(clusterId)
                 .operations()
                 .preview(id(topic, partition, producerId), new Resolve(Resolution.ROLLBACK), Scope.whole()));
+        TransactionSight sight = admin.transactionSight(clusterId);
+        if (sight.verdict() != HangingVerdict.HANGING) {
+            throw new ConflictException(
+                    KafkaProblems.TRANSACTION_MAY_BE_RUNNING,
+                    "The transaction of producer " + producerId + " on " + topic + "-" + partition
+                            + " may still be running, so it was not aborted. " + sight.reason());
+        }
         long held =
                 switch (preview.estimate().count()) {
                     case Count.Exact(var n) -> n;
@@ -88,7 +122,7 @@ public class KafkaHangingTransactions {
         return new ResourceId(KIND, ResourcePath.of(topic, String.valueOf(partition), String.valueOf(producerId)));
     }
 
-    private static HangingTransaction row(Resource r) {
+    private static HangingTransaction row(Resource r, TransactionSight sight) {
         List<String> path = r.id().path().segments();
         return new HangingTransaction(
                 r.id().format(),
@@ -98,7 +132,9 @@ public class KafkaHangingTransactions {
                 number(r, PRODUCER_EPOCH),
                 number(r, START_OFFSET),
                 number(r, HELD_BACK),
-                number(r, AGE_MS));
+                number(r, AGE_MS),
+                sight.verdict(),
+                sight.reason());
     }
 
     private static Long number(Resource r, String attribute) {

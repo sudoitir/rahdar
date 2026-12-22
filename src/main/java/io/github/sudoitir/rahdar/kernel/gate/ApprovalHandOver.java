@@ -7,7 +7,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * How the plugin that is the enabled approval provider hands its policies to the built-in ones (ADR-0299). Inject it into
+ * How the plugin that is the enabled approval provider hands its policies to the built-in ones (ADR-0301). Inject it into
  * a plugin bean; it is bound to the plugin, and refuses one that is not the enabled provider. Handing over changes nothing
  * while the plugin is enabled: the policies wait, and decide from the moment an administrator disables or uninstalls it.
  *

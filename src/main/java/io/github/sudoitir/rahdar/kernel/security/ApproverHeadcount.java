@@ -32,13 +32,14 @@ public class ApproverHeadcount {
 
     /**
      * Enabled users with a global grant of a role that covers {@code permission}. A permission of cluster scope is held
-     * for the whole installation in no other way.
+     * for the whole installation in no other way. Accounts with one email address count as one person, because none of
+     * them may approve what another asks for.
      */
     public int holding(String permission) {
         return holders(permission).size();
     }
 
-    /** Who {@link #holding} counts. */
+    /** Who {@link #holding} counts: one account of each person. */
     public List<UUID> holders(String permission) {
         Map<UUID, Set<String>> byRole = new HashMap<>();
         jdbc.sql("SELECT role_id, action FROM role_permission").query(rs -> {
@@ -53,8 +54,11 @@ public class ApproverHeadcount {
             return List.of();
         }
         return jdbc.sql("""
-                        SELECT DISTINCT u.id FROM app_user u
-                        JOIN user_role r ON r.user_id = u.id
-                        WHERE NOT u.disabled AND r.scope_type = 'GLOBAL' AND r.role_id = ANY (?)""").param(covering).query(UUID.class).list();
+                        SELECT DISTINCT ON (person) id
+                        FROM (SELECT u.id, coalesce(lower(btrim(u.email)), u.id::text) AS person
+                              FROM app_user u
+                              JOIN user_role r ON r.user_id = u.id
+                              WHERE NOT u.disabled AND r.scope_type = 'GLOBAL' AND r.role_id = ANY (?)) approver
+                        ORDER BY person, id""").param(covering).query(UUID.class).list();
     }
 }

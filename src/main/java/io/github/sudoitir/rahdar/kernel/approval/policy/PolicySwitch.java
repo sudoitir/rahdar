@@ -31,7 +31,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
- * The moment the built-in policies take over from a plugin (ADR-0299). What the plugin handed over becomes part of the
+ * The moment the built-in policies take over from a plugin (ADR-0301). What the plugin handed over becomes part of the
  * policies in the transaction that disables it, so there is one moment at which both change. {@link
  * ApprovalProviderRegistry#armed()} asks for the plugin first and for the policies in a later statement: whoever sees the
  * plugin gone sees the policies that came with it.

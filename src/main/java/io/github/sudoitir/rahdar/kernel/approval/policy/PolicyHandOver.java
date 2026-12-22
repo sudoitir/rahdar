@@ -35,7 +35,7 @@ import org.springframework.stereotype.Component;
 
 /**
  * Takes the policies of the plugin that decides now, from the plugin itself or from a file, and keeps them until it is
- * disabled (ADR-0299). It is audited and not gated: it changes nothing about what is held, and a provider that denies
+ * disabled (ADR-0301). It is audited and not gated: it changes nothing about what is held, and a provider that denies
  * everything would deny it too. What it leads to is held for a second person, and that request shows each policy.
  */
 @Component

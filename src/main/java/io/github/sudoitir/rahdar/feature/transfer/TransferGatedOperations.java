@@ -114,8 +114,9 @@ class TransferGatedOperations {
 
             @Override
             public Set<String> redactedPaths() {
-                // A hash of the plan, the message filter included, which the request does not show.
-                return Set.of("/planHash");
+                // A hash of the plan, the message filter included, which the request does not show; and the id of a
+                // cluster the reader may have no access to, which the request names only to whoever may see it.
+                return Set.of("/planHash", "/targetClusterId");
             }
 
             @Override

@@ -1,4 +1,4 @@
-# ADR-0299: A plugin's approval policies wait, and take over when it is disabled
+# ADR-0301: A plugin's approval policies wait, and take over when it is disabled
 
 - Status: accepted. Amends [ADR-0295](0295-the-gate-may-be-decided-by-a-provider-of-its-own.md): the enabled provider
   cannot stop being one by an update. Amends [ADR-0298](0298-approval-policies-are-part-of-the-product.md): policies can come

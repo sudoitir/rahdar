@@ -2,7 +2,7 @@
 
 - Status: accepted. Amends [ADR-0295](0295-the-gate-may-be-decided-by-a-provider-of-its-own.md): what happens when an older
   replica joins, and which permissions keep their holders. Amended by
-  [ADR-0299](0299-a-plugins-approval-policies-wait-and-take-over-when-it-is-disabled.md): policies can come from a plugin or a
+  [ADR-0301](0301-a-plugins-approval-policies-wait-and-take-over-when-it-is-disabled.md): policies can come from a plugin or a
   file while a plugin decides.
 - Date: 2026-12-22
 

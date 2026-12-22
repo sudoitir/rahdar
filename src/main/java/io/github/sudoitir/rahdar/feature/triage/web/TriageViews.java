@@ -111,7 +111,17 @@ public final class TriageViews {
                     nullable = true,
                     description = "True when a node that holds the queue could not be counted: there are at least"
                             + " newDeadLetters. Null without that figure.")
-            Boolean newDeadLettersAtLeast) {
+            Boolean newDeadLettersAtLeast,
+
+            @Schema(
+                    nullable = true,
+                    description =
+                            "Since when the oldest waiting message waits, from the count of arrivals. Absent without"
+                                    + " a backlog, or when the system does not count arrivals.")
+            Instant oldestWaitingSince,
+
+            @Schema(requiredMode = REQUIRED, description = "Whether it may have waited longer than that.")
+            boolean oldestWaitingAtLeast) {
 
         public static ConsumerHealthView of(Of ids, ConsumerHealth h) {
             String subscription = h.subscriptionId();
@@ -144,7 +154,9 @@ public final class TriageViews {
                     h.nodesTotal(),
                     h.holds(),
                     h.newDeadLetters(),
-                    h.newDeadLetters() == null ? null : h.newDeadLettersAtLeast());
+                    h.newDeadLetters() == null ? null : h.newDeadLettersAtLeast(),
+                    h.oldestWaiting() == null ? null : h.oldestWaiting().since(),
+                    h.oldestWaiting() != null && h.oldestWaiting().atLeast());
         }
     }
 }

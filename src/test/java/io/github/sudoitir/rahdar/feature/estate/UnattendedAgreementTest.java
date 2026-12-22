@@ -65,6 +65,7 @@ import io.github.sudoitir.rahdar.platform.scrape.Arrivals.Arrived;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
+import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
@@ -179,6 +180,7 @@ class UnattendedAgreementTest {
                 samples,
                 events,
                 mock(CurrentRates.class),
+                mock(OldestWaiting.class),
                 cadence,
                 new ConsumerHealthProperties(0.01, 1, Duration.ofMinutes(10)),
                 access,

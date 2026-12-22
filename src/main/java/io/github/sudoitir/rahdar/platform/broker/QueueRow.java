@@ -12,7 +12,9 @@ import io.github.sudoitir.openbroker.model.StandardAttributes;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
  * One subscription as a listing reports it, tagged with the cluster and node it came from: what the scrape
@@ -34,7 +36,46 @@ public record QueueRow(
         long messagesExpired,
         boolean paused,
         String kind,
-        Map<String, String> attributes) {
+        Map<String, String> attributes,
+        Set<String> uncounted) {
+
+    /** A row whose counters are all known. */
+    public QueueRow(
+            UUID clusterId,
+            UUID nodeId,
+            String address,
+            String queueName,
+            String routingType,
+            boolean durable,
+            Long messageCount,
+            long consumerCount,
+            long deliveringCount,
+            long scheduledCount,
+            long messagesAdded,
+            long messagesAcked,
+            long messagesExpired,
+            boolean paused,
+            String kind,
+            Map<String, String> attributes) {
+        this(
+                clusterId,
+                nodeId,
+                address,
+                queueName,
+                routingType,
+                durable,
+                messageCount,
+                consumerCount,
+                deliveringCount,
+                scheduledCount,
+                messagesAdded,
+                messagesAcked,
+                messagesExpired,
+                paused,
+                kind,
+                attributes,
+                Set.of());
+    }
 
     /**
      * The path of a subscription whose id has more than one segment (a group on a topic), encoded as the id shows
@@ -55,6 +96,9 @@ public record QueueRow(
 
     /** The native attribute that holds a queue's routing type. */
     public static final String ROUTING_TYPE = "artemis.routing_type";
+
+    private static final List<AttributeKey<MetricValue>> COUNTERS =
+            List.of(MetricKeys.ENQUEUED, MetricKeys.ACKNOWLEDGED, MetricKeys.EXPIRED);
 
     /** A queue as the broker SDK lists it. */
     public static QueueRow of(UUID clusterId, UUID nodeId, Resource queue) {
@@ -99,7 +143,11 @@ public record QueueRow(
                 metric(a, MetricKeys.EXPIRED),
                 a.get(StandardAttributes.PAUSED).orElse(false),
                 queue.id().kind().value(),
-                extra);
+                extra,
+                COUNTERS.stream()
+                        .filter(key -> a.get(key).isEmpty())
+                        .map(AttributeKey::name)
+                        .collect(Collectors.toUnmodifiableSet()));
     }
 
     private static long metric(Attributes a, AttributeKey<MetricValue> key) {
@@ -128,7 +176,16 @@ public record QueueRow(
                 messagesExpired,
                 paused,
                 kind,
-                kept);
+                kept,
+                uncounted);
+    }
+
+    /**
+     * Whether this read gave the counter. One it left out stands as zero in the row, and must not be stored as a sample:
+     * the next read would look like everything that was ever counted arriving at once.
+     */
+    public boolean counted(AttributeKey<MetricValue> counter) {
+        return !uncounted.contains(counter.name());
     }
 
     /** False when the system gave no backlog: {@link #messageCount} is then null, never zero. */

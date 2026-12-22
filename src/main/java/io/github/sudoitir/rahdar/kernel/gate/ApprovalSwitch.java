@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * What follows when the plugin that decides about approvals is disabled or uninstalled (ADR-0299): the built-in policies
+ * What follows when the plugin that decides about approvals is disabled or uninstalled (ADR-0301): the built-in policies
  * take over, or nothing is held any more. For whatever removes a plugin; not part of the plugin API.
  */
 public interface ApprovalSwitch {

@@ -36,7 +36,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 /**
- * Approval policies out to a file and in from one, with their ids, versions, authors and times (ADR-0299). While a plugin
+ * Approval policies out to a file and in from one, with their ids, versions, authors and times (ADR-0301). While a plugin
  * decides, an import waits like what the plugin hands over itself, for an installation whose plugin cannot do that. With
  * no plugin it is a change of policies like any other: it has to meet what a first policy has to, and once there is a
  * policy it waits for a second person.

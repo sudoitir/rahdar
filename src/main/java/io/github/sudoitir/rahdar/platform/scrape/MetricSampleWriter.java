@@ -1,6 +1,8 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
+import io.github.sudoitir.openbroker.model.AttributeKey;
 import io.github.sudoitir.openbroker.model.MetricKeys;
+import io.github.sudoitir.openbroker.model.MetricValue;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import java.time.Clock;
@@ -58,10 +60,10 @@ public class MetricSampleWriter {
                 add(due, r, MetricKeys.BACKLOG.name(), r.messageCount(), now);
             }
             add(due, r, MetricKeys.CONSUMER_COUNT.name(), r.consumerCount(), now);
-            add(due, r, MetricKeys.ENQUEUED.name(), r.messagesAdded(), now);
-            add(due, r, MetricKeys.ACKNOWLEDGED.name(), r.messagesAcked(), now);
+            count(due, r, MetricKeys.ENQUEUED, r.messagesAdded(), now);
+            count(due, r, MetricKeys.ACKNOWLEDGED, r.messagesAcked(), now);
             add(due, r, MetricKeys.IN_FLIGHT.name(), r.deliveringCount(), now);
-            add(due, r, MetricKeys.EXPIRED.name(), r.messagesExpired(), now);
+            count(due, r, MetricKeys.EXPIRED, r.messagesExpired(), now);
         }
         Map<String, Boolean> declared = new HashMap<>();
         due.removeIf(v -> !declared.computeIfAbsent(
@@ -80,6 +82,12 @@ public class MetricSampleWriter {
             }
         });
         write(due, now);
+    }
+
+    private void count(List<Value> due, QueueRow r, AttributeKey<MetricValue> counter, long value, Instant now) {
+        if (r.counted(counter)) {
+            add(due, r, counter.name(), value, now);
+        }
     }
 
     private void add(List<Value> due, QueueRow r, String metric, long value, Instant now) {

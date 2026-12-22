@@ -15,6 +15,7 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaTransactions;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.PartitionSelection;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReplicaMoveRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingTransaction;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingVerdict;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TransactionRow;
 import io.modelcontextprotocol.spec.McpSchema;
@@ -37,6 +38,10 @@ public class KafkaMcpReadTools {
     private static final String CLUSTER_ID = "clusterId";
 
     private static final String TOPIC = "topic";
+
+    private static final String MAY_BE_RUNNING =
+            " A hanging row whose verdict is not HANGING may still be running and is not aborted: its reason says what"
+                    + " is missing.";
 
     private final KafkaGroups groups;
     private final KafkaOffsets offsets;
@@ -180,12 +185,15 @@ public class KafkaMcpReadTools {
             }
             List<TransactionRow> missed =
                     open.data().stream().filter(TransactionRow::hanging).toList();
+            CursorPage<HangingTransaction> found = hanging.find(id, topic, null, limit);
+            boolean uncertain = found.data().stream().anyMatch(t -> t.verdict() != HangingVerdict.HANGING);
             return new TransactionListing(
                     CursorPage.of(missed, open.pageSize(), null),
-                    hanging.find(id, topic, null, limit),
+                    found,
                     "open: transactions the coordinator has missed (still open past their timeout and cleanup);"
                             + " hanging: open on a partition and unknown to the coordinator. Abort either with"
-                            + " kafka_abort_transaction.");
+                            + " kafka_abort_transaction."
+                            + (uncertain ? MAY_BE_RUNNING : ""));
         });
     }
 
