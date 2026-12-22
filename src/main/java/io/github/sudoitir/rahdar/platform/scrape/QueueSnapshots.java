@@ -1,10 +1,18 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
+import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import io.github.sudoitir.rahdar.platform.scrape.internal.persistence.QueueSnapshotEntity;
 import io.github.sudoitir.rahdar.platform.scrape.internal.persistence.QueueSnapshotRepository;
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import lombok.RequiredArgsConstructor;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,7 +24,98 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class QueueSnapshots {
 
+    private static final String TOTALS = """
+            SELECT cluster_id, destination, subscription, native_attributes ->> '%s' AS routing, min(kind) AS kind,
+                   min(native_attributes ->> '%s') AS path, coalesce(sum(backlog), 0)::bigint AS backlog,
+                   sum(consumer_count)::bigint AS consumers, sum(in_flight)::bigint AS in_flight,
+                   sum(scheduled)::bigint AS scheduled
+              FROM subscription_snapshot
+             WHERE cluster_id = ANY (?)
+             GROUP BY cluster_id, destination, subscription, routing
+             ORDER BY cluster_id, subscription, destination, routing
+            """.formatted(QueueRow.ROUTING_TYPE, QueueRow.PATH);
+
     private final QueueSnapshotRepository repository;
+    private final JdbcTemplate jdbc;
+
+    /** The reads in progress, by the clusters they are of. */
+    private final ConcurrentMap<Set<UUID>, CompletableFuture<List<Totals>>> reading = new ConcurrentHashMap<>();
+
+    /**
+     * One subscription of a cluster, added up over its nodes: what a list is filtered and sorted by.
+     *
+     * @param path its path in the system's own terms, or null
+     * @param backlog 0 when no node reported one
+     */
+    public record Totals(
+            UUID clusterId,
+            String destination,
+            String subscription,
+            String routingType,
+            String kind,
+            String path,
+            long backlog,
+            long consumers,
+            long inFlight,
+            long scheduled) {}
+
+    /**
+     * Every subscription of the clusters, one small row each, however many nodes it is on. A list reads these, and
+     * {@link #named} for the rows it shows: reading {@link #forCluster} for that costs what the whole cluster holds.
+     */
+    public List<Totals> totals(Collection<UUID> clusterIds) {
+        if (clusterIds.isEmpty()) {
+            return List.of();
+        }
+        // Whoever asks while the same clusters are being read gets that read: the rows are the same for everybody.
+        CompletableFuture<List<Totals>> mine = new CompletableFuture<>();
+        Set<UUID> key = Set.copyOf(clusterIds);
+        CompletableFuture<List<Totals>> running = reading.putIfAbsent(key, mine);
+        if (running != null) {
+            try {
+                return running.join();
+            } catch (CompletionException e) {
+                return readTotals(clusterIds); // the other reader's failure may be its own, such as an interrupt
+            }
+        }
+        try {
+            List<Totals> totals = readTotals(clusterIds);
+            mine.complete(totals);
+            return totals;
+        } catch (RuntimeException | Error e) {
+            mine.completeExceptionally(e);
+            throw e;
+        } finally {
+            reading.remove(key, mine);
+        }
+    }
+
+    private List<Totals> readTotals(Collection<UUID> clusterIds) {
+        return jdbc.query(
+                TOTALS,
+                (rs, _) -> new Totals(
+                        rs.getObject("cluster_id", UUID.class),
+                        rs.getString("destination"),
+                        rs.getString("subscription"),
+                        rs.getString("routing"),
+                        rs.getString("kind"),
+                        rs.getString("path"),
+                        rs.getLong("backlog"),
+                        rs.getLong("consumers"),
+                        rs.getLong("in_flight"),
+                        rs.getLong("scheduled")),
+                (Object) clusterIds.toArray(UUID[]::new));
+    }
+
+    /** The named queues on every one of the cluster's nodes given. */
+    @Transactional(readOnly = true)
+    public List<QueueSnapshot> named(Collection<UUID> nodeIds, Collection<String> names) {
+        return nodeIds.isEmpty() || names.isEmpty()
+                ? List.of()
+                : repository.findByNodeIdInAndQueueNameIn(nodeIds, names).stream()
+                        .map(QueueSnapshots::toSnapshot)
+                        .toList();
+    }
 
     /** Every queue on every node of a cluster. */
     @Transactional(readOnly = true)
