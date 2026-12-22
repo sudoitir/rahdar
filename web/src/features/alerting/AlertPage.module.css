@@ -1,0 +1,107 @@
+/* An alert read in ten seconds: the sentence, then how it does now and what happened, with the facts beside them. */
+.parent {
+  color: var(--as-text-dimmed);
+  text-decoration: none;
+}
+
+.parent:hover {
+  color: var(--as-text);
+}
+
+.state {
+  font-variant-numeric: tabular-nums;
+}
+
+.lead {
+  margin: 0;
+  max-inline-size: 70ch;
+  font-size: var(--mantine-font-size-lg);
+  font-weight: var(--as-font-weight-medium);
+}
+
+.condition {
+  color: var(--as-text-dimmed);
+  font-weight: normal;
+}
+
+.body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
+  gap: var(--mantine-spacing-xl);
+  align-items: start;
+}
+
+/* Below the width where the timeline would lose its line length, the facts follow it: the heading says who has it. */
+@container (max-width: 48rem) {
+  .body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.main,
+.now {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-lg);
+  min-inline-size: 0;
+}
+
+.timeline {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  column-gap: var(--mantine-spacing-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moment {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  padding-block: 0.375rem;
+  border-block-start: var(--as-border-w) solid var(--as-border);
+  overflow-wrap: anywhere;
+}
+
+.at {
+  color: var(--as-text-dimmed);
+  font-variant-numeric: tabular-nums;
+}
+
+.moment[data-kind='alert'] .what {
+  font-weight: var(--as-font-weight-strong);
+}
+
+.who {
+  color: var(--as-text-dimmed);
+}
+
+.note {
+  margin: 0.25rem 0 0;
+  white-space: pre-wrap;
+}
+
+.gap {
+  margin: var(--mantine-spacing-xs) 0 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.compose {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-xs);
+  margin-block-start: var(--mantine-spacing-md);
+}
+
+.compose > :first-child {
+  inline-size: 100%;
+}
+
+.earlier {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

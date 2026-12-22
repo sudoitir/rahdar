@@ -87,7 +87,13 @@ class AlertingPublishedOperations {
             @Schema(
                     description = "The ids of the channels it notifies. When absent, a new rule notifies none and a"
                             + " changed one keeps those it has.")
-            List<UUID> channelIds) {}
+            List<UUID> channelIds,
+
+            @Schema(
+                    description =
+                            "The http or https address of what to do about its alerts. When absent, a changed rule"
+                                    + " keeps the one it has; an empty one removes it.")
+            String runbookUrl) {}
 
     record RuleCreateInput(
             @Schema(requiredMode = REQUIRED, description = "The id of the cluster.")
@@ -231,6 +237,7 @@ class AlertingPublishedOperations {
                         rule.severity().name(),
                         rule.scope() == null ? null : json.writeValueAsString(rule.scope()),
                         enabled,
-                        rule.channelIds()));
+                        rule.channelIds(),
+                        rule.runbookUrl()));
     }
 }

@@ -66,6 +66,13 @@ export const metricsFeature = defineFeature({
         Component: lazySlot(() => import('./SubscriptionHistoryPanels.tsx'), 'SubscriptionHistoryPanels'),
       },
     ],
+    'alert.subject.panels': [
+      {
+        id: 'metrics-alert-history',
+        order: 10,
+        Component: lazySlot(() => import('./SubscriptionHistoryPanels.tsx'), 'SubscriptionHistoryPanels'),
+      },
+    ],
     'flow.selection.panels': [
       {
         id: 'metrics.node-split',

@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.alerting;
 
+import io.github.sudoitir.rahdar.feature.alerting.AlertEvaluator.ClosedBecause;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleChannelEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleChannelRepository;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleEntity;
@@ -23,6 +24,7 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import java.net.URI;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -73,6 +75,7 @@ public class AlertRuleService {
     private final PluginMetricCondition pluginMetrics;
     private final ObjectMapper json;
     private final OperationGate gate;
+    private final AlertEvaluator evaluator;
     private final AuditedChange changes;
 
     /** Every rule kind's predicate, so validation accepts exactly what evaluation can run. */
@@ -207,6 +210,7 @@ public class AlertRuleService {
                 AlertRuleEntity rule = validated(p.rule().toRequest(), false);
                 rule.setClusterId(p.clusterId());
                 rule.setEnabled(p.rule().enabled());
+                rule.setRunbookUrl(blankToNull(rule.getRunbookUrl()));
                 rules.save(rule);
                 bindChannels(rule.getId(), p.rule().channelIds());
                 return view(rule, channelIds(rule.getId()));
@@ -233,12 +237,18 @@ public class AlertRuleService {
                 existing.setSeverity(updated.getSeverity());
                 existing.setScope(updated.getScope());
                 existing.setEnabled(p.after().enabled());
+                if (updated.getRunbookUrl() != null) {
+                    existing.setRunbookUrl(blankToNull(updated.getRunbookUrl()));
+                }
                 rules.save(existing);
 
                 if (p.after().channelIds() != null) {
                     ruleChannels.deleteByRuleId(p.ruleId());
                     ruleChannels.flush();
                     bindChannels(p.ruleId(), p.after().channelIds());
+                }
+                if (!existing.isEnabled()) {
+                    evaluator.close(existing, ClosedBecause.RULE_DISABLED);
                 }
                 return view(existing, channelIds(p.ruleId()));
             });
@@ -251,11 +261,17 @@ public class AlertRuleService {
             AuditEvent event =
                     begin("DELETE_ALERT_RULE", p.before().name(), p.installation() ? null : p.clusterId(), Map.of());
             return changes.run(event, () -> {
-                // cascades alert_state / alert_firing / alert_delivery / alert_rule_channel
-                rules.delete(requireUnchanged(p.clusterId(), p.ruleId(), p.before()));
+                AlertRuleEntity rule = requireUnchanged(p.clusterId(), p.ruleId(), p.before());
+                evaluator.close(rule, ClosedBecause.RULE_DELETED);
+                // Cascades alert_state and alert_rule_channel. What it fired stays, as does what is still to be sent.
+                rules.delete(rule);
                 return p.ruleId();
             });
         });
+    }
+
+    private static String blankToNull(String text) {
+        return text == null || text.isBlank() ? null : text;
     }
 
     private AuditEvent begin(String action, String name, UUID clusterId, Map<String, ?> params) {
@@ -322,6 +338,30 @@ public class AlertRuleService {
     // ---- helpers ------------------------------------------------------------
 
     private AlertRuleEntity validated(AlertRuleRequest r, boolean installation) {
+        AlertRuleEntity rule = validatedCondition(r, installation);
+        rule.setRunbookUrl(validatedRunbook(r.runbookUrl()));
+        return rule;
+    }
+
+    /** Null and empty say something else in a change, so both stay what they are. */
+    private static String validatedRunbook(String url) {
+        if (url == null || url.isBlank()) {
+            return url == null ? null : "";
+        }
+        URI address;
+        try {
+            address = URI.create(url.strip());
+        } catch (IllegalArgumentException _) {
+            throw new IllegalArgumentException("runbookUrl: not an address.");
+        }
+        boolean web = "https".equalsIgnoreCase(address.getScheme()) || "http".equalsIgnoreCase(address.getScheme());
+        if (!web || address.getHost() == null || address.getUserInfo() != null) {
+            throw new IllegalArgumentException("runbookUrl: use an http or https address without a user name.");
+        }
+        return address.toString();
+    }
+
+    private AlertRuleEntity validatedCondition(AlertRuleRequest r, boolean installation) {
         if (!SEVERITIES.contains(r.severity())) {
             throw new IllegalArgumentException("unknown severity: " + r.severity());
         }
@@ -373,6 +413,11 @@ public class AlertRuleService {
             throw new IllegalArgumentException("a state rule must not set metric/comparator/threshold");
         }
         return AlertRuleEntity.state(null, r.name(), r.stateCondition(), r.forSeconds(), r.severity());
+    }
+
+    /** A rule as its own list shows it, for a caller who may see it. */
+    AlertRuleView viewOf(AlertRuleEntity rule) {
+        return view(rule, channelIds(rule.getId()));
     }
 
     /** A rule on a plugin metric whose plugin is not running has no source (ADR-0113). */

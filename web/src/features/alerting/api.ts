@@ -7,6 +7,9 @@ import { useCan } from '../../kernel/auth/useCan.ts';
 type Schemas = components['schemas'];
 
 export type AlertFiringView = Schemas['AlertFiringView'];
+export type AlertDetailView = Schemas['AlertDetailView'];
+export type AuditEventView = Schemas['AuditEventView'];
+export type BrokerEventView = Schemas['BrokerEventView'];
 export type AlertRuleRequest = Schemas['AlertRuleRequest'];
 export type AlertRuleView = Schemas['AlertRuleView'];
 export type PluginMetricView = Schemas['PluginMetricView'];
@@ -25,10 +28,80 @@ export const keys = {
   pluginMetrics: (id: string) => clusterKey(id, 'alerts', 'plugin-metrics'),
   channels: ['channels'] as const,
   deliveries: (channelId: string) => ['channels', channelId, 'deliveries'] as const,
+  alert: (seq: number) => ['alerts', 'one', seq] as const,
   firingCounts: ['alerts', 'firing', 'counts'] as const,
   firingAcross: (cluster: string | undefined, page: number, size: number) =>
     ['alerts', 'firing', 'across', cluster ?? null, page, size] as const,
 };
+
+/** One alert, by its number. Read again while it fires; the stream tells of an answer on the cluster's own screens only. */
+export function useAlert(seq: number): UseQueryResult<AlertDetailView, ApiError> {
+  return useQuery({
+    queryKey: keys.alert(seq),
+    queryFn: () => request<AlertDetailView>(`/alerts/${seq}`),
+    refetchInterval: (query) => (query.state.data?.alert.resolvedAt ? false : 15_000),
+    retry: (count, error) => error.status !== 404 && error.status !== 403 && count < 2,
+  });
+}
+
+/** An answer to an alert: who has it, that nobody has it, or a note. Each returns the alert as it then is. */
+export type AlertAnswer = { kind: 'acknowledge'; note?: string } | { kind: 'release' } | { kind: 'note'; text: string };
+
+export function useAnswerAlert(seq: number) {
+  const qc = useQueryClient();
+  return useMutation<AlertDetailView, ApiError, AlertAnswer>({
+    mutationFn: (answer) => {
+      if (answer.kind === 'release') return request(`/alerts/${seq}/acknowledgement`, { method: 'DELETE' });
+      if (answer.kind === 'note') {
+        return request(`/alerts/${seq}/notes`, { method: 'POST', body: JSON.stringify({ text: answer.text }) });
+      }
+      return request(`/alerts/${seq}/acknowledgement`, { method: 'POST', body: JSON.stringify({ note: answer.note }) });
+    },
+    onSuccess: (alert) => {
+      qc.setQueryData(keys.alert(seq), alert);
+      void qc.invalidateQueries({ queryKey: ['alerts', 'firing'] });
+      if (alert.alert.clusterId) void qc.invalidateQueries({ queryKey: clusterKey(alert.alert.clusterId, 'alerts') });
+    },
+  });
+}
+
+/** The most changes and events of each kind the alert's timeline reads. */
+export const AROUND = 50;
+
+/** The audited changes on the cluster between two times: 403 and 404 say that this viewer, or this Rahdar, has none. */
+export function useChangesAround(
+  clusterId: string | undefined,
+  from: string,
+  to: string,
+): UseQueryResult<HistoryPage<AuditEventView>, ApiError> {
+  return useQuery({
+    queryKey: ['clusters', clusterId, 'audit', 'around', from, to],
+    queryFn: () =>
+      request<HistoryPage<AuditEventView>>(
+        `/clusters/${clusterId}/audit?${new URLSearchParams({ from, to, size: String(AROUND) }).toString()}`,
+      ),
+    enabled: clusterId !== undefined,
+    retry: false,
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useEventsAround(
+  clusterId: string | undefined,
+  from: string,
+  to: string,
+): UseQueryResult<Schemas['BrokerEventPageView'], ApiError> {
+  return useQuery({
+    queryKey: ['clusters', clusterId, 'events', 'around', from, to],
+    queryFn: () =>
+      request<Schemas['BrokerEventPageView']>(
+        `/clusters/${clusterId}/events?${new URLSearchParams({ from, to, size: String(AROUND) }).toString()}`,
+      ),
+    enabled: clusterId !== undefined,
+    retry: false,
+    placeholderData: (prev) => prev,
+  });
+}
 
 export function useAlertRules(clusterId: string): UseQueryResult<AlertRuleView[], ApiError> {
   return useQuery({

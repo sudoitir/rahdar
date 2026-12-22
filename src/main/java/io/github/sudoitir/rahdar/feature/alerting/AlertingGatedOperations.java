@@ -252,8 +252,22 @@ class AlertingGatedOperations {
         addChange(rows, "Severity", of(before, r -> words(r.severity())), of(after, r -> words(r.severity())));
         List<UUID> kept = before == null ? List.of() : before.channelIds();
         addChange(rows, "Notifies", of(before, r -> notified(kept)), of(after, r -> notified(r.channelsOr(kept))));
+        String runbook = before == null ? null : runbook(before.runbookUrl(), "none");
+        addChange(
+                rows,
+                "Runbook",
+                runbook,
+                of(
+                        after,
+                        r -> r.runbookUrl() == null
+                                ? runbook
+                                : runbook(r.runbookUrl(), before == null ? null : "none")));
         addChange(rows, "State", of(before, r -> onOff(r.enabled())), of(after, r -> onOff(r.enabled())));
         return rows;
+    }
+
+    private static String runbook(String url, String none) {
+        return url == null || url.isBlank() ? none : url;
     }
 
     private static String of(AlertRuleFacts rule, Function<AlertRuleFacts, String> words) {

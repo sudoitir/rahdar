@@ -36,7 +36,8 @@ public class AlertViewMapper {
                 channelIds,
                 sourceAvailable,
                 e.getCreatedAt(),
-                e.getUpdatedAt());
+                e.getUpdatedAt(),
+                e.getRunbookUrl());
     }
 
     public AlertFiringView firing(AlertFiringEntity e, String ruleName) {
@@ -44,12 +45,20 @@ public class AlertViewMapper {
                 e.getSeq(),
                 e.getRuleId(),
                 e.getClusterId(),
-                ruleName,
+                ruleName != null ? ruleName : nameKept(e.getRuleName()),
                 e.getSubjectKey(),
                 e.getSeverity(),
                 e.getValue(),
                 e.getStartedAt(),
-                e.getResolvedAt());
+                e.getResolvedAt(),
+                e.getAcknowledgedAt(),
+                e.getAcknowledgedBy(),
+                e.getClosedBecause());
+    }
+
+    /** The name a firing kept of its rule; one from before names were kept has none once its rule is gone. */
+    static String nameKept(String name) {
+        return name != null ? name : "A deleted rule";
     }
 
     public NotificationChannelView channel(NotificationChannelEntity e, long boundRuleCount, ChannelHealthView health) {

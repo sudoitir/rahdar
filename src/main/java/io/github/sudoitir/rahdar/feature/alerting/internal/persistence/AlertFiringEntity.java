@@ -54,6 +54,20 @@ public class AlertFiringEntity {
     @Column(name = "resolved_at")
     private Instant resolvedAt;
 
+    @Column(name = "acknowledged_at")
+    private Instant acknowledgedAt;
+
+    @Column(name = "acknowledged_by")
+    private String acknowledgedBy;
+
+    /** The rule's name, for when the rule is gone; null for one that fired before it was kept. */
+    @Column(name = "rule_name")
+    private String ruleName;
+
+    /** Why it ended without its condition ending, or null: {@code RULE_DISABLED} or {@code RULE_DELETED}. */
+    @Column(name = "closed_because")
+    private String closedBecause;
+
     public AlertFiringEntity(
             UUID clusterId, UUID ruleId, String subjectKey, String severity, Double value, Instant startedAt) {
         this.clusterId = clusterId;
@@ -62,6 +76,11 @@ public class AlertFiringEntity {
         this.severity = severity;
         this.value = value;
         this.startedAt = startedAt;
+    }
+
+    public void close(Instant at, String because) {
+        this.resolvedAt = at;
+        this.closedBecause = because;
     }
 
     public void resolve(Instant resolvedAt) {
