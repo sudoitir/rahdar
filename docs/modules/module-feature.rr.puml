@@ -17,6 +17,7 @@ top to bottom direction
 
 System_Boundary("RahdarApplication_boundary", "RahdarApplication", $tags="") {
   Container_Boundary("RahdarApplication.RahdarApplication_boundary", "RahdarApplication", $tags="") {
+    Component(RahdarApplication.RahdarApplication.Approvalgatecontract, "Approval gate contract", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Auditlog, "Audit log", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Brokerconnectivity, "Broker connectivity", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Clusters, "Clusters", $techn="Module", $descr="", $tags="", $link="")
@@ -36,6 +37,9 @@ System_Boundary("RahdarApplication_boundary", "RahdarApplication", $tags="") {
 
 }
 
+Rel(RahdarApplication.RahdarApplication.Approvalgatecontract, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Approvalgatecontract, RahdarApplication.RahdarApplication.Plugincontract, "listens to", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Auditlog, RahdarApplication.RahdarApplication.Approvalgatecontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Auditlog, RahdarApplication.RahdarApplication.Core, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Auditlog, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Auditlog, RahdarApplication.RahdarApplication.Security, "listens to", $techn="", $tags="", $link="")
@@ -45,6 +49,7 @@ Rel(RahdarApplication.RahdarApplication.Brokerconnectivity, RahdarApplication.Ra
 Rel(RahdarApplication.RahdarApplication.Brokerconnectivity, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Brokerconnectivity, RahdarApplication.RahdarApplication.Security, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Brokerconnectivity, RahdarApplication.RahdarApplication.Settings, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Clusters, RahdarApplication.RahdarApplication.Approvalgatecontract, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Clusters, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Clusters, RahdarApplication.RahdarApplication.Brokerconnectivity, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Clusters, RahdarApplication.RahdarApplication.Core, "uses", $techn="", $tags="", $link="")
@@ -52,6 +57,7 @@ Rel(RahdarApplication.RahdarApplication.Clusters, RahdarApplication.RahdarApplic
 Rel(RahdarApplication.RahdarApplication.Clusters, RahdarApplication.RahdarApplication.Plugincontract, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Clusters, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Clusters, RahdarApplication.RahdarApplication.Settings, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Datagovernance, RahdarApplication.RahdarApplication.Approvalgatecontract, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datagovernance, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datagovernance, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datagovernance, RahdarApplication.RahdarApplication.Datalifecycle, "depends on", $techn="", $tags="", $link="")
@@ -59,6 +65,7 @@ Rel(RahdarApplication.RahdarApplication.Datagovernance, RahdarApplication.Rahdar
 Rel(RahdarApplication.RahdarApplication.Datagovernance, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datagovernance, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datagovernance, RahdarApplication.RahdarApplication.Settings, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Approvalgatecontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
@@ -72,6 +79,7 @@ Rel(RahdarApplication.RahdarApplication.Eventstream, RahdarApplication.RahdarApp
 Rel(RahdarApplication.RahdarApplication.Eventstream, RahdarApplication.RahdarApplication.Security, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Eventstream, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Eventstream, RahdarApplication.RahdarApplication.Settings, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.MCPserver, RahdarApplication.RahdarApplication.Approvalgatecontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.MCPserver, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.MCPserver, RahdarApplication.RahdarApplication.Brokerconnectivity, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.MCPserver, RahdarApplication.RahdarApplication.Clusters, "uses", $techn="", $tags="", $link="")
@@ -79,6 +87,7 @@ Rel(RahdarApplication.RahdarApplication.MCPserver, RahdarApplication.RahdarAppli
 Rel(RahdarApplication.RahdarApplication.MCPserver, RahdarApplication.RahdarApplication.Plugincontract, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.MCPserver, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.MCPserver, RahdarApplication.RahdarApplication.Settings, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Messagesearch, RahdarApplication.RahdarApplication.Approvalgatecontract, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messagesearch, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messagesearch, RahdarApplication.RahdarApplication.Brokerconnectivity, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messagesearch, RahdarApplication.RahdarApplication.Clusters, "listens to", $techn="", $tags="", $link="")
@@ -93,6 +102,7 @@ Rel(RahdarApplication.RahdarApplication.Messagesearch, RahdarApplication.RahdarA
 Rel(RahdarApplication.RahdarApplication.Messagesearch, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Messagesearch, RahdarApplication.RahdarApplication.Settings, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Plugincontract, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Requestreplytracing, RahdarApplication.RahdarApplication.Approvalgatecontract, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Requestreplytracing, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Requestreplytracing, RahdarApplication.RahdarApplication.Brokerconnectivity, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Requestreplytracing, RahdarApplication.RahdarApplication.Clusters, "uses", $techn="", $tags="", $link="")
@@ -120,9 +130,11 @@ Rel(RahdarApplication.RahdarApplication.Scraping, RahdarApplication.RahdarApplic
 Rel(RahdarApplication.RahdarApplication.Scraping, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Scraping, RahdarApplication.RahdarApplication.Security, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Scraping, RahdarApplication.RahdarApplication.Settings, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Security, RahdarApplication.RahdarApplication.Approvalgatecontract, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Security, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Security, RahdarApplication.RahdarApplication.Plugincontract, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Security, RahdarApplication.RahdarApplication.Plugincontract, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Settings, RahdarApplication.RahdarApplication.Approvalgatecontract, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Settings, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Settings, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Settings, RahdarApplication.RahdarApplication.Plugincontract, "uses", $techn="", $tags="", $link="")

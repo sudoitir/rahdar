@@ -15,6 +15,7 @@ import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSu
 import io.github.sudoitir.rahdar.feature.sql.internal.persistence.MessageIndexSubscriptionRepository;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleRegistry;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -25,6 +26,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.support.NoApprovalGate;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -97,7 +99,8 @@ class MessageIndexServicePreviewTest {
                 instance,
                 lifecycle(),
                 mock(ClusterKinds.class),
-                new TransactionTemplate(mock(PlatformTransactionManager.class)));
+                NoApprovalGate.operationGate(),
+                new AuditedChange(audit, new TransactionTemplate(mock(PlatformTransactionManager.class))));
     }
 
     private static MessageIndexService.Spec spec(String pattern, Long ringSize) {
@@ -175,6 +178,7 @@ class MessageIndexServicePreviewTest {
         entity.setMode(CaptureMode.CAPTURE);
         entity.setRetentionDays(7);
         when(subscriptions.findById(id)).thenReturn(Optional.of(entity));
+        when(subscriptions.findWithLockById(id)).thenReturn(Optional.of(entity));
         when(addresses.of(any(), any())).thenReturn(Set.of("ORDER.IN"));
         AuditEvent auditEvent = mock(AuditEvent.class);
         when(audit.begin(any(), any(), any(), any(), any(), any(), any(), ArgumentMatchers.anyBoolean()))
@@ -209,14 +213,14 @@ class MessageIndexServicePreviewTest {
                 mock(RahdarInstance.class),
                 lifecycle(),
                 mock(ClusterKinds.class),
-                new TransactionTemplate(mock(PlatformTransactionManager.class)));
+                NoApprovalGate.operationGate(),
+                new AuditedChange(audit, new TransactionTemplate(mock(PlatformTransactionManager.class))));
 
         service.delete(CLUSTER, id);
 
         InOrder order = Mockito.inOrder(consumers, jdbc, reconciler);
         order.verify(consumers).stopSubscription(id);
         order.verify(jdbc).update(ArgumentMatchers.startsWith("DELETE FROM message_index"), any(Object[].class));
-        // No transaction is active in this test, so the after-commit sweep runs straight away.
         order.verify(reconciler).reconcileNow(CLUSTER);
     }
 
@@ -231,6 +235,7 @@ class MessageIndexServicePreviewTest {
         entity.setEnabled(true);
         entity.setRetentionDays(7);
         when(subscriptions.findById(id)).thenReturn(Optional.of(entity));
+        when(subscriptions.findWithLockById(id)).thenReturn(Optional.of(entity));
         when(subscriptions.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(addresses.of(any(), any())).thenReturn(Set.of());
         AuditEvent auditEvent = mock(AuditEvent.class);
@@ -244,8 +249,7 @@ class MessageIndexServicePreviewTest {
                         new MessageIndexService.Spec(null, null, null, false, null, null, null, null, null, null));
 
         // The divert keeps copying every message into its capture queue until it is removed, and
-        // with the drain stopped nothing empties that queue. No transaction is active in this test,
-        // so the after-commit sweep runs straight away.
+        // with the drain stopped nothing empties that queue.
         verify(reconciler).reconcileNow(CLUSTER);
     }
 

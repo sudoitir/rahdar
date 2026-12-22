@@ -15,6 +15,7 @@ _Services_
 
 _Others_
 
+* `i.g.s.r.k.a.AuditedChange`
 * `i.g.s.r.k.a.AuditParamsFilter` (via `i.g.s.r.k.a.CredentialAuditParamsFilter`)
 |Bean references
 |* `i.g.s.r.k.s.ClusterAccessGuard` (in Security)

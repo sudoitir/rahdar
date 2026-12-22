@@ -1,8 +1,11 @@
 package io.github.sudoitir.rahdar.feature.sql.internal.persistence;
 
+import jakarta.persistence.LockModeType;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -25,4 +28,8 @@ public interface MessageIndexSubscriptionRepository extends JpaRepository<Messag
     @Transactional
     @Query("update MessageIndexSubscriptionEntity s set s.readOffset = null where s.id = :subscription")
     void clearReadOffset(@Param("subscription") UUID subscriptionId);
+
+    /** The row, locked until the transaction ends, so of two changes at once the later sees what the earlier wrote. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    Optional<MessageIndexSubscriptionEntity> findWithLockById(UUID id);
 }

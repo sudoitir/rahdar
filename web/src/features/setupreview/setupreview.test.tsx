@@ -381,4 +381,26 @@ describe('Setup review', () => {
     // A small evidence table offers no Columns menu.
     expect(within(card).queryByRole('button', { name: /Columns/ })).toBeNull();
   });
+
+  it('says an acceptance waits for approval, and closes the dialog', async () => {
+    server.use(
+      http.post(`*/api/v1/clusters/${CLUSTER}/artemis/setup-review/acceptances`, () =>
+        HttpResponse.json(
+          { heldOperation: { id: 'h-1', summary: 'Accept the risk' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderView();
+
+    const card = await opened(/single replication pair/);
+    await user.click(within(card).getByRole('button', { name: 'Accept as a known risk…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Accept as a known risk' });
+    await user.type(within(dialog).getByLabelText(/^Reason/), 'dev only');
+    await user.click(within(dialog).getByRole('button', { name: 'Accept the risk' }));
+
+    expect(await screen.findByText(/Accept the risk waits for a second person/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
 });

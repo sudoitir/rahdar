@@ -399,4 +399,25 @@ describe('ExpectationsView', () => {
     expect(await screen.findByRole('heading', { level: 2, name: 'Traced destinations' })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
   });
+
+  it('clears the form when a new expectation waits for approval', async () => {
+    server.use(
+      writer,
+      http.get('*/api/v1/clusters/c1/rr/expectations', () => HttpResponse.json(paged([]))),
+      http.post('*/api/v1/clusters/c1/rr/expectations', () =>
+        HttpResponse.json(
+          { heldOperation: { id: 'h-1', summary: 'Trace requests on orders.request' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<ExpectationsView clusterId="c1" />);
+
+    const destination = await screen.findByLabelText('Request destination');
+    await user.type(destination, 'orders.request');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+
+    await waitFor(() => expect(destination).toHaveValue(''));
+  });
 });

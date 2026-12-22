@@ -12,8 +12,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions.DeadLetterRuleParams;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions.NameOrigin;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions.Rule;
+import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions.RuleChange;
 import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterExclusionEntity;
 import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterExclusionEntity.Key;
 import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterExclusionRepository;
@@ -25,9 +27,12 @@ import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterRul
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterRulePreview;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -41,6 +46,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames.Name;
+import io.github.sudoitir.rahdar.support.NoApprovalGate;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -52,7 +58,10 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** The naming rules: the twelve built-ins, the grammar, matching, the origin from the name and the rule store (ADR-0273). */
 class DeadLetterConventionsTest {
@@ -71,8 +80,21 @@ class DeadLetterConventionsTest {
     private final DeadLetterCache deadLetters = mock(DeadLetterCache.class);
     private final ResourceFilter readable = mock(ResourceFilter.class);
     private final AuditEvent event = mock(AuditEvent.class);
+    private final OperationGate gate = NoApprovalGate.operationGate();
     private final DeadLetterConventions conventions = new DeadLetterConventions(
-            rules, mappings, exclusions, access, actors, audit, kinds, extensions, names, permissions, deadLetters);
+            rules,
+            mappings,
+            exclusions,
+            access,
+            actors,
+            audit,
+            kinds,
+            extensions,
+            names,
+            permissions,
+            deadLetters,
+            gate,
+            new AuditedChange(audit, new TransactionTemplate(mock(PlatformTransactionManager.class))));
 
     private final List<DeadLetterRuleEntity> stored = new ArrayList<>();
 
@@ -421,7 +443,7 @@ class DeadLetterConventionsTest {
         stored.add(custom);
         UUID id = UUID.randomUUID();
         ReflectionTestUtils.setField(custom, "id", id);
-        when(rules.findById(id)).thenReturn(Optional.of(custom));
+        when(rules.findWithLockById(id)).thenReturn(Optional.of(custom));
 
         DeadLetterRule off = conventions.switchRule(cluster, id.toString(), false);
 
@@ -451,9 +473,11 @@ class DeadLetterConventionsTest {
         ReflectionTestUtils.setField(custom, "id", id);
         stored.add(custom);
 
+        when(rules.findWithLockById(id)).thenReturn(Optional.of(custom));
+
         conventions.remove(cluster, id.toString());
 
-        verify(rules).deleteById(id);
+        verify(rules).delete(custom);
         verify(audit).succeed(event, 1);
     }
 
@@ -529,5 +553,60 @@ class DeadLetterConventionsTest {
         List<Rule> all = conventions.effective(cluster);
 
         assertThat(DeadLetterConventions.enabled(all)).isEqualTo(12);
+    }
+
+    @Test
+    void aRulePassesTheGateOnceAndOneAlreadyInThatStateDoesNot() {
+        conventions.switchRule(cluster, "builtin:origin.dlq", true);
+        verify(gate, never()).run(any(), any());
+
+        conventions.switchRule(cluster, "builtin:origin.dlq", false);
+
+        ArgumentCaptor<Operation> operation = ArgumentCaptor.forClass(Operation.class);
+        verify(gate).run(operation.capture(), any());
+        assertThat(operation.getValue().params())
+                .isEqualTo(new DeadLetterRuleParams(cluster, RuleChange.DISABLE, "builtin:origin.dlq", "{origin}.dlq"));
+    }
+
+    @Test
+    void aRuleAddedOrRemovedSinceTheRequestIsADifferentStateAndIsRefusedWhenItRuns() {
+        DeadLetterRuleParams add = conventions.planAdd(cluster, "{origin}.failed");
+        assertThat(conventions.stateNow(add)).isEqualTo("absent");
+        DeadLetterRuleEntity row = custom("{origin}.failed");
+        stored.add(row);
+        assertThat(conventions.stateNow(add)).isEqualTo("on");
+        assertThatThrownBy(() -> conventions.replay(add)).isInstanceOf(ConflictException.class);
+
+        DeadLetterRuleParams remove =
+                conventions.planRemove(cluster, row.getId().toString());
+        stored.clear();
+        assertThat(conventions.stateNow(remove)).isEqualTo("absent");
+        assertThatThrownBy(() -> conventions.replay(remove)).isInstanceOf(NotFoundException.class);
+
+        verify(rules, never()).save(any());
+        verify(rules, never()).delete(any());
+    }
+
+    @Test
+    void theApproverReadsHowManyTopicsARuleMatchesOrThatItIsNotKnown() {
+        named("orders", "orders.failed");
+        DeadLetterRuleParams add = conventions.planAdd(cluster, "{origin}.failed");
+        assertThat(conventions.matchesNow(add)).contains("matches 1 topics");
+
+        when(names.status(cluster)).thenReturn(new DestinationNames.Status(null, null));
+        assertThat(conventions.matchesNow(add)).contains("not known");
+    }
+
+    @Test
+    void theStateAndTheReplayAreForWhoManagesTheRules() {
+        DeadLetterRuleParams add = conventions.planAdd(cluster, "{origin}.failed");
+        doThrow(new ResourceForbiddenException(
+                        MessagePermissions.DEAD_LETTER_MANAGE, "cluster", cluster.toString(), "no"))
+                .when(access)
+                .requireClusterOrForbid(cluster, MessagePermissions.DEAD_LETTER_MANAGE);
+
+        assertThatThrownBy(() -> conventions.stateNow(add)).isInstanceOf(ResourceForbiddenException.class);
+        assertThatThrownBy(() -> conventions.replay(add)).isInstanceOf(ResourceForbiddenException.class);
+        verify(gate, never()).run(any(), any());
     }
 }

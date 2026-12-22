@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.IndexSubscriptionReque
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.IndexSubscriptionView;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
@@ -57,6 +58,7 @@ public class SqlIndexController {
                         null);
     }
 
+    @HeldResponse
     @PostMapping
     public IndexSubscriptionView create(@PathVariable UUID clusterId, @RequestBody IndexSubscriptionRequest request) {
         logs.requireIndexable(clusterId);
@@ -84,6 +86,7 @@ public class SqlIndexController {
                 p.refusal());
     }
 
+    @HeldResponse
     @PatchMapping("/{id}")
     public IndexSubscriptionView update(
             @PathVariable UUID clusterId, @PathVariable UUID id, @RequestBody IndexSubscriptionRequest request) {
@@ -96,6 +99,7 @@ public class SqlIndexController {
      * taps it owned are swept by the reconciler, under the cluster lock, once the deletion has
      * committed — so a node unreachable now is cleaned on its next pass.
      */
+    @HeldResponse
     @DeleteMapping("/{id}")
     public DeletedView delete(@PathVariable UUID clusterId, @PathVariable UUID id) {
         return new DeletedView(index.delete(clusterId, id).messagesDestroyed());

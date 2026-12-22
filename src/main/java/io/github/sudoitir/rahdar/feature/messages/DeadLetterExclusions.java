@@ -9,8 +9,12 @@ import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterExc
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterExclusionRequest;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -48,6 +52,8 @@ public class DeadLetterExclusions {
     private final AuditService audit;
     private final ClusterKinds kinds;
     private final PermissionResolver permissions;
+    private final OperationGate gate;
+    private final AuditedChange changes;
 
     /** The cluster's excluded topics by name, among those the caller may read. */
     @Transactional(readOnly = true)
@@ -76,69 +82,111 @@ public class DeadLetterExclusions {
         return (int) exclusions.countByCluster(clusterId);
     }
 
+    /**
+     * What the gate holds of keeping a topic out of the list, or of listing it again.
+     *
+     * @param exclude true keeps it out; the topic is in the other state when this is asked for
+     */
+    record DeadLetterExclusionParams(UUID clusterId, String topic, boolean exclude) {
+
+        String topicName() {
+            return ResourceId.parse(topic).name();
+        }
+    }
+
     /** Keeps the topic out of the list. Excluding an excluded topic changes nothing and is not audited again. */
-    @Transactional
     public DeadLetterExclusion exclude(UUID clusterId, DeadLetterExclusionRequest request) {
-        conventions.requireApplicable(clusterId);
-        ResourceId topic = topic(clusterId, request.topic());
-        access.requireResource(clusterId, ResourceRef.destination(topic.name()), MessagePermissions.DEAD_LETTER_MANAGE);
-        if (mappings.findByClusterIdAndDeadLetter(clusterId, topic.format()).isPresent()) {
+        DeadLetterExclusionParams p = planExclude(clusterId, request.topic());
+        return exclusions
+                .findById(new Key(clusterId, p.topic()))
+                .map(DeadLetterExclusions::view)
+                .orElseGet(() -> gated(p));
+    }
+
+    /** Lists the topic again where a rule or a broker names it. */
+    public void include(UUID clusterId, String topicId) {
+        gated(planInclude(clusterId, topicId));
+    }
+
+    /** What {@link #exclude} would change, once the caller is known to manage the topic. */
+    DeadLetterExclusionParams planExclude(UUID clusterId, String topicId) {
+        ResourceId topic = managed(clusterId, topicId);
+        requireNotMapped(clusterId, topic.format());
+        return new DeadLetterExclusionParams(clusterId, topic.format(), true);
+    }
+
+    /** What {@link #include} would change, once the caller is known to manage the topic. */
+    DeadLetterExclusionParams planInclude(UUID clusterId, String topicId) {
+        ResourceId topic = managed(clusterId, topicId);
+        require(clusterId, topic.format());
+        return new DeadLetterExclusionParams(clusterId, topic.format(), false);
+    }
+
+    /** Whether the topic is listed, excluded or mapped now, for the gate, as the caller who must manage it. */
+    String stateNow(DeadLetterExclusionParams p) {
+        managed(p.clusterId(), p.topic());
+        return (exclusions.existsById(new Key(p.clusterId(), p.topic())) ? "excluded" : "listed")
+                + (mappings.findByClusterIdAndDeadLetter(p.clusterId(), p.topic())
+                                .isPresent()
+                        ? "|mapped"
+                        : "");
+    }
+
+    /** Runs an approved change as its requester. */
+    void replay(DeadLetterExclusionParams p) {
+        managed(p.clusterId(), p.topic());
+        gated(p);
+    }
+
+    @Gated("dead-letter-exclusion.change")
+    private DeadLetterExclusion gated(DeadLetterExclusionParams p) {
+        return gate.run(Operation.of(p), () -> {
+            AuditEvent event = audit.begin(
+                    actors.resolve(),
+                    p.exclude() ? EXCLUDE : INCLUDE,
+                    "DESTINATION",
+                    p.topicName(),
+                    p.clusterId(),
+                    null,
+                    Map.of("topic", p.topic()),
+                    false);
+            String author = actors.resolve().displayName();
+            return changes.run(event, () -> p.exclude() ? insert(p, author) : remove(p));
+        });
+    }
+
+    private DeadLetterExclusion insert(DeadLetterExclusionParams p, String author) {
+        requireNotMapped(p.clusterId(), p.topic());
+        return view(exclusions.save(new DeadLetterExclusionEntity(p.clusterId(), p.topic(), author)));
+    }
+
+    private DeadLetterExclusion remove(DeadLetterExclusionParams p) {
+        DeadLetterExclusionEntity row = require(p.clusterId(), p.topic());
+        exclusions.delete(row);
+        return view(row);
+    }
+
+    private DeadLetterExclusionEntity require(UUID clusterId, String topic) {
+        return exclusions
+                .findById(new Key(clusterId, topic))
+                .orElseThrow(() -> new NotFoundException("dead-letter exclusion", topic));
+    }
+
+    private void requireNotMapped(UUID clusterId, String topic) {
+        if (mappings.findByClusterIdAndDeadLetter(clusterId, topic).isPresent()) {
             throw new ConflictException(
                     MessagesProblems.DEAD_LETTER_TOPIC_MAPPED,
                     "That topic is mapped by an operator. Remove the mapping first.");
         }
-        return exclusions
-                .findById(new Key(clusterId, topic.format()))
-                .map(DeadLetterExclusions::view)
-                .orElseGet(() -> insert(clusterId, topic));
     }
 
-    private DeadLetterExclusion insert(UUID clusterId, ResourceId topic) {
-        AuditEvent event = audit.begin(
-                actors.resolve(),
-                EXCLUDE,
-                "DESTINATION",
-                topic.name(),
-                clusterId,
-                null,
-                Map.of("topic", topic.format()),
-                false);
-        try {
-            DeadLetterExclusion saved = view(exclusions.save(new DeadLetterExclusionEntity(
-                    clusterId, topic.format(), actors.resolve().displayName())));
-            audit.succeed(event, 1);
-            return saved;
-        } catch (RuntimeException e) {
-            audit.fail(event, e.getClass().getSimpleName());
-            throw e;
-        }
-    }
-
-    /** Lists the topic again where a rule or a broker names it. */
-    @Transactional
-    public void include(UUID clusterId, String topicId) {
+    /** The topic, once the caller is known to manage it, on a cluster that names dead letters by rule. */
+    private ResourceId managed(UUID clusterId, String topicId) {
+        access.requireVisible(clusterId);
         conventions.requireApplicable(clusterId);
         ResourceId topic = topic(clusterId, topicId);
         access.requireResource(clusterId, ResourceRef.destination(topic.name()), MessagePermissions.DEAD_LETTER_MANAGE);
-        DeadLetterExclusionEntity row = exclusions
-                .findById(new Key(clusterId, topic.format()))
-                .orElseThrow(() -> new NotFoundException("dead-letter exclusion", topic.format()));
-        AuditEvent event = audit.begin(
-                actors.resolve(),
-                INCLUDE,
-                "DESTINATION",
-                topic.name(),
-                clusterId,
-                null,
-                Map.of("topic", topic.format()),
-                false);
-        try {
-            exclusions.delete(row);
-            audit.succeed(event, 1);
-        } catch (RuntimeException e) {
-            audit.fail(event, e.getClass().getSimpleName());
-            throw e;
-        }
+        return topic;
     }
 
     /** The id must parse and name a log; whether the topic still exists is not asked. */

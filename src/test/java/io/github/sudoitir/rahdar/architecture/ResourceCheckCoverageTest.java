@@ -11,6 +11,7 @@ import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.domain.JavaModifier;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.OperatorHandoff;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
@@ -81,8 +82,11 @@ class ResourceCheckCoverageTest {
             BrokerCommands.class.getName() + "$Command$CommandBuilder",
             Set.of("resources"));
 
-    /** Not traversed: the checks above, and the runner of commands, whose check is what the command lists. */
-    private static final Set<String> OPAQUE = Set.of(BrokerCommands.class.getName());
+    /**
+     * Not traversed: the checks above, the runner of commands, whose check is what the command lists, and the approval
+     * gate, which can reach every gated operation and so the check of any of them.
+     */
+    private static final Set<String> OPAQUE = Set.of(BrokerCommands.class.getName(), OperationGate.class.getName());
 
     /**
      * Methods, or whole classes (no method named), that take such a name and need no check of their own, each with

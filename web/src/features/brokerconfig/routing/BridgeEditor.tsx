@@ -23,6 +23,7 @@ import {
 import { ErrorState } from '../../../ui/ErrorState.tsx';
 import { FieldRow } from '../../../ui/FieldRow.tsx';
 import { focusFirstInvalid } from '../../../ui/formErrors.ts';
+import { heldOf } from '../../../ui/held.ts';
 import { notify, type ActionVerb } from '../../../ui/notify.ts';
 import { keyTaken, removeItem, upsertBridge } from '../document.ts';
 import { EditorDrawer } from '../EditorDrawer.tsx';
@@ -263,6 +264,16 @@ export function BridgeEditor({
           vault.setFieldValue('password', '');
           notify.succeeded({ action: STORE, subject: `credential ${credentialRef.trim()}` });
         },
+        onError: (error) => {
+          if (!heldOf(error)) return;
+          notify.settle(error, {
+            action: STORE,
+            subject: `credential ${credentialRef.trim()}`,
+            cause: error.message,
+            next: '',
+            onHeld: () => vault.setFieldValue('password', ''),
+          });
+        },
       },
     ),
   );
@@ -389,7 +400,9 @@ export function BridgeEditor({
                 Storing needs a name for the credential and its password.
               </Text>
             )}
-            {storeCredential.isError ? <ErrorState variant="inline" error={storeCredential.error} /> : null}
+            {storeCredential.isError && !heldOf(storeCredential.error) ? (
+              <ErrorState variant="inline" error={storeCredential.error} />
+            ) : null}
 
             <Switch
               label="Highly available"

@@ -27,12 +27,18 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
+import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
@@ -45,6 +51,7 @@ import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -98,6 +105,54 @@ public class BrokerConfigApplyService {
     private final SseHub sseHub;
     private final ObjectMapper mapper;
     private final TransactionTemplate transactions;
+    private final OperationGate gate;
+
+    /**
+     * What the gate holds of an apply: the revision and the plan's hash, so that what was approved is exactly what
+     * runs, the choices that led to the plan, and what an approver reads of it.
+     *
+     * @param canaryNodeId the node the plan writes first
+     * @param state a key over all it was asked against, the values it replaces included
+     * @param warnings what it can lose and how far it reaches, in words; never a figure that moves while messages do,
+     *     because the parameters pin the request
+     * @param destructive whether something is removed, lost or stops flowing
+     * @param access whether it changes who may do what on the broker
+     * @param changes the first of what it writes
+     * @param rest the others, counted by kind, or null when there are none
+     */
+    record ConfigApplyParams(
+            UUID clusterId,
+            int revision,
+            String planHash,
+            String state,
+            List<UUID> nodeIds,
+            UUID canaryNodeId,
+            boolean removeUndeclared,
+            List<String> acknowledgedHazards,
+            boolean override,
+            List<String> stepIds,
+            int steps,
+            List<String> nodes,
+            List<String> warnings,
+            boolean destructive,
+            boolean access,
+            List<ConfigChange> changes,
+            String rest) {
+
+        BrokerConfigApplyRequest request() {
+            return new BrokerConfigApplyRequest(
+                    revision,
+                    new LinkedHashSet<>(nodeIds),
+                    canaryNodeId,
+                    removeUndeclared,
+                    acknowledgedHazards,
+                    planHash,
+                    override,
+                    new LinkedHashSet<>(stepIds));
+        }
+    }
+
+    private static final int WARNINGS_SHOWN = 10;
 
     // ---- entry points ------------------------------------------------------
 
@@ -143,14 +198,139 @@ public class BrokerConfigApplyService {
         });
     }
 
-    /** A real run: refuse anything the preview did not cover, then canary, verify, continue, halt. */
+    /**
+     * A real run: refuse anything the preview did not cover, then canary, verify, continue, halt. The gate is asked
+     * before the cluster's lock is taken, so an apply that waits for approval keeps no other from running.
+     */
     public BrokerConfigApplyOutcome apply(UUID clusterId, BrokerConfigApplyRequest request) {
+        return gatedApply(planApply(clusterId, request));
+    }
+
+    /** Refuses a caller who may not apply configuration to the cluster. */
+    void requireApply(UUID clusterId) {
         clusterAccess.requireCluster(clusterId, BrokerConfigPermissions.CONFIG_APPLY);
+    }
+
+    /** What {@link #apply} would do, once the caller may do it and nothing refuses it. */
+    ConfigApplyParams planApply(UUID clusterId, BrokerConfigApplyRequest request) {
+        clusterAccess.requireCluster(clusterId, BrokerConfigPermissions.CONFIG_APPLY);
+        Prepared p = prepare(clusterId, request);
+        preflight(p);
+        requireRunnable(p, request);
+        List<ConfigChange> all = ConfigChange.of(p.plan);
+        List<Step> pending = p.plan.nodes().stream()
+                .flatMap(n -> n.steps().stream())
+                .filter(s -> !s.already())
+                .toList();
+        return new ConfigApplyParams(
+                clusterId,
+                p.revision.revision(),
+                p.plan.planHash(),
+                stateOf(p, all),
+                request.nodeIds().stream().sorted().toList(),
+                p.plan.canaryNodeId(),
+                request.removeUndeclared(),
+                request.acknowledgedHazards(),
+                request.override(),
+                request.stepIds().stream().sorted().toList(),
+                p.plan.stepCount(),
+                p.plan.nodes().stream()
+                        .filter(n -> n.pendingSteps() > 0)
+                        .map(NodePlan::nodeName)
+                        .toList(),
+                warnings(p.plan, pending),
+                pending.stream().anyMatch(s -> !ConfigLoss.of(s).isEmpty()),
+                pending.stream().anyMatch(s -> s.section() == Section.SECURITY_SETTING),
+                ConfigChange.shown(all),
+                ConfigChange.rest(all));
+    }
+
+    /** What the plan was made against: the revision, what it writes and where, and the values that replaces. */
+    private static String stateOf(Prepared p, List<ConfigChange> changes) {
+        return ConfigChange.key(p.revision.revision() + "|" + p.plan.planHash() + "|" + p.plan.canaryNodeId(), changes);
+    }
+
+    private static List<String> warnings(Plan plan, List<Step> pending) {
+        Map<String, Set<String>> losses = new LinkedHashMap<>();
+        for (Step step : pending) {
+            List<String> lost = ConfigLoss.of(step);
+            if (!lost.isEmpty()) {
+                losses.computeIfAbsent(ConfigChange.itemOf(step), _ -> new LinkedHashSet<>())
+                        .addAll(lost);
+            }
+        }
+        List<String> all = new ArrayList<>();
+        // How far a change reaches comes first: there are at most a few of these, and any number of the others.
+        plan.hazards().stream()
+                .map(h -> reach(h.kind(), h.key()))
+                .filter(Objects::nonNull)
+                .distinct()
+                .forEach(all::add);
+        losses.forEach((item, lost) ->
+                all.add("Can lose messages or stop them: " + item + " (" + String.join(", ", lost) + ")"));
+        if (all.size() <= WARNINGS_SHOWN) {
+            return List.copyOf(all);
+        }
+        List<String> shown = new ArrayList<>(all.subList(0, WARNINGS_SHOWN));
+        shown.add((all.size() - WARNINGS_SHOWN) + " more warnings");
+        return List.copyOf(shown);
+    }
+
+    private static String reach(HazardKind kind, String key) {
+        return switch (kind) {
+            case MANAGEMENT_ACCESS -> key + " covers the management address, so this console can lock itself out";
+            case BROAD_MATCH -> key + " is the default that every address inherits";
+            case UNINTENDED_KEY_CHANGE -> key + " has settings that are not declared, and they are reset";
+            default -> null;
+        };
+    }
+
+    /**
+     * What the apply would do now, for the gate, as the caller who must be allowed to apply. Its key covers the
+     * revision, the plan and the values it replaces, so an approved apply is refused once any of them moved.
+     */
+    Effect effectOf(ConfigApplyParams p) {
+        clusterAccess.requireCluster(p.clusterId(), BrokerConfigPermissions.CONFIG_APPLY);
+        Prepared now = prepare(
+                p.clusterId(),
+                new BrokerConfigApplyRequest(
+                        null,
+                        new LinkedHashSet<>(p.nodeIds()),
+                        p.canaryNodeId(),
+                        p.removeUndeclared(),
+                        List.of(),
+                        null,
+                        p.override(),
+                        new LinkedHashSet<>(p.stepIds())));
+        return new Effect(
+                now.plan.stepCount(),
+                "settings",
+                stateOf(now, ConfigChange.of(now.plan)),
+                now.plan.stepCount() == 0 ? "Every live node already holds this configuration." : null);
+    }
+
+    /** Runs an approved apply as its requester. One that halted part-way is a failure of the request. */
+    void replay(ConfigApplyParams p) {
+        clusterAccess.requireCluster(p.clusterId(), BrokerConfigPermissions.CONFIG_APPLY);
+        BrokerConfigApplyOutcome outcome = gatedApply(p);
+        if (outcome.outcome() != Outcome.APPLIED) {
+            throw new ConflictException(BrokerProblems.PRECONDITION_REFUSED, SecretRedactor.redact(outcome.summary()));
+        }
+    }
+
+    @Gated("artemis.configuration.apply")
+    private BrokerConfigApplyOutcome gatedApply(ConfigApplyParams p) {
+        return gate.run(Operation.of(p), () -> locked(p));
+    }
+
+    /** The run under the cluster's lock, where the plan is computed again and compared with the one asked for. */
+    private BrokerConfigApplyOutcome locked(ConfigApplyParams params) {
+        UUID clusterId = params.clusterId();
         AtomicReference<BrokerConfigApplyOutcome> result = new AtomicReference<>();
         AtomicReference<RuntimeException> failure = new AtomicReference<>();
         boolean ran = lock.runIfHeld(clusterId, ClusterLock.Scope.CONFIG_APPLY, () -> {
             try {
-                result.set(run(clusterId, request));
+                result.set(run(params));
             } catch (RuntimeException e) {
                 failure.set(e);
             }
@@ -235,10 +415,16 @@ public class BrokerConfigApplyService {
         return new Prepared(revision, plan, observed, nodes, owned, cap, plan.stepCount() > cap);
     }
 
-    private BrokerConfigApplyOutcome run(UUID clusterId, BrokerConfigApplyRequest request) {
+    private BrokerConfigApplyOutcome run(ConfigApplyParams params) {
+        UUID clusterId = params.clusterId();
+        BrokerConfigApplyRequest request = params.request();
         Prepared p = prepare(clusterId, request);
         preflight(p);
         requireRunnable(p, request);
+        if (!stateOf(p, ConfigChange.of(p.plan)).equals(params.state())) {
+            // The plan's hash covers what is written, not what is there now: an approver read both.
+            throw planChanged();
+        }
         if (p.plan.stepCount() == 0) {
             return nothingToDo(clusterId, p, request);
         }
@@ -262,7 +448,13 @@ public class BrokerConfigApplyService {
                 p.plan.canaryNodeId(),
                 false);
         pending.attachAudit(event.getId());
-        BrokerConfigApplyEntity row = transactions.execute(status -> applies.save(pending));
+        BrokerConfigApplyEntity row;
+        try {
+            row = transactions.execute(status -> applies.save(pending));
+        } catch (RuntimeException e) {
+            audit.fail(event, "The apply could not be recorded, so nothing was written.");
+            throw e;
+        }
 
         boolean lockoutGuard = p.plan.hazards().stream().anyMatch(h -> h.kind() == HazardKind.MANAGEMENT_ACCESS);
         List<NodePlan> order = new ArrayList<>();
@@ -290,8 +482,12 @@ public class BrokerConfigApplyService {
         Outcome outcome = outcome(halted, run.applied(), results.size());
         String summary = summarise(outcome, results, run.haltReason(), order.size());
         row.finish(outcome, summary, mapper.writeValueAsString(results));
-        transactions.executeWithoutResult(status -> applies.save(row));
-        audit.finish(event, halted, run.applied(), halted ? summary : null, results);
+        try {
+            transactions.executeWithoutResult(status -> applies.save(row));
+        } finally {
+            // The nodes hold what they hold, whether or not the history row could be saved.
+            audit.finish(event, halted, run.applied(), halted ? summary : null, results);
+        }
         publishAfterCommit(clusterId);
         return new BrokerConfigApplyOutcome(
                 row.getId(),
@@ -320,10 +516,7 @@ public class BrokerConfigApplyService {
                             + " cluster to Rahdar-managed first.");
         }
         if (request.expectedPlanHash() != null && !request.expectedPlanHash().equals(p.plan.planHash())) {
-            throw new ConflictException(
-                    BrokerConfigProblems.PLAN_CHANGED,
-                    "The cluster changed since the preview: the plan is no longer the one that was confirmed."
-                            + " Preview again.");
+            throw planChanged();
         }
         List<String> missing = new ArrayList<>(p.plan.highHazardIds());
         missing.removeAll(request.acknowledgedHazards());
@@ -333,6 +526,13 @@ public class BrokerConfigApplyService {
         if (p.overCap && !request.override()) {
             throw new BulkCapExceededException(p.plan.stepCount(), p.stepCap);
         }
+    }
+
+    private static ConflictException planChanged() {
+        return new ConflictException(
+                BrokerConfigProblems.PLAN_CHANGED,
+                "The cluster changed since the preview: the plan is no longer the one that was confirmed."
+                        + " Preview again.");
     }
 
     /** What the nodes did, and the reason the run stopped early, if it did. */
@@ -380,41 +580,46 @@ public class BrokerConfigApplyService {
 
     private BrokerConfigApplyOutcome nothingToDo(UUID clusterId, Prepared p, BrokerConfigApplyRequest request) {
         List<NodeApply> nodes = preview(p.plan);
-        return transactions.execute(status -> {
-            BrokerConfigApplyEntity row = applies.save(new BrokerConfigApplyEntity(
-                    clusterId,
-                    p.revision.id(),
-                    mapper.writeValueAsString(p.plan),
-                    actorResolver.resolve().displayName(),
-                    p.plan.canaryNodeId(),
-                    false));
-            AuditEvent event = audit.begin(
-                    actorResolver.resolve(),
-                    AUDIT_APPLY,
-                    CLUSTER,
-                    configs.clusterName(clusterId),
-                    clusterId,
-                    null,
-                    params(p, request),
-                    false);
-            row.attachAudit(event.getId());
-            String summary =
-                    "Every live node already matches revision " + p.revision.revision() + "; nothing was written.";
-            row.finish(Outcome.APPLIED, summary, mapper.writeValueAsString(nodes));
-            applies.save(row);
-            audit.finish(event, false, 0, null, nodes);
-            return new BrokerConfigApplyOutcome(
-                    row.getId(),
-                    false,
-                    Outcome.APPLIED,
-                    p.revision.revision(),
-                    p.plan,
-                    nodes,
-                    p.stepCap,
-                    p.overCap,
-                    summary,
-                    event.getId());
-        });
+        String summary = "Every live node already matches revision " + p.revision.revision() + "; nothing was written.";
+        AuditEvent event = audit.begin(
+                actorResolver.resolve(),
+                AUDIT_APPLY,
+                CLUSTER,
+                configs.clusterName(clusterId),
+                clusterId,
+                null,
+                params(p, request),
+                false);
+        BrokerConfigApplyEntity row;
+        try {
+            row = transactions.execute(status -> {
+                BrokerConfigApplyEntity finished = new BrokerConfigApplyEntity(
+                        clusterId,
+                        p.revision.id(),
+                        mapper.writeValueAsString(p.plan),
+                        actorResolver.resolve().displayName(),
+                        p.plan.canaryNodeId(),
+                        false);
+                finished.attachAudit(event.getId());
+                finished.finish(Outcome.APPLIED, summary, mapper.writeValueAsString(nodes));
+                return applies.save(finished);
+            });
+        } catch (RuntimeException e) {
+            audit.fail(event, "The apply could not be recorded; nothing was written.");
+            throw e;
+        }
+        audit.finish(event, false, 0, null, nodes);
+        return new BrokerConfigApplyOutcome(
+                row.getId(),
+                false,
+                Outcome.APPLIED,
+                p.revision.revision(),
+                p.plan,
+                nodes,
+                p.stepCap,
+                p.overCap,
+                summary,
+                event.getId());
     }
 
     /**
@@ -522,15 +727,20 @@ public class BrokerConfigApplyService {
                 recordOwnership(clusterId, run.p().revision.id(), s, StepStatus.ALREADY);
                 return false;
             }
-            run.steps().add(stepApply(s, StepStatus.FAILED, Verification.NOT_VERIFIED, e.getMessage()));
+            run.steps().add(stepApply(s, StepStatus.FAILED, Verification.NOT_VERIFIED, said(e)));
             return true;
         } catch (BrokerConnectionException e) {
             if (e.kind() == BrokerConnectionException.Kind.CREDENTIALS_REJECTED) {
                 capabilities.recordWriteRefused(clusterId, e.getMessage());
             }
-            run.steps().add(stepApply(s, StepStatus.FAILED, Verification.NOT_VERIFIED, e.getMessage()));
+            run.steps().add(stepApply(s, StepStatus.FAILED, Verification.NOT_VERIFIED, said(e)));
             return true;
         }
+    }
+
+    /** What a node said of a step it refused. It can quote the call it was sent, and a bridge's carries its password. */
+    private static String said(RuntimeException e) {
+        return SecretRedactor.redact(e.getMessage());
     }
 
     /** Re-read the node and re-plan it: anything still pending that was applied is a mismatch. */

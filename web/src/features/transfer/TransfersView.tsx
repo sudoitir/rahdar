@@ -10,6 +10,8 @@ import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { permissionGate } from '../../ui/permissionGate.ts';
 import { HoldToConfirm } from '../../ui/HoldToConfirm.tsx';
+import { heldOf } from '../../ui/held.ts';
+import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
@@ -22,6 +24,8 @@ import { useOrphans, useReturnOrphan, useTransferRuns, type AnyTransferRun, type
 import { transferColumns } from './columns.ts';
 import classes from './TransfersView.module.css';
 import { plural } from './words.ts';
+
+const RETURN: ActionVerb = { verb: 'Return', past: 'Returned', progressive: 'Returning' };
 
 /**
  * Staging left on a broker by a run Rahdar no longer has: the one way messages could strand.
@@ -49,7 +53,19 @@ function Orphans({ clusterId }: Readonly<{ clusterId: string }>) {
         stagingQueue: chosen.stagingQueue,
         target: ids.subscription(subscription.trim()),
       },
-      { onSuccess: () => setChosen(null) },
+      {
+        onSuccess: () => setChosen(null),
+        onError: (error) => {
+          if (!heldOf(error)) return;
+          notify.settle(error, {
+            action: RETURN,
+            subject: `the messages held in ${chosen.stagingQueue}`,
+            cause: error.message,
+            next: '',
+            onHeld: () => setChosen(null),
+          });
+        },
+      },
     );
   }, focusFirstInvalid(form.getInputNode));
 
@@ -126,7 +142,7 @@ function Orphans({ clusterId }: Readonly<{ clusterId: string }>) {
               value={form.values.subscription}
               unknownHint="No subscription by that name on this cluster. Check it before returning messages to it."
             />
-            {returnOrphan.isError ? (
+            {returnOrphan.isError && !heldOf(returnOrphan.error) ? (
               <ErrorState
                 error={returnOrphan.error}
                 next="Nothing was returned. Check the subscription, then try again."

@@ -108,6 +108,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.security.access.AccessDeniedException;
@@ -798,6 +799,24 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void anApprovedRunThatMeetsADatabaseErrorKeepsItsKindAndNotTheValuesItQuotes() {
+        Person alice = requester();
+        Person bob = approver();
+        approversAre(bob);
+        UUID id = hold(alice, "orders");
+        service.duringPurge = () -> {
+            throw new DataIntegrityViolationException("Key (name)=(jane@example.com) already exists");
+        };
+
+        decide(bob, id, Vote.APPROVE, null);
+
+        awaitState(id, HeldState.FAILED);
+        assertThat(detail(id)).contains("DataIntegrityViolationException").doesNotContain("jane@example.com");
+        assertThat(jdbc.queryForObject("SELECT error FROM operation_run WHERE id = ?", String.class, id))
+                .isEqualTo("DataIntegrityViolationException");
+    }
+
+    @Test
     void theRequesterMayNotApproveTheirOwnRequest() {
         Person alice = newUser(GateTestKit.SERVICE_PERMISSION, GateTestKit.APPROVER_PERMISSION);
         approversAre(approver());
@@ -1007,6 +1026,32 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
                         String.class,
                         alice.id()))
                 .isEqualTo("SUCCESS unavailable");
+    }
+
+    @Test
+    void onlyWhatAnApproverWouldReadOfAHeldRequestIsBounded() {
+        Person alice = requester();
+        Person bob = approver();
+        approversAre(bob);
+        signIn(alice);
+        PurgeParams tooLong = new PurgeParams("q".repeat(70_000), null);
+        PurgeParams longSecret = new PurgeParams("orders", "s".repeat(70_000));
+
+        assertThat(gate.preview(Operation.of(tooLong)).outcome()).isEqualTo(GatePreview.Outcome.DENY);
+        assertThatThrownBy(() -> service.purge(tooLong))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("too large to be held");
+        assertThat(service.purged).isEmpty();
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM held_operation WHERE requester_id = ?", Long.class, alice.id()))
+                .isZero();
+        assertThat(gate.preview(Operation.of(longSecret)).outcome()).isEqualTo(GatePreview.Outcome.HOLD);
+        assertThatThrownBy(() -> service.purge(longSecret)).isInstanceOf(OperationHeldException.class);
+
+        // One that no policy holds runs at any size.
+        provider.decide = request -> new GateDecision.Allow(GateTestKit.POLICY);
+        service.purge(tooLong);
+        assertThat(service.purged).containsExactly(tooLong.queue());
     }
 
     /** What the previous release showed, and what anyone can work out for a guess of the parameters. */

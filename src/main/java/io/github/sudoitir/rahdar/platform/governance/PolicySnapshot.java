@@ -11,8 +11,11 @@ record PolicySnapshot(int version, List<Rule.Compiled> rules) {
                 version,
                 rules.stream()
                         .filter(Rule::enabled)
-                        // An address-scoped rule is more specific than a global one, so it is consulted first.
-                        .sorted(Comparator.comparing(r -> r.destinationPattern() == null))
+                        // An address-scoped rule is more specific than a global one, so it is consulted first. Of
+                        // rules alike in that, the strictest decides, whatever order they were read in.
+                        .sorted(Comparator.comparing((Rule r) -> r.destinationPattern() == null)
+                                .thenComparing(r -> Hiding.of(r.dataClass(), r.effectiveAction()), Hiding.STRICTEST)
+                                .thenComparing(Rule::id, Comparator.nullsFirst(Comparator.naturalOrder())))
                         .map(Rule.Compiled::of)
                         .toList());
     }

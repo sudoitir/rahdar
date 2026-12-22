@@ -17,6 +17,7 @@ import { useClusters } from '../clusters/index.ts';
 import { HoldToConfirm } from '../../ui/HoldToConfirm.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { heldOf } from '../../ui/held.ts';
 import { ICON } from '../../ui/icons.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
@@ -523,6 +524,19 @@ function CreateSubscription({
         setPattern('');
         setPreview(null);
       },
+      onError: (error) => {
+        if (!heldOf(error)) return;
+        notify.settle(error, {
+          action: capture ? CAPTURE : SAMPLE,
+          subject: `${body.subscriptionPattern}`,
+          cause: error.message,
+          next: '',
+          onHeld: () => {
+            setPattern('');
+            setPreview(null);
+          },
+        });
+      },
     });
 
   const blocked = blockedReason(permitted, capture, pattern, invalid);
@@ -608,7 +622,7 @@ function CreateSubscription({
       ) : null}
       <WhatThisDoes system={system} pattern={pattern} retention={retention} capture={capture} />
 
-      {create.isError ? <ErrorState variant="inline" error={create.error} /> : null}
+      {create.isError && !heldOf(create.error) ? <ErrorState variant="inline" error={create.error} /> : null}
       {previewCapture.isError ? <ErrorState variant="inline" error={previewCapture.error} /> : null}
 
       <SubmitControls

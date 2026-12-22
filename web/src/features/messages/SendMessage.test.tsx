@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import { notify } from '../../ui/notify.ts';
 
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
@@ -46,5 +47,28 @@ describe('the Send message dialog footer', () => {
 
     await waitFor(() => expect(screen.getByRole('button', { name: 'Send message' })).toBeDisabled());
     release();
+  });
+
+  it('closes, keeps nothing typed and links to the request when the message is held for approval', async () => {
+    server.use(
+      http.post('*/api/v1/clusters/c1/resources/artemis.queue/ORDERS/messages', () =>
+        HttpResponse.json(
+          { outcome: 'held', heldOperation: { id: 'h1', summary: 'Send 1 message to ORDERS on c1' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h1' } },
+        ),
+      ),
+    );
+    const held = vi.spyOn(notify, 'held');
+    const onClose = vi.fn();
+    const user = userEvent.setup();
+    renderWithProviders(<SendMessage clusterId="c1" subscriptionName="ORDERS" opened onClose={onClose} />);
+
+    await user.type(await screen.findByRole('textbox', { name: 'Content' }), 'hello');
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h1' }));
+    expect(screen.getByRole('textbox', { name: 'Content' })).toHaveValue('');
+    held.mockRestore();
   });
 });

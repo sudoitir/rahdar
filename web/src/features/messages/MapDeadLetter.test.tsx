@@ -154,4 +154,26 @@ describe('the add-a-dead-letter-topic form', () => {
 
     expect(await within(f).findByText('Topic orders.dlt does not exist on this cluster.')).toBeInTheDocument();
   });
+
+  it('says a mapping waits for approval, and clears the form instead of showing an error', async () => {
+    mockWorld();
+    server.use(
+      http.put('*/api/v1/clusters/k1/dead-letters/mappings', () =>
+        HttpResponse.json(
+          { heldOperation: { id: 'h-1', summary: 'Map dead-letter topic audit-failures' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<Harness />);
+    const f = await form();
+
+    await pick(user, f, /Dead-letter topic/, 'audit-failures');
+    await user.click(within(f).getByRole('button', { name: 'Add dead-letter topic' }));
+
+    expect(await screen.findByText(/audit-failures waits for a second person/)).toBeInTheDocument();
+    expect(within(f).getByLabelText(/Dead-letter topic/)).toHaveValue('');
+    expect(within(f).queryByText(/Nothing was added/)).not.toBeInTheDocument();
+  });
 });

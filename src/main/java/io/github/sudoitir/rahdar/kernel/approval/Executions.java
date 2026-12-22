@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditScope;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.FailureText;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.AttachedProvider;
@@ -211,7 +212,7 @@ class Executions {
                 return;
             }
             log.warn("approval-run id={} type={} failed", row.id(), row.type(), e);
-            finish(row, HeldState.FAILED, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            ended(row, HeldState.FAILED, FailureText.of(e));
             return;
         } catch (Error e) {
             // Such as a plugin built against classes that are gone: nobody else would end the request.
@@ -222,7 +223,22 @@ class Executions {
         if (!tickets.consumed(ticket)) {
             log.warn("approval-run id={} type={}: the replay never passed the gate", row.id(), row.type());
         }
-        finish(row, HeldState.SUCCEEDED, "Ran as " + row.requesterUsername() + ".");
+        ended(row, HeldState.SUCCEEDED, "Ran as " + row.requesterUsername() + ".");
+    }
+
+    /**
+     * Ends the request as its run seemed to end, unless the run itself recorded that nobody can say: a message whose
+     * confirmation never came back is neither done nor failed, and called either it would be sent again or be missed.
+     */
+    private void ended(HeldRow row, HeldState state, String detail) {
+        Optional<String> doubt;
+        try {
+            doubt = runs.doubt(row.id());
+        } catch (RuntimeException e) {
+            log.warn("approval-run id={} ran, and how it ended could not be read", row.id(), e);
+            doubt = Optional.of(OperationRuns.UNCONFIRMED);
+        }
+        finish(row, doubt.isPresent() ? HeldState.OUTCOME_UNKNOWN : state, doubt.orElse(detail));
     }
 
     /**
@@ -265,7 +281,7 @@ class Executions {
             throw e;
         } catch (RuntimeException e) {
             runs.failed(row.id(), e);
-            finish(row, HeldState.FAILED, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            ended(row, HeldState.FAILED, FailureText.of(e));
             throw e;
         } catch (Error e) {
             runs.failed(row.id(), e);
@@ -274,7 +290,7 @@ class Executions {
         } finally {
             tickets.release(cover);
         }
-        finish(row, HeldState.SUCCEEDED, "Completed by " + row.requesterUsername() + ".");
+        ended(row, HeldState.SUCCEEDED, "Completed by " + row.requesterUsername() + ".");
         return result;
     }
 
@@ -311,8 +327,8 @@ class Executions {
         } catch (RuntimeException _) {
             throw new Refusal("Its parameters no longer read as this operation's; request it again.");
         }
-        String rehash =
-                HexFormat.of().formatHex(CanonicalJson.hash(type.type(), type.version(), CanonicalJson.write(params)));
+        String rehash = HexFormat.of()
+                .formatHex(CanonicalJson.hash(type.type(), type.version(), CanonicalJson.writeAnySize(params)));
         if (!rehash.equals(row.paramsHashHex())) {
             throw new Refusal("Its parameters no longer read the same; request it again.");
         }

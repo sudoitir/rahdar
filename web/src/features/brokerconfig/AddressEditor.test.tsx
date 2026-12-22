@@ -227,4 +227,27 @@ describe('AddressEditor', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Store down.');
     expect(screen.getByRole('button', { name: SAVE })).not.toHaveAttribute('data-loading');
   });
+
+  it('closes and says a save held for approval was sent, not saved', async () => {
+    server.use(
+      http.put('*/api/v1/clusters/c1/artemis/config', () =>
+        HttpResponse.json(
+          { outcome: 'held', heldOperation: { id: 'h1', summary: 'Save revision 4 of the declared configuration' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h1' } },
+        ),
+      ),
+    );
+    const held = vi.spyOn(notify, 'held');
+    const succeeded = vi.spyOn(notify, 'succeeded');
+    const { user, onClose } = open(null);
+
+    await user.type(await screen.findByRole('textbox', { name: /Address/ }), 'billing');
+    await user.click(screen.getByRole('button', { name: SAVE }));
+
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h1' }));
+    expect(succeeded).not.toHaveBeenCalled();
+    held.mockRestore();
+    succeeded.mockRestore();
+  });
 });

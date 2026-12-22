@@ -3,6 +3,7 @@ import { Button, Stack, Switch, Text } from '@mantine/core';
 
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { useDeleteIndexSubscription, useUpdateIndexSubscription, type SqlIndexSubscriptionView } from './api.ts';
 import classes from './IndexSubscriptions.module.css';
@@ -189,7 +190,7 @@ export function DeleteCell({
                 ? ' It also removes the divert, the capture subscription, the address setting and the security setting from every node that answers now; a node that is unreachable is cleaned on its next reconcile pass. Nothing else removes them.'
                 : ''}
             </Text>
-            {remove.isError ? <ErrorState variant="inline" error={remove.error} /> : null}
+            {remove.isError && !heldOf(remove.error) ? <ErrorState variant="inline" error={remove.error} /> : null}
           </Stack>
         }
         confirmLabel="Delete and destroy captured messages"
@@ -203,6 +204,16 @@ export function DeleteCell({
                 subject: `index subscription ${pattern} — ${result.messagesDestroyed.toLocaleString()} captured messages destroyed`,
               });
               setConfirming(false);
+            },
+            onError: (error) => {
+              if (!heldOf(error)) return;
+              notify.settle(error, {
+                action: DELETE,
+                subject: `index subscription ${pattern}`,
+                cause: error.message,
+                next: '',
+                onHeld: () => setConfirming(false),
+              });
             },
           })
         }

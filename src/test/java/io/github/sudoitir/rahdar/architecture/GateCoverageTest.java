@@ -160,38 +160,9 @@ class GateCoverageTest extends PostgresIntegrationTest {
             "feature.alerting.web.NotificationChannelsController.create",
             "feature.alerting.web.NotificationChannelsController.delete",
             "feature.alerting.web.NotificationChannelsController.update",
-            "feature.brokerconfig.web.BrokerConfigController.apply",
-            "feature.brokerconfig.web.BrokerConfigController.configure",
-            "feature.brokerconfig.web.BrokerConfigController.declareRecommended",
-            "feature.brokerconfig.web.BrokerConfigController.forgetBridgeCredential",
-            "feature.brokerconfig.web.BrokerConfigController.save",
-            "feature.brokerconfig.web.BrokerConfigController.setBridgeCredential",
-            "feature.messages.web.DeadLetterController.addRule",
-            "feature.messages.web.DeadLetterController.exclude",
-            "feature.messages.web.DeadLetterController.include",
-            "feature.messages.web.DeadLetterController.map",
-            "feature.messages.web.DeadLetterController.removeRule",
-            "feature.messages.web.DeadLetterController.switchRule",
-            "feature.messages.web.DeadLetterController.unmap",
-            "feature.messages.web.MessageController.send",
-            "feature.rr.web.RequestReplyController.createExpectation",
-            "feature.rr.web.RequestReplyController.deleteExpectation",
-            "feature.rr.web.RequestReplyController.updateExpectation",
-            "feature.setupreview.web.SetupReviewController.acceptSetupRisk",
-            "feature.setupreview.web.SetupReviewController.revokeSetupRisk",
-            "feature.sql.web.SqlIndexController.create",
-            "feature.sql.web.SqlIndexController.delete",
-            "feature.sql.web.SqlIndexController.update",
-            "feature.transfer.web.TransferController.returnOrphan",
-            "feature.transfer.web.TransferController.returnToSource",
             "kernel.security.web.UsersController.endSessionOf",
             "kernel.security.web.UsersController.endSessionsOf",
-            "platform.clusters.web.ClusterController.resetWriteEvidence",
-            "platform.governance.web.GovernanceController.confirm",
-            "platform.governance.web.GovernanceController.create",
-            "platform.governance.web.GovernanceController.delete",
-            "platform.governance.web.GovernanceController.dismiss",
-            "platform.governance.web.GovernanceController.update");
+            "platform.clusters.web.ClusterController.resetWriteEvidence");
 
     private static final String REFUSAL = "records only that the request was refused, before the gate";
     private static final String DRY_RUN = "records only a dry run, which changes nothing";
@@ -199,7 +170,10 @@ class GateCoverageTest extends PostgresIntegrationTest {
 
     /** Methods that open an audit row past the gate, by endpoint, and why nothing changes there. */
     private static final Map<String, String> UNGATED_BRANCH = Map.ofEntries(
+            Map.entry(
+                    "feature.brokerconfig.web.BrokerConfigController.apply by BrokerConfigApplyService.plan", DRY_RUN),
             Map.entry("feature.messages.web.MessageController.action by MessageService.begin", DRY_RUN),
+            Map.entry("feature.messages.web.MessageController.send by MessageService.begin", DRY_RUN),
             Map.entry("feature.messages.web.ProduceController.produce by ProduceService.produce", REFUSAL),
             Map.entry("kernel.settings.web.SecretsController.rotate by SecretRotationService.refused", REFUSAL),
             Map.entry("platform.clusters.web.ClusterController.register by ClusterService.checkConnection", DRY_RUN),

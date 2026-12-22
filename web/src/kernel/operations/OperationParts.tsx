@@ -88,7 +88,7 @@ export function OperationOutcome({ operation }: Readonly<{ operation: Operation 
     case 'OUTCOME_UNKNOWN':
       return (
         <Notice tone="warning" title="Check the target">
-          {cause}It may or may not have taken effect.
+          {cause}It may or may not have taken effect, and doing it again could do it twice.
         </Notice>
       );
     default:

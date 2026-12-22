@@ -5,6 +5,7 @@ import { useDisclosure } from '@mantine/hooks';
 import { useDeclareRecommended, type ConfigRecommendationView, type ConfigRecommendationsView } from './api.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Section } from '../../ui/Section.tsx';
 import { XmlBlock } from './XmlBlock.tsx';
@@ -80,6 +81,16 @@ export function RecommendedConfiguration({
         onSuccess: () => {
           notify.succeeded({ action: DECLARE, subject: 'the recommended settings as a new revision' });
           onDeclared?.();
+        },
+        // Held, there is no revision to review yet, so the panel stays where it is.
+        onError: (error) => {
+          if (!heldOf(error)) return;
+          notify.settle(error, {
+            action: DECLARE,
+            subject: 'the recommended settings',
+            cause: error.message,
+            next: '',
+          });
         },
       },
     );
@@ -164,7 +175,7 @@ export function RecommendedConfiguration({
             </Text>
           )}
 
-          {declare.isError ? <ErrorState error={declare.error} onRetry={declareNow} /> : null}
+          {declare.isError && !heldOf(declare.error) ? <ErrorState error={declare.error} onRetry={declareNow} /> : null}
         </Section>
       ) : null}
 

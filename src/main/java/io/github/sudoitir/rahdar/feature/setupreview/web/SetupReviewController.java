@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.setupreview.web;
 import io.github.sudoitir.rahdar.feature.setupreview.SetupReviewService;
 import io.github.sudoitir.rahdar.feature.setupreview.web.SetupReviewViews.AcceptRiskRequest;
 import io.github.sudoitir.rahdar.feature.setupreview.web.SetupReviewViews.SetupReviewView;
+import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -34,12 +35,14 @@ public class SetupReviewController {
         return reviews.run(clusterId);
     }
 
+    @HeldResponse
     @PostMapping("/acceptances")
     public SetupReviewView acceptSetupRisk(
             @PathVariable UUID clusterId, @Valid @RequestBody AcceptRiskRequest request) {
         return reviews.accept(clusterId, request);
     }
 
+    @HeldResponse
     @DeleteMapping("/acceptances")
     public SetupReviewView revokeSetupRisk(
             @PathVariable UUID clusterId, @RequestParam String code, @RequestParam String subject) {

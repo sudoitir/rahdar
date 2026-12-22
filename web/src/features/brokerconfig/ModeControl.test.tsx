@@ -68,4 +68,23 @@ describe('ModeControl', () => {
     expect(alert).toHaveTextContent('The configuration store is not answering.');
     expect(within(popover).getByRole('button', { name: 'Save' })).toBeEnabled();
   });
+
+  it('closes and links to the request when the change is held for approval', async () => {
+    server.use(
+      http.patch(PATCH, () =>
+        HttpResponse.json(
+          { outcome: 'held', heldOperation: { id: 'h1', summary: 'Change how the declared configuration is applied' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h1' } },
+        ),
+      ),
+    );
+    const held = vi.spyOn(notify, 'held');
+    const { user, popover } = await openPopover(true);
+
+    await user.click(within(popover).getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h1' })));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    held.mockRestore();
+  });
 });

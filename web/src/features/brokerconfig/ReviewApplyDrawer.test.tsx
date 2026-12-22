@@ -10,6 +10,7 @@ import { server } from '../../test/setup.ts';
 import type { ConfigApplyOutcomeView, ConfigDeclarationView } from './api.ts';
 import { cluster, declaration, halted, meHandler, NODE_A, NODE_B, plan } from './fixtures.ts';
 import { ReviewApplyDrawer, type ApplyScope } from './ReviewApplyDrawer.tsx';
+import { notify } from '../../ui/notify.ts';
 import { holdButton } from '../../test/hold.ts';
 
 /** What the drawer asked the server, in order. */
@@ -512,5 +513,21 @@ describe('ReviewApplyDrawer: closing', () => {
     const again = await drawer();
     await again.findByText(/Would apply/);
     expect(calls.at(-1)!.dryRun).toBe(true);
+  });
+
+  it('closes and links to the request when the apply is held for approval', async () => {
+    real = () =>
+      HttpResponse.json(
+        { outcome: 'held', heldOperation: { id: 'h1', summary: 'Apply revision 3 of the declared configuration' } },
+        { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h1' } },
+      );
+    const held = vi.spyOn(notify, 'held');
+    const { user, d, onClose } = await planned();
+    await toConfirm(user, d);
+    await holdButton(d.getByRole('button', { name: 'Apply to 2 nodes, canary first' }));
+
+    await vi.waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h1' }));
+    held.mockRestore();
   });
 });
