@@ -6,7 +6,7 @@ import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicyFile;
 import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicyRequest;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyFiles;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyVersion;
-import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Outcome;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.HandOverOutcome;
 import io.github.sudoitir.rahdar.kernel.gate.HeldOperationView;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -138,7 +138,7 @@ public final class ApprovalPolicyViews {
                     description = "The version that will decide, or for one left out the newest in the file.")
             int version,
 
-            @Schema(requiredMode = REQUIRED) Outcome outcome,
+            @Schema(requiredMode = REQUIRED) HandOverOutcome outcome,
 
             @Schema(requiredMode = REQUIRED, description = "How many versions are new here.")
             int versionsAdded,

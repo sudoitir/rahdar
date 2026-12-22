@@ -4,7 +4,7 @@ import static io.github.sudoitir.rahdar.kernel.approval.policy.Policies.draft;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
-import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Outcome;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.HandOverOutcome;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policy;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.PolicyResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Version;
@@ -55,7 +55,7 @@ class PolicyTransferTest {
                                 offered(2, false, "Purges", "subscription.purge"),
                                 offered(1, false, "Old name", "gone.type"))));
 
-        assertThat(only(plan)).isEqualTo(new PolicyResult(A, "Purges", 2, Outcome.NEW, 2, null));
+        assertThat(only(plan)).isEqualTo(new PolicyResult(A, "Purges", 2, HandOverOutcome.NEW, 2, null));
         assertThat(plan.added())
                 .as("a type that is gone may stay in the history")
                 .extracting(PolicyVersion::version, PolicyVersion::createdByUsername, PolicyVersion::createdAt)
@@ -69,11 +69,11 @@ class PolicyTransferTest {
         Version first = offered(1, false, "Purges", "subscription.purge");
 
         assertThat(only(plan(Map.of(), here, new Policy(A, List.of(first)))).outcome())
-                .isEqualTo(Outcome.UNCHANGED);
+                .isEqualTo(HandOverOutcome.UNCHANGED);
 
         PolicyTransfer.Plan more =
                 plan(Map.of(), here, new Policy(A, List.of(first, offered(2, false, "Purges", "subscription.delete"))));
-        assertThat(only(more)).isEqualTo(new PolicyResult(A, "Purges", 2, Outcome.EXTENDED, 1, null));
+        assertThat(only(more)).isEqualTo(new PolicyResult(A, "Purges", 2, HandOverOutcome.EXTENDED, 1, null));
     }
 
     @Test
@@ -87,7 +87,7 @@ class PolicyTransferTest {
                                 offered(1, false, "Purges", "subscription.delete"),
                                 offered(2, false, "Purges", "subscription.delete"))));
 
-        assertThat(only(plan).outcome()).isEqualTo(Outcome.LEFT_OUT);
+        assertThat(only(plan).outcome()).isEqualTo(HandOverOutcome.LEFT_OUT);
         assertThat(only(plan).reason()).contains("Version 1", "something else");
         assertThat(plan.added()).isEmpty();
     }
@@ -101,13 +101,13 @@ class PolicyTransferTest {
                         Map.of(),
                         List.of(known, here(A, 2, false, "Purges", "subscription.delete")),
                         new Policy(A, List.of(first)))))
-                .isEqualTo(new PolicyResult(A, "Purges", 2, Outcome.NEWER_HERE, 0, null));
+                .isEqualTo(new PolicyResult(A, "Purges", 2, HandOverOutcome.NEWER_HERE, 0, null));
 
         PolicyResult deleted = only(plan(
                 Map.of(),
                 List.of(known, here(A, 2, true, "Purges", "subscription.purge")),
                 new Policy(A, List.of(first))));
-        assertThat(deleted.outcome()).isEqualTo(Outcome.LEFT_OUT);
+        assertThat(deleted.outcome()).isEqualTo(HandOverOutcome.LEFT_OUT);
         assertThat(deleted.reason()).contains("deleted here");
     }
 
@@ -135,7 +135,12 @@ class PolicyTransferTest {
 
         assertThat(plan.results())
                 .extracting(PolicyResult::outcome)
-                .containsExactly(Outcome.LEFT_OUT, Outcome.NEW, Outcome.LEFT_OUT, Outcome.LEFT_OUT, Outcome.LEFT_OUT);
+                .containsExactly(
+                        HandOverOutcome.LEFT_OUT,
+                        HandOverOutcome.NEW,
+                        HandOverOutcome.LEFT_OUT,
+                        HandOverOutcome.LEFT_OUT,
+                        HandOverOutcome.LEFT_OUT);
         assertThat(plan.problems()).contains("\"Unknown\": \"acme:policy.create\" is not", "emergency brake", "no id");
         assertThat(plan.added()).extracting(PolicyVersion::policyId).containsExactly(B);
     }
@@ -192,7 +197,7 @@ class PolicyTransferTest {
                                 offered(2, false, "Renamed", "no.such.type"))),
                 new Policy(B, List.of(offered(1, false, "Purges", "subscription.delete"))));
 
-        assertThat(plan.results()).extracting(PolicyResult::outcome).containsOnly(Outcome.LEFT_OUT);
+        assertThat(plan.results()).extracting(PolicyResult::outcome).containsOnly(HandOverOutcome.LEFT_OUT);
         assertThat(plan.current().values())
                 .extracting(PolicyVersion::policyId, PolicyVersion::version)
                 .containsExactly(tuple(A, 1));
@@ -206,7 +211,7 @@ class PolicyTransferTest {
                 new Policy(
                         A, List.of(offered(1, false, "Purges", "gone.type"), offered(2, true, "Purges", "gone.type"))));
 
-        assertThat(only(plan).outcome()).isEqualTo(Outcome.NEW);
+        assertThat(only(plan).outcome()).isEqualTo(HandOverOutcome.NEW);
         assertThat(plan.added()).hasSize(2);
         assertThat(plan.current()).isEmpty();
     }

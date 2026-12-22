@@ -25,7 +25,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver;
-import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Outcome;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.HandOverOutcome;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policies;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policy;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.PolicyResult;
@@ -308,7 +308,8 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         Result result = stage(purges());
 
         assertThat(result.stored()).isTrue();
-        assertThat(result.policies()).containsExactly(new PolicyResult(PURGES, "Purges", 2, Outcome.NEW, 2, null));
+        assertThat(result.policies())
+                .containsExactly(new PolicyResult(PURGES, "Purges", 2, HandOverOutcome.NEW, 2, null));
         assertThat(rows("approval_policy_version")).isZero();
         assertThat(armed()).isEqualTo(PROVIDER);
         provider.decide = request -> new GateDecision.Allow(GateTestKit.POLICY);
@@ -330,7 +331,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         Result again = stage(purges());
 
         assertThat(again.stored()).isTrue();
-        assertThat(again.policies()).extracting(PolicyResult::outcome).containsExactly(Outcome.UNCHANGED);
+        assertThat(again.policies()).extracting(PolicyResult::outcome).containsExactly(HandOverOutcome.UNCHANGED);
         assertThat(again.grants()).isEmpty();
         assertThat(stagings()).isEqualTo(audited);
     }
@@ -419,7 +420,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         assertThat(holding(bob)).doesNotContain(ApprovalPermissions.DECIDE, ApprovalPermissions.MANAGE);
         assertThat(holding(before)).as("it had this already").contains(ApprovalPermissions.DECIDE);
         assertThat(rows("approval_policy_staged") + rows("approval_hand_over")).isZero();
-        assertThat(stage(purges()).policies()).extracting(PolicyResult::outcome).containsExactly(Outcome.NEW);
+        assertThat(stage(purges()).policies()).extracting(PolicyResult::outcome).containsExactly(HandOverOutcome.NEW);
     }
 
     @Test
@@ -893,7 +894,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         assertThat(stage(purges()).policies())
                 .as("nothing is new, and that is known now")
                 .extracting(PolicyResult::outcome)
-                .containsExactly(Outcome.UNCHANGED);
+                .containsExactly(HandOverOutcome.UNCHANGED);
         switchOver();
         assertThat(armed()).isEqualTo(BuiltInApprovalProvider.ID);
     }
@@ -908,8 +909,8 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         Result same = stage(purges());
         Result newer = stage(offer(new Policy(PURGES, List.of(version(3, "Purges", "test.purge", "test.token")))));
 
-        assertThat(same.policies()).extracting(PolicyResult::outcome).containsExactly(Outcome.UNCHANGED);
-        assertThat(newer.policies()).extracting(PolicyResult::outcome).containsExactly(Outcome.EXTENDED);
+        assertThat(same.policies()).extracting(PolicyResult::outcome).containsExactly(HandOverOutcome.UNCHANGED);
+        assertThat(newer.policies()).extracting(PolicyResult::outcome).containsExactly(HandOverOutcome.EXTENDED);
         assertThat(outlook().policies())
                 .singleElement()
                 .satisfies(policy -> assertThat(policy.version()).isEqualTo(3));
@@ -987,7 +988,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         assertThat(files.importPolicies(file, null, null, false, false).policies())
                 .as("again, nothing to approve")
                 .extracting(PolicyResult::outcome)
-                .containsExactly(Outcome.UNCHANGED);
+                .containsExactly(HandOverOutcome.UNCHANGED);
 
         ApprovalPolicyFile more = moreThan(file);
         UUID held = hold(manager, () -> files.importPolicies(more, null, null, false, false));
