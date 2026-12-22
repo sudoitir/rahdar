@@ -46,7 +46,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
 
         <!-- The broker SDK and its Artemis driver (ADR-0203). Never a SNAPSHOT on main: CI refuses one. -->
-        <openbroker.version>0.23.1</openbroker.version>
+        <openbroker.version>0.23.2</openbroker.version>
         <!-- The ActiveMQ Classic driver is built on activemq-client 6.4.0; Spring Boot's dependency management would pin 6.3.3. -->
         <activemq.version>6.4.0</activemq.version>
         <spotless.version>3.12.0</spotless.version>
@@ -189,19 +189,6 @@
 
     <dependencyManagement>
         <dependencies>
-            <!-- The Kafka client's compression codecs, raised past the releases with high-severity advisories
-                 (snappy-java GHSA-gwq9-9ffj-mvrv, GHSA-q233-g92q-qxp6; lz4-java GHSA-mcr4-qmvw-px4g) that the
-                 image scan refuses. Drop each entry once kafka-clients itself depends on a fixed release. -->
-            <dependency>
-                <groupId>org.xerial.snappy</groupId>
-                <artifactId>snappy-java</artifactId>
-                <version>1.1.10.12</version>
-            </dependency>
-            <dependency>
-                <groupId>at.yawk.lz4</groupId>
-                <artifactId>lz4-java</artifactId>
-                <version>1.16.0</version>
-            </dependency>
             <!-- The OTLP exporter's okhttp 5.5.0 calls Okio.socket, which apicurio-registry-protobuf-schema-utilities'
                  nearer okio-jvm 3.10.2 lacks. 3.18.1 is the version that exporter declares. Drop once that utility
                  depends on an okio that has Okio.socket. -->
@@ -209,13 +196,6 @@
                 <groupId>com.squareup.okio</groupId>
                 <artifactId>okio-jvm</artifactId>
                 <version>3.18.2</version>
-            </dependency>
-            <!-- That same utility brings guava 32.0.1-jre through wire-schema, which GHSA-xxph-c9ww-hj94
-                 flags. 33.8.0-jre clears it. Drop once the utility depends on a fixed guava. -->
-            <dependency>
-                <groupId>com.google.guava</groupId>
-                <artifactId>guava</artifactId>
-                <version>33.8.0-jre</version>
             </dependency>
             <dependency>
                 <groupId>org.springframework.ai</groupId>
