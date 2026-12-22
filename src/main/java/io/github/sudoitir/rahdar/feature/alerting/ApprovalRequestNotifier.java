@@ -113,14 +113,15 @@ class ApprovalRequestNotifier {
         Map<UUID, Place> places = routes.places(clusters(requests));
         List<Queued> queued = new ArrayList<>();
         for (HeldRequestChanged request : requests) {
-            ApprovalNoticeEvent.of(request.kind()).ifPresent(event -> all.stream()
-                    .filter(route -> route.facts().events().contains(event) && !route.silent(deciding, request))
-                    .forEach(route -> compose(event, request, route.facts(), places)
-                            .ifPresent(notice -> queued.add(new Queued(
-                                    route.channelId(),
-                                    request.heldId(),
-                                    event,
-                                    notices.body(ApprovalRouteStore.SOURCE, notice))))));
+            ApprovalNoticeEvent.of(request.kind())
+                    .ifPresent(event -> all.stream()
+                            .filter(route -> route.facts().events().contains(event) && !route.silent(deciding, request))
+                            .forEach(route -> compose(event, request, route.facts(), places)
+                                    .ifPresent(notice -> queued.add(new Queued(
+                                            route.channelId(),
+                                            request.heldId(),
+                                            event,
+                                            notices.body(ApprovalRouteStore.SOURCE, notice))))));
         }
         return queued;
     }
@@ -190,7 +191,8 @@ class ApprovalRequestNotifier {
                 cluster == null
                         ? "the whole installation"
                         : Stream.concat(Stream.of(cluster), others(request).stream())
-                                .map(id -> places.containsKey(id) ? places.get(id).name() : id.toString())
+                                .map(id ->
+                                        places.containsKey(id) ? places.get(id).name() : id.toString())
                                 .collect(Collectors.joining(", "))));
         if (event == ApprovalNoticeEvent.REQUESTED) {
             facts.add(fact(

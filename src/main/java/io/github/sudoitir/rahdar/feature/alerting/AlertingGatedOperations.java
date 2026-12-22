@@ -246,7 +246,9 @@ class AlertingGatedOperations {
                         "alert rules",
                         service.stateNow(p),
                         "These rules no longer notify it, and its delivery log is deleted with it."
-                                + (hearsApprovals(p.channelId()) ? " Nobody hears about approval requests there." : "")),
+                                + (hearsApprovals(p.channelId())
+                                        ? " Nobody hears about approval requests there."
+                                        : "")),
                 service::replay);
     }
 

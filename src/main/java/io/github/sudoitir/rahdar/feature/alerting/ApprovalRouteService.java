@@ -10,8 +10,9 @@ import io.github.sudoitir.rahdar.feature.alerting.web.ApprovalRouteViews.RouteSt
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
-import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
+import io.github.sudoitir.rahdar.kernel.core.RahdarProperties;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -53,6 +54,7 @@ public class ApprovalRouteService {
     private final AuditService audit;
     private final AuditedChange changes;
     private final ActorResolver actors;
+    private final RahdarProperties rahdar;
 
     /**
      * What the gate holds of a route that is made or changed.
@@ -68,10 +70,10 @@ public class ApprovalRouteService {
 
     /** By the name of the channel. There is at most one for each channel, so it is always one page. */
     @PreAuthorize(ALERT_READ)
-    public CursorPage<ApprovalNoticeRouteView> list() {
+    public PagedView<ApprovalNoticeRouteView> list() {
         List<Routed> all = store.all();
         Beside beside = beside();
-        return CursorPage.of(all, all.size(), null).map(routed -> view(routed, beside));
+        return PagedView.whole(all).map(routed -> view(routed, beside));
     }
 
     @PreAuthorize(ALERT_READ)
@@ -98,7 +100,7 @@ public class ApprovalRouteService {
                 .orElseGet(() -> new Beside(null, false, Set.of()));
     }
 
-    private static ApprovalNoticeRouteView view(Routed routed, Beside beside) {
+    private ApprovalNoticeRouteView view(Routed routed, Beside beside) {
         ApprovalRoute route = routed.route();
         Facts facts = route.facts();
         boolean aside = beside.plugin() != null && beside.plugin().equals(facts.standsAsideFor());
@@ -112,6 +114,7 @@ public class ApprovalRouteService {
                 facts.environmentIds(),
                 facts.clusterIds(),
                 aside ? asideState(facts, beside) : RouteState.SENDING,
+                rahdar.hasPublicUrl(),
                 facts.standsAsideFor(),
                 !aside && beside.told().contains(route.channelId()) ? beside.plugin() : null,
                 route.updatedAt(),
@@ -157,8 +160,7 @@ public class ApprovalRouteService {
     @PreAuthorize(ALERT_WRITE)
     public RouteDeleteParams planDelete(UUID channelId) {
         Routed routed = store.find(channelId).orElseThrow(() -> noRoute(channelId));
-        return new RouteDeleteParams(
-                channelId, routed.channel(), routed.route().facts());
+        return new RouteDeleteParams(channelId, routed.channel(), routed.route().facts());
     }
 
     /**

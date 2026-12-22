@@ -38,7 +38,9 @@ public final class ApprovalRouteViews {
             @Schema(requiredMode = REQUIRED) List<ApprovalNoticeEvent> events,
             @Schema(requiredMode = REQUIRED) ApprovalNoticeContent content,
 
-            @Schema(requiredMode = REQUIRED, description = "Only about clusters in these environments; empty means any.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Only about clusters in these environments; empty means any.")
             List<UUID> environmentIds,
 
             @Schema(
@@ -47,6 +49,12 @@ public final class ApprovalRouteViews {
             List<UUID> clusterIds,
 
             @Schema(requiredMode = REQUIRED) RouteState state,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Whether what the channel is told has a link to the request. It has none while this"
+                            + " installation does not know its public address.")
+            boolean linked,
 
             @Schema(
                     nullable = true,

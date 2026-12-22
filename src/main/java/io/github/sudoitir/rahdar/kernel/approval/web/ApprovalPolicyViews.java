@@ -114,7 +114,8 @@ public final class ApprovalPolicyViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "What happens to each entry of notificationRoutes. One that is left out holds nothing back.")
+                    description =
+                            "What happens to each entry of notificationRoutes. One that is left out holds nothing back.")
             List<ImportedRouteView> notificationRoutes) {
 
         static ApprovalPolicyImportView of(PolicyFiles.Imported imported) {
