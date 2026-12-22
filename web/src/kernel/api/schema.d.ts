@@ -6917,6 +6917,11 @@ export interface components {
             reason?: string | null;
             /** @description Pins what this shows. Send it to run the operation. */
             etag: string;
+            /**
+             * Format: int32
+             * @description How many open requests it cancels, because it deletes the last approval policy. Null for every other change.
+             */
+            cancelsRequests?: number | null;
         };
         ReadRequest: {
             /** @description The notices to mark read. Exactly one of ids and upTo. */
@@ -10973,6 +10978,11 @@ export interface components {
              * @description How many live instances run an older release that ignores the built-in policies and runs changes without approval.
              */
             ungatedReplicas: number;
+            /**
+             * Format: int32
+             * @description While there is no policy and no plugin decides, how many people hold approval:decide for the whole installation, so could approve what a first policy holds. Null otherwise: approvers says it then.
+             */
+            policyApprovers?: number | null;
         };
         GatedOperationInfo: {
             type?: string;

@@ -22,6 +22,9 @@ export type DescriptionItem = Readonly<{
  * and named in full on hover and focus, and neither track shrinks below a readable width, so a long
  * name never squeezes its neighbour into a column of characters. A value that is not a string shortens
  * itself.
+ *
+ * `aligned` gives the terms a column of a fixed width instead of the width of the longest, so the values of several
+ * lists under each other on one page start on one line.
  */
 export function DescriptionList({
   items,
@@ -29,6 +32,7 @@ export function DescriptionList({
   label,
   oneLine = false,
   stacked = false,
+  aligned = false,
 }: Readonly<{
   items: readonly DescriptionItem[];
   columns?: 1 | 2;
@@ -36,6 +40,8 @@ export function DescriptionList({
   oneLine?: boolean;
   /** Each term above its value, for a narrow space such as a side panel, where a term column would squeeze the values. */
   stacked?: boolean;
+  /** Values start where those of the other aligned lists on the page do. */
+  aligned?: boolean;
 }>) {
   const list = (
     <dl
@@ -43,6 +49,7 @@ export function DescriptionList({
       data-columns={columns}
       data-one-line={oneLine || undefined}
       data-stacked={stacked || undefined}
+      data-aligned={aligned || undefined}
     >
       {items.map((item) => (
         <DescriptionRow key={item.term} item={item} oneLine={oneLine} />

@@ -29,7 +29,9 @@ import { ChangeRows } from './ChangeRows.tsx';
 import { ClusterName } from './ClusterName.tsx';
 import { DecisionPanel } from './DecisionPanel.tsx';
 import { ExpiresIn } from './ExpiresIn.tsx';
-import { STATE, TRAIT, eventWord, signedInWith } from './words.ts';
+import { GateNotices } from './GateNotices.tsx';
+import { policyFacts } from './policyFacts.tsx';
+import { STATE, TRAIT, eventWord, sentenceList, signedInWith } from './words.ts';
 
 type EnvironmentView = components['schemas']['EnvironmentView'];
 
@@ -105,11 +107,18 @@ function Request({
         }
       />
 
+      {operation.state === 'HELD' ? <GateNotices /> : null}
       {beyond ? <OperationOutcome operation={beyond} /> : <Outcome detail={detail} />}
 
       <Section title={whatHeading(operation.state)}>
         <WhatHappens detail={detail} />
       </Section>
+
+      {detail.policyRule ? (
+        <Section title={operation.state === 'HELD' ? 'Why it waits' : 'Why it waited'}>
+          <DescriptionList items={policyFacts(detail, detail.policyRule)} aligned />
+        </Section>
+      ) : null}
 
       <Section title="Request">
         {detail.requesterLacksPermission && !isClosed(operation.state) ? (
@@ -118,7 +127,7 @@ function Request({
             before running, so if it is approved it is refused then and nothing changes.
           </Notice>
         ) : null}
-        <DescriptionList items={requestItems(detail, refresh)} />
+        <DescriptionList items={requestItems(detail, refresh)} aligned />
       </Section>
 
       {/* The requester's own waiting request has nothing to decide: the outcome above already says who does. */}
@@ -164,6 +173,7 @@ function Outcome({ detail }: Readonly<{ detail: HeldOperationDetail }>) {
   const outcome = detail.outcomeDetail;
   switch (operation.state) {
     case 'HELD':
+      if (detail.noApprover) return <NobodyCanApprove reason={detail.noApprover} />;
       return detail.mine ? (
         <Notice tone="info" title="Someone else decides">
           It runs only once another person approves it. You can cancel it while it waits, and you are told in your inbox
@@ -224,6 +234,26 @@ function Outcome({ detail }: Readonly<{ detail: HeldOperationDetail }>) {
   }
 }
 
+/** The requester's own request that would wait in vain, with the way to those who could be given the permission. */
+function NobodyCanApprove({ reason }: Readonly<{ reason: string }>) {
+  const { can } = useCan();
+  return (
+    <Notice
+      tone="warning"
+      title="No approver"
+      action={
+        can('user:admin') ? (
+          <Button component={Link} to="/admin" search={{ tab: 'users' } as never} variant="default" size="xs">
+            Open users
+          </Button>
+        ) : undefined
+      }
+    >
+      {reason}
+    </Notice>
+  );
+}
+
 /** An approved request: who completes it, and what the requester does when it is theirs to complete. */
 function ApprovedNotice({ detail, approver }: Readonly<{ detail: HeldOperationDetail; approver: string }>) {
   if (detail.mode !== 'BY_REQUESTER') {
@@ -253,7 +283,7 @@ function WhatHappens({ detail }: Readonly<{ detail: HeldOperationDetail }>) {
   const { effect } = detail;
   return (
     <>
-      <ChangeRows display={detail.display} clusterId={detail.operation.clusterId} />
+      <ChangeRows display={detail.display} clusterId={detail.operation.clusterId} aligned />
       <Stat
         label="Affects"
         value={effect ? effect.count.toLocaleString('en-US') : null}
@@ -261,7 +291,7 @@ function WhatHappens({ detail }: Readonly<{ detail: HeldOperationDetail }>) {
         unavailableReason="Rahdar could not estimate the effect. Read the changes above before deciding."
       />
       {effect?.detail ? <Text size="sm">{effect.detail}</Text> : null}
-      <DescriptionList items={scopeItems(detail)} />
+      <DescriptionList items={scopeItems(detail)} aligned />
     </>
   );
 }
@@ -271,6 +301,7 @@ function scopeItems(detail: HeldOperationDetail): DescriptionItem[] {
   const { operation } = detail;
   const items: DescriptionItem[] = [];
   if (operation.clusterId) items.push({ term: 'Cluster', value: <ClusterName id={operation.clusterId} /> });
+  if (detail.alsoActsOn.length > 0) items.push(otherClusters(detail));
   if (detail.environmentId) items.push({ term: 'Environment', value: <EnvironmentName id={detail.environmentId} /> });
   if (!operation.clusterId && !detail.environmentId) items.push({ term: 'Scope', value: 'This Rahdar installation' });
   items.push({
@@ -282,9 +313,32 @@ function scopeItems(detail: HeldOperationDetail): DescriptionItem[] {
     ),
   });
   if (detail.traits.length > 0) {
-    items.push({ term: 'Kind of change', value: detail.traits.map((t) => TRAIT[t] ?? t).join(', ') });
+    items.push({ term: 'Kind of change', value: sentenceList(detail.traits.map((t) => TRAIT[t] ?? t)) });
   }
   return items;
+}
+
+/** The other clusters it acts on. One the reader may not see is still counted: it takes part in who may approve. */
+function otherClusters({ alsoActsOn, operation, policyRule }: HeldOperationDetail): DescriptionItem {
+  const seen = alsoActsOn.filter((other) => other.clusterId);
+  const unseen = alsoActsOn.length - seen.length;
+  return {
+    term: 'Also acts on',
+    value: (
+      <>
+        {seen.map((other) => (
+          <div key={other.clusterId}>
+            <ClusterName id={other.clusterId!} name={other.name} />
+          </div>
+        ))}
+        {unseen > 0 ? (
+          <div>{unseen === 1 ? '1 cluster you cannot see' : `${unseen} clusters you cannot see`}</div>
+        ) : null}
+      </>
+    ),
+    hint:
+      operation.state === 'HELD' && policyRule ? 'Approving it needs the approver permission on every one.' : undefined,
+  };
 }
 
 /** An environment's name, for someone who may read environments; its id otherwise. */
@@ -304,8 +358,11 @@ function requestItems(detail: HeldOperationDetail, refresh: () => void): Descrip
     { term: 'Requested by', value: operation.requesterUsername },
     { term: 'Signed in with', value: signedInWith(operation.authKind, detail.tokenName) },
     { term: 'Requested', value: absoluteLabel(operation.requestedAt) },
-    { term: 'Policy', value: policy.name ?? policy.id, hint: `Version ${policy.version}` },
   ];
+  // With the rule at hand the policies have a section of their own.
+  if (!detail.policyRule) {
+    items.push({ term: 'Policy', value: policy.name ?? policy.id, hint: `Version ${policy.version}` });
+  }
   if (detail.approverHint) items.push({ term: 'Who can approve', value: detail.approverHint });
   if (operation.state === 'HELD') {
     items.push({ term: 'Expires', value: <ExpiresIn at={operation.expiresAt} onExpired={refresh} /> });
