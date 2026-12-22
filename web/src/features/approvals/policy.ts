@@ -27,7 +27,7 @@ export const KINDS: readonly { value: Trait; label: string; about: string }[] = 
   {
     value: 'GATE_INTEGRITY',
     label: 'Changes to approvals',
-    about: 'Held as soon as there is any policy. Choose it to set how.',
+    about: 'Always held once a policy exists. Choose it to ask for more.',
   },
 ];
 
