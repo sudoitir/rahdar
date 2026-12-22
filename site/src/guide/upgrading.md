@@ -56,6 +56,15 @@ nothing stops answering:
 The first replica to start migrates the schema; the others wait for it. See
 [High availability](./high-availability.md#shutting-down-and-rolling-restarts) for how a replica drains.
 
+### With approvals {#approvals}
+
+A release from before [approval policies](./approvals.md) does not know them. While one of its instances runs, it runs what it is asked to
+without approval, and it cancels open requests. So:
+
+- **Finish the upgrade before you turn approvals on.** Rahdar refuses the first policy until no such instance runs.
+- **Do not start such a release again afterwards.** If you have to go back to one and still have your approval plugin, enable the plugin
+  first. Without a plugin, nothing is held there.
+
 ### The jar {#the-jar}
 
 Download the jar of the new release and its `.sha256` from the

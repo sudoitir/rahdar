@@ -37,7 +37,7 @@ It is for the teams that are starting to ask more of their console than AKHQ was
 | Access control | Groups of roles with resource and cluster patterns | Roles scoped global, environment and cluster; a missing permission is shown with its reason |
 | Sign-in | Basic, LDAP, OIDC, GitHub, header, JWT, AWS MSK IAM | Local users with second factors, OIDC SSO, API keys; a directory such as LDAP through a plugin |
 | Audit | Events to a Kafka topic for listed actions ([audit](https://akhq.io/docs/configuration/audit/)) | Every mutating call, in PostgreSQL, before and after the broker call |
-| Approvals | Not described in its docs | Approval gate with a plugin as the policy; two approvers required |
+| Approvals | Not described in its docs | Approval gate with [policies you set](/guide/approvals); two approvers required |
 | MCP | Read tools, `akhq.mcp.enabled` | Read and change tools, per-key tool lists, previews and approvals ([MCP guide](/guide/mcp)) |
 
 ## Where AKHQ shines {#where-akhq-shines}
