@@ -55332,7 +55332,7 @@
         "properties" : {
           "kind" : {
             "type" : "string",
-            "enum" : [ "ALERT", "CLUSTER_UNREACHABLE", "CLUSTER_DEGRADED", "STALLED_SUBSCRIPTIONS", "APPROVAL" ]
+            "enum" : [ "ALERT", "CLUSTER_UNREACHABLE", "CLUSTER_DEGRADED", "STALLED_SUBSCRIPTIONS", "DEAD_LETTERS_ARRIVING", "APPROVAL" ]
           },
           "severity" : {
             "type" : "string",
@@ -55449,7 +55449,7 @@
           },
           "needsAttention" : {
             "type" : "boolean",
-            "description" : "True when the cluster is unreachable, degraded or critical, has an alert firing or has a stalled subscription. A card never calls such a cluster healthy."
+            "description" : "True when the cluster is unreachable, degraded or critical, has an alert firing, a stalled subscription or new dead letters. A card never calls such a cluster healthy."
           },
           "arriving" : {
             "$ref" : "#/components/schemas/FlowRate",
@@ -55482,6 +55482,11 @@
           },
           "reason" : {
             "type" : [ "string", "null" ]
+          },
+          "expired" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Expired messages, which the count leaves out; null when the cluster declares no expiry destination."
           }
         },
         "required" : [ "state" ]
@@ -55589,7 +55594,7 @@
           "needsAttention" : {
             "type" : "integer",
             "format" : "int32",
-            "description" : "Clusters that need attention for any reason: unreachable, degraded or critical, an alert firing, or a stalled subscription. A cluster counted here is not counted in ok."
+            "description" : "Clusters that need attention for any reason: unreachable, degraded or critical, an alert firing, a stalled subscription, or new dead letters. A cluster counted here is not counted in ok."
           }
         },
         "required" : [ "critical", "degraded", "needsAttention", "ok", "unknown", "unreachable" ]
@@ -55940,6 +55945,20 @@
             "type" : [ "integer", "null" ],
             "format" : "int64",
             "description" : "Seconds until the backlog clears, while it is clearing."
+          },
+          "holds" : {
+            "type" : [ "string", "null" ],
+            "description" : "What the broker sends to a queue nobody is meant to consume, while it has messages and no consumers; null for any other.",
+            "enum" : [ "DEAD_LETTERS", "EXPIRED", null ]
+          },
+          "newDeadLetters" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The dead letters that arrived in the last 24 hours; null when not asked for or not measured."
+          },
+          "newDeadLettersAtLeast" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "True when a node that holds the queue could not be counted: there are at least newDeadLetters. Null without that figure."
           }
         },
         "required" : [ "cause", "paused", "verdict" ]
@@ -56053,11 +56072,15 @@
           "deadLetters" : {
             "$ref" : "#/components/schemas/Measure"
           },
+          "expired" : {
+            "$ref" : "#/components/schemas/Measure",
+            "description" : "Expired messages, which are not among the dead letters."
+          },
           "firingAlerts" : {
             "$ref" : "#/components/schemas/FiringTotal"
           }
         },
-        "required" : [ "backlog", "clusters", "consumers", "deadLetters", "firingAlerts", "health", "inFlight", "nodes" ]
+        "required" : [ "backlog", "clusters", "consumers", "deadLetters", "expired", "firingAlerts", "health", "inFlight", "nodes" ]
       },
       "TroubledSubscription" : {
         "type" : "object",
@@ -56109,7 +56132,7 @@
         "properties" : {
           "items" : {
             "type" : "array",
-            "description" : "Largest backlog first; at most twenty.",
+            "description" : "Largest backlog first, new dead letters after the rest; at most twenty.",
             "items" : {
               "$ref" : "#/components/schemas/TroubledSubscription"
             }
@@ -60211,7 +60234,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "NO_CONSUMER", "STALLED", "LINK_DOWN", "PARTIAL_PRESENCE" ]
+              "enum" : [ "NO_CONSUMER", "DEAD_LETTERS_ARRIVING", "STALLED", "LINK_DOWN", "PARTIAL_PRESENCE" ]
             }
           },
           "byNode" : {
@@ -60445,7 +60468,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "NO_CONSUMER", "STALLED", "LINK_DOWN", "PARTIAL_PRESENCE" ]
+              "enum" : [ "NO_CONSUMER", "DEAD_LETTERS_ARRIVING", "STALLED", "LINK_DOWN", "PARTIAL_PRESENCE" ]
             }
           },
           "byNode" : {
@@ -61080,7 +61103,7 @@
           },
           "verdict" : {
             "type" : "string",
-            "description" : "One of PAUSED, NO_CONSUMERS, INSUFFICIENT_DATA, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY."
+            "description" : "One of PAUSED, NO_CONSUMERS, DEAD_LETTERS_ARRIVING, NO_CONSUMERS_EXPECTED, INSUFFICIENT_DATA, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY."
           },
           "severity" : {
             "type" : "integer",
@@ -61164,6 +61187,20 @@
           "nodesTotal" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "holds" : {
+            "type" : [ "string", "null" ],
+            "description" : "What the broker sends to a queue nobody is meant to consume, while it has messages and no consumers; null for any other.",
+            "enum" : [ "DEAD_LETTERS", "EXPIRED", null ]
+          },
+          "newDeadLetters" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The dead letters that arrived in the last 24 hours; null when not asked for or not measured."
+          },
+          "newDeadLettersAtLeast" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "True when a node that holds the queue could not be counted: there are at least newDeadLetters. Null without that figure."
           }
         },
         "required" : [ "cause", "consumers", "delivering", "depth", "kind", "kindLabel", "name", "nodesPresent", "nodesTotal", "paused", "scheduled", "severity", "source", "stale", "subscription", "verdict" ]

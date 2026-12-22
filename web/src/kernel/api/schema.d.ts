@@ -10516,7 +10516,7 @@ export interface components {
         };
         AttentionItem: {
             /** @enum {string} */
-            kind: "ALERT" | "CLUSTER_UNREACHABLE" | "CLUSTER_DEGRADED" | "STALLED_SUBSCRIPTIONS" | "APPROVAL";
+            kind: "ALERT" | "CLUSTER_UNREACHABLE" | "CLUSTER_DEGRADED" | "STALLED_SUBSCRIPTIONS" | "DEAD_LETTERS_ARRIVING" | "APPROVAL";
             /** @enum {string} */
             severity: "critical" | "warning" | "info";
             /** Format: uuid */
@@ -10579,7 +10579,7 @@ export interface components {
              * @description Stalled subscriptions the caller may read. Null when consumer health is off or the cluster's figures could not be read.
              */
             stalledSubscriptions?: number | null;
-            /** @description True when the cluster is unreachable, degraded or critical, has an alert firing or has a stalled subscription. A card never calls such a cluster healthy. */
+            /** @description True when the cluster is unreachable, degraded or critical, has an alert firing, a stalled subscription or new dead letters. A card never calls such a cluster healthy. */
             needsAttention: boolean;
             /** @description What the cluster takes in now. */
             arriving: components["schemas"]["FlowRate"];
@@ -10594,6 +10594,11 @@ export interface components {
             /** Format: int64 */
             count?: number | null;
             reason?: string | null;
+            /**
+             * Format: int64
+             * @description Expired messages, which the count leaves out; null when the cluster declares no expiry destination.
+             */
+            expired?: number | null;
         };
         EnvironmentRef: {
             /** Format: uuid */
@@ -10651,7 +10656,7 @@ export interface components {
             unreachable: number;
             /**
              * Format: int32
-             * @description Clusters that need attention for any reason: unreachable, degraded or critical, an alert firing, or a stalled subscription. A cluster counted here is not counted in ok.
+             * @description Clusters that need attention for any reason: unreachable, degraded or critical, an alert firing, a stalled subscription, or new dead letters. A cluster counted here is not counted in ok.
              */
             needsAttention: number;
         };
@@ -10813,6 +10818,18 @@ export interface components {
              * @description Seconds until the backlog clears, while it is clearing.
              */
             drainEtaSeconds?: number | null;
+            /**
+             * @description What the broker sends to a queue nobody is meant to consume, while it has messages and no consumers; null for any other.
+             * @enum {string|null}
+             */
+            holds?: "DEAD_LETTERS" | "EXPIRED" | null;
+            /**
+             * Format: int64
+             * @description The dead letters that arrived in the last 24 hours; null when not asked for or not measured.
+             */
+            newDeadLetters?: number | null;
+            /** @description True when a node that holds the queue could not be counted: there are at least newDeadLetters. Null without that figure. */
+            newDeadLettersAtLeast?: boolean | null;
         };
         SystemGroup: {
             system: components["schemas"]["SystemView"];
@@ -10855,6 +10872,8 @@ export interface components {
             inFlight: components["schemas"]["Measure"];
             consumers: components["schemas"]["Measure"];
             deadLetters: components["schemas"]["Measure"];
+            /** @description Expired messages, which are not among the dead letters. */
+            expired: components["schemas"]["Measure"];
             firingAlerts: components["schemas"]["FiringTotal"];
         };
         TroubledSubscription: {
@@ -10873,7 +10892,7 @@ export interface components {
             alerts: number[];
         };
         TroubledSubscriptions: {
-            /** @description Largest backlog first; at most twenty. */
+            /** @description Largest backlog first, new dead letters after the rest; at most twenty. */
             items: components["schemas"]["TroubledSubscription"][];
             /**
              * Format: int32
@@ -12606,7 +12625,7 @@ export interface components {
             /** Format: int32 */
             presentOf?: number | null;
             rahdar: boolean;
-            faults?: ("NO_CONSUMER" | "STALLED" | "LINK_DOWN" | "PARTIAL_PRESENCE")[];
+            faults?: ("NO_CONSUMER" | "DEAD_LETTERS_ARRIVING" | "STALLED" | "LINK_DOWN" | "PARTIAL_PRESENCE")[];
             byNode?: components["schemas"]["FlowNodeRate"][] | null;
         };
         FlowFocusView: {
@@ -12683,7 +12702,7 @@ export interface components {
             hosts?: string[];
             users?: string[];
             brokerNodes?: string[];
-            faults?: ("NO_CONSUMER" | "STALLED" | "LINK_DOWN" | "PARTIAL_PRESENCE")[];
+            faults?: ("NO_CONSUMER" | "DEAD_LETTERS_ARRIVING" | "STALLED" | "LINK_DOWN" | "PARTIAL_PRESENCE")[];
             byNode?: components["schemas"]["FlowNodeShare"][] | null;
         };
         FlowTotals: {
@@ -12985,7 +13004,7 @@ export interface components {
             kind: string;
             /** @description The kind's name for people, singular and plural. */
             kindLabel: components["schemas"]["KindName"];
-            /** @description One of PAUSED, NO_CONSUMERS, INSUFFICIENT_DATA, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY. */
+            /** @description One of PAUSED, NO_CONSUMERS, DEAD_LETTERS_ARRIVING, NO_CONSUMERS_EXPECTED, INSUFFICIENT_DATA, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY. */
             verdict: string;
             /**
              * Format: int32
@@ -13042,6 +13061,18 @@ export interface components {
             nodesPresent: number;
             /** Format: int32 */
             nodesTotal: number;
+            /**
+             * @description What the broker sends to a queue nobody is meant to consume, while it has messages and no consumers; null for any other.
+             * @enum {string|null}
+             */
+            holds?: "DEAD_LETTERS" | "EXPIRED" | null;
+            /**
+             * Format: int64
+             * @description The dead letters that arrived in the last 24 hours; null when not asked for or not measured.
+             */
+            newDeadLetters?: number | null;
+            /** @description True when a node that holds the queue could not be counted: there are at least newDeadLetters. Null without that figure. */
+            newDeadLettersAtLeast?: boolean | null;
         };
         PagedViewConsumerHealthView: {
             data: components["schemas"]["ConsumerHealthView"][];

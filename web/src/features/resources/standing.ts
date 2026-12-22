@@ -1,8 +1,8 @@
 import {
   clockOf,
+  inTrouble,
   readingOf,
   standOf,
-  unattended,
   type DrainClock,
   type Stand,
   type SubscriptionHealth,
@@ -54,8 +54,8 @@ export function standingOf(
     : { ...listed, arriving: null, leaving: null, net: null, drainEtaSeconds: null };
   // Where nobody judged it, the listing alone still shows that messages wait and nobody is there.
   const deserted = !health && !stand.paused && stand.consumers === 0 && (stand.waiting ?? 0) > 0;
-  const reading = readingOf(stand, alerting || deserted || unattended(stand) ? 'warning' : 'quiet');
-  if (s.paused) return { reading, clock: { words: pauseWords(s), loud: true } };
+  const reading = readingOf(stand, alerting || deserted || inTrouble(stand) ? 'warning' : 'quiet');
+  if (s.paused) return { reading, clock: { words: pauseWords(s), state: 'paused', loud: true } };
   const clock = clockOf(stand);
   return { reading, clock: !health && !asked && clock.words === 'Unknown' ? { words: '', loud: false } : clock };
 }

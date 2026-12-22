@@ -431,12 +431,21 @@ export function subscriptions(c: Cluster): S['SubscriptionView'][] {
 const NO_CONSUMERS =
   'No consumers are attached, so nothing is draining this subscription. Start or fix the consuming application.';
 
+const declaresDeadLetters = (c: Cluster) => c.ledger === 'artemis' || c.ledger === 'activemq';
+
 /** The verdict the server's own rules give a row, in its words. */
-function verdictOf(r: Row): Pick<S['ConsumerHealthView'], 'verdict' | 'severity' | 'cause'> {
+function verdictOf(
+  c: Cluster,
+  r: Row,
+): Pick<S['ConsumerHealthView'], 'verdict' | 'severity' | 'cause' | 'holds' | 'newDeadLetters'> {
   const net = r.add - r.ack;
   if (r.paused) {
     const cause = 'Paused, so nothing is being dispatched. The backlog is expected until it is resumed.';
     return { verdict: 'PAUSED', severity: 1, cause };
+  }
+  if (r.consumers === 0 && r.depth > 0 && declaresDeadLetters(c) && r.name.endsWith('DLQ')) {
+    const cause = `${r.depth} dead letters arrived in the last 24 h, the newest 1 min ago.`;
+    return { verdict: 'DEAD_LETTERS_ARRIVING', severity: 4, cause, holds: 'DEAD_LETTERS', newDeadLetters: r.depth };
   }
   if (r.consumers === 0 && r.depth > 0) return { verdict: 'NO_CONSUMERS', severity: 4, cause: NO_CONSUMERS };
   if (net > 0) {
@@ -463,7 +472,7 @@ export function consumerHealth(c: Cluster): S['ConsumerHealthView'][] {
         name: s.name,
         kind: s.kind,
         kindLabel: s.kindLabel,
-        ...verdictOf(r),
+        ...verdictOf(c, r),
         source: 'DERIVED',
         brokerConsumerName: null,
         depth: r.depth,
@@ -487,6 +496,10 @@ export function consumerHealth(c: Cluster): S['ConsumerHealthView'][] {
     .sort((a, b) => b.severity - a.severity || (b.depth ?? 0) - (a.depth ?? 0));
 }
 
+const ARRIVING = 'DEAD_LETTERS_ARRIVING';
+const arrivingRows = (c: Cluster) => consumerHealth(c).filter((h) => h.verdict === ARRIVING);
+const arrivingWords = (h: S['ConsumerHealthView']) => `${h.newDeadLetters} new dead letters, ${h.depth} waiting`;
+
 /** The subscriptions the server calls stalled: none of them is being consumed while messages wait. */
 const stalledRows = (c: Cluster) => consumerHealth(c).filter((h) => h.verdict === 'NO_CONSUMERS');
 
@@ -501,6 +514,8 @@ const standing = (c: Cluster, id: string): S['SubscriptionStanding'] | null => {
         leaving: h.ackRate,
         net: h.netRate ?? h.depthSlopePerSecond,
         drainEtaSeconds: h.drainEtaSeconds,
+        holds: h.holds,
+        newDeadLetters: h.newDeadLetters,
       }
     : null;
 };
@@ -797,8 +812,9 @@ const consumersOf = (c: Cluster) => sum(c.rows.map((r) => r.consumers));
 const LAG = 'Apache Kafka reports an estimated backlog.';
 
 function deadLetters(c: Cluster): S['DeadLetters'] {
-  if (c.ledger === 'artemis' || c.ledger === 'activemq') {
-    return { state: 'OK', count: c.rows.find((r) => r.name.endsWith('DLQ'))?.depth ?? 0, reason: null };
+  if (declaresDeadLetters(c)) {
+    const count = c.rows.find((r) => r.name.endsWith('DLQ'))?.depth ?? 0;
+    return { state: 'OK', count, reason: null, expired: c.ledger === 'artemis' ? 0 : null };
   }
   const reason = 'This system declares no dead-letter destinations or topics.';
   return { state: 'NOT_APPLICABLE', count: null, reason };
@@ -887,6 +903,7 @@ export const estateOverview: S['Overview'] = {
       sum(clusterRows.map((c) => c.deadLetters.count ?? 0)),
       'Excludes 2 clusters whose system keeps no default dead-letter destinations.',
     ),
+    expired: exact(0),
     firingAlerts: { state: 'OK', count: firing.length, clusters: 1, reason: null },
   },
   systems: CLUSTERS.map((c, i) => ({ system: c.system, clusters: [clusterRows[i]] })),
@@ -916,8 +933,18 @@ export const estateOverview: S['Overview'] = {
         sinceKind: 'EXACT',
         target: { view: 'alerts', id: payments.id },
       },
-      stalledOf(payments),
-      stalledOf(events),
+      ...[payments, events].filter((c) => stalledRows(c).length > 0).map(stalledOf),
+      ...arrivingRows(payments).map((h): S['AttentionItem'] => ({
+        kind: 'DEAD_LETTERS_ARRIVING',
+        severity: 'warning',
+        clusterId: payments.id,
+        clusterName: payments.name,
+        subject: h.name,
+        words: arrivingWords(h),
+        since: null,
+        sinceKind: null,
+        target: { view: 'cluster', id: payments.id },
+      })),
     ],
     truncated: 0,
   },
@@ -963,7 +990,8 @@ export const estateOverview: S['Overview'] = {
           .filter((a) => a.clusterId === c.id && a.subjectKey === `subscription:${subscription.name}`)
           .map((a) => a.seq),
       }))
-      .filter((t) => t.alerts.length > 0 || t.standing?.verdict === 'NO_CONSUMERS'),
+      .filter((t) => t.alerts.length > 0 || ['NO_CONSUMERS', ARRIVING].includes(t.standing?.verdict ?? ''))
+      .sort((a, b) => Number(a.standing?.verdict === ARRIVING) - Number(b.standing?.verdict === ARRIVING)),
     truncated: 0,
   },
 };
@@ -1088,12 +1116,24 @@ export const paymentsOverview: S['ClusterOverviewView'] = {
         sinceKind: null,
         path: `subscriptions?subscription=${encodeURIComponent(h.subscription)}`,
       })),
+      ...arrivingRows(payments).map((h): S['OverviewAttentionItem'] => ({
+        id: `new-dead-letters:${h.subscription}`,
+        source: 'new-dead-letters',
+        sourceLabel: 'New dead letters',
+        severity: 'WARNING',
+        subject: h.name,
+        words: arrivingWords(h),
+        since: null,
+        sinceKind: null,
+        path: 'subscriptions',
+      })),
     ],
     truncated: 0,
     sources: [
       source('system', payments.system.name),
       source('alerts', 'Alerts'),
       source('stalled', 'Stalled subscriptions'),
+      source('new-dead-letters', 'New dead letters'),
     ],
   },
   figures: {

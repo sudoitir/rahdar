@@ -93,6 +93,12 @@ RAHDAR_FEATURES_SQL_ENABLED=false        # rahdar.features.sql.enabled
 
 `GET /api/v1/manifest` فهرست چیزهایی را که در این نصب روشن است برمی‌گرداند.
 
+## Consumer health {#consumer-health}
+
+| Property | پیش‌فرض | توضیح |
+|---|---|---|
+| `rahdar.consumer-health.quiet-up-to` | 100000 | صف dead-letter یا صف پیام‌های منقضی‌شده تا این تعداد پیام را می‌تواند بدون مصرف‌کننده نگه دارد؛ بیشتر از آن، نداشتن مصرف‌کننده گزارش می‌شود. این صف‌ها در Artemis و ActiveMQ Classic مدت نگهداری ندارند و آن‌قدر بزرگ می‌شوند که broker جلوی تولیدکننده‌ها را می‌گیرد |
+
 ## Message search {#message-search}
 
 حدهای Message search (`rahdar.sql.*`) از این propertyها می‌آیند که در لایهٔ استقرار یا به شکل `RAHDAR_SQL_<NAME>` تنظیم می‌شوند. معنی هر کدام و مقدار پیش‌فرضش در [ADR-0274](/reference/adr/0274-message-search-spans-the-estate) آمده است.
