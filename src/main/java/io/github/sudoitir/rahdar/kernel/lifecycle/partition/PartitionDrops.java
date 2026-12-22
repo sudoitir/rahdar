@@ -74,11 +74,21 @@ public class PartitionDrops {
 
     /**
      * Drops the oldest partition to bring a store under a quota in bytes, keeping {@code keep} and always the day
-     * being written.
+     * being written. A detach a crash left pending is finished first: PostgreSQL allows one at a time.
      *
      * @return the bytes it held, indexes included, and 0 when nothing older is left
      */
     public long trimOldest(PartitionSpec spec, Duration keep) {
+        long finished = 0;
+        for (Child pending : PartitionCatalog.children(jdbc, spec)) {
+            if (pending.detachPending()) {
+                finished += bytes(pending.name());
+                finish(spec, pending.name());
+            }
+        }
+        if (finished > 0) {
+            return finished;
+        }
         Instant now = Instant.now();
         Instant today = now.truncatedTo(ChronoUnit.DAYS);
         Instant kept = now.minus(keep);
@@ -87,8 +97,13 @@ public class PartitionDrops {
             return 0;
         }
         String oldest = droppable.getFirst();
-        Long bytes = jdbc.queryForObject("SELECT pg_total_relation_size(to_regclass(?))", Long.class, oldest);
+        long bytes = bytes(oldest);
         drop(spec, oldest);
+        return bytes;
+    }
+
+    private long bytes(String partition) {
+        Long bytes = jdbc.queryForObject("SELECT pg_total_relation_size(to_regclass(?))", Long.class, partition);
         return bytes == null ? 1 : Math.max(1, bytes);
     }
 

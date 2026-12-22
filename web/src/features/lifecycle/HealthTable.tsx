@@ -7,6 +7,7 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { useStorageHealth, type TableView } from './api.ts';
 import { healthColumns } from './columns.ts';
+import { DatabaseBand } from './DatabaseBand.tsx';
 
 const rowKey = (t: TableView) => `${t.schema}.${t.name}`;
 
@@ -33,6 +34,7 @@ export function HealthTable() {
 
   return (
     <Stack gap="sm">
+      <DatabaseBand database={health.data?.database} loading={health.isLoading} />
       <DataTable
         variant="static"
         label="Tables"

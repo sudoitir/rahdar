@@ -72,6 +72,7 @@ _Others_
 * `i.g.s.r.p.c.ClusterService` (in Clusters)
 * `i.g.s.r.k.l.StorageHealthService` (in Data lifecycle)
 * `i.g.s.r.k.l.LifecycleService` (in Data lifecycle)
+* `i.g.s.r.k.l.DatabaseLimit` (in Data lifecycle)
 |Events listened to
 |* `i.g.s.r.p.s.ScrapeTierCompleted` 
 * `i.g.s.r.p.c.ClusterRegistered` 

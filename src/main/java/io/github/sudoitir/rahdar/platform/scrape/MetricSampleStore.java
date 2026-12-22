@@ -115,11 +115,20 @@ public class MetricSampleStore implements HousekeepingContributor, ManagedStore 
         return folded.toInstant().isAfter(cutoff) ? cutoff : folded.toInstant();
     }
 
+    /** The hourly values of the days it drops remain. */
+    @Override
+    public int reclaimOrder() {
+        return 10;
+    }
+
     @Override
     public long trimOldestBytes(long excessBytes, int limit) {
-        long freed = drops.trimOldest(PARTITIONS, DEF.minRetention());
+        // As a purge does, it waits for the hourly values of a day before the day goes.
+        Instant now = Instant.now();
+        Duration keep = Duration.between(foldedOr(now.minus(DEF.minRetention())), now);
+        long freed = drops.trimOldest(PARTITIONS, keep);
         if (freed == 0) {
-            freed = drops.trimOldest(CHUNKS, DEF.minRetention());
+            freed = drops.trimOldest(CHUNKS, keep);
         }
         if (freed > 0) {
             jdbc.update(UNUSED, limit); // a store that keeps everything is never purged, only trimmed
