@@ -22,6 +22,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetai
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.kafka.mcp.KafkaMcpReadTools;
+import java.io.IOException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -113,8 +114,6 @@ class KafkaListGapsRealBrokerTest extends PostgresIntegrationTest {
                                 + " user_reader=\"reader-secret\" user_denied=\"denied-secret\""
                                 + " user_nobody=\"nobody-secret\" user_unread=\"unread-secret\""
                                 + " user_quiet=\"quiet-secret\";")
-                // One line for each refusal, as a broker that keeps an authorizer log has it.
-                .withEnv("KAFKA_LOG4J_LOGGERS", "kafka.authorizer.logger=INFO")
                 .withEnv("KAFKA_AUTHORIZER_CLASS_NAME", "org.apache.kafka.metadata.authorizer.StandardAuthorizer")
                 .withEnv("KAFKA_SUPER_USERS", "User:ANONYMOUS;User:admin")
                 .withEnv("KAFKA_HEAP_OPTS", "-Xms128m -Xmx384m");
@@ -337,7 +336,7 @@ class KafkaListGapsRealBrokerTest extends PostgresIntegrationTest {
                 cluster,
                 "kafka/transactions",
                 list -> assertThat(reasons(list)).containsExactly("There may be transactions this account cannot see"));
-        assertThat(refusals("quiet")).as("the page itself lists them").anyMatch(line -> line.contains(ids.getFirst()));
+        assertThat(settled("quiet")).as("the page itself lists them").anyMatch(line -> line.contains(ids.getFirst()));
 
         // The replica may look by itself meanwhile, which is why this is the least of several.
         int least = Integer.MAX_VALUE;
@@ -353,15 +352,16 @@ class KafkaListGapsRealBrokerTest extends PostgresIntegrationTest {
     }
 
     /** The lines of the authorizer's log that refuse the user something. */
-    private List<String> refusals(String user) {
-        return kafka.getLogs()
+    private List<String> refusals(String user) throws IOException, InterruptedException {
+        return kafka.execInContainer("cat", "/opt/kafka/logs/kafka-authorizer.log")
+                .getStdout()
                 .lines()
                 .filter(line -> line.contains("User:" + user + " is Denied"))
                 .toList();
     }
 
-    /** As above, once no more arrive: the container's output is behind the broker. */
-    private List<String> settled(String user) throws InterruptedException {
+    /** As above, once no more arrive. */
+    private List<String> settled(String user) throws IOException, InterruptedException {
         List<String> before;
         List<String> now = refusals(user);
         do {
