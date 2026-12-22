@@ -1,9 +1,10 @@
-/* The direction of a divert, as one legible object rather than two columns. */
+/* The direction of a divert, as one legible object rather than two columns. It is drawn in the type and with the spaces
+   the column is measured by, and may use half of the cell's own padding, so a name is cut only when the table has no room
+   for it and never for a pixel. */
 .direction {
   display: flex;
-  align-items: center;
-  gap: var(--mantine-spacing-xs);
   min-inline-size: 0;
+  margin-inline-end: calc(var(--as-cell-pad) / -2);
 }
 
 .endpoint {
@@ -16,6 +17,7 @@
  * glyph is not something a screen reader can be relied on to convey.
  */
 .arrow {
-  color: var(--as-text-dimmed);
   flex: none;
+  color: var(--as-text-dimmed);
+  white-space: pre;
 }

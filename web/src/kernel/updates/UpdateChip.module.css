@@ -9,7 +9,7 @@
   display: inline-flex;
   align-items: center;
   gap: var(--mantine-spacing-xs);
-  block-size: var(--as-control-h-xs);
+  block-size: var(--as-control-h);
   padding-inline: var(--mantine-spacing-xs);
   border: var(--as-border-w) solid var(--as-border-strong);
   border-radius: var(--mantine-radius-sm);
@@ -35,7 +35,7 @@
 
 .chip[data-icon] {
   justify-content: center;
-  inline-size: var(--as-control-h-xs);
+  inline-size: var(--as-control-h);
   padding-inline: 0;
 }
 

@@ -31,7 +31,7 @@ export function UserMenu({ me }: Readonly<UserMenuProps>) {
       <Menu position="bottom-end">
         <Menu.Target>
           <UnstyledButton aria-label="User menu" className={classes.trigger}>
-            <Avatar radius="xl" size="var(--as-control-h-xs)">
+            <Avatar radius="xl" size="var(--as-control-h)">
               {me.username.slice(0, 2).toUpperCase()}
             </Avatar>
           </UnstyledButton>

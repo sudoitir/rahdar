@@ -27,8 +27,8 @@ const INTERNAL = [
   /^--as-series-/, // Message search charts
   /^--as-(nav|z)-/, // shell geometry and stacking
   /^--as-lane-/, // the lane's own colours
-  /^--as-(title-h|gutter|list-row-h)$/, // the page frame, which a plugin gets through its parts
-  /^--as-(row-h|cell-pad|control-h-xs|select-w|field-message)/, // sizes the parts own
+  /^--as-(gutter|list-row-h|space-.*)$/, // the page frame and its rhythm, which a plugin gets through its parts
+  /^--as-(row-h|cell-pad|control-h|select-w|field-message)/, // sizes the parts own
 ];
 
 describe('the public tokens', () => {

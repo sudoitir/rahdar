@@ -1,6 +1,7 @@
 import { lowerFirst, standOfRow } from '../../kernel/lanes/readings.ts';
 import { GRAVITY, type Trouble, type TroubledCluster } from '../../kernel/lanes/trouble.ts';
 import type { EstateAttentionItem, EstateClusterRow, EstateOverview } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 export type Placed = EstateClusterRow & { system: { id: string; name: string } };
 
@@ -82,7 +83,7 @@ export function uncovered(overview: EstateOverview, named: readonly Trouble[]): 
     });
 }
 
-const more = (n: number, what: string) => `${n.toLocaleString('en-US')} more ${what}.`;
+const more = (n: number, what: string) => `${formatNumber(n)} more ${what}.`;
 
 /** What the page does not hold, and why: turned off, withheld, unread or cut. */
 export function gapsOf(

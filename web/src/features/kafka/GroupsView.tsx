@@ -15,6 +15,7 @@ import { useGroups } from './api.ts';
 import { groupColumns } from './groupColumns.tsx';
 import type { GroupsSearch } from './search.ts';
 import { GROUP_STATES, GROUP_TYPES, typeWords } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /**
  * The consumer groups of a Kafka cluster: type, state, members and lag, read a page at a time by cursor.
@@ -60,6 +61,7 @@ export function GroupsView() {
             />
             <Select
               label="Type"
+              placeholder="Any type"
               size="xs"
               w="9rem"
               clearable
@@ -69,6 +71,7 @@ export function GroupsView() {
             />
             <Select
               label="State"
+              placeholder="Any state"
               size="xs"
               w="9rem"
               clearable
@@ -90,7 +93,7 @@ export function GroupsView() {
             </Button>
           ) : rows.length === 0 && gaps.length > 0 ? undefined : (
             <Text size="xs" c="dimmed">
-              {rows.length === 1 ? '1 group' : `${rows.length} groups`}
+              {rows.length === 1 ? '1 group' : `${formatNumber(rows.length)} groups`}
             </Text>
           )
         }
@@ -110,7 +113,7 @@ export function GroupsView() {
             <EmptyState
               kind="filtered"
               title="No group matches this filter"
-              description="Groups may still exist; none of them match the filter."
+              description="Clear it to see every group."
               onClearFilters={clear}
             />
           ) : gaps.length > 0 ? (
@@ -119,7 +122,7 @@ export function GroupsView() {
             <EmptyState
               kind="empty"
               title="No consumer groups yet"
-              description="A group is a set of consumers that share the partitions of the topics they read, and remember how far they got. One appears here once a consumer with a group id has committed an offset or joined."
+              description="One appears once a consumer with a group id joins or commits an offset."
             />
           )
         }

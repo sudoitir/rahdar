@@ -4,6 +4,7 @@ import { IconDots } from '@tabler/icons-react';
 import { ICON } from '../../ui/icons.ts';
 import type { SearchClusterEvent, SearchClusterState } from './api.ts';
 import classes from './ClusterStrip.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 /** Beyond this many chips the complete ones fold into one. */
 export const COLLAPSE_ABOVE = 8;
@@ -28,17 +29,15 @@ const REASON_WORD = {
   REVOKED: 'revoked',
 } as const;
 
-const number = new Intl.NumberFormat('en-US');
-
 /** The state in words, after the cluster's name: "Running 1,204", "18 matched", "Unreachable", "Not searched: no permission", "Not matched". */
 export function stateWords(c: SearchClusterEvent): string {
   switch (c.state) {
     case 'RUNNING':
-      return `Running ${number.format(c.examined)}`;
+      return `Running ${formatNumber(c.examined)}`;
     case 'COMPLETE':
-      return `${number.format(c.matched)} matched`;
+      return `${formatNumber(c.matched)} matched`;
     case 'PARTIAL':
-      return `Partial ${number.format(c.matched)} matched`;
+      return `Partial ${formatNumber(c.matched)} matched`;
     case 'FAILED':
       return 'Failed';
     case 'QUEUED':

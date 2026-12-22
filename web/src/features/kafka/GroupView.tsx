@@ -1,4 +1,4 @@
-import { Button, Group, Stack, Text } from '@mantine/core';
+import { Button, Group } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
 import { Ago } from '../../kernel/time/Ago.tsx';
@@ -65,7 +65,7 @@ export function GroupView() {
         ) : undefined
       }
       actions={
-        <Group gap="xs">
+        <Group gap="sm">
           <GroupDelete clusterId={clusterId} groupId={groupId} group={group.data} unavailable={group.isError} />
           <PermissionGate verdict={gate} what="resetting this group's offsets">
             {gate.kind === 'blocked' || !group.data ? (
@@ -128,15 +128,12 @@ export function GroupView() {
           <EmptyState
             kind="empty"
             title="This group holds no offsets"
-            description="It has not committed an offset to any topic, so there is no position to show."
+            description="It has not committed an offset to any topic."
           />
         ) : (
-          <Stack gap="md">
+          <>
             {data.topics.map((topic) => (
-              <Stack key={topic.topic} gap="xs">
-                <Text fw="strong" size="sm">
-                  {topic.topic}
-                </Text>
+              <Section key={topic.topic} headingLevel={3} title={topic.topic}>
                 {topic.deleted ? (
                   <Notice tone="warning" title="This topic was deleted">
                     Kafka deletes the group's committed offsets for {topic.topic} with the topic. These rows are what
@@ -154,9 +151,9 @@ export function GroupView() {
                   height={{ maxRows: 12 }}
                   empty={null}
                 />
-              </Stack>
+              </Section>
             ))}
-          </Stack>
+          </>
         )}
       </Section>
 

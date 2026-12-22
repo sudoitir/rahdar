@@ -3,10 +3,12 @@ import { Text, Title } from '@mantine/core';
 
 import classes from './PageHeader.module.css';
 import { PageStatus, PageTrail } from './PageTrail.ts';
+import { TableControlsHost } from './table/TableControlsHost.tsx';
 
 /**
  * One line: the trail, ending in the page's one h1 in the same type, what qualifies it, and the page's actions at the
- * end. A description is for a page whose name does not say what it is; most need none.
+ * end. A description is for a page whose name does not say what it is; most need none. The title stands on the same
+ * height on every page, with or without actions, whatever qualifies it.
  */
 export function PageHeader({
   title,
@@ -29,7 +31,7 @@ export function PageHeader({
   const trail = useContext(PageTrail);
   const { setHost } = useContext(PageStatus);
   return (
-    <div className={classes.root}>
+    <div className={classes.root} data-as-controls="title">
       <div className={classes.row}>
         <div className={classes.path}>
           <div className={classes.place}>
@@ -44,7 +46,10 @@ export function PageHeader({
           {meta ? <div className={classes.meta}>{meta}</div> : null}
           <div ref={setHost} className={classes.status} />
         </div>
-        {actions ? <div className={classes.actions}>{actions}</div> : null}
+        <div className={classes.actions}>
+          <TableControlsHost />
+          {actions}
+        </div>
       </div>
       {description ? (
         <Text size="sm" component="div" className={classes.description}>

@@ -1,5 +1,5 @@
 import type { SubmitEvent } from 'react';
-import { Stack, Text } from '@mantine/core';
+import { Stack } from '@mantine/core';
 
 import { Section } from '../../ui/Section.tsx';
 import { useSettingsDraft } from './draftContext.ts';
@@ -7,7 +7,8 @@ import type { Category } from './model.ts';
 import { SettingRow } from './SettingRow.tsx';
 import classes from './Settings.module.css';
 
-const WRITE_REASON = 'Changing settings needs the settings:write permission. You can read them here.';
+/** What stands under a category's heading for a reader who may not change it. */
+export const WRITE_REASON = 'Changing settings needs the settings:write permission. You can read them here.';
 
 /**
  * One category's settings as a form, under a heading per group in the order their module declares them. Only
@@ -48,12 +49,7 @@ export function CategoryForm({
 
   return (
     <form noValidate onSubmit={submit} aria-label={`${category.title} settings`}>
-      <Stack gap="lg">
-        <Text size="sm" c="dimmed">
-          {canWrite
-            ? 'Changes override the packaged defaults, are stored in the database and take effect without a restart.'
-            : WRITE_REASON}
-        </Text>
+      <Stack gap="var(--as-space-group)">
         {groups.map((group) => {
           const rows = group.keys.map((key) => (
             <SettingRow key={key} settingKey={key} terms={terms} canWrite={canWrite} username={username} />

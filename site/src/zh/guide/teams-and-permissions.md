@@ -18,6 +18,13 @@ Rahdar 用两种机制决定谁能看到什么、能做什么：一是角色，�
 
 Kafka 集群有自己的几个权限，工作方式与其他权限相同：`subscription:seek`（重置消费组的 offset）、`destination:update` 和 `destination:truncate`（修改和截断 topic）作用于资源；`access-rule:read` 和 `access-rule:write`（ACL）、`transaction:read` 和 `transaction:abort`（事务）作用于集群。**Operator** 额外获得 `subscription:seek`、`destination:update`、`destination:truncate`、`transaction:read`、`transaction:abort` 和 `access-rule:read`；**Administrator** 还有 `access-rule:write`；**Viewer** 额外获得 `transaction:read` 和 `access-rule:read`。各权限的具体作用见 [Apache Kafka](/zh/guide/kafka#permissions)。
 
+有两项权限与[审批](./approvals.md)有关。内置角色中只有 **Administrator** 拥有它们：
+
+- `approval:decide`：批准或拒绝等待第二个人的变更。可以按整个安装、环境或集群授予；批准一项变更时，需要在它涉及的每个集群上都拥有这项权限。
+- `approval:manage`：决定哪些变更需要等待。这是 Global 权限。
+
+创建第一条策略之前，至少要有两个人在整个安装范围内拥有 `approval:decide`。
+
 有些权限依赖其他权限：`subscription:purge` 需要 `subscription:read`，`message:send` 和 `message:produce` 需要 `destination:read`。角色编辑器会自动补上所需的权限并给出提示，缺少依赖的角色会被 Rahdar 拒绝。
 
 在 **Settings → Access → Users** 或 **Group mapping** 中，把角色授予用户或目录组，范围可选整个安装、某个环境或某个集群。变更在用户的下一次请求时生效，无需重新登录。

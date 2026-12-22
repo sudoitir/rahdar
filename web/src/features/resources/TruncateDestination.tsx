@@ -14,10 +14,11 @@ import { ListGapNotice } from '../../ui/ListGapNotice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { useCluster } from '../clusters/index.ts';
 import { parseCut, useTruncateDestination, type TruncateEffect } from './truncate.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const TRUNCATE: ActionVerb = { verb: 'Truncate', past: 'Truncated', progressive: 'Truncating' };
 
-const plural = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? '' : 's'}`;
+const plural = (n: number, noun: string) => `${formatNumber(n)} ${noun}${n === 1 ? '' : 's'}`;
 
 /**
  * "Truncate…" on a destination whose kind has the verb: delete its records before a cut. The dialog takes
@@ -203,7 +204,7 @@ function EffectSummary({ effect }: Readonly<{ effect: TruncateEffect }>) {
               id: 'records',
               header: 'Unread records lost',
               short: 'Lost',
-              accessor: (g) => g.records.toLocaleString(),
+              accessor: (g) => formatNumber(g.records),
               kind: 'number',
               priority: 'essential',
             },

@@ -17,7 +17,12 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
-/** One {@code held_operation} row as {@link HeldStore} reads it. */
+/**
+ * One {@code held_operation} row as {@link HeldStore} reads it.
+ *
+ * @param alsoClusterIds the other clusters it acts on, for telling people and never for deciding: {@link RequestApprovers}
+ *     works them out from the sealed parameters. {@code null} when they are not known, as for a request of an earlier release
+ */
 record HeldRow(
         UUID id,
         String type,
@@ -46,6 +51,7 @@ record HeldRow(
         byte[] sealedDecision,
         UUID clusterId,
         UUID environmentId,
+        List<UUID> alsoClusterIds,
         Instant requestedAt,
         Instant expiresAt,
         Instant decidedAt,

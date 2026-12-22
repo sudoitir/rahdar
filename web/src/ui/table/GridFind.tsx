@@ -40,7 +40,14 @@ export function GridFind({ label, query, onQuery, count, current, onStep, onClos
   };
 
   return (
-    <Group className={classes.find} gap="xs" wrap="nowrap" role="search" aria-label={`Find in ${label}`}>
+    <Group
+      className={classes.find}
+      data-as-toolbar=""
+      gap="sm"
+      wrap="nowrap"
+      role="search"
+      aria-label={`Find in ${label}`}
+    >
       <TextInput
         ref={input}
         size="xs"

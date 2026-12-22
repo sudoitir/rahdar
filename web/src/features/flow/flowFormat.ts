@@ -1,7 +1,5 @@
 import type { FlowEdgeView, FlowGraphView } from './api.ts';
-
-const compact = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
-const precise = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+import { formatCompact, formatTenths } from '../../ui/number.ts';
 
 /** A message rate for display. Never renders an unknown rate as zero (flow-visualization spec). */
 export function rateLabel(edge: Pick<FlowEdgeView, 'rate' | 'rateSource' | 'kind'>): string {
@@ -12,11 +10,11 @@ export function rateLabel(edge: Pick<FlowEdgeView, 'rate' | 'rateSource' | 'kind
 
 export function formatRate(rate: number): string {
   if (rate > 0 && rate < 0.1) return '<0.1';
-  return rate >= 10_000 ? compact.format(rate) : precise.format(rate);
+  return rate >= 10_000 ? formatCompact(rate) : formatTenths(rate);
 }
 
 export function formatCount(n: number): string {
-  return n >= 100_000 ? compact.format(n) : precise.format(n);
+  return n >= 100_000 ? formatCompact(n) : formatTenths(n);
 }
 
 /** The broker nodes that did not answer, by name: rows missing because of them are an incomplete view, not an empty one. */

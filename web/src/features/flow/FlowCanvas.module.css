@@ -5,6 +5,8 @@
   border: 1px solid var(--as-border);
   border-radius: var(--mantine-radius-md);
   background: var(--as-graph-node-bg);
+  /* The library paints a grey of its own over the page's in the dark scheme. */
+  --xy-background-color: transparent;
   overflow: hidden;
   /* The inspector, over the canvas's inline-end edge: opening it narrows nothing and moves no node. */
   --flow-inspector-inline: 21.25rem;

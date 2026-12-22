@@ -7,12 +7,13 @@ import { kindColumn, type Column } from '../../ui/table/index.ts';
 import type { BulkItemView, BulkRunView } from './api.ts';
 import { ItemOutcome, SubscriptionButton, RunLink, RunOutcome } from './cells.tsx';
 import { itemStatus, OPERATIONS, runStatus } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** An unknown figure is stated, never shown as zero. */
 const messagesOf = (i: BulkItemView) => {
   // A purge of a log destroys nothing and passes over records: that is the figure, said as it is.
-  if (i.skipped != null) return `${i.skipped.toLocaleString()} skipped`;
-  return i.affected == null ? 'unknown' : i.affected.toLocaleString();
+  if (i.skipped != null) return `${formatNumber(i.skipped)} skipped`;
+  return i.affected == null ? 'unknown' : formatNumber(i.affected);
 };
 
 /** How many messages a destroy would take from each subscription; only a destroy has the column. */

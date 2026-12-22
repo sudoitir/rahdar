@@ -1,6 +1,7 @@
-import { Button, Checkbox, Group, Modal, NumberInput, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Checkbox, Modal, NumberInput, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
+import { DialogActions } from '../../ui/DialogActions.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify } from '../../ui/notify.ts';
@@ -174,14 +175,14 @@ function PolicyForm({ store, onClose }: Readonly<{ store: StoreView; onClose: ()
         {preview.error && <ErrorState variant="inline" error={preview.error} />}
         {update.error && <ErrorState variant="inline" error={update.error} />}
 
-        <Group justify="flex-end">
+        <DialogActions>
           <Button variant="default" loading={preview.isPending} onClick={runPreview}>
             Preview
           </Button>
           <Button type="submit" loading={update.isPending}>
             Save
           </Button>
-        </Group>
+        </DialogActions>
       </Stack>
     </form>
   );

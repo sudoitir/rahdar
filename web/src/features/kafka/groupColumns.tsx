@@ -50,7 +50,7 @@ export function groupColumns(clusterId: string): Column<GroupSummary>[] {
       accessor: (g) => g.readOnly ?? '',
       cell: (g) =>
         g.readOnly ? (
-          <Text size="xs" c="dimmed">
+          <Text size="xs" c="dimmed" truncate title={g.readOnly}>
             {g.readOnly}
           </Text>
         ) : (

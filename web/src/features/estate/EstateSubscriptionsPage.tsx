@@ -96,7 +96,7 @@ function SubscriptionsGrid({
       <DataTable
         label="Subscriptions"
         storageKey="estate.subscriptions"
-        height={{ maxRows: 15 }}
+        height="fill"
         columns={columns}
         data={rows}
         rowKey={rowKey}
@@ -149,7 +149,7 @@ function SubscriptionsGrid({
             <EmptyState
               kind="empty"
               title="No subscriptions yet"
-              description="A subscription is where messages wait for a consumer. They appear here within a scrape tick of being created on any cluster you may read."
+              description="They appear here moments after they are created on any cluster you may read."
             />
           )
         }
@@ -176,11 +176,8 @@ export function EstateSubscriptionsPage() {
     );
   }
   return (
-    <Page>
-      <PageHeader
-        title="Subscriptions"
-        description="Every subscription of every cluster you may read. Open a row’s menu to browse, pause or purge it on its own cluster."
-      />
+    <Page fill>
+      <PageHeader title="Subscriptions" description="Every subscription of every cluster you may read." />
       {content}
     </Page>
   );

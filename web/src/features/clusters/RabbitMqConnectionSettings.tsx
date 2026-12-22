@@ -108,7 +108,7 @@ export function RabbitMqConnectionForm({
 
   return (
     <form className={classes.settingsForm} noValidate onSubmit={runCheck}>
-      <div className={classes.formGroup}>
+      <div className={`${classes.form} ${classes.formColumn}`}>
         <TextInput label="Name" {...form.getInputProps('name')} size="sm" />
         <TextInput label="Description" {...form.getInputProps('description')} size="sm" />
         <RabbitMqConnectionFields form={form} editing />

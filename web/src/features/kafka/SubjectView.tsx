@@ -298,11 +298,50 @@ export function SubjectView() {
     <Page>
       <PageHeader
         title={name}
-        description="A subject holds one schema type, a compatibility level and a version for each registration."
-        actions={
+        meta={
           <Link to={`/clusters/${clusterId}/kafka/schemas`} className={linkClasses.link}>
-            Schemas
+            All subjects
           </Link>
+        }
+        actions={
+          data ? (
+            <Group gap="sm">
+              <PermissionGate verdict={gate} what="setting compatibility">
+                <Button
+                  size="xs"
+                  variant="default"
+                  disabled={gate.kind === 'blocked' || previewDelete.isPending}
+                  onClick={openLevel}
+                >
+                  Set compatibility
+                </Button>
+              </PermissionGate>
+              <PermissionGate verdict={gate} what="deleting this subject">
+                <Button
+                  size="xs"
+                  variant="default"
+                  disabled={gate.kind === 'blocked' || previewLevel.isPending || (previewDelete.isPending && permanent)}
+                  loading={previewDelete.isPending && !permanent}
+                  onClick={() => fetchDelete(false)}
+                >
+                  Delete subject
+                </Button>
+              </PermissionGate>
+              <PermissionGate verdict={gate} what="permanently deleting this subject">
+                <Button
+                  size="xs"
+                  variant="danger"
+                  disabled={
+                    gate.kind === 'blocked' || previewLevel.isPending || (previewDelete.isPending && !permanent)
+                  }
+                  loading={previewDelete.isPending && permanent}
+                  onClick={() => fetchDelete(true)}
+                >
+                  Permanently delete
+                </Button>
+              </PermissionGate>
+            </Group>
+          ) : undefined
         }
       />
       {unavailable ? <UnavailableNotice clusterId={clusterId} reason={unavailable} /> : null}
@@ -321,40 +360,6 @@ export function SubjectView() {
             ]}
           />
           <SchemaBlock name={name} text={data.schemaText} />
-          <Group>
-            <PermissionGate verdict={gate} what="setting compatibility">
-              <Button
-                size="xs"
-                variant="default"
-                disabled={gate.kind === 'blocked' || previewDelete.isPending}
-                onClick={openLevel}
-              >
-                Set compatibility
-              </Button>
-            </PermissionGate>
-            <PermissionGate verdict={gate} what="deleting this subject">
-              <Button
-                size="xs"
-                variant="default"
-                disabled={gate.kind === 'blocked' || previewLevel.isPending || (previewDelete.isPending && permanent)}
-                loading={previewDelete.isPending && !permanent}
-                onClick={() => fetchDelete(false)}
-              >
-                Delete subject
-              </Button>
-            </PermissionGate>
-            <PermissionGate verdict={gate} what="permanently deleting this subject">
-              <Button
-                size="xs"
-                variant="danger"
-                disabled={gate.kind === 'blocked' || previewLevel.isPending || (previewDelete.isPending && !permanent)}
-                loading={previewDelete.isPending && permanent}
-                onClick={() => fetchDelete(true)}
-              >
-                Permanently delete
-              </Button>
-            </PermissionGate>
-          </Group>
           {previewDelete.isError ? <ErrorState variant="inline" error={previewDelete.error} /> : null}
         </Stack>
       ) : null}

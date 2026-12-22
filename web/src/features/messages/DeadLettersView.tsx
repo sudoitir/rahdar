@@ -105,7 +105,7 @@ function SubscriptionDeadLetters({ clusterId }: Readonly<{ clusterId: string }>)
     <Page fill>
       <PageHeader
         title="Dead letters"
-        description="Subscriptions on the broker's dead-letter and expiry destinations that hold messages, with how many on each node."
+        description="Subscriptions that hold messages the broker gave up on or let expire."
       />
 
       <DataTable

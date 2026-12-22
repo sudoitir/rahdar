@@ -29,6 +29,7 @@ import {
 } from './api.ts';
 import { endpointsOf, nodeOptions, serving } from './nodes.ts';
 import { bytes, MODE, plural } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const PERMISSION: Record<TransferMode, { id: string; label: string }> = {
   MOVE: { id: 'message:move', label: 'Move or retry messages' },
@@ -304,9 +305,9 @@ function DestinationForm({
 /** The run's estimate against the safety cap, in words. */
 function overCapWords(run: TransferRunView): string {
   if (run.estimate == null) {
-    return `How many messages this selects is not known, so it cannot be held to the safety cap of ${run.cap.toLocaleString()}.`;
+    return `How many messages this selects is not known, so it cannot be held to the safety cap of ${formatNumber(run.cap)}.`;
   }
-  return `This selects ${run.estimate.toLocaleString()} messages, over the safety cap of ${run.cap.toLocaleString()}.`;
+  return `This selects ${formatNumber(run.estimate)} messages, over the safety cap of ${formatNumber(run.cap)}.`;
 }
 
 /** What the acceptance checks found, what must be acknowledged, and the control that arms the transfer. */
@@ -409,7 +410,7 @@ function FindingsPanel({
               onConfirm={onStart}
             />
           ) : (
-            <Group>
+            <Group gap="sm">
               <Button size="xs" loading={execute.isPending} disabled={unacked > 0} onClick={onStart}>
                 {confirmLabel}
               </Button>
@@ -418,7 +419,7 @@ function FindingsPanel({
         </Stack>
       )}
 
-      <Group>
+      <Group gap="sm">
         <Button size="xs" variant="subtle" onClick={onChangeDestination}>
           Change the destination
         </Button>

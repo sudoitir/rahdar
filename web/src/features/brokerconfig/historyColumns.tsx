@@ -98,7 +98,7 @@ export function applyColumns(
       header: 'Details',
       accessor: (a) => (a.auditEventId == null ? 'Details' : 'audit Details'),
       cell: (a) => (
-        <Group gap="xs" justify="flex-end" wrap="wrap">
+        <Group gap="sm" justify="flex-end" wrap="wrap">
           {a.auditEventId == null ? null : (
             <Link to={`/clusters/${clusterId}/audit?action=APPLY_BROKER_CONFIG`} className={linkClasses.link}>
               audit

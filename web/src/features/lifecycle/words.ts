@@ -1,4 +1,5 @@
 import type { DatabaseView, Job, StoreView } from './api.ts';
+import { formatNumber, formatTenths } from '../../ui/number.ts';
 
 /** A byte figure an operator reads at a glance; an unknown one is said to be unknown. */
 export function bytes(n: number | null | undefined): string {
@@ -10,11 +11,11 @@ export function bytes(n: number | null | undefined): string {
     value /= 1000;
     unit += 1;
   }
-  return `${value.toLocaleString(undefined, { maximumFractionDigits: unit === 0 ? 0 : 1 })} ${units[unit]}`;
+  return `${formatTenths(value)} ${units[unit]}`;
 }
 
 export function count(n: number | null | undefined): string {
-  return n == null ? 'unknown' : n.toLocaleString();
+  return n == null ? 'unknown' : formatNumber(n);
 }
 
 /** `7d`, `72h`, `forever` in words: "7 days", "72 hours", "Forever". */
@@ -24,7 +25,7 @@ export function retentionWords(value: string): string {
   if (!match) return value;
   const n = Number(match[1]);
   const unit = { d: 'day', h: 'hour', m: 'minute', s: 'second' }[match[2] as 'd' | 'h' | 'm' | 's'];
-  return `${n.toLocaleString()} ${unit}${n === 1 ? '' : 's'}`;
+  return `${formatNumber(n)} ${unit}${n === 1 ? '' : 's'}`;
 }
 
 export function quotaUnit(store: StoreView): string {
@@ -34,7 +35,10 @@ export function quotaUnit(store: StoreView): string {
 export function quotaWords(store: StoreView): string {
   if (store.quota === 0) return 'None';
   const used = store.quotaUsedPercent == null ? '' : ` · ${store.quotaUsedPercent}% used`;
-  return `${store.quota.toLocaleString()} ${quotaUnit(store)}${used}`;
+  // The quota is set in thousands of rows; it reads in rows, as the column beside it does.
+  const limit =
+    store.quotaUnit === 'BYTES' ? `${formatNumber(store.quota)} MiB` : `${formatNumber(store.quota * 1000)} rows`;
+  return `${limit}${used}`;
 }
 
 /** `metric-packing` as an operator reads it: "Metric packing". */
@@ -69,5 +73,5 @@ export function untilLimit(database: DatabaseView): string {
   if (database.daysToLimit == null) return 'Not growing';
   const days = database.daysToLimit;
   if (days > 730) return 'Reached in more than two years';
-  return days < 1 ? 'Reached within a day' : `Reached in about ${days.toLocaleString()} day${days === 1 ? '' : 's'}`;
+  return days < 1 ? 'Reached within a day' : `Reached in about ${formatNumber(days)} day${days === 1 ? '' : 's'}`;
 }

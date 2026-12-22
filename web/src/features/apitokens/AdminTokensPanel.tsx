@@ -64,10 +64,7 @@ function Inventory() {
   });
 
   return (
-    <Section
-      title="API keys"
-      description="Every user's keys. A key unused for longer than the stale period (API tokens, in a cluster's Settings) is flagged."
-    >
+    <Section title="API keys" description="Every user's keys. One unused past the stale period is flagged.">
       <DataTable
         variant="static"
         label="Every user's API keys"

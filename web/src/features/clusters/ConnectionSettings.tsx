@@ -223,16 +223,16 @@ export function ConnectionForm({ cluster, connection }: Readonly<{ cluster: Clus
         ))}
         <Button
           variant="subtle"
-          size="compact-xs"
-          className={classes.start}
+          size="compact-sm"
+          className={classes.startText}
           onClick={() => form.insertListItem('moreSeeds', seedRow())}
         >
           Add another seed
         </Button>
         <Button
           variant="subtle"
-          size="compact-xs"
-          className={classes.start}
+          size="compact-sm"
+          className={classes.startText}
           onClick={() => setAdvancedOpen((o) => !o)}
           aria-expanded={advancedOpen}
           leftSection={
@@ -265,7 +265,7 @@ export function ConnectionForm({ cluster, connection }: Readonly<{ cluster: Clus
       </div>
 
       <div className={classes.formGroup}>
-        <Text size="sm" fw="strong">
+        <Text size="sm" fw="strong" className={classes.fieldsTitle}>
           Management account
         </Text>
         <FieldRow>

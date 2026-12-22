@@ -15,7 +15,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  min-block-size: 2.375rem;
+  min-block-size: var(--as-control-h);
   padding-inline: var(--mantine-spacing-md);
   overflow: hidden;
   border: var(--as-border-w) solid var(--hold-color);
@@ -23,6 +23,7 @@
   background: transparent;
   color: var(--as-danger);
   font: inherit;
+  font-size: var(--mantine-font-size-sm);
   font-weight: var(--as-font-weight-strong);
   cursor: pointer;
   transition: transform var(--as-duration-fast) var(--as-ease);

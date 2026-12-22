@@ -1,6 +1,6 @@
-/* The re-mask status holds two lines before it loads, so the table below does not move when it arrives. */
+/* The re-mask status holds its line before it loads, so what is under it does not move when it arrives. */
 .remask {
-  min-block-size: calc(2 * var(--mantine-line-height-sm) * var(--mantine-font-size-sm));
+  min-block-size: calc(var(--mantine-line-height-sm) * var(--mantine-font-size-sm));
 }
 
 .figures {
@@ -14,8 +14,8 @@
 }
 
 .inline {
-  display: inline-flex;
-  flex-wrap: wrap;
+  display: flex;
+  min-inline-size: 0;
   align-items: center;
   gap: var(--mantine-spacing-xs);
 }
@@ -25,9 +25,13 @@
   font-size: var(--mantine-font-size-xs);
 }
 
+/* Row controls stand on one line. The first icon starts where the column's header does, so its padding goes out. */
 .controls {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
+}
+
+.controls > :global(.mantine-ActionIcon-root):first-child {
+  margin-inline-start: -0.375rem;
 }

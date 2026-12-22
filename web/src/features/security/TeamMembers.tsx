@@ -67,12 +67,8 @@ export function TeamMembers({ team }: Readonly<{ team: TeamView }>) {
   });
 
   return (
-    <Stack gap="lg">
-      <Section
-        title="Members"
-        headingLevel={3}
-        description="Each member holds one team role, which applies to the subscriptions and destinations this team owns."
-      >
+    <Stack gap="var(--as-space-group)">
+      <Section title="Members" headingLevel={3} description="Each member holds one team role on what this team owns.">
         {userAdmin || !team.members.some((m) => m.principalType === 'GROUP') ? null : (
           <Text size="sm" className={classes.reason}>
             {GROUP_REASON}
@@ -89,7 +85,7 @@ export function TeamMembers({ team }: Readonly<{ team: TeamView }>) {
             <EmptyState
               kind="empty"
               title="No members"
-              description="Members are users or directory groups, each with a team role on what this team owns. Add one below to give them that access."
+              description="Add a user or a directory group below to give them access."
             />
           }
         />
@@ -218,7 +214,7 @@ function AddMember({
   );
 
   return (
-    <form noValidate onSubmit={submit}>
+    <form noValidate onSubmit={submit} className={classes.form}>
       <Stack gap="sm">
         <KindField
           label="Member type"

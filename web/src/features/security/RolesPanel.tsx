@@ -64,7 +64,7 @@ export function RolesPanel() {
   const count = roles.data?.length;
 
   return (
-    <Section title="Roles" description="A role is a named set of permissions that is granted to users.">
+    <Section title="Roles" description="A role is a named set of permissions, granted to users.">
       <DataTable
         variant="static"
         label="Roles"
@@ -75,20 +75,19 @@ export function RolesPanel() {
         loading={roles.isPending}
         error={roles.isError ? <ErrorState error={roles.error} onRetry={() => void roles.refetch()} /> : undefined}
         toolbar={{
-          start: (
+          end: (
             <>
-              <Button onClick={() => setEditing('new')}>New role</Button>
+              {count === undefined ? null : (
+                <Text size="sm" c="dimmed">
+                  {count} role{count === 1 ? '' : 's'}
+                </Text>
+              )}
               <Button variant="default" onClick={() => setComparing(true)}>
                 Compare roles
               </Button>
             </>
           ),
-          end:
-            count === undefined ? undefined : (
-              <Text size="sm" c="dimmed">
-                {count} role{count === 1 ? '' : 's'}
-              </Text>
-            ),
+          primary: <Button onClick={() => setEditing('new')}>New role</Button>,
         }}
         empty={
           <EmptyState

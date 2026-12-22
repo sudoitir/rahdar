@@ -358,12 +358,11 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
         description={
           kindLabel ? (
             <>
-              {kindLabel.plural} on this cluster, read live from{' '}
-              {nodeCount > 1 ? `its ${nodeCount} brokers, one row for each broker that holds one` : 'its broker'}.
+              {kindLabel.plural}, read live{nodeCount > 1 ? ', one row for each broker that holds one' : ''}.
               {subscriptionKinds.length > 0 ? (
                 <>
                   {' '}
-                  {joinedPlurals(subscriptionKinds.map((k) => k.label))} are listed under{' '}
+                  {joinedPlurals(subscriptionKinds.map((k) => k.label))} are under{' '}
                   <Link to={`/clusters/${clusterId}/subscriptions`} className={linkClasses.link}>
                     Subscriptions
                   </Link>
@@ -389,7 +388,7 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
             size="xs"
           />
         }
-        end={
+        primary={
           offerCreate ? (
             <PermissionGate verdict={createGate} what={`creating a ${noun}`}>
               <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreateOpen(true)}>

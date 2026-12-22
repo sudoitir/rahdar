@@ -79,23 +79,8 @@ export function NotificationChannels() {
   });
 
   return (
-    <Stack gap="md">
-      <Text size="sm" c="dimmed">
-        Bind a channel to a rule from the rule form. A rule with no channel still fires and records history.
-      </Text>
+    <Stack gap="var(--as-space-title)">
       {canWrite ? null : <Text size="sm">{WRITE_REASON}</Text>}
-
-      {/* Mounted before any result, so a screen reader announces the test when it lands. */}
-      <div role="status" aria-live="polite">
-        {tested ? (
-          <Stack gap="xs">
-            <Text size="sm" fw="strong">
-              Test of {tested.channel.name}
-            </Text>
-            <TestOutcome result={tested.result} kind={tested.channel.kind} />
-          </Stack>
-        ) : null}
-      </div>
 
       <DataTable
         variant="static"
@@ -109,7 +94,7 @@ export function NotificationChannels() {
           channels.isError ? <ErrorState error={channels.error} onRetry={() => void channels.refetch()} /> : undefined
         }
         toolbar={{
-          start: (
+          primary: (
             <Button onClick={() => setCreating(true)} disabled={!canWrite}>
               Add channel
             </Button>
@@ -119,10 +104,25 @@ export function NotificationChannels() {
           <EmptyState
             kind="empty"
             title="No notification channels configured"
-            description="Alert rules can still fire and record history, they just won’t deliver anywhere until a channel is bound. Add Slack, Microsoft Teams, PagerDuty, email or a signed webhook."
+            description="Rules still fire and are recorded, but nothing is delivered until a channel is bound to them."
           />
         }
       />
+
+      {/* Mounted before any result, so a screen reader announces the test when it lands. */}
+      <div role="status" aria-live="polite">
+        {tested ? (
+          <Stack gap="xs">
+            <Text size="sm" fw="strong">
+              Test of {tested.channel.name}
+            </Text>
+            <TestOutcome result={tested.result} kind={tested.channel.kind} />
+          </Stack>
+        ) : null}
+      </div>
+      <Text size="sm" c="dimmed">
+        A rule chooses its channels in the rule form. One with no channel still fires and is recorded.
+      </Text>
 
       <ChannelEditor
         opened={creating || editing !== null}

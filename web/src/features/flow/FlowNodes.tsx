@@ -7,6 +7,7 @@ import { FAULT_LABELS, formatCount } from './flowFormat.ts';
 import { outline, type FlowNodeData, type LaneData } from './flowLayout.ts';
 import { anchorBelow, clampToViewport } from '../../ui/table/menuAnchor.ts';
 import classes from './FlowCanvas.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 const KIND_WORD: Record<string, string> = {
   PRODUCER: 'Producing client',
@@ -30,7 +31,7 @@ function nodeSentence(view: FlowNodeView): string {
         : `${formatCount(view.messageCount)} waiting, ${view.consumerCount ?? 0} consumers`,
     );
   }
-  if ((view.members ?? 0) > 1) parts.push(`${view.members} connections`);
+  if ((view.members ?? 0) > 1) parts.push(`${formatNumber(view.members ?? 0)} connections`);
   const faults = faultWords(view);
   if (faults.length) parts.push(`fault: ${faults.join(', ')}`);
   return `${parts.join(', ')}.`;
@@ -149,7 +150,7 @@ export const ClientNode = memo(function ClientNode({ id, data }: NodeProps) {
         <span className={classes.label} title={v.label}>
           {v.label}
         </span>
-        {(v.members ?? 0) > 1 ? <span className={classes.count}>×{v.members}</span> : null}
+        {(v.members ?? 0) > 1 ? <span className={classes.count}>×{formatNumber(v.members ?? 0)}</span> : null}
       </div>
       <span className={classes.meta}>{meta.join(' · ')}</span>
     </Frame>
@@ -235,7 +236,7 @@ export const LaneNode = memo(function LaneNode({ data }: NodeProps) {
   return (
     <div className={classes.lane}>
       {d.title}
-      <span className={classes.laneCount}>{d.count}</span>
+      <span className={classes.laneCount}>{formatNumber(d.count)}</span>
     </div>
   );
 });

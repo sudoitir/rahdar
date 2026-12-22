@@ -45,8 +45,7 @@ export function ruleColumns({ channelNames, controls }: RuleRows): Column<AlertR
       header: 'Name',
       accessor: (r) => r.name,
       cell: (r) => createElement(NameWithMark, { name: r.name, clusterId: r.clusterId }),
-      kind: 'text',
-      wrap: true,
+      kind: 'identifier',
       priority: 'essential',
     },
     {
@@ -73,7 +72,6 @@ export function ruleColumns({ channelNames, controls }: RuleRows): Column<AlertR
       header: 'Channels',
       accessor: (r) => channelsOf(r, channelNames),
       kind: 'text',
-      wrap: true,
       priority: 'low',
     },
     {
@@ -90,7 +88,8 @@ export function ruleColumns({ channelNames, controls }: RuleRows): Column<AlertR
       accessor: () => 'Edit Delete',
       cell: (r) => createElement(RuleActions, { rule: r, controls }),
       kind: 'status',
-      wrap: true,
+      // Two icons side by side.
+      min: 10,
       priority: 'essential',
     },
   ];
@@ -114,8 +113,7 @@ export function firingColumns(zone: string): Column<AlertFiringView>[] {
           alert: f.seq,
           held: Boolean(f.heldSince),
         }),
-      kind: 'text',
-      wrap: true,
+      kind: 'identifier',
       priority: 'essential',
     },
     {
@@ -220,7 +218,7 @@ export interface ChannelRows {
  */
 export function channelColumns({ now, controls }: ChannelRows): Column<NotificationChannelView>[] {
   return [
-    { id: 'name', header: 'Name', accessor: (c) => c.name, kind: 'text', wrap: true, priority: 'essential' },
+    { id: 'name', header: 'Name', accessor: (c) => c.name, kind: 'identifier', priority: 'essential' },
     { id: 'kind', header: 'Kind', accessor: (c) => kindLabel(c.kind), kind: 'status', priority: 'low' },
     {
       id: 'destination',
@@ -228,6 +226,7 @@ export function channelColumns({ now, controls }: ChannelRows): Column<Notificat
       accessor: (c) => `${destination(c.kind, c.config)}${missingSecretHint(c)}`,
       kind: 'text',
       wrap: true,
+      min: 16,
       priority: 'high',
     },
     { id: 'rules', header: 'Rules', accessor: (c) => c.boundRuleCount, kind: 'number', priority: 'low' },
@@ -238,6 +237,8 @@ export function channelColumns({ now, controls }: ChannelRows): Column<Notificat
       cell: (c) => createElement(ChannelHealth, { health: c.health, now }),
       kind: 'text',
       wrap: true,
+      // Room for a cause to read as a sentence, not a word a line.
+      min: 18,
       priority: 'high',
     },
     {
@@ -253,7 +254,8 @@ export function channelColumns({ now, controls }: ChannelRows): Column<Notificat
       accessor: () => 'Test Log Edit Delete',
       cell: (c) => createElement(ChannelActions, { channel: c, controls }),
       kind: 'status',
-      wrap: true,
+      // Four icons side by side.
+      min: 17,
       priority: 'essential',
     },
   ];
@@ -302,6 +304,8 @@ export function deliveryColumns(
       accessor: () => 'Retry',
       cell: retryControl,
       kind: 'status',
+      // The button's own box, wider than its word.
+      min: 10,
       priority: 'essential',
     },
   ];

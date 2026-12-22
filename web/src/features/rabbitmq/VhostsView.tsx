@@ -13,12 +13,12 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
-import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import { op, seg, useChange, useVhosts, type Vhost } from './api.ts';
 import { ChangeDialog } from './ChangeDialog.tsx';
 import { countOf, useWriteGate } from './gate.ts';
 import { QUEUE_TYPES } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const CREATE: ActionVerb = { verb: 'Create', past: 'Created', progressive: 'Creating' };
 const UPDATE: ActionVerb = { verb: 'Update', past: 'Updated', progressive: 'Updating' };
@@ -69,7 +69,7 @@ function columns(
       id: 'queues',
       header: 'Queues',
       accessor: (v) => v.queues,
-      cell: (v) => `${v.queues.toLocaleString()}${approx}`,
+      cell: (v) => `${formatNumber(v.queues)}${approx}`,
       kind: 'number',
       priority: 'essential',
     },
@@ -78,7 +78,7 @@ function columns(
       header: 'Messages ready',
       description: 'An estimate, read from the queues',
       accessor: (v) => v.messages,
-      cell: (v) => `${v.messages.toLocaleString()}${approx}`,
+      cell: (v) => `${formatNumber(v.messages)}${approx}`,
       kind: 'number',
       priority: 'high',
     },
@@ -87,7 +87,7 @@ function columns(
       header: 'Change',
       accessor: () => 'Edit Delete',
       cell: (v) => (
-        <Group gap="xs" wrap="nowrap">
+        <Group gap="sm" wrap="nowrap">
           <PermissionGate verdict={gate} what="changing a virtual host">
             <Button
               size="compact-xs"
@@ -239,26 +239,6 @@ export function VhostsView() {
         title="Virtual hosts"
         description="Separate namespaces of queues, exchanges, bindings and permissions on one cluster."
       />
-      <Toolbar
-        label="Virtual host actions"
-        // The notice sits on the toolbar's own row, beside the action that already sets its height, so it arriving
-        // with the data moves nothing below it.
-        start={
-          complete ? null : (
-            <Text size="xs" role="status" truncate miw={0}>
-              <StatusBadge tone="warning">The counts are not complete</StatusBadge> The read was cut short, so the queue
-              and message counts are lower bounds.
-            </Text>
-          )
-        }
-        end={
-          <PermissionGate verdict={gate} what="creating a virtual host">
-            <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => open(null)}>
-              Create a virtual host
-            </Button>
-          </PermissionGate>
-        }
-      />
       <DataTable
         label="Virtual hosts"
         storageKey="rabbitmq.vhosts"
@@ -267,6 +247,32 @@ export function VhostsView() {
         data={rows}
         rowKey={(v) => v.name}
         loading={vhosts.isPending}
+        // With no filter and one page of hosts these stand on the title's line; no row is spent on one button.
+        toolbar={{
+          start: complete ? null : (
+            <Text size="xs" role="status" truncate miw={0}>
+              <StatusBadge tone="warning">The counts are not complete</StatusBadge> The read was cut short, so the queue
+              and message counts are lower bounds.
+            </Text>
+          ),
+          end: vhosts.hasNextPage ? (
+            <Button
+              size="xs"
+              variant="default"
+              loading={vhosts.isFetchingNextPage}
+              onClick={() => void vhosts.fetchNextPage()}
+            >
+              Load more virtual hosts
+            </Button>
+          ) : null,
+          primary: (
+            <PermissionGate verdict={gate} what="creating a virtual host">
+              <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => open(null)}>
+                Create a virtual host
+              </Button>
+            </PermissionGate>
+          ),
+        }}
         error={vhosts.isError ? <ErrorState error={vhosts.error} onRetry={() => void vhosts.refetch()} /> : undefined}
         empty={
           <EmptyState
@@ -276,16 +282,6 @@ export function VhostsView() {
           />
         }
       />
-      {vhosts.hasNextPage ? (
-        <Button
-          size="xs"
-          variant="default"
-          loading={vhosts.isFetchingNextPage}
-          onClick={() => void vhosts.fetchNextPage()}
-        >
-          Load more virtual hosts
-        </Button>
-      ) : null}
       <VhostDialog
         key={`${existing}/${editing?.name ?? ''}`}
         existing={existing}

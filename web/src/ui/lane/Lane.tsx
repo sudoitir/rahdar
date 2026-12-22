@@ -4,6 +4,7 @@ import { useElementSize } from '@mantine/hooks';
 import classes from './Lane.module.css';
 import { fillOf, LANE_STEPS, overflows, roadsOf } from './scale.ts';
 import { channelPath } from './shape.ts';
+import { formatNumber } from '../number.ts';
 
 /** Colour is only for what is wrong; a lane that works, however busy, is quiet. */
 export type LaneTone = 'quiet' | 'warning' | 'danger';
@@ -100,7 +101,7 @@ function Exit({ g, reading, weight }: Readonly<{ g: LaneGeometry; reading: LaneR
   return <Road x={x} length={g.road} h={g.height} rate={reading.leaving} weight={weight} />;
 }
 
-const figure = (waiting: number) => waiting.toLocaleString('en-US');
+const figure = formatNumber;
 
 /** About how wide words are at the size they are written on a load, with the room they need at both ends. */
 const widthOf = (words: string) => words.length * 6.4 + 18;

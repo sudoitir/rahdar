@@ -42,7 +42,7 @@ export function auditColumns(zone: string): Column<AuditEventView>[] {
       priority: 'essential',
     },
     { id: 'user', header: 'User', accessor: (e) => e.username ?? 'anonymous', kind: 'identifier', priority: 'high' },
-    { id: 'action', header: 'Action', accessor: (e) => e.action, kind: 'code', priority: 'high' },
+    { id: 'action', header: 'Action', accessor: (e) => e.action, kind: 'code', priority: 'high', min: 20 },
     { id: 'target', header: 'Target', accessor: targetOf, kind: 'identifier', priority: 'high' },
     { id: 'count', header: 'Count', accessor: (e) => e.affectedCount ?? '—', kind: 'number', priority: 'high' },
     {

@@ -16,7 +16,6 @@ import {
   type IconProps,
 } from '@tabler/icons-react';
 
-import { branding } from '../../branding.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
@@ -94,10 +93,10 @@ function Intro({
     <Section
       title="Support bundle"
       variant="card"
-      description={`Everything a maintainer needs to diagnose a problem, in one file: versions and environment, settings, health, features and plugins, a thread dump and the recent logs of this ${branding.productShortName}.`}
+      description="Versions, settings, health, plugins, a thread dump and recent logs, in one file."
     >
       {error ? <ErrorState error={error} onRetry={onPrepare} /> : null}
-      <List spacing="xs" size="sm" center>
+      <List spacing="xs" size="sm" center listStyleType="none" className={classes.promises}>
         {promise(IconShieldLock, 'Passwords, tokens, keys and credentials in URLs are replaced with [redacted].')}
         {promise(IconMailOff, 'No message bodies or properties are included, whatever the governance policy.')}
         {promise(IconWifiOff, 'Built on this server. Nothing is uploaded anywhere; it works offline.')}
@@ -177,7 +176,7 @@ function Review({ bundle, onPrepareAgain }: Readonly<{ bundle: BundleView; onPre
   return (
     <Section
       title="Review the bundle"
-      description="This is exactly what the file will contain. Select a section to read it; clear its box to leave it out."
+      description="Exactly what the file will contain. Clear a box to leave a section out."
       actions={
         <Button variant="default" leftSection={<IconRefresh size="1rem" aria-hidden />} onClick={onPrepareAgain}>
           Prepare again
@@ -193,9 +192,7 @@ function Review({ bundle, onPrepareAgain }: Readonly<{ bundle: BundleView; onPre
             </Text>
             <Text size="sm">A prepared bundle is kept for ten minutes. Prepare it again to download current data.</Text>
           </Stack>
-          <Button size="compact-sm" onClick={onPrepareAgain}>
-            Prepare again
-          </Button>
+          <Button onClick={onPrepareAgain}>Prepare again</Button>
         </Group>
       )}
 
@@ -233,7 +230,7 @@ function Review({ bundle, onPrepareAgain }: Readonly<{ bundle: BundleView; onPre
               </Text>
             )}
           </Group>
-          <Group gap="sm">
+          <Group gap="var(--as-space-control)">
             {kept.length === 0 && (
               <Text size="sm" className={classes.hint}>
                 Keep at least one section to download.

@@ -22,6 +22,7 @@ import {
   signOf,
   standOfRow,
 } from '../../kernel/lanes/readings.ts';
+import { RowName } from '../../kernel/lanes/RowName.tsx';
 import { Signed } from '../../kernel/lanes/Signed.tsx';
 import { TroubleRows } from '../../kernel/lanes/TroubleRows.tsx';
 import {
@@ -42,6 +43,7 @@ import { clockLabel, serverNow } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { WideLane } from '../../ui/lane/Lane.tsx';
+import { MiddleTruncate } from '../../ui/table/index.ts';
 import { NoClusters, RegisterCluster } from '../clusters/index.ts';
 import {
   useEstateOverview,
@@ -76,8 +78,8 @@ function Lead({ trouble }: Readonly<{ trouble: Trouble }>) {
           waiting
         </p>
         <p className={classes.leadName}>
-          <Link to={trouble.to} search={trouble.search as never} className={classes.leadLink}>
-            {trouble.name}
+          <Link to={trouble.to} search={trouble.search as never} className={classes.leadLink} title={trouble.name}>
+            <MiddleTruncate text={trouble.name} />
           </Link>
           <span className={classes.dim}>
             {[whereOf(trouble), trouble.fact === stateOf(trouble) ? '' : lowerFirst(trouble.fact)]
@@ -116,7 +118,13 @@ function Rest({ items }: Readonly<{ items: Trouble[] }>) {
     <>
       <TroubleRows items={long && !all ? items.slice(0, LISTED) : items} />
       {long ? (
-        <Button variant="subtle" size="compact-sm" aria-expanded={all} onClick={() => setAll(!all)}>
+        <Button
+          variant="subtle"
+          size="compact-sm"
+          className={classes.show}
+          aria-expanded={all}
+          onClick={() => setAll(!all)}
+        >
           {all ? 'Show fewer' : `Show all ${items.length}`}
         </Button>
       ) : null}
@@ -173,18 +181,13 @@ function Clusters({ clusters, troubles }: Readonly<{ clusters: Placed[]; trouble
           const words = part ? `, ${count(part.waiting)} of them on ${part.name}` : '';
           const old =
             c.freshness.state === 'STALE' && c.freshness.asOf
-              ? `, read ${duration((serverNow() - Date.parse(c.freshness.asOf)) / 1_000)} ago`
+              ? `Read ${duration((serverNow() - Date.parse(c.freshness.asOf)) / 1_000)} ago`
               : '';
           return (
             <li key={c.id} className={table.row}>
-              <span className={rowClasses.name}>
-                <Link to={`/clusters/${c.id}`} className={rowClasses.link}>
-                  {c.name}
-                </Link>
-                <span className={rowClasses.dim}>
-                  {systemWord(c.system.name)}
-                  {old}
-                </span>
+              <span className={classes.cluster}>
+                <RowName name={c.name} to={`/clusters/${c.id}`} place={systemWord(c.system.name)} />
+                {old ? <span className={rowClasses.dim}>{old}</span> : null}
               </span>
               <Rate flow={c.arriving} />
               <div className={table.lane}>
@@ -246,7 +249,7 @@ function Charts({
     <div style={{ blockSize: HEIGHT }} aria-busy />
   );
   return (
-    <div className={classes.charts}>
+    <div className={`${classes.charts} ${classes.history}`}>
       <section aria-labelledby="dash-rate">
         <div className={classes.chartHead}>
           <h2 id="dash-rate">Messages a second</h2>
@@ -401,17 +404,18 @@ function Backlogs({ overview, troubles }: Readonly<{ overview: Overview; trouble
           title={<h2 id="dash-backlogs">{troubles.some((t) => t.lane) ? 'Also waiting' : 'Largest backlogs'}</h2>}
           roads={false}
           state={form === 'channel'}
+          rows={backlogs.length > 0}
         />
       </div>
       <ul className={rowClasses.rows} data-form={form}>
         {backlogs.map((b) => {
-          const from = b.destination && b.destination !== b.name ? `, on ${b.destination}` : '';
           const stand = standOfRow(b);
           return (
             <LaneRow
               key={`${b.cluster.id}:${b.subscriptionId}`}
               name={b.name}
-              beside={`${b.cluster.name}${from}`}
+              place={b.cluster.name}
+              beside={b.destination && b.destination !== b.name ? `on ${b.destination}` : undefined}
               to={`/clusters/${b.cluster.id}/subscriptions`}
               search={{ subscription: b.subscriptionId }}
               reading={{ waiting: stand.waiting, arriving: null, leaving: null, exit: 'open', tone: 'quiet' }}

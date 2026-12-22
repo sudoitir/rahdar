@@ -251,10 +251,10 @@ describe('ConfigDiffView', () => {
     serve();
     renderWithProviders(<ConfigDiffView />);
 
-    const link = await screen.findByRole('link', { name: 'declared configuration' });
+    const link = await screen.findByRole('link', { name: 'Configuration' });
     expect(link).toHaveAttribute('href', '/clusters/c1/artemis/configuration');
-    expect(link.parentElement).toHaveTextContent('compares the nodes with each other');
-    expect(link.parentElement).toHaveTextContent('every live node against what you declared');
+    expect(link.parentElement).toHaveTextContent('Each node against the majority');
+    expect(link.parentElement).toHaveTextContent('What you declared is compared under Configuration');
   });
 
   it('states why the comparison failed when the request fails, and offers it again', async () => {

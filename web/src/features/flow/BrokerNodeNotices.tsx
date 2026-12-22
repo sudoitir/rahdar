@@ -4,6 +4,7 @@ import { CodeHighlight } from '@mantine/code-highlight';
 import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { FlowBrokerNodeView } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const TITLES: Record<string, string> = {
   UNREACHABLE: 'did not answer',
@@ -41,9 +42,9 @@ export function BrokerNodeNotices({ nodes }: Readonly<{ nodes: FlowBrokerNodeVie
       {truncated.map((node) => (
         <Section key={node.nodeId} variant="card" title={`${node.name ?? 'A node'} was partly sampled`}>
           <Text size="sm">
-            Read {node.producersSeen} of {node.producersTotal} producers and {node.consumersSeen} of{' '}
-            {node.consumersTotal} consumers. Rates cover the sampled clients only. Raise “Rows read per node” in
-            Settings to sample more of this node.
+            Read {formatNumber(node.producersSeen)} of {formatNumber(node.producersTotal)} producers and{' '}
+            {formatNumber(node.consumersSeen)} of {formatNumber(node.consumersTotal)} consumers. Rates cover the sampled
+            clients only. Raise “Rows read per node” in Settings to sample more of this node.
           </Text>
         </Section>
       ))}

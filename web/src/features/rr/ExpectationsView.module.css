@@ -8,7 +8,9 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
   align-items: start;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--as-space-label) var(--as-space-control);
+  /* Four fields to a row at most: a fifth track would leave them short of the end. */
+  max-inline-size: 64rem;
 }
 
 /* Everything that can grow: the reply-address help and resolution preview. On its
@@ -23,5 +25,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mantine-spacing-md);
+  gap: var(--as-space-control) var(--mantine-spacing-lg);
+  margin-block-start: var(--as-space-controls);
 }

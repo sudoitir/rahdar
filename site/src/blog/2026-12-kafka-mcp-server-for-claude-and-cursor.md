@@ -164,7 +164,7 @@ Then it asks for a preview. This is the call, as it travels:
 }
 ~~~
 
-The answer lists, partition by partition, where the group is now, where it would move and how many records it would skip, who still holds the group, and an `etag`. If the group still has members, the preview says so and names them: Kafka only lets an empty group's offsets be changed, and Rahdar does not pretend otherwise. A person sees the same preview in the UI:
+The answer lists, partition by partition, where the group is now, where it would move and how many records it would skip, who still holds the group, and an `etag`. If the group still has members, the preview says so and names them: Kafka only lets an empty group's offsets be changed, and Rahdar does not pretend otherwise. A person sees the same preview on the group's **Reset offsets…** page:
 
 ![The reset-offsets preview in Rahdar: each partition's current and new offset and the records skipped, with a press-and-hold button that names the partition count](/blog/2026-12-kafka-mcp-server-for-claude-and-cursor/offset-reset-light.webp)
 
@@ -178,20 +178,20 @@ With the gate on, the tool does not run the reset. It answers:
 
 ~~~text
 Held for approval: <what the reset does> (request <id>). A second person must
-approve it in Rahdar: /approvals/<id>
+approve it in Rahdar: /operations/<id>
 ~~~
 
-The assistant can tell you it is waiting, and that is all it can do. When someone else approves, the reset runs against the state it was approved for and checks the group again first. The audit trail keeps the offsets before and after, so you can reset back.
+The assistant can tell you it is waiting, and that is all it can do. When someone else approves, the reset runs against the state it was approved for and checks the group again first. The audit trail keeps the offsets before and after, so you can put it back.
 
 ## The approval gate, honestly {#the-approval-gate-honestly}
 
-Rahdar holds gated operations in its service layer, for the UI, the REST API and MCP alike, and asks one **approval provider** whether each one may run. The provider is a plugin: Rahdar ships the gate, the request pages and the Approve and Reject buttons, and a plugin decides which operations need a second person. The [plugin guide](/guide/plugins#approval-providers) shows how to write one. Three rules hold whatever the policy says:
+Rahdar holds gated operations in its service layer, for the UI, the REST API and MCP alike. **Approval policies** say which operations need a second person. They are part of Rahdar, and with none nothing is held: [Approvals](/guide/approvals) shows how to turn them on. A plugin can decide in their place, and the [plugin guide](/guide/plugins#approval-providers) shows how to write one. Three rules hold either way:
 
-- **Nobody approves their own request.** A request needs someone other than the requester, so Rahdar refuses an access change that would leave fewer than two approvers while a provider is enforcing.
-- **The gate fails closed.** While the provider is installing, failed or incompatible, gated operations do not run and the caller is told approvals are unavailable. Only disabling or uninstalling the provider disarms it.
-- **An assistant is always an assistant.** Every MCP call reaches the gate marked as an agent's, whatever token sent it, so a policy can hold assistants for operations it lets people run directly.
+- **Nobody approves their own request.** A request needs someone other than the requester, so Rahdar refuses an access change that would leave fewer than two approvers while anything can be held.
+- **The gate fails closed.** While the policies cannot be read, or a plugin that decides is installing, failed or incompatible, gated operations do not run and the caller is told approvals are unavailable. The way around it is a break-glass setting that only whoever runs the deployment can turn on, and every change that passes by it is audited.
+- **An assistant is always an assistant.** Every MCP call reaches the gate marked as an agent's, whatever token sent it, and an assistant can never approve. Rahdar's own policies hold people and assistants alike; a plugin can hold assistants for operations it lets people run directly.
 
-If you do not run a provider, the other protections still apply: previews, `etag` checks, `confirm`, the key's own permissions and the audit trail.
+Without a policy, the other protections still apply: previews, `etag` checks, `confirm`, the key's own permissions and the audit trail.
 
 ## Everything is on the record {#everything-is-on-the-record}
 

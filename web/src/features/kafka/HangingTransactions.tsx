@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Button, Group, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Stack, Text, TextInput } from '@mantine/core';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
@@ -10,6 +10,7 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Section } from '../../ui/Section.tsx';
+import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import {
   useAbortHanging,
@@ -18,10 +19,11 @@ import {
   type HangingAbortPreview,
   type HangingTransaction,
 } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const ABORT: ActionVerb = { verb: 'Abort', past: 'Aborted', progressive: 'Aborting' };
 
-const plural = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? '' : 's'}`;
+const plural = (n: number, noun: string) => `${formatNumber(n)} ${noun}${n === 1 ? '' : 's'}`;
 
 /** A figure the broker did not give is said so: an absent number reads as zero, which is the most misleading answer. */
 const orNotReported = (n: number | null | undefined, render: (n: number) => string): string =>
@@ -175,7 +177,7 @@ function hangingColumns(
     {
       id: 'partition',
       header: 'Partition',
-      accessor: (transaction) => transaction.partition,
+      accessor: (transaction) => String(transaction.partition),
       kind: 'number',
       priority: 'essential',
     },
@@ -194,7 +196,7 @@ function hangingColumns(
       header: 'Records held back',
       short: 'Held back',
       description: 'Records after its start that a read-committed consumer cannot reach',
-      accessor: (transaction) => orNotReported(transaction.recordsHeldBack, (count) => count.toLocaleString()),
+      accessor: (transaction) => orNotReported(transaction.recordsHeldBack, formatNumber),
       kind: 'number',
       priority: 'high',
     },
@@ -209,7 +211,7 @@ function hangingColumns(
     {
       id: 'abort',
       header: 'Change',
-      accessor: () => '',
+      accessor: () => 'Abort…',
       cell: (transaction) => {
         const gate = rowGate(abortGate, transaction);
         return (
@@ -283,7 +285,7 @@ export function HangingTransactions({ clusterId }: Readonly<{ clusterId: string 
       <EmptyState
         kind="empty"
         title="Nothing has been looked for yet"
-        description="A hanging transaction is open on a partition but unknown to its coordinator, so no timeout ends it and it holds back every consumer that reads committed records. Finding them reads every partition in scope, so it runs when you ask, for the cluster or for one topic."
+        description="One holds back every consumer that reads committed records. Finding them reads every partition of the topics in scope."
       />
     );
   } else {
@@ -329,31 +331,36 @@ export function HangingTransactions({ clusterId }: Readonly<{ clusterId: string 
   return (
     <Section
       title="Hanging transactions"
-      description="The ones no timeout will end: found on demand, and aborted one partition at a time."
+      description="The coordinator has lost track of these, so no timeout ends them."
     >
-      <Stack gap="sm">
-        <Group align="flex-end" gap="sm">
-          <TextInput
-            size="xs"
-            label="Topic"
-            description="Leave empty to look at every topic."
-            value={topic}
-            onChange={(e) => setTopic(e.currentTarget.value)}
-            w="18rem"
-          />
-          <PermissionGate verdict={readGate} what="looking for hanging transactions">
-            <Button
+      <Toolbar
+        label="Hanging transactions search"
+        start={
+          <>
+            <TextInput
               size="xs"
-              variant="default"
-              disabled={readGate.kind === 'blocked'}
-              loading={find.isPending && !next}
-              onClick={() => run()}
-            >
-              Find hanging transactions
-            </Button>
-          </PermissionGate>
-        </Group>
-        <div aria-live="polite">{body}</div>
+              label="Topic"
+              placeholder="Every topic"
+              value={topic}
+              onChange={(e) => setTopic(e.currentTarget.value)}
+              w="18rem"
+            />
+            <PermissionGate verdict={readGate} what="looking for hanging transactions">
+              <Button
+                size="xs"
+                variant="default"
+                disabled={readGate.kind === 'blocked'}
+                loading={find.isPending && !next}
+                onClick={() => run()}
+              >
+                Find hanging transactions
+              </Button>
+            </PermissionGate>
+          </>
+        }
+      />
+      <Stack gap="md" aria-live="polite">
+        {body}
       </Stack>
       <AbortHangingDialog
         clusterId={clusterId}

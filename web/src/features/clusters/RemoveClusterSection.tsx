@@ -56,7 +56,7 @@ export function RemoveClusterSection({ clusterId }: Readonly<{ clusterId: string
         ) : null}
 
         <Button
-          variant="default"
+          variant="danger"
           disabled={denied}
           className={classes.start}
           onClick={() => {

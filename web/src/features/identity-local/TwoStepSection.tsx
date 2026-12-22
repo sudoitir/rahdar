@@ -43,7 +43,7 @@ interface Outcome {
 const returnTo = () => `${globalThis.location.pathname}${globalThis.location.search}`;
 
 /** The height of the section for an account with an authenticator app, recovery codes and no passkeys or trusted devices. */
-const SECTION_BLOCK = '19.125rem';
+const SECTION_BLOCK = '16.875rem';
 
 /**
  * Account section: the signed-in password user's second factors, local or a plugin's sign-in (ADR-0143, ADR-0156) — the authenticator app, passkeys,
@@ -95,7 +95,7 @@ function TwoStep({ status }: Readonly<{ status: MfaStatusView }>) {
       <RecoveryCodesBlock status={status} onRegenerate={() => setPending({ kind: 'regenerate' })} />
       <TrustedDevicesBlock devices={devices} trusted={status.trustedDevices} now={now} />
 
-      <div aria-live="polite">
+      <div aria-live="polite" className={classes.live}>
         {devices.busy ? (
           <Text size="sm" c="dimmed">
             Revoking…
@@ -391,9 +391,7 @@ function TrustedDevicesBlock({
     <Block
       title="Trusted devices"
       detail={
-        any
-          ? undefined
-          : 'None. When you sign in, you can trust that browser so it asks for your password only, until the trust expires. Trusted browsers are listed here.'
+        any ? undefined : 'None. A browser you trust at sign-in asks for your password only, until the trust expires.'
       }
       actions={
         any ? (

@@ -1,17 +1,18 @@
 import { useMemo } from 'react';
-import { Stack, Text } from '@mantine/core';
 
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { Section } from '../../ui/Section.tsx';
 import { useRrFlows } from './api.ts';
 import { FlowsTable } from './FlowsTable.tsx';
 import { STUCK_STATES } from './rrState.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** How many are stuck, in words; a failed read says the count is unknown, never zero. */
 function stuckWords(pending: boolean, failed: boolean, count: number): string {
   if (pending) return 'Reading the flows…';
   if (failed) return 'The flows could not be read, so how many are stuck is not known.';
-  return `${count} flow${count === 1 ? '' : 's'} timed out, orphaned, or dropped — oldest first.`;
+  return `${formatNumber(count)} flow${count === 1 ? '' : 's'} timed out, orphaned, or dropped — oldest first.`;
 }
 
 /**
@@ -36,11 +37,11 @@ export function StuckPanel({
   );
 
   return (
-    <Stack gap="sm">
-      {/* Always one sentence, so the table below does not move when the count arrives. */}
-      <Text size="sm" c="dimmed" role="status">
-        {stuckWords(query.isPending, query.isError, stuck.length)}
-      </Text>
+    <Section
+      title="Stuck flows"
+      // Always one sentence, so the table below does not move when the count arrives.
+      description={<span role="status">{stuckWords(query.isPending, query.isError, stuck.length)}</span>}
+    >
       <FlowsTable
         label="Stuck flows"
         storageKey="rr.stuck"
@@ -51,11 +52,11 @@ export function StuckPanel({
           <EmptyState
             kind="empty"
             title="No flow is stuck"
-            description="A flow is stuck when its request timed out, was never answered, or was answered by a responder Rahdar could not match to it. None is in that state right now, which is the healthy answer."
+            description="No traced request has timed out, been orphaned or been dropped."
           />
         }
         onSelect={onSelect}
       />
-    </Stack>
+    </Section>
   );
 }

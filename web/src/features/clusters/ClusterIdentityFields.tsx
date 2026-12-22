@@ -14,6 +14,8 @@ export function ClusterIdentityFields({
 }: Readonly<{ input: (path: Path) => object; nameHint: string }>) {
   const environments = useEnvironments();
   const options = (environments.data ?? []).map((e) => ({ value: e.id, label: e.name }));
+  // An empty choice is none, so the field offers no "clear" with nothing in it.
+  const environment = input('environmentId') as { value?: string | null };
   return (
     <>
       <TextInput label="Name" description={nameHint} {...input('name')} />
@@ -28,7 +30,8 @@ export function ClusterIdentityFields({
         data={options}
         disabled={options.length === 0}
         clearable
-        {...input('environmentId')}
+        {...environment}
+        value={environment.value || null}
       />
     </>
   );

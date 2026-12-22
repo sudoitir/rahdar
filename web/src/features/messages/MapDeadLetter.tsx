@@ -180,7 +180,7 @@ export function MapDeadLetter({ clusterId, preset }: Readonly<{ clusterId: strin
           />
         </FieldRow>
         {unplaced ? <ErrorState error={map.error} variant="inline" next="Nothing was added." /> : null}
-        <Group>
+        <Group gap="sm">
           <ManageGate verdict={gate} what="adding a dead-letter topic">
             <Button type="submit" size="xs" loading={map.isPending} disabled={gate.kind === 'blocked'}>
               {mode === 'edit' ? 'Save origins' : 'Add dead-letter topic'}

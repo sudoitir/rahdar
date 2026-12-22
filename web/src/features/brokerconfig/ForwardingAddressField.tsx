@@ -219,7 +219,7 @@ export function ForwardingAddressField({
                 ) : null}
               </Stack>
             ) : null}
-            <Group gap="xs" justify="flex-end">
+            <Group gap="sm" justify="flex-end">
               <Button variant="default" size="xs" onClick={collapse}>
                 Cancel
               </Button>

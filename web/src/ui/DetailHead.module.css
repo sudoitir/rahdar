@@ -1,12 +1,13 @@
 .head {
-  margin-block-end: 1rem;
+  margin-block-end: var(--as-space-title);
 }
 
 .row {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  min-block-size: 2rem;
+  gap: var(--as-space-control);
+  /* The height of the row of controls beside it, over the list. */
+  min-block-size: var(--as-control-h);
 }
 
 .title {
@@ -23,7 +24,7 @@
 .meta {
   display: flex;
   flex-wrap: wrap;
-  gap: 0 1rem;
+  gap: 0 var(--mantine-spacing-lg);
   margin: 0;
   color: var(--as-text-dimmed);
   font-size: var(--as-font-size-sm);
@@ -31,6 +32,7 @@
 
 .actions {
   display: flex;
-  gap: 0.5rem;
-  margin-block-start: 0.75rem;
+  flex-wrap: wrap;
+  gap: var(--as-space-control);
+  margin-block-start: var(--as-space-controls);
 }

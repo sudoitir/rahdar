@@ -28,6 +28,7 @@ import { ApplyTimeline } from './ApplyTimeline.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import classes from './Configuration.module.css';
 import { CONFIG_MANAGED_REASON, hazardClassWords, wireSectionLabel } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 export const APPLY_PERMISSION_LABEL = 'Apply declared configuration';
 
@@ -75,7 +76,7 @@ export function ReviewApplyDrawer({
   const title = scope?.label ? `Review & apply ${scope.label}` : `Review & apply revision ${flow.revision}`;
 
   return (
-    <Drawer opened={opened} onClose={onClose} title={title} position="right" size="xl" padding="md">
+    <Drawer opened={opened} onClose={onClose} title={title} position="right" size="xl">
       {/* Only the stage sentence is announced: a live region around the whole
           form re-reads the plan every time a checkbox moves, which buries the
           outcome it exists to carry. */}
@@ -347,7 +348,7 @@ function planBlockers(flow: Flow, unacknowledged: Hazard[]): string[] {
   }
   if (previewed?.overCap && !override) {
     blockers.push(
-      `The plan has ${previewed.plan.stepCount} steps, over the cap of ${previewed.stepCap}. Override it above to continue.`,
+      `The plan has ${formatNumber(previewed.plan.stepCount)} steps, over the cap of ${formatNumber(previewed.stepCap)}. Override it above to continue.`,
     );
   }
   if (previewed?.plan.stepCount === 0) blockers.push('Nothing to apply: every targeted node already matches.');
@@ -488,7 +489,7 @@ function PlanBody({
 
       {previewed.overCap ? (
         <Switch
-          label={`Override the step cap (${previewed.plan.stepCount} steps, cap ${previewed.stepCap})`}
+          label={`Override the step cap (${formatNumber(previewed.plan.stepCount)} steps, cap ${formatNumber(previewed.stepCap)})`}
           description="The cap exists so one apply cannot rewrite a whole cluster by accident. Overriding is recorded in the audit event."
           size="xs"
           checked={override}
@@ -536,8 +537,8 @@ function PlanSummary({
   return (
     <div className={classes.summaryBar}>
       <Text size="sm">
-        <b>{stepCount}</b> step{plural(stepCount)} · {targets.length} node{plural(targets.length)} · canary{' '}
-        {nodeNameOf(flow, canary ?? previewed.plan.canaryNodeId) ?? 'first live node'}
+        <b>{formatNumber(stepCount)}</b> step{plural(stepCount)} · {targets.length} node{plural(targets.length)} ·
+        canary {nodeNameOf(flow, canary ?? previewed.plan.canaryNodeId) ?? 'first live node'}
         {hazards.length > 0
           ? ` · ${hazards.length} hazard${plural(hazards.length)}, ${highCount} High`
           : ' · no hazards'}
@@ -625,7 +626,7 @@ function ConfirmStage({ flow, previewed }: Readonly<{ flow: Flow; previewed: Con
   return (
     <Section headingLevel={3} title="Confirm">
       <Text size="sm">
-        {previewed.plan.stepCount} management write{plural(previewed.plan.stepCount)} on{' '}
+        {formatNumber(previewed.plan.stepCount)} management write{plural(previewed.plan.stepCount)} on{' '}
         {targets.map((id) => nodeNameOf(flow, id) ?? id).join(', ')}, canary first, halting at the first failure.
         Nothing is rolled back if it halts; re-running converges. Steps that create queues or addresses destroy nothing;
         settings replace the broker's whole entry for their match.
@@ -686,7 +687,7 @@ function ResultStage({
           are attempted again.
         </Text>
       ) : null}
-      <Group>
+      <Group gap="sm">
         <Button size="xs" variant="default" onClick={flow.runPlan}>
           Plan again
         </Button>

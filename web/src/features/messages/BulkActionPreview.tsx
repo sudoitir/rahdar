@@ -11,6 +11,7 @@ import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { useMessageAction, type DryRunView, type MessageActionKind } from './api.ts';
 import { announceFailure, announceResult, destroys, messageCount, VERBS } from './outcomes.ts';
 import { DestinationPicker, targetIdOf, type SubscriptionView } from '../resources/index.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /**
  * By-selector action with a mandatory preview (ADR-0022). "Preview" runs `dryRun=true` and takes the
@@ -149,7 +150,7 @@ export function BulkActionPreview({
             <Stack gap="xs">
               <Text size="sm">
                 ≈ {messageCount(preview.affectedCount)} (estimate). Point-in-time count from the broker. Safety cap:{' '}
-                {preview.cap.toLocaleString()}.
+                {formatNumber(preview.cap)}.
               </Text>
               {overCap ? (
                 <Text size="sm">

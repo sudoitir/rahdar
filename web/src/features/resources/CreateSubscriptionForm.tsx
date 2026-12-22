@@ -276,7 +276,7 @@ export function CreateSubscriptionForm({
             <Text size="xs" c="dimmed">
               {hasErrors ? 'Fix the fields above to continue.' : ''}
             </Text>
-            <Group gap="xs">
+            <Group gap="sm">
               <Button variant="default" size="xs" onClick={close}>
                 {result ? 'Close' : 'Cancel'}
               </Button>

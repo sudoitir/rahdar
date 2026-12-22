@@ -3,8 +3,13 @@
 .section {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--as-space-heading);
   min-inline-size: 0;
+}
+
+/* A group inside this one stands clear of what is before it, but not of its own heading. */
+.section > :not(.header) + [data-as-section] {
+  margin-block-start: calc(var(--as-space-group) - var(--as-space-heading));
 }
 
 .section:focus-visible {
@@ -15,7 +20,7 @@
 .section[data-variant='card'] {
   --as-grid-bleed: 0;
 
-  padding: var(--mantine-spacing-lg);
+  padding: var(--as-space-card);
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--as-radius-surface);
   background: var(--as-surface-raised);
@@ -23,11 +28,16 @@
 }
 
 .header {
+  /* How far a control stands out over the heading's line, above it and below it. */
+  --lift: calc((var(--as-control-h) - 1em * var(--mantine-h2-line-height)) / 2);
+
   display: flex;
+  /* The heading's size, which the lift counts in. */
+  font-size: var(--mantine-h2-font-size);
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
+  gap: var(--as-space-control) var(--mantine-spacing-lg);
 }
 
 .header[data-beside] {
@@ -46,6 +56,44 @@
   min-inline-size: 0;
 }
 
+/* A control beside the heading stands on the middle of its line and out over it, into the space above the section: the
+   heading's words are on one height with a control or without. */
+.header:has(
+  > .actions
+    :global(
+      :is(
+        .mantine-Button-root,
+        .mantine-ActionIcon-root,
+        .mantine-Input-wrapper,
+        .mantine-SegmentedControl-root,
+        .mantine-Switch-root
+      )
+    )
+) {
+  row-gap: calc(var(--as-space-control) + var(--lift));
+}
+
+.header:has(
+    > .actions
+      :global(
+        :is(
+          .mantine-Button-root,
+          .mantine-ActionIcon-root,
+          .mantine-Input-wrapper,
+          .mantine-SegmentedControl-root,
+          .mantine-Switch-root
+        )
+      )
+  )
+  > .actions {
+  margin-block-start: calc(-1 * var(--lift));
+}
+
+/* A card's edge has no such space: there the first line is as tall as the control. */
+.section[data-variant='card'] > .header:has(> .actions :global(:is(.mantine-Button-root, .mantine-ActionIcon-root))) {
+  padding-block-start: var(--lift);
+}
+
 .title {
   overflow-wrap: anywhere;
   letter-spacing: var(--as-tracking-tight);
@@ -56,10 +104,19 @@
   max-inline-size: 70ch;
 }
 
+/* Said by what fills the section and not by the section itself: it stands as near to the heading all the same. */
+.header + .description {
+  margin-block-start: calc(var(--mantine-spacing-xxs) - var(--as-space-heading));
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--as-space-control);
   margin-inline-start: auto;
+}
+
+.actions:has(> [data-table-controls]:only-child:empty) {
+  display: none;
 }

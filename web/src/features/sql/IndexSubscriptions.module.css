@@ -5,7 +5,7 @@
 
 /* The form reads as a column of fields, not the width of the page. */
 .form {
-  max-inline-size: 32.5rem;
+  max-inline-size: 40rem;
 }
 
 /* A configuration is read whole: long lines wrap instead of running off the block. */

@@ -1,5 +1,12 @@
 import { cellText } from './measurement.ts';
 import type { Column } from './columns.ts';
+import { formatNumber } from '../number.ts';
+
+/** Whether a cell holds the needle, as it is shown or, for a count, without its commas. */
+function holds<T>(column: Column<T>, row: T, needle: string): boolean {
+  const value = column.accessor(row);
+  return [cellText(value, column.kind), cellText(value)].some((text) => text.toLowerCase().includes(needle));
+}
 
 /** The zero-based positions of the rows with a shown cell that contains the query, ignoring case. */
 export function findRows<T>(columns: readonly Column<T>[], data: readonly T[], query: string): number[] {
@@ -7,7 +14,7 @@ export function findRows<T>(columns: readonly Column<T>[], data: readonly T[], q
   if (needle === '') return [];
   const matches: number[] = [];
   for (let i = 0; i < data.length; i++) {
-    if (columns.some((column) => cellText(column.accessor(data[i])).toLowerCase().includes(needle))) matches.push(i);
+    if (columns.some((column) => holds(column, data[i], needle))) matches.push(i);
   }
   return matches;
 }
@@ -22,5 +29,5 @@ export function stepMatch(current: number, count: number, by: 1 | -1): number {
 export function findSummary(query: string, count: number, current: number): string {
   if (query.trim() === '') return '';
   if (count === 0) return 'No matches';
-  return `${current + 1} of ${count} ${count === 1 ? 'match' : 'matches'}`;
+  return `${formatNumber(current + 1)} of ${formatNumber(count)} ${count === 1 ? 'match' : 'matches'}`;
 }

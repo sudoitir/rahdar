@@ -30,6 +30,14 @@ resources; `access-rule:read` and `access-rule:write` (ACLs) and `transaction:re
 `access-rule:write`; **Viewer** gains `transaction:read` and `access-rule:read`. What each does is on
 [Apache Kafka](/guide/kafka#permissions).
 
+Two permissions are about [approvals](./approvals.md). Of the built-in roles only **Administrator** has them:
+
+- `approval:decide`: approve or reject changes that wait for a second person. It can be granted for the installation, an
+  environment or a cluster, and approving a change needs it on every cluster the change acts on.
+- `approval:manage`: choose which changes wait. It is global.
+
+At least two people need `approval:decide` for the whole installation before the first policy can be created.
+
 Some permissions need others: `subscription:purge` needs `subscription:read`, `message:send` and `message:produce`
 need `destination:read`. The role editor adds what is required and says so, and Rahdar refuses a role that
 lacks it.

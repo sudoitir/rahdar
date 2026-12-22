@@ -65,7 +65,7 @@ function columns(
       header: 'Change',
       accessor: () => 'Edit Clear',
       cell: (p) => (
-        <Group gap="xs" wrap="nowrap">
+        <Group gap="sm" wrap="nowrap">
           <PermissionGate verdict={gate} what="changing permissions">
             <Button
               size="compact-xs"
@@ -215,6 +215,18 @@ export function PermissionsView() {
           { name: 'user', label: 'User' },
         ]}
         end={
+          permissions.hasNextPage ? (
+            <Button
+              size="xs"
+              variant="default"
+              loading={permissions.isFetchingNextPage}
+              onClick={() => void permissions.fetchNextPage()}
+            >
+              Load more permissions
+            </Button>
+          ) : null
+        }
+        primary={
           <PermissionGate verdict={gate} what="setting permissions">
             <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => open(null)}>
               Set permissions
@@ -243,16 +255,6 @@ export function PermissionsView() {
           />
         }
       />
-      {permissions.hasNextPage ? (
-        <Button
-          size="xs"
-          variant="default"
-          loading={permissions.isFetchingNextPage}
-          onClick={() => void permissions.fetchNextPage()}
-        >
-          Load more permissions
-        </Button>
-      ) : null}
       <PermissionDialog
         key={`${existing}/${editing?.user ?? ''}`}
         clusterId={clusterId}

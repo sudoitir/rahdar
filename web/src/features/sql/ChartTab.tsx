@@ -7,8 +7,7 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import type { SearchGroupsEvent } from './api.ts';
 import classes from './ChartTab.module.css';
-
-const number = new Intl.NumberFormat('en-US');
+import { formatNumber } from '../../ui/number.ts';
 
 /** How many groups the bars show; the table below holds them all. */
 export const TOP_GROUPS = 20;
@@ -64,7 +63,7 @@ export function ChartTab({
       {
         id: 'count',
         header: atLeast ? 'Count (at least)' : 'Count',
-        accessor: (r) => (atLeast ? `≥ ${number.format(r.count)}` : r.count),
+        accessor: (r) => (atLeast ? `≥ ${formatNumber(r.count)}` : r.count),
         kind: 'number',
         priority: 'essential',
       },
@@ -79,7 +78,7 @@ export function ChartTab({
     <div className={classes.chart}>
       <div className={classes.line}>
         <Text size="sm" c="var(--as-text-dimmed)">
-          {`Counted over ${number.format(groups.countedOver)} messages examined.`}
+          {`Counted over ${formatNumber(groups.countedOver)} messages examined.`}
         </Text>
         {partial ? (
           <>
@@ -90,7 +89,7 @@ export function ChartTab({
         {groups.capped ? (
           <>
             <StatusBadge tone="warning">Group cap reached</StatusBadge>
-            <Text size="sm">{`Showing the first ${number.format(rows.length)} groups.`}</Text>
+            <Text size="sm">{`Showing the first ${formatNumber(rows.length)} groups.`}</Text>
           </>
         ) : null}
       </div>
@@ -106,8 +105,8 @@ export function ChartTab({
           gridProps={{ stroke: 'var(--as-chart-grid)' }}
           yAxisProps={{ width: 140, interval: 0 }}
           // A tick is a position on the axis, not a floor: the "at least" is in the title and the values.
-          xAxisProps={{ tickFormatter: (v: number) => number.format(v) }}
-          valueFormatter={(v) => (atLeast ? `≥ ${number.format(v)}` : number.format(v))}
+          xAxisProps={{ tickFormatter: (v: number) => formatNumber(v) }}
+          valueFormatter={(v) => (atLeast ? `≥ ${formatNumber(v)}` : formatNumber(v))}
           xAxisLabel={atLeast ? 'Count (at least)' : 'Count'}
           barProps={{ isAnimationActive: false }}
         />

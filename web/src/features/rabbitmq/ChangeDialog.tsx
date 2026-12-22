@@ -7,6 +7,7 @@ import { IdentityBasisNote } from '../../ui/IdentityBasisNote.tsx';
 import type { ActionVerb } from '../../ui/notify.ts';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import type { Change, PolicyPreview, RabbitMqDiff, RabbitMqPreview } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const DIFF_COLUMNS: Column<RabbitMqDiff>[] = [
   { id: 'key', header: 'Setting', accessor: (d) => d.key, kind: 'identifier', priority: 'essential' },
@@ -67,7 +68,7 @@ export function ChangeDialog<V, P extends RabbitMqPreview | PolicyPreview>({
               <Text size="sm">{preview.effect.detail}</Text>
               {preview.effect.count > 0 ? (
                 <Text size="sm" fw="medium">
-                  {preview.effect.count.toLocaleString()} {preview.effect.unit} affected
+                  {formatNumber(preview.effect.count)} {preview.effect.unit} affected
                 </Text>
               ) : null}
               {preview.effect.lines.length > 0 ? (

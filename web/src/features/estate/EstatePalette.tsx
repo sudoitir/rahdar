@@ -3,6 +3,7 @@ import { useNavigate } from '@tanstack/react-router';
 
 import type { PaletteSource } from '../../kernel/feature.ts';
 import { useEstateFind, type EstateFindItem } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** Where a match opens: a subscription's view or a destination's, on the cluster it belongs to, narrowed to its name. */
 function viewOf(item: EstateFindItem): string {
@@ -42,7 +43,7 @@ export const EstatePalette: PaletteSource = ({ query, opened, report }) => {
             ? [
                 {
                   id: 'estate-find-more',
-                  label: `${truncated.toLocaleString()} more match across clusters. Show all subscriptions matching "${query}"`,
+                  label: `${formatNumber(truncated)} more match across clusters. Show all subscriptions matching "${query}"`,
                   keywords: [query],
                   onClick: () => void navigate({ to: '/subscriptions', search: { q: query } }),
                 },

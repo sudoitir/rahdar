@@ -63,7 +63,7 @@ function NothingFiring({
     <EmptyState
       kind="empty"
       title="Nothing is firing"
-      description={`Every enabled rule is OK on ${where} you may read. A rule fires here after its pending period; rules are kept on each cluster’s Alerts.`}
+      description={`Every enabled rule is OK on ${where} you may read. Rules are on each cluster’s Alerts.`}
     />
   );
 }
@@ -102,11 +102,8 @@ export function EstateAlertsView() {
   const forbidden = refused && !search.cluster;
 
   return (
-    <Page>
-      <PageHeader
-        title="Alerts"
-        description="What is firing now, on every cluster you may read alerts on. Rules and history are on each cluster’s Alerts."
-      />
+    <Page fill>
+      <PageHeader title="Alerts" description="Firing now on every cluster you may read alerts on." />
       {forbidden ? (
         <ErrorState
           error={firing.error}
@@ -124,7 +121,6 @@ export function EstateAlertsView() {
                 onChange={(cluster) => write({ cluster: cluster ?? undefined })}
                 placeholder="All clusters"
                 clearable
-                size="xs"
                 w="14rem"
               />
             }
@@ -132,7 +128,7 @@ export function EstateAlertsView() {
           <DataTable
             label="Firing alerts"
             storageKey="alerting.estate"
-            height={{ maxRows: 15 }}
+            height="fill"
             columns={columns}
             data={firing.data?.data ?? []}
             rowKey={rowKey}

@@ -164,7 +164,7 @@ curl -s https://rahdar.example.com/mcp \
 }
 ~~~
 
-回答按分区列出 group 现在在哪里、会移到哪里、会跳过多少条记录，还有谁仍占着这个 group，以及一个 `etag`。如果 group 还有成员，预览会说明并列出它们的名字：Kafka 只允许修改空 group 的 offset，Rahdar 不会假装不是这样。人在界面里看到的是同一份预览：
+回答按分区列出 group 现在在哪里、会移到哪里、会跳过多少条记录，还有谁仍占着这个 group，以及一个 `etag`。如果 group 还有成员，预览会说明并列出它们的名字：Kafka 只允许修改空 group 的 offset，Rahdar 不会假装不是这样。人在该 group 的 **Reset offsets…** 页面上看到的是同一份预览：
 
 ![Rahdar 中的 offset 重置预览：每个分区当前和新的 offset、将跳过的记录数，以及写明分区数、需要长按的确认按钮](/blog/2026-12-kafka-mcp-server-for-claude-and-cursor/offset-reset-light.webp)
 
@@ -178,20 +178,20 @@ curl -s https://rahdar.example.com/mcp \
 
 ~~~text
 Held for approval: <what the reset does> (request <id>). A second person must
-approve it in Rahdar: /approvals/<id>
+approve it in Rahdar: /operations/<id>
 ~~~
 
 助手可以告诉你它在等，除此之外什么也做不了。另一个人批准后，重置按被批准时的状态执行，执行前还会再检查一次 group。审计记录保存了重置前后的 offset，需要时可以改回去。
 
 ## 关于审批关卡，实话实说 {#the-approval-gate-honestly}
 
-Rahdar 在服务层拦住受关卡控制的操作，界面、REST API 和 MCP 一视同仁，并询问唯一的**审批提供者**（approval provider）每个操作能否执行。提供者是一个插件：Rahdar 自带关卡、请求页面以及 Approve 和 Reject 按钮，由插件决定哪些操作需要第二个人。[插件指南](/zh/guide/plugins#approval-providers)讲了如何编写。不论策略怎么写，有三条规则始终成立：
+Rahdar 在服务层拦住受关卡控制的操作，界面、REST API 和 MCP 一视同仁。哪些操作需要第二个人，由**审批策略**决定。策略是 Rahdar 自带的，没有策略时什么都不会挂起；如何开启见[审批](/zh/guide/approvals)。也可以由插件代替它们做决定，[插件指南](/zh/guide/plugins#approval-providers)讲了如何编写。无论哪种方式，有三条规则始终成立：
 
-- **没人能批准自己的请求。** 每个请求都需要请求者以外的人，所以只要提供者在生效，Rahdar 就会拒绝让审批人少于两个的权限变更。
-- **关卡失败时是关闭的。** 提供者在安装中、出错或不兼容时，受控操作都不会执行，调用方会被告知审批暂不可用。只有停用或卸载提供者才会解除关卡。
-- **助手永远是助手。** 每个 MCP 调用到达关卡时都标记为 agent，不管用的是哪个令牌，所以策略可以拦下助手，同时允许人直接执行同样的操作。
+- **没人能批准自己的请求。** 每个请求都需要请求者以外的人，所以只要有变更可能被挂起，Rahdar 就会拒绝让审批人少于两个的权限变更。
+- **关卡失败时是关闭的。** 策略无法读取，或者负责决定的插件在安装中、出错或不兼容时，受控操作都不会执行，调用方会被告知审批暂不可用。要绕过它，只能使用 break-glass 设置：只有管理部署的人才能开启，每一项由此绕过的变更都会记入审计。
+- **助手永远是助手。** 每个 MCP 调用到达关卡时都标记为 agent，不管用的是哪个令牌，而且助手永远不能批准。Rahdar 自带的策略对人和助手一视同仁；插件则可以拦下助手，同时允许人直接执行同样的操作。
 
-如果你没有运行提供者，其他保护仍然有效：预览、`etag` 校验、`confirm`、密钥自身的权限和审计。
+没有策略时，其他保护仍然有效：预览、`etag` 校验、`confirm`、密钥自身的权限和审计。
 
 ## 一切都有记录 {#everything-is-on-the-record}
 

@@ -1,6 +1,7 @@
 import type { ApiError } from '../../kernel/api/request.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import type { AffectedView, DryRunView, MessageActionKind, PartialView } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** Every message operation's verb in its three forms, so a toast names it as its button does. */
 export const VERBS: Record<MessageActionKind | 'send' | 'purge' | 'produce', ActionVerb> = {
@@ -16,7 +17,7 @@ export const VERBS: Record<MessageActionKind | 'send' | 'purge' | 'produce', Act
 /** Whether the operation destroys messages, which is confirmed by typing the subscription's name. */
 export const destroys = (action: MessageActionKind): boolean => action === 'delete' || action === 'expire';
 
-export const messageCount = (n: number): string => `${n.toLocaleString()} message${n === 1 ? '' : 's'}`;
+export const messageCount = (n: number): string => `${formatNumber(n)} message${n === 1 ? '' : 's'}`;
 
 /**
  * Announces how an operation ended: done everywhere, or stopped part-way (the outcome that matters
@@ -33,7 +34,7 @@ export function announceResult(
   if ('notDone' in result) {
     notify.partial({
       action: VERBS[kind],
-      subject: `${result.affectedCount.toLocaleString()} of ${messageCount(requested)}`,
+      subject: `${formatNumber(result.affectedCount)} of ${messageCount(requested)}`,
       reached: `subscription "${subscriptionName}"`,
       next: `${result.error} Not ${VERBS[kind].past.toLowerCase()}: ${result.notDone.join(', ')}. Select them again to retry.`,
     });
@@ -42,7 +43,7 @@ export function announceResult(
   if (result.skippedCount > 0) {
     notify.succeeded({
       action: VERBS[kind],
-      subject: `subscription "${subscriptionName}", passing over ${result.skippedCount.toLocaleString()} record${result.skippedCount === 1 ? '' : 's'}`,
+      subject: `subscription "${subscriptionName}", passing over ${formatNumber(result.skippedCount)} record${result.skippedCount === 1 ? '' : 's'}`,
     });
     return;
   }

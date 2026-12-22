@@ -1,5 +1,6 @@
 import type { ConfigDeclarationView, ConfigDriftFindingView } from '../api.ts';
 import type { Section, WireSection } from '../words.ts';
+import { formatNumber } from '../../../ui/number.ts';
 
 /**
  * The routing graph, as data (ADR-0090 D8). Pure: a declaration and the stored
@@ -196,7 +197,7 @@ function referenced(nodes: Nodes, kind: 'address' | 'queue', name: string): stri
 function addressConnects(a: ConfigDeclarationView['document']['addresses'][number]): string {
   const types = a.routingTypes.join(' and ');
   if (!a.queues.length) return `routes ${types}, with no queue declared on it`;
-  return `routes ${types} to ${a.queues.length} queue${plural(a.queues.length)}`;
+  return `routes ${types} to ${formatNumber(a.queues.length)} queue${plural(a.queues.length)}`;
 }
 
 function addAddresses({ nodes, edges }: Builder, declaration: ConfigDeclarationView) {

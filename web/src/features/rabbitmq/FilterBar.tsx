@@ -11,10 +11,13 @@ export function FilterBar({
   label,
   fields,
   end,
+  primary,
 }: Readonly<{
   label: string;
   fields: { name: keyof FilterSearch; label: string }[];
   end?: React.ReactNode;
+  /** The list's own action, placed last. */
+  primary?: React.ReactNode;
 }>) {
   const search = useSearch({ strict: false }) as FilterSearch;
   const navigate = useNavigate();
@@ -42,6 +45,7 @@ export function FilterBar({
         />
       ))}
       end={end}
+      primary={primary}
     />
   );
 }

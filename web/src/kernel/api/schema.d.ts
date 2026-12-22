@@ -452,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approval-notice-routes/{channelId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["approvalRoutesGet"];
+        put: operations["approvalRoutesSet"];
+        post?: never;
+        delete: operations["approvalRoutesDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/plugins/{id}/license": {
         parameters: {
             query?: never;
@@ -5012,6 +5028,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approval-notice-routes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["approvalRoutesList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts/{seq}": {
         parameters: {
             query?: never;
@@ -6324,6 +6356,46 @@ export interface components {
             /** Format: date-time */
             changedAt: string;
             changedBy: string;
+        };
+        ApprovalNoticeRouteRequest: {
+            events: ("REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED" | "EXPIRED" | "SUCCEEDED" | "FAILED" | "REFUSED" | "OUTCOME_UNKNOWN")[];
+            /**
+             * @description SUMMARY says what is asked, by whom, where and until when. MINIMAL says only that there is a request and what became of it. Both have a link.
+             * @enum {string}
+             */
+            content: "SUMMARY" | "MINIMAL";
+            /** @description Only about clusters in these environments. Any when absent or empty. */
+            environmentIds?: string[];
+            /** @description Only about these clusters. Any when absent or empty. A request that also acts on another cluster is told as MINIMAL, and one for the whole installation is not told to a limited route. */
+            clusterIds?: string[];
+            /** @description The id of a plugin that tells this channel about approval requests itself. When absent, a changed route keeps what it has, and a new one stands aside for the plugin that decides now if the delivery log shows something it sent to this channel in the last 30 days. The log is kept as long as alert history. Empty for none. When that plugin is disabled, what it had not sent yet is lost, however much it is; only what is cancelled then is told by the route. */
+            standsAsideFor?: string;
+        };
+        ApprovalNoticeRouteView: {
+            /** Format: uuid */
+            channelId: string;
+            channel: string;
+            channelKind: string;
+            /** @description A channel that is off is told nothing. */
+            channelEnabled: boolean;
+            events: ("REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED" | "EXPIRED" | "SUCCEEDED" | "FAILED" | "REFUSED" | "OUTCOME_UNKNOWN")[];
+            /** @enum {string} */
+            content: "SUMMARY" | "MINIMAL";
+            /** @description Only about clusters in these environments; empty means any. */
+            environmentIds: string[];
+            /** @description Only about these clusters; empty means any. Both have to match when both are set. */
+            clusterIds: string[];
+            /** @enum {string} */
+            state: "SENDING" | "WAITING" | "STANDS_ASIDE" | "PLUGIN_NOT_RUNNING";
+            /** @description Whether what the channel is told has a link to the request. It has none while this installation does not know its public address. */
+            linked: boolean;
+            /** @description The plugin that tells this channel itself. The route is silent while it decides. */
+            standsAsideFor?: string | null;
+            /** @description The plugin that decides now and has sent something to this channel in the last 30 days, although the route does not stand aside for it. The channel is probably told twice. Null also when the delivery log is kept for a shorter time and shows nothing. */
+            alsoToldBy?: string | null;
+            /** Format: date-time */
+            updatedAt: string;
+            updatedBy: string;
         };
         PluginLicenseView: {
             /** @enum {string} */
@@ -9514,10 +9586,10 @@ export interface components {
              */
             exportedAt?: string;
             policies: components["schemas"]["ApprovalPolicyFilePolicy"][];
-            /** @description Reserved for which channels are told about requests. An import does not read it yet and says how many entries it passed over. */
-            notificationRoutes?: {
-                [key: string]: unknown;
-            }[] | null;
+            /** @description Which notification channels are told about approval requests. Absent says nothing about them. */
+            notificationRoutes?: components["schemas"]["ApprovalPolicyFileRoute"][] | null;
+            /** @description Written by an approval plugin: its permission whose holders manage its policies. An import uses it when the request names none. An export of the policies here leaves it out. */
+            managePermission?: string | null;
         };
         ApprovalPolicyFilePolicy: {
             /**
@@ -9527,6 +9599,24 @@ export interface components {
             id: string;
             /** @description Every version, in any order. The one with the highest number is the policy. */
             versions: components["schemas"]["ApprovalPolicyFileVersion"][];
+        };
+        ApprovalPolicyFileRoute: {
+            /**
+             * Format: uuid
+             * @description The id of the notification channel.
+             */
+            channelId: string;
+            /** @description What it is told about. */
+            events: ("REQUESTED" | "APPROVED" | "REJECTED" | "CANCELLED" | "EXPIRED" | "SUCCEEDED" | "FAILED" | "REFUSED" | "OUTCOME_UNKNOWN")[];
+            /**
+             * @description SUMMARY says what is asked, by whom and where. MINIMAL says only that there is a request and what became of it. MINIMAL when absent.
+             * @enum {string}
+             */
+            content?: "SUMMARY" | "MINIMAL";
+            /** @description Only about clusters in these environments. Any when absent or empty. */
+            environmentIds?: string[];
+            /** @description Only about these clusters. Any when absent or empty. */
+            clusterIds?: string[];
         };
         ApprovalPolicyFileVersion: {
             /**
@@ -9554,7 +9644,7 @@ export interface components {
             operationTypes?: {
                 [key: string]: string;
             };
-            /** @description While a plugin decides: its permission whose holders manage policies. They get approval:manage where they hold it. The plugin's approvers get approval:decide in any case. */
+            /** @description While a plugin decides: its permission whose holders manage policies. They get approval:manage where they hold it. The one in the file when absent. The plugin's approvers get approval:decide in any case. */
             managePermission?: string | null;
             /** @description Take the other policies when one cannot be taken. False when absent. */
             leaveOutInvalid?: boolean;
@@ -9567,11 +9657,8 @@ export interface components {
             policies: components["schemas"]["ImportedPolicyView"][];
             /** @description The roles that get a permission because they hold the plugin's. */
             grants: components["schemas"]["ImportedGrantView"][];
-            /**
-             * Format: int32
-             * @description Entries of notificationRoutes, which are not read yet.
-             */
-            notificationRoutesPassedOver: number;
+            /** @description What happens to each entry of notificationRoutes. One that is left out holds nothing back. */
+            notificationRoutes: components["schemas"]["ImportedRouteView"][];
         };
         ImportedGrantView: {
             /** Format: uuid */
@@ -9602,6 +9689,16 @@ export interface components {
              */
             versionsAdded: number;
             /** @description Why it is left out. */
+            reason?: string | null;
+        };
+        ImportedRouteView: {
+            /** Format: uuid */
+            channelId?: string | null;
+            /** @description The channel's name; null when there is no such channel. */
+            channel?: string | null;
+            /** @enum {string} */
+            outcome: "NEW" | "CHANGED" | "UNCHANGED" | "REMOVED" | "KEPT_HERE" | "LEFT_OUT";
+            /** @description Why it is left out or not used. */
             reason?: string | null;
         };
         NoteRequest: {
@@ -14445,6 +14542,21 @@ export interface components {
             /** Format: date-time */
             expiresAt: string;
         };
+        PagedViewApprovalNoticeRouteView: {
+            data: components["schemas"]["ApprovalNoticeRouteView"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
+        };
         ClusterFiringCountView: {
             /**
              * Format: uuid
@@ -14540,6 +14652,12 @@ export interface components {
             /** Format: date-time */
             requestedAt: string;
         };
+        NoticeRouteTakingOverView: {
+            /** Format: uuid */
+            channelId: string;
+            channel: string;
+            says: string;
+        };
         PluginApprovalsView: {
             pluginId: string;
             holdsNow: boolean;
@@ -14554,6 +14672,7 @@ export interface components {
             /** Format: date-time */
             handedOverAt?: string | null;
             handedOverBy?: string | null;
+            noticeRoutes: components["schemas"]["NoticeRouteTakingOverView"][];
         };
         PluginRemovalView: {
             approvals?: components["schemas"]["PluginApprovalsView"] | null;
@@ -18375,6 +18494,207 @@ export interface operations {
             };
             path: {
                 policyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    approvalRoutesGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalNoticeRouteView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    approvalRoutesSet: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalNoticeRouteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalNoticeRouteView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    approvalRoutesDelete: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                channelId: string;
             };
             cookie?: never;
         };
@@ -39062,6 +39382,61 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ApprovalPolicyFile"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    approvalRoutesList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagedViewApprovalNoticeRouteView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

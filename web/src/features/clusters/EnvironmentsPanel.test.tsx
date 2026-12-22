@@ -22,7 +22,7 @@ describe('EnvironmentsPanel', () => {
     renderWithProviders(<EnvironmentsPanel />);
 
     expect(await screen.findByText('production')).toBeInTheDocument();
-    expect(screen.getByText(/^1 environment\./)).toBeInTheDocument();
+    expect(screen.getByText(/^1 environment$/)).toBeInTheDocument();
   });
 
   it('says the permission is missing instead of loading forever', async () => {
@@ -36,7 +36,7 @@ describe('EnvironmentsPanel', () => {
     server.use(http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))));
     renderWithProviders(<EnvironmentsPanel />);
 
-    expect(await screen.findByText(/^0 environments\./)).toBeInTheDocument();
+    expect(await screen.findByText(/^0 environments$/)).toBeInTheDocument();
   });
 
   it('creates an environment from the form', async () => {
@@ -51,8 +51,8 @@ describe('EnvironmentsPanel', () => {
     const user = userEvent.setup();
     renderWithProviders(<EnvironmentsPanel />);
 
-    await screen.findByText(/^0 environments\./);
-    await user.click(screen.getByRole('button', { name: 'New environment' }));
+    await screen.findByText(/^0 environments$/);
+    await user.click(screen.getAllByRole('button', { name: 'New environment' })[0]);
     await user.type(await screen.findByLabelText(/Name/), 'production');
     await user.click(screen.getByRole('button', { name: 'Save' }));
 
@@ -78,7 +78,7 @@ describe('EnvironmentsPanel', () => {
     const confirm = within(dialog).getByRole('button', { name: 'Delete environment' });
     await holdButton(confirm);
 
-    expect(await screen.findByText(/^0 environments\./)).toBeInTheDocument();
+    expect(await screen.findByText(/^0 environments$/)).toBeInTheDocument();
   });
 
   it('teaches what an environment is when there is none, with the way to create one', async () => {

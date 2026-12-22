@@ -59,6 +59,7 @@ import { seconds, StatusLine } from './StatusLine.tsx';
 import { searchRowKey, useSqlStream } from './useSqlStream.ts';
 import { useKeysWithin } from './useKeysWithin.ts';
 import classes from './SearchView.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 const EXPORT: ActionVerb = { verb: 'Export', past: 'Exported', progressive: 'Exporting' };
 
@@ -406,7 +407,7 @@ function Workspace({
     );
     notify.succeeded({
       action: EXPORT,
-      subject: `${shown.length} rows in view as ${format.toUpperCase()}. Only the rows on screen are in the file`,
+      subject: `${formatNumber(shown.length)} rows in view as ${format.toUpperCase()}. Only the rows on screen are in the file`,
     });
   };
 
@@ -525,7 +526,7 @@ function Workspace({
     const cause =
       examined === 0
         ? `No message was read from ${read} cluster${read === 1 ? '' : 's'}. What the query names may hold nothing in this window, or the broker returned nothing to read.`
-        : `Searched ${new Intl.NumberFormat('en-US').format(examined)} messages in ${read} cluster${read === 1 ? '' : 's'}. Widen the time window or remove a filter.`;
+        : `Searched ${formatNumber(examined)} messages in ${read} cluster${read === 1 ? '' : 's'}. Widen the time window or remove a filter.`;
     return (
       <EmptyState
         kind="empty"
@@ -690,7 +691,7 @@ function Workspace({
                     onlyCluster={filter}
                     caption={
                       sampled
-                        ? `Bars count all ${sampleOf.toLocaleString('en-US')} matched. The grid shows ${rows.length.toLocaleString('en-US')}.`
+                        ? `Bars count all ${formatNumber(sampleOf)} matched. The grid shows ${formatNumber(rows.length)}.`
                         : null
                     }
                     onQueryChange={edit}
@@ -767,7 +768,7 @@ function Workspace({
                   </Button>
                 </Menu.Target>
                 <Menu.Dropdown>
-                  <Menu.Label>{`The ${shown.length} rows in view`}</Menu.Label>
+                  <Menu.Label>{`The ${formatNumber(shown.length)} rows in view`}</Menu.Label>
                   <Menu.Item onClick={() => exportRows('csv')}>CSV</Menu.Item>
                   <Menu.Item onClick={() => exportRows('json')}>JSON</Menu.Item>
                 </Menu.Dropdown>

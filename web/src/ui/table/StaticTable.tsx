@@ -27,7 +27,7 @@ function wrapClass<T>(column: Column<T>): string {
 function StaticCell<T>({ column, row, first }: Readonly<{ column: Column<T>; row: T; first: boolean }>) {
   const spec = columnSpec(column);
   const value = column.accessor(row);
-  const text = cellText(value);
+  const text = cellText(value, column.kind);
   let content: ReactNode = text;
   if (column.cell) content = column.cell(row);
   else if (column.wrap === 'separators') content = breakable(text);
@@ -36,7 +36,7 @@ function StaticCell<T>({ column, row, first }: Readonly<{ column: Column<T>; row
   return (
     <Cell
       {...(first ? { scope: 'row' } : {})}
-      data-end={spec.alignEnd || undefined}
+      data-end={(spec.alignEnd && !first) || undefined}
       data-mono={spec.mono || undefined}
       title={column.wrap ? undefined : plainText(value)}
       className={`${classes.cell} ${classes.staticCell}`}
@@ -116,11 +116,12 @@ export function StaticTable<T>({ model, caption }: Readonly<{ model: TableModel<
         </colgroup>
         <Table.Thead>
           <Table.Tr>
-            {columns.map((column) => (
+            {columns.map((column, i) => (
               <HeaderCell
                 key={column.id}
                 as="th"
                 column={column}
+                first={i === 0}
                 sorting={sortingOf(model.sort, column.sortKey, model.onSortChange !== undefined)}
                 onSort={() => model.onSortChange?.(nextSort(model.sort, column.sortKey!))}
               />

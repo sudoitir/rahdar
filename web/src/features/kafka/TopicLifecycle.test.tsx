@@ -229,7 +229,7 @@ describe('topic delete and partition increase', () => {
     api.planned = preview({ estimate: 5000, overCap: true, cap: 1000 });
     renderWithProviders(<TopicMenu action="delete" />);
     await open(/Delete topic/);
-    expect(await screen.findByText(/over the safety cap of 1000/)).toBeInTheDocument();
+    expect(await screen.findByText(/over the safety cap of 1,000/)).toBeInTheDocument();
     expect(screen.getByText(/audit records the override/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete orders over the safety cap' })).toBeEnabled();
   });

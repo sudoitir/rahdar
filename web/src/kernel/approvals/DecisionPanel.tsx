@@ -157,7 +157,7 @@ export function DecisionPanel({ detail, refresh }: Readonly<{ detail: HeldOperat
         maxLength={REASON_MAX}
         {...form.getInputProps('reason')}
       />
-      <Group gap="xs">
+      <Group gap="var(--as-space-control)">
         <Button
           disabled={lacksFactor}
           aria-describedby={lacksFactor ? 'approve-needs-factor' : undefined}

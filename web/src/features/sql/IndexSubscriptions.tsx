@@ -26,6 +26,7 @@ import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { bytes } from './subscriptionFormat.ts';
 import { subscriptionColumns } from './subscriptionColumns.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** The systems a capture can run on; each names its own objects, so the screen never describes another system's. */
 type CaptureSystem = 'artemis' | 'activemq' | 'rabbitmq';
@@ -243,7 +244,7 @@ function rangeError(limit: Limit, value: number | string): string | null {
   if (value === '') return null;
   const n = Number(value);
   return n < limit.min || n > limit.max
-    ? `Must be between ${limit.min.toLocaleString()} and ${limit.max.toLocaleString()}.`
+    ? `Must be between ${formatNumber(limit.min)} and ${formatNumber(limit.max)}.`
     : null;
 }
 
@@ -298,7 +299,6 @@ function CaptureBounds({
               error={errors[field]}
               onChange={(v) => onChange(field, v)}
               onBlur={() => onBlur(field)}
-              size="xs"
             />
           ))}
         </Stack>
@@ -321,7 +321,8 @@ function CapturePreview({ preview }: Readonly<{ preview: SqlCapturePreviewView }
   return (
     <Stack gap="xs" role="status" aria-live="polite">
       <Text size="sm">
-        Covers {destinations.length} destination{destinations.length === 1 ? '' : 's'}: {destinations.join(', ')}
+        Covers {formatNumber(destinations.length)} destination{destinations.length === 1 ? '' : 's'}:{' '}
+        {destinations.join(', ')}
       </Text>
       <Text size="sm">
         Installed on {nodes.length} live node{nodes.length === 1 ? '' : 's'}: {nodes.join(', ')}
@@ -329,7 +330,7 @@ function CapturePreview({ preview }: Readonly<{ preview: SqlCapturePreviewView }
       <Details label="Objects and configuration">
         <Stack gap="sm" pt="xs">
           <Text size="sm">
-            Each capture subscription holds at most {(preview.ringMessages ?? 0).toLocaleString()} messages or{' '}
+            Each capture subscription holds at most {formatNumber(preview.ringMessages ?? 0)} messages or{' '}
             {bytes(preview.ringBytes ?? 0)}, whichever is reached first. Past that the broker drops the oldest copy and
             Rahdar reports it as missed.
           </Text>
@@ -446,9 +447,8 @@ function SubmitControls({
     );
   }
   return (
-    <Group>
+    <Group gap="var(--as-space-controls)">
       <Button
-        size="xs"
         disabled={blocked !== null}
         loading={capture ? previewing : creating}
         onClick={capture ? onPreview : onStart}
@@ -542,7 +542,7 @@ function CreateSubscription({
   const blocked = blockedReason(permitted, capture, pattern, invalid);
 
   return (
-    <Stack gap="xs" className={classes.form}>
+    <Stack gap="var(--as-space-control)" className={classes.form}>
       <TextInput
         label="Subscription or pattern"
         description={PATTERN_WORDS[system].description}
@@ -550,10 +550,8 @@ function CreateSubscription({
         value={pattern}
         readOnly={frozen}
         onChange={(e) => setPattern(e.currentTarget.value)}
-        size="xs"
       />
       <SegmentedControl
-        size="xs"
         value={mode}
         readOnly={frozen}
         onChange={(v) => setMode(v as 'SAMPLE' | 'CAPTURE')}
@@ -564,7 +562,7 @@ function CreateSubscription({
       />
       <Text size="xs" c="dimmed">
         {mode === 'SAMPLE'
-          ? 'Just sampling: Rahdar polls these subscriptions and records what it saw. A message that arrives and is consumed between two polls is never recorded.'
+          ? 'Rahdar polls and records what it sees. A message consumed between two polls is never recorded.'
           : PATTERN_WORDS[system].capture}
       </Text>
       {capture && system === 'artemis' ? (
@@ -575,10 +573,9 @@ function CreateSubscription({
           value={filterString}
           readOnly={frozen}
           onChange={(e) => setFilterString(e.currentTarget.value)}
-          size="xs"
         />
       ) : null}
-      <Group grow>
+      <Group grow gap="var(--as-space-control)">
         <NumberInput
           label="Keep for (days)"
           min={1}
@@ -590,7 +587,6 @@ function CreateSubscription({
           onBlur={() =>
             check('retentionDays', rangeError({ label: '', description: '', min: 1, max: 90 }, retentionDays))
           }
-          size="xs"
         />
         <NumberInput
           label="Read every (ms)"
@@ -604,7 +600,6 @@ function CreateSubscription({
           onBlur={() =>
             check('intervalMs', rangeError({ label: '', description: '', min: 1000, max: 3_600_000 }, intervalMs))
           }
-          size="xs"
         />
       </Group>
       {capture ? (
@@ -671,7 +666,7 @@ export function IndexSubscriptions() {
   }
 
   return (
-    <Stack gap="lg">
+    <Stack gap="var(--as-space-group)">
       <Section title="Subscriptions" headingLevel={3}>
         <DataTable
           variant="static"
@@ -684,7 +679,7 @@ export function IndexSubscriptions() {
             <EmptyState
               kind="empty"
               title="Nothing is being indexed"
-              description="No subscription on this cluster is captured, so Message search answers every query from the live brokers and cannot find a message that has already been consumed. Index a subscription below to change that — it stores message payload, so it is a deliberate choice rather than a default."
+              description="Message search reads the live brokers only, so it cannot find a message already consumed."
             />
           }
         />

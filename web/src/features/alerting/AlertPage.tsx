@@ -27,6 +27,7 @@ import { useAlert, useAnswerAlert, type AlertAnswer, type AlertDetailView } from
 import { SeverityBadge } from './cells.tsx';
 import { endedWords } from './timeline.ts';
 import { conditionWords } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const VERBS: Readonly<Record<AlertAnswer['kind'], ActionVerb>> = {
   acknowledge: { verb: 'Acknowledge', past: 'Acknowledged', progressive: 'Acknowledging' },
@@ -249,7 +250,7 @@ function Alert({
         {alert.ruleName}
         <span className={classes.condition}>
           {rule ? `: ${conditionWords(rule)}` : ''}
-          {alert.value === null || alert.value === undefined ? '' : `, ${alert.value.toLocaleString()} when it started`}
+          {alert.value === null || alert.value === undefined ? '' : `, ${formatNumber(alert.value)} when it started`}
         </span>
       </p>
       <div className={classes.body}>

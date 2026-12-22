@@ -75,6 +75,29 @@ id is stable across retries of one delivery, so use it to deduplicate. The paylo
 Version 1 receivers keep working: every earlier field is still there, with the same
 meaning.
 
+## Approval requests
+
+A channel can also hear about [approval](./approvals.md) requests: when one is made, approved, rejected, cancelled or expired, and how it
+ended. Choose it for each channel with `PUT /api/v1/approval-notice-routes/{channelId}`, where the id
+comes from `GET /api/v1/channels`:
+
+```json
+{ "events": ["REQUESTED", "EXPIRED", "FAILED"], "content": "SUMMARY", "clusterIds": [] }
+```
+
+- **`SUMMARY`** says what is asked, by whom, where and until when. **`MINIMAL`** says only that there is a request. Both
+  link to it when `RAHDAR_PUBLIC_URL` is set, and neither has parameters or secrets.
+- **`events`** are `REQUESTED`, `APPROVED`, `REJECTED`, `CANCELLED`, `EXPIRED`, `SUCCEEDED`, `FAILED`, `REFUSED` (approved, but not
+  run) and `OUTCOME_UNKNOWN`.
+- **`environmentIds` and `clusterIds`** limit what the channel hears. When a request also acts on another cluster, such as a
+  copy of messages, it hears the minimal text. Requests for the whole installation reach only a channel without limits.
+- It needs `alert:write`, and once approvals are on, a second person approves the change.
+- Maintenance does not hold these messages back.
+- **If a plugin decides about approvals and tells your channels itself**, nothing changes until you make a route. A new
+  route for a channel that the plugin has used in the last 30 days stays silent until the plugin is disabled. That is read
+  from the delivery log, so with a shorter alert history check `alsoToldBy` and `standsAsideFor` yourself. What the plugin
+  has not sent when you disable it is lost: look at its last deliveries first.
+
 ## Test before you save
 
 **Send a test** in the editor delivers a test notification with the configuration as

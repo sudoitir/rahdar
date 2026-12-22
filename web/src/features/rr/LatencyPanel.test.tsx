@@ -21,7 +21,7 @@ describe('LatencyPanel', () => {
     renderWithProviders(<LatencyPanel clusterId="c1" />);
 
     expect(await screen.findByText('No completed flows yet')).toBeInTheDocument();
-    expect(screen.getByText(/appears once at least one traced request has been answered/)).toBeInTheDocument();
+    expect(screen.getByText(/appears once a traced request has been answered/)).toBeInTheDocument();
   });
 
   it('holds its place with a labelled loading state while the stats load', () => {

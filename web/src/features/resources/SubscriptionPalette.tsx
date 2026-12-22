@@ -4,6 +4,7 @@ import { useNavigate } from '@tanstack/react-router';
 import type { PaletteSource } from '../../kernel/feature.ts';
 import { destinationOf, useSubscriptions } from './api.ts';
 import { backlogWords } from '../../ui/backlog.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const SHOWN = 8;
 
@@ -47,7 +48,7 @@ export const SubscriptionPalette: PaletteSource = ({ clusterId, query, opened, r
             ? [
                 {
                   id: 'subscriptions-all',
-                  label: `Show all ${count.toLocaleString()} subscriptions matching "${query}"`,
+                  label: `Show all ${formatNumber(count)} subscriptions matching "${query}"`,
                   keywords: [query],
                   onClick: () => navigate({ to: `/clusters/${clusterId}/subscriptions`, search: { q: query } }),
                 },

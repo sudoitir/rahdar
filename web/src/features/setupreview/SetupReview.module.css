@@ -1,26 +1,38 @@
-/* The findings of a category: one framed list, a row per finding, divided by hairlines. */
+/* The findings of a category: one framed list, a row per finding, divided by hairlines. The list owns the columns and
+   every row takes them, so a state that only one row has moves no other row's words, and one list stands on the columns of the next: the disclosure, the severity, what
+   is wrong, where, since when, and the state. */
 .findings {
+  display: grid;
+  grid-template-columns:
+    var(--as-icon-sm) minmax(3.5rem, max-content) minmax(0, 1fr) minmax(8rem, 14rem)
+    max-content minmax(6rem, max-content);
+  column-gap: var(--mantine-spacing-lg);
   overflow: clip;
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--as-radius-surface);
   background: var(--as-surface);
 }
 
+.finding {
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
 .finding + .finding {
   border-block-start: var(--as-border-w) solid var(--as-border);
 }
 
-/* The row: the disclosure, the severity, what is wrong, where, since when, and its state. Every row shares the
-   tracks, so the columns line up down the list. */
+/* The row, on the list's columns. */
 .summary {
   display: grid;
-  grid-template-columns: var(--as-icon-sm) 6.5rem minmax(0, 1fr) minmax(8rem, 14rem) 9rem minmax(0, max-content);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--mantine-spacing-sm);
   inline-size: 100%;
   min-block-size: var(--as-row-h);
   margin: 0;
-  padding: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  padding: var(--mantine-spacing-xs) var(--mantine-spacing-md);
   border: 0;
   background: transparent;
   color: var(--as-text);
@@ -87,8 +99,11 @@
 
 /* The opened finding: indented under the title, so the row it belongs to stays clear. */
 .body {
-  padding-block: 0 var(--mantine-spacing-sm);
-  padding-inline: calc(var(--mantine-spacing-sm) * 2 + var(--as-icon-sm)) var(--mantine-spacing-sm);
+  grid-column: 1 / -1;
+  min-inline-size: 0;
+  padding-block: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
+  padding-inline: calc(var(--mantine-spacing-md) + var(--as-icon-sm) + var(--mantine-spacing-lg))
+    var(--mantine-spacing-md);
   transition: opacity var(--as-duration-fast) var(--as-ease-out);
 
   @starting-style {

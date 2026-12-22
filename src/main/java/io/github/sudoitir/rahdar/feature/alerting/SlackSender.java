@@ -73,7 +73,7 @@ public class SlackSender implements NotificationSender {
 
     /**
      * Block Kit: the title as a header, the facts as fields, one line per subject, and a button
-     * back to Rahdar when there is a link. {@code text} is the notification fallback.
+     * back to Rahdar when there is a link. {@code text} is the notification fallback, which Slack reads as mrkdwn.
      */
     static Map<String, Object> blocks(AlertMessage m) {
         List<Map<String, Object>> blocks = new ArrayList<>();
@@ -98,7 +98,7 @@ public class SlackSender implements NotificationSender {
                     List.of(Map.of("type", "button", "text", plain("Open in Rahdar"), "url", m.rahdarUrl()))));
         }
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("text", AlertMessageFormatter.title(m));
+        body.put("text", escape(AlertMessageFormatter.title(m)));
         body.put("blocks", blocks);
         return body;
     }
@@ -125,7 +125,7 @@ public class SlackSender implements NotificationSender {
                     List.of(Map.of("type", "button", "text", plain("Open in Rahdar"), "url", n.url()))));
         }
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("text", NoticeFormatter.headline(n));
+        body.put("text", escape(NoticeFormatter.headline(n)));
         body.put("blocks", blocks);
         return body;
     }

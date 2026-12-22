@@ -31,6 +31,7 @@ import {
 import { RoutingEdge } from './RoutingEdge.tsx';
 import { AddressNode, BridgeNode, DivertNode, QueueNode, TargetNode } from './RoutingNodes.tsx';
 import classes from './RoutingCanvas.module.css';
+import { formatNumber } from '../../../ui/number.ts';
 
 const nodeTypes = {
   address: AddressNode,
@@ -367,7 +368,7 @@ export function RoutingCanvas({
             ref={wrapper}
             className={classes.wrapper}
             role="group"
-            aria-label={`Routing graph, ${graph.nodes.length} element${graph.nodes.length === 1 ? '' : 's'}`}
+            aria-label={`Routing graph, ${formatNumber(graph.nodes.length)} element${graph.nodes.length === 1 ? '' : 's'}`}
             onKeyDown={onKeyDown}
           >
             {!laidOut ? (

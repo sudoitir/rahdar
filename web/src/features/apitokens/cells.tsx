@@ -2,6 +2,7 @@ import { ActionIcon, Group, Stack, Text, Tooltip } from '@mantine/core';
 import { IconChartBar, IconRefresh, IconTrash } from '@tabler/icons-react';
 
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
+import { MiddleTruncate } from '../../ui/table/index.ts';
 import type { TokenView } from './api.ts';
 import { overlapNote, tokenState } from './format.ts';
 import actionClasses from './TokenActions.module.css';
@@ -23,8 +24,10 @@ export function TokenStatus({ token, stale = false }: Readonly<{ token: TokenVie
 /** A key's name, with the prefix that identifies it beneath. */
 export function KeyName({ token }: Readonly<{ token: TokenView }>) {
   return (
-    <Stack gap={0}>
-      <Text size="sm">{token.name}</Text>
+    <Stack gap={0} miw={0}>
+      <Text size="sm" component="div">
+        <MiddleTruncate text={token.name} />
+      </Text>
       <Text size="xs" className={classes.prefix}>
         {token.prefix}
       </Text>

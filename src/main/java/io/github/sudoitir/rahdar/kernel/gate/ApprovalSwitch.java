@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.gate;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalNoticeRoutes.Described;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -32,6 +33,8 @@ public interface ApprovalSwitch {
      * @param openRequests what the plugin held and nobody finished, which is cancelled
      * @param handedOverAt when the plugin last handed over since it decides, or {@code null} when it did not. What it
      *     changed after that is not known
+     * @param noticeRoutes the channels that are told about requests from then on, because the plugin did it until now; those
+     *     it handed over and those that were made here
      * @param follows stands for all of this but the open requests, word for word; {@link #requireReady} compares it
      */
     record Outlook(
@@ -46,6 +49,7 @@ public interface ApprovalSwitch {
             List<Obstacle> obstacles,
             Instant handedOverAt,
             String handedOverBy,
+            List<Described> noticeRoutes,
             String follows) {
 
         /**
