@@ -35,6 +35,7 @@ System_Boundary("RahdarApplication_boundary", "RahdarApplication", $tags="") {
 
 Rel(RahdarApplication.RahdarApplication.Approvalgatecontract, RahdarApplication.RahdarApplication.Plugincontract, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Approvalgatecontract, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Auditlog, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Datalifecycle, "depends on", $techn="", $tags="", $link="")
@@ -46,6 +47,7 @@ Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarAppli
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Settings, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Auditlog, RahdarApplication.RahdarApplication.Approvalgatecontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Auditlog, RahdarApplication.RahdarApplication.Core, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Auditlog, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Auditlog, RahdarApplication.RahdarApplication.Security, "listens to", $techn="", $tags="", $link="")

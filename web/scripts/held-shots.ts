@@ -112,7 +112,7 @@ async function main() {
       await approver.addInitScript({ content: storeScheme(scheme) });
       const approverPage = await approver.newPage();
       await login(approverPage, 'qa-approver', creds.QA_USER_PASSWORD);
-      await approverPage.goto(`${BASE}/approvals/${mine.id}`);
+      await approverPage.goto(`${BASE}/operations/${mine.id}`);
       await approverPage
         .getByRole('button', { name: /^Approve/ })
         .first()

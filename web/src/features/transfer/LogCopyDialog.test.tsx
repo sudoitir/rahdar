@@ -449,7 +449,7 @@ describe('LogCopyDialog preview and confirmation', () => {
     await holdButton(await within(d).findByRole('button', { name: 'Copy 1,000 records' }));
 
     expect(await within(d).findByText('Sent for approval')).toBeInTheDocument();
-    expect(within(d).getByRole('link', { name: 'View request' })).toHaveAttribute('href', `/approvals/${heldId}`);
+    expect(within(d).getByRole('link', { name: 'View request' })).toHaveAttribute('href', `/operations/${heldId}`);
     expect(within(d).getByText(/Nothing has been copied yet/)).toBeInTheDocument();
     expect(navigate).not.toHaveBeenCalled();
     expect(onClose).not.toHaveBeenCalled();

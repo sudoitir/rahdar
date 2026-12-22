@@ -70,7 +70,7 @@ describe('the estate sidebar', () => {
       'Subscriptions',
       'Message search',
       'Inbox',
-      'Approvals',
+      'Operations',
       'Administration',
       'Settings',
     ]);

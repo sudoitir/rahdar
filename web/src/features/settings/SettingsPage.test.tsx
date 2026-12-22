@@ -625,7 +625,7 @@ describe('the Settings page', () => {
     expect(within(mine).getByText(/→ 10s · ops ·/)).toBeInTheDocument();
     const theirs = screen.getByRole('list', { name: 'Changes to Tier B interval waiting for approval' });
     expect(within(theirs).getByText(/→ its default, 30s · kim ·/)).toBeInTheDocument();
-    expect(within(theirs).getByRole('link', { name: 'View request' })).toHaveAttribute('href', '/approvals/h-theirs');
+    expect(within(theirs).getByRole('link', { name: 'View request' })).toHaveAttribute('href', '/operations/h-theirs');
     expect(within(theirs).queryByRole('button', { name: /Cancel request/ })).not.toBeInTheDocument();
 
     await user.click(within(mine).getByRole('button', { name: /Cancel request/ }));

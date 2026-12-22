@@ -122,7 +122,7 @@ describe('Attention', () => {
     expect(screen.getByText(/Seen since \d\d:\d\d, the first time this server saw it/)).toBeInTheDocument();
     expect(screen.getAllByText('Since unknown', { selector: 'span' })).toHaveLength(2);
     expect(screen.getByRole('link', { name: 'Open rabbit-orders' })).toHaveAttribute('href', '/alerts?cluster=r1');
-    expect(screen.getByRole('link', { name: 'Open Purge orders' })).toHaveAttribute('href', '/approvals/a9');
+    expect(screen.getByRole('link', { name: 'Open Purge orders' })).toHaveAttribute('href', '/operations/a9');
   });
 
   it('shows eight rows, keeps focus on the control that shows the rest, and calls it Hide', async () => {

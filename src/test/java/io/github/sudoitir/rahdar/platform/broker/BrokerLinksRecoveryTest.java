@@ -97,7 +97,9 @@ class BrokerLinksRecoveryTest extends ArtemisIntegrationTest {
                         })) {
             links.label(processor.id(), "plugin test/recovery");
 
-            Awaitility.await().atMost(Duration.ofSeconds(60)).until(() -> handled.size() >= 2);
+            // The broker gives the message out again once it knows the link is dead, which can take its connection TTL:
+            // a minute by default.
+            Awaitility.await().atMost(Duration.ofMinutes(2)).until(() -> handled.size() >= 2);
 
             assertThat(handled).containsOnly("order-1");
             Awaitility.await()

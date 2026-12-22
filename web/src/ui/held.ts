@@ -17,5 +17,5 @@ export function heldOf(error: unknown): Held | undefined {
   return { id, summary: typeof summary === 'string' && summary ? summary : 'The operation' };
 }
 
-/** The in-app page of one approval request. */
-export const approvalPath = (id: string) => `/approvals/${encodeURIComponent(id)}`;
+/** The in-app page of one operation, which is also where a request waiting for approval is read and decided. */
+export const operationPath = (id: string) => `/operations/${encodeURIComponent(id)}`;

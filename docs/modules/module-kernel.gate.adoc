@@ -11,6 +11,7 @@ _Others_
 
 * `i.g.s.r.k.g.GatedOperationRegistry`
 * `i.g.s.r.k.g.GatedOperationCatalogue` (via `i.g.s.r.k.g.GatedOperations`)
+* `i.g.s.r.k.g.PublishedOperationRegistry`
 |Events listened to
 |* `org.springframework.boot.context.event.ApplicationReadyEvent` 
 * `i.g.s.r.k.p.PluginStatusChanged` 

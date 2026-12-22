@@ -157,8 +157,8 @@ export function InboxView() {
             title="Inbox"
             description="Notices for you from Rahdar and its plugins, newest first."
             actions={
-              <Button component={Link} to="/approvals" variant="default" size="xs">
-                Approval requests
+              <Button component={Link} to="/operations" variant="default" size="xs">
+                Operations
               </Button>
             }
           />

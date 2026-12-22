@@ -209,6 +209,11 @@ public class Approvals {
                 null);
     }
 
+    /** Fails as not found unless {@code me} may read the request. */
+    void requireVisible(RahdarPrincipal me, UUID id) {
+        visible(me, id);
+    }
+
     private HeldRow visible(RahdarPrincipal me, UUID id) {
         HeldRow row = store.get(id).orElseThrow(() -> new NotFoundException("Held operation", id));
         if (row.requesterId().equals(me.userId()) || me.userId().equals(row.approverId())) {

@@ -61,7 +61,8 @@ class IdempotencyFilter extends OncePerRequestFilter {
     /** Bulk bodies are capped well below this (ADR-0022); a larger one is not worth buffering. */
     private static final int MAX_BODY = 8 * 1024 * 1024;
     /** The only response headers a replay carries; never a cookie or anything credential-like. */
-    private static final List<String> REPLAYED_HEADERS = List.of("Location", "ETag", GateContext.HELD_HEADER);
+    private static final List<String> REPLAYED_HEADERS =
+            List.of("Location", "ETag", GateContext.HELD_HEADER, GateContext.OPERATION_HEADER);
 
     private final IdempotencyRecords records;
     private final JsonMapper json;

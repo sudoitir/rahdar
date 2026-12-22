@@ -1243,15 +1243,7 @@ public class MessageService {
             boolean override) {
         // Every caller, the screens, the tool and a replay alike, is refused a per-record action on a log before any
         // broker call.
-        requireOffered(clusterId, action);
-        requireAllowed(clusterId, queueName, action, req);
-        if (action == MessageAction.RETRY) {
-            requireDeadLetterQueue(clusterId, queueName);
-            if (req.byFilter()) {
-                // The broker retries messages by id or all of them. Ignoring the filter would send all of them.
-                throw new IllegalArgumentException("Retry takes the ids of the messages, not a filter.");
-            }
-        }
+        requirePossible(clusterId, queueName, action, req);
         if (dryRun) {
             return run(clusterId, queueName, nodeId, action, req, true, override);
         }
@@ -1261,6 +1253,27 @@ public class MessageService {
             case DELETE -> delete(new MessageDeleteParams(clusterId, queueName, nodeId, req, override));
             case EXPIRE -> expire(new MessageExpireParams(clusterId, queueName, nodeId, req, override));
         };
+    }
+
+    /** Refuses, before any broker call, what the caller may not do or what could only fail. */
+    void requirePossible(UUID clusterId, String queueName, MessageAction action, MessageActionRequest req) {
+        requireOffered(clusterId, action);
+        requireAllowed(clusterId, queueName, action, req);
+        if (action == MessageAction.RETRY) {
+            requireDeadLetterQueue(clusterId, queueName);
+            if (req.byFilter()) {
+                // The broker retries messages by id or all of them. Ignoring the filter would send all of them.
+                throw new IllegalArgumentException("Retry takes the ids of the messages, not a filter.");
+            }
+        }
+    }
+
+    /** A sentence for an effect over the bulk limit, which is refused unless the request overrides it. */
+    @Nullable String overCap(long count, boolean override) {
+        long cap = settings.intValue(BrokerSettings.BULK_CAP);
+        return count > cap && !override
+                ? "More than the bulk limit of " + cap + ", so it is refused unless the request overrides the limit."
+                : null;
     }
 
     /** Refuses a retry of a queue the cluster is known not to keep dead letters in, before any broker call. */
@@ -1600,12 +1613,18 @@ public class MessageService {
         }
     }
 
+    /** What emptying a subscription, or skipping what it has not read, needs. */
+    void requirePurge(UUID clusterId, String subscription) {
+        clusterAccess.requireResource(
+                clusterId, ResourceRef.subscription(subscription), MessagePermissions.SUBSCRIPTION_PURGE);
+    }
+
     /**
      * What the action needs, on every resource it touches, checked before anything is done: the action's
      * permission on the queue, and for a move also {@code message:send} on the address of the queue the
      * messages go to.
      */
-    private void requireAllowed(UUID clusterId, String queueName, MessageAction action, MessageActionRequest req) {
+    void requireAllowed(UUID clusterId, String queueName, MessageAction action, MessageActionRequest req) {
         List<Requirement> needs = new ArrayList<>();
         needs.add(new Requirement(ResourceRef.subscription(queueName), permissionFor(action)));
         if (action == MessageAction.MOVE

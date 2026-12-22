@@ -1,0 +1,268 @@
+package io.github.sudoitir.rahdar.kernel.approval;
+
+import io.github.sudoitir.rahdar.kernel.approval.OperationOutcome.Failure;
+import io.github.sudoitir.rahdar.kernel.audit.AuditOutcomeRecorded;
+import io.github.sudoitir.rahdar.kernel.audit.AuditParamsFilter;
+import io.github.sudoitir.rahdar.kernel.core.Ids;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
+import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
+import io.github.sudoitir.rahdar.kernel.gate.Requester;
+import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
+import java.time.Duration;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Supplier;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.event.EventListener;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Component;
+
+/**
+ * Records every change that runs through the gate, whether or not approvals are on: one row before it runs and its
+ * outcome after (ADR-0281).
+ *
+ * <p>An operation ends when three things are true: its action returned, nothing still holds its ticket, and every audit
+ * event it wrote has an outcome. So a bulk run or a transfer, whose action returns at once, stays running until its
+ * work ends, and no feature has to report anything. Writing the row fails the change, as a missing audit row would.
+ * Writing the outcome never does: a finished change must not look failed, and {@link #recover} closes what was missed.
+ */
+@Component
+@Slf4j
+class OperationRuns {
+
+    static final int MAX_SUMMARY = 500;
+
+    /** After this long, an operation whose ticket was never given back is ended by its audit events alone. */
+    static final Duration FORGOTTEN = Duration.ofHours(1);
+
+    /** After this long, an audit event of a returned action that has no outcome will not get one. */
+    static final Duration ABANDONED = Duration.ofDays(1);
+
+    static final String REPLICA_GONE =
+            "The instance running it stopped before recording the outcome. Check the audit log for what was done.";
+    static final String NEVER_RECORDED = "Its outcome was never recorded. Check the audit log for what was done.";
+
+    /** What this instance knows of an operation it runs. Guarded by itself. */
+    private static final class Live {
+        private int holds;
+        private boolean returned;
+        private Failure failure;
+    }
+
+    private final OperationStore store;
+    private final ReplicaRegistry replicas;
+    private final ObjectProvider<AuditParamsFilter> filters;
+    private final Map<UUID, Live> live = new ConcurrentHashMap<>();
+
+    OperationRuns(OperationStore store, ReplicaRegistry replicas, ObjectProvider<AuditParamsFilter> filters) {
+        this.store = store;
+        this.replicas = replicas;
+        this.filters = filters;
+    }
+
+    // ---- the run -----------------------------------------------------------------------------------
+
+    /** Records that {@code params} is about to run, under a new id. */
+    <P extends Record> UUID start(
+            GatedOperation<P> type, P params, Requester requester, String tokenName, Map<String, String> approval) {
+        UUID id = Ids.v7();
+        start(id, type, params, requester, tokenName, approval);
+        return id;
+    }
+
+    /** The same under the id of the request it was held as. */
+    <P extends Record> void start(
+            UUID id,
+            GatedOperation<P> type,
+            P params,
+            Requester requester,
+            String tokenName,
+            Map<String, String> approval) {
+        OperationScope scope = described(type, () -> type.scope(params)).orElse(OperationScope.GLOBAL);
+        String summary = described(type, () -> type.summary(params))
+                .filter(text -> !text.isBlank())
+                .map(this::readable)
+                .orElse(type.type());
+        List<DisplayRow> display = described(type, () -> type.display(params)).orElse(List.of());
+        store.insert(new OperationStore.NewRun(
+                id,
+                type.type(),
+                type.version(),
+                requester == null ? OperationOrigin.SYSTEM : OperationOrigin.of(requester.authKind()),
+                requester == null ? null : requester.userId(),
+                requester == null ? null : requester.username(),
+                requester == null ? null : requester.tokenId(),
+                tokenName,
+                summary.length() <= MAX_SUMMARY ? summary : summary.substring(0, MAX_SUMMARY - 1) + "…",
+                display.stream()
+                        .map(row -> SecretRedactor.isCredentialKey(row.label())
+                                ? new DisplayRow(row.label(), masked(row.from()), masked(row.to()))
+                                : new DisplayRow(row.label(), readable(row.from()), readable(row.to())))
+                        .toList(),
+                approval,
+                scope.clusterId(),
+                scope.environmentId(),
+                replicas.id()));
+        live.put(id, new Live());
+    }
+
+    /** Work holds the operation's ticket: it is not over while any does. */
+    void hold(UUID id) {
+        Live run = id == null ? null : live.get(id);
+        if (run != null) {
+            synchronized (run) {
+                run.holds++;
+            }
+        }
+    }
+
+    void release(UUID id) {
+        Live run = id == null ? null : live.get(id);
+        if (run != null) {
+            synchronized (run) {
+                run.holds--;
+            }
+            settle(id);
+        }
+    }
+
+    void returned(UUID id) {
+        ended(id, null);
+    }
+
+    void failed(UUID id, Throwable thrown) {
+        String message = thrown.getMessage() == null ? thrown.getClass().getSimpleName() : thrown.getMessage();
+        ended(
+                id,
+                new Failure(
+                        SecretRedactor.redact(message),
+                        thrown instanceof AccessDeniedException,
+                        Thread.currentThread().isInterrupted() || Executions.interrupted(thrown)));
+    }
+
+    private void ended(UUID id, Failure failure) {
+        Live run = live.get(id);
+        if (run != null) {
+            synchronized (run) {
+                run.returned = true;
+                run.failure = failure;
+            }
+            settle(id);
+        }
+    }
+
+    @EventListener
+    void onOutcome(AuditOutcomeRecorded recorded) {
+        settle(recorded.operationId());
+    }
+
+    // ---- ending ------------------------------------------------------------------------------------
+
+    /** Ends the operation if it is over. Never throws: the change itself is done, whatever happens here. */
+    private void settle(UUID id) {
+        // An interrupted thread gets no database connection, and this must still be written.
+        boolean interrupted = Thread.interrupted();
+        try {
+            Live run = live.get(id);
+            Failure failure = null;
+            if (run != null) {
+                synchronized (run) {
+                    // Work that was never started keeps its hold for good, so an action that threw ends at once. Should
+                    // some of it run on after all, its audit events still correct an unknown outcome.
+                    if (!run.returned || (run.holds > 0 && run.failure == null)) {
+                        return;
+                    }
+                    failure = run.failure;
+                }
+            }
+            Optional<OperationOutcome> outcome = OperationOutcome.of(store.events(id), failure);
+            if (outcome.isPresent()) {
+                store.end(id, outcome.get());
+                live.remove(id);
+            }
+        } catch (RuntimeException e) {
+            log.warn("operation id={} ran, and its outcome could not be recorded yet", id, e);
+        } finally {
+            if (interrupted) {
+                Thread.currentThread().interrupt();
+            }
+        }
+    }
+
+    /**
+     * The {@code operation-recovery} job: ends the operations of instances that are gone, and those of this one whose
+     * outcome was missed.
+     */
+    void recover() {
+        Set<UUID> alive = replicas.aliveIds();
+        for (OperationStore.Running run : store.running(Duration.ofMinutes(2))) {
+            if (run.replicaId().equals(replicas.id())) {
+                recoverOwn(run);
+            } else if (!alive.contains(run.replicaId())) {
+                // What went well may not have been all of it: only a recorded failure says how it ended.
+                store.end(
+                        run.id(),
+                        OperationOutcome.of(store.events(run.id()), null)
+                                .filter(outcome -> outcome.state() != OperationState.SUCCEEDED)
+                                .orElseGet(() ->
+                                        new OperationOutcome(OperationState.OUTCOME_UNKNOWN, null, REPLICA_GONE)));
+            }
+        }
+    }
+
+    private void recoverOwn(OperationStore.Running run) {
+        Live here = live.get(run.id());
+        Failure failure = null;
+        if (here != null) {
+            synchronized (here) {
+                if (!here.returned || (here.holds > 0 && run.age().compareTo(FORGOTTEN) < 0)) {
+                    return;
+                }
+                failure = here.failure;
+            }
+        }
+        Optional<OperationOutcome> outcome = OperationOutcome.of(store.events(run.id()), failure);
+        if (outcome.isEmpty() && run.age().compareTo(ABANDONED) > 0 && (here == null || here.holds <= 0)) {
+            outcome = Optional.of(new OperationOutcome(OperationState.OUTCOME_UNKNOWN, null, NEVER_RECORDED));
+        }
+        outcome.ifPresent(end -> {
+            store.end(run.id(), end);
+            live.remove(run.id());
+        });
+    }
+
+    // ---- describing --------------------------------------------------------------------------------
+
+    /** What the operation says about itself; empty when it cannot, which never stops the change. */
+    private <T> Optional<T> described(GatedOperation<?> type, Supplier<T> description) {
+        try {
+            return Optional.ofNullable(description.get());
+        } catch (RuntimeException e) {
+            log.warn("operation type={} could not be described: {}", type.type(), e.toString());
+            return Optional.empty();
+        }
+    }
+
+    private static String masked(String value) {
+        return value == null ? null : SecretRedactor.MASK;
+    }
+
+    /** The text as it may be kept: under the content policy the audit trail follows, and without credentials. */
+    private String readable(String text) {
+        if (text == null) {
+            return null;
+        }
+        Map<String, ?> held = Map.of("text", text);
+        for (AuditParamsFilter filter : filters.orderedStream().toList()) {
+            held = filter.filter(held);
+        }
+        return SecretRedactor.redact(String.valueOf(held.get("text")));
+    }
+}

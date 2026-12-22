@@ -60,17 +60,23 @@ public class KafkaQuotaChanges {
     private final ActorResolver actors;
 
     public QuotaView apply(UUID clusterId, QuotaChangeRequest request) {
+        QuotaChangeParams resolved = resolve(clusterId, request);
+        KafkaEtags.require(request.etag(), resolved.etag());
+        return gated(resolved);
+    }
+
+    /** The change as the gate judges it: the state it was read against, and whether it takes anything away. */
+    QuotaChangeParams resolve(UUID clusterId, QuotaChangeRequest request) {
         Previewed previewed = quotas.previewOf(clusterId, request);
-        KafkaEtags.require(request.etag(), previewed.view().etag());
         refuseIfInvalid(previewed);
-        return gated(new QuotaChangeParams(
+        return new QuotaChangeParams(
                 clusterId,
                 request.entity(),
                 request.set() == null ? Map.of() : request.set(),
                 request.remove() == null ? List.of() : request.remove(),
                 previewed.now(),
-                request.etag(),
-                previewed.driver().lowers() || previewed.entity().touchesDefault()));
+                previewed.view().etag(),
+                previewed.driver().lowers() || previewed.entity().touchesDefault());
     }
 
     public Effect estimate(QuotaChangeParams p) {

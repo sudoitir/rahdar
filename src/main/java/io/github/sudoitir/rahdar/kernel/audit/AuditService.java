@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventEnt
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventRepository;
 import io.github.sudoitir.rahdar.kernel.core.PartitionProvisioner;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import io.github.sudoitir.rahdar.kernel.gate.GateScope;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginApi;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
@@ -86,7 +87,7 @@ public class AuditService {
 
     /** The request this event was opened for was refused: {@code REFUSED}, not left {@code PENDING}. */
     public void refuse(AuditEvent event, String reason) {
-        writer.refuse(event.getId(), SecretRedactor.redact(reason), 1);
+        ended(writer.refuse(event.getId(), SecretRedactor.redact(reason), 1));
     }
 
     /** A refused event stands for {@code count} identical refusals now. */
@@ -132,6 +133,8 @@ public class AuditService {
                 paramsJson,
                 dryRun);
         entity.attachParent(AuditScope.PARENT.isBound() ? AuditScope.PARENT.get() : null);
+        entity.attachOperation(
+                GateScope.COVERED.isBound() ? GateScope.COVERED.get().operationId() : null);
         return entity;
     }
 
@@ -150,11 +153,11 @@ public class AuditService {
     }
 
     public void succeed(AuditEvent event, long affectedCount) {
-        writer.succeed(event.getId(), affectedCount);
+        ended(writer.succeed(event.getId(), affectedCount));
     }
 
     public void fail(AuditEvent event, String error) {
-        writer.fail(event.getId(), SecretRedactor.redact(error));
+        ended(writer.fail(event.getId(), SecretRedactor.redact(error)));
     }
 
     /**
@@ -162,12 +165,12 @@ public class AuditService {
      * have happened (ADR-0211). Recorded as {@code IN_DOUBT}, never as a success or a failure.
      */
     public void inDoubt(AuditEvent event, String reason) {
-        writer.inDoubt(event.getId(), SecretRedactor.redact(reason));
+        ended(writer.inDoubt(event.getId(), SecretRedactor.redact(reason)));
     }
 
     /** An action that failed after affecting some of its targets; the count is recorded with the error. */
     public void failPartial(AuditEvent event, long affectedCount, String error) {
-        writer.failPartial(event.getId(), affectedCount, SecretRedactor.redact(error));
+        ended(writer.failPartial(event.getId(), affectedCount, SecretRedactor.redact(error)));
     }
 
     /**
@@ -180,12 +183,12 @@ public class AuditService {
      * most of it worked is the lie the audit log exists to prevent.
      */
     public void finish(AuditEvent event, boolean anyFailed, long affectedCount, String error, Object detail) {
-        writer.finish(
+        ended(writer.finish(
                 event.getId(),
                 anyFailed,
                 affectedCount,
                 SecretRedactor.redact(error),
-                detail == null ? null : mapper.writeValueAsString(masked(mapper.convertValue(detail, Object.class))));
+                detail == null ? null : mapper.writeValueAsString(masked(mapper.convertValue(detail, Object.class)))));
     }
 
     /**
@@ -214,6 +217,13 @@ public class AuditService {
         };
     }
 
+    /** Tells whoever keeps the operation the event is part of that one more of its events has an outcome. */
+    private void ended(UUID operationId) {
+        if (operationId != null) {
+            writer.announce(operationId);
+        }
+    }
+
     private void failIfCallerRollsBack(Long id) {
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
             return;
@@ -222,7 +232,7 @@ public class AuditService {
             @Override
             public void afterCompletion(int status) {
                 if (status == STATUS_ROLLED_BACK) {
-                    writer.failIfPending(id, ROLLED_BACK);
+                    ended(writer.failIfPending(id, ROLLED_BACK));
                 }
             }
         });
