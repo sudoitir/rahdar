@@ -2,6 +2,7 @@ import { useId, type ReactNode, type Ref } from 'react';
 import { Text, Title } from '@mantine/core';
 
 import classes from './Section.module.css';
+import { TableControlsHost } from './table/TableControlsHost.tsx';
 
 /**
  * A titled block of a page. It is a region named by its heading, so a screen reader can jump to it.
@@ -38,8 +39,15 @@ export function Section({
 }>) {
   const titleId = useId();
   return (
-    <section ref={ref} tabIndex={tabIndex} className={classes.section} data-variant={variant} aria-labelledby={titleId}>
-      <div className={classes.header} data-beside={actionsBeside || undefined}>
+    <section
+      ref={ref}
+      tabIndex={tabIndex}
+      className={classes.section}
+      data-as-section=""
+      data-variant={variant}
+      aria-labelledby={titleId}
+    >
+      <div className={classes.header} data-as-controls="heading" data-beside={actionsBeside || undefined}>
         <div className={classes.heading}>
           <Title id={titleId} order={headingLevel} className={classes.title}>
             {title}
@@ -50,7 +58,10 @@ export function Section({
             </Text>
           ) : null}
         </div>
-        {actions ? <div className={classes.actions}>{actions}</div> : null}
+        <div className={classes.actions}>
+          <TableControlsHost />
+          {actions}
+        </div>
       </div>
       {children}
     </section>

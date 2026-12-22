@@ -59,7 +59,7 @@
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   column-gap: var(--mantine-spacing-sm);
-  min-block-size: var(--as-control-h-xs);
+  min-block-size: var(--as-control-h);
   padding-inline: var(--mantine-spacing-xs);
   border-radius: var(--as-radius-control);
 }
@@ -111,7 +111,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  min-block-size: var(--as-control-h-xs);
+  min-block-size: var(--as-control-h);
   padding-inline: var(--mantine-spacing-xs);
   border: 0;
   border-radius: var(--as-radius-control);

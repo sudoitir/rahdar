@@ -17,6 +17,8 @@ interface HeaderCellProps<T> {
   /** A `div` with the `columnheader` role in the grid, a native `th` in the static table. */
   as: 'div' | 'th';
   column: Column<T>;
+  /** The column that names the row: it starts on the table's start edge whatever it holds, a number too. */
+  first: boolean;
   /** Null when the column cannot sort here. */
   sorting: HeaderSorting | null;
   onSort: () => void;
@@ -31,13 +33,14 @@ interface HeaderCellProps<T> {
 export function HeaderCell<T>({
   as: Tag,
   column,
+  first,
   sorting,
   onSort,
   resize,
   grid,
   className,
 }: Readonly<HeaderCellProps<T>>) {
-  const spec = columnSpec(column);
+  const alignEnd = columnSpec(column).alignEnd && !first;
   // An end-aligned column's mark leads its name, so the name ends where the figures below it end.
   let arrow: ReactNode = null;
   if (sorting?.active) arrow = sorting.desc ? <IconArrowDown size="1em" /> : <IconArrowUp size="1em" />;
@@ -54,9 +57,9 @@ export function HeaderCell<T>({
       aria-label={column.short ? `${column.short} (${column.header})` : undefined}
       onClick={onSort}
     >
-      {spec.alignEnd ? mark : null}
+      {alignEnd ? mark : null}
       {label}
-      {spec.alignEnd ? null : mark}
+      {alignEnd ? null : mark}
     </button>
   ) : (
     label
@@ -69,7 +72,7 @@ export function HeaderCell<T>({
       aria-colindex={grid?.index}
       aria-description={resize ? 'Ctrl+Shift+Left or Right resizes this column.' : undefined}
       data-grid-col={grid?.col}
-      data-end={spec.alignEnd || undefined}
+      data-end={alignEnd || undefined}
       data-wrap={column.wrap || undefined}
       title={column.description}
       className={[classes.cell, classes.headCell, className].filter(Boolean).join(' ')}

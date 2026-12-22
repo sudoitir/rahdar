@@ -2,13 +2,15 @@
    line whatever its label, description or message holds; a button beside labelled fields drops by
    one label line so it lines up with their input boxes. */
 .row {
-  /* One label line: Mantine's label size at the theme's line height. */
-  --field-label-h: calc(var(--input-label-size, var(--mantine-font-size-sm)) * var(--mantine-line-height));
+  /* One label line, Mantine's label size at the theme's line height, and the step under it. */
+  --field-label-h: calc(
+    var(--input-label-size, var(--mantine-font-size-sm)) * var(--mantine-line-height) + var(--as-space-label)
+  );
 
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
-  gap: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  gap: var(--as-space-label) var(--as-space-control);
 }
 
 .row:has(> :global(.mantine-InputWrapper-root) > :global(.mantine-InputWrapper-label))

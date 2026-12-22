@@ -1,13 +1,12 @@
-/* What a view shows in place of rows. Start-aligned and quiet: it is read, not admired. */
+/* What a view shows in place of rows. Start-aligned and quiet: it is read, not admired. It starts on the edge the rows
+   would, which is the heading's. */
 
 .root {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--as-space-label);
   max-inline-size: 36rem;
-  padding-block: var(--mantine-spacing-xl);
-  padding-inline: var(--mantine-spacing-lg);
   min-inline-size: 0;
 }
 
@@ -33,6 +32,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mantine-spacing-sm);
-  margin-block-start: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
+  margin-block-start: var(--as-space-control);
 }

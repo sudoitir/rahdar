@@ -548,6 +548,16 @@ export const UI_DEMOS = {
         end={<Button variant="default">Refresh</Button>}
       />
     ),
+    'over-a-table': () => (
+      <Page>
+        <Toolbar
+          label="Queue filters"
+          start={<TextInput label="Filter queues" placeholder="Queue name" />}
+          primary={<Button>New queue</Button>}
+        />
+        {grid()}
+      </Page>
+    ),
   },
   'description-list': {
     default: () => sample,

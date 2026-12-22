@@ -34,13 +34,13 @@ export function Pager({
   const last = Math.min(page * pageSize, total);
 
   return (
-    <Group justify="space-between" gap="xs" className={classes.pager}>
+    <Group justify="space-between" gap="sm" className={classes.pager}>
       {/* Polite, so a page turned with the keyboard says where it landed. */}
       <Text size="xs" c="dimmed" className={classes.position} aria-live="polite">
         {total === 0 ? `No ${label}` : `${first}–${last} of ${total} ${label}`}
       </Text>
       {lastPage > 1 ? (
-        <Group gap="xs">
+        <Group gap="sm" wrap="nowrap">
           <Button size="xs" variant="default" disabled={page <= 1} onClick={() => onChange(page - 1)}>
             Previous
           </Button>

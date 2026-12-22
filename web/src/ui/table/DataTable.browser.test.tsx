@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { userEvent } from 'vitest/browser';
 import { screen } from '@testing-library/react';
@@ -46,17 +47,22 @@ const nameColumn: Column<Q> = {
   grow: false,
 };
 
+/** The box a page puts a table in: it has room beside it for the cells' own padding (`--as-cell-bleed`). */
+const PAGE = { display: 'contents', '--as-cell-bleed': 1 } as CSSProperties;
+
 async function mount(columns: Column<Q>[], data: Q[], onSortChange?: (sort: string | undefined) => void) {
   const { container } = renderThemed(
     <Frame width={960}>
-      <DataTable
-        label="Queues"
-        columns={columns}
-        data={data}
-        rowKey={(r) => r.name}
-        empty={null}
-        onSortChange={onSortChange}
-      />
+      <div style={PAGE}>
+        <DataTable
+          label="Queues"
+          columns={columns}
+          data={data}
+          rowKey={(r) => r.name}
+          empty={null}
+          onSortChange={onSortChange}
+        />
+      </div>
     </Frame>,
     'light',
   );

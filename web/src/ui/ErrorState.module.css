@@ -12,7 +12,7 @@
   border-inline-start: var(--as-border-w-strong) solid var(--as-tone-danger-fg);
   border-radius: var(--as-radius-surface);
   background: var(--as-tone-danger-bg);
-  padding: var(--mantine-spacing-lg);
+  padding: var(--mantine-spacing-md) var(--mantine-spacing-lg);
 }
 
 .root[data-variant='inline'] {
@@ -58,7 +58,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
+  margin-block-start: var(--mantine-spacing-xs);
 }
 
 /* The diagnostic text, one disclosure away: the cause and next step are what the operator reads first. */

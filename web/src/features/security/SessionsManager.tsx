@@ -20,8 +20,8 @@ interface Outcome {
 /** The list's header and four whole rows: it holds this height for any number of sessions and scrolls past it, never
     cutting a row in half, and its cut edge fades. */
 const LIST_ROWS = 4;
-/** What the table's frame adds to its rows: its toolbar (an `xs` control, 1.875rem), the two gaps in its column, and a hairline either side. */
-const TABLE_TOOLBAR = 'calc(1.875rem + 2 * var(--mantine-spacing-xs) + 2 * var(--as-border-w))';
+/** What the table's frame adds to its rows: its row of controls and the space under it. */
+const TABLE_TOOLBAR = 'calc(var(--as-control-h) + var(--as-space-controls))';
 const LIST_BLOCK = `calc(var(--as-row-h) * ${LIST_ROWS + 1} + ${TABLE_TOOLBAR})`;
 /** The list, the button under it (an `xs` button, 1.875rem) and the status line, with the two gaps between them. */
 const FRAME_BLOCK = `calc(${LIST_BLOCK} + 1.875rem + 2 * var(--mantine-spacing-md))`;

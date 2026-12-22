@@ -18,7 +18,7 @@
  *             --list  prints the routes and scenes the other flags select, and captures nothing
  *
  * Checks on every capture: axe (WCAG 2.2 AA), sideways overflow of the page and of each grid or table,
- * layout shift from navigation start, policy violations, console errors, failed requests, requests to
+ * controls and blocks that stand too close to each other or to the header, layout shift from navigation start, policy violations, console errors, failed requests, requests to
  * another origin, and a redirect to the login screen.
  */
 import AxeBuilder from '@axe-core/playwright';
@@ -287,6 +287,7 @@ interface Capture {
   shiftSources?: { value: number; at: number; node: string; moved: number[] }[];
   pageOverflow?: Measure['pageOverflow'];
   scrollerOverflow?: Measure['scrollers'];
+  gaps?: Measure['gaps'];
   csp?: Measure['csp'];
   consoleErrors?: string[];
   failedRequests?: { url: string; status?: number; error?: string }[];
@@ -377,6 +378,7 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
     result.shiftSources = measured.shiftSources;
     result.pageOverflow = measured.pageOverflow;
     result.scrollerOverflow = measured.scrollers;
+    result.gaps = measured.gaps;
     result.csp = measured.csp;
 
     // The answers the sweep gave, and the 403s a read-only account is meant to get, are not findings.
@@ -414,6 +416,7 @@ async function capture(context: BrowserContext, job: Job, clusterId: string): Pr
     fail('page-overflow', !!measured.pageOverflow);
     // At 200% zoom a grid, a canvas or code may scroll in two dimensions (WCAG 1.4.10; ADR-0164).
     fail('grid-overflow', width !== 'zoom' && measured.scrollers.length > 0);
+    fail('spacing', measured.gaps.length > 0);
     // A scene that moves the page on purpose is held to its first paint; the shift it provokes is in `cls`.
     fail('layout-shift', (beforeAct ?? measured).cls > CLS_BUDGET);
     fail('csp-violation', measured.csp.length > 0);

@@ -274,6 +274,7 @@ export const theme = createTheme({
     Anchor: Anchor.extend({ defaultProps: { underline: 'always' } }),
     Modal: Modal.extend({
       defaultProps: {
+        padding: 'var(--as-space-card)',
         closeButtonProps: { 'aria-label': 'Close' },
         transitionProps: {
           transition: { ...grow, common: { transformOrigin: 'center' } },
@@ -296,6 +297,7 @@ export const theme = createTheme({
     // A drawer keeps the slide its position gives it, at the console's pace.
     Drawer: Drawer.extend({
       defaultProps: {
+        padding: 'var(--as-space-card)',
         closeButtonProps: { 'aria-label': 'Close' },
         transitionProps: { duration: other.motion.slow, exitDuration: other.motion.base, timingFunction: EASE },
       },

@@ -2,5 +2,5 @@
 .count {
   display: inline-flex;
   align-items: center;
-  block-size: var(--as-control-h-xs);
+  block-size: var(--as-control-h);
 }

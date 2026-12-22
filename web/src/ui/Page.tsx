@@ -3,7 +3,8 @@ import type { ReactNode } from 'react';
 import classes from './Page.module.css';
 
 /**
- * The frame of a page: its parts in one column, spaced by the theme's spacing scale.
+ * The frame of a page: its parts in one column, spaced by the one rhythm (`--as-space-*`): it starts clear of the
+ * application header, a group stands apart from the group before it, and a row of controls close to what it controls.
  *
  * <p>`fill` gives the last child the height that remains in the window below the application
  * header, for a view whose last part is a grid or a canvas that should end at the window's edge.
