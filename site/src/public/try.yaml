@@ -1,0 +1,272 @@
+# Rahdar with three sample brokers, on this computer:
+#
+#   curl -fsSL https://rahdar.dev/try.yaml | docker compose -p rahdar-try -f - up
+#
+# It answers on http://localhost:8080 only, prints how to sign in, and keeps nothing: Rahdar forgets when it stops, and
+# the brokers when it is removed. Needs Docker with Compose 2.23.1 or later and about 3 GB of memory. Another port: put
+# RAHDAR_TRY_PORT=9090 before "docker compose". Remove it with: docker compose -p rahdar-try down -v
+#
+# This is for looking around. To install Rahdar: https://rahdar.dev/guide/quickstart
+name: rahdar-try
+
+# The sample brokers' account. They publish no port and hold only what this file makes.
+x-broker-user: &broker-user sample
+x-broker-password: &broker-password sample
+
+services:
+  rahdar:
+    image: ${RAHDAR_TRY_IMAGE:-sudoit1/rahdar:latest}
+    entrypoint: ["bash", "/guide.sh"]
+    configs:
+      - source: guide
+        target: /guide.sh
+    environment:
+      RAHDAR_DB_URL: jdbc:postgresql://127.0.0.1:5432/rahdar
+      RAHDAR_DB_USER: rahdar
+      RAHDAR_DB_PASSWORD: rahdar
+      BROKER_USER: *broker-user
+      BROKER_PASSWORD: *broker-password
+      SAMPLE_PORT: ${RAHDAR_TRY_PORT:-8080}
+    # One network address for both, so that the database listens to Rahdar alone.
+    network_mode: service:postgres
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:19-alpine
+    attach: false
+    environment:
+      POSTGRES_DB: rahdar
+      POSTGRES_USER: rahdar
+      POSTGRES_PASSWORD: rahdar
+    # Rahdar's, which shares this network address.
+    ports:
+      - "127.0.0.1:${RAHDAR_TRY_PORT:-8080}:8080"
+    # Brokers that run on this computer, outside Docker.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    command: ["postgres", "-c", "listen_addresses=127.0.0.1", "-c", "fsync=off", "-c", "synchronous_commit=off", "-c", "full_page_writes=off"]
+    tmpfs: ["/var/lib/postgresql"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U rahdar"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  kafka:
+    image: apache/kafka:4.4.0
+    attach: false
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: "1"
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_HEAP_OPTS: -Xms128m -Xmx320m
+
+  kafka-apps:
+    image: apache/kafka:4.4.0
+    attach: false
+    entrypoint: ["bash", "/apps.sh"]
+    configs:
+      - source: kafka-apps
+        target: /apps.sh
+    init: true
+    depends_on: [kafka]
+
+  rabbitmq:
+    image: rabbitmq:4.4.0-management-alpine
+    attach: false
+    environment:
+      RABBITMQ_DEFAULT_USER: *broker-user
+      RABBITMQ_DEFAULT_PASS: *broker-password
+
+  artemis:
+    image: apache/artemis:2.57.0-alpine
+    attach: false
+    environment:
+      ARTEMIS_USER: *broker-user
+      ARTEMIS_PASSWORD: *broker-password
+      ANONYMOUS_LOGIN: "false"
+      JAVA_ARGS_APPEND: -Xms64m -Xmx320m
+
+  artemis-apps:
+    image: apache/artemis:2.57.0-alpine
+    attach: false
+    environment:
+      BROKER_USER: *broker-user
+      BROKER_PASSWORD: *broker-password
+    entrypoint: ["bash", "/apps.sh"]
+    configs:
+      - source: artemis-apps
+        target: /apps.sh
+    init: true
+    depends_on: [artemis]
+
+configs:
+  guide:
+    content: |
+      #!/usr/bin/env bash
+      # Starts Rahdar, prepares it through its own API as an administrator would, and keeps the sample's queues moving.
+      set -u
+      api_url=http://localhost:8080
+      log=/tmp/rahdar.log
+      say() { printf '%s\n' "$$@"; }
+      # The value of a string member, from JSON on stdin. Enough for the flat answers read here.
+      member() { sed -n "s/.*\"$$1\":\"\([^\"]*\)\".*/\1/p" | head -n 1; }
+      random() { openssl rand -base64 48 | tr -dc 'a-z2-9' | cut -c "1-$$1"; }
+
+      fail() {
+        say "" "The sample could not be prepared: $$*" "The end of Rahdar's log:"
+        tail -n 40 "$$log" | sed 's/password: .*/password: (hidden)/'
+        exit 1
+      }
+
+      say "" "Starting Rahdar and three brokers. This takes about a minute."
+      # The database lives in memory, so nothing has to be read again with this key.
+      RAHDAR_SECRET_KEY=$$(openssl rand -base64 32)
+      export RAHDAR_SECRET_KEY
+      java -XX:+UseCompactObjectHeaders -Xmx512m -XX:MaxMetaspaceSize=320m -jar /app/app.jar >"$$log" 2>&1 &
+      rahdar=$$!
+      trap 'kill "$$rahdar" 2>/dev/null; wait "$$rahdar"; exit 0' TERM INT
+
+      for _ in $$(seq 1 240); do
+        curl -sf "$$api_url/readyz" >/dev/null && grep -q 'password: ' "$$log" && break
+        kill -0 "$$rahdar" 2>/dev/null || fail "Rahdar stopped"
+        sleep 1
+      done
+      first=$$(sed -n 's/^ *password: //p' "$$log" | head -n 1)
+      [ -n "$$first" ] || fail "Rahdar did not start in time"
+
+      cookies=/tmp/cookies
+      # A body goes in on standard input: arguments are readable to everyone who can list this computer's processes.
+      call() { # method path [json]
+        local token
+        token=$$(awk '$$6 == "XSRF-TOKEN" { print $$7 }' "$$cookies" 2>/dev/null | tail -n 1)
+        printf '%s' "$${3:-}" | curl -sS --fail-with-body -b "$$cookies" -c "$$cookies" -X "$$1" "$$api_url/api/v1$$2" \
+          -H 'Content-Type: application/json' -H "X-XSRF-TOKEN: $$token" $${3:+-d @-}
+      }
+      sign_in() { # user password
+        : >"$$cookies"
+        call GET /auth/me >/dev/null
+        call POST /auth/login "{\"username\":\"$$1\",\"password\":\"$$2\"}"
+      }
+      code() { # base32 secret: the six digits of now (RFC 6238)
+        local key counter mac offset
+        key=$$(printf '%s' "$$1" | base32 -d | od -An -tx1 | tr -d ' \n')
+        counter=$$(printf '%016x' "$$(($$(date +%s) / 30))")
+        mac=$$(printf '%b' "$$(printf '%s' "$$counter" | sed 's/../\\x&/g')" \
+          | openssl dgst -sha1 -mac HMAC -macopt "hexkey:$$key" | sed 's/.* //')
+        offset=$$((16#$${mac:39:1} * 2))
+        printf '%06d' "$$(((16#$${mac:$$offset:8} & 0x7fffffff) % 1000000))"
+      }
+
+      # The administrator is prepared as in any install: a new password and two-step verification. Both are random and
+      # forgotten when this stops; the sample is used through an operator account, whose role does not ask for a second step.
+      admin=$$(random 24)
+      sign_in admin "$$first" | grep -q AUTHENTICATED || fail "the first sign-in was refused"
+      call POST /auth/password "{\"currentPassword\":\"$$first\",\"newPassword\":\"$$admin\"}" >/dev/null
+      secret=$$(call POST /auth/mfa/totp | member secret)
+      call POST /auth/mfa/totp/confirm "{\"code\":\"$$(code "$$secret")\"}" | grep -q recoveryCodes \
+        || fail "two-step verification could not be set up"
+
+      once=$$(random 24)
+      user=$$(call POST /users "{\"username\":\"operator\",\"password\":\"$$once\"}" | member id)
+      role=$$(call GET '/roles?size=100' | tr '{' '\n' | grep '"name":"OPERATOR"' | member id)
+      [ -n "$$user" ] && [ -n "$$role" ] || fail "the operator account could not be created"
+      call POST "/users/$$user/grants" "{\"roleId\":\"$$role\",\"scopeType\":\"GLOBAL\"}" >/dev/null \
+        || fail "the operator account could not be given its role"
+
+      register() { # name json: the broker may still be starting
+        local answer
+        for _ in $$(seq 1 40); do
+          answer=$$(call POST /clusters "$$2")
+          [ -n "$$(printf '%s' "$$answer" | member id)" ] && return 0
+          sleep 3
+        done
+        say "The $$1 sample is missing: $$answer"
+        missing="$${missing:+$$missing and }$$1"
+      }
+      missing=''
+      account="\"username\":\"$$BROKER_USER\",\"password\":\"$$BROKER_PASSWORD\""
+      register Kafka '{"system":"kafka","name":"shop-events","description":"Sample: orders on Apache Kafka","connection":{"system":"kafka","bootstrapServers":["kafka:9092"],"securityProtocol":"PLAINTEXT"}}'
+      register RabbitMQ '{"system":"rabbitmq","name":"shop-tasks","description":"Sample: background work on RabbitMQ","connection":{"system":"rabbitmq","managementUrls":["http://rabbitmq:15672"],"amqpEndpoints":["amqp://rabbitmq:5672"],"credentials":{'"$$account"'}}}'
+      register Artemis '{"system":"artemis","name":"shop-payments","description":"Sample: payments on Apache ActiveMQ Artemis","connection":{"system":"artemis","seedUrls":["http://artemis:8161/console/jolokia"],"credentials":{'"$$account"'},"coreCredentials":{'"$$account"'}}}'
+
+      rabbit() { # method path [json]
+        curl -sf -o /dev/null -u "$$BROKER_USER:$$BROKER_PASSWORD" -X "$$1" "http://rabbitmq:15672/api$$2" -H 'Content-Type: application/json' $${3:+-d "$$3"}
+      }
+      # Nobody reads invoices, and a message waits there for a minute at most: RabbitMQ dead-letters what is late.
+      rabbit PUT /exchanges/%2F/orders '{"type":"topic","durable":true}' \
+        && rabbit PUT /queues/%2F/emails '{"durable":true}' \
+        && rabbit PUT /queues/%2F/invoices.failed '{"durable":true}' \
+        && rabbit PUT /queues/%2F/invoices '{"durable":true,"arguments":{"x-message-ttl":60000,"x-dead-letter-exchange":"","x-dead-letter-routing-key":"invoices.failed"}}' \
+        && rabbit PUT /queues/%2F/thumbnails '{"durable":true,"arguments":{"x-queue-type":"quorum"}}' \
+        && rabbit POST /bindings/%2F/e/orders/q/emails '{"routing_key":"order.#"}' \
+        && rabbit POST /bindings/%2F/e/orders/q/invoices '{"routing_key":"order.#"}' \
+        && rabbit POST /bindings/%2F/e/orders/q/thumbnails '{"routing_key":"order.#"}' \
+        || { say "The queues of the RabbitMQ sample could not be made."; missing="$${missing:+$$missing and }RabbitMQ's queues"; }
+
+      # The operator's one-time password is changed here, so that the first page is the console and not a form.
+      password=$$(random 4)-$$(random 4)-$$(random 4)-$$(random 4)
+      sign_in operator "$$once" >/dev/null
+      call POST /auth/password "{\"currentPassword\":\"$$once\",\"newPassword\":\"$$password\"}" >/dev/null
+      sign_in operator "$$password" | grep -q AUTHENTICATED || fail "the operator account cannot sign in"
+
+      say "" \
+        "Rahdar is ready$${missing:+, without $$missing}:  http://localhost:$$SAMPLE_PORT" \
+        "" \
+        "  user      operator" \
+        "  password  $$password" \
+        "" \
+        "Something is wrong in the sample: a Kafka consumer group falls behind, and RabbitMQ gives up on invoices." \
+        "Your own brokers: Clusters, then Register cluster. From here a broker on this computer is host.docker.internal." \
+        "" \
+        "Nothing is kept. Press Ctrl+C to stop, then remove it with: docker compose -p rahdar-try down -v" \
+        ""
+
+      number=1000
+      while kill -0 "$$rahdar" 2>/dev/null; do
+        number=$$((number + 1))
+        rabbit POST /exchanges/%2F/orders/publish "{\"properties\":{\"content_type\":\"application/json\",\"delivery_mode\":2,\"message_id\":\"order-$$number\"},\"routing_key\":\"order.placed\",\"payload_encoding\":\"string\",\"payload\":\"{\\\"orderId\\\":\\\"order-$$number\\\",\\\"total\\\":$$((number % 90 + 10))}\"}"
+        rabbit POST /queues/%2F/emails/get '{"count":2,"ackmode":"ack_requeue_false","encoding":"auto"}'
+        sleep 1 &
+        wait $$!
+      done
+      fail "Rahdar stopped"
+  kafka-apps:
+    content: |
+      #!/usr/bin/env bash
+      # A shop's orders: one group keeps up, and one read a little and then stopped, so its lag grows.
+      export KAFKA_HEAP_OPTS='-Xms16m -Xmx96m' KAFKA_JVM_PERFORMANCE_OPTS='-XX:+UseSerialGC -XX:TieredStopAtLevel=1'
+      cd /opt/kafka/bin || exit 1
+      broker=kafka:9092
+      until ./kafka-topics.sh --bootstrap-server $$broker --create --if-not-exists --topic orders --partitions 3 >/dev/null 2>&1; do sleep 1; done
+      ./kafka-topics.sh --bootstrap-server $$broker --create --if-not-exists --topic customers --partitions 1 --config cleanup.policy=compact >/dev/null 2>&1
+      for n in $$(seq 1 200); do
+        echo "{\"orderId\":\"order-$$((1000 + n))\",\"country\":\"$$(echo NL DE FR US JP | cut -d' ' -f$$((n % 5 + 1)))\",\"total\":$$((n * 7 % 240 + 10))}"
+      done >/tmp/orders
+      ./kafka-producer-perf-test.sh --topic orders --num-records 100000000 --throughput 20 --payload-file /tmp/orders \
+        --producer-props bootstrap.servers=$$broker client.id=checkout >/dev/null 2>&1 &
+      ./kafka-console-consumer.sh --bootstrap-server $$broker --topic orders --group billing >/dev/null 2>&1 &
+      ./kafka-console-consumer.sh --bootstrap-server $$broker --topic orders --group reporting --from-beginning --max-messages 100 >/dev/null 2>&1
+      wait
+  artemis-apps:
+    content: |
+      #!/usr/bin/env bash
+      # Payments that are taken as they come, and refunds that nobody takes.
+      artemis=/opt/artemis/bin/artemis
+      export JAVA_ARGS='-Xms16m -Xmx96m -XX:+UseSerialGC -XX:TieredStopAtLevel=1'
+      login="--url tcp://artemis:61616 --user $$BROKER_USER --password $$BROKER_PASSWORD"
+      until $$artemis producer $$login --destination queue://refunds --message-count 25 --text-size 120 >/dev/null 2>&1; do sleep 2; done
+      $$artemis producer $$login --destination queue://payments --message-count 100000000 --sleep 200 --text-size 160 >/dev/null 2>&1 &
+      $$artemis consumer $$login --destination queue://payments --message-count 100000000 >/dev/null 2>&1 &
+      $$artemis producer $$login --destination queue://refunds --message-count 100000000 --sleep 5000 --text-size 120 >/dev/null 2>&1 &
+      wait
