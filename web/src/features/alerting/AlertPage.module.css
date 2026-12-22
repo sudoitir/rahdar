@@ -21,7 +21,7 @@
 
 .condition {
   color: var(--as-text-dimmed);
-  font-weight: normal;
+  font-weight: var(--as-font-weight-regular);
 }
 
 .body {
