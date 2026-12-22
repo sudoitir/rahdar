@@ -162,7 +162,16 @@ describe('ClusterViewNav', () => {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
     }
     // What the Kafka system does have is listed.
-    for (const name of ['Topology', 'Destinations', 'Consumers', 'Channels', 'Producers', 'Consumer groups', 'ACLs', 'Setup review']) {
+    for (const name of [
+      'Topology',
+      'Destinations',
+      'Consumers',
+      'Channels',
+      'Producers',
+      'Consumer groups',
+      'ACLs',
+      'Setup review',
+    ]) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument();
     }
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Configuration' })).not.toBeInTheDocument());
