@@ -159,7 +159,11 @@ const drawnOf = (clusters: Placed[]) =>
     : [...clusters].sort((a, b) => Number(b.needsAttention) - Number(a.needsAttention)).slice(0, DRAWN);
 
 /** The clusters, a line each: what it takes in, holds and gives out, and how many of its nodes answer. */
-function Clusters({ clusters, troubles }: Readonly<{ clusters: Placed[]; troubles: Trouble[] }>) {
+function Clusters({
+  overview,
+  clusters,
+  troubles,
+}: Readonly<{ overview: Overview; clusters: Placed[]; troubles: Trouble[] }>) {
   const drawn = drawnOf(clusters);
   return (
     <section aria-labelledby="dash-clusters">
@@ -221,7 +225,47 @@ function Clusters({ clusters, troubles }: Readonly<{ clusters: Placed[]; trouble
           <Link to="/clusters">{count(clusters.length - drawn.length)} more clusters</Link>
         </p>
       ) : null}
+      <Resting overview={overview} />
     </section>
+  );
+}
+
+/** How many clusters the line about dead letters names before it counts the rest. */
+const NAMED = 3;
+
+/** What rests in the dead-letter and expiry queues, and where: nobody has to act on it, and nobody has to look for it. */
+function Resting({ overview }: Readonly<{ overview: Overview }>) {
+  const { deadLetters, expired } = overview.totals;
+  const holds = ({ deadLetters: d }: Placed) => (d.count ?? 0) + (d.expired ?? 0);
+  const clusters = placedOf(overview)
+    .filter((c) => holds(c) > 0)
+    .sort((a, b) => holds(b) - holds(a));
+  const named = clusters.slice(0, NAMED);
+  const figures = [
+    { of: deadLetters, words: deadLetters.value === 1 ? 'dead letter' : 'dead letters' },
+    { of: expired, words: 'expired' },
+  ].filter(({ of }) => of.value);
+  if (clusters.length === 0 || figures.length === 0) return null;
+  return (
+    <p className={classes.resting}>
+      {figures.map(({ of, words }, i) => (
+        <span key={words}>
+          {i > 0 ? ' · ' : null}
+          <strong>
+            <Signed sign={signOf({ estimate: of.accuracy === 'ESTIMATE' })}>{count(of.value!)}</Signed>
+          </strong>{' '}
+          {words}
+        </span>
+      ))}
+      {' in '}
+      {named.map((c, i) => (
+        <span key={c.id}>
+          {i > 0 ? (i === clusters.length - 1 ? ' and ' : ', ') : null}
+          <Link to={`/clusters/${c.id}/dead-letters`}>{c.name}</Link>
+        </span>
+      ))}
+      {clusters.length > NAMED ? ` and ${clusters.length - NAMED} more` : null}
+    </p>
   );
 }
 
@@ -524,7 +568,7 @@ export function EstateOverview() {
           <Rest items={rest} />
         </div>
       ) : null}
-      <Clusters clusters={clusters} troubles={troubles} />
+      <Clusters overview={overview} clusters={clusters} troubles={troubles} />
       <Charts history={history} overview={overview} silent={troubles.find((t) => t.silent)} />
       <div className={classes.charts}>
         <Backlogs overview={overview} troubles={troubles} />
