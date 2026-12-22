@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterC
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetail;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.ArtemisIntegrationTest;
+import io.github.sudoitir.rahdar.support.PostgresImage;
 import io.github.sudoitir.rahdar.support.Registrations;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
@@ -69,7 +70,7 @@ class HaReplicasIntegrationTest {
      * and those mock their ownership, so the leases they are dealt would never be renewed.
      */
     private static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:18-alpine").withCommand("postgres", "-c", "max_connections=200");
+            new PostgreSQLContainer<>(PostgresImage.NAME).withCommand("postgres", "-c", "max_connections=200");
 
     private static ConfigurableApplicationContext a;
     private static ConfigurableApplicationContext b;

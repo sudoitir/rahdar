@@ -17,7 +17,8 @@ name: rahdar
 
 services:
   postgres:
-    image: postgres:18
+    # 18 or 19. Without the variable an install stays on 18, which it was made with; scripts/postgres-upgrade.sh moves it.
+    image: postgres:${POSTGRES_VERSION:-18}
     environment:
       POSTGRES_DB: ${DB_NAME:?}
       POSTGRES_USER: ${DB_USER:?}
