@@ -71,7 +71,8 @@ public class HealthVerdictCondition implements AlertCondition {
             String key = "subscription:" + health.subscription();
             // No verdict this tick is not healthy, and not a resolution either.
             if (!health.verdict().known()) {
-                if (!rated && health.depth() != null) {
+                // With nothing waiting there is nothing to judge, and an alert about it is over.
+                if (health.depth() != null && (!rated || health.depth() == 0)) {
                     universe.add(key);
                     continue;
                 }

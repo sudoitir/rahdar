@@ -1141,6 +1141,12 @@
     "statuses" : [ 429 ],
     "title" : "Too many streams open"
   }, {
+    "description" : "It is not certain that the cluster listed every running transaction, so this one may still be running, and aborting it would lose its records. Nothing was aborted. The detail says why, such as an account that may not describe every transactional id, and what to do.",
+    "module" : "system.kafka",
+    "slug" : "transaction-may-be-running",
+    "statuses" : [ 409 ],
+    "title" : "The transaction may still be running"
+  }, {
     "description" : "The transaction is not hanging, so it cannot be aborted. Only a transaction that has stopped making progress can be.",
     "module" : "system.kafka",
     "slug" : "transaction-not-hanging",

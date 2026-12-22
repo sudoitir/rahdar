@@ -116,7 +116,8 @@ class EstateDigestsTest {
                 1,
                 null,
                 null,
-                false);
+                false,
+                null);
     }
 
     private ClusterNode answeringNode() {
