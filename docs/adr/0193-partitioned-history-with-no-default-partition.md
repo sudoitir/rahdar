@@ -1,6 +1,6 @@
 # ADR-0193: Partitioned history with no default partition and one maintainer
 
-- **Status**: accepted; amends [ADR-0134](0134-one-data-lifecycle-for-every-store.md)
+- **Status**: accepted; amends [ADR-0134](0134-one-data-lifecycle-for-every-store.md); amended by [ADR-0287](0287-samples-are-packed-by-the-hour-and-clusters-have-totals.md)
 - **Date**: 2026-10-13
 - **Deciders**: Mahdi Amirabdollahi
 

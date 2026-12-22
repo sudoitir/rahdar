@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionSpec;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.micrometer.core.instrument.Timer;
+import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -68,6 +69,24 @@ class ScrapeJobs {
                 .tag("tier", tier)
                 .register(meters);
         return () -> timer.record(pass);
+    }
+
+    /** Five minutes, so that an hour is packed soon after it has passed; the packing itself is once an hour. */
+    @Bean
+    ScheduledJob metricPackingJob(MetricPacker packer) {
+        return ScheduledJob.fixedDelay(
+                "metric-packing", FEATURE, ScheduledJob.Scope.INSTALLATION, () -> Duration.ofMinutes(5), packer::pack);
+    }
+
+    @Bean
+    ScheduledJob metricTotalsJob(MetricTotals totals) {
+        return ScheduledJob.fixedDelay(
+                "metric-totals", FEATURE, ScheduledJob.Scope.INSTANCE, () -> MetricTotals.EVERY, totals::store);
+    }
+
+    @Bean
+    PartitionSpec metricChunkPartitions() {
+        return MetricSampleStore.CHUNKS;
     }
 
     @Bean

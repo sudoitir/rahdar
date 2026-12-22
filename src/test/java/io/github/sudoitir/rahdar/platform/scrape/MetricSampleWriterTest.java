@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterE
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -37,6 +38,9 @@ class MetricSampleWriterTest extends PostgresIntegrationTest {
     MetricSampleWriter writer;
 
     @Autowired
+    MetricSeriesIds ids;
+
+    @Autowired
     ClusterKindStore kindStore;
 
     @Autowired
@@ -57,6 +61,21 @@ class MetricSampleWriterTest extends PostgresIntegrationTest {
             clusters.deleteById(clusterId);
             clusterId = null;
         }
+    }
+
+    @Test
+    void aSeriesRemovedWhileItsIdIsHeldIsMadeAgain() {
+        MetricSeriesIds.Key key = new MetricSeriesIds.Key("QUEUE", "q", "m", UUID.randomUUID(), null);
+        MetricSeriesIds.Key other = new MetricSeriesIds.Key("QUEUE", "other", "m", key.clusterId(), UUID.randomUUID());
+        Instant now = Instant.now();
+        long first = ids.of(List.of(key, other), now).get(key);
+        assertThat(ids.of(List.of(key), now)).containsEntry(key, first);
+        jdbc.update("DELETE FROM metric_series WHERE id = :id", Map.of("id", first));
+
+        assertThat(ids.forgetRemoved(List.of(key, other))).containsExactly(key);
+
+        assertThat(ids.of(List.of(key), now).get(key)).isNotEqualTo(first);
+        jdbc.update("DELETE FROM metric_series WHERE cluster_id = :c", Map.of("c", key.clusterId()));
     }
 
     @Test
@@ -213,12 +232,15 @@ class MetricSampleWriterTest extends PostgresIntegrationTest {
 
     private List<String> metricsWritten() {
         return jdbc.queryForList(
-                "SELECT metric FROM metric_sample WHERE cluster_id = :c", Map.of("c", clusterId), String.class);
+                "SELECT metric FROM metric_recent JOIN metric_series s ON s.id = series_id WHERE cluster_id = :c",
+                Map.of("c", clusterId),
+                String.class);
     }
 
     private double valueOf(String metric) {
         return jdbc.queryForObject(
-                "SELECT value FROM metric_sample WHERE cluster_id = :c AND metric = :m",
+                "SELECT value FROM metric_recent JOIN metric_series s ON s.id = series_id"
+                        + " WHERE cluster_id = :c AND metric = :m",
                 Map.of("c", clusterId, "m", metric),
                 Double.class);
     }

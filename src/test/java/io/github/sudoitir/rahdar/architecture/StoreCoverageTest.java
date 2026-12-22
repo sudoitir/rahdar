@@ -24,7 +24,8 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
  */
 class StoreCoverageTest extends PostgresIntegrationTest {
 
-    private static final Pattern CREATE = Pattern.compile("^CREATE TABLE (\\w+)", Pattern.MULTILINE);
+    private static final Pattern CREATE =
+            Pattern.compile("^CREATE TABLE (\\w+)\\b(?! PARTITION OF)", Pattern.MULTILINE);
 
     /** Tables that do not grow with use, and why. */
     private static final Map<String, String> BOUNDED_BY_DESIGN = Map.ofEntries(
@@ -101,6 +102,7 @@ class StoreCoverageTest extends PostgresIntegrationTest {
                     "audit_receiver_gap",
                     "deleted once audited and delivered, so it holds only the gaps not yet told, and goes with its receiver"),
             Map.entry("job_run", "one row per installation-wide job"),
+            Map.entry("metric_packing", "a single row: until when the samples are packed"),
             Map.entry("shedlock", "one row per installation-wide job"),
             Map.entry("cluster_lease", "one row per cluster, removed with it"),
             Map.entry("broker_identity", "one row per broker of a registered cluster, removed with it"),
