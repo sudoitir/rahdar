@@ -6502,6 +6502,8 @@ export interface components {
             approver?: string | null;
             /** @description Whether approvals were switched off for an emergency. */
             bypassed: boolean;
+            /** @description Absent when the operation does not say. */
+            wayBack?: components["schemas"]["OperationWayBackView"] | null;
             /** @description The audit events it wrote, oldest first, at most 200. */
             steps: components["schemas"]["OperationStepView"][];
             mine: boolean;
@@ -6558,6 +6560,16 @@ export interface components {
             /** @description Whether it was held for approval first. */
             held: boolean;
         };
+        OperationWayBackView: {
+            /** @description Null when nothing can be put back. */
+            type?: string | null;
+            /** @description The input as that type takes it. */
+            input?: {
+                [key: string]: unknown;
+            } | null;
+            /** @description What is not put back, or why nothing can be. */
+            note?: string | null;
+        };
         OperationPreviewRequest: {
             /** @description What the type takes; see its input schema. */
             input: {
@@ -6585,6 +6597,8 @@ export interface components {
             /** @description What kind of change it is, such as DESTRUCTIVE. */
             traits: ("DESTRUCTIVE" | "BULK" | "SETTINGS" | "ACCESS_CONTROL" | "GATE_INTEGRITY")[];
             effect: components["schemas"]["HeldEffectView"];
+            /** @description Whether what it changes can usually be put back. */
+            reversible: boolean;
             /**
              * @description RUN: it runs at once. HOLD: a second person must approve it. DENY: it is refused.
              * @enum {string}
@@ -8231,11 +8245,17 @@ export interface components {
             /** @description The topics to move; every topic of the group when absent. */
             topics?: string[];
             /** @enum {string} */
-            to: "earliest" | "latest" | "time" | "offset";
+            to: "earliest" | "latest" | "time" | "offset" | "offsets";
             /** @description An ISO-8601 instant for time, an offset for offset. */
             value?: string;
             /** @description The preview's etag; required to reset. */
             etag?: string;
+            /** @description For offsets: the offset of each partition to move, by topic and partition. */
+            offsets?: {
+                [key: string]: {
+                    [key: string]: number;
+                };
+            };
         };
         OffsetResult: {
             partitions: components["schemas"]["OffsetRow"][];
@@ -10165,6 +10185,8 @@ export interface components {
             /** @description Its name in the address, such as kafka.topic.delete. */
             type: string;
             description: string;
+            /** @description Whether what it changes can usually be put back. */
+            reversible: boolean;
             /** @description The JSON Schema of the input it takes. */
             input: {
                 [key: string]: unknown;
@@ -20176,6 +20198,17 @@ export interface operations {
                     "*/*": components["schemas"]["LifecycleOutcomeView"];
                 };
             };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
             /** @description Too many requests. Wait for Retry-After seconds. */
             429: {
                 headers: {
@@ -20488,6 +20521,17 @@ export interface operations {
                     "*/*": components["schemas"]["LifecycleOutcomeView"];
                 };
             };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
             /** @description Too many requests. Wait for Retry-After seconds. */
             429: {
                 headers: {
@@ -20550,6 +20594,17 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LifecycleOutcomeView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -20693,6 +20748,17 @@ export interface operations {
                     "*/*": components["schemas"]["LifecycleOutcomeView"];
                 };
             };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
             /** @description Too many requests. Wait for Retry-After seconds. */
             429: {
                 headers: {
@@ -20757,6 +20823,17 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ConnectionCloseView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -21459,6 +21536,17 @@ export interface operations {
                     "*/*": components["schemas"]["CreatedView"];
                 };
             };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
             /** @description Too many requests. Wait for Retry-After seconds. */
             429: {
                 headers: {
@@ -21585,6 +21673,17 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["CreatedView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -25685,6 +25784,17 @@ export interface operations {
                     "*/*": components["schemas"]["DivertMutationView"];
                 };
             };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
             /** @description Too many requests. Wait for Retry-After seconds. */
             429: {
                 headers: {
@@ -28639,6 +28749,17 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LifecycleOutcomeView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -37872,6 +37993,17 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["LifecycleOutcomeView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

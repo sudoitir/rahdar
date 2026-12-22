@@ -241,14 +241,12 @@ const resetOffsets: Flow = {
   run: async (t) => {
     const before = committed('analytics', 'orders');
     await t.open('/clusters/:kafka/kafka/groups/analytics');
-    await press(t, 'Reset offsets…');
-    await dialog(t).waitFor();
+    await t.page.getByRole('link', { name: 'Reset offsets…' }).click();
     await t.page.getByRole('combobox', { name: 'Move to' }).click();
     await t.page.getByRole('option', { name: 'The latest offset' }).click();
-    await press(t, 'Preview the reset');
-    const confirm = dialog(t).getByRole('button', { name: /^Reset \d+ partitions?$/ });
+    const confirm = t.page.getByRole('main').getByRole('button', { name: /^Reset \d+ partitions?$/ });
     await confirm.waitFor();
-    const preview = (await dialog(t).innerText()).replace(/\s+/g, ' ');
+    const preview = (await t.page.getByRole('main').innerText()).replace(/\s+/g, ' ');
     t.note(`preview: ${preview.slice(preview.indexOf('Moves'), preview.indexOf('Moves') + 300)}`);
     t.check(/skips [\d,]+ records/.test(preview), 'the preview states how many records the group will skip');
     t.check(
@@ -295,21 +293,19 @@ const resetRefused: Flow = {
   run: async (t) => {
     const before = committed('billing', 'orders');
     await t.open('/clusters/:kafka/kafka/groups/billing');
-    await press(t, 'Reset offsets…');
-    await dialog(t).waitFor();
+    await t.page.getByRole('link', { name: 'Reset offsets…' }).click();
     await t.page.getByRole('combobox', { name: 'Move to' }).click();
     await t.page.getByRole('option', { name: 'The earliest offset' }).click();
-    await press(t, 'Preview the reset');
     await t.page.waitForTimeout(2500);
-    const text = (await dialog(t).innerText()).replace(/\s+/g, ' ');
-    t.note(`dialog: ${text.slice(text.indexOf('Preview the reset'), text.indexOf('Preview the reset') + 400)}`);
-    t.check(/cannot be reset|members|active/i.test(text), 'the dialog says the group cannot be reset right now');
+    const text = (await t.page.getByRole('main').innerText()).replace(/\s+/g, ' ');
+    t.note(`page: ${text.slice(0, 600)}`);
+    t.check(/cannot be reset|members|active/i.test(text), 'the page says the group cannot be reset right now');
     t.check(
-      await dialog(t)
-        .getByRole('button', { name: /^Reset( |$)/ })
-        .last()
-        .isDisabled(),
-      'the reset confirmation stays disabled',
+      (await t.page
+        .getByRole('main')
+        .getByRole('button', { name: /^Reset \d+/ })
+        .count()) === 0,
+      'the reset is not offered while members hold the group',
     );
     t.check(JSON.stringify(committed('billing', 'orders')) === JSON.stringify(before), 'nothing moved on the broker');
   },
@@ -696,11 +692,10 @@ const heldReset: Flow = {
     const before = committed('analytics', 'orders');
     const requester = await t.as('requester');
     await requester.goto(`${BASE}/clusters/${t.cluster}/kafka/groups/analytics`);
-    await requester.getByRole('button', { name: 'Reset offsets…' }).click();
+    await requester.getByRole('link', { name: 'Reset offsets…' }).click();
     await requester.getByRole('combobox', { name: 'Move to' }).click();
     await requester.getByRole('option', { name: 'The latest offset' }).click();
-    await requester.getByRole('button', { name: 'Preview the reset' }).click();
-    const confirm = requester.getByRole('dialog').getByRole('button', { name: /^Reset \d+ partitions?$/ });
+    const confirm = requester.getByRole('main').getByRole('button', { name: /^Reset \d+ partitions?$/ });
     await confirm.waitFor();
     await confirm.hover();
     await requester.mouse.down();

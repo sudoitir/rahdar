@@ -12,6 +12,7 @@ import io.github.sudoitir.openbroker.operation.Operations;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicConfigChanges.ConfigChangeParams;
@@ -50,7 +51,7 @@ class KafkaAuditClosureTest {
                 .thenReturn(new ConfigPreview(
                         List.of(new ConfigChangeRow("retention.ms", "1", "2", null, null)), true, "etag"));
         KafkaTopicConfigChanges changes = new KafkaTopicConfigChanges(
-                configs, gateway, mock(OperationGate.class), audit, mock(ActorResolver.class));
+                configs, gateway, mock(OperationGate.class), audit, mock(ActorResolver.class), mock(WayBack.class));
 
         ConfigChangeParams params =
                 new ConfigChangeParams(CLUSTER, "orders", Map.of("retention.ms", "2"), null, "etag");

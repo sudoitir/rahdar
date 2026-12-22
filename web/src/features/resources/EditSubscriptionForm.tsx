@@ -15,9 +15,13 @@ import {
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid, serverFieldErrors } from '../../ui/formErrors.ts';
+import { heldOf } from '../../ui/held.ts';
 import { Notice } from '../../ui/Notice.tsx';
+import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { NodeOutcomeSummary } from '../../ui/NodeOutcomeSummary.tsx';
+
+const UPDATE: ActionVerb = { verb: 'Update', past: 'Updated', progressive: 'Updating' };
 
 /**
  * The configuration the nodes agree on, or the first node's when they differ —
@@ -158,7 +162,19 @@ export function EditSubscriptionForm({
           { body: body(values), dryRun },
           {
             onSuccess: (o) => (o.dryRun ? setPreview(o) : setResult(o)),
-            onError: (error) => form.setErrors(serverFieldErrors(error, FIELDS)),
+            onError: (error) => {
+              if (heldOf(error)) {
+                notify.settle(error, {
+                  action: UPDATE,
+                  subject: subscription.name,
+                  cause: error.message,
+                  next: '',
+                  onHeld: close,
+                });
+                return;
+              }
+              form.setErrors(serverFieldErrors(error, FIELDS));
+            },
           },
         ),
       focusFirstInvalid(form.getInputNode),

@@ -46,7 +46,7 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class KafkaOffsets {
 
-    private static final Set<String> TARGETS = Set.of("earliest", "latest", "time", "offset");
+    private static final Set<String> TARGETS = Set.of("earliest", "latest", "time", "offset", "offsets");
 
     /** A preview, and what the run needs of it: the driver's state key and position for each topic it moves. */
     record Plan(
@@ -68,7 +68,7 @@ public class KafkaOffsets {
         access.requireResource(clusterId, ResourceRef.subscription(group), ResourcePermissions.SUBSCRIPTION_SEEK);
         String to = request.to() == null ? "" : request.to().toLowerCase(Locale.ROOT);
         if (!TARGETS.contains(to)) {
-            throw new IllegalArgumentException("Reset to earliest, latest, time or offset.");
+            throw new IllegalArgumentException("Reset to earliest, latest, time, offset or offsets.");
         }
         ClusterConnection connection = gateway.cluster(clusterId);
         Resource groupResource = KafkaGroups.group(connection, group);
@@ -87,7 +87,14 @@ public class KafkaOffsets {
         Long offset = "offset".equals(to) ? offset(request.value()) : null;
 
         PlanDraft draft = new PlanDraft();
-        ResetAim aim = new ResetAim(to, time, offset);
+        boolean each = "offsets".equals(to);
+        if (each != (request.offsets() != null && !request.offsets().isEmpty())) {
+            throw new IllegalArgumentException(
+                    each
+                            ? "Name the offset of each partition to move."
+                            : "An offset for each partition goes with a reset to offsets.");
+        }
+        ResetAim aim = new ResetAim(to, time, offset, request.offsets());
         for (String topic : topics) {
             planTopic(connection, group, kind, subscriptions, topic, aim, draft);
         }
@@ -107,7 +114,13 @@ public class KafkaOffsets {
                 draft.positions);
     }
 
-    private record ResetAim(String to, Instant time, Long offset) {}
+    private record ResetAim(String to, Instant time, Long offset, Map<String, Map<String, Long>> offsets) {
+
+        /** The offset asked for on a partition; null leaves it where it is. */
+        Long on(String topic, int partition) {
+            return offsets == null ? offset : offsets.get(topic).get(String.valueOf(partition));
+        }
+    }
 
     private static final class PlanDraft {
         private final List<OffsetRow> rows = new ArrayList<>();
@@ -134,7 +147,7 @@ public class KafkaOffsets {
             throw new IllegalArgumentException("Topic " + topic + " does not exist.");
         }
         Map<Integer, Long> current = committed(subscription);
-        Position position = position(aim.to(), aim.time(), aim.offset(), bounds, topic, draft.rows);
+        Position position = position(aim, bounds, topic, draft.rows);
         if (position == null) {
             return;
         }
@@ -161,7 +174,9 @@ public class KafkaOffsets {
 
     private static Set<String> chosen(OffsetRequest request, List<Resource> subscriptions) {
         Set<String> topics = new LinkedHashSet<>();
-        if (request.topics() != null && !request.topics().isEmpty()) {
+        if (request.offsets() != null) {
+            topics.addAll(request.offsets().keySet());
+        } else if (request.topics() != null && !request.topics().isEmpty()) {
             topics.addAll(request.topics());
         } else {
             subscriptions.forEach(s -> topics.add(s.id().name()));
@@ -169,16 +184,19 @@ public class KafkaOffsets {
         return topics;
     }
 
-    /** The position for the topic; for an offset, only the partitions in range (the rest are refused rows). */
-    private static Position position(
-            String to, Instant time, Long offset, Map<Integer, Bounds> bounds, String topic, List<OffsetRow> rows) {
-        return switch (to) {
+    /** The position for the topic; for offsets, only the partitions in range (the rest are refused rows). */
+    private static Position position(ResetAim aim, Map<Integer, Bounds> bounds, String topic, List<OffsetRow> rows) {
+        return switch (aim.to()) {
             case "earliest" -> Position.earliest();
             case "latest" -> Position.latest();
-            case "time" -> new Position.AtTime(time);
+            case "time" -> new Position.AtTime(aim.time());
             default -> {
                 Map<Shard, Long> valid = new TreeMap<>(Comparator.comparing(Object::toString));
                 bounds.forEach((partition, range) -> {
+                    Long offset = aim.on(topic, partition);
+                    if (offset == null) {
+                        return;
+                    }
                     if (offset < range.start() || offset > range.end()) {
                         rows.add(new OffsetRow(
                                 topic,
@@ -194,6 +212,17 @@ public class KafkaOffsets {
                         valid.put(Shard.partition(PartitionId.of(String.valueOf(partition))), offset);
                     }
                 });
+                if (aim.offsets() != null) {
+                    aim.offsets().get(topic).keySet().stream()
+                            .filter(partition -> !bounds.keySet().stream()
+                                    .map(String::valueOf)
+                                    .toList()
+                                    .contains(partition))
+                            .forEach(partition -> {
+                                throw new IllegalArgumentException(
+                                        "Topic " + topic + " has no partition " + partition + ".");
+                            });
+                }
                 yield valid.isEmpty() ? null : new Position.AtOffsets(valid);
             }
         };

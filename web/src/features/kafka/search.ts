@@ -7,12 +7,38 @@ export interface GroupsSearch {
 }
 
 /** The address's filter, each member only when it names a value the list knows. */
-/** The address's filter, each member only when it names a value the list knows. */
 export function validateGroupsSearch(raw: Record<string, unknown>): GroupsSearch {
   const out: GroupsSearch = {};
   if (typeof raw.q === 'string' && raw.q) out.q = raw.q;
   if ((GROUP_TYPES as readonly string[]).includes(String(raw.type))) out.type = String(raw.type);
   if ((GROUP_STATES as readonly string[]).includes(String(raw.state))) out.state = String(raw.state);
+  return out;
+}
+
+const RESET_TARGETS = ['earliest', 'latest', 'time', 'offset'] as const;
+
+export interface ResetSearch {
+  to?: (typeof RESET_TARGETS)[number];
+  /** The offset, or the time as an ISO instant. */
+  value?: string;
+  /** The topics to move; absent for all of them. */
+  topics?: string[];
+  /** The operation that moved them: the page then follows the group. */
+  done?: string;
+}
+
+/** The reset address: where to move, so a link opens the same preview, and what ran. */
+export function validateResetSearch(raw: Record<string, unknown>): ResetSearch {
+  const out: ResetSearch = {};
+  const to = RESET_TARGETS.find((target) => target === raw.to);
+  if (to) out.to = to;
+  if (to === 'offset' && /^\d+$/.test(String(raw.value))) out.value = String(raw.value);
+  if (to === 'time' && typeof raw.value === 'string' && !Number.isNaN(Date.parse(raw.value))) out.value = raw.value;
+  if (Array.isArray(raw.topics)) {
+    const topics = raw.topics.filter((topic): topic is string => typeof topic === 'string' && topic !== '');
+    if (topics.length > 0) out.topics = topics;
+  }
+  if (typeof raw.done === 'string' && raw.done) out.done = raw.done;
   return out;
 }
 

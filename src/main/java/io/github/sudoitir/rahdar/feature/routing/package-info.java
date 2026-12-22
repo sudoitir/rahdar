@@ -7,6 +7,7 @@
             "feature.resources",
             "kernel.audit",
             "kernel.core",
+            "kernel.gate",
             "kernel.plugin",
             "kernel.security",
             "kernel.stream",

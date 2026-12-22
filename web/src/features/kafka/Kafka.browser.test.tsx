@@ -1,5 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { userEvent } from 'vitest/browser';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createMemoryHistory,
@@ -13,11 +12,22 @@ import type { ReactNode } from 'react';
 
 import { cursorPaged } from '../../kernel/api/paging.ts';
 import { axeViolations, contentWidth, Frame, SCHEMES, settle, Themed, type Scheme } from '../../test/browser.tsx';
+import { operationKeys } from '../../kernel/operations/api.ts';
+import { operationDetail } from '../../kernel/operations/fixtures.ts';
 import { AclsView } from './AclsView.tsx';
-import { keys, type Acl, type GroupDetail, type GroupSummary, type TopicConfig, type Transaction } from './api.ts';
+import {
+  keys,
+  type Acl,
+  type GroupDetail,
+  type GroupSummary,
+  type ResetPreview,
+  type TopicConfig,
+  type Transaction,
+} from './api.ts';
 import { schemaKeys, type SchemaSubject } from './schemasApi.ts';
 import { GroupsView } from './GroupsView.tsx';
 import { GroupView } from './GroupView.tsx';
+import { OffsetResetView } from './OffsetResetView.tsx';
 import { TopicConfigView } from './TopicConfigView.tsx';
 import { SubjectView } from './SubjectView.tsx';
 import { TransactionsView } from './TransactionsView.tsx';
@@ -90,6 +100,15 @@ const GROUP: GroupDetail = {
     },
     { topic: 'old-orders', deleted: true, partitions: [{ partition: 0, committed: 5, end: 5, lag: 0 }] },
   ],
+};
+
+const RESET: ResetPreview = {
+  partitions: [
+    { topic: LONG, partition: 0, current: 10, next: 0, skipped: 0, reread: 10 },
+    { topic: LONG, partition: 1, next: 0, skipped: 0, reread: 0, note: 'It has no committed offset now.' },
+  ],
+  members: [],
+  etag: 'e',
 };
 
 const CONFIG: TopicConfig = {
@@ -176,6 +195,35 @@ const CASES: Case[] = [
     seed: (c) => c.setQueryData(keys.group('k1', 'billing'), GROUP),
   },
   {
+    name: 'an offset reset',
+    route: '/clusters/$clusterId/kafka/groups/$group/reset',
+    path: '/clusters/k1/kafka/groups/billing/reset?to=earliest',
+    element: <OffsetResetView />,
+    seed: (c) => {
+      c.setQueryData(keys.group('k1', 'billing'), GROUP);
+      c.setQueryData(
+        [...keys.group('k1', 'billing'), 'plan', { topics: [LONG], to: 'earliest', value: undefined }],
+        RESET,
+      );
+    },
+  },
+  {
+    name: 'an offset reset that ran',
+    route: '/clusters/$clusterId/kafka/groups/$group/reset',
+    path: '/clusters/k1/kafka/groups/billing/reset?done=op-1',
+    element: <OffsetResetView />,
+    seed: (c) => {
+      c.setQueryData(keys.group('k1', 'billing'), GROUP);
+      c.setQueryData(
+        operationKeys.detail('op-1'),
+        operationDetail(
+          { display: [{ label: 'Group', from: null, to: 'billing' }] },
+          { id: 'op-1', type: 'subscription.seek', state: 'SUCCEEDED' },
+        ),
+      );
+    },
+  },
+  {
     name: 'a topic configuration',
     route: '/clusters/$clusterId/kafka/topics/$topic/config',
     path: '/clusters/k1/kafka/topics/orders/config',
@@ -249,28 +297,5 @@ describe.each(SCHEMES)('the Kafka views in the %s scheme', (scheme) => {
     expect(await axeViolations(container)).toEqual([]);
     const frame = container.querySelector<HTMLElement>(':scope > div')!;
     expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
-  });
-});
-
-describe('resetting a group by keyboard alone', () => {
-  const group = CASES.find((c) => c.name === 'a group')!;
-
-  it('opens the dialog, keeps focus inside it, and Escape returns focus to the button', async () => {
-    await mount(group, 'light');
-    const trigger = await screen.findByRole('button', { name: 'Reset offsets…' });
-    trigger.focus();
-    await userEvent.keyboard('{Enter}');
-
-    const dialog = await screen.findByRole('dialog', { name: 'Reset the offsets of billing' });
-    await settle(() => `${dialog.getBoundingClientRect().height}`);
-    expect(dialog).toContainElement(document.activeElement as HTMLElement);
-    // The confirmation waits for a preview, and says so.
-    expect(screen.getByRole('button', { name: 'Reset offsets' })).toBeDisabled();
-    expect(screen.getByText(/Preview the reset first/)).toBeInTheDocument();
-    expect(await axeViolations(dialog)).toEqual([]);
-
-    await userEvent.keyboard('{Escape}');
-    await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(trigger).toHaveFocus();
   });
 });

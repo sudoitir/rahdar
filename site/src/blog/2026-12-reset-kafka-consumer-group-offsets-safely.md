@@ -107,16 +107,16 @@ Copy this into the runbook.
 
 Rahdar is a web console, so the preview, the safety checks and the record of what happened are one flow instead of a runbook. Open the group, choose **Reset offsets…** (it needs the `subscription:seek` permission), pick the topics and where to move: the earliest offset, the latest, a time, or an offset. The full description is in the [Kafka guide](/guide/kafka#reset-offsets).
 
-Then you press **Preview the reset**, and nothing has changed yet. Every partition shows where it is now, where it would move to, how many records the group would skip when the move is forward, and how many it would read again when it is backward.
+What the reset would do appears at once, and nothing has changed yet. Every partition shows where it is now, where it would move to, how many records the group would skip when the move is forward, and how many it would read again when it is backward.
 
-![The Reset offsets dialog on a Kafka consumer group after Preview the reset: each partition with its current offset, the offset it would move to, and the records it would skip or read again](/blog/2026-12-reset-kafka-consumer-group-offsets-safely/offset-reset-light.webp)
+![The preview of an offset reset on a Kafka consumer group: each partition with its current offset, the offset it would move to, and the records it would skip or read again](/blog/2026-12-reset-kafka-consumer-group-offsets-safely/offset-reset-light.webp)
 
 The two columns that matter are the skipped and re-read counts. In the command line flow you subtract two offsets in your head. Here the number that tells you how much a mistake would cost is already on the screen, per partition, before anything is armed.
 
 The rest of the flow follows from the checklist above:
 
-- **Only an empty group can be reset.** A group that still has members, or is rebalancing, says so in the preview, names the members, and leaves the confirmation disabled with the reason. A share group has no offsets to reset, so **Reset offsets…** is disabled for it, with the reason.
-- **The reset runs against the state the preview read.** If the group changed since, for example a member joined or an offset moved, the reset is refused as stale and you preview again. That closes the gap between the dry run and the execute.
+- **Only an empty group can be reset.** A group that still has members, or is rebalancing, names its members, and the reset is offered once they have left. A share group has no offsets to reset, so **Reset offsets…** is disabled for it, with the reason.
+- **The reset runs against the state the preview read.** If the group changed since, for example a member joined or an offset moved, nothing moves and you see what the reset would do now. That closes the gap between the dry run and the execute.
 - **An out-of-range offset is refused**, and the message names the partition.
 - **You confirm by pressing and holding a button** that names the number of partitions, not by clicking OK.
 - **An approval gate can hold it.** Where the gate is on, the reset waits for approval and checks the group again when it runs.

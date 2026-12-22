@@ -8,8 +8,12 @@ import { useCluster, useRoleIds } from '../clusters/index.ts';
 import { useCreateSubscription, type CreateSubscriptionRequest, type LifecycleOutcomeView } from './api.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid, serverFieldErrors } from '../../ui/formErrors.ts';
+import { heldOf } from '../../ui/held.ts';
 import { NodeOutcomeSummary } from '../../ui/NodeOutcomeSummary.tsx';
+import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { DestinationPicker } from './DestinationPicker.tsx';
+
+const CREATE: ActionVerb = { verb: 'Create', past: 'Created', progressive: 'Creating' };
 
 /** Only the fields that identify the subscription are required; the rest have broker defaults. */
 interface FormState {
@@ -121,7 +125,19 @@ export function CreateSubscriptionForm({
               if (outcome.dryRun) setPreview(outcome);
               else setResult(outcome);
             },
-            onError: (error) => form.setErrors(serverFieldErrors(error, FIELDS)),
+            onError: (error) => {
+              if (heldOf(error)) {
+                notify.settle(error, {
+                  action: CREATE,
+                  subject: `subscription ${values.name.trim()}`,
+                  cause: error.message,
+                  next: '',
+                  onHeld: close,
+                });
+                return;
+              }
+              form.setErrors(serverFieldErrors(error, FIELDS));
+            },
           },
         ),
       focusFirstInvalid(form.getInputNode),

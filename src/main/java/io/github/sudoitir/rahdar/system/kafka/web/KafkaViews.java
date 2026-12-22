@@ -72,21 +72,30 @@ public final class KafkaViews {
 
     // ---- offsets ------------------------------------------------------------------------------------------------
 
-    /** Where a reset moves a group: {@code to} is earliest, latest, time (an ISO-8601 instant) or offset. */
+    /** Where a reset moves a group: {@code to} is earliest, latest, time (an ISO-8601 instant), offset, or
+     * offsets for one of its own per partition. */
     public record OffsetRequest(
             @Schema(description = "The topics to move; every topic of the group when absent.")
             List<String> topics,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    allowableValues = {"earliest", "latest", "time", "offset"})
+                    allowableValues = {"earliest", "latest", "time", "offset", "offsets"})
             String to,
 
             @Schema(description = "An ISO-8601 instant for time, an offset for offset.")
             String value,
 
             @Schema(description = "The preview's etag; required to reset.")
-            String etag) {}
+            String etag,
+
+            @Schema(description = "For offsets: the offset of each partition to move, by topic and partition.")
+            Map<String, Map<String, Long>> offsets) {
+
+        public OffsetRequest(List<String> topics, String to, String value, String etag) {
+            this(topics, to, value, etag, null);
+        }
+    }
 
     public record OffsetRow(
             @Schema(requiredMode = REQUIRED) String topic,

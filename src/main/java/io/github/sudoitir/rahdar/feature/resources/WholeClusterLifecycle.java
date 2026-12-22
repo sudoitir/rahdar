@@ -10,6 +10,7 @@ import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
@@ -54,6 +55,17 @@ class WholeClusterLifecycle {
         try {
             Preview preview = operations.preview(clusterId, id, new Operation.Delete(false, disconnectConsumers));
             return new Reach(WholeClusterOperations.messages(preview), preview.etag(), operations.basis(preview));
+        } catch (BrokerException e) {
+            throw failure(e, id);
+        }
+    }
+
+    /** What creating the resource would do, from the driver's preview, for the gate's estimate. */
+    Effect effectOfCreate(UUID clusterId, ResourceId id, Attributes attributes) {
+        try {
+            Preview preview = operations.preview(clusterId, id, new Operation.Create(attributes));
+            return new Effect(
+                    1, "resources", preview.etag(), operations.basis(preview).note());
         } catch (BrokerException e) {
             throw failure(e, id);
         }

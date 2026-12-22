@@ -4,6 +4,7 @@ import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.feature.resources.ConnectionControlService;
 import io.github.sudoitir.rahdar.feature.resources.ConnectionControlService.CloseResult;
 import io.github.sudoitir.rahdar.feature.resources.web.ConnectionViews.ConnectionCloseView;
+import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets;
@@ -51,6 +52,7 @@ public class ConnectionControlController {
      * nothing on another. A consumer row names its channel but not its connection, so the link is walked
      * server-side: the client never supplies the connection id it did not read.
      */
+    @HeldResponse
     @PostMapping("/resources/{kind}/{path}:close")
     public ConnectionCloseView close(
             @PathVariable UUID clusterId,

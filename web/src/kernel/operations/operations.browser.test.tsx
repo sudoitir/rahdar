@@ -78,6 +78,7 @@ describe.each(SCHEMES)('operations in %s', (scheme) => {
             { label: 'Max delivery attempts', from: '10', to: '3' },
             { label: 'Dead-letter address', from: null, to: LONG },
           ],
+          wayBack: { type: 'subscription.seek', input: {}, note: '2 partitions had no offset before.' },
           steps: [step, { ...step, id: 42, targetName: LONG, outcome: 'FAILURE', affected: null, error: cause }],
         },
         { state: 'PARTIAL', error: cause },

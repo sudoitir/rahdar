@@ -20,6 +20,7 @@ import io.github.sudoitir.openbroker.model.Resources;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -115,8 +116,8 @@ class KafkaTopicConfigsTest {
                 .thenReturn(mock(AuditEvent.class));
         OperationGate gate = mock(OperationGate.class);
         BrokerGateway gateway = mock(BrokerGateway.class);
-        KafkaTopicConfigChanges changes =
-                new KafkaTopicConfigChanges(configs, gateway, gate, audit, mock(ActorResolver.class));
+        KafkaTopicConfigChanges changes = new KafkaTopicConfigChanges(
+                configs, gateway, gate, audit, mock(ActorResolver.class), mock(WayBack.class));
         ConfigChangeParams params = new ConfigChangeParams(
                 CLUSTER, "orders", Map.of("ssl.key.password", NEW, "retention.ms", "5"), null, null);
 

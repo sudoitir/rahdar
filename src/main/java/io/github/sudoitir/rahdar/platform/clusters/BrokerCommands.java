@@ -236,7 +236,7 @@ public class BrokerCommands {
         audit.finish(
                 event,
                 outcome.anyFailed(),
-                outcome.totalAffected(),
+                affected(outcome),
                 failureSummary(outcomes),
                 c.auditDetail().apply(outcomes));
         signalAfterCommit(c.signal());
@@ -406,6 +406,19 @@ public class BrokerCommands {
                     "This cluster has no node with a management URL, so nothing can be changed on it.");
         }
         return targets;
+    }
+
+    /**
+     * What the audit row counts: what was destroyed, or the nodes changed when nothing was counted. A run that failed
+     * on some nodes after changing others would otherwise read as one that did nothing.
+     */
+    private static long affected(LifecycleOutcome outcome) {
+        long counted = outcome.totalAffected();
+        return counted > 0
+                ? counted
+                : outcome.nodes().stream()
+                        .filter(n -> n.status() == NodeStatus.APPLIED)
+                        .count();
     }
 
     private static String failureSummary(List<NodeOutcome> outcomes) {

@@ -7,6 +7,10 @@ import io.github.sudoitir.rahdar.feature.resources.ConnectionOperations.Connecti
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
+import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -15,15 +19,19 @@ import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
+import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Command;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Estimate;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterOperation;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
+import io.github.sudoitir.rahdar.platform.clusters.ServingNodes;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -73,6 +81,23 @@ public class ConnectionControlService {
     private final ClusterAccessGuard clusterAccess;
     private final BrokerCommands commands;
     private final BrokerGateway gateway;
+    private final OperationGate gate;
+
+    /**
+     * What the gate holds of a close: the target, and whom it disconnects as the broker reported when it was asked
+     * for, because a connection id tells a reader nothing.
+     *
+     * @param nodeId the node that issued the id, or null for a destination
+     * @param client the client id, or else the remote address; null when it could not be read
+     */
+    record ConnectionCloseParams(
+            UUID clusterId,
+            UUID nodeId,
+            ConnectionCloseKind kind,
+            String target,
+            String client,
+            String user,
+            boolean override) {}
 
     /**
      * One close's result: what was found immediately before it, and what each node
@@ -116,9 +141,118 @@ public class ConnectionControlService {
      */
     private Attempt<CloseResult> byId(
             UUID clusterId, UUID nodeId, ConnectionCloseKind kind, String id, boolean dryRun) {
+        ConnectionCloseParams params = request(clusterId, nodeId, kind, id, false, !dryRun);
+        return dryRun ? runById(params, true) : close(params);
+    }
+
+    /**
+     * The close as the gate holds it, refused when the caller may not make it.
+     *
+     * @param describe whether to read whom it disconnects, which costs a broker call
+     */
+    ConnectionCloseParams request(
+            UUID clusterId, UUID nodeId, ConnectionCloseKind kind, String id, boolean override, boolean describe) {
         clusterAccess.requireCluster(clusterId, kind.permission());
         String subject = requireId(kind, id);
-        ClusterNode node = manageableNode(clusterId, nodeId);
+        if (!kind.nodeScoped()) {
+            return new ConnectionCloseParams(clusterId, null, kind, subject, null, null, override);
+        }
+        manageableNode(clusterId, nodeId);
+        ConnectionSnapshot target = describe ? described(clusterId, nodeId, kind, subject) : null;
+        return new ConnectionCloseParams(
+                clusterId,
+                nodeId,
+                kind,
+                subject,
+                target == null ? null : target.label(),
+                target == null ? null : target.user(),
+                override);
+    }
+
+    /** Whom the close disconnects, for the record; a node that does not answer is reported by the close itself. */
+    private ConnectionSnapshot described(UUID clusterId, UUID nodeId, ConnectionCloseKind kind, String id) {
+        try {
+            Resolved resolved = resolve(gateway.node(clusterId, nodeId), kind, id);
+            return resolved == null ? null : resolved.target();
+        } catch (BrokerConnectionException _) {
+            return null;
+        }
+    }
+
+    void requireClose(UUID clusterId) {
+        clusterAccess.requireCluster(clusterId, ResourcePermissions.CONNECTION_CLOSE);
+    }
+
+    Attempt<CloseResult> close(ConnectionCloseParams p) {
+        requireClose(p.clusterId());
+        return gatedClose(p);
+    }
+
+    @Gated("connection.close")
+    private Attempt<CloseResult> gatedClose(ConnectionCloseParams p) {
+        return gate.run(Operation.of(p), () -> p.kind().nodeScoped() ? runById(p, false) : runDestination(p, false));
+    }
+
+    /**
+     * What the close would do now, for the gate. The state key holds which connection the id names and whose it is, so
+     * an id reissued to another client is refused; for a destination, how many consumers each node has on it.
+     */
+    Effect effectOf(ConnectionCloseParams p) {
+        clusterAccess.requireCluster(p.clusterId(), p.kind().permission());
+        if (!p.kind().nodeScoped()) {
+            return effectOnDestination(p);
+        }
+        ClusterNode node = manageableNode(p.clusterId(), p.nodeId());
+        Resolved resolved = resolve(gateway.node(p.clusterId(), node.getId()), p.kind(), p.target());
+        String unit = p.kind() == ConnectionCloseKind.CHANNEL ? "channels" : "connections";
+        if (resolved == null) {
+            return new Effect(0, unit, ClusterOperation.stateKey(List.of("gone")), "It is no longer open.");
+        }
+        ConnectionSnapshot target = resolved.target();
+        return new Effect(
+                1,
+                unit,
+                ClusterOperation.stateKey(List.of(String.join(
+                        "|",
+                        resolved.closes().format(),
+                        String.valueOf(target.connectionId()),
+                        String.valueOf(target.clientId()),
+                        String.valueOf(target.remoteAddress()),
+                        String.valueOf(target.user())))),
+                "It cuts the client off with its " + target.consumerCount()
+                        + " consumer(s). Messages in flight return to their queues.");
+    }
+
+    private Effect effectOnDestination(ConnectionCloseParams p) {
+        List<String> lines = new ArrayList<>();
+        long total = 0;
+        for (ClusterNode node : ServingNodes.from(brokerNodes.nodes(p.clusterId()))) {
+            if (Boolean.TRUE.equals(node.getActive())) {
+                long count = consumersOn(gateway.node(p.clusterId(), node.getId()), p.target());
+                lines.add(node.getId() + "|" + count);
+                total += count;
+            }
+        }
+        return new Effect(
+                total,
+                "consumers",
+                ClusterOperation.stateKey(lines),
+                "It cuts every one of these clients off. Messages in flight return to their queues.");
+    }
+
+    private long consumersOn(BrokerTarget node, String destination) {
+        try {
+            return ops.countConsumersForAddress(node, destination);
+        } catch (ManagementRefusal _) {
+            return 0; // the destination is not on this node, so nothing consumes from it there
+        }
+    }
+
+    private Attempt<CloseResult> runById(ConnectionCloseParams p, boolean dryRun) {
+        UUID clusterId = p.clusterId();
+        ConnectionCloseKind kind = p.kind();
+        String subject = p.target();
+        ClusterNode node = manageableNode(clusterId, p.nodeId());
 
         AuditEvent event = audit.begin(
                 actorResolver.resolve(),
@@ -219,9 +353,15 @@ public class ConnectionControlService {
      */
     public Attempt<CloseResult> closeAddressConsumers(
             UUID clusterId, String address, boolean dryRun, boolean override) {
-        ConnectionCloseKind kind = ConnectionCloseKind.DESTINATION;
-        clusterAccess.requireCluster(clusterId, kind.permission());
-        String subject = requireId(kind, address);
+        ConnectionCloseParams params =
+                request(clusterId, null, ConnectionCloseKind.DESTINATION, address, override, false);
+        return dryRun ? runDestination(params, true) : close(params);
+    }
+
+    private Attempt<CloseResult> runDestination(ConnectionCloseParams p, boolean dryRun) {
+        UUID clusterId = p.clusterId();
+        ConnectionCloseKind kind = p.kind();
+        String subject = p.target();
         LifecycleOutcome outcome = commands.run(Command.builder()
                 .clusterId(clusterId)
                 .feature(ClusterFeatureIds.CONNECTIONS_CLOSE)
@@ -231,7 +371,7 @@ public class ConnectionControlService {
                 .targetName(subject)
                 .params(Map.of("address", subject))
                 .dryRun(dryRun)
-                .override(override)
+                .override(p.override())
                 .action(node -> ops.close(node, ResourceIds.of(node.connection(), ResourceClass.DESTINATION, subject))
                         ? NodeStatus.APPLIED
                         : NodeStatus.ALREADY)

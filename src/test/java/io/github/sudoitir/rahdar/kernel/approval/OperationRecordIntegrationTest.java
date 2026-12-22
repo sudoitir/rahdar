@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.BulkParams;
+import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.PurgeInput;
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.PurgeParams;
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.TestService;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
@@ -20,6 +21,7 @@ import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.Requester;
+import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.OperatorHandoff;
@@ -74,6 +76,12 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     OperatorHandoff handoff;
+
+    @Autowired
+    WayBack wayBack;
+
+    @Autowired
+    OperationTypes types;
 
     @Autowired
     JdbcTemplate jdbc;
@@ -214,6 +222,23 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
                 .singleElement()
                 .satisfies(s -> assertThat(s.action()).isEqualTo("TEST_PURGE"));
         assertThat(detail.mine()).isTrue();
+    }
+
+    @Test
+    void anOperationSaysHowToPutItBack() {
+        gate.run(Operation.of(ORDERS), () -> {
+            wayBack.offer("test.purge", new PurgeInput("orders-before"), "Two messages are gone for good.");
+            // One that is not the operation running, as in a bulk run, says nothing about the whole.
+            wayBack.offer("test.other", new PurgeInput("something else"), null);
+            return null;
+        });
+
+        Operations.WayBack back = operations.get(mine().getFirst().id()).wayBack();
+        assertThat(back.type()).isEqualTo("test.purge");
+        assertThat(back.input()).isEqualTo(Map.of("queue", "orders-before"));
+        assertThat(back.note()).isEqualTo("Two messages are gone for good.");
+        // Exactly what running it by its type takes.
+        assertThat(types.preview(back.type(), back.input()).etag()).isNotBlank();
     }
 
     @Test

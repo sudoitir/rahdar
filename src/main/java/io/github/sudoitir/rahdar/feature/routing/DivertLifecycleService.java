@@ -1,6 +1,10 @@
 package io.github.sudoitir.rahdar.feature.routing;
 
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
+import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
@@ -18,7 +22,9 @@ import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Check;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Command;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterOperation;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
+import io.github.sudoitir.rahdar.platform.clusters.ServingNodes;
 import jakarta.validation.Validator;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -29,7 +35,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -55,6 +63,17 @@ public class DivertLifecycleService {
     private final BrokerGateway gateway;
     private final SystemExtensions extensions;
     private final Validator validator;
+    private final OperationGate gate;
+
+    /** What the gate holds of a divert create. */
+    record DivertCreateParams(UUID clusterId, CreateDivertRequest divert) {}
+
+    /**
+     * What the gate holds of a divert delete.
+     *
+     * @param routes where it runs, as "orders to audit", when it was asked for: one entry unless the nodes differ
+     */
+    record DivertDeleteParams(UUID clusterId, String name, List<String> routes) {}
 
     /**
      * Create a divert on every live node.
@@ -67,6 +86,67 @@ public class DivertLifecycleService {
     public Attempt<LifecycleOutcome> createDivert(UUID clusterId, CreateDivertRequest req, boolean dryRun) {
         requireValid(req);
         refuseReservedName(req.name());
+        return dryRun ? runCreate(clusterId, req, true) : create(new DivertCreateParams(clusterId, req));
+    }
+
+    Attempt<LifecycleOutcome> create(DivertCreateParams p) {
+        requireCreatable(p);
+        return gatedCreate(p);
+    }
+
+    @Gated("artemis.divert.create")
+    private Attempt<LifecycleOutcome> gatedCreate(DivertCreateParams p) {
+        return gate.run(Operation.of(p), () -> runCreate(p.clusterId(), p.divert(), false));
+    }
+
+    /** Refuses a divert that is not valid, or that the caller may not make: it needs both of its addresses. */
+    void requireCreatable(DivertCreateParams p) {
+        CreateDivertRequest req = p.divert();
+        requireValid(req);
+        refuseReservedName(req.name());
+        access.requireAll(
+                p.clusterId(),
+                endsOf(req).stream()
+                        .map(end -> new ClusterAccessGuard.Requirement(end, DivertKind.CREATE_DIVERT.permission()))
+                        .toList());
+    }
+
+    /**
+     * What creating it would do now, for the gate: the nodes that would take it. The state key holds what each node
+     * has under this name and why it would refuse, so a divert somebody else made since is not overlooked.
+     */
+    Effect effectOf(DivertCreateParams p) {
+        requireCreatable(p);
+        DivertSettings settings = extensions.require(p.clusterId(), DivertSettings.class);
+        List<String> lines = new ArrayList<>();
+        List<String> refused = new ArrayList<>();
+        long takes = 0;
+        for (ClusterNode live : live(p.clusterId())) {
+            BrokerTarget node = gateway.node(p.clusterId(), live.getId());
+            Check check = createPreflight(settings, node, p.divert());
+            lines.add(live.getId() + "|" + DivertRoute.find(node, p.divert().name()) + "|" + check.refusal());
+            if (check.refusal() == null) {
+                takes++;
+            } else {
+                refused.add(live.getName() + ": " + check.refusal());
+            }
+        }
+        return new Effect(
+                takes, "nodes", ClusterOperation.stateKey(lines), refused.isEmpty() ? null : String.join(" ", refused));
+    }
+
+    private static List<ResourceRef> endsOf(CreateDivertRequest req) {
+        return List.of(ResourceRef.destination(req.address()), ResourceRef.destination(req.forwardingAddress()));
+    }
+
+    /** The nodes a change reaches: the live one of each pair. */
+    private List<ClusterNode> live(UUID clusterId) {
+        return ServingNodes.from(clusters.nodes(clusterId)).stream()
+                .filter(node -> Boolean.TRUE.equals(node.getActive()))
+                .toList();
+    }
+
+    private Attempt<LifecycleOutcome> runCreate(UUID clusterId, CreateDivertRequest req, boolean dryRun) {
         // The divert as the broker is asked for it, which is what the audit row keeps.
         Map<String, Object> audited = new LinkedHashMap<>();
         audited.put("name", req.name());
@@ -89,8 +169,7 @@ public class DivertLifecycleService {
                 .feature(ClusterFeatureIds.ROUTING_MANAGE)
                 .permission(DivertKind.CREATE_DIVERT.permission())
                 // A divert copies what reaches one address into another: it needs both.
-                .resources(List.of(
-                        ResourceRef.destination(req.address()), ResourceRef.destination(req.forwardingAddress())))
+                .resources(endsOf(req))
                 .auditAction(DivertKind.CREATE_DIVERT.auditName())
                 .targetType(DivertKind.TARGET_TYPE)
                 .targetName(req.name())
@@ -199,6 +278,56 @@ public class DivertLifecycleService {
      */
     public Attempt<LifecycleOutcome> deleteDivert(UUID clusterId, String name, boolean dryRun) {
         refuseReservedName(name);
+        return dryRun ? runDelete(clusterId, name, true) : delete(deleteParams(clusterId, name));
+    }
+
+    /** The delete as the gate holds it, with where the divert runs now; refused when the caller may not make it. */
+    DivertDeleteParams deleteParams(UUID clusterId, String name) {
+        requireDeletable(clusterId, name);
+        Set<String> routes = new TreeSet<>();
+        for (ClusterNode node : live(clusterId)) {
+            try {
+                DivertRoute.find(gateway.node(clusterId, node.getId()), name)
+                        .ifPresent(d -> routes.add(d.address() + " to " + d.forwardingAddress()));
+            } catch (BrokerConnectionException _) {
+                // It only describes the delete, which reports a node that does not answer itself.
+            }
+        }
+        return new DivertDeleteParams(clusterId, name, List.copyOf(routes));
+    }
+
+    void requireDeletable(UUID clusterId, String name) {
+        refuseReservedName(name);
+        if (!access.holds(clusterId, DivertKind.DELETE_DIVERT.permission())) {
+            divertEnds(clusterId, name);
+        }
+    }
+
+    Attempt<LifecycleOutcome> delete(DivertDeleteParams p) {
+        requireDeletable(p.clusterId(), p.name());
+        return gatedDelete(p);
+    }
+
+    @Gated("artemis.divert.delete")
+    private Attempt<LifecycleOutcome> gatedDelete(DivertDeleteParams p) {
+        return gate.run(Operation.of(p), () -> runDelete(p.clusterId(), p.name(), false));
+    }
+
+    /** What deleting it would do now, for the gate: the nodes that have it, keyed by how each one routes. */
+    Effect effectOf(DivertDeleteParams p) {
+        requireDeletable(p.clusterId(), p.name());
+        List<String> lines = new ArrayList<>();
+        long found = 0;
+        for (ClusterNode live : live(p.clusterId())) {
+            Optional<DivertRoute> divert = DivertRoute.find(gateway.node(p.clusterId(), live.getId()), p.name());
+            lines.add(live.getId() + "|" + divert);
+            found += divert.isPresent() ? 1 : 0;
+        }
+        return new Effect(
+                found, "nodes", ClusterOperation.stateKey(lines), "Messages are no longer sent on by this divert.");
+    }
+
+    private Attempt<LifecycleOutcome> runDelete(UUID clusterId, String name, boolean dryRun) {
         boolean wholeCluster = access.holds(clusterId, DivertKind.DELETE_DIVERT.permission());
         Set<ResourceRef> ends = wholeCluster ? Set.of() : divertEnds(clusterId, name);
         return new Attempt.Ok<>(commands.run(Command.builder()

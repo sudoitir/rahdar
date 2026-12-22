@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ledger } from '../../test/features.ts';
 import { holdButton } from '../../test/hold.ts';
 import { http, HttpResponse } from 'msw';
@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import { notify } from '../../ui/notify.ts';
 import type { RouteView } from './api.ts';
 import { CreateDivertAction, DeleteDivertAction } from './DivertActions.tsx';
 
@@ -296,5 +297,61 @@ describe('a divert delete that could not be previewed', () => {
     expect(await screen.findByText('Applied to all 1 nodes')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete on every live node' })).not.toBeInTheDocument();
+  });
+});
+
+describe('a divert change held for approval', () => {
+  it('ends the create and says where the request is', async () => {
+    const held = vi.spyOn(notify, 'held');
+    server.use(
+      clusterHandler(),
+      meHandler(),
+      http.post('*/api/v1/clusters/c1/artemis/diverts', ({ request }) =>
+        new URL(request.url).searchParams.get('dryRun') === 'true'
+          ? HttpResponse.json({ outcome: outcome(true), brokerXml: BROKER_XML })
+          : HttpResponse.json(
+              { heldOperation: { summary: 'Create divert audit-copy', expiresAt: '', link: '' } },
+              { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+            ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<CreateDivertAction clusterId="c1" />);
+
+    await user.click(await screen.findByRole('button', { name: 'Create divert' }));
+    await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'audit-copy');
+    await user.type(screen.getByRole('textbox', { name: /Divert messages from/ }), 'ORDER.IN');
+    await user.type(screen.getByRole('textbox', { name: /Divert messages to/ }), 'AUDIT.IN');
+    await user.click(screen.getByRole('button', { name: 'Preview' }));
+    await user.click(await screen.findByRole('button', { name: 'Create on every live node' }));
+
+    await waitFor(() => expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h-1' })));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
+
+  it('ends the delete and says where the request is', async () => {
+    const held = vi.spyOn(notify, 'held');
+    server.use(
+      clusterHandler(),
+      meHandler(),
+      http.delete('*/api/v1/clusters/c1/artemis/diverts/audit-copy', ({ request }) =>
+        new URL(request.url).searchParams.get('dryRun') === 'true'
+          ? HttpResponse.json(outcome(true))
+          : HttpResponse.json(
+              { heldOperation: { summary: 'Delete divert audit-copy', expiresAt: '', link: '' } },
+              { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+            ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<DeleteDivertAction clusterId="c1" divert={DIVERT} />);
+
+    await user.click(await screen.findByRole('button', { name: /^Delete divert/ }));
+    const confirm = await screen.findByRole('button', { name: 'Delete on every live node' });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await holdButton(confirm);
+
+    await waitFor(() => expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h-1' })));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });

@@ -4,6 +4,7 @@ import { useDebouncedCallback } from '@mantine/hooks';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
 import { featureGate } from '../../kernel/auth/featureGate.ts';
+import { operationOf } from '../../kernel/api/request.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
@@ -229,8 +230,8 @@ export function QuotasView() {
     apply.mutate(
       { ...change, etag: reviewed.etag },
       {
-        onSuccess: () => {
-          notify.succeeded({ action: APPLY, subject: `the quota of ${subject}` });
+        onSuccess: (done) => {
+          notify.succeeded({ action: APPLY, subject: `the quota of ${subject}`, operation: operationOf(done) });
           closeAll();
         },
         onError: (error) => {

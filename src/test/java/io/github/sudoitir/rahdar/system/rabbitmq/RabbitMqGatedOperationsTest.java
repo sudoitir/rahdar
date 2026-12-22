@@ -45,6 +45,8 @@ class RabbitMqGatedOperationsTest {
     private static final String ETAG = "e";
 
     private final RabbitMqChanges changes = mock(RabbitMqChanges.class);
+    private final RabbitMqQueues queues = mock(RabbitMqQueues.class);
+    private final RabbitMqExchanges exchanges = mock(RabbitMqExchanges.class);
     private final ClusterEnvironmentIndex clusters = mock(ClusterEnvironmentIndex.class);
     private final RabbitMqGatedOperations beans = new RabbitMqGatedOperations();
 
@@ -63,7 +65,9 @@ class RabbitMqGatedOperationsTest {
                 beans.policySet(changes, clusters),
                 beans.policyClear(changes, clusters),
                 beans.accessRuleSet(changes, clusters),
-                beans.accessRuleClear(changes, clusters));
+                beans.accessRuleClear(changes, clusters),
+                beans.rabbitMqQueueCreate(queues, clusters),
+                beans.rabbitMqExchangeCreate(exchanges, clusters));
     }
 
     @Test
@@ -81,7 +85,9 @@ class RabbitMqGatedOperationsTest {
                         "policy.set",
                         "policy.clear",
                         "access-rule.set",
-                        "access-rule.clear");
+                        "access-rule.clear",
+                        "rabbitmq.queue.create",
+                        "rabbitmq.exchange.create");
         assertThat(operations).extracting(GatedOperation::paramsType).doesNotHaveDuplicates();
         assertThat(operations).allSatisfy(o -> {
             assertThat(o.paramsType().isRecord()).isTrue();

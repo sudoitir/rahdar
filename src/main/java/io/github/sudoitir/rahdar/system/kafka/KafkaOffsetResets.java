@@ -12,10 +12,12 @@ import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.system.kafka.KafkaOffsets.Plan;
+import io.github.sudoitir.rahdar.system.kafka.KafkaPublishedOperations.OffsetResetInput;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetResult;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetRow;
@@ -43,20 +45,27 @@ public class KafkaOffsetResets {
 
     /** The parameters of {@code subscription.seek}; the etag pins the state the operator confirmed. */
     public record OffsetResetParams(
-            UUID clusterId, String group, List<String> topics, String to, String value, String etag) {}
+            UUID clusterId,
+            String group,
+            List<String> topics,
+            String to,
+            String value,
+            String etag,
+            Map<String, Map<String, Long>> offsets) {}
 
     private final KafkaOffsets offsets;
     private final BrokerGateway gateway;
     private final OperationGate gate;
     private final AuditService audit;
     private final ActorResolver actors;
+    private final WayBack wayBack;
 
     public OffsetResult reset(UUID clusterId, String group, OffsetRequest request) {
         Plan plan = offsets.plan(clusterId, group, request);
         KafkaEtags.require(request.etag(), plan.view().etag());
         refuseIfBlocked(plan);
         return gated(new OffsetResetParams(
-                clusterId, group, request.topics(), request.to(), request.value(), request.etag()));
+                clusterId, group, request.topics(), request.to(), request.value(), request.etag(), request.offsets()));
     }
 
     /** What the gate pins: the state key now, and how many partitions the reset moves. */
@@ -65,7 +74,27 @@ public class KafkaOffsetResets {
         long moving = plan.view().partitions().stream()
                 .filter(r -> r.refused() == null)
                 .count();
-        return new Effect(moving, "partitions", plan.view().etag(), null);
+        return new Effect(moving, "partitions", plan.view().etag(), reach(plan));
+    }
+
+    /** What the group would skip and read twice from where it is now, which the target alone does not say. */
+    private static String reach(Plan plan) {
+        long skipped = 0;
+        long reread = 0;
+        long without = 0;
+        for (OffsetRow row : plan.view().partitions()) {
+            if (row.refused() == null) {
+                skipped += row.skipped();
+                reread += row.reread();
+                without += row.current() == null ? 1 : 0;
+            }
+        }
+        String reach = "Skips " + skipped + (skipped == 1 ? " record" : " records") + " and reads " + reread
+                + (reread == 1 ? " record" : " records") + " again.";
+        return without == 0
+                ? reach
+                : reach + " " + without + (without == 1 ? " partition has" : " partitions have")
+                        + " no offset now, as after a topic was created again.";
     }
 
     @Gated("subscription.seek")
@@ -97,7 +126,7 @@ public class KafkaOffsetResets {
             List<String> moved = new ArrayList<>();
             List<String> pending = new ArrayList<>(plan.positions().keySet());
             for (Map.Entry<String, Position> topic : plan.positions().entrySet()) {
-                OffsetResult stopped = seek(connection, plan, topic, event, moved, pending);
+                OffsetResult stopped = seek(p, connection, plan, topic, event, moved, pending);
                 if (stopped != null) {
                     return stopped;
                 }
@@ -107,6 +136,7 @@ public class KafkaOffsetResets {
             long partitions = partitionsOf(plan, moved);
             audit.finish(
                     event, false, partitions, null, Map.of(BEFORE, moves(plan, true), "after", moves(plan, false)));
+            offerWayBack(p, plan, moved);
             return new OffsetResult(plan.view().partitions(), partitions, List.copyOf(moved), List.of(), null);
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
@@ -115,6 +145,7 @@ public class KafkaOffsetResets {
     }
 
     private OffsetResult seek(
+            OffsetResetParams p,
             ClusterConnection connection,
             Plan plan,
             Map.Entry<String, Position> topic,
@@ -135,8 +166,34 @@ public class KafkaOffsetResets {
             if (moved.isEmpty()) {
                 throw e;
             }
+            offerWayBack(p, plan, moved);
             return partial(event, plan, moved, pending, e);
         }
+    }
+
+    /** Back to the offsets each moved partition had; one that had none stays where it is now. */
+    private void offerWayBack(OffsetResetParams p, Plan plan, List<String> moved) {
+        Map<String, Map<String, Long>> before = new TreeMap<>();
+        int without = 0;
+        for (OffsetRow row : plan.view().partitions()) {
+            if (row.refused() != null || !moved.contains(row.topic())) {
+                continue;
+            }
+            if (row.current() == null) {
+                without++;
+            } else {
+                before.computeIfAbsent(row.topic(), topic -> new TreeMap<>())
+                        .put(String.valueOf(row.partition()), row.current());
+            }
+        }
+        String note = without == 0
+                ? null
+                : (without == 1 ? "1 partition" : without + " partitions")
+                        + " had no offset before, and a reset cannot take one away.";
+        wayBack.offer(
+                "subscription.seek",
+                before.isEmpty() ? null : new OffsetResetInput(p.clusterId(), p.group(), null, "offsets", null, before),
+                note);
     }
 
     /**
@@ -230,6 +287,6 @@ public class KafkaOffsetResets {
     }
 
     private static OffsetRequest request(OffsetResetParams p) {
-        return new OffsetRequest(p.topics(), p.to(), p.value(), p.etag());
+        return new OffsetRequest(p.topics(), p.to(), p.value(), p.etag(), p.offsets());
     }
 }

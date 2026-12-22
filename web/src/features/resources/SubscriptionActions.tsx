@@ -29,7 +29,9 @@ import { subscriptionHref } from './subscriptionHref.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { heldOf } from '../../ui/held.ts';
 import { Notice } from '../../ui/Notice.tsx';
+import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { NodeOutcomeSummary } from '../../ui/NodeOutcomeSummary.tsx';
 import { useSubscription, useSetSubscriptionPaused, type LifecycleOutcomeView, type SubscriptionView } from './api.ts';
@@ -37,6 +39,9 @@ import { EditSubscriptionForm } from './EditSubscriptionForm.tsx';
 import { DeleteSubscriptionDialog } from './SubscriptionLifecycleActions.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { ICON } from '../../ui/icons.ts';
+
+const PAUSE: ActionVerb = { verb: 'Pause', past: 'Paused', progressive: 'Pausing' };
+const RESUME: ActionVerb = { verb: 'Resume', past: 'Resumed', progressive: 'Resuming' };
 
 /**
  * The state of a management write on one subscription: hidden when the caller cannot take it anywhere on the cluster,
@@ -144,7 +149,24 @@ function PauseSubscriptionDialog({
       title={`${verb} ${subscription.name}`}
       confirmLabel={`${verb} subscription`}
       pending={setPaused.isPending}
-      onConfirm={() => setPaused.mutate({ paused: !paused }, { onSuccess: setOutcome })}
+      onConfirm={() =>
+        setPaused.mutate(
+          { paused: !paused },
+          {
+            onSuccess: setOutcome,
+            onError: (error) => {
+              if (!heldOf(error)) return;
+              notify.settle(error, {
+                action: paused ? RESUME : PAUSE,
+                subject: subscription.name,
+                cause: error.message,
+                next: '',
+                onHeld: onClose,
+              });
+            },
+          },
+        )
+      }
       result={outcome ? <NodeOutcomeSummary outcome={outcome} /> : undefined}
       consequence={
         <Stack gap="md">

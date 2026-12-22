@@ -5,9 +5,10 @@ import userEvent from '@testing-library/user-event';
 
 import { renderAppAt } from '../../test/render.tsx';
 import { mockKafkaCluster } from '../../test/kafkaCluster.ts';
+import { holdButton } from '../../test/hold.ts';
 import { server } from '../../test/setup.ts';
 import { detail, HELD_ID } from '../approvals/fixtures.ts';
-import type { Operation, OperationDetail } from './api.ts';
+import type { Operation, OperationDetail, OperationPlan } from './api.ts';
 import { operation, OPERATION_ID, operationDetail } from './fixtures.ts';
 import { operationsSearch } from './search.ts';
 import { actionWords, tookLabel, whereFrom } from './words.ts';
@@ -28,6 +29,22 @@ function serveList(rows: Operation[], next: string | null = null) {
 function serveOne(...views: OperationDetail[]) {
   let gets = 0;
   server.use(http.get('*/api/v1/operations/:id', () => HttpResponse.json(views[Math.min(gets++, views.length - 1)])));
+}
+
+function plan(): OperationPlan {
+  return {
+    type: 'subscription.seek',
+    typeVersion: 1,
+    summary: 'Reset offsets of group analytics to an offset for each of 3 partitions on events',
+    display: [{ label: 'Group', from: null, to: 'analytics' }],
+    traits: ['DESTRUCTIVE'],
+    effect: { count: 3, unit: 'partitions', detail: null },
+    reversible: true,
+    outcome: 'RUN',
+    policy: null,
+    reason: null,
+    etag: 'e1',
+  };
 }
 
 function gate(armed: boolean) {
@@ -147,6 +164,72 @@ describe('an operation', () => {
     expect(screen.getByText('Partly done')).toBeInTheDocument();
     expect(screen.getByText(/Two queues are gone\./)).toBeInTheDocument();
     expect(screen.getByRole('table', { name: 'Steps' })).toBeInTheDocument();
+  });
+
+  it('puts back what it changed, after showing what that would do now', async () => {
+    const input = { clusterId: 'k1', group: 'analytics', to: 'offsets', offsets: { orders: { '0': 5 } } };
+    const asked: unknown[] = [];
+    server.use(
+      http.get('*/api/v1/operations/:id', ({ params }) =>
+        HttpResponse.json(
+          params.id === 'back'
+            ? operationDetail({}, { id: 'back', summary: 'Reset offsets of group analytics to an offset for each' })
+            : operationDetail({
+                wayBack: { type: 'subscription.seek', input, note: '1 partition had no offset before.' },
+              }),
+        ),
+      ),
+      http.post('*/api/v1/operations/types/subscription.seek/preview', async ({ request }) => {
+        asked.push(await request.json());
+        return HttpResponse.json(plan());
+      }),
+      http.post('*/api/v1/operations/types/subscription.seek/run', async ({ request }) => {
+        asked.push(await request.json());
+        return HttpResponse.json(operationDetail({}, { id: 'back' }));
+      }),
+    );
+    const { router } = renderAppAt(`/operations/${OPERATION_ID}`);
+    const user = userEvent.setup();
+
+    expect(await screen.findByText('1 partition had no offset before.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Put it back…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Put it back' });
+    expect(within(dialog).getByText('Affects 3 partitions.')).toBeInTheDocument();
+    await holdButton(within(dialog).getByRole('button', { name: /Put back/ }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/operations/back'));
+    expect(asked).toEqual([{ input }, { input, etag: 'e1' }]);
+  });
+
+  it('asks for a new look when the state moved, and says when a second person must approve', async () => {
+    serveOne(operationDetail({ wayBack: { type: 'subscription.seek', input: { group: 'a' }, note: null } }));
+    let previews = 0;
+    server.use(
+      http.post('*/api/v1/operations/types/subscription.seek/preview', () => {
+        previews += 1;
+        return HttpResponse.json({ ...plan(), traits: [], outcome: previews === 1 ? 'RUN' : 'HOLD' });
+      }),
+      http.post('*/api/v1/operations/types/subscription.seek/run', () =>
+        HttpResponse.json({ type: 'https://x/problems/stale-preview', title: 'Stale', status: 412 }, { status: 412 }),
+      ),
+    );
+    renderAppAt(`/operations/${OPERATION_ID}`);
+    const user = userEvent.setup();
+
+    await user.click(await screen.findByRole('button', { name: 'Put it back…' }));
+    await user.click(await screen.findByRole('button', { name: 'Put back' }));
+    await user.click(await screen.findByRole('button', { name: 'Review again' }));
+
+    expect(await screen.findByRole('button', { name: 'Request approval' })).toBeInTheDocument();
+    expect(screen.getByText('It runs once a second person approves it.')).toBeInTheDocument();
+  });
+
+  it('says when nothing can be put back', async () => {
+    serveOne(operationDetail({ wayBack: { type: null, input: null, note: 'It changed too much.' } }));
+    renderAppAt(`/operations/${OPERATION_ID}`);
+
+    expect(await screen.findByText('It changed too much.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Put it back…' })).not.toBeInTheDocument();
   });
 
   it('says one that does not exist, or is not the reader’s to see, cannot be shown', async () => {

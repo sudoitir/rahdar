@@ -25,8 +25,10 @@ import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.AccessRuleClear;
+import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.ExchangeCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.NamespaceCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.NamespaceDelete;
+import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.QueueCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.RouteDelete;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.CreatedView;
@@ -140,15 +142,48 @@ class RabbitMqChangesTest {
         when(ops.execute(eq(CLUSTER), eq(queue), eq(Verb.CREATE), any(), eq(ETAG)))
                 .thenReturn(OperationResult.done());
 
-        CreatedView created = changes.create(CLUSTER, queue, Map.of(), ETAG, "CREATE_SUBSCRIPTION", "SUBSCRIPTION");
-        changes.create(CLUSTER, queue, Map.of(), " ", "CREATE_SUBSCRIPTION", "SUBSCRIPTION");
+        CreatedView created = changes.create(new QueueCreate(CLUSTER, queue.format(), Map.of(), ETAG));
+        changes.create(new QueueCreate(CLUSTER, queue.format(), Map.of(), null));
 
         assertThat(created.id()).isEqualTo(queue.format());
         verify(ops).execute(CLUSTER, queue, Verb.CREATE, Map.of(), null);
-        Map<String, Object> entries = Map.of();
-        assertThatThrownBy(
-                        () -> changes.create(CLUSTER, queue, entries, "stale", "CREATE_SUBSCRIPTION", "SUBSCRIPTION"))
-                .isInstanceOf(StalePreviewException.class);
+        verify(gate, times(2)).run(any(), any());
+        var stale = new QueueCreate(CLUSTER, queue.format(), Map.of(), "stale");
+        assertThatThrownBy(() -> changes.create(stale)).isInstanceOf(StalePreviewException.class);
+        verify(gate, times(2)).run(any(), any());
+    }
+
+    @Test
+    void aCreateIsGatedOnceAndRecordedAsTheResourceItMakes() {
+        String exchange = ResourceId.of(RabbitMqIds.EXCHANGE, "/", "events").format();
+        when(ops.execute(eq(CLUSTER), any(), eq(Verb.CREATE), any(), isNull())).thenReturn(OperationResult.done());
+
+        changes.create(new ExchangeCreate(CLUSTER, exchange, Map.of(), null));
+
+        verify(gate).run(any(), any());
+        verify(audit)
+                .begin(
+                        any(),
+                        eq("CREATE_DESTINATION"),
+                        eq("DESTINATION"),
+                        eq("events"),
+                        eq(CLUSTER),
+                        isNull(),
+                        any(),
+                        eq(false));
+        verify(audit).finish(any(), eq(false), eq(1L), isNull(), any());
+    }
+
+    @Test
+    void aCreateIsKeyedToWhatTheBrokerHas() {
+        var change = new QueueCreate(
+                CLUSTER, ResourceId.of(RabbitMqIds.QUORUM_QUEUE, "/", "q").format(), Map.of(), null);
+        when(ops.preview(eq(CLUSTER), any(), eq(Verb.CREATE), any()))
+                .thenReturn(preview(ETAG, 0), preview("somebody created it", 0));
+
+        assertThat(changes.estimate(change).etag()).isEqualTo(ETAG);
+        assertThat(changes.estimate(change).etag()).isNotEqualTo(ETAG);
+        assertThat(RabbitMqChanges.summary(change)).isEqualTo("Create quorum queue / / q.");
     }
 
     @Test

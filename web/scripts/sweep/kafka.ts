@@ -401,17 +401,18 @@ const EMPTY_PAGE = { data: [], pageSize: 100, hasNext: false, next: null };
 const GROUPS_EMPTY: DataCall = { path: kafka('kafka/groups'), empty: EMPTY_PAGE };
 
 async function openReset(page: Page) {
-  await press(page, 'Reset offsets…');
-  await dialogOf(page).waitFor();
+  await page.getByRole('link', { name: 'Reset offsets…' }).click();
+  await page.getByRole('combobox', { name: 'Move to' }).waitFor();
 }
 
-async function previewReset(page: Page) {
+async function resetTo(page: Page, target: string) {
   await openReset(page);
   await page.getByRole('combobox', { name: 'Move to' }).click();
-  await page.getByRole('option', { name: 'The earliest offset' }).click();
-  await press(page, 'Preview the reset');
+  await page.getByRole('option', { name: target }).click();
   await page.waitForTimeout(1200);
 }
+
+const previewReset = (page: Page) => resetTo(page, 'The earliest offset');
 
 const HANGING_FOUND = {
   data: [
@@ -495,34 +496,39 @@ const RESET_SCENES: Scene[] = [
   {
     // The reset to the end of the log: what the group would skip, the case a lagging group is reset for.
     id: 'reset-preview-latest',
+    act: (page) => resetTo(page, 'The latest offset'),
+  },
+  { id: 'reset-page', act: openReset },
+  { id: 'reset-preview', act: previewReset },
+  {
+    // It ran: the page waits for the consumers of the group.
+    id: 'reset-done-stub',
     act: async (page) => {
-      await openReset(page);
-      await page.getByRole('combobox', { name: 'Move to' }).click();
-      await page.getByRole('option', { name: 'The latest offset' }).click();
-      await press(page, 'Preview the reset');
-      await page.waitForTimeout(1200);
+      await stubCall(page, 'POST', /\/offsets:preview$/, 200, RESET_PREVIEW);
+      await stubCall(page, 'POST', /\/offsets:reset$/, 200, {
+        partitions: RESET_PREVIEW.partitions,
+        moved: 2,
+        movedTopics: ['orders'],
+        notMovedTopics: [],
+      });
+      await previewReset(page);
+      await holdConfirm(page, 'Reset 2 partitions');
     },
   },
-  { id: 'reset-dialog', act: openReset },
-  { id: 'reset-preview', act: previewReset },
   {
     id: 'reset-offset-needs-value',
     act: async (page) => {
-      await openReset(page);
-      await page.getByRole('combobox', { name: 'Move to' }).click();
-      await page.getByRole('option', { name: 'An offset' }).click();
-      await press(page, 'Preview the reset');
+      await resetTo(page, 'An offset');
+      await exact(page, 'Offset').fill('ten');
+      await page.waitForTimeout(600);
     },
   },
   {
     id: 'reset-offset-past-end',
     act: async (page) => {
-      await openReset(page);
-      await page.getByRole('combobox', { name: 'Move to' }).click();
-      await page.getByRole('option', { name: 'An offset' }).click();
+      await resetTo(page, 'An offset');
       await exact(page, 'Offset').fill('99999999');
-      await press(page, 'Preview the reset');
-      await page.waitForTimeout(1200);
+      await page.waitForTimeout(1600);
     },
     expectedStatus: [400],
   },
@@ -576,7 +582,7 @@ export const KAFKA_ROUTES: RouteSpec[] = [
   },
   { area: 'kafka', id: 'groups-share-filter', path: kafka('kafka/groups?type=share') },
   { area: 'kafka', id: 'groups-empty-state-filter', path: kafka('kafka/groups?state=empty') },
-  // An active group: members, a lag near zero. Its reset is refused at the preview, naming the members.
+  // An active group: members, a lag near zero. Its reset waits, naming the members.
   {
     area: 'kafka',
     id: 'group-active',

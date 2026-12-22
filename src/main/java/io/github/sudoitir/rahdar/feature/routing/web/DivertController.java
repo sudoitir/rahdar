@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.routing.web;
 import io.github.sudoitir.rahdar.feature.routing.CreateDivertRequest;
 import io.github.sudoitir.rahdar.feature.routing.DivertLifecycleService;
 import io.github.sudoitir.rahdar.feature.routing.web.RoutingViews.DivertMutationView;
+import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerXmlSnippets;
@@ -45,6 +46,7 @@ public class DivertController {
      * {@code ?dryRun=true} nothing is changed, so the form can show the blast radius
      * and that configuration together, before the creating control is armed.
      */
+    @HeldResponse
     @PostMapping
     public DivertMutationView createDivert(
             @PathVariable UUID clusterId,
@@ -67,6 +69,7 @@ public class DivertController {
      * created over management outlives the broker process (ADR-0065), so this route
      * is the only thing that takes it away.
      */
+    @HeldResponse
     @DeleteMapping("/{name}")
     public LifecycleOutcomeView deleteDivert(
             @PathVariable UUID clusterId,

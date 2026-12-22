@@ -46,6 +46,9 @@ export interface HeldOperation {
   link: string;
 }
 
+/** The header that names the recorded operation a change made. */
+const OPERATION_HEADER = 'X-Rahdar-Operation';
+
 /** The header a `202` carries when the operation was held for approval rather than run. */
 export const HELD_HEADER = 'X-Rahdar-Held-Operation';
 
@@ -184,7 +187,17 @@ export async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) throw new ApiError(res.status, body);
   const heldId = res.status === 202 ? res.headers.get(HELD_HEADER) : null;
   if (heldId) throw new OperationHeldError(heldOperationOf(heldId, body));
+  const operationId = res.headers.get(OPERATION_HEADER);
+  if (operationId && typeof body === 'object' && body !== null) operations.set(body, operationId);
   return body as T;
+}
+
+/** The recorded operation behind each answer to a change, by the answer itself. */
+const operations = new WeakMap<object, string>();
+
+/** The operation that produced `answer`, when it was a change; its page says how it ended and how to put it back. */
+export function operationOf(answer: unknown): string | undefined {
+  return typeof answer === 'object' && answer !== null ? operations.get(answer) : undefined;
 }
 
 /** The root every cluster-scoped query key starts from, so invalidating a cluster reaches all of it. */

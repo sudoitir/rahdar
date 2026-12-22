@@ -1,10 +1,11 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import { notify } from '../../ui/notify.ts';
 import { CreateSubscriptionForm } from './CreateSubscriptionForm.tsx';
 
 function emptySubscriptions() {
@@ -202,6 +203,30 @@ describe('CreateSubscriptionForm', () => {
 
     await waitFor(() => expect(bodies).toHaveLength(1));
     expect(bodies[0]).toEqual({ kind: 'activemq.queue', name: 'orders' });
+  });
+
+  it('closes and says where the request is when the create waits for approval', async () => {
+    const held = vi.spyOn(notify, 'held');
+    const onClose = vi.fn();
+    server.use(
+      admin(),
+      emptySubscriptions(),
+      http.post('*/api/v1/clusters/c1/subscriptions', () =>
+        HttpResponse.json(
+          { heldOperation: { summary: 'Create subscription orders', expiresAt: '', link: '' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<CreateSubscriptionForm clusterId="c1" opened onClose={onClose} />);
+
+    await user.type(await screen.findByRole('textbox', { name: /destination/i }), 'orders');
+    await user.type(screen.getByRole('textbox', { name: /subscription name/i }), 'orders');
+    await user.click(screen.getByRole('button', { name: 'Create subscription' }));
+
+    await waitFor(() => expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h-1' })));
+    expect(onClose).toHaveBeenCalled();
   });
 
   describe('for a member of a team', () => {

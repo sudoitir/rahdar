@@ -54,11 +54,11 @@ export function useGroups(clusterId: string, filter: GroupFilter) {
   });
 }
 
-export function useGroup(clusterId: string, group: string): UseQueryResult<GroupDetail, ApiError> {
+export function useGroup(clusterId: string, group: string, everyMs = 15_000): UseQueryResult<GroupDetail, ApiError> {
   return useQuery({
     queryKey: keys.group(clusterId, group),
     queryFn: () => request<GroupDetail>(`${base(clusterId)}/groups/${seg(group)}`),
-    refetchInterval: 15_000,
+    refetchInterval: everyMs,
   });
 }
 
@@ -68,13 +68,32 @@ export type ResetPartition = Schemas['OffsetRow'];
 export type ResetOutcome = Schemas['OffsetResult'];
 export type ResetPreview = Schemas['OffsetPreview'];
 
-export function usePreviewOffsetReset(clusterId: string, group: string) {
-  return useMutation<ResetPreview, ApiError, ResetRequest>({
-    mutationFn: (body) =>
-      request(`${base(clusterId)}/groups/${seg(group)}/offsets:preview`, {
+/** How often a reset that members block is asked for again, so the page sees them leave. */
+const BLOCKED_EVERY_MS = 5_000;
+
+/**
+ * What a reset would move now, or nothing while `body` is null. Once it can be confirmed it is not read again by
+ * itself: numbers that changed under a hold would confirm what the operator never saw. A change the read missed is
+ * refused as stale.
+ */
+export function useOffsetPlan(
+  clusterId: string,
+  group: string,
+  body: ResetRequest | null,
+): UseQueryResult<ResetPreview, ApiError> {
+  return useQuery({
+    queryKey: [...keys.group(clusterId, group), 'plan', body],
+    queryFn: () =>
+      request<ResetPreview>(`${base(clusterId)}/groups/${seg(group)}/offsets:preview`, {
         method: 'POST',
         body: JSON.stringify(body),
       }),
+    enabled: body !== null,
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    refetchInterval: (query) => (query.state.data?.blocked ? BLOCKED_EVERY_MS : false),
   });
 }
 
@@ -83,7 +102,12 @@ export function useResetOffsets(clusterId: string, group: string) {
   return useMutation<Schemas['OffsetResult'], ApiError, ResetRequest & { etag: string }>({
     mutationFn: (body) =>
       request(`${base(clusterId)}/groups/${seg(group)}/offsets:reset`, { method: 'POST', body: JSON.stringify(body) }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: keys.all(clusterId) }),
+    // Not what a reset would move: nobody asks for that again once it ran.
+    onSuccess: () =>
+      qc.invalidateQueries({
+        queryKey: keys.all(clusterId),
+        predicate: (query) => !query.queryKey.includes('plan'),
+      }),
   });
 }
 

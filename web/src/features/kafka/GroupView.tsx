@@ -1,13 +1,10 @@
-import { useState } from 'react';
 import { Button, Group, Stack, Text } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
-import { useCan } from '../../kernel/auth/useCan.ts';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import { useServerNow } from '../../kernel/time/time.ts';
 import { partitionColumns } from '../../kernel/backlog/partitionColumns.tsx';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
-import { permissionGate, type GateVerdict } from '../../ui/permissionGate.ts';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -19,9 +16,9 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
-import { useGroup, type GroupDetail, type GroupMember } from './api.ts';
+import { useGroup, type GroupMember } from './api.ts';
 import { GroupDelete } from './GroupDelete.tsx';
-import { OffsetResetDialog } from './OffsetReset.tsx';
+import { useResetGate } from './resetGate.ts';
 import { stateWords, typeWords } from './words.ts';
 
 const MEMBER_COLUMNS: Column<GroupMember>[] = [
@@ -39,15 +36,6 @@ const MEMBER_COLUMNS: Column<GroupMember>[] = [
   },
 ];
 
-/** Whether the offsets may be reset from here: the grant first, then what the group itself says. */
-function useResetGate(clusterId: string, group: GroupDetail | undefined): GateVerdict {
-  const { can, loading } = useCan();
-  const permitted = permissionGate(can('subscription:seek', clusterId), 'Reset offsets', { loading });
-  if (permitted.kind === 'blocked') return permitted;
-  if (group?.readOnly) return { kind: 'blocked', reason: group.readOnly };
-  return permitted;
-}
-
 /**
  * One consumer group: its state, the position of every partition it reads, its members, and the way to reset
  * its offsets. A partition whose lag could not be read says why instead of showing 0; a topic deleted so recently
@@ -57,7 +45,6 @@ export function GroupView() {
   const { clusterId, group: groupId } = useParams({ strict: false }) as { clusterId: string; group: string };
   const group = useGroup(clusterId, groupId);
   const now = useServerNow(5_000);
-  const [resetting, setResetting] = useState(false);
   const gate = useResetGate(clusterId, group.data);
   const columns = partitionColumns();
 
@@ -80,9 +67,13 @@ export function GroupView() {
         <Group gap="xs">
           <GroupDelete clusterId={clusterId} groupId={groupId} group={group.data} unavailable={group.isError} />
           <PermissionGate verdict={gate} what="resetting this group's offsets">
-            <Button disabled={gate.kind === 'blocked' || !group.data} onClick={() => setResetting(true)}>
-              Reset offsets…
-            </Button>
+            {gate.kind === 'blocked' || !group.data ? (
+              <Button disabled>Reset offsets…</Button>
+            ) : (
+              <Button component={Link} to={`/clusters/${clusterId}/kafka/groups/${encodeURIComponent(groupId)}/reset`}>
+                Reset offsets…
+              </Button>
+            )}
           </PermissionGate>
         </Group>
       }
@@ -181,8 +172,6 @@ export function GroupView() {
           }
         />
       </Section>
-
-      <OffsetResetDialog clusterId={clusterId} group={data} opened={resetting} onClose={() => setResetting(false)} />
     </Page>
   );
 }

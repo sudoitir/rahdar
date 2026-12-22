@@ -81,8 +81,12 @@ public class Operations {
             int typeVersion,
             List<DisplayRow> display,
             Map<String, String> approval,
+            WayBack wayBack,
             List<Step> steps,
             boolean mine) {}
+
+    /** The operation that puts back what this one changed; no type when nothing can be put back. */
+    public record WayBack(String type, Map<String, Object> input, String note) {}
 
     public record Page(List<Summary> items, UUID next) {}
 
@@ -128,7 +132,8 @@ public class Operations {
                         s.affected(),
                         s.error()))
                 .toList();
-        return new Detail(summary(row), row.typeVersion(), row.display(), row.approval(), steps, mine);
+        return new Detail(
+                summary(row), row.typeVersion(), row.display(), row.approval(), wayBack(row.wayBack()), steps, mine);
     }
 
     private void requireReadable(RahdarPrincipal me, Row row) {
@@ -145,6 +150,10 @@ public class Operations {
             return;
         }
         throw new NotFoundException("Operation", row.id());
+    }
+
+    private static WayBack wayBack(OperationStore.WayBackRow row) {
+        return row == null ? null : new WayBack(row.type(), row.input(), row.note());
     }
 
     private static Summary summary(Row row) {

@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import { notify } from '../../ui/notify.ts';
 import type { ConnectionCloseView } from './api.ts';
 import { CloseDestinationConsumersAction, CloseConnectionAction } from './CloseConnection.tsx';
 import { ARTEMIS_KINDS } from '../../test/wire.ts';
@@ -287,5 +288,33 @@ describe('closing every consumer on an destination', () => {
     const result = await screen.findByRole('dialog', { name: 'Result of closing the consumers on orders' });
     expect(within(result).getByText('Applied to some nodes and not others')).toBeInTheDocument();
     expect(within(result).getByText('node-b refused')).toBeInTheDocument();
+  });
+});
+
+describe('a close held for approval', () => {
+  it('ends the dialog and says where the request is', async () => {
+    const held = vi.spyOn(notify, 'held');
+    server.use(
+      meHandler(),
+      clusterHandler(),
+      http.post('*/api/v1/clusters/c1/resources/artemis.connection/a3f1c9de:close', ({ request }) =>
+        new URL(request.url).searchParams.get('dryRun') === 'true'
+          ? HttpResponse.json(live(true))
+          : HttpResponse.json(
+              { heldOperation: { summary: 'Close the connection of orders-worker-7', expiresAt: '', link: '' } },
+              { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+            ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<Harness />);
+
+    await user.click(await screen.findByRole('button', { name: /close the connection for/i }));
+    const confirm = await screen.findByRole('button', { name: /close this connection/i });
+    await waitFor(() => expect(confirm).toBeEnabled());
+    await holdButton(confirm);
+
+    await waitFor(() => expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h-1' })));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });

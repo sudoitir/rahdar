@@ -20,9 +20,11 @@ import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.NamespaceDelete;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.PolicySet;
+import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.QueueCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
 /** An audit row begun before a broker call is finished whatever the call throws, so none is left open. */
@@ -34,10 +36,11 @@ class RabbitMqAuditClosureTest {
 
     private final AuditService audit = mock(AuditService.class);
     private final RabbitMqOps ops = mock(RabbitMqOps.class);
-    private final RabbitMqChanges changes =
-            new RabbitMqChanges(ops, mock(OperationGate.class), audit, mock(ActorResolver.class));
+    private final OperationGate gate = mock(OperationGate.class);
+    private final RabbitMqChanges changes = new RabbitMqChanges(ops, gate, audit, mock(ActorResolver.class));
 
     RabbitMqAuditClosureTest() {
+        when(gate.run(any(), any())).thenAnswer(call -> ((Supplier<?>) call.getArgument(1)).get());
         when(audit.begin(any(), any(), any(), any(), any(), any(), any(), anyBoolean()))
                 .thenReturn(mock(AuditEvent.class));
     }
@@ -79,11 +82,10 @@ class RabbitMqAuditClosureTest {
     @Test
     void aCreateThatFailsClosesTheRow() {
         when(ops.execute(eq(CLUSTER), any(), any(), any(), any())).thenThrow(new IllegalStateException("went away"));
-        ResourceId queue = ResourceId.of(RabbitMqIds.CLASSIC_QUEUE, "/", "q");
+        var create = new QueueCreate(
+                CLUSTER, ResourceId.of(RabbitMqIds.CLASSIC_QUEUE, "/", "q").format(), Map.of(), null);
 
-        Map<String, Object> entries = Map.of();
-        assertThatThrownBy(() -> changes.create(CLUSTER, queue, entries, null, "CREATE_SUBSCRIPTION", "SUBSCRIPTION"))
-                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> changes.create(create)).isInstanceOf(IllegalStateException.class);
 
         verify(audit).fail(any(), any());
     }

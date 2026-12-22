@@ -11,6 +11,7 @@ import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import io.github.sudoitir.rahdar.kernel.approval.OperationTypes;
+import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -23,6 +24,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -172,14 +174,6 @@ class GateCoverageTest extends PostgresIntegrationTest {
             "feature.messages.web.DeadLetterController.switchRule",
             "feature.messages.web.DeadLetterController.unmap",
             "feature.messages.web.MessageController.send",
-            "feature.resources.web.ConnectionControlController.close",
-            "feature.resources.web.ResourceLifecycleController.createSubscription",
-            "feature.resources.web.ResourceLifecycleController.pause",
-            "feature.resources.web.ResourceLifecycleController.resetCounters",
-            "feature.resources.web.ResourceLifecycleController.resume",
-            "feature.resources.web.ResourceLifecycleController.update",
-            "feature.routing.web.DivertController.createDivert",
-            "feature.routing.web.DivertController.deleteDivert",
             "feature.rr.web.RequestReplyController.createExpectation",
             "feature.rr.web.RequestReplyController.deleteExpectation",
             "feature.rr.web.RequestReplyController.updateExpectation",
@@ -197,9 +191,26 @@ class GateCoverageTest extends PostgresIntegrationTest {
             "platform.governance.web.GovernanceController.create",
             "platform.governance.web.GovernanceController.delete",
             "platform.governance.web.GovernanceController.dismiss",
-            "platform.governance.web.GovernanceController.update",
-            "system.rabbitmq.web.RabbitMqController.createExchange",
-            "system.rabbitmq.web.RabbitMqController.createQueue");
+            "platform.governance.web.GovernanceController.update");
+
+    private static final String REFUSAL = "records only that the request was refused, before the gate";
+    private static final String DRY_RUN = "records only a dry run, which changes nothing";
+    private static final String HANDED_OVER = "a lambda handed to the gated method, which runs it inside the gate";
+
+    /** Methods that open an audit row past the gate, by endpoint, and why nothing changes there. */
+    private static final Map<String, String> UNGATED_BRANCH = Map.ofEntries(
+            Map.entry("feature.messages.web.MessageController.action by MessageService.begin", DRY_RUN),
+            Map.entry("feature.messages.web.ProduceController.produce by ProduceService.produce", REFUSAL),
+            Map.entry("kernel.settings.web.SecretsController.rotate by SecretRotationService.refused", REFUSAL),
+            Map.entry("platform.clusters.web.ClusterController.register by ClusterService.checkConnection", DRY_RUN),
+            Map.entry("platform.clusters.web.ClusterController.update by ClusterService.reachUpdate", DRY_RUN),
+            Map.entry("system.kafka.web.KafkaSchemaController.delete by KafkaSchemaReviews.runDelete", HANDED_OVER),
+            Map.entry("system.kafka.web.KafkaSchemaController.register by KafkaSchemaReviews.runRegister", HANDED_OVER),
+            Map.entry(
+                    "system.kafka.web.KafkaSchemaController.setCompatibility by KafkaSchemaReviews.runCompatibility",
+                    HANDED_OVER),
+            Map.entry(
+                    "system.kafka.web.KafkaSchemaController.setDefault by KafkaSchemaReviews.runDefault", HANDED_OVER));
 
     private static final String RABBITMQ_ATTRIBUTES =
             "a definition as RabbitMQ lists it to any administrator; Rahdar writes no kind whose definition holds one";
@@ -213,10 +224,16 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry("namespace.update /attributes", RABBITMQ_ATTRIBUTES),
             Map.entry("policy.clear /attributes", RABBITMQ_ATTRIBUTES),
             Map.entry("policy.set /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("rabbitmq.exchange.create /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("rabbitmq.queue.create /attributes", RABBITMQ_ATTRIBUTES),
             Map.entry("route.create /attributes", RABBITMQ_ATTRIBUTES),
             Map.entry("route.delete /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("subscription.create /attributes", "a queue's settings, such as its filter and ring size"),
+            Map.entry("subscription.update /before", "a queue's settings, such as its filter and ring size"),
+            Map.entry("destination.create-address /attributes", "a destination's routing types and durability"),
             Map.entry("destination.create /settings", "topic settings, none of which Kafka marks sensitive"),
             Map.entry("destination.truncate /cut/offsets", "a partition number and an offset"),
+            Map.entry("subscription.seek /offsets", "an offset for each partition, which is a number"),
             Map.entry("kafka.client-quota.change /before", "limits, which are numbers"),
             Map.entry("kafka.client-quota.change /set", "limits, which are numbers"),
             Map.entry(
@@ -343,6 +360,70 @@ class GateCoverageTest extends PostgresIntegrationTest {
                 .as("a listed endpoint that is gone")
                 .containsAll(UNGATED.keySet())
                 .containsAll(NOT_YET);
+    }
+
+    /**
+     * One gated branch does not cover the others. From each endpoint this follows the calls that pass no gated method,
+     * and stops at the work a gated method runs in its own class, which a dry run shares with it. A method that opens an
+     * audit row and is still reached can record a change that no operation holds.
+     */
+    @Test
+    void noBranchOfAMutatingEndpointRecordsAChangePastTheGate() {
+        Set<String> gated = gates();
+        Set<JavaCodeUnit> work = new HashSet<>();
+        for (JavaMethod method : gatedMethods()) {
+            for (JavaCodeUnit unit : bodyOf(method)) {
+                accessesOf(unit).stream()
+                        .flatMap(access -> targetsOf(access).stream())
+                        .filter(callee -> callee.getOwner().equals(method.getOwner()))
+                        .forEach(work::add);
+            }
+        }
+        Map<String, String> past = new TreeMap<>();
+        for (JavaMethod endpoint : endpoints()) {
+            String name = id(endpoint);
+            if (isMutation(endpoint)
+                    && !UNGATED.containsKey(name)
+                    && !NOT_YET.contains(name)
+                    && !endpoint.getName().startsWith("preview")) {
+                recordersPastTheGate(endpoint, gated, work)
+                        .forEach((recorder, path) -> past.put(name + " by " + recorder, path));
+            }
+        }
+
+        assertThat(past.entrySet().stream()
+                        .filter(e -> !UNGATED_BRANCH.containsKey(e.getKey()))
+                        .map(e -> e.getKey() + ", through " + e.getValue()))
+                .as("a branch that records a change and passes no gated method: gate it, or list it in"
+                        + " UNGATED_BRANCH with the reason")
+                .isEmpty();
+        assertThat(past.keySet()).as("a listed branch that is gated or gone").containsAll(UNGATED_BRANCH.keySet());
+    }
+
+    /** The methods that open an audit row and are reached past the gate and its work, each with the calls to it. */
+    private static Map<String, String> recordersPastTheGate(
+            JavaMethod start, Set<String> gated, Set<JavaCodeUnit> work) {
+        Map<String, String> recorders = new TreeMap<>();
+        Deque<JavaCodeUnit> pending = new ArrayDeque<>(List.of(start));
+        Map<JavaCodeUnit, String> paths = new HashMap<>(Map.of(start, start.getName()));
+        while (!pending.isEmpty()) {
+            JavaCodeUnit unit = pending.poll();
+            if (unit.getMethodCallsFromSelf().stream()
+                    .anyMatch(call -> call.getTargetOwner().isEquivalentTo(AuditService.class)
+                            && call.getName().equals("begin"))) {
+                recorders.putIfAbsent(unit.getOwner().getSimpleName() + "." + unit.getName(), paths.get(unit));
+            }
+            List<JavaCodeUnit> next = new ArrayList<>(lambdasOf(unit));
+            accessesOf(unit).forEach(access -> next.addAll(targetsOf(access)));
+            for (JavaCodeUnit callee : next) {
+                boolean covered =
+                        work.contains(callee) || (callee instanceof JavaMethod method && gated.contains(id(method)));
+                if (!covered && paths.putIfAbsent(callee, paths.get(unit) + " > " + callee.getName()) == null) {
+                    pending.add(callee);
+                }
+            }
+        }
+        return recorders;
     }
 
     /**
