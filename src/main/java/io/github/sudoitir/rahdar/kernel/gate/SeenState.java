@@ -5,7 +5,6 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
-import java.util.Objects;
 
 /**
  * The state a change was asked for against. A change carries what it saw in its parameters: the estimate names the state
@@ -30,9 +29,12 @@ public final class SeenState {
         }
     }
 
-    /** Refuses the change when what it acts on is no longer what it saw. */
-    public static void requireSame(Object seen, Object now) {
-        if (!Objects.equals(seen, now)) {
+    /**
+     * Refuses the change when what it acts on is no longer what it saw. The two are compared as they are written: a held
+     * change was, which normalises its text, so a name in another Unicode form is still the same name.
+     */
+    public static void requireSame(Record seen, Record now) {
+        if (!key(seen).equals(key(now))) {
             throw new StalePreviewException(
                     "What this changes was changed in the meantime, so nothing was changed. Look at it again.");
         }

@@ -250,4 +250,17 @@ class PolicyEngineTest {
         assertThat(engine(List.of(), 1024).governText("email = 'jane@example.com' AND card = '4242424242424242'"))
                 .isEqualTo("email = '[redacted email]' AND card = '[payment card number ending 4242]'");
     }
+
+    @Test
+    void ofTwoRulesAlikeInScopeTheStrictestDecidesWhateverOrderTheyAreReadIn() {
+        Rule partial = new Rule(
+                new UUID(0, 1), "a.#", RuleTarget.PROPERTY, "card*", DataClass.PAN, Action.PARTIAL, false, true, false);
+        Rule dropped = new Rule(
+                new UUID(0, 2), "a.*", RuleTarget.PROPERTY, "*card", DataClass.PAN, Action.DROP, false, true, false);
+
+        for (List<Rule> read : List.of(List.of(partial, dropped), List.of(dropped, partial))) {
+            assertThat(PolicySnapshot.of(1, read).rule("a.b", Location.PROPERTY, "card"))
+                    .isEqualTo(dropped);
+        }
+    }
 }

@@ -443,7 +443,7 @@ class DeadLetterConventionsTest {
         stored.add(custom);
         UUID id = UUID.randomUUID();
         ReflectionTestUtils.setField(custom, "id", id);
-        when(rules.findById(id)).thenReturn(Optional.of(custom));
+        when(rules.findWithLockById(id)).thenReturn(Optional.of(custom));
 
         DeadLetterRule off = conventions.switchRule(cluster, id.toString(), false);
 
@@ -473,9 +473,11 @@ class DeadLetterConventionsTest {
         ReflectionTestUtils.setField(custom, "id", id);
         stored.add(custom);
 
+        when(rules.findWithLockById(id)).thenReturn(Optional.of(custom));
+
         conventions.remove(cluster, id.toString());
 
-        verify(rules).deleteById(id);
+        verify(rules).delete(custom);
         verify(audit).succeed(event, 1);
     }
 
@@ -582,7 +584,7 @@ class DeadLetterConventionsTest {
         assertThatThrownBy(() -> conventions.replay(remove)).isInstanceOf(NotFoundException.class);
 
         verify(rules, never()).save(any());
-        verify(rules, never()).deleteById(any());
+        verify(rules, never()).delete(any());
     }
 
     @Test

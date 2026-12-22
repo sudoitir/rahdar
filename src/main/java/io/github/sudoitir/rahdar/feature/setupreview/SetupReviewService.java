@@ -277,7 +277,9 @@ public class SetupReviewService {
                                     p.expiresAt().toString()),
                     false);
             changes.run(event, () -> {
-                SetupFindingEntity finding = findings.findById(new FindingKey(p.clusterId(), p.code(), p.subject()))
+                // Locks the finding: there may be no acceptance yet to lock.
+                SetupFindingEntity finding = findings.findWithLockByClusterIdAndCodeAndSubject(
+                                p.clusterId(), p.code(), p.subject())
                         .orElseThrow(() -> new NotFoundException("setup finding", p.code()));
                 SeenState.requireSame(
                         new Pinned(p.severity(), p.before()),
@@ -311,7 +313,7 @@ public class SetupReviewService {
                     false);
             changes.run(event, () -> {
                 SetupFindingAcceptanceEntity acceptance = acceptances
-                        .findById(new FindingKey(p.clusterId(), p.code(), p.subject()))
+                        .findWithLockByClusterIdAndCodeAndSubject(p.clusterId(), p.code(), p.subject())
                         .orElseThrow(() -> new NotFoundException("risk acceptance", p.code()));
                 SeenState.requireSame(p.before(), seen(acceptance));
                 acceptances.delete(acceptance);

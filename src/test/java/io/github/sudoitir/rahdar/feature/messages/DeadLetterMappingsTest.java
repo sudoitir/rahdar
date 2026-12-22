@@ -91,6 +91,8 @@ class DeadLetterMappingsTest {
                 .thenReturn(event);
         when(repository.save(any())).thenAnswer(call -> stored = call.getArgument(0));
         when(repository.findByClusterIdAndDeadLetter(any(), any())).thenReturn(Optional.empty());
+        when(repository.findWithLockByClusterIdAndDeadLetter(any(), any()))
+                .thenAnswer(call -> repository.findByClusterIdAndDeadLetter(call.getArgument(0), call.getArgument(1)));
     }
 
     private static DeadLetterMappingRequest request(String deadLetter, String... origins) {

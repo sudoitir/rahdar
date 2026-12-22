@@ -107,6 +107,7 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.security.access.AccessDeniedException;
@@ -791,6 +792,24 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
                 .isEqualTo("OUTCOME_UNKNOWN");
         assertThat(timeline(id)).containsExactly("REQUESTED", "APPROVED", "EXECUTING", "OUTCOME_UNKNOWN");
         assertThat(service.purged).isEmpty();
+    }
+
+    @Test
+    void anApprovedRunThatMeetsADatabaseErrorKeepsItsKindAndNotTheValuesItQuotes() {
+        Person alice = requester();
+        Person bob = approver();
+        approversAre(bob);
+        UUID id = hold(alice, "orders");
+        service.duringPurge = () -> {
+            throw new DataIntegrityViolationException("Key (name)=(jane@example.com) already exists");
+        };
+
+        decide(bob, id, Vote.APPROVE, null);
+
+        awaitState(id, HeldState.FAILED);
+        assertThat(detail(id)).contains("DataIntegrityViolationException").doesNotContain("jane@example.com");
+        assertThat(jdbc.queryForObject("SELECT error FROM operation_run WHERE id = ?", String.class, id))
+                .isEqualTo("DataIntegrityViolationException");
     }
 
     @Test

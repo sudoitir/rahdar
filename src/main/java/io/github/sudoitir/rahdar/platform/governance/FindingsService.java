@@ -54,7 +54,7 @@ public class FindingsService {
      * What the gate holds of deciding a finding.
      *
      * @param mask true makes a rule that masks the field, false leaves this class of data clear in it
-     * @param exposes whether a value masked today could be shown afterwards
+     * @param exposure what is masked today and could be shown afterwards
      */
     record MaskingFindingParams(
             UUID findingId,
@@ -63,7 +63,7 @@ public class FindingsService {
             String fieldPath,
             String dataClass,
             boolean mask,
-            boolean exposes) {}
+            MaskingExposure exposure) {}
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
     public FindingView confirm(UUID id) {
@@ -87,14 +87,14 @@ public class FindingsService {
                 finding.getFieldPath(),
                 finding.getDataClass(),
                 mask,
-                exposes(finding, mask));
+                exposure(finding, mask));
     }
 
     /** Whether the finding is still open and what deciding it so would expose now, for the gate. */
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
     public String stateNow(MaskingFindingParams p) {
         ClassificationFindingEntity finding = require(p.findingId());
-        return finding.getStatus() + (exposes(finding, p.mask()) ? "|exposes" : "");
+        return finding.getStatus() + '|' + SeenState.key(exposure(finding, p.mask()));
     }
 
     /** Runs an approved decision as its requester. */
@@ -120,9 +120,10 @@ public class FindingsService {
                             "dataClass", p.dataClass()),
                     false);
             return changes.run(event, () -> {
+                rules.lockPolicy();
                 ClassificationFindingEntity finding = require(p.findingId());
                 requireOpen(finding);
-                SeenState.requireSame(p.exposes(), exposes(finding, p.mask()));
+                SeenState.requireSame(p.exposure(), exposure(finding, p.mask()));
                 rules.createUnaudited(ruleFor(finding, p.mask()));
                 finding.setStatus(p.mask() ? "CONFIRMED" : "DISMISSED");
                 return toView(findings.save(finding));
@@ -130,8 +131,8 @@ public class FindingsService {
         });
     }
 
-    private boolean exposes(ClassificationFindingEntity finding, boolean mask) {
-        return rules.exposes(null, null, RuleFacts.of(ruleFor(finding, mask)));
+    private MaskingExposure exposure(ClassificationFindingEntity finding, boolean mask) {
+        return rules.exposure(null, null, RuleFacts.of(ruleFor(finding, mask)));
     }
 
     /** The rule a decision makes: one that masks the field, or an exception that leaves the class clear in it. */

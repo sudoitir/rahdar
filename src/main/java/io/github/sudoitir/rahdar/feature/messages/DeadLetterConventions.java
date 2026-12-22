@@ -539,7 +539,8 @@ public class DeadLetterConventions {
                     .findFirst()
                     .orElseGet(() -> DeadLetterRuleEntity.override(p.clusterId(), key, enabled, author));
         } else {
-            row = rules.findById(UUID.fromString(p.ruleId())).orElseThrow();
+            row = rules.findWithLockById(UUID.fromString(p.ruleId()))
+                    .orElseThrow(() -> new NotFoundException("dead-letter rule", p.ruleId()));
         }
         row.enabled(enabled);
         rules.save(row);
@@ -548,7 +549,8 @@ public class DeadLetterConventions {
 
     private DeadLetterRule deleted(DeadLetterRuleParams p) {
         Rule rule = find(p.clusterId(), p.ruleId());
-        rules.deleteById(UUID.fromString(p.ruleId()));
+        rules.delete(rules.findWithLockById(UUID.fromString(p.ruleId()))
+                .orElseThrow(() -> new NotFoundException("dead-letter rule", p.ruleId())));
         return view(rule, null);
     }
 

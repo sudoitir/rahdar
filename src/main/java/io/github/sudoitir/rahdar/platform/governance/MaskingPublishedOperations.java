@@ -91,7 +91,7 @@ class MaskingPublishedOperations {
                 MaskingRuleCreateParams.class,
                 RuleCreateInput.class,
                 "Adds a rule that masks a field in messages on every cluster. It can expose data where it replaces a"
-                        + " stricter rule.",
+                        + " stricter rule or automatic detection.",
                 i -> rules.planCreate(InputRules.checked(
                         validator,
                         request(

@@ -18,6 +18,7 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterE
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.GateProbe;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.github.sudoitir.rahdar.support.RowRace;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.util.List;
 import java.util.Map;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** The changes to request-reply tracing through the real gate: authorised, recorded once, pinned to what they saw. */
 class ExpectationGateTest extends PostgresIntegrationTest {
@@ -43,6 +45,9 @@ class ExpectationGateTest extends PostgresIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    TransactionTemplate transactions;
 
     private GateProbe probe;
     private UUID clusterId;
@@ -151,5 +156,47 @@ class ExpectationGateTest extends PostgresIntegrationTest {
         assertThatThrownBy(() -> types.preview(type, wrong))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("samplePerMin");
+    }
+
+    @Test
+    void ofTwoEditsAtTheSameMomentTheLaterIsRefused() {
+        UUID id = tracing.create(clusterId, request(false)).id();
+
+        Throwable later = RowRace.against(
+                transactions,
+                jdbc,
+                () -> jdbc.update("UPDATE rr_expectation SET sample_per_min = 99 WHERE id = ?", id),
+                () -> tracing.update(clusterId, id, off()));
+
+        assertThat(later).isInstanceOf(StalePreviewException.class);
+        assertThat(tracing.list(clusterId).getFirst().samplePerMin()).isEqualTo(99);
+    }
+
+    @Test
+    void theRecordNamesTheAddresses() {
+        ExpectationView created = tracing.create(clusterId, request(false));
+        tracing.update(
+                clusterId,
+                created.id(),
+                new UpdateExpectationRequest(List.of("orders.other"), null, null, 10, false, true));
+        tracing.delete(clusterId, created.id());
+
+        assertThat(recorded("summary"))
+                .hasSize(3)
+                .allSatisfy(summary -> assertThat(summary).contains("requests on orders.request of "));
+        List<String> display = recorded("display::text");
+        assertThat(display)
+                .hasSize(3)
+                .allSatisfy(rows -> assertThat(rows).contains("Requests on").contains("orders.request"));
+        assertThat(display.get(0)).contains("orders.reply");
+        assertThat(display.get(1)).contains("orders.reply").contains("orders.other");
+        assertThat(display.get(2)).contains("orders.other");
+    }
+
+    private List<String> recorded(String column) {
+        return jdbc.queryForList(
+                "SELECT " + column + " FROM operation_run WHERE cluster_id = ? ORDER BY started_at, id",
+                String.class,
+                clusterId);
     }
 }

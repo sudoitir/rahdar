@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.approval;
 import io.github.sudoitir.rahdar.kernel.approval.OperationOutcome.Failure;
 import io.github.sudoitir.rahdar.kernel.audit.AuditOutcomeRecorded;
 import io.github.sudoitir.rahdar.kernel.audit.AuditParamsFilter;
+import io.github.sudoitir.rahdar.kernel.core.FailureText;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
@@ -138,11 +139,10 @@ class OperationRuns {
     }
 
     void failed(UUID id, Throwable thrown) {
-        String message = thrown.getMessage() == null ? thrown.getClass().getSimpleName() : thrown.getMessage();
         ended(
                 id,
                 new Failure(
-                        SecretRedactor.redact(message),
+                        SecretRedactor.redact(FailureText.of(thrown)),
                         thrown instanceof AccessDeniedException,
                         Thread.currentThread().isInterrupted() || Executions.interrupted(thrown)));
     }

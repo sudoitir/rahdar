@@ -6,6 +6,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import io.github.sudoitir.rahdar.kernel.approval.OperationTypes;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
+import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.platform.governance.FindingsService.MaskingFindingParams;
@@ -15,6 +16,7 @@ import io.github.sudoitir.rahdar.platform.governance.GovernanceRuleService.Maski
 import io.github.sudoitir.rahdar.platform.governance.web.GovernanceRuleViews.RuleRequest;
 import io.github.sudoitir.rahdar.support.GateProbe;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.github.sudoitir.rahdar.support.RowRace;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -25,6 +27,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.json.JsonMapper;
 
 /** The changes to what is masked in messages, through the real gate: what can expose data says so. */
 class MaskingGateTest extends PostgresIntegrationTest {
@@ -44,6 +48,9 @@ class MaskingGateTest extends PostgresIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    TransactionTemplate transactions;
 
     private GateProbe probe;
 
@@ -151,7 +158,7 @@ class MaskingGateTest extends PostgresIntegrationTest {
     @Test
     void aRuleThatOnlyExposesDataSinceTheRequestIsRefused() {
         MaskingRuleCreateParams asked = rules.planCreate(rule("PARTIAL", true));
-        assertThat(asked.exposes()).isFalse();
+        assertThat(asked.exposure().rules()).isZero();
         String before = rules.stateNow(asked);
         rules.create(rule("DROP", true));
 
@@ -180,8 +187,14 @@ class MaskingGateTest extends PostgresIntegrationTest {
                 "selector", "customerName",
                 "dataClass", "PERSONAL");
         OperationTypes.Plan adding = types.preview("masking-rule.create", create);
-        assertThat(adding.traits()).containsExactly(Trait.SETTINGS);
-        assertThat(adding.summary()).doesNotContain("expose");
+        assertThat(adding.traits()).containsExactlyInAnyOrder(Trait.SETTINGS, Trait.ACCESS_CONTROL);
+        assertThat(adding.display()).contains(new DisplayRow("Automatic detection in this field", "on", "off"));
+        assertThat(adding.effect().detail()).contains("Automatic detection stops");
+        OperationTypes.Plan credential = types.preview(
+                "masking-rule.create",
+                Map.of("target", "PROPERTY", "selector", "sessionKey", "dataClass", "CREDENTIAL"));
+        assertThat(credential.traits()).containsExactly(Trait.SETTINGS);
+        assertThat(credential.summary()).doesNotContain("expose");
         types.run("masking-rule.create", create, adding.etag());
         UUID id = rules.list().stream()
                 .filter(r -> destination.equals(r.destinationPattern()))
@@ -220,8 +233,8 @@ class MaskingGateTest extends PostgresIntegrationTest {
         assertThat(dismiss.traits()).contains(Trait.ACCESS_CONTROL);
         assertThat(dismiss.summary()).startsWith("Leave email in property contact");
         assertThat(types.preview("masking-finding.decide", Map.of("findingId", findingId, "decision", "CONFIRM"))
-                        .traits())
-                .containsExactly(Trait.SETTINGS);
+                        .display())
+                .contains(new DisplayRow("Automatic detection in this field", "on", "off"));
     }
 
     @Test
@@ -235,5 +248,80 @@ class MaskingGateTest extends PostgresIntegrationTest {
         assertThatThrownBy(() -> types.preview("masking-rule.create", spaces))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("destinationPattern: must not contain spaces");
+    }
+
+    @Test
+    void anApprovalDoesNotCoverAnExposureThatAppearedWhileItWaited() {
+        rules.create(new RuleRequest(destination, "PROPERTY", "*Name", "CREDENTIAL", null, true));
+        MaskingRuleUpdateParams asked = rules.planUpdate(
+                rules.create(new RuleRequest(destination, "PROPERTY", "customer*", "CREDENTIAL", null, true))
+                        .id(),
+                rule("PARTIAL", true));
+        assertThat(asked.exposure().any()).isTrue();
+        String before = rules.stateNow(asked);
+        rules.create(new RuleRequest(destination, "PROPERTY", "*erName", "CREDENTIAL", null, true));
+
+        assertThat(rules.stateNow(asked)).isNotEqualTo(before);
+        assertThatThrownBy(() -> rules.replay(asked)).isInstanceOf(StalePreviewException.class);
+    }
+
+    @Test
+    void ofTwoEditsAtTheSameMomentTheLaterIsRefused() {
+        UUID id = created();
+
+        Throwable later = RowRace.against(
+                transactions,
+                jdbc,
+                () -> {
+                    jdbc.update("UPDATE governance_policy SET version = version + 1 WHERE id = 1");
+                    jdbc.update("UPDATE governance_rule SET action = 'DROP' WHERE id = ?", id);
+                },
+                () -> rules.update(id, rule("PARTIAL", true)));
+
+        assertThat(later).isInstanceOf(StalePreviewException.class);
+        assertThat(jdbc.queryForObject("SELECT action FROM governance_rule WHERE id = ?", String.class, id))
+                .isEqualTo("DROP");
+    }
+
+    @Test
+    void aFindingIsNotConfirmedAgainstRulesAnotherChangeIsWriting() {
+        UUID id = finding();
+
+        Throwable later = RowRace.against(
+                transactions,
+                jdbc,
+                () -> {
+                    jdbc.update("UPDATE governance_policy SET version = version + 1 WHERE id = 1");
+                    jdbc.update("""
+                            INSERT INTO governance_rule
+                                (created_at, updated_at, destination_pattern, target, selector, data_class, enabled)
+                            VALUES (now(), now(), ?, 'PROPERTY', 'cont*', 'CREDENTIAL', true)
+                            """, destination);
+                },
+                () -> findings.dismiss(id));
+
+        assertThat(later).isInstanceOf(StalePreviewException.class);
+    }
+
+    @Test
+    void aHeldChangeToANameInAnotherUnicodeFormRunsAndKeepsTheName() {
+        String decomposed = "cafe\u0301";
+        UUID id = rules.create(new RuleRequest(destination, "PROPERTY", decomposed, "PERSONAL", null, true))
+                .id();
+        MaskingRuleUpdateParams asked =
+                rules.planUpdate(id, new RuleRequest(destination, "PROPERTY", decomposed, "PERSONAL", null, false));
+        MaskingRuleUpdateParams held =
+                JsonMapper.builder().build().readValue(CanonicalJson.write(asked), MaskingRuleUpdateParams.class);
+
+        assertThat(rules.stateNow(held)).isEqualTo(rules.stateNow(asked));
+        rules.replay(held);
+
+        assertThat(rules.list())
+                .filteredOn(r -> r.id().equals(id))
+                .singleElement()
+                .satisfies(r -> {
+                    assertThat(r.enabled()).isFalse();
+                    assertThat(r.selector()).isEqualTo(decomposed);
+                });
     }
 }

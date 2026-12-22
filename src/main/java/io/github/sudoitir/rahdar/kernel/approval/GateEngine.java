@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.approval;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditScope;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.FailureText;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.AttachedProvider;
@@ -360,7 +361,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         } catch (RuntimeException e) {
             log.warn("approval-gate estimate type={} failed", type.type(), e);
             throw new ApprovalUnavailableException(
-                    "Rahdar could not estimate what this would do, so it was not run: " + e.getMessage(), e);
+                    "Rahdar could not estimate what this would do, so it was not run: " + FailureText.of(e), e);
         }
         if (effect == null) {
             throw new ApprovalUnavailableException("Rahdar could not estimate what this would do, so it was not run.");
@@ -478,7 +479,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 return stored;
             });
         } catch (RuntimeException e) {
-            audit.fail(event, e.getMessage());
+            audit.fail(event, FailureText.of(e));
             throw e;
         }
         if (row == null) {
