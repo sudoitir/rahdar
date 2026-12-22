@@ -78,7 +78,9 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                     + " a second person, or have whoever runs this deployment set the break-glass switch to recover"
                     + " (see the guide on approvals).";
 
-    private static final String PARAMS_HASH = "paramsHash";
+    /** The keyed digest an audit row carries; rows of older releases hold the hash itself as "paramsHash". */
+    private static final String REQUEST_DIGEST = "requestDigest";
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final GatedOperationRegistry operations;
@@ -281,11 +283,21 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 summary,
                 clusterId,
                 null,
-                Map.of("type", type.type(), PARAMS_HASH, hash, "breakGlass", breakGlass.reason()),
+                Map.of("type", type.type(), REQUEST_DIGEST, digestOrNone(hash), "breakGlass", breakGlass.reason()),
                 false);
         audit.succeed(event, 1);
         log.warn("approval-gate bypassed type={} reason=\"break-glass\"", type.type());
         return covered(type, params, Map.of("bypass", "break-glass"), action);
+    }
+
+    /** Break-glass is the way out, so it does not stop because this replica lacks the key a digest needs. */
+    private String digestOrNone(String hash) {
+        try {
+            return seals.shownHash(currentUserId(), hash);
+        } catch (IllegalStateException e) {
+            log.warn("approval-gate break-glass recorded without a request digest: {}", e.getMessage());
+            return "unavailable";
+        }
     }
 
     private AttachedProvider attached(String providerId) {
@@ -296,17 +308,24 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                         + " once it is running."));
     }
 
-    /** The request as the provider sees it, built on the requester's thread: every estimate is theirs. */
+    /**
+     * The request as the provider sees it, built on the requester's thread: every estimate is theirs.
+     *
+     * @param hashHex the hash the request is stored and sealed under
+     * @param shownHash what stands for it everywhere else ({@link Seals#shownHash})
+     */
     record Built(
             GatedOperation<Record> type,
             String canonical,
             String hashHex,
+            String shownHash,
             String redacted,
             Set<Trait> traits,
             OperationScope scope,
             String summary,
             List<DisplayRow> display,
             Effect effect,
+            Effect shownEffect,
             Requester requester) {
 
         byte[] hash() {
@@ -324,15 +343,15 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                     summary,
                     display,
                     redacted,
-                    hashHex,
-                    effect,
+                    shownHash,
+                    shownEffect,
                     requester);
         }
     }
 
     private Built build(GatedOperation<Record> type, Record params, Requester requester) {
         String canonical = CanonicalJson.write(params);
-        byte[] hash = CanonicalJson.hash(type.type(), type.version(), canonical);
+        String hashHex = HexFormat.of().formatHex(CanonicalJson.hash(type.type(), type.version(), canonical));
         Effect effect;
         try {
             effect = type.estimate(params);
@@ -350,13 +369,15 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         return new Built(
                 type,
                 canonical,
-                HexFormat.of().formatHex(hash),
+                hashHex,
+                seals.shownHash(requester.userId(), hashHex),
                 redact(canonical, type.redactedPaths()),
                 Set.copyOf(type.traits(params)),
                 scope == null ? OperationScope.GLOBAL : scope,
                 type.summary(params),
                 List.copyOf(type.display(params)),
                 effect,
+                seals.shown(requester.userId(), effect),
                 requester);
     }
 
@@ -411,7 +432,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         auditParams.put("type", type);
         auditParams.put("provider", provider.pluginId());
         auditParams.put("policy", policyLabel(hold.policy()));
-        auditParams.put(PARAMS_HASH, built.hashHex());
+        auditParams.put(REQUEST_DIGEST, built.shownHash());
         AuditEvent event = audit.begin(
                 actors.resolve(),
                 "OPERATION_HELD",
@@ -484,7 +505,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("type", type.type());
         if (built != null) {
-            params.put(PARAMS_HASH, built.hashHex());
+            params.put(REQUEST_DIGEST, built.shownHash());
         }
         audit.refused(
                 actors.resolve(),
@@ -526,6 +547,10 @@ class GateEngine implements OperationGate, PluginScopedBeans {
             kind = AuthKind.TOKEN;
         }
         return Optional.of(new Requester(principal.userId(), principal.getUsername(), kind, tokenId));
+    }
+
+    private static UUID currentUserId() {
+        return currentRequester().map(Requester::userId).orElse(null);
     }
 
     /** The name of the API token the signed-in user came in with, or {@code null} for a session. */

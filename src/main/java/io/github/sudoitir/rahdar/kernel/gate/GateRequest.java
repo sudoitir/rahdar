@@ -11,7 +11,10 @@ import java.util.Set;
  * @param type the operation type
  * @param typeVersion its {@link GatedOperation#version()}
  * @param params the canonical parameters with {@link GatedOperation#redactedPaths()} redacted
- * @param paramsHash the hex SHA-256 binding the exact request ({@link CanonicalJson#hash})
+ * @param paramsHash stands for the exact request, in hex: the same for the same request of the same requester, in
+ *     every preview, submission and held view of it, until the installation's key is rotated. A keyed digest, so it
+ *     cannot be worked out from the parameters; it is not {@link CanonicalJson#hash}
+ * @param effect what it would do; its {@code etag} is a keyed digest of the state key, equal while that is
  */
 @PluginApi
 public record GateRequest(

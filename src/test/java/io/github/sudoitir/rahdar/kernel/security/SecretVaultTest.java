@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.security;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
@@ -104,6 +105,19 @@ class SecretVaultTest {
 
         assertThat(vault.open(AAD, blob)).isEqualTo("s3cr3t");
         assertThat(SecretVault.kekVersion(blob)).isEqualTo(1);
+    }
+
+    @Test
+    void aDigestIsTheSameOnEveryReplicaAndDiffersByPurposeAndByKey() {
+        byte[] input = "yes".getBytes(StandardCharsets.UTF_8);
+        byte[] digest = vault(new FakeProvider(1)).digest("a", input);
+
+        assertThat(vault(new FakeProvider(1)).digest("a", input))
+                .isEqualTo(digest)
+                .hasSize(32);
+        assertThat(vault(new FakeProvider(1)).digest("b", input)).isNotEqualTo(digest);
+        assertThat(vault(new FakeProvider(1, 2), stored(2), new TestClock()).digest("a", input))
+                .isNotEqualTo(digest);
     }
 
     @Test

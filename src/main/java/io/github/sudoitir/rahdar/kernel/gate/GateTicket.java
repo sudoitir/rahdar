@@ -11,7 +11,8 @@ import java.util.UUID;
  *
  * @param heldId the approved held operation being replayed, or {@code null} for a covering parent
  * @param type the operation type it was issued for
- * @param paramsHash the hex hash a replay must match, or {@code null} for a covering parent
+ * @param paramsHash the hex hash a replay must match, as it is stored, or {@code null} for a covering parent. Never
+ *     show it: {@link HeldOperationView#paramsHash()} is what stands for it outside
  * @param operationId the recorded operation the work is part of, or {@code null} when none is
  */
 public record GateTicket(UUID heldId, String type, String paramsHash, UUID operationId) {

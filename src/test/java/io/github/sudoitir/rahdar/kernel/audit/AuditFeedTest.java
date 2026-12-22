@@ -66,6 +66,23 @@ class AuditFeedTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theHashOfARequestThatAnOlderReleaseWroteIsNotHandedOn() {
+        AuditEvent event = audit.begin(
+                Actor.ofSystem(),
+                unique(),
+                "QUEUE",
+                "orders",
+                null,
+                null,
+                Map.of("paramsHash", "abc", "type", "t"),
+                false);
+
+        assertThat(feed.byId(event.getId() - 1, 1).getFirst().params())
+                .contains("type")
+                .doesNotContain("abc");
+    }
+
+    @Test
     void theGuardRefusesChangingWhatTheRecordSays() {
         AuditEvent event = begin(unique());
         long id = event.getId();
