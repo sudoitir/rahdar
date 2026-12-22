@@ -145,12 +145,36 @@ class OldestWaitingTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void whatCameInUncountedHasNoKnownAge() {
-        // A dead-letter queue: a few were sent to it, and most came from its dead-letter exchange.
+    void whatADeadLetterExchangeBroughtHasNoKnownAge() {
+        jdbc.update("UPDATE cluster SET system = 'rabbitmq' WHERE id = ?", clusterId);
+        // A few were sent to it, and most came from its dead-letter exchange.
         counted(series(nodeId, "dlq"), 600, 2, 0, 2);
         waits(nodeId, "dlq", 137, 2);
+        // Everything that was sent to it is read, and then fifty come back to be tried again.
+        counted(series(nodeId, "retried"), 600, 9000, 360, 10000, 0, 10000);
+        waits(nodeId, "retried", 50, 10000);
+        jdbc.update("UPDATE subscription_snapshot SET acknowledged = 10000 WHERE subscription = 'retried'");
 
-        assertThat(oldest.read(clusterId)).containsEntry("dlq", new OldestWaiting.Reading("dlq", null, false, 1));
+        assertThat(oldest.read(clusterId))
+                .containsEntry("dlq", new OldestWaiting.Reading("dlq", null, false, 1))
+                .containsEntry("retried", new OldestWaiting.Reading("retried", null, false, 1));
+    }
+
+    @Test
+    void aBacklogFromBeforeTheCounterWasResetWaitsAtLeastSinceThen() {
+        counted(series(nodeId, "reset"), 60, 5000, 20, 0, 0, 10);
+        waits(nodeId, "reset", 500, 10);
+
+        assertWaits(of("reset"), Duration.ofMinutes(20), true);
+    }
+
+    @Test
+    void aBacklogTheSystemDidNotGiveIsNotAnEmptyOne() {
+        waits(nodeId, "unknown", 7, 10);
+        jdbc.update("UPDATE subscription_snapshot SET backlog = NULL WHERE subscription = 'unknown'");
+
+        assertThat(oldest.read(clusterId))
+                .containsEntry("unknown", new OldestWaiting.Reading("unknown", null, false, 1));
     }
 
     @Test

@@ -28,7 +28,17 @@ final class SystemRules {
             Set.of("SPLIT_BRAIN", "NODE_DOWN"));
 
     private static final Map<String, Set<String>> METRICS =
-            Map.of(ACTIVEMQ, Set.of(NodeLoadCondition.MEMORY, NodeLoadCondition.STORE, NodeLoadCondition.TEMP_STORE));
+            Map.of(
+                    ARTEMIS,
+                    Set.of(SlowConsumerCondition.METRIC),
+                    "rabbitmq",
+                    Set.of(SlowConsumerCondition.METRIC),
+                    ACTIVEMQ,
+                    Set.of(
+                            SlowConsumerCondition.METRIC,
+                            NodeLoadCondition.MEMORY,
+                            NodeLoadCondition.STORE,
+                            NodeLoadCondition.TEMP_STORE));
 
     private static final Map<String, String> NAMES =
             Map.of("kafka", "Kafka", "rabbitmq", "RabbitMQ", ARTEMIS, "Artemis", ACTIVEMQ, "ActiveMQ Classic");

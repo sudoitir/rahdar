@@ -1,6 +1,8 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
 import io.github.sudoitir.openbroker.model.MetricKeys;
+import io.github.sudoitir.rahdar.platform.broker.PartialArrivals;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.kernel.core.SharedReads;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import java.sql.ResultSet;
@@ -132,8 +134,9 @@ public class OldestWaiting {
      * share a broker's own id, the one read last answers.
      */
     private static final String CELLS = """
-            SELECT subscription, destination, node_id, backlog, enqueued, seen_at, partitions
-              FROM (SELECT coalesce((q.native_attributes ->> 'rahdar.partitions')::integer, 1) AS partitions, q.subscription, q.destination, q.node_id, q.backlog, q.enqueued, q.ts AS seen_at,
+            SELECT subscription, destination, node_id, backlog, enqueued, acknowledged, seen_at, partitions
+              FROM (SELECT coalesce((q.native_attributes ->> 'rahdar.partitions')::integer, 1) AS partitions,
+                           q.subscription, q.destination, q.node_id, q.backlog, q.enqueued, q.acknowledged, q.ts AS seen_at,
                            row_number() OVER (PARTITION BY q.subscription, coalesce(nullif(n.native_node_id, ''), n.id::text)
                                                   ORDER BY q.ts DESC) AS place
                       FROM subscription_snapshot q JOIN broker_node n ON n.id = q.node_id
@@ -149,7 +152,18 @@ public class OldestWaiting {
     private record Key(String subscription, UUID nodeId) {}
 
     private record Cell(
-            Key key, String destination, @Nullable Long backlog, long enqueued, Instant seenAt, int partitions) {
+            Key key,
+            String destination,
+            @Nullable Long backlog,
+            long enqueued,
+            long acknowledged,
+            Instant seenAt,
+            int partitions) {
+
+        /** Whether much of what waits came in another way than what is counted, so that the count does not know its age. */
+        boolean unexplained() {
+            return (acknowledged + backlog - enqueued) * 2 > backlog;
+        }
 
         long read() {
             return enqueued - backlog;
@@ -167,6 +181,7 @@ public class OldestWaiting {
 
     private final JdbcTemplate jdbc;
     private final ScrapeCadence cadence;
+    private final SystemExtensions extensions;
     private final Clock clock;
 
     private final SharedReads<UUID, Map<String, Reading>> shared = new SharedReads<>();
@@ -211,15 +226,15 @@ public class OldestWaiting {
      * searched longest ago, first. What the time does not allow is searched by the next read, and is not known until then.
      */
     private Map<Key, Found> found(UUID clusterId, List<Cell> cells, Instant fresh) {
+        boolean partial = extensions.forCluster(clusterId, PartialArrivals.class).isPresent();
         Map<Key, Found> before = known.getOrDefault(clusterId, Map.of());
         Map<Key, Found> now = new HashMap<>();
         List<Cell> moved = new ArrayList<>();
         for (Cell cell : cells) {
             if (cell.backlog() == null
                     || cell.backlog() == 0
-                    // More waits than was ever counted: it came in another way than what is counted, such as from a
-                    // dead-letter exchange, or from before the count began. The count says nothing of its age.
-                    || cell.enqueued() < cell.backlog()
+                    || cell.enqueued() == 0
+                    || (partial && cell.unexplained())
                     || cell.seenAt().isBefore(fresh)) {
                 continue;
             }
@@ -267,11 +282,13 @@ public class OldestWaiting {
 
     private static Cell cell(ResultSet rs, int row) throws SQLException {
         long backlog = rs.getLong("backlog");
+        boolean unknown = rs.wasNull();
         return new Cell(
                 new Key(rs.getString("subscription"), rs.getObject("node_id", UUID.class)),
                 rs.getString("destination"),
-                rs.wasNull() ? null : backlog,
+                unknown ? null : backlog,
                 rs.getLong("enqueued"),
+                rs.getLong("acknowledged"),
                 rs.getTimestamp("seen_at").toInstant(),
                 rs.getInt("partitions"));
     }

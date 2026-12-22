@@ -26,9 +26,12 @@ import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
+import io.github.sudoitir.rahdar.platform.scrape.LogProgress;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
 import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Counted;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
 import java.time.Duration;
@@ -50,6 +53,7 @@ class ConsumerHealthUnknownBacklogTest {
     private final CrossNodeAggregator subscriptions = mock(CrossNodeAggregator.class);
     private final CurrentRates rates = mock(CurrentRates.class);
     private final ClusterKinds kinds = mock(ClusterKinds.class);
+    private final QueueSnapshots snapshots = mock(QueueSnapshots.class);
     private ConsumerHealthService service;
 
     @BeforeEach
@@ -70,6 +74,8 @@ class ConsumerHealthUnknownBacklogTest {
                 events,
                 rates,
                 mock(OldestWaiting.class),
+                mock(LogProgress.class),
+                snapshots,
                 cadence,
                 new ConsumerHealthProperties(0.01, 1, Duration.ofMinutes(10)),
                 mock(ClusterAccessGuard.class),
@@ -210,12 +216,13 @@ class ConsumerHealthUnknownBacklogTest {
         assertThat(evaluated(false).universe()).containsExactly("subscription:orders");
         assertThat(evaluated(false).unknown()).containsOnlyKeys("subscription:unknown");
         // The system counts, and never this one: no later reading would end the alert either.
+        when(kinds.reports(eq(CLUSTER), anyString())).thenReturn(true);
+        when(snapshots.counted(CLUSTER, MetricKeys.ACKNOWLEDGED.name()))
+                .thenReturn(Map.of("orders", new Counted(1, false)));
         assertThat(evaluated(true).universe()).containsExactly("subscription:orders");
 
         // Where a rate is only missing for now, a stall may still be happening.
-        when(kinds.reports(eq(CLUSTER), anyString())).thenReturn(true);
-        when(rates.read(eq(CLUSTER), anyString()))
-                .thenReturn(Map.of("orders", new Reading(Map.of(), Set.of(NODE), Set.of())));
+        when(snapshots.counted(CLUSTER, MetricKeys.ACKNOWLEDGED.name())).thenReturn(Map.of());
         assertThat(evaluated(true).universe()).isEmpty();
     }
 }

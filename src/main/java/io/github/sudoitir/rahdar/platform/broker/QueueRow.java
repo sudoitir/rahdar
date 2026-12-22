@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
@@ -98,6 +99,9 @@ public record QueueRow(
      * How many partitions the counters add up, when more than one: a sum does not tell which of them waits.
      */
     public static final String PARTITIONS = "rahdar.partitions";
+
+    /** The counters the system did not give for it, by name and separated by commas; absent when it gave them all. */
+    public static final String UNCOUNTED = "rahdar.uncounted";
 
     /** The native attribute that holds a queue's routing type. */
     public static final String ROUTING_TYPE = "artemis.routing_type";
@@ -216,6 +220,9 @@ public record QueueRow(
         Map<String, String> all = new LinkedHashMap<>(attributes);
         if (routingType != null) {
             all.put(ROUTING_TYPE, routingType);
+        }
+        if (!uncounted.isEmpty()) {
+            all.put(UNCOUNTED, String.join(",", new TreeSet<>(uncounted)));
         }
         return all;
     }

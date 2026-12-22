@@ -24,9 +24,13 @@ import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
+import io.github.sudoitir.rahdar.platform.scrape.LogProgress;
+import io.github.sudoitir.rahdar.platform.scrape.LogProgress.Progress;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
 import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Counted;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Judgement;
@@ -36,6 +40,7 @@ import java.time.Instant;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -67,9 +72,6 @@ public class ConsumerHealthService {
     private static final String ACKED = MetricKeys.ACKNOWLEDGED.name();
     private static final String BROKER_SLOW_EVENT = EventTypes.CONSUMER_SLOW;
 
-    /** Longer than a consumer that works through a batch leaves between two commits. */
-    static final Duration BETWEEN_COMMITS = Duration.ofMinutes(10);
-
     private static final String NOT_COUNTED =
             "What this subscription acknowledged is not counted, so whether its consumers keep up is not known. Watch"
                     + " its backlog over time.";
@@ -90,6 +92,8 @@ public class ConsumerHealthService {
     private final BrokerEventService brokerEvents;
     private final CurrentRates rates;
     private final OldestWaiting oldestWaiting;
+    private final LogProgress logs;
+    private final QueueSnapshots snapshots;
     private final ScrapeCadence cadence;
     private final ConsumerHealthProperties properties;
     private final ClusterAccessGuard clusterAccess;
@@ -184,8 +188,16 @@ public class ConsumerHealthService {
 
         boolean measured = kinds.reports(clusterId, ADDED) || kinds.reports(clusterId, ACKED);
 
-        // A group stands behind a log between two commits, however healthy it is, so there the time counts.
-        Map<String, OldestWaiting.Reading> logWaits = kinds.sharesLogs(clusterId) ? oldestWaiting.of(clusterId) : null;
+        Map<String, Counted> counted = snapshots.counted(clusterId, ACKED);
+        // A group stands behind a log between two commits, however healthy it is, so there only a longer time tells.
+        Map<String, Progress> progress = kinds.sharesLogs(clusterId)
+                ? logs.of(
+                        clusterId,
+                        rows.stream()
+                                .filter(row -> behind(row, counted.get(subjectOf(row))))
+                                .map(ConsumerHealthService::subjectOf)
+                                .toList())
+                : null;
         boolean dispatches = kinds.reports(clusterId, MetricKeys.IN_FLIGHT.name());
 
         return rows.stream()
@@ -197,7 +209,8 @@ public class ConsumerHealthService {
                         slopes,
                         brokerSlow,
                         judged.get(row.id()),
-                        logWaits,
+                        counted.get(subjectOf(row)),
+                        progress,
                         dispatches))
                 .toList();
     }
@@ -210,7 +223,8 @@ public class ConsumerHealthService {
             Map<String, Double> slopes,
             Map<String, BrokerEventView> brokerSlow,
             Judgement judged,
-            @Nullable Map<String, OldestWaiting.Reading> logWaits,
+            @Nullable Counted counted,
+            @Nullable Map<String, Progress> progress,
             boolean dispatches) {
 
         String subject = subjectOf(row);
@@ -222,7 +236,7 @@ public class ConsumerHealthService {
                 acked == null ? null : acked.seen(),
                 added != null && added.complete() && acked != null && acked.complete(),
                 slopes.get(subject),
-                measured && acked != null);
+                measured && (counted == null || counted.counted()));
 
         // An unknown backlog is not an empty one: nothing below can say "caught up" about a figure it does not have.
         if (row.backlog().accuracy() == Backlog.Accuracy.UNAVAILABLE) {
@@ -241,19 +255,8 @@ public class ConsumerHealthService {
         if (verdict != null) {
             return verdict;
         }
-        if (logWaits != null && backlog) {
-            OldestWaiting.Reading waits = logWaits.get(subject);
-            if (!b.measurable) {
-                return b.verdict(Verdict.INSUFFICIENT_DATA, NOT_COUNTED);
-            }
-            if (waits == null || waits.waiting() == null) {
-                return b.verdict(
-                        Verdict.INSUFFICIENT_DATA,
-                        "How long its messages have waited is not known yet. The next readings will tell.");
-            }
-            if (!longBehind(b, waits)) {
-                return trend(b, false);
-            }
+        if (progress != null) {
+            return behind(row, counted) ? ofLog(b, counted, progress.get(subject)) : trend(b, false);
         }
         verdict = notAcknowledging(b, backlog, acking, dispatches);
         return verdict != null ? verdict : trend(b, backlog);
@@ -302,14 +305,62 @@ public class ConsumerHealthService {
     }
 
     /**
-     * Whether a subscription to a log is behind for longer than its consumers may take between two commits. What waits
-     * without anything arriving, and is no more than a message for each partition, is not being behind: it can be the mark
-     * a transaction leaves at the end of a partition.
+     * Whether more waits for a subscription to a log than one message for each partition, which can be the mark that a
+     * transaction leaves at the end of each.
      */
-    private boolean longBehind(Builder b, OldestWaiting.Reading reading) {
-        boolean arriving = b.addRate != null && b.addRate > properties.idleAckRate();
-        return (arriving || b.row.backlog().valueOrZero() > reading.partitions())
-                && Duration.between(reading.waiting().since(), Instant.now()).compareTo(BETWEEN_COMMITS) > 0;
+    private boolean behind(SubscriptionView row, @Nullable Counted counted) {
+        return backedUp(row) && row.backlog().valueOrZero() > partitions(counted);
+    }
+
+    private static int partitions(@Nullable Counted counted) {
+        return counted == null ? 1 : counted.partitions();
+    }
+
+    /** A subscription to a log that is behind: whether it hangs, loses ground, catches up or is between two commits. */
+    private static ConsumerHealth ofLog(Builder b, @Nullable Counted counted, @Nullable Progress progress) {
+        if (!b.measurable) {
+            return b.verdict(Verdict.INSUFFICIENT_DATA, NOT_COUNTED);
+        }
+        long minutes = LogProgress.STEP.toMinutes();
+        if (progress == null) {
+            return b.verdict(
+                    Verdict.INSUFFICIENT_DATA,
+                    "Its consumers acknowledge in steps, so whether they keep up is known after " + minutes
+                            + " minutes of readings.");
+        }
+        if (progress.stuck(partitions(counted))) {
+            return b.verdict(
+                    Verdict.STARVED,
+                    "Messages waited and nothing was acknowledged for " + minutes + " minutes, although consumers are"
+                            + " attached. Look for a message they cannot process, or a consumer that hangs.");
+        }
+        if (progress.grows()) {
+            return b.verdict(
+                    Verdict.FALLING_BEHIND,
+                    String.format(
+                            Locale.ROOT,
+                            "The backlog grew from %,d to %,d in %d minutes and did not come back down. Add consumer"
+                                    + " capacity, or look for one partition whose consumer hangs.",
+                            (long) progress.then(),
+                            (long) progress.now(),
+                            minutes));
+        }
+        if (progress.shrinks()) {
+            double perSecond = (progress.then() - progress.now()) / LogProgress.STEP.toSeconds();
+            Duration eta = Duration.ofSeconds((long) (progress.now() / perSecond));
+            return b.eta(eta)
+                    .verdict(
+                            Verdict.DRAINING,
+                            String.format(
+                                    Locale.ROOT,
+                                    "The backlog shrank from %,d to %,d in %d minutes. At this rate it clears in about"
+                                            + " %s.",
+                                    (long) progress.then(),
+                                    (long) progress.now(),
+                                    minutes,
+                                    humanise(eta)));
+        }
+        return trend(b, false);
     }
 
     /** Rungs 1-4 of the ladder: paused, nobody attached, no rate to reason from, or the broker's own word. */
@@ -392,8 +443,8 @@ public class ConsumerHealthService {
             return b.verdict(
                     Verdict.STARVED,
                     !dispatches
-                            ? "Messages wait and nothing has been acknowledged for a while, although consumers are"
-                                    + " attached. Look for a message they cannot process, or a consumer that hangs."
+                            ? "Messages wait and nothing is being acknowledged, although consumers are attached. Look for a"
+                                    + " message they cannot process, or a consumer that hangs."
                             : "Consumers are attached but nothing is being dispatched to them. Check for a"
                                     + " message selector or filter that matches nothing, and whether the"
                                     + " consumers are in a transaction they never commit.");

@@ -180,13 +180,17 @@ export function systemName(system: string): string {
 
 /** True when the cluster is known to be of a system that cannot answer the condition or metric. Unknown is not unavailable. */
 export function unavailableOn(system: string | undefined, conditionOrMetric: string): boolean {
-  return system !== undefined && system !== 'artemis' && ARTEMIS_ONLY.has(conditionOrMetric);
+  if (system === undefined) return false;
+  // Consumers of a topic acknowledge in steps, so a rate says nothing of how fast one is.
+  if (conditionOrMetric === 'ackRatePerConsumer') return system === 'kafka';
+  return system !== 'artemis' && ARTEMIS_ONLY.has(conditionOrMetric);
 }
 
 /** Why the Artemis-only choices are disabled on this system, and what to watch instead. */
 export function artemisOnlyNote(system: string): string {
   const name = systemName(system);
-  return `Split-brain, node down, replication behind, clock skew, configuration drift and setup risk read what only Artemis reports, so they are unavailable on ${name}. Watch cluster degraded, which ${name}'s own health answers, or a backlog metric.`;
+  const slow = system === 'kafka' ? ' For slow consumers, watch consumer health.' : '';
+  return `Split-brain, node down, replication behind, clock skew, configuration drift and setup risk read what only Artemis reports, so they are unavailable on ${name}. Watch cluster degraded, which ${name}'s own health answers, or a backlog metric.${slow}`;
 }
 
 /** The cluster's own health, the state rule every system answers. */
