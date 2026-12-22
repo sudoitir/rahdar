@@ -58,7 +58,10 @@ class PolicyOperations {
                 p -> "Change approval policy \"" + p.before().name() + "\"",
                 p -> PolicyRows.changed(p.before(), p.policy()),
                 p -> new Effect(
-                        1, UNIT, policies.stateNow(p), "Requests that are already open keep the version that held them."),
+                        1,
+                        UNIT,
+                        policies.stateNow(p),
+                        "Requests that are already open keep the version that held them."),
                 policies::replay);
     }
 
@@ -99,7 +102,9 @@ class PolicyOperations {
             @Schema(requiredMode = REQUIRED, description = "The id of the policy.")
             UUID policyId,
 
-            @Schema(requiredMode = REQUIRED, description = "The version you are changing. Refused when there is a newer one.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The version you are changing. Refused when there is a newer one.")
             Integer baseVersion,
 
             @Schema(requiredMode = REQUIRED, description = "What the policy says afterwards, in full.")
@@ -109,7 +114,9 @@ class PolicyOperations {
             @Schema(requiredMode = REQUIRED, description = "The id of the policy.")
             UUID policyId,
 
-            @Schema(requiredMode = REQUIRED, description = "The version you are deleting. Refused when there is a newer one.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The version you are deleting. Refused when there is a newer one.")
             Integer baseVersion) {}
 
     @Bean
@@ -127,7 +134,8 @@ class PolicyOperations {
                 PolicyUpdateParams.class,
                 UpdateInput.class,
                 "Replaces what an approval policy says. Requests that are already open keep the version that held them.",
-                i -> policies.planUpdate(i.policyId(), i.baseVersion(), i.policy().toDraft()));
+                i -> policies.planUpdate(
+                        i.policyId(), i.baseVersion(), i.policy().toDraft()));
     }
 
     @Bean

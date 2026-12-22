@@ -51,7 +51,8 @@ class PolicyMatcherTest {
         assertThat(covers(both, "subscription.purge", Set.of(Trait.DESTRUCTIVE), HERE))
                 .isTrue();
         assertThat(covers(both, "subscription.purge", Set.of(), HERE)).isFalse();
-        assertThat(covers(both, "settings.apply", Set.of(Trait.DESTRUCTIVE), HERE)).isFalse();
+        assertThat(covers(both, "settings.apply", Set.of(Trait.DESTRUCTIVE), HERE))
+                .isFalse();
     }
 
     @Test
@@ -109,6 +110,7 @@ class PolicyMatcherTest {
         PolicyVersion gone =
                 new PolicyVersion(UUID.randomUUID(), 2, true, Instant.EPOCH, null, "alice", draft("p", "x"));
 
-        assertThat(PolicyMatcher.matches(gone, "x", Set.of(), List.of(HERE), messages(1))).isFalse();
+        assertThat(PolicyMatcher.matches(gone, "x", Set.of(), List.of(HERE), messages(1)))
+                .isFalse();
     }
 }

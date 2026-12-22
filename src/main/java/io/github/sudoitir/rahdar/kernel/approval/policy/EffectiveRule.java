@@ -7,7 +7,8 @@ import java.util.Collection;
 public record EffectiveRule(int ttlSeconds, int tolerancePct, boolean mfaRequired) {
 
     /** For a change that could weaken the gate and that no policy covers: a day, no tolerance, no second factor. */
-    static final EffectiveRule INTEGRITY = new EffectiveRule((int) Duration.ofDays(1).toSeconds(), 0, false);
+    static final EffectiveRule INTEGRITY =
+            new EffectiveRule((int) Duration.ofDays(1).toSeconds(), 0, false);
 
     static EffectiveRule of(PolicyVersion version) {
         PolicyDraft policy = version.policy();

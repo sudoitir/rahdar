@@ -2,13 +2,13 @@ package io.github.sudoitir.rahdar.kernel.approval.policy;
 
 import io.github.sudoitir.rahdar.kernel.approval.ApprovalModule;
 import io.github.sudoitir.rahdar.kernel.approval.ApprovalPermissions;
-import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
 import io.github.sudoitir.rahdar.kernel.inbox.InboxService;
 import io.github.sudoitir.rahdar.kernel.inbox.Notice;
 import io.github.sudoitir.rahdar.kernel.inbox.Notice.Severity;
-import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry.Replica;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
+import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry.Replica;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;

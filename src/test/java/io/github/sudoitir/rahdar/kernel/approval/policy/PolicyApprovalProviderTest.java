@@ -40,15 +40,17 @@ class PolicyApprovalProviderTest {
 
     private static final Requester ALICE = new Requester(UUID.randomUUID(), "alice", AuthKind.SESSION, null);
 
-    private final PolicyStore store = mock(PolicyStore.class);
+    private final ApprovalPolicyStore store = mock(ApprovalPolicyStore.class);
     private final PolicyApprovalProvider provider = new PolicyApprovalProvider(store);
 
     private void inForce(PolicyVersion... policies) {
         when(store.any()).thenReturn(policies.length > 0);
         when(store.current()).thenReturn(List.of(policies));
-        when(store.version(any(), anyInt())).thenAnswer(call -> Arrays.stream(policies)
-                .filter(p -> p.policyId().equals(call.getArgument(0)) && p.version() == call.<Integer>getArgument(1))
-                .findFirst());
+        when(store.version(any(), anyInt()))
+                .thenAnswer(call -> Arrays.stream(policies)
+                        .filter(p ->
+                                p.policyId().equals(call.getArgument(0)) && p.version() == call.<Integer>getArgument(1))
+                        .findFirst());
     }
 
     private static GateRequest request(GateRequest.Mode mode, String type, long count, Trait... traits) {
@@ -121,15 +123,12 @@ class PolicyApprovalProviderTest {
         PolicyVersion large = version(withRule(draft("Large", "subscription.purge"), 100, 60, 0, false));
         inForce(loose, strict, large);
 
-        assertThat(decide("subscription.purge", 99))
-                .isInstanceOfSatisfying(GateDecision.Hold.class, hold -> {
-                    assertThat(hold.ttl()).isEqualTo(Duration.ofMinutes(10));
-                    assertThat(hold.policy().id())
-                            .contains(
-                                    loose.policyId().toString(),
-                                    strict.policyId().toString())
-                            .doesNotContain(large.policyId().toString());
-                });
+        assertThat(decide("subscription.purge", 99)).isInstanceOfSatisfying(GateDecision.Hold.class, hold -> {
+            assertThat(hold.ttl()).isEqualTo(Duration.ofMinutes(10));
+            assertThat(hold.policy().id())
+                    .contains(loose.policyId().toString(), strict.policyId().toString())
+                    .doesNotContain(large.policyId().toString());
+        });
         assertThat(decide("settings.apply", 1)).isInstanceOf(GateDecision.Allow.class);
         assertThat(provider.decide(request(GateRequest.Mode.PREVIEW, "subscription.purge", 99)))
                 .isEqualTo(decide("subscription.purge", 99));
@@ -142,11 +141,12 @@ class PolicyApprovalProviderTest {
         inForce(slow);
 
         assertThat(decide("plugin.enable", 1, Trait.GATE_INTEGRITY))
-                .isInstanceOfSatisfying(GateDecision.Hold.class, hold -> assertThat(hold.policy().id())
-                        .isEqualTo(PolicyRefs.INTEGRITY));
+                .isInstanceOfSatisfying(
+                        GateDecision.Hold.class,
+                        hold -> assertThat(hold.policy().id()).isEqualTo(PolicyRefs.INTEGRITY));
         assertThat(decide("role.update", 1, Trait.GATE_INTEGRITY, Trait.ACCESS_CONTROL))
-                .isInstanceOfSatisfying(GateDecision.Hold.class, hold -> assertThat(hold.ttl())
-                        .isEqualTo(Duration.ofDays(1)));
+                .isInstanceOfSatisfying(
+                        GateDecision.Hold.class, hold -> assertThat(hold.ttl()).isEqualTo(Duration.ofDays(1)));
     }
 
     @Test
@@ -166,8 +166,10 @@ class PolicyApprovalProviderTest {
         inForce(policy);
         HeldOperationView request = held(PolicyRefs.encode(List.of(policy), false), 7);
 
-        assertThat(provider.checkVote(request, bob(null), Vote.APPROVE).allowed()).isFalse();
-        assertThat(provider.checkVote(request, bob(null), Vote.REJECT).allowed()).isTrue();
+        assertThat(provider.checkVote(request, bob(null), Vote.APPROVE).allowed())
+                .isFalse();
+        assertThat(provider.checkVote(request, bob(null), Vote.REJECT).allowed())
+                .isTrue();
         assertThat(provider.checkVote(request, bob(Instant.EPOCH), Vote.APPROVE).allowed())
                 .isTrue();
     }

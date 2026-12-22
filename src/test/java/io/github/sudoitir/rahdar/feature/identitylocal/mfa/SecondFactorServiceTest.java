@@ -79,7 +79,9 @@ class SecondFactorServiceTest {
         assertThat(factors.canProve(id)).as("a directory account signs in here").isTrue();
 
         account("oidc-corp", false);
-        assertThat(factors.canProve(id)).as("nothing here ever asks a single sign-on account").isFalse();
+        assertThat(factors.canProve(id))
+                .as("nothing here ever asks a single sign-on account")
+                .isFalse();
     }
 
     @Test

@@ -62,7 +62,9 @@ public final class ApprovalPolicyViews {
     }
 
     public record ApprovalPolicyUpdateRequest(
-            @Schema(requiredMode = REQUIRED, description = "The version you are changing. Refused when there is a newer one.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The version you are changing. Refused when there is a newer one.")
             Integer baseVersion,
 
             @Schema(requiredMode = REQUIRED, description = "What the policy says afterwards, in full.")

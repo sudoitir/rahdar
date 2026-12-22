@@ -197,8 +197,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 return executions.completeByRequester(approved.get(), requester, action);
             }
         }
-        GateDecision decision =
-                calls.call("decide", () -> decide(provider, built, GateRequest.Mode.SUBMIT));
+        GateDecision decision = calls.call("decide", () -> decide(provider, built, GateRequest.Mode.SUBMIT));
         return switch (decision) {
             case GateDecision.Allow(var policy) -> {
                 endOpenDuplicate(built);
@@ -224,8 +223,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                     GatePreview.Outcome.DENY, null, null, "Only a signed-in user may run this while approvals are on.");
         }
         Built built = build(type, operation.params(), requester);
-        GateDecision decision =
-                calls.call("decide", () -> decide(provider, built, GateRequest.Mode.PREVIEW));
+        GateDecision decision = calls.call("decide", () -> decide(provider, built, GateRequest.Mode.PREVIEW));
         return switch (decision) {
             case GateDecision.Allow(var policy) ->
                 new GatePreview(GatePreview.Outcome.RUN, policy, built.effect(), null);

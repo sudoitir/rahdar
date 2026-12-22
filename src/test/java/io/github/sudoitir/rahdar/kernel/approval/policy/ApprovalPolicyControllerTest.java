@@ -3,7 +3,6 @@ package io.github.sudoitir.rahdar.kernel.approval.policy;
 import static io.github.sudoitir.rahdar.kernel.approval.policy.Policies.draft;
 import static io.github.sudoitir.rahdar.kernel.approval.policy.Policies.version;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;

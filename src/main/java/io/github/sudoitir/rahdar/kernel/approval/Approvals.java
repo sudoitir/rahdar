@@ -227,11 +227,12 @@ public class Approvals {
             refusal = "It is no longer waiting for a decision.";
         } else {
             Optional<AttachedProvider> deciding = decidingOn(row);
-            if (mine && deciding.filter(provider -> approvers.nobodyCan(row, provider)).isPresent()) {
+            if (mine
+                    && deciding.filter(provider -> approvers.nobodyCan(row, provider))
+                            .isPresent()) {
                 noApprover = GateEngine.NOBODY_NOW;
             }
-            refusal = deciding
-                    .map(provider -> refusal(me, row, provider))
+            refusal = deciding.map(provider -> refusal(me, row, provider))
                     .orElse(Optional.of("The provider that held it does not decide requests here now."))
                     .orElse(null);
         }
@@ -260,10 +261,10 @@ public class Approvals {
                 .orElse(null);
         return approvers.others(row).orElse(List.of()).stream()
                 .filter(Objects::nonNull)
-                .map(id -> permissions.canSeeCluster(me, id)
-                                || (approving != null && permissions.can(me, id, approving))
-                        ? new OtherCluster(id, clusters.clusterName(id))
-                        : new OtherCluster(null, null))
+                .map(id ->
+                        permissions.canSeeCluster(me, id) || (approving != null && permissions.can(me, id, approving))
+                                ? new OtherCluster(id, clusters.clusterName(id))
+                                : new OtherCluster(null, null))
                 .toList();
     }
 

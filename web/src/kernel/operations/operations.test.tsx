@@ -58,6 +58,7 @@ function gate(armed: boolean) {
         enforcing: armed,
         approvers: 2,
         quorate: true,
+        ungatedReplicas: 0,
       }),
     ),
   );

@@ -55,9 +55,6 @@ public class ApproverHeadcount {
         return jdbc.sql("""
                         SELECT DISTINCT u.id FROM app_user u
                         JOIN user_role r ON r.user_id = u.id
-                        WHERE NOT u.disabled AND r.scope_type = 'GLOBAL' AND r.role_id = ANY (?)""")
-                .param(covering)
-                .query(UUID.class)
-                .list();
+                        WHERE NOT u.disabled AND r.scope_type = 'GLOBAL' AND r.role_id = ANY (?)""").param(covering).query(UUID.class).list();
     }
 }

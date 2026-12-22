@@ -18,12 +18,13 @@ import org.springframework.stereotype.Component;
  * whose newest version is a deletion is gone. Every statement has a short timeout, because the gate asks on every change.
  */
 @Component
-class PolicyStore {
+class ApprovalPolicyStore {
 
     static final int TIMEOUT_SECONDS = 2;
 
-    private static final String COLUMNS = "policy_id, version, deleted, created_at, created_by, created_by_username, name,"
-            + " types, traits, environment_ids, cluster_ids, min_count, ttl_seconds, tolerance_pct, mfa_required";
+    private static final String COLUMNS =
+            "policy_id, version, deleted, created_at, created_by, created_by_username, name,"
+                    + " types, traits, environment_ids, cluster_ids, min_count, ttl_seconds, tolerance_pct, mfa_required";
 
     /** The versions that are policies now; the key of the table answers whether a newer one exists. */
     private static final String CURRENT = " FROM approval_policy_version v WHERE NOT v.deleted AND NOT EXISTS (SELECT 1"
@@ -31,7 +32,7 @@ class PolicyStore {
 
     private final JdbcTemplate jdbc;
 
-    PolicyStore(JdbcTemplate shared) {
+    ApprovalPolicyStore(JdbcTemplate shared) {
         this.jdbc = new JdbcTemplate(Objects.requireNonNull(shared.getDataSource()));
         this.jdbc.setQueryTimeout(TIMEOUT_SECONDS);
     }
@@ -80,14 +81,14 @@ class PolicyStore {
     /** Adds a version, in the caller's transaction, and returns it as it is stored. */
     PolicyVersion add(
             UUID policyId, int version, boolean deleted, PolicyDraft policy, UUID createdBy, String createdByUsername) {
-        return jdbc
-                .query(
+        return jdbc.query(
                         connection -> {
                             PreparedStatement insert = connection.prepareStatement(
                                     "INSERT INTO approval_policy_version (policy_id, version, deleted, created_by,"
                                             + " created_by_username, name, types, traits, environment_ids, cluster_ids,"
                                             + " min_count, ttl_seconds, tolerance_pct, mfa_required)"
-                                            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING " + COLUMNS);
+                                            + " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING "
+                                            + COLUMNS);
                             insert.setObject(1, policyId);
                             insert.setInt(2, version);
                             insert.setBoolean(3, deleted);
@@ -134,7 +135,9 @@ class PolicyStore {
                 new PolicyDraft(
                         rs.getString("name"),
                         texts(rs.getArray("types")),
-                        texts(rs.getArray("traits")).stream().map(Trait::valueOf).toList(),
+                        texts(rs.getArray("traits")).stream()
+                                .map(Trait::valueOf)
+                                .toList(),
                         List.of((UUID[]) rs.getArray("environment_ids").getArray()),
                         List.of((UUID[]) rs.getArray("cluster_ids").getArray()),
                         rs.getLong("min_count"),

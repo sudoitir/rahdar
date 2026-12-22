@@ -132,8 +132,7 @@ class ClusterGatedOperations {
 
     @Bean
     GatedOperation<EnvironmentDeleteParams> environmentDeleteOperation(EnvironmentService environments) {
-        return new Operations.Base<>(
-                "environment.delete", EnvironmentDeleteParams.class, OUT_OF_REACH_DESTRUCTIVE) {
+        return new Operations.Base<>("environment.delete", EnvironmentDeleteParams.class, OUT_OF_REACH_DESTRUCTIVE) {
             @Override
             public OperationScope scope(EnvironmentDeleteParams p) {
                 return OperationScope.GLOBAL;
@@ -178,8 +177,7 @@ class ClusterGatedOperations {
     @Bean
     GatedOperation<ClusterAssignParams> clusterAssignEnvironmentOperation(
             EnvironmentService environments, ClusterEnvironmentIndex clusters) {
-        return new Operations.Base<>(
-                "cluster.assign-environment", ClusterAssignParams.class, OUT_OF_REACH) {
+        return new Operations.Base<>("cluster.assign-environment", ClusterAssignParams.class, OUT_OF_REACH) {
             @Override
             public OperationScope scope(ClusterAssignParams p) {
                 return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));
@@ -287,10 +285,9 @@ class ClusterGatedOperations {
             /** A new name or account leaves the cluster where it is; another environment or address may not. */
             @Override
             public Set<Trait> traits(ClusterUpdateParams p) {
-                boolean moves = p.environmentId() != null
-                        && !p.environmentId().equals(clusters.environmentOf(p.clusterId()));
-                boolean elsewhere =
-                        p.seedUrls() != null || p.managementUrlPattern() != null || p.connection() != null;
+                boolean moves =
+                        p.environmentId() != null && !p.environmentId().equals(clusters.environmentOf(p.clusterId()));
+                boolean elsewhere = p.seedUrls() != null || p.managementUrlPattern() != null || p.connection() != null;
                 return moves || elsewhere ? OUT_OF_REACH : Set.of(Trait.ACCESS_CONTROL);
             }
 
@@ -412,8 +409,7 @@ class ClusterGatedOperations {
     @Bean
     GatedOperation<ClusterDeleteParams> clusterDeleteOperation(
             ClusterDirectory directory, ClusterService service, ClusterEnvironmentIndex clusters) {
-        return new Operations.Base<>(
-                "cluster.delete", ClusterDeleteParams.class, OUT_OF_REACH_DESTRUCTIVE) {
+        return new Operations.Base<>("cluster.delete", ClusterDeleteParams.class, OUT_OF_REACH_DESTRUCTIVE) {
             @Override
             public OperationScope scope(ClusterDeleteParams p) {
                 return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));

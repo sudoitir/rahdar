@@ -14,7 +14,7 @@ import org.springframework.stereotype.Component;
 @Slf4j
 public class RequestPolicies {
 
-    private final PolicyStore policies;
+    private final ApprovalPolicyStore policies;
 
     /**
      * What the policies that held a request ask of it. Empty when a plugin held it, and when the policies cannot be read:

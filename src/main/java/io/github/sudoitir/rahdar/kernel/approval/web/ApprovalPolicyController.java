@@ -75,8 +75,8 @@ public class ApprovalPolicyController {
         if (request.baseVersion() == null || request.policy() == null) {
             throw new IllegalArgumentException("A change needs baseVersion and policy.");
         }
-        return ApprovalPolicyView.of(
-                policies.update(policyId, request.baseVersion(), request.policy().toDraft()));
+        return ApprovalPolicyView.of(policies.update(
+                policyId, request.baseVersion(), request.policy().toDraft()));
     }
 
     @HeldResponse

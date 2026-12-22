@@ -420,6 +420,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approval-policies/{policyId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["approvalPolicyGet"];
+        put: operations["approvalPolicyUpdate"];
+        post?: never;
+        delete: operations["approvalPolicyDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/admin/plugins/{id}/license": {
         parameters: {
             query?: never;
@@ -2590,6 +2606,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["authSessionLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["approvalPolicyList"];
+        put?: never;
+        post: operations["approvalPolicyCreate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4852,6 +4884,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approval-policies/{policyId}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["approvalPolicyVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-policies/pending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["approvalPolicyPending"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts/firing": {
         parameters: {
             query?: never;
@@ -6012,6 +6076,70 @@ export interface components {
             boundRuleCount: number;
             health?: components["schemas"]["ChannelHealthView"] | null;
         };
+        ApprovalPolicyUpdateRequest: {
+            /**
+             * Format: int32
+             * @description The version you are changing. Refused when there is a newer one.
+             */
+            baseVersion: number;
+            /** @description What the policy says afterwards, in full. */
+            policy: components["schemas"]["PolicyInput"];
+        };
+        PolicyInput: {
+            /** @description 1 to 100 characters, unlike any other policy's. */
+            name: string;
+            /** @description Exact operation types, or a prefix* that matches some. Any type when empty; a policy needs a type or a trait. */
+            types?: string[];
+            /** @description Covers an operation that carries any of these. Any trait when empty. */
+            traits?: ("DESTRUCTIVE" | "BULK" | "SETTINGS" | "ACCESS_CONTROL" | "GATE_INTEGRITY")[];
+            /** @description Only on clusters of these environments. Any when empty. A change of the whole installation, such as granting access or changing a role, is on no cluster, so a policy with this does not cover it. */
+            environmentIds?: string[];
+            /** @description Only on these clusters. Any when empty. A change of the whole installation, such as granting access or changing a role, is on no cluster, so a policy with this does not cover it. */
+            clusterIds?: string[];
+            /**
+             * Format: int64
+             * @description Only from this many messages or records. 0 when absent. A change that counts something else, such as a bulk run over queues or the deletion of an address, is covered whatever this says, and so is one whose number of messages is not known.
+             */
+            minCount?: number;
+            /**
+             * Format: int32
+             * @description How long a request waits for its decision: 60 to 2592000.
+             */
+            ttlSeconds: number;
+            /**
+             * Format: int32
+             * @description How much more than approved the change may affect when it runs, in percent: 0 to 1000. 0 when absent.
+             */
+            tolerancePct?: number;
+            /** @description Whether whoever approves must have signed in with a second factor. False when absent. */
+            mfaRequired?: boolean;
+        };
+        ApprovalPolicyView: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: int32
+             * @description Send it as baseVersion to change or delete the policy.
+             */
+            version: number;
+            /** @description Whether this version is the policy's deletion. */
+            deleted: boolean;
+            name: string;
+            types: string[];
+            traits: ("DESTRUCTIVE" | "BULK" | "SETTINGS" | "ACCESS_CONTROL" | "GATE_INTEGRITY")[];
+            environmentIds: string[];
+            clusterIds: string[];
+            /** Format: int64 */
+            minCount: number;
+            /** Format: int32 */
+            ttlSeconds: number;
+            /** Format: int32 */
+            tolerancePct: number;
+            mfaRequired: boolean;
+            /** Format: date-time */
+            changedAt: string;
+            changedBy: string;
+        };
         PluginLicenseView: {
             /** @enum {string} */
             state: "MISSING" | "UNCHECKED" | "VALID" | "EXPIRING" | "EXPIRED" | "OVER_LIMIT" | "INVALID";
@@ -6676,6 +6804,13 @@ export interface components {
              */
             version: number;
         };
+        HeldByPolicyView: {
+            /** @description The policy, or integrity for the built-in rule. */
+            id: string;
+            /** Format: int32 */
+            version: number;
+            name: string;
+        };
         HeldEventView: {
             /** Format: int64 */
             seq: number;
@@ -6707,6 +6842,12 @@ export interface components {
             tokenName?: string | null;
             effect: components["schemas"]["HeldEffectView"];
             policy: components["schemas"]["HeldPolicyView"];
+            /** @description What the built-in policies ask of it; null when a plugin held it, or when they cannot be read. */
+            policyRule?: components["schemas"]["HeldPolicyRuleView"] | null;
+            /** @description The clusters it acts on besides its own, while it is open. Approving what a built-in policy holds needs the permission on each. */
+            alsoActsOn: components["schemas"]["OtherClusterView"][];
+            /** @description For its requester: why it would wait in vain, when nobody else may approve it now. */
+            noApprover?: string | null;
             approverHint?: string | null;
             /** Format: uuid */
             approverId?: string | null;
@@ -6749,6 +6890,30 @@ export interface components {
             decidedAt?: string | null;
             /** Format: date-time */
             finishedAt?: string | null;
+        };
+        HeldPolicyRuleView: {
+            /**
+             * Format: int32
+             * @description How long it waits for its decision.
+             */
+            ttlSeconds: number;
+            /**
+             * Format: int32
+             * @description How much more than approved it may affect when it runs, in percent.
+             */
+            tolerancePct: number;
+            /** @description Whether approving it needs a second factor. */
+            mfaRequired: boolean;
+            /** @description The versions that held it. A later version does not change what it needs. */
+            policies: components["schemas"]["HeldByPolicyView"][];
+        };
+        OtherClusterView: {
+            /**
+             * Format: uuid
+             * @description Null when the caller may not see the cluster.
+             */
+            clusterId?: string | null;
+            name?: string | null;
         };
         FindingView: {
             /** Format: uuid */
@@ -10453,6 +10618,11 @@ export interface components {
             approvers: number;
             /** @description Whether there are enough approvers (two) for a request to be decided by someone other than its requester. */
             quorate: boolean;
+            /**
+             * Format: int32
+             * @description How many live instances run an older release that ignores the built-in policies and runs changes without approval.
+             */
+            ungatedReplicas: number;
         };
         GatedOperationInfo: {
             type?: string;
@@ -13655,6 +13825,47 @@ export interface components {
         WebAuthnAvailabilityView: {
             available: boolean;
             reason?: string | null;
+        };
+        CursorPageApprovalPolicyView: {
+            data: components["schemas"]["ApprovalPolicyView"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
+            next?: string | null;
+        };
+        PagedViewPendingPolicyChangeView: {
+            data: components["schemas"]["PendingPolicyChangeView"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+        };
+        PendingPolicyChangeView: {
+            /**
+             * Format: uuid
+             * @description The held operation.
+             */
+            requestId: string;
+            /** @enum {string} */
+            type: "approval-policy.create" | "approval-policy.update" | "approval-policy.delete";
+            /**
+             * Format: uuid
+             * @description The policy it changes; null for a new one.
+             */
+            policyId?: string | null;
+            summary: string;
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+            /** Format: date-time */
+            expiresAt: string;
         };
         ClusterFiringCountView: {
             /**
@@ -17182,6 +17393,209 @@ export interface operations {
             };
             path: {
                 channelId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    approvalPolicyGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                policyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalPolicyView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    approvalPolicyUpdate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                policyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalPolicyUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalPolicyView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    approvalPolicyDelete: {
+        parameters: {
+            query: {
+                baseVersion: number;
+            };
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                policyId: string;
             };
             cookie?: never;
         };
@@ -27870,6 +28284,137 @@ export interface operations {
             };
         };
     };
+    approvalPolicyList: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CursorPageApprovalPolicyView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    approvalPolicyCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyInput"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalPolicyView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     pluginAdminUninstall: {
         parameters: {
             query?: {
@@ -37164,6 +37709,121 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["MeView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    approvalPolicyVersions: {
+        parameters: {
+            query?: {
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                policyId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CursorPageApprovalPolicyView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    approvalPolicyPending: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagedViewPendingPolicyChangeView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

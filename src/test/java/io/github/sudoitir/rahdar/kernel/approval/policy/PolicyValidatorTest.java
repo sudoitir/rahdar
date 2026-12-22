@@ -18,8 +18,8 @@ import org.junit.jupiter.api.Test;
 
 class PolicyValidatorTest {
 
-    private final PolicyValidator validator =
-            new PolicyValidator(() -> Stream.of("settings.apply", "subscription.delete", "subscription.purge", "token.revoke-any")
+    private final PolicyValidator validator = new PolicyValidator(
+            () -> Stream.of("settings.apply", "subscription.delete", "subscription.purge", "token.revoke-any")
                     .map(type -> new GatedOperationInfo(type, 1, ExecutionMode.ON_APPROVAL))
                     .toList());
 
@@ -92,9 +92,11 @@ class PolicyValidatorTest {
         List<PolicyVersion> none = List.of();
 
         assertThatThrownBy(() -> validator.require(wrong, none, null))
-                .isInstanceOfSatisfying(PolicyInvalidException.class, e -> assertThat(e.violations())
-                        .extracting(PolicyViolation::field)
-                        .containsExactly("name", "types", "ttlSeconds"));
+                .isInstanceOfSatisfying(
+                        PolicyInvalidException.class,
+                        e -> assertThat(e.violations())
+                                .extracting(PolicyViolation::field)
+                                .containsExactly("name", "types", "ttlSeconds"));
     }
 
     @Test

@@ -21,8 +21,8 @@ class PolicyRefsTest {
 
     private final PolicyVersion a = version(A_ID, 3, withRule(draft("Purges", "x"), 0, 7200, 10, false));
     private final PolicyVersion b = version(B_ID, 1, withRule(draft("Settings", "y"), 0, 3600, 0, true));
-    private final BiFunction<UUID, Integer, Optional<PolicyVersion>> store =
-            (id, version) -> Optional.ofNullable(Map.of(A_ID + "@3", a, B_ID + "@1", b).get(id + "@" + version));
+    private final BiFunction<UUID, Integer, Optional<PolicyVersion>> store = (id, version) ->
+            Optional.ofNullable(Map.of(A_ID + "@3", a, B_ID + "@1", b).get(id + "@" + version));
 
     @Test
     void theIdsAreSortedAndTheVersionsFollowThem() {

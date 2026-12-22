@@ -145,7 +145,8 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
     }
 
     private static PolicyDraft policy(String name, String type, int tolerancePct, boolean mfaRequired) {
-        return new PolicyDraft(name, List.of(type), List.of(), List.of(), List.of(), 0, 3600, tolerancePct, mfaRequired);
+        return new PolicyDraft(
+                name, List.of(type), List.of(), List.of(), List.of(), 0, 3600, tolerancePct, mfaRequired);
     }
 
     private static PolicyDraft purges() {
@@ -183,8 +184,8 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
 
     private void refused(Runnable change, ProblemType type, String... says) {
         assertThatThrownBy(change::run)
-                .isInstanceOfSatisfying(ConflictException.class, e -> assertThat(e.type())
-                        .isEqualTo(type))
+                .isInstanceOfSatisfying(
+                        ConflictException.class, e -> assertThat(e.type()).isEqualTo(type))
                 .hasMessageContainingAll(says);
     }
 
@@ -230,7 +231,8 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         assertThat(approvals.get(id).policy()).satisfies(facts -> {
             assertThat(facts.ttlSeconds()).isEqualTo(3600);
             assertThat(facts.tolerancePct()).isEqualTo(10);
-            assertThat(facts.policies()).containsExactly(new HeldBy(policy.policyId().toString(), 1, "Purges"));
+            assertThat(facts.policies())
+                    .containsExactly(new HeldBy(policy.policyId().toString(), 1, "Purges"));
         });
         approve(bob, id);
         awaitState(id, HeldState.SUCCEEDED);
@@ -245,7 +247,9 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
     void theFirstPolicyWaitsUntilTwoPeopleMayApproveCountedByThePermission() {
         change(carol, true);
         signIn(bob);
-        assertThat(pool.size()).as("no provider is armed, so the pool says nothing").isZero();
+        assertThat(pool.size())
+                .as("no provider is armed, so the pool says nothing")
+                .isZero();
 
         refused(() -> policies.create(purges()), ApprovalProblems.APPROVER_QUORUM, "1 person", "approval:decide");
         assertThat(policies.list(null, 50).data()).isEmpty();
@@ -259,7 +263,11 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         signIn(bob);
         for (String state : List.of("ready", "draining")) {
             UUID older = olderReplica(state);
-            refused(() -> policies.create(purges()), ApprovalProblems.APPROVAL_RELEASES_DIFFER, "2026.11.1", "old-host");
+            refused(
+                    () -> policies.create(purges()),
+                    ApprovalProblems.APPROVAL_RELEASES_DIFFER,
+                    "2026.11.1",
+                    "old-host");
             jdbc.update("DELETE FROM rahdar_replica WHERE id = ?", older);
         }
 
@@ -349,9 +357,11 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
 
         for (PolicyDraft locking : List.of(itself, gateIntegrity)) {
             assertThatThrownBy(() -> policies.create(locking))
-                    .isInstanceOfSatisfying(PolicyInvalidException.class, e -> assertThat(e.violations())
-                            .extracting(PolicyViolation::field)
-                            .containsExactly("mfaRequired"));
+                    .isInstanceOfSatisfying(
+                            PolicyInvalidException.class,
+                            e -> assertThat(e.violations())
+                                    .extracting(PolicyViolation::field)
+                                    .containsExactly("mfaRequired"));
         }
         assertThat(turnOn(policy("Purges", "test.purge", 0, true)).version())
                 .as("one that does not cover its own removal")
@@ -386,8 +396,8 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         assertThatThrownBy(() -> creating.get(20, TimeUnit.SECONDS))
                 .isInstanceOf(ExecutionException.class)
                 .cause()
-                .isInstanceOfSatisfying(ConflictException.class, e -> assertThat(e.type())
-                        .isEqualTo(ApprovalProblems.APPROVER_QUORUM));
+                .isInstanceOfSatisfying(
+                        ConflictException.class, e -> assertThat(e.type()).isEqualTo(ApprovalProblems.APPROVER_QUORUM));
         assertThat(jdbc.queryForObject("SELECT count(*) FROM approval_policy_version", Long.class))
                 .isZero();
     }
@@ -425,9 +435,7 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         assertThat(approvals.get(id)).satisfies(request -> {
             assertThat(request.view().traits()).contains(Trait.GATE_INTEGRITY);
             assertThat(request.canDecide()).isTrue();
-            assertThat(request.policy().policies())
-                    .extracting(HeldBy::id)
-                    .containsExactly("integrity");
+            assertThat(request.policy().policies()).extracting(HeldBy::id).containsExactly("integrity");
         });
         assertThat(policies.get(first.policyId()).version()).isEqualTo(1);
         approve(carol, id);
@@ -538,7 +546,9 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         approve(bob, deletePurges);
 
         awaitState(deletePurges, HeldState.REFUSED);
-        assertThat(approvals.status().enforcing()).as("nobody approved turning approvals off").isTrue();
+        assertThat(approvals.status().enforcing())
+                .as("nobody approved turning approvals off")
+                .isTrue();
         assertThat(stateOf(open)).isEqualTo(HeldState.HELD);
     }
 
@@ -605,8 +615,7 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
 
     @Test
     void anEmergencyBrakeRunsAlthoughAPolicyCoversItsTraits() {
-        turnOn(new PolicyDraft(
-                "Access", List.of(), List.of(Trait.values()), List.of(), List.of(), 0, 3600, 0, false));
+        turnOn(new PolicyDraft("Access", List.of(), List.of(Trait.values()), List.of(), List.of(), 0, 3600, 0, false));
         Person admin = requester();
         signIn(admin);
 
@@ -624,7 +633,9 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
             signIn(alice);
             assertThatThrownBy(() -> service.purge(new PurgeParams("payments", null)))
                     .isInstanceOf(ApprovalUnavailableException.class);
-            assertThat(approvals.get(held).policy()).as("the request is still shown").isNull();
+            assertThat(approvals.get(held).policy())
+                    .as("the request is still shown")
+                    .isNull();
             assertThat(service.purged).isEmpty();
 
             ReflectionTestUtils.setField(breakGlass, "reason", "INC-1");

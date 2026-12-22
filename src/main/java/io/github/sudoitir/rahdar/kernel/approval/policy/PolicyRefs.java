@@ -74,7 +74,8 @@ final class PolicyRefs {
                 return Optional.empty();
             }
             rules.add(EffectiveRule.of(found.get()));
-            parts.add(new Part(ids[i], found.get().version(), found.get().policy().name()));
+            parts.add(
+                    new Part(ids[i], found.get().version(), found.get().policy().name()));
         }
         return Optional.of(new Resolved(EffectiveRule.strictest(rules), List.copyOf(parts)));
     }

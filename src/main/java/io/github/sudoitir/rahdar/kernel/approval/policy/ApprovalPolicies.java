@@ -59,8 +59,9 @@ public class ApprovalPolicies {
     static final String UPDATE = "approval-policy.update";
     static final String DELETE = "approval-policy.delete";
 
-    static final String TURNED_OFF = "The last approval policy was deleted, so this request was cancelled. Make the change"
-            + " again if it is still needed.";
+    static final String TURNED_OFF =
+            "The last approval policy was deleted, so this request was cancelled. Make the change"
+                    + " again if it is still needed.";
     static final String LEFT_OVER =
             "Approvals were off and were turned on again, so this earlier request was cancelled. Make the change again.";
 
@@ -70,7 +71,7 @@ public class ApprovalPolicies {
     private static final String MAY_MANAGE =
             "@perm.can(T(io.github.sudoitir.rahdar.kernel.approval.ApprovalPermissions).MANAGE)";
 
-    private final PolicyStore store;
+    private final ApprovalPolicyStore store;
     private final PolicyValidator validator;
     private final OperationGate gate;
     private final ApprovalProviderRegistry providers;
@@ -229,9 +230,9 @@ public class ApprovalPolicies {
             return changes.run(event, () -> {
                 approvers.holdStill();
                 List<PolicyVersion> current = store.current();
-                // The gate let the first one through because nothing was held. Another first one may have come before it.
-                SeenState.requireSame(
-                        new Standing(null, null, p.first()), new Standing(null, null, current.isEmpty()));
+                // The gate let the first one through because nothing was held. Another first one may have come before
+                // it.
+                SeenState.requireSame(new Standing(null, null, p.first()), new Standing(null, null, current.isEmpty()));
                 requireCreatable(p.policy(), current);
                 if (p.first()) {
                     // One that was being held while the last policy was deleted could otherwise repeat its change now.
@@ -370,8 +371,7 @@ public class ApprovalPolicies {
     /** The policy, if it is still at the version whoever asked was looking at. */
     private PolicyVersion requireSeen(UUID policyId, int baseVersion) {
         PolicyVersion now = require(policyId);
-        SeenState.requireSame(
-                new Standing(policyId, baseVersion, false), new Standing(policyId, now.version(), false));
+        SeenState.requireSame(new Standing(policyId, baseVersion, false), new Standing(policyId, now.version(), false));
         return now;
     }
 

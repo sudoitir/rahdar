@@ -35,7 +35,7 @@ class PolicyApprovalProvider implements BuiltInApprovalProvider {
 
     private static final String APPROVERS = "Someone else who holds " + ApprovalPermissions.DECIDE;
 
-    private final PolicyStore policies;
+    private final ApprovalPolicyStore policies;
 
     @Override
     public boolean enforcing() {
@@ -56,12 +56,8 @@ class PolicyApprovalProvider implements BuiltInApprovalProvider {
     public GateDecision decide(GateRequest request, Collection<OperationScope> places) {
         List<PolicyVersion> current = policies.current();
         List<PolicyVersion> matched = current.stream()
-                .filter(policy -> PolicyMatcher.matches(
-                        policy,
-                        request.type(),
-                        request.traits(),
-                        places,
-                        request.effect()))
+                .filter(policy ->
+                        PolicyMatcher.matches(policy, request.type(), request.traits(), places, request.effect()))
                 .toList();
         boolean integrity = !current.isEmpty() && request.traits().contains(Trait.GATE_INTEGRITY);
         if (matched.isEmpty() && !integrity) {
