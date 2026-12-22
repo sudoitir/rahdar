@@ -8476,6 +8476,11 @@ export interface components {
             outcome: "applied" | "partial";
             bindings: components["schemas"]["AclBindingResult"][];
         };
+        ClusterFeatureCheckView: {
+            /** @description The brokers answered this check, or one made in the ten seconds before it. When false, nothing was checked and the features are as they were. */
+            answered: boolean;
+            features: components["schemas"]["ClusterFeaturesView"];
+        };
         CreateDestinationRequest: {
             /** @description The destination's kind, such as artemis.address. */
             kind: string;
@@ -25328,7 +25333,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ClusterFeaturesView"];
+                    "*/*": components["schemas"]["ClusterFeatureCheckView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

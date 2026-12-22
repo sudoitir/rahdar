@@ -21,10 +21,12 @@ that may not create a divert may well delete a queue. And a missing right is not
 2. **A refusal belongs to the feature its command acted through**, so every command names one, and a step that acts through
    another, such as removing the diverts before their queue, names its own. Only a refused operation counts. A rejected
    sign-in stops everything, reads included, and says nothing about one feature.
-3. **A refusal ends when every node accepted.** When some refuse and others accept, or one could not be asked, the feature
-   stays refused. Any success still counts for the whole connection: it shows that the connection can write.
+3. **A refusal is of one node**, kept in a row of its own, and ends when that node applies a write through the feature. The
+   feature is refused while a serving node still refuses it. A node that answers "already so" may not have been sent
+   anything, so it ends nothing. A node that is gone or no longer serves does not count, so a failover does not leave a
+   refusal nobody can end. Any applied write still shows that the connection can change the broker at all.
 4. **A refusal is of one account.** Editing the connection forgets the refusals, on every system. Each row also carries a
-   digest of the stored, encrypted accounts it was about and is ignored under others, because a replica of the previous
+   digest of the connection's stored, encrypted accounts and is ignored under others, because a replica of the previous
    release edits a connection without knowing the table.
 5. **The server lets a refused feature through.** The broker has the last word, so a client that tries after a grant ends the
    refusal by succeeding. The console disables the control, so there **Check again** does it: it forgets the refusals and has
@@ -39,10 +41,14 @@ that may not create a divert may well delete a queue. And a missing right is not
 - A cluster with an old mark becomes "not yet tried" after the upgrade, and the first attempt settles each feature.
 - Only commands that go through `BrokerCommands` and the configuration apply record refusals. A refused purge or message
   move fails with the broker's answer and leaves its control as it was.
-
+- Rotating the encryption key encrypts the accounts anew, so the refusals stop counting and the next attempt of each
+  feature settles it.
 - An address or a trust store that the previous release edits during a rolling upgrade, with the account unchanged, keeps
   the refusals until **Check again** or the next success.
 
 ## Alternatives considered
+
+**One row per cluster, ended when every node accepted in one command.** A retry after the grant writes only where something
+is left to do, so it could never end the refusal.
 
 **Let a refusal expire after a time.** The control would come back without anything having changed, and fail again.

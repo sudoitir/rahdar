@@ -175,10 +175,11 @@ public class ClusterFeatureService {
 
     /**
      * Checks the cluster anew because someone changed something on the broker: what it refused is forgotten, every
-     * replica reads the brokers again, and the owner assesses at once. Waits a moment for that assessment, and answers
-     * with the ledger as it then is. Requests within {@link #CHECK_EVERY} of each other ask the brokers once.
+     * replica reads the brokers again, and the owner assesses at once. Waits a moment for that assessment, and says
+     * whether the brokers answered it. Requests within {@link #CHECK_EVERY} of each other ask the brokers once, and the
+     * later ones say what came of the first.
      */
-    public Ledger check(UUID clusterId) {
+    public boolean check(UUID clusterId) {
         Ledger before = current(clusterId);
         Instant now = clock.instant();
         boolean mine = store.claimCheck(clusterId, now, now.minus(CHECK_EVERY));
@@ -187,7 +188,10 @@ public class ClusterFeatureService {
         }
         facts.forgetRefusals(clusterId);
         if (!mine) {
-            return current(clusterId);
+            Ledger last = current(clusterId);
+            return !last.stale()
+                    && last.assessedAt() != null
+                    && last.assessedAt().isAfter(now.minus(CHECK_EVERY));
         }
         // After the signal above on the same bus, so each replica has let go of what its brokers first answered.
         bus.publish(new ReplicaSignal(CapabilityAssessments.SIGNAL, clusterId.toString()));
@@ -197,11 +201,11 @@ public class ClusterFeatureService {
                 Thread.sleep(CHECK_STEP);
             } catch (InterruptedException _) {
                 Thread.currentThread().interrupt();
-                return after;
+                return false;
             }
             after = current(clusterId);
         }
-        return after;
+        return !after.stale() && assessedSince(before, after);
     }
 
     private static boolean assessedSince(Ledger before, Ledger after) {

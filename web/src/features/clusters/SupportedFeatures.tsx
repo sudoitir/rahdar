@@ -214,7 +214,7 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
 
   const assessedAt = features.assessedAt ?? null;
   // Until a later assessment replaces the one the check was answered with.
-  const unanswered = check.isSuccess && !check.data.answered && check.data.assessedAt === assessedAt;
+  const unanswered = check.isSuccess && !check.data.answered && (check.data.features.assessedAt ?? null) === assessedAt;
   let checked = '';
   if (check.isPending) checked = 'Reading the brokers…';
   else if (unanswered) checked = 'Nothing was checked';
@@ -329,7 +329,7 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
                 variant="default"
                 disabled={checkGate.kind === 'blocked'}
                 loading={check.isPending}
-                onClick={() => check.mutate(assessedAt)}
+                onClick={() => check.mutate()}
               >
                 Check again
               </Button>

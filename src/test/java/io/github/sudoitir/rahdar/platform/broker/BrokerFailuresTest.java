@@ -53,6 +53,7 @@ class BrokerFailuresTest {
     @ParameterizedTest
     @ValueSource(
             strings = {
+                "java.lang.Exception : User not authorized to access operation: createDivert",
                 "java.lang.SecurityException : not allowed",
                 "org.apache.activemq.artemis.api.core.ActiveMQSecurityException : AMQ229032: no permission"
             })

@@ -8,7 +8,7 @@ import type { components } from '../../kernel/api/schema.d.ts';
 
 type Schemas = components['schemas'];
 
-export type ClusterFeaturesView = Schemas['ClusterFeaturesView'];
+export type ClusterFeatureCheckView = Schemas['ClusterFeatureCheckView'];
 export type FeatureEntryView = Schemas['FeatureEntryView'];
 export type ClusterDetail = Schemas['ClusterDetail'];
 export type ClusterSummary = Schemas['ClusterSummary'];
@@ -170,29 +170,14 @@ export function useRegisterCluster() {
   });
 }
 
-/** A check asked for again this soon answers with the assessment the one before it made. */
-const JUST_CHECKED_MS = 15_000;
-
-/** What came of a check: whether the brokers answered it, and the assessment the ledger then held. */
-export interface CheckOutcome {
-  answered: boolean;
-  assessedAt: string | null;
-}
-
 /**
- * Has the brokers read again and the cluster assessed at once, after something changed on the broker (ADR-0291). It is
- * given the assessment on screen: a ledger that is still that one, or is stale, was not checked.
+ * Has the brokers read again and the cluster assessed at once, after something changed on the broker (ADR-0291). The
+ * server says whether the brokers answered.
  */
 export function useCheckFeatures(clusterId: string) {
   const qc = useQueryClient();
-  return useMutation<CheckOutcome, ApiError, string | null>({
-    mutationFn: async (before) => {
-      const ledger = await request<ClusterFeaturesView>(`/clusters/${clusterId}/features/check`, { method: 'POST' });
-      const assessedAt = ledger.assessedAt ?? null;
-      const moved = assessedAt !== before;
-      const recent = assessedAt !== null && Date.now() - Date.parse(assessedAt) < JUST_CHECKED_MS;
-      return { answered: !ledger.stale && (moved || recent), assessedAt };
-    },
+  return useMutation<ClusterFeatureCheckView, ApiError, void>({
+    mutationFn: () => request(`/clusters/${clusterId}/features/check`, { method: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: clusterKey(clusterId) }),
   });
 }

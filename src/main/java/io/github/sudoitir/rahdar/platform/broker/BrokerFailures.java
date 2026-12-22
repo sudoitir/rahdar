@@ -36,10 +36,17 @@ public final class BrokerFailures {
     private static final String MBEAN_ABSENT = "InstanceNotFoundException";
 
     /**
-     * What a call the broker's roles or the agent's policy do not allow fails with, from JMX and from the broker's own
-     * security check; the driver has no reason for it.
+     * What an Artemis broker answers when its rights do not allow the account a call; the driver has no reason for it.
+     * The guard of {@code management.xml} says so in words: Jolokia reports its exception as a plain
+     * {@code java.lang.Exception} (measured on 2.33.0 and 2.57.0). The codes are those of a missing permission on an
+     * address and on a queue, which the broker's own security check gives.
      */
-    private static final List<String> NOT_ALLOWED = List.of("java.lang.SecurityException", "ActiveMQSecurityException");
+    private static final List<String> NOT_ALLOWED = List.of(
+            "User not authorized to access",
+            "java.lang.SecurityException",
+            "ActiveMQSecurityException",
+            "AMQ229032",
+            "AMQ229213");
 
     private BrokerFailures() {}
 

@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
 import com.jayway.jsonpath.JsonPath;
 import com.sun.net.httpserver.HttpServer;
 import io.github.sudoitir.openbroker.Plane;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
@@ -16,10 +17,8 @@ import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
-import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
-import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -49,6 +48,9 @@ class RabbitMqRegisterRealBrokerTest extends PostgresIntegrationTest {
 
     @Autowired
     BrokerNodeRepository nodes;
+
+    @Autowired
+    ClusterFeatureService features;
 
     private MockMvc mvc;
     private final String run = "rmq-register-" + UUID.randomUUID().toString().substring(0, 8);
@@ -197,7 +199,14 @@ class RabbitMqRegisterRealBrokerTest extends PostgresIntegrationTest {
         assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
         String id = JsonPath.read(created.getContentAsString(), "$.id");
 
-        String watched = awaitFeature(id, "REFUSED");
+        // The scrape, which starts the first assessment, does not run in a test.
+        features.assess(UUID.fromString(id), ClusterFeatureService.Cause.EVENT);
+        String watched = mvc.perform(get("/api/v1/clusters/{id}/features", id))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(first(watched, "$.entries[?(@.id=='subscriptions.manage')].state"))
+                .isEqualTo("REFUSED");
         assertThat(first(watched, "$.entries[?(@.id=='subscriptions.manage')].remedy.snippet"))
                 .contains("set_user_tags watcher");
         assertThat(first(watched, "$.entries[?(@.id=='rabbitmq.bindings')].state"))
@@ -206,21 +215,8 @@ class RabbitMqRegisterRealBrokerTest extends PostgresIntegrationTest {
         rabbit.tags("watcher", "administrator");
         String checked = send("/api/v1/clusters/" + id + "/features/check", "").getContentAsString();
 
-        assertThat(first(checked, "$.entries[?(@.id=='subscriptions.manage')].state"))
+        assertThat(first(checked, "$.features.entries[?(@.id=='subscriptions.manage')].state"))
                 .isEqualTo("AVAILABLE");
-    }
-
-    private String awaitFeature(String cluster, String state) {
-        // The signed-in user is this thread's.
-        return Awaitility.await()
-                .pollInSameThread()
-                .atMost(Duration.ofSeconds(30))
-                .until(
-                        () -> mvc.perform(get("/api/v1/clusters/{id}/features", cluster))
-                                .andReturn()
-                                .getResponse()
-                                .getContentAsString(),
-                        f -> state.equals(first(f, "$.entries[?(@.id=='subscriptions.manage')].state")));
     }
 
     @Test

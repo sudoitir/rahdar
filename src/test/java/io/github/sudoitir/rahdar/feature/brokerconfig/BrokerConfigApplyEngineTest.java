@@ -310,7 +310,10 @@ class BrokerConfigApplyEngineTest {
         assertThat(owns.getAllValues())
                 .extracting(BrokerConfigOwnedItemEntity::getKind)
                 .containsOnly("ADDRESS_SETTING", "SECURITY_SETTING", "DIVERT");
-        verify(capabilities).recordWriteSucceeded(CLUSTER, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
+        verify(capabilities, Mockito.atLeastOnce())
+                .recordWriteApplied(CLUSTER, NODE_A, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
+        verify(capabilities, Mockito.atLeastOnce())
+                .recordWriteApplied(CLUSTER, NODE_B, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
         // Each node's drift state records a verified apply.
         ArgumentCaptor<BrokerConfigNodeStateEntity> states = ArgumentCaptor.forClass(BrokerConfigNodeStateEntity.class);
         verify(nodeStates, times(2)).save(states.capture());
@@ -555,9 +558,10 @@ class BrokerConfigApplyEngineTest {
         assertThat(canary.steps()).extracting(StepApply::status).containsOnly(StepStatus.NOT_ATTEMPTED);
         // An unreachable canary is not a write failure, so the run moves on to the next node.
         assertThat(of(outcome, NODE_B).steps()).extracting(StepApply::status).containsOnly(StepStatus.APPLIED);
-        // Nor has it accepted anything, so it may still refuse: the success ends no refusal.
-        verify(capabilities, Mockito.atLeastOnce()).recordConnectionWrites(CLUSTER);
-        verify(capabilities, never()).recordWriteSucceeded(any(), anyString());
+        // Nor has it accepted anything, so it may still refuse: only the other node's refusal ends.
+        verify(capabilities, Mockito.atLeastOnce())
+                .recordWriteApplied(CLUSTER, NODE_B, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
+        verify(capabilities, never()).recordWriteApplied(eq(CLUSTER), eq(NODE_A), anyString());
     }
 
     @Test
@@ -574,7 +578,10 @@ class BrokerConfigApplyEngineTest {
                 .extracting(StepApply::status)
                 .containsOnly(StepStatus.ALREADY);
         assertThat(outcome.outcome()).isEqualTo(Outcome.APPLIED);
-        verify(capabilities).recordWriteSucceeded(CLUSTER, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
+        verify(capabilities, Mockito.atLeastOnce())
+                .recordWriteApplied(CLUSTER, NODE_A, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
+        verify(capabilities, Mockito.atLeastOnce())
+                .recordWriteApplied(CLUSTER, NODE_B, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
     }
 
     @Test
@@ -612,7 +619,7 @@ class BrokerConfigApplyEngineTest {
         BrokerConfigApplyOutcome outcome = applyConfirmed();
 
         assertThat(outcome.outcome()).isEqualTo(Outcome.HALTED);
-        verify(capabilities).recordWriteRefused(CLUSTER, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY, "403");
+        verify(capabilities).recordWriteRefused(CLUSTER, NODE_A, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY, "403");
     }
 
     @ParameterizedTest
@@ -627,7 +634,7 @@ class BrokerConfigApplyEngineTest {
 
         applyConfirmed();
 
-        verify(capabilities, never()).recordWriteRefused(any(), anyString(), anyString());
+        verify(capabilities, never()).recordWriteRefused(any(), any(), anyString(), anyString());
     }
 
     @Test

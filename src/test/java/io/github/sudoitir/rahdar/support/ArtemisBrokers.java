@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.support;
 import static io.github.sudoitir.rahdar.support.ArtemisIntegrationTest.BROKER_PASSWORD;
 import static io.github.sudoitir.rahdar.support.ArtemisIntegrationTest.BROKER_USER;
 
+import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.support.wire.WireRecorder;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisNode;
 import io.github.sudoitir.rahdar.system.artemis.MBeanNames;
@@ -45,6 +46,9 @@ import tools.jackson.databind.JsonNode;
 public final class ArtemisBrokers {
 
     private static final String OVERRIDE = "/var/lib/artemis-instance/etc-override/broker.xml";
+
+    /** The broker release under test. Here, where reading it starts no container. */
+    static final String IMAGE = System.getProperty("artemis.image", "apache/artemis:" + BrokerVersion.LATEST_TESTED);
 
     private ArtemisBrokers() {}
 
@@ -306,7 +310,7 @@ public final class ArtemisBrokers {
     }
 
     private static GenericContainer<?> container() {
-        return new GenericContainer<>(ArtemisIntegrationTest.IMAGE)
+        return new GenericContainer<>(IMAGE)
                 .withEnv("ARTEMIS_USER", BROKER_USER)
                 .withEnv("ARTEMIS_PASSWORD", BROKER_PASSWORD)
                 .withEnv("ANONYMOUS_LOGIN", "false")

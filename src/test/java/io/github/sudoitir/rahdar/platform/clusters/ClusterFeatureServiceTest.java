@@ -8,6 +8,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -282,7 +283,7 @@ class ClusterFeatureServiceTest {
     }
 
     @Test
-    void aCheckForgetsTheRefusalsHasEveryReplicaReadAgainAndAnswersWithTheNewAssessment() {
+    void aCheckForgetsTheRefusalsHasEveryReplicaReadAgainAndSaysTheyAnswered() {
         when(store.load(cluster))
                 .thenReturn(
                         Optional.of(ledgerOf("2026-12-12T09:00:00Z")),
@@ -290,9 +291,8 @@ class ClusterFeatureServiceTest {
                         Optional.of(ledgerOf("2026-12-12T09:00:05Z")));
         when(store.claimCheck(eq(cluster), any(), any())).thenReturn(true);
 
-        ClusterFeatureService.Ledger ledger = service.check(cluster);
+        assertThat(service.check(cluster)).isTrue();
 
-        assertThat(ledger.assessedAt()).isEqualTo(Instant.parse("2026-12-12T09:00:05Z"));
         InOrder order = inOrder(bus, facts);
         order.verify(bus).publish(new ReplicaSignal(ClusterFeatureService.REREAD, cluster.toString()));
         order.verify(facts).forgetRefusals(cluster);
@@ -300,14 +300,28 @@ class ClusterFeatureServiceTest {
     }
 
     @Test
-    void aSecondCheckSoonAfterAsksNoBroker() {
-        when(store.load(cluster)).thenReturn(Optional.of(ledgerOf("2026-12-12T09:00:00Z")));
+    void aCheckTheBrokersDidNotAnswerSaysSo() {
+        Stored fresh = ledgerOf("2026-12-12T09:59:58Z");
+        when(store.load(cluster))
+                .thenReturn(
+                        Optional.of(fresh),
+                        Optional.of(new Stored(fresh.revision(), fresh.assessedAt(), true, fresh.entries())));
+        when(store.claimCheck(eq(cluster), any(), any())).thenReturn(true);
+
+        assertThat(service.check(cluster)).isFalse();
+    }
+
+    @Test
+    void aSecondCheckSoonAfterAsksNoBrokerAndSaysWhatCameOfTheFirst() {
         when(store.claimCheck(eq(cluster), any(), any())).thenReturn(false);
 
-        service.check(cluster);
+        when(store.load(cluster)).thenReturn(Optional.of(ledgerOf("2026-12-12T09:59:55Z")));
+        assertThat(service.check(cluster)).isTrue();
+        when(store.load(cluster)).thenReturn(Optional.of(ledgerOf("2026-12-12T09:59:00Z")));
+        assertThat(service.check(cluster)).isFalse();
 
         verify(bus, never()).publish(any());
-        verify(facts).forgetRefusals(cluster);
+        verify(facts, times(2)).forgetRefusals(cluster);
     }
 
     @Test

@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.platform.clusters;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
@@ -31,11 +33,21 @@ class WriteEvidenceTest extends PostgresIntegrationTest {
     @Autowired
     JdbcTemplate jdbc;
 
+    @Autowired
+    BrokerNodeRepository nodes;
+
     private UUID cluster;
+    private UUID node;
 
     @BeforeEach
     void aCluster() {
         cluster = clusters.saveAndFlush(new ClusterEntity("artemis", "evidence-" + UUID.randomUUID(), null, null))
+                .getId();
+        node = node("a");
+    }
+
+    private UUID node(String name) {
+        return nodes.saveAndFlush(BrokerNodeEntity.fromSeed(cluster, name + ":61616", "PRIMARY", null))
                 .getId();
     }
 
@@ -46,47 +58,76 @@ class WriteEvidenceTest extends PostgresIntegrationTest {
 
     @Test
     void aRefusalIsKeptForItsFeatureUntilThatFeatureSucceeds() {
-        evidence.recordWriteRefused(cluster, DIVERTS, "no");
-        evidence.recordWriteRefused(cluster, DIVERTS, "still no");
+        evidence.recordWriteRefused(cluster, node, DIVERTS, "no");
+        evidence.recordWriteRefused(cluster, node, DIVERTS, "still no");
 
         assertThat(evidence.refusals(cluster)).containsOnlyKeys(DIVERTS).containsEntry(DIVERTS, "still no");
         assertThat(evidence.managementWrite(cluster)).isEmpty();
 
-        evidence.recordWriteSucceeded(cluster, QUEUES);
+        evidence.recordWriteApplied(cluster, node, QUEUES);
         assertThat(evidence.refusals(cluster)).containsOnlyKeys(DIVERTS);
         assertThat(evidence.managementWrite(cluster)).isPresent();
 
-        evidence.recordWriteSucceeded(cluster, DIVERTS);
+        evidence.recordWriteApplied(cluster, node, DIVERTS);
         assertThat(evidence.refusals(cluster)).isEmpty();
     }
 
     @Test
-    void aNodesSuccessEndsNoRefusal() {
-        evidence.recordWriteRefused(cluster, DIVERTS, "no");
+    void aRefusalEndsOnlyWithAWriteAppliedOnTheNodeThatRefused() {
+        UUID other = node("b");
+        evidence.recordWriteRefused(cluster, node, DIVERTS, "no");
+        evidence.recordWriteRefused(cluster, other, DIVERTS, "no");
 
-        evidence.recordConnectionWrites(cluster);
+        evidence.recordWriteApplied(cluster, node, DIVERTS);
+        assertThat(evidence.refusals(cluster)).containsOnlyKeys(DIVERTS);
+
+        // The retry after the grant writes only where something is left to do, and that is enough.
+        evidence.recordWriteApplied(cluster, other, DIVERTS);
+        assertThat(evidence.refusals(cluster)).isEmpty();
+    }
+
+    @Test
+    void aRefusalOfANodeThatNoLongerServesWaitsUntilItDoesAndGoesWithTheNode() {
+        evidence.recordWriteRefused(cluster, node, DIVERTS, "no");
+
+        jdbc.update("UPDATE broker_node SET active = false WHERE id = ?", node);
+        assertThat(evidence.refusals(cluster)).isEmpty();
+
+        jdbc.update("UPDATE broker_node SET active = true WHERE id = ?", node);
+        assertThat(evidence.refusals(cluster)).containsOnlyKeys(DIVERTS);
+
+        nodes.deleteById(node);
+        assertThat(evidence.refusals(cluster)).isEmpty();
+    }
+
+    @Test
+    void anAccountABridgeUsesOnAnotherBrokerIsNotTheConnections() {
+        account("MANAGEMENT", "first");
+        evidence.recordWriteRefused(cluster, node, DIVERTS, "no");
+
+        account("REF:remote", "bridge");
 
         assertThat(evidence.refusals(cluster)).containsOnlyKeys(DIVERTS);
-        assertThat(evidence.managementWrite(cluster)).isPresent();
     }
 
     /** A replica of the previous release changes the account without knowing the table. */
     @Test
     void aRefusalOfAnAccountTheConnectionNoLongerUsesDoesNotCount() {
-        account("first");
-        evidence.recordWriteRefused(cluster, DIVERTS, "no");
+        account("MANAGEMENT", "first");
+        evidence.recordWriteRefused(cluster, node, DIVERTS, "no");
         assertThat(evidence.refusals(cluster)).containsOnlyKeys(DIVERTS);
 
         jdbc.update("UPDATE broker_credential SET username = 'second' WHERE cluster_id = ?", cluster);
         assertThat(evidence.refusals(cluster)).isEmpty();
 
-        evidence.recordWriteRefused(cluster, DIVERTS, "no again");
+        evidence.recordWriteRefused(cluster, node, DIVERTS, "no again");
         assertThat(evidence.refusals(cluster)).containsEntry(DIVERTS, "no again");
     }
 
-    private void account(String username) {
+    private void account(String kind, String username) {
         jdbc.update(
-                "INSERT INTO broker_credential (kind, username, sealed, cluster_id) VALUES ('MANAGEMENT', ?, ?, ?)",
+                "INSERT INTO broker_credential (kind, username, sealed, cluster_id) VALUES (?, ?, ?, ?)",
+                kind,
                 username,
                 new byte[] {1, 2, 3},
                 cluster);
@@ -94,15 +135,15 @@ class WriteEvidenceTest extends PostgresIntegrationTest {
 
     @Test
     void aNewCheckForgetsTheRefusalsAndKeepsWhatHasSucceeded() {
-        evidence.recordWriteSucceeded(cluster, QUEUES);
-        evidence.recordWriteRefused(cluster, DIVERTS, "no");
+        evidence.recordWriteApplied(cluster, node, QUEUES);
+        evidence.recordWriteRefused(cluster, node, DIVERTS, "no");
 
         evidence.forgetRefusals(cluster);
 
         assertThat(evidence.refusals(cluster)).isEmpty();
         assertThat(evidence.managementWrite(cluster)).isPresent();
 
-        evidence.recordWriteRefused(cluster, DIVERTS, "no");
+        evidence.recordWriteRefused(cluster, node, DIVERTS, "no");
         evidence.reset(cluster);
         assertThat(evidence.refusals(cluster)).isEmpty();
         assertThat(evidence.managementWrite(cluster)).isEmpty();
@@ -126,7 +167,7 @@ class WriteEvidenceTest extends PostgresIntegrationTest {
 
     @Test
     void aSecretTheBrokerQuotesIsNotStored() {
-        evidence.recordWriteRefused(cluster, DIVERTS, "refused: password=hunter2");
+        evidence.recordWriteRefused(cluster, node, DIVERTS, "refused: password=hunter2");
 
         assertThat(evidence.refusals(cluster).get(DIVERTS)).doesNotContain("hunter2");
     }
@@ -135,7 +176,7 @@ class WriteEvidenceTest extends PostgresIntegrationTest {
     void aRefusalOfAClusterThatIsGoneRecordsNothing() {
         UUID gone = UUID.randomUUID();
 
-        evidence.recordWriteRefused(gone, DIVERTS, "no");
+        evidence.recordWriteRefused(gone, node, DIVERTS, "no");
 
         assertThat(evidence.refusals(gone)).isEmpty();
     }

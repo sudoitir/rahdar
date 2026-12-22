@@ -8,13 +8,13 @@ CREATE TABLE cluster_feature_refusal (
     feature text NOT NULL,
     reason text NOT NULL,
     account text NOT NULL,
-    cluster_id uuid NOT NULL,
-    CONSTRAINT pk_cluster_feature_refusal PRIMARY KEY (cluster_id, feature),
-    CONSTRAINT fk_cluster_feature_refusal_cluster FOREIGN KEY (cluster_id) REFERENCES cluster(id) ON DELETE CASCADE
+    node_id uuid NOT NULL,
+    CONSTRAINT pk_cluster_feature_refusal PRIMARY KEY (node_id, feature),
+    CONSTRAINT fk_cluster_feature_refusal_node FOREIGN KEY (node_id) REFERENCES broker_node(id) ON DELETE CASCADE
 );
 
-COMMENT ON TABLE cluster_feature_refusal IS 'One row per cluster feature whose last attempt the broker refused for the connection''s account. A later success of the feature, an edit of the connection, or a new check removes it.';
+COMMENT ON TABLE cluster_feature_refusal IS 'One row per node and cluster feature whose last attempt the node refused for the connection''s account. A change of the feature applied on that node, an edit of the connection, or a new check removes it.';
 
-COMMENT ON COLUMN cluster_feature_refusal.account IS 'A digest of the connection''s stored, encrypted accounts when the broker refused. A row for other accounts than the current ones says nothing: the previous release edits a connection without knowing this table.';
+COMMENT ON COLUMN cluster_feature_refusal.account IS 'A digest of the connection''s stored, encrypted accounts when the node refused. A row for other accounts than the current ones says nothing: the previous release edits a connection without knowing this table. A rotation of the encryption key changes the digest too.';
 
 --rollback DROP TABLE cluster_feature_refusal;

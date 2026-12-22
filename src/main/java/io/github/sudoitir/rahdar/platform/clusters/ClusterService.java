@@ -60,6 +60,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AdoptionPrev
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConnectionDetail;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConnectionView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetail;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterFeatureCheckView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterFeaturesView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterSummary;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
@@ -810,7 +811,7 @@ public class ClusterService {
      * Checks what the cluster can do anew, for an operator who changed something on the broker, such as the account's
      * rights. Audited, and it needs the right to edit the cluster.
      */
-    public ClusterFeaturesView checkFeatures(UUID clusterId) {
+    public ClusterFeatureCheckView checkFeatures(UUID clusterId) {
         clusterAccess.requireCluster(clusterId, ClusterPermissions.CLUSTER_WRITE);
         ClusterEntity cluster = requireCluster(clusterId);
         AuditEvent event = audit.begin(
@@ -822,14 +823,15 @@ public class ClusterService {
                 null,
                 Map.of(),
                 false);
+        boolean answered;
         try {
-            featureService.check(clusterId);
+            answered = featureService.check(clusterId);
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
         }
         audit.succeed(event, 1);
-        return features(clusterId);
+        return new ClusterFeatureCheckView(answered, features(clusterId));
     }
 
     /** The cluster's shared probe result, for a feature that reads the raw capabilities. */

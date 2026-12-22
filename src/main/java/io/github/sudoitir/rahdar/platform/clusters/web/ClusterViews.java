@@ -679,6 +679,16 @@ public interface ClusterViews {
 
             @Schema(requiredMode = REQUIRED) List<FeatureEntryView> entries) {}
 
+    /** {@code POST /clusters/{id}/features/check}: what came of the check, and what the cluster can do since. */
+    record ClusterFeatureCheckView(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The brokers answered this check, or one made in the ten seconds before it. When"
+                            + " false, nothing was checked and the features are as they were.")
+            boolean answered,
+
+            @Schema(requiredMode = REQUIRED) ClusterFeaturesView features) {}
+
     /** One feature's verdict for one cluster. */
     record FeatureEntryView(
             @Schema(requiredMode = REQUIRED, description = "Dotted id, such as kafka.schemas.")

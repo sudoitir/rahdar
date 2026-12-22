@@ -133,7 +133,11 @@ class RefusedFeatureRealBrokerTest extends PostgresIntegrationTest {
     }
 
     private static String stateOf(String features, String id) {
-        return JsonPath.<List<String>>read(features, "$.entries[?(@.id=='" + id + "')].state")
+        return stateOf(features, "$", id);
+    }
+
+    private static String stateOf(String answer, String features, String id) {
+        return JsonPath.<List<String>>read(answer, features + ".entries[?(@.id=='" + id + "')].state")
                 .getFirst();
     }
 
@@ -177,7 +181,8 @@ class RefusedFeatureRealBrokerTest extends PostgresIntegrationTest {
                 .getContentAsString();
 
         // Another write has succeeded, so nothing is known against it until it is tried again.
-        assertThat(stateOf(checked, DIVERTS)).isEqualTo("AVAILABLE");
+        assertThat(JsonPath.<Boolean>read(checked, "$.answered")).isTrue();
+        assertThat(stateOf(checked, "$.features", DIVERTS)).isEqualTo("AVAILABLE");
         assertThat(createDivert(false)).isEqualTo("FAILED");
         awaitState(DIVERTS, "REFUSED");
     }

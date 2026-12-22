@@ -2,11 +2,7 @@ package io.github.sudoitir.rahdar.platform.clusters;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNullPointerException;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
@@ -51,15 +47,18 @@ class BrokerCommandsEvidenceTest {
             mock(BrokerGateway.class),
             mock(ClusterFeatureService.class));
 
+    private final UUID a = UUID.randomUUID();
+    private final UUID b = UUID.randomUUID();
+
     @BeforeEach
     void twoLiveNodes() {
-        List<ClusterNode> live = List.of(node("a"), node("b"));
+        List<ClusterNode> live = List.of(node(a, "a"), node(b, "b"));
         when(nodes.nodes(CLUSTER)).thenReturn(live);
     }
 
-    private static ClusterNode node(String name) {
+    private static ClusterNode node(UUID id, String name) {
         ClusterNode n = mock(ClusterNode.class);
-        when(n.getId()).thenReturn(UUID.randomUUID());
+        when(n.getId()).thenReturn(id);
         when(n.getName()).thenReturn(name);
         when(n.getNativeNodeId()).thenReturn(name);
         when(n.getManagementUrl()).thenReturn("http://" + name + ":8161/console/jolokia");
@@ -91,10 +90,11 @@ class BrokerCommandsEvidenceTest {
     }
 
     @Test
-    void aRefusalOfTheAccountIsRecordedOnceForTheCommandsFeature() {
+    void aRefusalOfTheAccountIsRecordedForTheNodeAndTheCommandsFeature() {
         run(false, failing(notAllowed("no")));
 
-        verify(evidence).recordWriteRefused(CLUSTER, DIVERTS, "no");
+        verify(evidence).recordWriteRefused(CLUSTER, a, DIVERTS, "no");
+        verify(evidence).recordWriteRefused(CLUSTER, b, DIVERTS, "no");
         verifyNoMoreInteractions(evidence);
     }
 
@@ -111,27 +111,13 @@ class BrokerCommandsEvidenceTest {
     void aStepThatActsThroughAnotherFeatureIsRefusedForThatFeature() {
         run(false, failing(new StepFailure("queues.other", notAllowed("no"), "the first step failed")));
 
-        verify(evidence).recordWriteRefused(CLUSTER, "queues.other", "the first step failed");
+        verify(evidence).recordWriteRefused(CLUSTER, a, "queues.other", "the first step failed");
+        verify(evidence).recordWriteRefused(CLUSTER, b, "queues.other", "the first step failed");
         verifyNoMoreInteractions(evidence);
     }
 
     @Test
-    void aSuccessEndsNoRefusalWhileANodeWasNotAsked() {
-        AtomicInteger calls = new AtomicInteger();
-
-        run(false, target -> {
-            if (calls.getAndIncrement() == 0) {
-                return NodeStatus.APPLIED;
-            }
-            throw new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "reset");
-        });
-
-        verify(evidence).recordConnectionWrites(CLUSTER);
-        verifyNoMoreInteractions(evidence);
-    }
-
-    @Test
-    void oneNodeThatRefusesOutweighsAnotherThatAllowed() {
+    void whatEachNodeAnsweredIsRecordedForThatNode() {
         AtomicInteger calls = new AtomicInteger();
 
         LifecycleOutcome outcome = run(false, target -> {
@@ -142,17 +128,18 @@ class BrokerCommandsEvidenceTest {
         });
 
         assertThat(outcome.nodes()).extracting(n -> n.status()).containsExactly(NodeStatus.FAILED, NodeStatus.APPLIED);
-        verify(evidence).recordWriteRefused(CLUSTER, DIVERTS, "no");
-        verify(evidence, never()).recordWriteSucceeded(any(), anyString());
+        verify(evidence).recordWriteRefused(CLUSTER, a, DIVERTS, "no");
+        verify(evidence).recordWriteApplied(CLUSTER, b, DIVERTS);
+        verifyNoMoreInteractions(evidence);
     }
 
+    /** The driver may say so after a read, without having sent the write. */
     @Test
-    void aSuccessIsRecordedForTheFeatureAndSoIsAStateAlreadyReached() {
-        run(false, target -> NodeStatus.APPLIED);
+    void aStateAlreadyReachedIsNoEvidence() {
+        run(false, target -> NodeStatus.ALREADY);
         run(false, failing(new ManagementRefusal(ManagementRefusal.Kind.ALREADY, "there")));
 
-        verify(evidence, times(2)).recordWriteSucceeded(CLUSTER, DIVERTS);
-        verifyNoMoreInteractions(evidence);
+        verifyNoInteractions(evidence);
     }
 
     @Test

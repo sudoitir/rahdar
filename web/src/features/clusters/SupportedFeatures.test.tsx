@@ -168,7 +168,7 @@ describe('SupportedFeatures', () => {
     server.use(
       http.post('*/api/v1/clusters/k1/features/check', () => {
         serve({ 'routing.manage': { ...DIVERTS['routing.manage'], state: 'UNKNOWN', reason: '', remedy: null } });
-        return HttpResponse.json(ledger({}, { assessedAt: '2026-12-12T09:00:05Z' }));
+        return HttpResponse.json({ answered: true, features: ledger({}, { assessedAt: '2026-12-12T09:00:05Z' }) });
       }),
     );
     open();
@@ -185,18 +185,13 @@ describe('SupportedFeatures', () => {
     expect(screen.queryByText('The brokers did not answer, so nothing was checked')).toBeNull();
   });
 
-  it.each([
-    ['is stale', { stale: true }],
-    ['is the one that was on screen', {}],
-  ])('says nothing was checked when the list that comes back %s', async (_, over) => {
+  it('says nothing was checked when the brokers did not answer', async () => {
     const user = userEvent.setup();
-    const at = { assessedAt: '2026-12-12T09:00:00Z' };
-    serve(DIVERTS, at);
+    // Assessed a moment ago, which is no sign that this check was answered.
+    const features = ledger(DIVERTS, { assessedAt: new Date().toISOString() });
+    serve(DIVERTS, { assessedAt: features.assessedAt });
     server.use(
-      http.post('*/api/v1/clusters/k1/features/check', () => {
-        serve(DIVERTS, { ...at, ...over });
-        return HttpResponse.json(ledger(DIVERTS, { ...at, ...over }));
-      }),
+      http.post('*/api/v1/clusters/k1/features/check', () => HttpResponse.json({ answered: false, features })),
     );
     open();
 
@@ -205,6 +200,23 @@ describe('SupportedFeatures', () => {
     expect(await screen.findByText('The brokers did not answer, so nothing was checked')).toBeInTheDocument();
     expect(screen.getByText('Nothing was checked')).toHaveAttribute('role', 'status');
     expect(screen.queryByText('Checked')).toBeNull();
+  });
+
+  it('says it was checked when the brokers answered with the same list, whatever this clock says', async () => {
+    const user = userEvent.setup();
+    const at = { assessedAt: '2026-12-12T09:00:00Z' };
+    serve(DIVERTS, at);
+    server.use(
+      http.post('*/api/v1/clusters/k1/features/check', () =>
+        HttpResponse.json({ answered: true, features: ledger(DIVERTS, at) }),
+      ),
+    );
+    open();
+
+    await user.click(await screen.findByRole('button', { name: 'Check again' }));
+
+    expect(await screen.findByText('Checked')).toHaveAttribute('role', 'status');
+    expect(screen.queryByText('The brokers did not answer, so nothing was checked')).toBeNull();
   });
 
   it('says so when the check failed', async () => {

@@ -168,12 +168,6 @@ public class BrokerCommands {
 
     private record Target(ClusterNode node, boolean live) {}
 
-    /** What the nodes showed about the account: how many accepted the command, and what was refused, by feature. */
-    private static final class Answers {
-        private int accepted;
-        private final Map<String, String> refusals = new LinkedHashMap<>();
-    }
-
     /**
      * A node's failure of a step that acts through another feature than its command does, such as removing a divert before
      * its queue: a refusal of the account is that feature's (ADR-0291).
@@ -245,13 +239,11 @@ public class BrokerCommands {
             throw new BulkCapExceededException(total, cap);
         }
 
-        Answers answers = new Answers();
         targets.stream()
                 .map(t -> t.live()
-                        ? applyTo(c, t, estimates.get(t.node().getId()), answers)
+                        ? applyTo(c, t, estimates.get(t.node().getId()))
                         : NodeOutcome.skipped(t.node().getId(), t.node().getName()))
                 .forEach(outcomes::add);
-        record(c, answers, targets.size());
 
         LifecycleOutcome outcome = new LifecycleOutcome(false, cap, overCap, outcomes);
         audit.finish(
@@ -262,19 +254,6 @@ public class BrokerCommands {
                 c.auditDetail().apply(outcomes));
         signalAfterCommit(c.signal());
         return outcome;
-    }
-
-    /**
-     * A refusal ends only when every node accepted: one that was not asked may still refuse. Any success shows that the
-     * connection can write at all.
-     */
-    private void record(Command c, Answers answers, int nodes) {
-        answers.refusals.forEach((feature, said) -> capabilities.recordWriteRefused(c.clusterId(), feature, said));
-        if (answers.accepted == nodes) {
-            capabilities.recordWriteSucceeded(c.clusterId(), c.feature());
-        } else if (answers.accepted > 0) {
-            capabilities.recordConnectionWrites(c.clusterId());
-        }
     }
 
     private void authorise(Command c) {
@@ -366,7 +345,7 @@ public class BrokerCommands {
         }
     }
 
-    private NodeOutcome applyTo(Command c, Target t, Long estimated, Answers answers) {
+    private NodeOutcome applyTo(Command c, Target t, Long estimated) {
         UUID clusterId = c.clusterId();
         UUID nodeId = t.node().getId();
         String nodeName = t.node().getName();
@@ -376,16 +355,16 @@ public class BrokerCommands {
         }
         try {
             NodeStatus status = translated(() -> c.action().apply(targetOf(clusterId, t.node())));
-            answers.accepted++;
+            if (status == NodeStatus.APPLIED) {
+                capabilities.recordWriteApplied(clusterId, nodeId, c.feature());
+            }
             // The preflight's warning stays on the result, so what the preview stated beside
             // this node is still stated once it has happened — in the audit row too.
             return new NodeOutcome(
                     nodeId, nodeName, status, status == NodeStatus.APPLIED ? estimated : null, check.warning());
         } catch (ManagementRefusal e) {
             if (e.kind() == ManagementRefusal.Kind.ALREADY) {
-                // Already in the requested state. The broker answered, so this is still
-                // evidence the connection can write.
-                answers.accepted++;
+                // Already in the requested state, which a read may have shown: no evidence that the account can write.
                 return new NodeOutcome(nodeId, nodeName, NodeStatus.ALREADY, null, null);
             }
             // An argument refusal says the request is wrong, not that the connection
@@ -394,7 +373,7 @@ public class BrokerCommands {
         } catch (BrokerConnectionException e) {
             if (e.refusedOperation()) {
                 String feature = e instanceof StepFailure step ? step.feature : c.feature();
-                answers.refusals.put(feature, Objects.requireNonNullElse(e.getMessage(), ""));
+                capabilities.recordWriteRefused(clusterId, nodeId, feature, e.getMessage());
             }
             return NodeOutcome.failed(nodeId, nodeName, e.getMessage());
         }

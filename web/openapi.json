@@ -19744,7 +19744,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ClusterFeaturesView"
+                  "$ref" : "#/components/schemas/ClusterFeatureCheckView"
                 }
               }
             }
@@ -50375,6 +50375,19 @@
           }
         },
         "required" : [ "added", "bindings", "outcome", "removed" ]
+      },
+      "ClusterFeatureCheckView" : {
+        "type" : "object",
+        "properties" : {
+          "answered" : {
+            "type" : "boolean",
+            "description" : "The brokers answered this check, or one made in the ten seconds before it. When false, nothing was checked and the features are as they were."
+          },
+          "features" : {
+            "$ref" : "#/components/schemas/ClusterFeaturesView"
+          }
+        },
+        "required" : [ "answered", "features" ]
       },
       "CreateDestinationRequest" : {
         "type" : "object",

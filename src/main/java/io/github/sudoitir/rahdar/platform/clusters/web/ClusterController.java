@@ -15,6 +15,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterC
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConnectionView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetail;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterFeatureCheckView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterFeaturesView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterSummary;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
@@ -110,7 +111,7 @@ public class ClusterController {
      * broker refused. Requests within ten seconds of each other ask the brokers once.
      */
     @PostMapping("/{clusterId}/features/check")
-    public ClusterFeaturesView checkFeatures(@PathVariable UUID clusterId) {
+    public ClusterFeatureCheckView checkFeatures(@PathVariable UUID clusterId) {
         return service.checkFeatures(clusterId);
     }
 
