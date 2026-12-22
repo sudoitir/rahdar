@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.jobs;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 import ch.qos.logback.classic.Logger;
@@ -13,6 +14,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -56,7 +58,13 @@ class JobRunnerTest {
         void ended(String jobId, LastRun run) {
             remembered.put(jobId, run);
         }
+
+        @Override
+        void log(String jobId, LastRun run, String error) {
+            logged.add(jobId + " " + run.outcome() + (error == null ? "" : ": " + error));
+        }
     };
+    private final List<String> logged = new CopyOnWriteArrayList<>();
     private final JobRunner runner = new JobRunner(
             List.of(),
             statuses,
@@ -489,5 +497,90 @@ class JobRunnerTest {
         runner.onSettingsChanged(new ReplicaSignal("settings", null));
 
         assertThat(status("daily").nextRun()).isEqualTo(due);
+    }
+
+    @Test
+    void aJobIsRunNowAndItsScheduleGoesOnFromThatRun() throws Exception {
+        AtomicInteger runs = new AtomicInteger();
+        CountDownLatch ran = new CountDownLatch(1);
+        runner.schedule(every("nightly", Duration.ofDays(1), ScheduledJob.Scope.INSTALLATION, () -> {
+            runs.incrementAndGet();
+            ran.countDown();
+        }));
+
+        assertThat(runner.runNow("nightly")).isEqualTo(JobRunner.Requested.STARTED);
+
+        assertThat(ran.await(5, TimeUnit.SECONDS)).isTrue();
+        for (int i = 0; i < 100 && logged.isEmpty(); i++) {
+            sleep(Duration.ofMillis(20));
+        }
+        assertThat(logged).containsExactly("nightly SUCCEEDED");
+        assertThat(runs).hasValue(1);
+        assertThat(locks.unlocked).hasValue(1);
+    }
+
+    @Test
+    void aJobThatRunsAlreadyIsNotStartedTwice() throws Exception {
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch end = new CountDownLatch(1);
+        runner.schedule(every("long", Duration.ofDays(1), ScheduledJob.Scope.INSTALLATION, () -> {
+            started.countDown();
+            try {
+                end.await(5, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+        }));
+        runner.runNow("long");
+        assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
+
+        assertThat(runner.runNow("long")).isEqualTo(JobRunner.Requested.BUSY);
+        end.countDown();
+    }
+
+    @Test
+    void aJobAnotherInstanceHoldsAnUnknownOneAndOneOfEveryInstanceAreRefused() {
+        runner.schedule(every("shared", Duration.ofDays(1), ScheduledJob.Scope.INSTALLATION, () -> {}));
+        runner.schedule(every("own", Duration.ofDays(1), ScheduledJob.Scope.INSTANCE, () -> {}));
+        locks.heldElsewhere = true;
+
+        assertThat(runner.runNow("shared")).isEqualTo(JobRunner.Requested.BUSY);
+        assertThatThrownBy(() -> runner.runNow("own")).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> runner.runNow("none")).isInstanceOf(NoSuchElementException.class);
+    }
+
+    /** Somebody ran it by hand elsewhere since this instance started; it is due again since, so that does not count. */
+    @Test
+    void anEarlierRunElsewhereDoesNotStandForTheOneThatIsDue() throws Exception {
+        CountDownLatch ran = new CountDownLatch(1);
+        // Due at a time of the clock, as a cron is, and not a while after the last run.
+        Instant night = Instant.now().plusMillis(600);
+        runner.schedule(new ScheduledJob(
+                "due",
+                "test",
+                ScheduledJob.Scope.INSTALLATION,
+                context -> context.lastCompletion() == null
+                                || context.lastCompletion().isBefore(night)
+                        ? night
+                        : night.plus(Duration.ofDays(1)),
+                () -> Duration.ZERO,
+                () -> Duration.ofMinutes(5),
+                ran::countDown));
+        Instant byHand = remembered.get("due").completedAt().plusMillis(1);
+        remembered.put("due", new JobHistory.LastRun(byHand, byHand, JobStatus.JobOutcome.SUCCEEDED));
+
+        assertThat(ran.await(5, TimeUnit.SECONDS)).isTrue();
+        assertThat(statuses.get("due").lastSkippedElsewhere()).isNull();
+    }
+
+    @Test
+    void aRefusedRunLeavesTheScheduleInPlace() throws Exception {
+        CountDownLatch ran = new CountDownLatch(1);
+        runner.schedule(every("soon", Duration.ofMillis(300), ScheduledJob.Scope.INSTALLATION, ran::countDown));
+        locks.heldElsewhere = true;
+        assertThat(runner.runNow("soon")).isEqualTo(JobRunner.Requested.BUSY);
+        locks.heldElsewhere = false;
+
+        assertThat(ran.await(5, TimeUnit.SECONDS)).isTrue();
     }
 }

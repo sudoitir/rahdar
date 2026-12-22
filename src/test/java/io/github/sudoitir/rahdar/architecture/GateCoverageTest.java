@@ -116,6 +116,9 @@ class GateCoverageTest extends PostgresIntegrationTest {
                     "feature.plugins.web.PluginAdminController.upload",
                     "stores a pending upload; plugin.activate-upload installs it"),
             Map.entry(
+                    "kernel.lifecycle.web.JobRunsController.run",
+                    "does now what the job's schedule does anyway, under the settings that were allowed or approved"),
+            Map.entry(
                     "feature.transfer.web.TransferController.resume",
                     "continues a run that was allowed or approved, with the same plan"),
             Map.entry("feature.transfer.web.TransferController.stop", "only ends a run that was allowed or approved"),

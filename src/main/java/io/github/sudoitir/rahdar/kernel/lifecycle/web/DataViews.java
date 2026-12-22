@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.lifecycle.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.lifecycle.DatabaseLimit;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleService.StoreState;
 import io.github.sudoitir.rahdar.kernel.lifecycle.PurgeEstimate;
 import io.github.sudoitir.rahdar.kernel.lifecycle.StorageHealthService;
@@ -15,6 +16,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 
 /** The Data page's API. Durations are in the settings' own syntax ({@code 7d}, {@code 72h}, {@code forever}). */
 public final class DataViews {
@@ -147,6 +149,37 @@ public final class DataViews {
         }
     }
 
+    /**
+     * The whole database.
+     *
+     * @param limitBytes the size limit; {@code null} without one
+     * @param usedPercent the share of the limit used; {@code null} without one
+     * @param growthBytes what its tables grew by in a week; {@code null} until a week of samples exists
+     * @param daysToLimit when it reaches the limit at that rate; {@code null} without a limit or growth
+     */
+    public record DatabaseView(
+            @Schema(requiredMode = REQUIRED) long bytes,
+            Long limitBytes,
+            Integer usedPercent,
+            Long growthBytes,
+            Long daysToLimit) {
+
+        static DatabaseView of(DatabaseLimit.Size size, List<StorageHealthService.TableHealth> tables) {
+            List<Long> grown = tables.stream()
+                    .map(StorageHealthService.TableHealth::growthBytes)
+                    .filter(Objects::nonNull)
+                    .toList();
+            Long growth = grown.isEmpty()
+                    ? null
+                    : grown.stream().mapToLong(Long::longValue).sum();
+            Long days = size.limitBytes() == null || growth == null || growth <= 0
+                    ? null
+                    : Math.max(0, (long) ((size.limitBytes() - size.bytes()) * 7.0 / growth));
+            return new DatabaseView(size.bytes(), size.limitBytes(), size.usedPercent(), growth, days);
+        }
+    }
+
     public record HealthResponse(
+            @Schema(requiredMode = REQUIRED) DatabaseView database,
             @Schema(requiredMode = REQUIRED) List<TableView> tables) {}
 }

@@ -38,6 +38,18 @@ class LifecycleJobs {
         return AuditStore.PARTITIONS;
     }
 
+    /** Often, as a disk fills in hours; without a limit it reads one setting. */
+    @Bean
+    ScheduledJob databaseLimitJob(DatabaseLimit limit) {
+        return ScheduledJob.fixedDelay(
+                        "database-limit",
+                        LifecycleModule.ID,
+                        ScheduledJob.Scope.INSTALLATION,
+                        () -> Duration.ofMinutes(5),
+                        limit::enforce)
+                .withTimeout(() -> Duration.ofHours(1));
+    }
+
     @Bean
     ScheduledJob storageSampleJob(StorageHealthService health, SettingsService settings) {
         return ScheduledJob.cron(
