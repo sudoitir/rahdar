@@ -1,23 +1,23 @@
 ---
 layout: home
 title: "Rahdar"
-titleTemplate: یک پیام. سه بروکر. دنبالش کنید.
+titleTemplate: یک کنسول برای Kafka، RabbitMQ، ActiveMQ و Artemis
 head:
   - - meta
     - name: description
-      content: یک پیام را در Apache Kafka، RabbitMQ و Apache ActiveMQ Artemis دنبال کنید و ببینید یک کنسول متن‌باز عملیات در هر ایستگاه چه می‌کند.
+      content: ببینید در Apache Kafka، RabbitMQ، Apache ActiveMQ Classic و Apache ActiveMQ Artemis چه چیزی گیر کرده و چرا، و بعد با پیش‌نمایش درستش کنید. متن‌باز، روی سرورهای خودتان.
 
 hero:
   name: Rahdar
-  text: یک پیام. سه بروکر. دنبالش کنید.
-  tagline: Rahdar کنسول عملیات برای Apache Kafka®، RabbitMQ، Apache ActiveMQ® Classic و Apache ActiveMQ® Artemis است. همهٔ کلاسترها در یک estate. هر عددی می‌گوید چقدر مطمئن است. هیچ کار مخربی پیش از آن‌که ببینید چه می‌کند اجرا نمی‌شود.
+  text: یک کنسول برای Kafka، RabbitMQ، ActiveMQ و Artemis
+  tagline: ببینید در همهٔ کلاسترهایتان چه چیزی گیر کرده و چرا. بعد درستش کنید، اول با پیش‌نمایش. متن‌باز، روی سرورهای خودتان.
   actions:
     - theme: brand
-      text: شروع سریع
-      link: /fa/guide/quickstart
+      text: با یک فرمان امتحان کنید
+      link: /fa/guide/quickstart#try-it
     - theme: alt
-      text: دنبال سفارش ۴۸۲۱۳ بروید (انگلیسی)
-      link: https://rahdar.dev/
+      text: نصب
+      link: /fa/guide/quickstart#install-it
     - theme: alt
       text: GitHub
       link: https://github.com/sudoitir/rahdar
@@ -36,6 +36,8 @@ features:
     details: بقیه در Supported features فهرست می‌شود، با دلیل و آنچه فعالش می‌کند.
     link: /fa/guide/
 ---
+
+![داشبورد Rahdar: نود payments-b2 هفت دقیقه است که پاسخ نداده و ۶۱٬۲۱۸ پیام در ledger.postings منتظر است. برنامه واقعی است و کلاسترها دادهٔ نمونه‌اند](/img/readme/dashboard-light.webp)
 
 ## چهار سیستم، با زبان خودشان
 
