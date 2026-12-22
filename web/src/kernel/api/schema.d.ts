@@ -13297,6 +13297,13 @@ export interface components {
             nodesPresent: number;
             /** Format: int32 */
             nodesTotal: number;
+            /**
+             * Format: date-time
+             * @description Since when the oldest waiting message waits, from the count of arrivals. Absent without a backlog, or when the system does not count arrivals.
+             */
+            oldestWaitingSince?: string | null;
+            /** @description Whether it may have waited longer than that. */
+            oldestWaitingAtLeast: boolean;
         };
         PagedViewConsumerHealthView: {
             data: components["schemas"]["ConsumerHealthView"][];

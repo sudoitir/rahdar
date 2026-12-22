@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.triage;
 
+import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
+import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting.Waiting;
 import java.time.Duration;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
@@ -49,7 +51,39 @@ public record ConsumerHealth(
         Duration sampleSpan,
         boolean stale,
         int nodesPresent,
-        int nodesTotal) {
+        int nodesTotal,
+        /** Since when the oldest waiting message waits; null without a backlog, or when arrivals are not counted. */
+        @Nullable Waiting oldestWaiting) {
+
+    /** The same with how long its oldest message has waited, which is a lower bound while a node is not known. */
+    ConsumerHealth waiting(OldestWaiting.@Nullable Reading reading) {
+        Waiting waited = reading == null ? null : reading.waiting();
+        return new ConsumerHealth(
+                destination,
+                subscription,
+                subscriptionId,
+                verdict,
+                cause,
+                source,
+                brokerConsumerName,
+                depth,
+                consumers,
+                delivering,
+                scheduled,
+                paused,
+                depthSlopePerSecond,
+                addRate,
+                ackRate,
+                netRate,
+                ackRatePerConsumer,
+                drainEta,
+                asOf,
+                sampleSpan,
+                stale,
+                nodesPresent,
+                nodesTotal,
+                waited == null ? null : new Waiting(waited.since(), waited.atLeast() || !reading.whole()));
+    }
 
     /** Who reached the verdict. The broker outranks Rahdar wherever it has an opinion (ADR-0044). */
     public enum Source {

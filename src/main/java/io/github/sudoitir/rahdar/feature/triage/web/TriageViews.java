@@ -91,7 +91,17 @@ public final class TriageViews {
 
             @Schema(requiredMode = REQUIRED) boolean stale,
             @Schema(requiredMode = REQUIRED) int nodesPresent,
-            @Schema(requiredMode = REQUIRED) int nodesTotal) {
+            @Schema(requiredMode = REQUIRED) int nodesTotal,
+
+            @Schema(
+                    nullable = true,
+                    description =
+                            "Since when the oldest waiting message waits, from the count of arrivals. Absent without"
+                                    + " a backlog, or when the system does not count arrivals.")
+            Instant oldestWaitingSince,
+
+            @Schema(requiredMode = REQUIRED, description = "Whether it may have waited longer than that.")
+            boolean oldestWaitingAtLeast) {
 
         public static ConsumerHealthView of(Of ids, ConsumerHealth h) {
             String subscription = h.subscriptionId();
@@ -121,7 +131,9 @@ public final class TriageViews {
                     h.sampleSpan() == null ? null : h.sampleSpan().toSeconds(),
                     h.stale(),
                     h.nodesPresent(),
-                    h.nodesTotal());
+                    h.nodesTotal(),
+                    h.oldestWaiting() == null ? null : h.oldestWaiting().since(),
+                    h.oldestWaiting() != null && h.oldestWaiting().atLeast());
         }
     }
 }

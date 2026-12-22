@@ -83,6 +83,17 @@ export function formatDuration(seconds: number | null | undefined): string | nul
   return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`;
 }
 
+/** How long the oldest waiting message has waited: "14m", or "over 24h" when it may be longer. */
+export function waitedPhrase(
+  row: Pick<ConsumerHealthView, 'depth' | 'oldestWaitingSince' | 'oldestWaitingAtLeast'>,
+  now: number,
+): string {
+  if (row.depth === 0) return 'nothing waits';
+  if (!row.oldestWaitingSince) return 'not measured';
+  const waited = formatDuration(Math.max(0, (now - Date.parse(row.oldestWaitingSince)) / 1000)) ?? '';
+  return row.oldestWaitingAtLeast ? `over ${waited}` : waited;
+}
+
 /** The depth trend in words, with its rate. Null when the slope was not measurable. */
 export function trendPhrase(row: ConsumerHealthView): string {
   const slope = row.depthSlopePerSecond;

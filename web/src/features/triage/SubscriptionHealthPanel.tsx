@@ -1,3 +1,4 @@
+import { serverNow } from '../../kernel/time/time.ts';
 import type { ResourceRef } from '../../kernel/api/resourceId.ts';
 import { Stack, Text } from '@mantine/core';
 
@@ -7,7 +8,7 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { useSubscriptionHealth } from './api.ts';
 import { HealthVerdict } from './HealthVerdict.tsx';
-import { formatCount, formatDuration, formatRate, trendPhrase, verdictCopy } from './verdict.ts';
+import { formatCount, formatDuration, formatRate, trendPhrase, verdictCopy, waitedPhrase } from './verdict.ts';
 
 /**
  * One subscription's consumer health in its detail drawer (`subscription.detail.panels`).
@@ -69,6 +70,7 @@ export function SubscriptionHealthPanel({
         label="Consumer health figures"
         columns={2}
         items={[
+          { term: 'Oldest waiting', value: waitedPhrase(row, serverNow()) },
           { term: 'Arriving', value: formatRate(row.addRate) },
           { term: 'Acknowledged', value: formatRate(row.ackRate) },
           { term: 'Per consumer', value: formatRate(row.ackRatePerConsumer) },

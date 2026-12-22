@@ -166,7 +166,8 @@ class TriageMcpToolsTest {
                 span,
                 stale,
                 present,
-                total);
+                total,
+                null);
     }
 
     // ---- diagnose: cluster --------------------------------------------------

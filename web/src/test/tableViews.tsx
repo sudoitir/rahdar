@@ -482,6 +482,8 @@ const health = (f: Fixture, i: number): ConsumerHealthView => ({
   stale: i === 4,
   nodesPresent: 2,
   nodesTotal: 2,
+  oldestWaitingSince: i === 5 ? null : at(i),
+  oldestWaitingAtLeast: i === 1,
 });
 
 const sqlRow = (f: Fixture, i: number): SearchRow => ({

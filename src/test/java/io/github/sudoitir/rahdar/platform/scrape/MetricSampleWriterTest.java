@@ -2,8 +2,13 @@ package io.github.sudoitir.rahdar.platform.scrape;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.sudoitir.openbroker.model.Attributes;
 import io.github.sudoitir.openbroker.model.KindId;
+import io.github.sudoitir.openbroker.model.MetricKeys;
+import io.github.sudoitir.openbroker.model.MetricValue;
+import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
@@ -113,6 +118,26 @@ class MetricSampleWriterTest extends PostgresIntegrationTest {
                         "openbroker.expired");
         assertThat(valueOf("openbroker.in_flight")).isEqualTo(7.0);
         assertThat(valueOf("openbroker.expired")).isEqualTo(5.0);
+    }
+
+    @Test
+    void aCounterThatOneReadLeftOutIsNotRecordedAsZero() {
+        clusterId = clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "c-" + UUID.randomUUID(), null, null))
+                .getId();
+        nodeId = nodes.save(BrokerNodeEntity.fromSeed(clusterId, "n1", "NONE", "node-1"))
+                .getId();
+        Attributes read = Attributes.builder()
+                .put(MetricKeys.BACKLOG, MetricValue.exact(40))
+                .put(MetricKeys.ACKNOWLEDGED, MetricValue.exact(0))
+                .build();
+        Resource queue =
+                new Resource(ResourceId.of("artemis.queue", "orders"), read, List.of(), List.of(), Instant.now());
+
+        writer.appendQueueSamples(List.of(QueueRow.of(clusterId, nodeId, queue)));
+
+        assertThat(metricsWritten())
+                .contains("openbroker.backlog", "openbroker.acknowledged")
+                .doesNotContain("openbroker.enqueued", "openbroker.expired");
     }
 
     @Test

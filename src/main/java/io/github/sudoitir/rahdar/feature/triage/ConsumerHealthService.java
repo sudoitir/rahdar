@@ -26,6 +26,7 @@ import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
+import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import java.time.Duration;
 import java.time.Instant;
@@ -69,10 +70,15 @@ public class ConsumerHealthService {
     private static final Comparator<ConsumerHealth> BY_DEPTH =
             Comparator.comparing(ConsumerHealth::depth, Comparator.nullsFirst(Comparator.naturalOrder()));
 
+    private static final Comparator<ConsumerHealth> BY_WAIT = Comparator.comparing(
+            h -> h.oldestWaiting() == null ? null : h.oldestWaiting().since(),
+            Comparator.nullsFirst(Comparator.<Instant>reverseOrder()));
+
     private final CrossNodeAggregator queues;
     private final MetricSamples series;
     private final BrokerEventService brokerEvents;
     private final CurrentRates rates;
+    private final OldestWaiting oldestWaiting;
     private final ScrapeCadence cadence;
     private final ConsumerHealthProperties properties;
     private final ClusterAccessGuard clusterAccess;
@@ -127,10 +133,15 @@ public class ConsumerHealthService {
     /**
      * As {@link #evaluate}, for a screen: everybody who looks at the cluster at about the same time gets one evaluation.
      * It holds every queue, so a caller keeps to those the person may read. An alert rule judges the newest readings and
-     * uses {@link #evaluate}.
+     * uses {@link #evaluate}. Only here is it said how long the oldest message has waited, which no verdict needs.
      */
     public List<ConsumerHealth> shared(UUID clusterId) {
-        return shared.get(clusterId, () -> evaluated(clusterId));
+        return shared.get(clusterId, () -> {
+            Map<String, OldestWaiting.Reading> waits = oldestWaiting.of(clusterId);
+            return evaluated(clusterId).stream()
+                    .map(h -> h.waiting(waits.get(subjectOf(h.subscriptionId(), h.subscription()))))
+                    .toList();
+        });
     }
 
     private List<ConsumerHealth> evaluated(UUID clusterId) {
@@ -203,10 +214,15 @@ public class ConsumerHealthService {
      * virtual host), else its name.
      */
     private static String subjectOf(SubscriptionView row) {
-        ResourceId id = ResourceId.parse(row.id());
+        return subjectOf(row.id(), row.name());
+    }
+
+    /** What the samples and the snapshot call a subscription: its whole path when it has one, or its name. */
+    private static String subjectOf(String subscriptionId, String name) {
+        ResourceId id = ResourceId.parse(subscriptionId);
         return id.path().segments().size() > 1
-                ? row.id().substring(id.kind().value().length() + 1)
-                : row.name();
+                ? subscriptionId.substring(id.kind().value().length() + 1)
+                : name;
     }
 
     /** Rungs 1-4 of the ladder: paused, nobody attached, no rate to reason from, or the broker's own word. */
@@ -380,6 +396,8 @@ public class ConsumerHealthService {
             case "depth" -> BY_DEPTH;
             case "consumers" -> Comparator.comparingLong(ConsumerHealth::consumers);
             case "delivering" -> Comparator.comparingLong(ConsumerHealth::delivering);
+            // The longest wait first when descending; none waits less than any.
+            case "waiting" -> BY_WAIT;
             case "severity" -> Comparator.comparingInt(h -> h.verdict().severity());
             default -> null;
         };
@@ -475,7 +493,8 @@ public class ConsumerHealthService {
                     span,
                     stale,
                     row.nodesPresent(),
-                    row.nodesTotal());
+                    row.nodesTotal(),
+                    null);
         }
     }
 }

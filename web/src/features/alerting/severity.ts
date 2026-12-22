@@ -18,7 +18,7 @@ export const RATE_METRICS = ['openbroker.enqueued', 'openbroker.acknowledged', '
  * subject universe is narrower than a raw metric's, so they carry their own
  * explanation in the rule form rather than looking like another gauge.
  */
-export const DERIVED_METRICS = ['ackRatePerConsumer', 'consumerHealth'] as const;
+export const DERIVED_METRICS = ['oldestWaiting', 'ackRatePerConsumer', 'consumerHealth'] as const;
 
 export function metricKind(metric: string): 'gauge' | 'rate' | 'derived' {
   if ((DERIVED_METRICS as readonly string[]).includes(metric)) return 'derived';
@@ -33,6 +33,7 @@ const METRIC_LABELS: Record<string, string> = {
   'openbroker.enqueued': 'openbroker.enqueued — messages in per second',
   'openbroker.acknowledged': 'openbroker.acknowledged — messages acknowledged per second',
   'openbroker.expired': 'openbroker.expired — messages expired per second',
+  oldestWaiting: 'oldestWaiting — seconds the oldest message has waited',
   ackRatePerConsumer: 'ackRatePerConsumer — slow consumers',
   consumerHealth: 'consumerHealth — consumer health verdict',
 };
@@ -64,6 +65,8 @@ export function metricLabel(metric: string): string {
  * cannot name the individual consumer, only the subscription on a node.
  */
 export const METRIC_NOTES: Record<string, string> = {
+  oldestWaiting:
+    'In seconds: 600 is ten minutes. Worked out from the count of arrivals, for subscriptions read in order. After a day it no longer grows.',
   consumerHealth:
     'Fires on the same verdict the Consumer health screen shows, so an alert and the screen can never disagree. A subscription whose verdict cannot be computed yet — too few samples — is excluded entirely, so it neither fires nor resolves a firing that is still true. A paused subscription ranks below every threshold offered here and never pages.',
   ackRatePerConsumer:
