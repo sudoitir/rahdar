@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.UpdateResou
 import io.github.sudoitir.rahdar.feature.resources.QueueCalls.NodeQueues;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
@@ -82,6 +83,7 @@ public class QueueLifecycleService {
     private static final String ADDRESS = "address";
     private static final String DURABLE = "durable";
     private static final String QUEUES_TOPIC = "subscriptions";
+    private static final String UPDATE = "update";
 
     private final QueueLocator queueLocator;
     private final QueueSnapshotUpsert snapshotWriter;
@@ -96,6 +98,7 @@ public class QueueLifecycleService {
     private final QueueCounters counters;
     private final ClusterKinds kinds;
     private final WholeClusterLifecycle wholeCluster;
+    private final SubscriptionStates states;
 
     /** What a delete would touch: how many messages, and the target's identity for the gate's state key. */
     public record Reach(long count, String identity, String detail) {
@@ -114,21 +117,70 @@ public class QueueLifecycleService {
     /** What the gate holds of an address delete. {@code id} is as on {@link QueueDeleteParams}. */
     record AddressDeleteParams(UUID clusterId, String address, String id) {}
 
+    /** What the gate holds of a subscription create. {@code destination} is its id, and null where it has none. */
+    record SubscriptionCreateParams(
+            UUID clusterId, String kind, String name, String destination, Map<String, Object> attributes) {
+
+        CreateSubscriptionRequest request() {
+            return new CreateSubscriptionRequest(kind, name, destination, attributes);
+        }
+    }
+
+    /** What the gate holds of a settings change. {@code before} is what they were when it was asked for. */
+    record SubscriptionUpdateParams(
+            UUID clusterId, String subscription, SubscriptionSettings set, Map<String, String> before) {}
+
+    record SubscriptionPauseParams(UUID clusterId, String subscription) {}
+
+    record SubscriptionResumeParams(UUID clusterId, String subscription) {}
+
+    record CounterResetParams(UUID clusterId, String subscription) {}
+
     // ---- entry points ----------------------------------------------------
 
     public Attempt<LifecycleOutcome> createQueue(UUID clusterId, CreateSubscriptionRequest req, boolean dryRun) {
+        requireCreate(clusterId, req);
+        if (dryRun) {
+            return runCreateQueue(clusterId, req, true);
+        }
+        return gatedCreateQueue(new SubscriptionCreateParams(
+                clusterId, req.kind(), req.name(), req.hasDestination() ? req.destination() : null, req.attributes()));
+    }
+
+    @Gated("subscription.create")
+    private Attempt<LifecycleOutcome> gatedCreateQueue(SubscriptionCreateParams p) {
+        return gate.run(Operation.of(p), () -> runCreateQueue(p.clusterId(), p.request(), false));
+    }
+
+    /** What creating it would do now, for the gate. */
+    Effect effectOf(SubscriptionCreateParams p) {
+        CreateSubscriptionRequest req = p.request();
+        requireCreate(p.clusterId(), req);
+        if (kinds.readAsOne(p.clusterId())) {
+            return wholeCluster.effectOfCreate(p.clusterId(), createdId(req.kind(), req.name()), attributesOf(req));
+        }
+        return states.creation(p.clusterId(), req);
+    }
+
+    /** Refuses a create the caller may not make, or whose values do not read. */
+    void requireCreate(UUID clusterId, CreateSubscriptionRequest req) {
         // The queue is created as a name the caller's patterns cover, on an address they may also create:
         // a queue bound to someone else's address would receive what is sent to it.
         access.requireCreate(clusterId, ResourceRef.subscription(req.name()), ResourcePermissions.SUBSCRIPTION_CREATE);
         // Only Artemis queues carry a routing type; the other systems have no such attribute.
         if (ARTEMIS.equals(kinds.systemId(clusterId))) {
             req.routingType();
+            req.maxConsumers();
+            req.ringSize();
         }
         // A queue of ActiveMQ Classic has no destination above it, so there is none to check or to bind to.
         if (req.hasDestination() || !classic(clusterId)) {
             access.requireCreate(
                     clusterId, ResourceRef.destination(req.destinationName()), ResourcePermissions.DESTINATION_CREATE);
         }
+    }
+
+    private Attempt<LifecycleOutcome> runCreateQueue(UUID clusterId, CreateSubscriptionRequest req, boolean dryRun) {
         if (kinds.readAsOne(clusterId)) {
             return createWhole(clusterId, req, dryRun);
         }
@@ -168,7 +220,7 @@ public class QueueLifecycleService {
         return switch (verb) {
             case "pause" -> "paused";
             case "resume" -> "resumed";
-            case "update" -> "updated";
+            case UPDATE -> "updated";
             default -> "reset";
         };
     }
@@ -179,14 +231,64 @@ public class QueueLifecycleService {
 
     public Attempt<LifecycleOutcome> updateQueue(
             UUID clusterId, String queueName, UpdateResourceRequest req, boolean dryRun) {
-        access.requireResource(
-                clusterId, ResourceRef.subscription(queueName), LifecycleKind.UPDATE_RESOURCE.permission());
-        requireVerb(clusterId, "update");
-        Attributes patch = QueueCalls.patch(req);
-        if (patch.isEmpty()) {
+        if (!dryRun) {
+            return update(updateParams(clusterId, queueName, req));
+        }
+        requireChangeable(clusterId, queueName, LifecycleKind.UPDATE_RESOURCE, UPDATE);
+        requireSomeChange(req);
+        return runUpdateQueue(clusterId, queueName, req, true);
+    }
+
+    /** The settings change as the gate holds it, with what the settings are now. */
+    SubscriptionUpdateParams updateParams(UUID clusterId, String queueName, UpdateResourceRequest req) {
+        requireChangeable(clusterId, queueName, LifecycleKind.UPDATE_RESOURCE, UPDATE);
+        requireSomeChange(req);
+        SubscriptionSettings set = SubscriptionSettings.of(req);
+        return new SubscriptionUpdateParams(
+                clusterId,
+                queueName,
+                set,
+                states.settingsNow(clusterId, queueName, set.changed().keySet()));
+    }
+
+    Attempt<LifecycleOutcome> update(SubscriptionUpdateParams p) {
+        requireChangeable(p.clusterId(), p.subscription(), LifecycleKind.UPDATE_RESOURCE, UPDATE);
+        return gatedUpdate(p);
+    }
+
+    @Gated("subscription.update")
+    private Attempt<LifecycleOutcome> gatedUpdate(SubscriptionUpdateParams p) {
+        return gate.run(
+                Operation.of(p),
+                () -> runUpdateQueue(p.clusterId(), p.subscription(), p.set().request(), false));
+    }
+
+    /** What the settings change would do now, for the gate. */
+    Effect effectOf(SubscriptionUpdateParams p) {
+        requireChangeable(p.clusterId(), p.subscription(), LifecycleKind.UPDATE_RESOURCE, UPDATE);
+        return states.settings(
+                p.clusterId(), p.subscription(), p.set().changed().keySet());
+    }
+
+    private static void requireSomeChange(UpdateResourceRequest req) {
+        if (QueueCalls.patch(req).isEmpty()) {
             throw new IllegalArgumentException("An update must change at least one field.");
         }
+    }
+
+    /**
+     * Refuses a change the caller may not make to the subscription, one its kind does not have, and one to a
+     * subscription no node has.
+     */
+    void requireChangeable(UUID clusterId, String queueName, LifecycleKind kind, String verb) {
+        access.requireResource(clusterId, ResourceRef.subscription(queueName), kind.permission());
+        requireVerb(clusterId, verb);
         resolveQueue(clusterId, queueName);
+    }
+
+    private Attempt<LifecycleOutcome> runUpdateQueue(
+            UUID clusterId, String queueName, UpdateResourceRequest req, boolean dryRun) {
+        Attributes patch = QueueCalls.patch(req);
         return run(
                 clusterId,
                 LifecycleKind.UPDATE_RESOURCE,
@@ -508,10 +610,51 @@ public class QueueLifecycleService {
     }
 
     public Attempt<LifecycleOutcome> setPaused(UUID clusterId, String queueName, boolean paused, boolean dryRun) {
+        requirePausable(clusterId, queueName, paused);
+        if (dryRun) {
+            return runSetPaused(clusterId, queueName, paused, true);
+        }
+        return paused
+                ? gatedPause(new SubscriptionPauseParams(clusterId, queueName))
+                : gatedResume(new SubscriptionResumeParams(clusterId, queueName));
+    }
+
+    @Gated("subscription.pause")
+    private Attempt<LifecycleOutcome> gatedPause(SubscriptionPauseParams p) {
+        return gate.run(Operation.of(p), () -> runSetPaused(p.clusterId(), p.subscription(), true, false));
+    }
+
+    @Gated("subscription.resume")
+    private Attempt<LifecycleOutcome> gatedResume(SubscriptionResumeParams p) {
+        return gate.run(Operation.of(p), () -> runSetPaused(p.clusterId(), p.subscription(), false, false));
+    }
+
+    /** What pausing it would do now, for the gate. */
+    Effect effectOf(SubscriptionPauseParams p) {
+        requirePausable(p.clusterId(), p.subscription(), true);
+        return states.delivery(
+                p.clusterId(),
+                p.subscription(),
+                true,
+                "Its consumers receive nothing until it is resumed. Messages keep arriving and wait.");
+    }
+
+    /** What resuming it would do now, for the gate. */
+    Effect effectOf(SubscriptionResumeParams p) {
+        requirePausable(p.clusterId(), p.subscription(), false);
+        return states.delivery(p.clusterId(), p.subscription(), false, "Its consumers receive messages again.");
+    }
+
+    void requirePausable(UUID clusterId, String queueName, boolean pause) {
+        requireChangeable(
+                clusterId,
+                queueName,
+                pause ? LifecycleKind.PAUSE_SUBSCRIPTION : LifecycleKind.RESUME_SUBSCRIPTION,
+                pause ? "pause" : "resume");
+    }
+
+    private Attempt<LifecycleOutcome> runSetPaused(UUID clusterId, String queueName, boolean paused, boolean dryRun) {
         LifecycleKind kind = paused ? LifecycleKind.PAUSE_SUBSCRIPTION : LifecycleKind.RESUME_SUBSCRIPTION;
-        access.requireResource(clusterId, ResourceRef.subscription(queueName), kind.permission());
-        requireVerb(clusterId, paused ? "pause" : "resume");
-        resolveQueue(clusterId, queueName);
         return run(
                 clusterId,
                 kind,
@@ -523,11 +666,30 @@ public class QueueLifecycleService {
     }
 
     public Attempt<LifecycleOutcome> resetCounter(UUID clusterId, String queueName, boolean dryRun) {
-        access.requireResource(
-                clusterId, ResourceRef.subscription(queueName), LifecycleKind.RESET_COUNTERS.permission());
-        requireVerb(clusterId, "reset-counters");
-        // Resolved first, so a queue no node has is not found rather than reset nowhere.
-        resolveQueue(clusterId, queueName);
+        requireResettable(clusterId, queueName);
+        if (dryRun) {
+            return runResetCounter(clusterId, queueName, true);
+        }
+        return gatedResetCounter(new CounterResetParams(clusterId, queueName));
+    }
+
+    @Gated("subscription.reset-counters")
+    private Attempt<LifecycleOutcome> gatedResetCounter(CounterResetParams p) {
+        return gate.run(Operation.of(p), () -> runResetCounter(p.clusterId(), p.subscription(), false));
+    }
+
+    /** What resetting its counters would do now, for the gate. */
+    Effect effectOf(CounterResetParams p) {
+        requireResettable(p.clusterId(), p.subscription());
+        return states.identity(
+                p.clusterId(), p.subscription(), "The totals it counted so far are lost. No message is touched.");
+    }
+
+    void requireResettable(UUID clusterId, String queueName) {
+        requireChangeable(clusterId, queueName, LifecycleKind.RESET_COUNTERS, "reset-counters");
+    }
+
+    private Attempt<LifecycleOutcome> runResetCounter(UUID clusterId, String queueName, boolean dryRun) {
         return run(clusterId, LifecycleKind.RESET_COUNTERS, queueName, Map.of(), dryRun, false, node -> {
             counters.reset(node, queueName);
             return NodeStatus.APPLIED;
@@ -615,9 +777,6 @@ public class QueueLifecycleService {
 
     private Attempt<LifecycleOutcome> createWhole(UUID clusterId, CreateSubscriptionRequest req, boolean dryRun) {
         ResourceId id = createdId(req.kind(), req.name());
-        Attributes.Builder attributes = Attributes.builder();
-        req.attributes().forEach(attributes::putRaw);
-        attributes.put(StandardAttributes.DESTINATION, ResourceId.parse(req.destination()));
         Map<String, Object> audited = new LinkedHashMap<>(req.attributes());
         audited.put("id", id.format());
         audited.put("destination", req.destination());
@@ -625,10 +784,17 @@ public class QueueLifecycleService {
                 clusterId,
                 id,
                 LifecycleKind.CREATE_SUBSCRIPTION,
-                attributes.build(),
+                attributesOf(req),
                 audited,
                 dryRun,
                 () -> sseHub.publishAbout(clusterId, QUEUES_TOPIC, List.of(ResourceRef.subscription(id.name()))));
+    }
+
+    private static Attributes attributesOf(CreateSubscriptionRequest req) {
+        Attributes.Builder attributes = Attributes.builder();
+        req.attributes().forEach(attributes::putRaw);
+        attributes.put(StandardAttributes.DESTINATION, ResourceId.parse(req.destination()));
+        return attributes.build();
     }
 
     private Attempt<LifecycleOutcome> createWhole(UUID clusterId, CreateDestinationRequest req, boolean dryRun) {

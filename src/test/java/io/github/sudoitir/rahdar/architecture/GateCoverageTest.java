@@ -172,14 +172,6 @@ class GateCoverageTest extends PostgresIntegrationTest {
             "feature.messages.web.DeadLetterController.switchRule",
             "feature.messages.web.DeadLetterController.unmap",
             "feature.messages.web.MessageController.send",
-            "feature.resources.web.ConnectionControlController.close",
-            "feature.resources.web.ResourceLifecycleController.createSubscription",
-            "feature.resources.web.ResourceLifecycleController.pause",
-            "feature.resources.web.ResourceLifecycleController.resetCounters",
-            "feature.resources.web.ResourceLifecycleController.resume",
-            "feature.resources.web.ResourceLifecycleController.update",
-            "feature.routing.web.DivertController.createDivert",
-            "feature.routing.web.DivertController.deleteDivert",
             "feature.rr.web.RequestReplyController.createExpectation",
             "feature.rr.web.RequestReplyController.deleteExpectation",
             "feature.rr.web.RequestReplyController.updateExpectation",
@@ -197,9 +189,7 @@ class GateCoverageTest extends PostgresIntegrationTest {
             "platform.governance.web.GovernanceController.create",
             "platform.governance.web.GovernanceController.delete",
             "platform.governance.web.GovernanceController.dismiss",
-            "platform.governance.web.GovernanceController.update",
-            "system.rabbitmq.web.RabbitMqController.createExchange",
-            "system.rabbitmq.web.RabbitMqController.createQueue");
+            "platform.governance.web.GovernanceController.update");
 
     private static final String RABBITMQ_ATTRIBUTES =
             "a definition as RabbitMQ lists it to any administrator; Rahdar writes no kind whose definition holds one";
@@ -213,8 +203,12 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry("namespace.update /attributes", RABBITMQ_ATTRIBUTES),
             Map.entry("policy.clear /attributes", RABBITMQ_ATTRIBUTES),
             Map.entry("policy.set /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("rabbitmq.exchange.create /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("rabbitmq.queue.create /attributes", RABBITMQ_ATTRIBUTES),
             Map.entry("route.create /attributes", RABBITMQ_ATTRIBUTES),
             Map.entry("route.delete /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("subscription.create /attributes", "a queue's settings, such as its filter and ring size"),
+            Map.entry("subscription.update /before", "a queue's settings, such as its filter and ring size"),
             Map.entry("destination.create /settings", "topic settings, none of which Kafka marks sensitive"),
             Map.entry("destination.truncate /cut/offsets", "a partition number and an offset"),
             Map.entry("subscription.seek /offsets", "an offset for each partition, which is a number"),

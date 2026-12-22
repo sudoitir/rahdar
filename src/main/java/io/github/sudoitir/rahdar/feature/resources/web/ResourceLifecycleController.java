@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.resources.web;
 
 import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.rahdar.feature.resources.LifecycleKindRules;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateDestinationRequest;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateSubscriptionRequest;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.UpdateResourceRequest;
@@ -62,8 +63,6 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class ResourceLifecycleController {
 
-    private static final String CREATE = "create";
-
     private final QueueLifecycleService lifecycle;
     private final SubscriptionConfigurationReader configurations;
     private final ResourceTargets targets;
@@ -73,16 +72,17 @@ public class ResourceLifecycleController {
 
     // ---- create ---------------------------------------------------------
 
+    @HeldResponse
     @PostMapping("/subscriptions")
     public LifecycleOutcomeView createSubscription(
             @PathVariable UUID clusterId,
             @RequestParam(defaultValue = "false") boolean dryRun,
             @Valid @RequestBody CreateSubscriptionRequest request) {
         targets.requireKind(clusterId, request.kind(), ResourceClass.SUBSCRIPTION);
-        requireCreatable(clusterId, request.kind());
+        LifecycleKindRules.requireCreatable(clusters, clusterId, request.kind());
         // A Kafka subscription is not created here. The driver refuses a group on a topic, and this route must
         // not write an Artemis queue (ADR-0226).
-        requireNotKafkaQueue(clusterId, "This kind cannot be created here.");
+        LifecycleKindRules.requireNotKafka(clusters, clusterId, "This kind cannot be created here.");
         return respond(lifecycle.createQueue(clusterId, request, dryRun));
     }
 
@@ -93,7 +93,7 @@ public class ResourceLifecycleController {
             @RequestParam(defaultValue = "false") boolean dryRun,
             @Valid @RequestBody CreateDestinationRequest request) {
         targets.requireKind(clusterId, request.kind(), ResourceClass.DESTINATION);
-        requireCreatable(clusterId, request.kind());
+        LifecycleKindRules.requireCreatable(clusters, clusterId, request.kind());
         Optional<ReadAsOneResource> handler = readAsOne(request.kind());
         if (handler.isPresent()) {
             return respond(handler.get().createDestination(clusterId, request, dryRun));
@@ -146,6 +146,7 @@ public class ResourceLifecycleController {
         return configurations.read(clusterId, target.id());
     }
 
+    @HeldResponse
     @PatchMapping("/resources/{kind}/{path}")
     public LifecycleOutcomeView update(
             @PathVariable UUID clusterId,
@@ -154,7 +155,7 @@ public class ResourceLifecycleController {
             @RequestParam(defaultValue = "false") boolean dryRun,
             @Valid @RequestBody UpdateResourceRequest request) {
         Target target = targets.require(clusterId, kind, path, ResourceClass.SUBSCRIPTION);
-        requireNotKafkaQueue(clusterId, "This kind cannot be edited here.");
+        LifecycleKindRules.requireNotKafka(clusters, clusterId, "This kind cannot be edited here.");
         return respond(lifecycle.updateQueue(clusterId, target.name(), request, dryRun));
     }
 
@@ -192,7 +193,7 @@ public class ResourceLifecycleController {
                     });
         }
         // A group on a topic is not an Artemis queue, and this route does not remove its members (ADR-0226).
-        if (kafka(clusterId)) {
+        if (LifecycleKindRules.kafka(clusters, clusterId)) {
             throw new ConflictException(BrokerProblems.UNSUPPORTED_ON_KIND, "This kind cannot be deleted here.");
         }
         return respond(
@@ -206,6 +207,7 @@ public class ResourceLifecycleController {
                 });
     }
 
+    @HeldResponse
     @PostMapping("/resources/{kind}/{path}:pause")
     public LifecycleOutcomeView pause(
             @PathVariable UUID clusterId,
@@ -213,10 +215,11 @@ public class ResourceLifecycleController {
             @PathVariable String path,
             @RequestParam(defaultValue = "false") boolean dryRun) {
         Target target = targets.require(clusterId, kind, path, ResourceClass.SUBSCRIPTION);
-        requireNotKafkaQueue(clusterId, "This kind cannot be paused here.");
+        LifecycleKindRules.requireNotKafka(clusters, clusterId, "This kind cannot be paused here.");
         return respond(lifecycle.setPaused(clusterId, target.name(), true, dryRun));
     }
 
+    @HeldResponse
     @PostMapping("/resources/{kind}/{path}:resume")
     public LifecycleOutcomeView resume(
             @PathVariable UUID clusterId,
@@ -224,10 +227,11 @@ public class ResourceLifecycleController {
             @PathVariable String path,
             @RequestParam(defaultValue = "false") boolean dryRun) {
         Target target = targets.require(clusterId, kind, path, ResourceClass.SUBSCRIPTION);
-        requireNotKafkaQueue(clusterId, "This kind cannot be resumed here.");
+        LifecycleKindRules.requireNotKafka(clusters, clusterId, "This kind cannot be resumed here.");
         return respond(lifecycle.setPaused(clusterId, target.name(), false, dryRun));
     }
 
+    @HeldResponse
     @PostMapping("/resources/{kind}/{path}:reset-counters")
     public LifecycleOutcomeView resetCounters(
             @PathVariable UUID clusterId,
@@ -235,7 +239,7 @@ public class ResourceLifecycleController {
             @PathVariable String path,
             @RequestParam(defaultValue = "false") boolean dryRun) {
         Target target = targets.require(clusterId, kind, path, ResourceClass.SUBSCRIPTION);
-        requireNotKafkaQueue(clusterId, "This kind cannot have its counters reset here.");
+        LifecycleKindRules.requireNotKafka(clusters, clusterId, "This kind cannot have its counters reset here.");
         return respond(lifecycle.resetCounter(clusterId, target.name(), dryRun));
     }
 
@@ -245,26 +249,6 @@ public class ResourceLifecycleController {
         return readAsOneResources.stream()
                 .filter(handler -> handler.supports(kind))
                 .findFirst();
-    }
-
-    /** A Kafka cluster is not changed through the Artemis queue lifecycle (ADR-0226). */
-    private boolean kafka(UUID clusterId) {
-        return "kafka".equals(clusters.systemId(clusterId));
-    }
-
-    private void requireNotKafkaQueue(UUID clusterId, String message) {
-        if (kafka(clusterId)) {
-            throw new ConflictException(BrokerProblems.UNSUPPORTED_ON_KIND, message);
-        }
-    }
-
-    /** On a cluster read as one the driver creates the resource, so its kind must declare the verb (ADR-0224). */
-    private void requireCreatable(UUID clusterId, String kind) {
-        if (clusters.readAsOne(clusterId)
-                && clusters.kindsOf(clusterId).stream()
-                        .noneMatch(k -> k.id().equals(kind) && k.verbs().contains(CREATE))) {
-            throw new ConflictException(BrokerProblems.UNSUPPORTED_ON_KIND, "This kind cannot be created here.");
-        }
     }
 
     private static LifecycleOutcomeView respond(Attempt<LifecycleOutcome> attempt) {

@@ -115,6 +115,7 @@ public class RabbitMqController {
         return queues.preview(clusterId, request);
     }
 
+    @HeldResponse
     @PostMapping("/queues")
     public CreatedView createQueue(@PathVariable UUID clusterId, @RequestBody QueueRequest request) {
         return queues.create(clusterId, request);
@@ -126,6 +127,7 @@ public class RabbitMqController {
         return exchanges.preview(clusterId, request);
     }
 
+    @HeldResponse
     @PostMapping("/exchanges")
     public CreatedView createExchange(@PathVariable UUID clusterId, @RequestBody ExchangeRequest request) {
         return exchanges.create(clusterId, request);

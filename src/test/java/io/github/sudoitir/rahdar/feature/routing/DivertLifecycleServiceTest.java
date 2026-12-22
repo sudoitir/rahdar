@@ -6,16 +6,29 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.operation.Operation;
 import io.github.sudoitir.openbroker.operation.Operations;
+import io.github.sudoitir.rahdar.feature.routing.DivertGatedOperations.DivertCreateInput;
+import io.github.sudoitir.rahdar.feature.routing.DivertGatedOperations.DivertDeleteInput;
+import io.github.sudoitir.rahdar.feature.routing.DivertLifecycleService.DivertCreateParams;
+import io.github.sudoitir.rahdar.feature.routing.DivertLifecycleService.DivertDeleteParams;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventEntity;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventRepository;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
+import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
+import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
+import io.github.sudoitir.rahdar.kernel.gate.Trait;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -23,6 +36,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
 import io.github.sudoitir.rahdar.platform.broker.DivertSettings;
 import io.github.sudoitir.rahdar.platform.broker.RahdarNames;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureGuard;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
@@ -32,6 +46,7 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNo
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
+import io.github.sudoitir.rahdar.support.OperationRecords;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.Targets;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
@@ -39,6 +54,7 @@ import io.github.sudoitir.rahdar.system.artemis.ArtemisNodes;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -46,6 +62,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
@@ -254,6 +271,113 @@ class DivertLifecycleServiceTest extends PostgresIntegrationTest {
 
         assertThat(status(outcome)).isEqualTo(NodeStatus.APPLIED);
         verify(ops).execute(eq(divertId("feed")), eq(Operation.delete()), any(Scope.class));
+    }
+
+    // ---- the approval gate ------------------------------------------------
+
+    @Autowired
+    List<GatedOperation<?>> operations;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Test
+    void aCreateAndADeleteAreEachRecordedOnceAndAPreviewIsNot() {
+        lifecycle.createDivert(clusterId, request("feed", false, false), true);
+        lifecycle.deleteDivert(clusterId, "feed", true);
+        assertThat(OperationRecords.of(jdbc, clusterId)).isEmpty();
+
+        lifecycle.createDivert(clusterId, request("feed", false, false), false);
+        lifecycle.deleteDivert(clusterId, "feed", false);
+
+        assertThat(OperationRecords.of(jdbc, clusterId))
+                .containsExactly("artemis.divert.create SUCCEEDED", "artemis.divert.delete SUCCEEDED");
+    }
+
+    @Test
+    void aChangeOneNodeRefusedIsPartial() {
+        UUID secondId = node("live-2", "http://live2:8161/console/jolokia", true);
+        BrokerTarget second = Targets.target();
+        when(gateway.node(clusterId, secondId)).thenReturn(second);
+        when(Targets.operations(second).execute(any(), any(), any()))
+                .thenThrow(Targets.failure(ErrorReasons.UNREACHABLE, Map.of(), "connection refused"));
+
+        lifecycle.createDivert(clusterId, request("feed", false, false), false);
+        lifecycle.deleteDivert(clusterId, "feed", false);
+
+        assertThat(OperationRecords.of(jdbc, clusterId))
+                .containsExactly("artemis.divert.create PARTIAL", "artemis.divert.delete PARTIAL");
+    }
+
+    @Test
+    void aChangeWithoutThePermissionIsNeitherRecordedNorEstimated() {
+        DivertCreateParams create = new DivertCreateParams(clusterId, request("feed", false, false));
+        DivertDeleteParams delete = new DivertDeleteParams(clusterId, "feed", List.of());
+        OperationRecords.signInWithoutGrants();
+
+        assertThatThrownBy(() -> lifecycle.createDivert(clusterId, create.divert(), false))
+                .isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> lifecycle.deleteDivert(clusterId, "feed", false))
+                .isInstanceOf(NotFoundException.class);
+        for (Record params : List.of(create, delete)) {
+            assertThatThrownBy(() -> OperationRecords.estimate(operations, params))
+                    .isInstanceOf(NotFoundException.class);
+        }
+        assertThatThrownBy(() -> lifecycle.create(create)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> lifecycle.delete(delete)).isInstanceOf(NotFoundException.class);
+
+        assertThat(OperationRecords.of(jdbc, clusterId)).isEmpty();
+        verify(ops, never()).execute(any(), any(), any());
+    }
+
+    @Test
+    void aDivertSomebodyElseMadeOrMovedHasAnotherStateKey() {
+        DivertCreateParams create = new DivertCreateParams(clusterId, request("feed", false, false));
+        DivertDeleteParams delete = new DivertDeleteParams(clusterId, "feed", List.of("src to dst"));
+        String createAsked = OperationRecords.estimate(operations, create).etag();
+        nodeHolds(Targets.address("dst"), Targets.divert("feed", "src", "dst"));
+        Effect deleteAsked = OperationRecords.estimate(operations, delete);
+
+        assertThat(OperationRecords.estimate(operations, create).etag()).isNotEqualTo(createAsked);
+        assertThat(deleteAsked.count()).isEqualTo(1);
+        nodeHolds(Targets.address("dst"), Targets.divert("feed", "src", "elsewhere"));
+        assertThat(OperationRecords.estimate(operations, delete).etag()).isNotEqualTo(deleteAsked.etag());
+    }
+
+    @Test
+    void byItsTypeADivertNoNodeWouldTakeOrThatIsNotThereIsRefused() {
+        DivertGatedOperations beans = new DivertGatedOperations();
+        ClusterFeatureGuard guard = mock(ClusterFeatureGuard.class);
+        var create = beans.publishedDivertCreate(lifecycle, guard);
+        var delete = beans.publishedDivertDelete(lifecycle, guard);
+        var feed = new DivertCreateInput(clusterId, "feed", "src", "dst", null, null, null, null, null);
+        var lost = new DivertCreateInput(clusterId, "lost", "src", "nowhere", null, null, null, null, null);
+        var gone = new DivertDeleteInput(clusterId, "gone");
+
+        assertThat(create.resolve(feed)).isEqualTo(new DivertCreateParams(clusterId, request("feed", false, false)));
+        assertThatThrownBy(() -> create.resolve(lost))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("'nowhere' does not exist on this node");
+        assertThatThrownBy(() -> delete.resolve(gone)).isInstanceOf(NotFoundException.class);
+        verify(guard, times(3)).require(clusterId, ClusterFeatureIds.ROUTING_MANAGE);
+    }
+
+    @Test
+    void anExclusiveDivertAndADeleteAreDestructiveAndADeleteShowsTheRoute() {
+        nodeHolds(Targets.address("dst"), Targets.divert("feed", "src", "dst"));
+        DivertDeleteParams params = lifecycle.deleteParams(clusterId, "feed");
+        DivertCreateParams exclusive = new DivertCreateParams(clusterId, request("feed", true, false));
+        DivertCreateParams copying = new DivertCreateParams(clusterId, request("feed", false, false));
+        @SuppressWarnings("unchecked")
+        var delete = (GatedOperation<Record>) OperationRecords.operationOf(operations, params);
+        @SuppressWarnings("unchecked")
+        var create = (GatedOperation<Record>) OperationRecords.operationOf(operations, copying);
+
+        assertThat(delete.traits(params)).containsExactly(Trait.DESTRUCTIVE);
+        assertThat(delete.display(params)).contains(new DisplayRow("Route", "src to dst", null));
+        assertThat(create.traits(exclusive)).containsExactly(Trait.DESTRUCTIVE);
+        assertThat(create.traits(copying)).isEmpty();
+        assertThat(CanonicalJson.write(copying)).contains("forwardingAddress");
     }
 
     // ---- helpers ----------------------------------------------------------

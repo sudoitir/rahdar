@@ -5,16 +5,23 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.resources.ConnectionControlService.CloseResult;
+import io.github.sudoitir.rahdar.feature.resources.ConnectionControlService.ConnectionCloseParams;
 import io.github.sudoitir.rahdar.feature.resources.ConnectionOperations.ConnectionSnapshot;
+import io.github.sudoitir.rahdar.feature.resources.ResourcePublishedOperations.ConnectionCloseInput;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventEntity;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventRepository;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
+import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
+import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
@@ -23,25 +30,31 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureGuard;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
+import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets;
+import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets.Target;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity.HaObservation;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
+import io.github.sudoitir.rahdar.support.OperationRecords;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.Targets;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 /**
@@ -325,6 +338,129 @@ class ConnectionControlServiceTest extends PostgresIntegrationTest {
         assertThatThrownBy(() -> control.closeAddressConsumers(clusterId, "orders", false, false))
                 .isInstanceOf(BulkCapExceededException.class);
         verify(ops, never()).close(any(), any());
+    }
+
+    // ---- the approval gate -----------------------------------------------
+
+    @Autowired
+    List<GatedOperation<?>> operations;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    private ConnectionCloseParams connection(String client) {
+        return new ConnectionCloseParams(
+                clusterId, liveId, ConnectionCloseKind.CONNECTION, CONNECTION, client, "apps", false);
+    }
+
+    private ConnectionCloseParams destination() {
+        return new ConnectionCloseParams(clusterId, null, ConnectionCloseKind.DESTINATION, "orders", null, null, false);
+    }
+
+    @Test
+    void aCloseIsRecordedOnceNamingTheClientAndAPreviewIsNot() {
+        when(ops.readConnection(client, CONNECTION)).thenReturn(snapshot());
+        when(ops.close(client, CONNECTION_ID)).thenReturn(true);
+
+        control.closeConnection(clusterId, liveId, CONNECTION, true);
+        assertThat(OperationRecords.of(jdbc, clusterId)).isEmpty();
+
+        control.closeConnection(clusterId, liveId, CONNECTION, false);
+        assertThat(OperationRecords.of(jdbc, clusterId)).containsExactly("connection.close SUCCEEDED");
+        assertThat(jdbc.queryForObject(
+                        "SELECT summary FROM operation_run WHERE cluster_id = ?", String.class, clusterId))
+                .startsWith("Close the connection of orders-worker-7 on c-");
+    }
+
+    @Test
+    void aCloseANodeDidNotAnswerIsRecordedAsFailed() {
+        when(ops.readConnection(client, CONNECTION))
+                .thenThrow(new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "no answer"));
+
+        assertThat(control.closeConnection(clusterId, liveId, CONNECTION, false))
+                .isInstanceOf(Attempt.Failed.class);
+
+        assertThat(OperationRecords.of(jdbc, clusterId)).containsExactly("connection.close FAILED");
+    }
+
+    @Test
+    void closingTheConsumersOfADestinationIsPartialWhenOneNodeRefuses() {
+        UUID secondId = node("live-2", "http://live2:8161/console/jolokia", true);
+        BrokerTarget second = Targets.target();
+        when(gateway.node(clusterId, secondId)).thenReturn(second);
+        when(ops.countConsumersForAddress(any(), eq("orders"))).thenReturn(2L);
+        when(ops.close(client, id("artemis.address", "orders"))).thenReturn(true);
+        when(ops.close(second, id("artemis.address", "orders")))
+                .thenThrow(new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "no answer"));
+
+        control.closeAddressConsumers(clusterId, "orders", false, false);
+
+        assertThat(OperationRecords.of(jdbc, clusterId)).containsExactly("connection.close PARTIAL");
+    }
+
+    @Test
+    void aCloseWithoutThePermissionIsNeitherRecordedNorEstimated() {
+        OperationRecords.signInWithoutGrants();
+        ConnectionCloseParams params = connection("orders-worker-7");
+
+        assertThatThrownBy(() -> control.closeConnection(clusterId, liveId, CONNECTION, false))
+                .isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> control.close(params)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> OperationRecords.estimate(operations, params)).isInstanceOf(NotFoundException.class);
+
+        assertThat(OperationRecords.of(jdbc, clusterId)).isEmpty();
+        verify(ops, never()).close(any(), any());
+    }
+
+    @Test
+    void anIdThatWasReissuedOrIsGoneHasAnotherStateKeyAndTrafficDoesNotChangeIt() {
+        ConnectionCloseParams params = connection("orders-worker-7");
+        when(ops.readConnection(client, CONNECTION)).thenReturn(snapshot());
+        String asked = OperationRecords.estimate(operations, params).etag();
+
+        when(ops.readConnection(client, CONNECTION))
+                .thenReturn(new ConnectionSnapshot(
+                        CONNECTION, "orders-worker-7", "10.4.2.9:53160", "apps", "CORE", 2, 3, 900L));
+        assertThat(OperationRecords.estimate(operations, params).etag()).isEqualTo(asked);
+
+        when(ops.readConnection(client, CONNECTION))
+                .thenReturn(new ConnectionSnapshot(CONNECTION, "billing", "10.4.2.7:1", "apps", "CORE", 2, 3, 41L));
+        assertThat(OperationRecords.estimate(operations, params).etag()).isNotEqualTo(asked);
+
+        when(ops.readConnection(client, CONNECTION)).thenReturn(null);
+        assertThat(OperationRecords.estimate(operations, params)).satisfies(gone -> {
+            assertThat(gone.count()).isZero();
+            assertThat(gone.etag()).isNotEqualTo(asked);
+        });
+    }
+
+    @Test
+    void closingADestinationsConsumersIsBulkAndKeyedToHowManyThereAre() {
+        when(ops.countConsumersForAddress(client, "orders")).thenReturn(4L);
+        Effect asked = OperationRecords.estimate(operations, destination());
+        when(ops.countConsumersForAddress(client, "orders")).thenReturn(40L);
+
+        assertThat(asked.count()).isEqualTo(4);
+        assertThat(OperationRecords.estimate(operations, destination()).etag()).isNotEqualTo(asked.etag());
+        @SuppressWarnings("unchecked")
+        var operation = (GatedOperation<ConnectionCloseParams>) OperationRecords.operationOf(operations, destination());
+        assertThat(operation.traits(destination())).containsExactlyInAnyOrder(Trait.DESTRUCTIVE, Trait.BULK);
+        assertThat(operation.traits(connection(null))).containsExactly(Trait.DESTRUCTIVE);
+    }
+
+    @Test
+    void byItsTypeACloseNamesTheNodeAndWhomItDisconnects() {
+        when(ops.readConnection(client, CONNECTION)).thenReturn(snapshot());
+        ResourceTargets targets = mock(ResourceTargets.class);
+        when(targets.require(eq(clusterId), any(), any(), any(ResourceClass[].class)))
+                .thenReturn(new Target(CONNECTION_ID, ResourceClass.CONNECTION));
+        var close = new ResourcePublishedOperations()
+                .publishedConnectionClose(control, targets, mock(ClusterFeatureGuard.class));
+        var input = new ConnectionCloseInput(clusterId, "artemis.connection", CONNECTION, liveId, null);
+        var nowhere = new ConnectionCloseInput(clusterId, "artemis.connection", CONNECTION, null, null);
+
+        assertThat(close.resolve(input)).isEqualTo(connection("orders-worker-7"));
+        assertThatThrownBy(() -> close.resolve(nowhere)).hasMessageContaining("nodeId");
     }
 
     // ---- helpers ---------------------------------------------------------

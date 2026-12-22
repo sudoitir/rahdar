@@ -8,10 +8,12 @@ import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
+import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
 import io.github.sudoitir.openbroker.operation.Direction;
 import io.github.sudoitir.openbroker.operation.Operation;
 import io.github.sudoitir.openbroker.operation.OperationResult;
+import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateDestinationRequest;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateSubscriptionRequest;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.UpdateResourceRequest;
@@ -70,6 +72,11 @@ final class QueueCalls {
         if (classic(c)) {
             node.preview(queue(c, req.name()), createQueueOperation(c, req));
         }
+    }
+
+    /** What creating the queue would do across the cluster, from the driver. */
+    static Preview previewCreate(ClusterConnection c, CreateSubscriptionRequest req) {
+        return c.operations().preview(queue(c, req.name()), createQueueOperation(c, req), Scope.whole());
     }
 
     private static Operation.Create createQueueOperation(ClusterConnection c, CreateSubscriptionRequest req) {

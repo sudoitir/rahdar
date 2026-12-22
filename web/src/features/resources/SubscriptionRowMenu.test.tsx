@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import { notify } from '../../ui/notify.ts';
 
 let search: Record<string, unknown> = {};
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
@@ -210,6 +211,43 @@ describe('the subscription row menu (ADR-0107)', () => {
       expect(within(menu).queryByRole('menuitem', { name: /Delete subscription/ })).not.toBeInTheDocument(),
     );
   });
+
+  it.each([
+    { item: /Pause/, button: 'Pause subscription', path: 'post' as const, suffix: ':pause' },
+    { item: /Edit configuration/, button: 'Apply', path: 'patch' as const, suffix: '' },
+  ])(
+    'ends "$button" and says where the request is when it waits for approval',
+    async ({ item, button, path, suffix }) => {
+      search = {};
+      const held = vi.spyOn(notify, 'held');
+      held.mockClear();
+      server.use(
+        ...handlers(['*']),
+        http.get('*/api/v1/clusters/c1/resources/artemis.queue/orders', () =>
+          HttpResponse.json({
+            nodes: [{ nodeId: 'n1', nodeName: 'node-a', values: { 'ring-size': 100 }, unavailableReason: null }],
+          }),
+        ),
+        http[path](`*/api/v1/clusters/c1/resources/artemis.queue/orders${suffix.replace(':', '\\:')}`, () =>
+          HttpResponse.json(
+            { heldOperation: { summary: 'Change orders', expiresAt: '', link: '' } },
+            { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+          ),
+        ),
+      );
+      const user = userEvent.setup();
+      renderWithProviders(<SubscriptionsView />);
+
+      await user.click(await screen.findByRole('button', { name: 'Actions for orders' }));
+      await user.click(await screen.findByRole('menuitem', { name: item }));
+      const dialog = await screen.findByRole('dialog', { name: /orders/ });
+      if (path === 'patch') await user.click(await within(dialog).findByRole('switch', { name: /Exclusive/ }));
+      await user.click(await within(dialog).findByRole('button', { name: button }));
+
+      await waitFor(() => expect(held).toHaveBeenCalledWith(expect.objectContaining({ id: 'h-1' })));
+      await waitFor(() => expect(screen.queryByRole('dialog', { name: /orders/ })).not.toBeInTheDocument());
+    },
+  );
 
   it('opens a linked subscription that is not on the loaded page', async () => {
     search = { subscription: 'archive.2019' };

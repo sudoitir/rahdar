@@ -122,7 +122,8 @@ class QueueLifecycleServiceWholeClusterTest {
                 mock(QueueCounters.class),
                 kinds,
                 new WholeClusterLifecycle(
-                        new WholeClusterOperations(gateway), audit, mock(ActorResolver.class), settings));
+                        new WholeClusterOperations(gateway), audit, mock(ActorResolver.class), settings),
+                mock(SubscriptionStates.class));
     }
 
     private static Preview preview(Count count, String unit, EtagBasis basis) {

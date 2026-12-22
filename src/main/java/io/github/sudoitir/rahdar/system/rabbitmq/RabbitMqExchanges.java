@@ -2,7 +2,9 @@ package io.github.sudoitir.rahdar.system.rabbitmq;
 
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.ExchangeCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.CreatedView;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.ExchangeRequest;
@@ -24,7 +26,7 @@ public class RabbitMqExchanges {
     private final RabbitMqChanges changes;
 
     public RabbitMqChangePreview preview(UUID clusterId, ExchangeRequest request) {
-        access.requireCluster(clusterId, ResourcePermissions.DESTINATION_CREATE);
+        requireCreate(clusterId);
         return RabbitMqOps.view(
                 ops.preview(clusterId, id(request), Verb.CREATE, attributes(request)),
                 Verb.CREATE,
@@ -34,9 +36,26 @@ public class RabbitMqExchanges {
     }
 
     public CreatedView create(UUID clusterId, ExchangeRequest request) {
+        return create(new ExchangeCreate(
+                clusterId,
+                id(request).format(),
+                attributes(request),
+                request.etag() == null || request.etag().isBlank() ? null : request.etag()));
+    }
+
+    /** The create as the gate holds it, which is also how an approved one runs again. */
+    CreatedView create(ExchangeCreate change) {
+        requireCreate(change.clusterId());
+        return changes.create(change);
+    }
+
+    Effect effectOf(ExchangeCreate change) {
+        requireCreate(change.clusterId());
+        return changes.estimate(change);
+    }
+
+    void requireCreate(UUID clusterId) {
         access.requireCluster(clusterId, ResourcePermissions.DESTINATION_CREATE);
-        return changes.create(
-                clusterId, id(request), attributes(request), request.etag(), "CREATE_DESTINATION", "DESTINATION");
     }
 
     static ResourceId id(ExchangeRequest request) {

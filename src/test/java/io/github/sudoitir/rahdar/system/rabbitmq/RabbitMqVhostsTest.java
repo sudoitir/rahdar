@@ -8,9 +8,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.ClusterConnection;
@@ -20,12 +22,15 @@ import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.Change;
+import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.ExchangeCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.NamespaceCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.NamespaceDelete;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.NamespaceUpdate;
+import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.QueueCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.ExchangeRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.QueueRequest;
@@ -187,16 +192,11 @@ class RabbitMqVhostsTest {
 
         verify(access, times(2)).requireCluster(CLUSTER, ResourcePermissions.SUBSCRIPTION_CREATE);
         assertThat(preview.effect().detail()).startsWith("Create stream queue q in virtual host /.");
-        ArgumentCaptor<Map<String, Object>> attributes = ArgumentCaptor.captor();
-        verify(changes)
-                .create(
-                        eq(CLUSTER),
-                        eq(ResourceId.of(RabbitMqIds.STREAM, "/", "q")),
-                        attributes.capture(),
-                        any(),
-                        eq("CREATE_SUBSCRIPTION"),
-                        eq("SUBSCRIPTION"));
-        assertThat(attributes.getValue())
+        ArgumentCaptor<QueueCreate> created = ArgumentCaptor.captor();
+        verify(changes).create(created.capture());
+        assertThat(created.getValue().id())
+                .isEqualTo(ResourceId.of(RabbitMqIds.STREAM, "/", "q").format());
+        assertThat(created.getValue().attributes())
                 .containsEntry(RabbitMqIds.DURABLE, true)
                 .containsEntry(RabbitMqIds.AUTO_DELETE, true)
                 .containsEntry(RabbitMqIds.ARGUMENT_PREFIX + "x-max-length-bytes", 100);
@@ -215,6 +215,22 @@ class RabbitMqVhostsTest {
     }
 
     @Test
+    void aCreateWithoutThePermissionIsNeverEstimatedOrRunAgain() {
+        doThrow(new NotFoundException("cluster", CLUSTER)).when(access).requireCluster(any(), any());
+        RabbitMqQueues queues = new RabbitMqQueues(access, ops, changes);
+        RabbitMqExchanges exchanges = new RabbitMqExchanges(access, ops, changes);
+        QueueCreate queue = new QueueCreate(CLUSTER, "rabbitmq.classic-queue/%2F/q", Map.of(), null);
+        ExchangeCreate exchange = new ExchangeCreate(CLUSTER, "rabbitmq.exchange/%2F/e", Map.of(), null);
+
+        assertThatThrownBy(() -> queues.create(queue)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> queues.effectOf(queue)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> exchanges.create(exchange)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> exchanges.effectOf(exchange)).isInstanceOf(NotFoundException.class);
+
+        verifyNoInteractions(changes, ops);
+    }
+
+    @Test
     void anExchangeIsCreatedAsADestination() {
         RabbitMqExchanges creates = new RabbitMqExchanges(access, ops, changes);
         when(ops.preview(eq(CLUSTER), any(), eq(Verb.CREATE), any())).thenReturn(preview(ETAG, 0));
@@ -224,16 +240,11 @@ class RabbitMqVhostsTest {
         creates.create(CLUSTER, request);
 
         verify(access, times(2)).requireCluster(CLUSTER, ResourcePermissions.DESTINATION_CREATE);
-        ArgumentCaptor<Map<String, Object>> attributes = ArgumentCaptor.captor();
-        verify(changes)
-                .create(
-                        eq(CLUSTER),
-                        eq(ResourceId.of(RabbitMqIds.EXCHANGE, "/", "events")),
-                        attributes.capture(),
-                        any(),
-                        eq("CREATE_DESTINATION"),
-                        eq("DESTINATION"));
-        assertThat(attributes.getValue())
+        ArgumentCaptor<ExchangeCreate> created = ArgumentCaptor.captor();
+        verify(changes).create(created.capture());
+        assertThat(created.getValue().id())
+                .isEqualTo(ResourceId.of(RabbitMqIds.EXCHANGE, "/", "events").format());
+        assertThat(created.getValue().attributes())
                 .containsEntry(RabbitMqIds.EXCHANGE_TYPE, "topic")
                 .containsEntry(RabbitMqIds.INTERNAL, false);
         var exchangeRequest = new ExchangeRequest("/", "e", null, null, null, null, null, null);

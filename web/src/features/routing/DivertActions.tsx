@@ -19,7 +19,9 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { NodeOutcomeSummary } from '../../ui/NodeOutcomeSummary.tsx';
+import { heldOf } from '../../ui/held.ts';
 import { Notice } from '../../ui/Notice.tsx';
+import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { focusBack } from '../../kernel/actions/focusBack.ts';
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
 import type { HostedDialogProps } from '../../kernel/actions/types.ts';
@@ -27,6 +29,16 @@ import { useClusterKinds } from '../../kernel/shell/useClusterSystem.ts';
 import { useDivertWriteGate } from './divertGate.ts';
 
 const PERMISSION_LABEL = 'Create and delete diverts';
+
+const CREATE: ActionVerb = { verb: 'Create', past: 'Created', progressive: 'Creating' };
+const DELETE: ActionVerb = { verb: 'Delete', past: 'Deleted', progressive: 'Deleting' };
+
+/** A change held for approval ends its dialog and says where the request is; any other error stays in the dialog. */
+function settleHeld(error: Error, action: ActionVerb, name: string, onHeld: () => void) {
+  if (heldOf(error)) {
+    notify.settle(error, { action, subject: `divert ${name}`, cause: error.message, next: '', onHeld });
+  }
+}
 
 /**
  * What a divert costs a broker's configuration, stated wherever a divert is
@@ -260,14 +272,16 @@ export function CreateDivertAction({ clusterId }: Readonly<{ clusterId: string }
     );
   }, focusFirstInvalid(form.getInputNode));
 
-  const close = () => {
-    // Closing mid-request would hide the outcome of a change that is still being made.
-    if (create.isPending) return;
+  const end = () => {
     setOpen(false);
     setPreview(null);
     setResult(null);
     form.reset();
     create.reset();
+  };
+  const close = () => {
+    // Closing mid-request would hide the outcome of a change that is still being made.
+    if (!create.isPending) end();
   };
 
   const refused = preview?.outcome.nodes.filter((n) => n.status === 'FAILED') ?? [];
@@ -327,7 +341,15 @@ export function CreateDivertAction({ clusterId }: Readonly<{ clusterId: string }
               pending={create.isPending}
               onDone={close}
               onEdit={() => setPreview(null)}
-              onCreate={() => create.mutate({ body: bodyOf(form.values), dryRun: false }, { onSuccess: setResult })}
+              onCreate={() =>
+                create.mutate(
+                  { body: bodyOf(form.values), dryRun: false },
+                  {
+                    onSuccess: setResult,
+                    onError: (error) => settleHeld(error, CREATE, form.values.name.trim(), end),
+                  },
+                )
+              }
             />
           </Stack>
         </form>
@@ -429,7 +451,12 @@ export function DeleteDivertDialog({
       // Only the delete itself locks the dialog; the preview before it can always be walked away from.
       pending={remove.isPending && preview !== null}
       blocked={blocked}
-      onConfirm={() => remove.mutate({ dryRun: false }, { onSuccess: setResult })}
+      onConfirm={() =>
+        remove.mutate(
+          { dryRun: false },
+          { onSuccess: setResult, onError: (error) => settleHeld(error, DELETE, divert.name, close) },
+        )
+      }
       result={result ? <NodeOutcomeSummary outcome={result} /> : undefined}
       consequence={
         <Stack gap="sm">

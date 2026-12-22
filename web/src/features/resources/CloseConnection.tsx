@@ -12,11 +12,15 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { NodeOutcomeSummary } from '../../ui/NodeOutcomeSummary.tsx';
+import { heldOf } from '../../ui/held.ts';
 import { Notice } from '../../ui/Notice.tsx';
+import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { elapsedLabel, toServerMs, useServerNow } from '../../kernel/time/time.ts';
 import { focusBack } from '../../kernel/actions/focusBack.ts';
 import { useCloseDestinationGate, useCloseGate } from './closeGates.ts';
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
+
+const CLOSE: ActionVerb = { verb: 'Close', past: 'Closed', progressive: 'Closing' };
 
 /** What "already gone" is called in the outcome rows, instead of the lifecycle wording. */
 const ALREADY_GONE = 'already gone';
@@ -59,7 +63,21 @@ function useClosePreview(close: ReturnType<typeof useCloseDestinationConsumers>,
     onClose();
   };
 
-  return { preview, result, setResult, previewFailed, dismiss };
+  /** Runs the close. One held for approval ends the dialog: what is left to do is on the request's page. */
+  const run = (subject: string, override?: boolean) =>
+    mutate(
+      { override },
+      {
+        onSuccess: setResult,
+        onError: (error) => {
+          if (heldOf(error)) {
+            notify.settle(error, { action: CLOSE, subject, cause: error.message, next: '', onHeld: dismiss });
+          }
+        },
+      },
+    );
+
+  return { preview, result, run, previewFailed, dismiss };
 }
 
 /**
@@ -150,7 +168,7 @@ export function CloseDialog({
   const close = useCloseNodeTarget(clusterId, nodeId, targetId);
   const now = useServerNow();
 
-  const { preview, result, setResult, previewFailed, dismiss } = useClosePreview(close, opened, onClose);
+  const { preview, result, run, previewFailed, dismiss } = useClosePreview(close, opened, onClose);
 
   const settled = result ?? (preview?.alreadyGone ? preview : null);
   const target = preview?.target ?? null;
@@ -173,7 +191,7 @@ export function CloseDialog({
       // Only the close itself locks the dialog; the read before it can always be walked away from.
       pending={close.isPending && preview !== null}
       blocked={blocked}
-      onConfirm={() => close.mutate({}, { onSuccess: setResult })}
+      onConfirm={() => run(`the ${NOUN[kind]}`)}
       result={settled ? <SettledOutcome settled={settled} kind={kind} /> : undefined}
       consequence={
         <Stack gap="md">
@@ -316,7 +334,7 @@ export function CloseDestinationConsumers({
   onClose: () => void;
 }>) {
   const close = useCloseDestinationConsumers(clusterId, destination);
-  const { preview, result, setResult, previewFailed, dismiss } = useClosePreview(close, opened, onClose);
+  const { preview, result, run, previewFailed, dismiss } = useClosePreview(close, opened, onClose);
 
   const overCap = preview?.outcome.overCap ?? false;
   const title = `Close every consumer on ${destination}`;
@@ -331,7 +349,7 @@ export function CloseDestinationConsumers({
       // Also locked while the count is being taken, so the hold cannot arm a close that has
       // not been shown how many consumers it reaches.
       pending={close.isPending}
-      onConfirm={() => close.mutate({ override: overCap }, { onSuccess: setResult })}
+      onConfirm={() => run(`the consumers on ${destination}`, overCap)}
       result={
         result ? (
           <NodeOutcomeSummary

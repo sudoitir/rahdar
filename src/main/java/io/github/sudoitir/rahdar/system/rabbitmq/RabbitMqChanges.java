@@ -42,7 +42,9 @@ public class RabbitMqChanges {
         POLICY_SET("policy.set", "SET_POLICY", "POLICY", Verb.CREATE, "Set"),
         POLICY_CLEAR("policy.clear", "CLEAR_POLICY", "POLICY", Verb.DELETE, "Clear"),
         ACCESS_RULE_SET("access-rule.set", "SET_ACCESS_RULE", "ACCESS_RULE", Verb.CREATE, "Set"),
-        ACCESS_RULE_CLEAR("access-rule.clear", "CLEAR_ACCESS_RULE", "ACCESS_RULE", Verb.DELETE, "Clear");
+        ACCESS_RULE_CLEAR("access-rule.clear", "CLEAR_ACCESS_RULE", "ACCESS_RULE", Verb.DELETE, "Clear"),
+        QUEUE_CREATE("rabbitmq.queue.create", "CREATE_SUBSCRIPTION", "SUBSCRIPTION", Verb.CREATE, "Create"),
+        EXCHANGE_CREATE("rabbitmq.exchange.create", "CREATE_DESTINATION", "DESTINATION", Verb.CREATE, "Create");
 
         private final String gateType;
         private final String audit;
@@ -158,6 +160,24 @@ public class RabbitMqChanges {
         }
     }
 
+    /** A queue or a stream to create. Its etag is null when the caller previewed nothing. */
+    public record QueueCreate(UUID clusterId, String id, Map<String, Object> attributes, String etag)
+            implements Change {
+        @Override
+        public Type type() {
+            return Type.QUEUE_CREATE;
+        }
+    }
+
+    /** An exchange to create. Its etag is null when the caller previewed nothing. */
+    public record ExchangeCreate(UUID clusterId, String id, Map<String, Object> attributes, String etag)
+            implements Change {
+        @Override
+        public Type type() {
+            return Type.EXCHANGE_CREATE;
+        }
+    }
+
     private final RabbitMqOps ops;
     private final OperationGate gate;
     private final AuditService audit;
@@ -208,6 +228,16 @@ public class RabbitMqChanges {
         return gate.run(Operation.of(change), () -> run(change));
     }
 
+    @Gated("rabbitmq.queue.create")
+    private CreatedView queueCreate(QueueCreate change) {
+        return gate.run(Operation.of(change), () -> runCreate(change));
+    }
+
+    @Gated("rabbitmq.exchange.create")
+    private CreatedView exchangeCreate(ExchangeCreate change) {
+        return gate.run(Operation.of(change), () -> runCreate(change));
+    }
+
     /** Previews the change, refuses an etag that is not the preview's, and hands it to the gate. */
     RabbitMqChangeResult apply(Change change) {
         Preview preview = ops.preview(
@@ -255,32 +285,53 @@ public class RabbitMqChanges {
             case RabbitMqIds.VHOST -> "virtual host";
             case RabbitMqIds.EXCHANGE_BINDING -> "exchange binding";
             case RabbitMqIds.TOPIC_PERMISSION -> "topic permission";
+            case RabbitMqIds.CLASSIC_QUEUE -> "classic queue";
+            case RabbitMqIds.QUORUM_QUEUE -> "quorum queue";
             default -> id.kind().value().substring(id.kind().value().indexOf('.') + 1);
         };
     }
 
     /**
-     * Creates a queue or an exchange: audited, previewed first, and run under the preview's etag when the caller
-     * sends it. It is not gated today and is kept so.
+     * Creates a queue through the gate, run under the preview's etag when the caller sends one: a caller may create
+     * without previewing first. A stale etag is refused before anything is held.
      */
-    CreatedView create(
-            UUID clusterId, ResourceId id, Map<String, Object> attributes, String etag, String action, String target) {
+    CreatedView create(QueueCreate change) {
+        requireCurrent(change);
+        return queueCreate(change);
+    }
+
+    /** Creates an exchange, as {@link #create(QueueCreate)} does a queue. */
+    CreatedView create(ExchangeCreate change) {
+        requireCurrent(change);
+        return exchangeCreate(change);
+    }
+
+    private void requireCurrent(Change change) {
+        if (change.etag() != null) {
+            RabbitMqOps.require(
+                    change.etag(),
+                    ops.preview(change.clusterId(), ResourceId.parse(change.id()), Verb.CREATE, change.attributes())
+                            .etag());
+        }
+    }
+
+    private CreatedView runCreate(Change change) {
+        UUID clusterId = change.clusterId();
+        ResourceId id = ResourceId.parse(change.id());
+        Map<String, Object> attributes = change.attributes();
+        String etag = change.etag();
         AuditEvent event = audit.begin(
                 actors.resolve(),
-                action,
-                target,
+                change.type().audit,
+                change.type().target,
                 id.name(),
                 clusterId,
                 null,
                 Map.of("id", id.format(), "attributes", attributes),
                 false);
         try {
-            if (etag != null && !etag.isBlank()) {
-                RabbitMqOps.require(
-                        etag,
-                        ops.preview(clusterId, id, Verb.CREATE, attributes).etag());
-            }
-            ops.execute(clusterId, id, Verb.CREATE, attributes, etag == null || etag.isBlank() ? null : etag);
+            requireCurrent(change);
+            ops.execute(clusterId, id, Verb.CREATE, attributes, etag);
             audit.finish(event, false, 1, null, Map.of("id", id.format()));
             return new CreatedView(id.format());
         } catch (RuntimeException e) {
