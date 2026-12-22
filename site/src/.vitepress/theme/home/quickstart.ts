@@ -1,4 +1,6 @@
-// The nine quickstart lines of README.md, verbatim. `scripts/check-home.ts` fails the build when one drifts.
+// The commands of README.md, verbatim. `scripts/check-home.ts` fails the build when one drifts.
+export const TRY = 'curl -fsSL https://rahdar.dev/try.yaml | docker compose -f - up';
+
 export const QUICKSTART: readonly string[] = [
   "base=https://raw.githubusercontent.com/sudoitir/rahdar/main/deploy/compose",
   "mkdir -p rahdar/compose rahdar/postgres && cd rahdar/compose   # the compose file mounts ../postgres",

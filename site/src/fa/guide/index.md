@@ -50,6 +50,6 @@ Rahdar روی broker های **موجود** شما کار می‌کند. فقط �
 
 ## بعدی {#next}
 
-- [Quickstart](/fa/guide/quickstart): راه‌اندازی در حدود یک دقیقه
+- [Quickstart](/fa/guide/quickstart): امتحان با بروکرهای نمونه با یک فرمان، یا نصب
 - [Configuration](/fa/guide/configuration): محیطی که Rahdar لازم دارد
 - [Architecture](/reference/architecture) (انگلیسی) و [decision records](/reference/adr/) (انگلیسی)

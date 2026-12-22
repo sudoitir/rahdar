@@ -12,12 +12,18 @@ before its preview, and where the approval gate is on, a second person approves 
 - **Apache Artemis** 2.33.0 and later: live/backup topology with HA roles polled from every
   node, cross-node queues and addresses, message flow, safe message operations,
   request-reply tracing and SQL over your messages.
-- **Apache Kafka** 2.8 and later, KRaft and ZooKeeper mode: consumer, share and classic
+- **Apache Kafka** 2.1 and later, KRaft and ZooKeeper mode: consumer, share and classic
   groups with per-partition lag, previewed offset resets, topic configuration, ACLs,
   hanging transactions, brokers and the controller quorum.
 - **RabbitMQ** 3.13 and later (4.x tested): nodes with their alarms and partitions, virtual hosts,
   bindings, policies, permissions, shovels and federation, classic, quorum and stream queues, and
   streams browsed by offset.
+
+Try it with sample brokers, already registered and with messages moving:
+
+```bash
+curl -fsSL https://rahdar.dev/try.yaml | docker compose -f - up
+```
 
 It works against your **existing** brokers. Register an Artemis cluster from one
 management URL, a Kafka cluster from its bootstrap servers, or a RabbitMQ cluster from its management URLs; nothing here starts or

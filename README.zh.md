@@ -8,7 +8,7 @@
 
 你运行的每一个集群都在同一个资产视图中，延迟如实标为估算值，破坏性操作先预览，审批闸门对人和助手一视同仁。
 
-**[快速开始](#快速开始)** · **[跟随一条消息，2 分钟（英文）](https://rahdar.dev/)** · **[文档](https://rahdar.dev/zh/guide/)**
+**[试用](#试用)** · **[快速开始](#快速开始)** · **[跟随一条消息，2 分钟（英文）](https://rahdar.dev/)** · **[文档](https://rahdar.dev/zh/guide/)**
 
 [English](README.md) · **简体中文** · [فارسی](README.fa.md)
 
@@ -24,9 +24,19 @@
 
 <sub>所有集群在同一个资产视图中：先看谁需要人处理，再看会说明自身把握程度的汇总数字。</sub>
 
+## 试用
+
+一条命令启动 Rahdar 和小型的 Kafka、RabbitMQ、Artemis Broker，它们已经注册好，并且有消息在流动：
+
+```bash
+curl -fsSL https://rahdar.dev/try.yaml | docker compose -f - up
+```
+
+就绪后，它会打印地址、用户名和密码。首次运行约需下载 900 MB，之后约一分钟即可就绪。需要带 Compose 2.23.1 或更高版本的 Docker，以及约 3 GB 内存。它只在你的电脑上响应，也不保留任何数据：按 Ctrl+C 停止，用 `docker compose -p rahdar-try down -v` 删除。
+
 ## 快速开始
 
-用已发布的镜像启动 Rahdar 及其 Postgres。你的 Broker 保持原样：在界面里注册即可，这里不会启动任何 Broker。
+为你自己的 Broker 安装：用已发布的镜像启动 Rahdar 及其 Postgres。你的 Broker 保持原样：在界面里注册即可，这里不会启动任何 Broker。
 
 ```bash
 base=https://raw.githubusercontent.com/sudoitir/rahdar/main/deploy/compose
@@ -80,11 +90,11 @@ docker run -p 8080:8080 \
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/flow-dark.webp"><img src="docs/img/readme/flow-light.webp" alt="Artemis 集群的 Flow 页面：所有路径的总数、可显示的图层，以及目的地与其路由到的订阅组成的图，每条路由标有速率。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/messages-dark.webp"><img src="docs/img/readme/messages-light.webp" alt="从偏移量 5 浏览的 Kafka topic 消息：每条记录的分区、偏移量、时间、键、大小、头部与正文，上方是 SQL WHERE 过滤器。"></picture> |
 | Flow：从生产者经目的地与路由，到订阅与消费者。 | 从任意偏移量浏览任意 topic 的记录，可用 SQL WHERE 过滤。 |
 
-Rahdar 通过 [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker 通信，这是一个开源的 Broker SDK，每个系统一个驱动。各系统共有的界面（资产视图、订阅与目的地、消息浏览、清空、审计记录、API 与 MCP）在每个系统上都能用，并使用该系统自己的术语；某个系统做不到的操作依然可见，置灰并说明原因。
+Rahdar 通过 [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker 通信，这是一个开源的 Broker SDK，每个系统一个驱动。各系统共有的界面（资产视图、订阅与目的地、消息浏览、清空、审计记录、API 与 MCP）在每个系统上都能用，并使用该系统自己的术语；集群做不到的操作不会显示，而是连同原因列在该集群的设置里。
 
 | 系统 | 支持版本 | 指南 |
 | --- | --- | --- |
-| Apache Kafka® | 2.8 及以上，KRaft 与 ZooKeeper 模式 | [Kafka](https://rahdar.dev/guide/kafka) |
+| Apache Kafka® | 2.1 及以上，KRaft 与 ZooKeeper 模式 | [Kafka](https://rahdar.dev/guide/kafka) |
 | RabbitMQ | 3.13 及以上（已测试 4.x） | [RabbitMQ](https://rahdar.dev/guide/rabbitmq) |
 | Apache ActiveMQ® Classic | 5.18 及以上（已测试 6.x） | [ActiveMQ Classic](https://rahdar.dev/zh/guide/activemq) |
 | Apache ActiveMQ® Artemis | 2.33.0 及以上 | [指南](https://rahdar.dev/zh/guide/) |
@@ -150,7 +160,7 @@ Rahdar 把**你运行的每一个集群放进同一个资产视图**，不论 Br
 - **从设计上就对 Broker 友好。** 批量读取（在 Artemis 上，每个节点一次 Jolokia POST，绝不按队列逐个请求）、分层轮询、按节点限流。Rahdar 绝不能成为压垮 Broker 的那根稻草。
 - **默认安全。** 所有破坏性操作都可以先 dry run 并说明影响范围；清空、删除、截断和重置都要按住一个写明数量的按钮来确认。
 - **状态只问 Broker，不看配置。** Artemis 的 HA 角色从每个节点轮询得到，Kafka 集群的健康状况则由它的 Broker 和仲裁形成。
-- **能力限制坦诚相告。** 某项功能不可用时会明确说明，并给出启用它所需的确切 `broker.xml` 配置。绝不让功能悄无声息地消失。
+- **能力限制坦诚相告。** 界面只显示所连集群能做的事。其余的列在 **Supported features** 中，附上原因和启用方法，在 Artemis 上是确切的 `broker.xml` 配置。
 
 Java 25 · Spring Boot 4.2 · PostgreSQL + Liquibase · React 19 + Vite + Mantine 9 · TanStack Router/Query/Virtual · React Flow · [OpenBroker](https://github.com/sudoitir/openbroker) SDK 及其 ActiveMQ Classic、Artemis、Kafka 与 RabbitMQ 驱动 · SSE · 单一容器镜像。详见[架构说明](https://rahdar.dev/reference/architecture)和[全部架构决策记录](https://rahdar.dev/reference/adr/)。
 
@@ -162,7 +172,7 @@ Java 25 · Spring Boot 4.2 · PostgreSQL + Liquibase · React 19 + Vite + Mantin
 [![Reliability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
 [![Security](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
 
-问题和想法请发到[讨论区](https://github.com/sudoitir/rahdar/discussions/categories/q-a)，bug 请提 [issue](https://github.com/sudoitir/rahdar/issues/new/choose)，安全漏洞请走[私密报告](https://github.com/sudoitir/rahdar/security/advisories/new)（见 [SECURITY.md](SECURITY.md)）。自行构建需要 JDK 25、Node 24、Docker 和 [`just`](https://github.com/casey/just#packages)；仓库自带 dev container。
+问题和想法请发到[讨论区](https://github.com/sudoitir/rahdar/discussions/categories/q-a)，bug 请提 [issue](https://github.com/sudoitir/rahdar/issues/new/choose)，安全漏洞请走[私密报告](https://github.com/sudoitir/rahdar/security/advisories/new)（见 [SECURITY.md](SECURITY.md)）。自行构建需要 JDK 25、Node 26、Docker 和 [`just`](https://github.com/casey/just#packages)；仓库自带 dev container。
 
 工程笔记（英文）：<https://rahdar.dev/blog/>
 

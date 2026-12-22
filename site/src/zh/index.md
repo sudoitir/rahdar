@@ -32,8 +32,8 @@ features:
   - title: 状态来自 Broker，而不是配置
     details: 谁是 live，每次轮询都向 live 节点询问。
     link: /zh/guide/
-  - title: 不可用会明说，绝不隐藏
-    details: 控件仍然保留，处于禁用状态，并说明原因以及怎样才能启用。
+  - title: 只显示你的集群能做的事
+    details: 其余的列在 Supported features 中，说明原因以及怎样才能启用。
     link: /zh/guide/
 ---
 
@@ -49,7 +49,7 @@ Rahdar 通过开源的 Broker SDK [OpenBroker](https://github.com/sudoitir/openb
 ## 简短的“不做”清单
 
 - 读不到的数字，它不会显示成 0。
-- 它不会隐藏用不了的按钮。按钮保留，处于禁用状态，并说明原因。
+- 它不会提供你的集群做不到的操作。Supported features 会列出它们，并说明原因。
 - 它不会移动或删除 Kafka 的单条记录。记录不可变，并由所有读者共享。
 - 它不会重置仍有成员的消费者组。
 - 它不会浏览 RabbitMQ 的经典队列或仲裁队列。读取会把消息从它们的消费者手中拿走。
@@ -57,15 +57,16 @@ Rahdar 通过开源的 Broker SDK [OpenBroker](https://github.com/sudoitir/openb
 - 它无法区分以相同配置重新创建的 RabbitMQ 资源。确认对话框会说明这一点。
 - 它不会截断过大的查询。它会拒绝，并给出估算值。
 - 它不会释放你的磁盘、重启你的消费者，也不会启动、停止或托管你的 Broker。
-- 在第一个稳定版本之前，它不承诺 schema 兼容。在此之前，升级可能意味着重建它的数据库。
+- 它不会要求你重建它的数据库。升级会就地修改数据库，并保留你的数据。
 
-## 一条命令装好
+## 一条命令试用
 
 ```bash
-git clone https://github.com/sudoitir/rahdar && cd rahdar
-just up          # 两个 Rahdar 副本 + HAProxy + Postgres，自动生成密钥，并固定到最新发布版本
+curl -fsSL https://rahdar.dev/try.yaml | docker compose -f - up
 ```
 
-你的 Broker 本来就存在：Rahdar 只负责纳管，不会去启动它们。在界面中用 Artemis 管理 URL、Kafka 引导服务器或 RabbitMQ 管理 URL 注册集群，保存之前会检查能否连到每一个 Broker。[完整快速开始 →](/zh/guide/quickstart)
+它会启动 Rahdar 和 Kafka、RabbitMQ、Artemis 示例 Broker，并打印登录方式。约需 3 GB 内存和 900 MB 下载，不保留任何数据。
+
+正式安装时，你的 Broker 本来就存在：Rahdar 只负责纳管，不会去启动它们。在界面中用 Artemis 管理 URL、Kafka 引导服务器或 RabbitMQ 管理 URL 注册集群，保存之前会检查能否连到每一个 Broker。[完整快速开始 →](/zh/guide/quickstart)
 
 <small>Apache、Apache Kafka、Kafka、Apache ActiveMQ、ActiveMQ 与 Artemis 是 Apache 软件基金会的商标；RabbitMQ 是其所有者的商标。Rahdar 与它们没有关联，也未获得它们的认可。</small>

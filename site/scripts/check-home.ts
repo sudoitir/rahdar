@@ -26,7 +26,7 @@ const ALLOWED = [
 ];
 
 const content = await import(join(HOME, 'content.ts'));
-const { QUICKSTART } = await import(join(HOME, 'quickstart.ts'));
+const { QUICKSTART, TRY } = await import(join(HOME, 'quickstart.ts'));
 
 const problems: string[] = [];
 
@@ -57,7 +57,9 @@ for (const link of links) {
 
 // 2. quickstart verbatim
 const readme = (await readFile(resolve(SITE, '..', 'README.md'), 'utf8')).split('\n');
-let at = readme.indexOf(QUICKSTART[0]);
+if (!readme.includes(TRY)) problems.push('the command that tries it is not in README.md: ' + TRY);
+if (!(await exists(join(SRC, 'public/try.yaml')))) problems.push('the sample that command downloads is missing: public/try.yaml');
+const at = readme.indexOf(QUICKSTART[0]);
 if (at < 0) problems.push('quickstart: first line not found in README.md');
 else
   QUICKSTART.forEach((line: string, i: number) => {

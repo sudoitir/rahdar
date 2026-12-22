@@ -17,7 +17,7 @@ import S7Hold from './scenes/S7Hold.vue';
 import S8Arrival from './scenes/S8Arrival.vue';
 import S9Assistant from './scenes/S9Assistant.vue';
 import RealScreens from './sections/RealScreens.vue';
-import ThreeSystems from './sections/ThreeSystems.vue';
+import FourSystems from './sections/FourSystems.vue';
 import FourRules from './sections/FourRules.vue';
 import ShortListOfNo from './sections/ShortListOfNo.vue';
 import AlsoThere from './sections/AlsoThere.vue';
@@ -78,7 +78,7 @@ onBeforeUnmount(() => {
       </div>
       <S9Assistant />
       <RealScreens />
-      <ThreeSystems />
+      <FourSystems />
       <FourRules />
       <ShortListOfNo />
       <AlsoThere />

@@ -8,7 +8,7 @@
 
 هر کلاستری که اجرا می‌کنید در یک estate است، lag به‌عنوان همان تخمینی که هست نشان داده می‌شود، پیش از هر کار مخرب پیش‌نمایش می‌بینید، و دروازهٔ تأییدی که هم انسان‌ها و هم دستیارها را نگه می‌دارد.
 
-**[شروع سریع](#شروع-سریع)** · **[یک پیام را دنبال کنید، ۲ دقیقه](https://rahdar.dev/)** · **[مستندات](https://rahdar.dev/fa/guide/)**
+**[امتحان کنید](#امتحان-کنید)** · **[شروع سریع](#شروع-سریع)** · **[یک پیام را دنبال کنید، ۲ دقیقه](https://rahdar.dev/)** · **[مستندات](https://rahdar.dev/fa/guide/)**
 
 [English](README.md) · [简体中文](README.zh.md) · **فارسی**
 
@@ -26,9 +26,23 @@
 
 <div dir="rtl" align="right">
 
+## امتحان کنید
+
+یک فرمان، Rahdar را همراه با بروکرهای کوچک Kafka، RabbitMQ و Artemis راه می‌اندازد. بروکرها از پیش ثبت شده‌اند و پیام در آن‌ها جریان دارد:
+
+</div>
+
+```bash
+curl -fsSL https://rahdar.dev/try.yaml | docker compose -f - up
+```
+
+<div dir="rtl" align="right">
+
+وقتی آماده شد، نشانی، نام کاربری و گذرواژه را چاپ می‌کند. اجرای اول حدود ۹۰۰ مگابایت دانلود دارد و بعد از آن حدود یک دقیقه طول می‌کشد. به Docker با Compose نسخهٔ 2.23.1 یا بالاتر و حدود ۳ گیگابایت حافظه نیاز دارد، فقط روی کامپیوتر خودتان جواب می‌دهد و چیزی نگه نمی‌دارد: با Ctrl+C متوقفش کنید و با `docker compose -p rahdar-try down -v` پاکش کنید.
+
 ## شروع سریع
 
-Rahdar و Postgres آن، از روی ایمیج منتشرشده. بروکرهایتان همان‌طور که هستند می‌مانند: آن‌ها را در رابط کاربری ثبت می‌کنید و هیچ‌کدام از این دستورها بروکری راه نمی‌اندازد.
+برای نصب روی بروکرهای خودتان: Rahdar و Postgres آن، از روی ایمیج منتشرشده. بروکرهایتان همان‌طور که هستند می‌مانند: آن‌ها را در رابط کاربری ثبت می‌کنید و هیچ‌کدام از این دستورها بروکری راه نمی‌اندازد.
 
 </div>
 
@@ -94,13 +108,13 @@ docker run -p 8080:8080 \
 
 <div dir="rtl" align="right">
 
-Rahdar از طریق [OpenBroker](https://github.com/sudoitir/openbroker)، یک SDK متن‌باز بروکر با یک درایور برای هر سیستم، با بروکرها صحبت می‌کند. صفحه‌هایی که همهٔ سیستم‌ها دارند (estate، subscriptionها و destinationها، مرور پیام‌ها، purge، گزارش ممیزی، API و MCP) روی هر کدام و با واژگان خودِ همان سیستم کار می‌کنند، و کاری که یک سیستم نتواند انجام دهد دیدنی می‌ماند، غیرفعال و همراه با دلیل.
+Rahdar از طریق [OpenBroker](https://github.com/sudoitir/openbroker)، یک SDK متن‌باز بروکر با یک درایور برای هر سیستم، با بروکرها صحبت می‌کند. صفحه‌هایی که همهٔ سیستم‌ها دارند (estate، subscriptionها و destinationها، مرور پیام‌ها، purge، گزارش ممیزی، API و MCP) روی هر کدام و با واژگان خودِ همان سیستم کار می‌کنند، و کاری که یک کلاستر نتواند انجام دهد نشان داده نمی‌شود و همراه با دلیل در تنظیمات همان کلاستر فهرست می‌شود.
 
 </div>
 
 | سیستم | پشتیبانی‌شده | راهنما |
 | --- | --- | --- |
-| Apache Kafka® | نسخهٔ ۲٫۸ و بالاتر، در حالت KRaft و ZooKeeper | [Kafka](https://rahdar.dev/guide/kafka) |
+| Apache Kafka® | نسخهٔ ۲٫۱ و بالاتر، در حالت KRaft و ZooKeeper | [Kafka](https://rahdar.dev/guide/kafka) |
 | RabbitMQ | نسخهٔ ۳٫۱۳ و بالاتر (۴.x آزمایش شده) | [RabbitMQ](https://rahdar.dev/guide/rabbitmq) |
 | Apache ActiveMQ® Classic | نسخهٔ ۵٫۱۸ و بالاتر (۶.x آزمایش شده) | [راهنمای ActiveMQ Classic](https://rahdar.dev/fa/guide/activemq) |
 | Apache ActiveMQ® Artemis | نسخهٔ ۲٫۳۳٫۰ و بالاتر | [راهنما](https://rahdar.dev/fa/guide/) |
@@ -173,7 +187,7 @@ Rahdar **هر کلاستری را که اجرا می‌کنید در یک estate
 - **از پایه، هوای بروکر را دارد.** خواندن‌ها دسته‌ای است (در Artemis، برای هر نود یک POST به Jolokia، هرگز یکی برای هر صف)، polling لایه‌بندی شده و برای هر نود محدودیت نرخ وجود دارد. Rahdar هرگز نباید دلیل از پا افتادن یک بروکر باشد.
 - **پیش‌فرض، ایمنی است.** هر فراخوانی مخرب را می‌شود اول به‌صورت dry run اجرا کرد و دامنهٔ اثرش را می‌گوید، و purge، حذف، truncate و resetها با نگه‌داشتن دکمه‌ای که تعداد را نام می‌برد تأیید می‌شوند.
 - **وضعیت از بروکرها می‌آید، نه از پیکربندی.** نقش‌های HA در Artemis از تک‌تک نودها poll می‌شود، و سلامت یک کلاستر Kafka از بروکرها و quorumش ساخته می‌شود.
-- **صداقت دربارهٔ قابلیت‌ها.** اگر قابلیتی در دسترس نباشد، همین را می‌گوید و دقیقاً همان `broker.xml` لازم برای فعال‌کردنش را نشان می‌دهد. هیچ‌چیز بی‌صدا ناپدید نمی‌شود.
+- **صداقت دربارهٔ قابلیت‌ها.** هر صفحه فقط کاری را نشان می‌دهد که کلاستر متصل می‌تواند انجام دهد. بقیه در **Supported features** با دلیل و راه فعال‌کردن فهرست می‌شوند، که در Artemis همان `broker.xml` دقیق است.
 
 Java 25 · Spring Boot 4.2 · PostgreSQL با Liquibase · React 19 + Vite + Mantine 9 · TanStack Router/Query/Virtual · React Flow · SDK [OpenBroker](https://github.com/sudoitir/openbroker) با درایورهای ActiveMQ Classic، Artemis، Kafka و RabbitMQ · SSE · یک ایمیج کانتینر. [معماری](https://rahdar.dev/reference/architecture) و [همهٔ تصمیم‌های ثبت‌شده](https://rahdar.dev/reference/adr/) را بخوانید.
 
@@ -185,7 +199,7 @@ Java 25 · Spring Boot 4.2 · PostgreSQL با Liquibase · React 19 + Vite + Man
 [![Reliability](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=reliability_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
 [![Security](https://sonarcloud.io/api/project_badges/measure?project=sudoitir_rahdar&metric=security_rating)](https://sonarcloud.io/summary/new_code?id=sudoitir_rahdar)
 
-پرسش‌ها و ایده‌ها را در [Discussions](https://github.com/sudoitir/rahdar/discussions/categories/q-a)، باگ‌ها را در [issues](https://github.com/sudoitir/rahdar/issues/new/choose) و آسیب‌پذیری‌ها را از طریق [گزارش خصوصی](https://github.com/sudoitir/rahdar/security/advisories/new) ([SECURITY.md](SECURITY.md)) مطرح کنید. برای بیلد به JDK 25، Node 24، Docker و [`just`](https://github.com/casey/just#packages) نیاز دارید؛ یک dev container هم آماده است.
+پرسش‌ها و ایده‌ها را در [Discussions](https://github.com/sudoitir/rahdar/discussions/categories/q-a)، باگ‌ها را در [issues](https://github.com/sudoitir/rahdar/issues/new/choose) و آسیب‌پذیری‌ها را از طریق [گزارش خصوصی](https://github.com/sudoitir/rahdar/security/advisories/new) ([SECURITY.md](SECURITY.md)) مطرح کنید. برای بیلد به JDK 25، Node 26، Docker و [`just`](https://github.com/casey/just#packages) نیاز دارید؛ یک dev container هم آماده است.
 
 </div>
 

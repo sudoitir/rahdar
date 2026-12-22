@@ -9,7 +9,7 @@
 Every cluster you run in one estate, lag shown as the estimate it is, a preview before
 anything destructive, and an approval gate that holds people and assistants alike.
 
-**[Quickstart](#quickstart)** · **[Follow one message, 2 min](https://rahdar.dev/)** · **[Docs](https://rahdar.dev/guide/)**
+**[Try it](#try-it)** · **[Quickstart](#quickstart)** · **[Follow one message, 2 min](https://rahdar.dev/)** · **[Docs](https://rahdar.dev/guide/)**
 
 **English** · [简体中文](README.zh.md) · [فارسی](README.fa.md)
 
@@ -27,9 +27,21 @@ anything destructive, and an approval gate that holds people and assistants alik
 
 <sub>Every cluster in one estate: what needs someone first, then totals that say how sure they are.</sub>
 
+## Try it
+
+One command starts Rahdar with small Kafka, RabbitMQ and Artemis brokers, already registered and with messages moving:
+
+```bash
+curl -fsSL https://rahdar.dev/try.yaml | docker compose -f - up
+```
+
+When it is ready it prints the address, the user name and the password. The first run downloads about 900 MB; after that
+it takes about a minute. It needs Docker with Compose 2.23.1 or later and about 3 GB of memory, answers on your computer
+only, and keeps nothing: press Ctrl+C to stop it, and `docker compose -p rahdar-try down -v` removes it.
+
 ## Quickstart
 
-Rahdar and its Postgres, from the published image. Your brokers stay as they are: you
+To install it for your own brokers: Rahdar and its Postgres, from the published image. Your brokers stay as they are: you
 register them in the UI, and nothing here starts one.
 
 ```bash
@@ -93,8 +105,8 @@ first login are in the [configuration guide](https://rahdar.dev/guide/configurat
 Rahdar talks to brokers through [OpenBroker](https://github.com/sudoitir/openbroker), an
 open-source broker SDK with a driver per system. The screens every system shares (the
 estate, subscriptions and destinations, browsing, purge, the audit trail, the API and MCP)
-work on each, in that system's own words, and an action a system cannot do stays visible,
-disabled, with the reason.
+work on each, in that system's own words, and what a cluster
+cannot do is left out and listed in its settings with the reason.
 
 | System | Supported | Guide |
 | --- | --- | --- |
@@ -267,8 +279,8 @@ Four rules hold everywhere in the product:
 - **State comes from the brokers, not from config.** Artemis HA roles are polled from
   every node, a Kafka cluster's health is formed from its brokers and its quorum, and a RabbitMQ
   cluster's from its nodes, their alarms and its replicated queues.
-- **Honest capability gating.** An unavailable feature says so and shows the exact
-  `broker.xml` that enables it. Nothing silently disappears.
+- **Honest capability gating.** A screen shows only what the connected cluster can do. **Supported features**
+  lists the rest with the reason and how to turn it on, on Artemis the exact `broker.xml`.
 
 Java 25 · Spring Boot 4.2 · PostgreSQL with Liquibase · React 19 + Vite + Mantine 9 ·
 TanStack Router/Query/Virtual · React Flow · the [OpenBroker](https://github.com/sudoitir/openbroker)
@@ -287,7 +299,7 @@ SDK and its ActiveMQ Classic, Artemis, Kafka and RabbitMQ drivers · SSE · one 
 Questions and ideas go to [Discussions](https://github.com/sudoitir/rahdar/discussions/categories/q-a),
 bugs to [issues](https://github.com/sudoitir/rahdar/issues/new/choose), and
 vulnerabilities to [private reporting](https://github.com/sudoitir/rahdar/security/advisories/new)
-([SECURITY.md](SECURITY.md)). To build it, you need JDK 25, Node 24, Docker and
+([SECURITY.md](SECURITY.md)). To build it, you need JDK 25, Node 26, Docker and
 [`just`](https://github.com/casey/just#packages); a dev container is included.
 
 Engineering notes: <https://rahdar.dev/blog/>

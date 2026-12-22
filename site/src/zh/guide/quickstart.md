@@ -6,9 +6,24 @@ description: "用已发布的镜像启动 Rahdar 和 PostgreSQL，登录后注�
 
 # 快速开始 {#quickstart}
 
-Rahdar 只需要两样东西：一个 PostgreSQL 数据库，以及能访问各 broker 管理端点的网络。你的 Kafka、RabbitMQ 和 Artemis 集群本来就存在，通过界面注册即可。这里不会启动任何 broker。
+## 试用 {#try-it}
 
-## 运行 {#run-it}
+一条命令启动 Rahdar 和小型的 Kafka、RabbitMQ、Artemis broker，它们已经注册好，并且有消息在流动：
+
+```bash
+curl -fsSL https://rahdar.dev/try.yaml | docker compose -f - up
+```
+
+就绪后，它会打印地址、用户名和密码。首次运行约需下载 900 MB，之后约一分钟即可就绪。
+
+- **所需环境**：带 Compose 2.23.1 或更高版本的 Docker，以及约 3 GB 内存。要换端口，在 `docker compose` 前加上 `RAHDAR_TRY_PORT=9090`。
+- **里面特意留了问题**：一个 Kafka 消费者组越落越远，RabbitMQ 放弃了一些发票消息。
+- **也可以注册你自己的 broker**。从里面访问本机上的 broker，地址是 `host.docker.internal`；Kafka broker 通告的地址也必须能从 Rahdar 访问。
+- **不保留任何数据。** 它只在你的电脑上响应。按 Ctrl+C 停止，用 `docker compose -p rahdar-try down -v` 删除。
+
+## 安装 {#install-it}
+
+Rahdar 需要一个 PostgreSQL 数据库，以及能访问你的 broker 的网络。你的 Kafka、RabbitMQ、ActiveMQ Classic 和 Artemis 集群保持原样：在界面里注册即可，这里不会启动任何 broker。
 
 用已发布的镜像启动 Rahdar 和它的 Postgres：
 
@@ -85,7 +100,7 @@ docker run -p 8080:8080 \
 | 证书不受信任，或与主机名不匹配 | TLS 失败。 | 提供一个信任 broker 证书的 TLS bundle，并确认证书包含所通告的地址。 |
 | 认证失败 | broker 拒绝了凭据。 | 检查 mechanism、用户名和密钥。 |
 | 该账号无权描述集群 | 凭据已被接受，但账号缺少权限。 | 授予集群上的 `Describe` 权限。这与密码被拒绝是两回事。 |
-| 不支持此 Kafka 版本 | 集群版本低于 2.8。 | 参见 [支持的 broker 版本](/zh/guide/supported-versions)。 |
+| 不支持此 Kafka 版本 | 集群版本低于 2.1。 | 参见 [支持的 broker 版本](/zh/guide/supported-versions)。 |
 
 bootstrap server 可能有应答，而某个 broker 通告的却是 Rahdar 连不上的地址，例如只能在集群内部网络中解析的名称。此时检查结果会列出该 broker 及其通告地址，并标为未连通：broker 的 **advertised listeners** 必须能从 Rahdar 访问。如果一部分 broker 连上了，另一部分没有，你仍可以在确认警告后注册，该集群会显示为降级状态。
 
@@ -98,19 +113,6 @@ bootstrap server 可能有应答，而某个 broker 通告的却是 Rahdar 连�
 ### Apache Artemis {#apache-artemis}
 
 填一个 broker 的管理 URL 就够了。注册方式，以及首次启动时报告的能力缺口，参见 [Apache Artemis](/zh/guide/artemis#register-a-cluster)。
-
-## 用一次性 broker 试用 {#try-it-against-throwaway-brokers}
-
-如果想在连接真实环境之前先看看效果，仓库带了一套开发栈。它会**从源码构建 Rahdar**，并且**只启动 Artemis 主备对**：两组 live/backup 对，灌入看起来像真实生产环境的流量，包括一个没有消费者、因此深度不断增长的地址，一批真实的死信积压，以及一个已停止的节点。它不会启动任何 Kafka 或 RabbitMQ 集群。
-
-```bash
-just dev-up                          # Postgres + an Artemis pair + Rahdar
-ADMIN_PASSWORD=… NEW_ADMIN_PASSWORD=… just demo   # a second pair, plus realistic traffic
-```
-
-`just dev-up` 打印的密码只能用一次：在改掉之前，Rahdar 会拒绝其他一切操作。`NEW_ADMIN_PASSWORD` 是你自己选的新密码，种子脚本在首次运行时替你完成修改。它还会为 `admin` 设置验证器应用（该角色要求），并打印 `ADMIN_TOTP_SECRET`。之后再运行，以及运行 `just shots`，需要把 `ADMIN_PASSWORD` 设为新密码，把 `ADMIN_TOTP_SECRET` 设为该密钥。
-
-这套种子数据不会直接写入 `metric_sample` 或 `subscription_snapshot`，流量是通过 broker 自带的 CLI 生产和消费出来的，所以图表里是实测值，不是虚构的数据。
 
 ## 下一步 {#next}
 

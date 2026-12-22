@@ -1,16 +1,34 @@
 ---
 title: Quickstart
 seoTitle: "Quickstart: install with Docker Compose | Rahdar"
-description: Run Rahdar and its Postgres from the published image, sign in, and register your first Kafka, RabbitMQ or Artemis cluster.
+description: Try Rahdar with sample brokers in one command, or install it with its Postgres, sign in, and register your first Kafka, RabbitMQ or Artemis cluster.
 ---
 
 # Quickstart
 
-Rahdar needs two things: a PostgreSQL database, and network reach to your
-brokers' management endpoints. Your Kafka, RabbitMQ and Artemis clusters already exist and are
-registered through the UI. Nothing here starts a broker.
+## Try it
 
-## Run it
+One command starts Rahdar with small Kafka, RabbitMQ and Artemis brokers, already registered and with messages moving:
+
+```bash
+curl -fsSL https://rahdar.dev/try.yaml | docker compose -f - up
+```
+
+When it is ready it prints the address, the user name and the password. The first run downloads about 900 MB; after that
+it takes about a minute.
+
+- **It needs** Docker with Compose 2.23.1 or later and about 3 GB of memory. For another port, put `RAHDAR_TRY_PORT=9090`
+  before `docker compose`.
+- **Something is wrong in it, on purpose**: a Kafka consumer group falls behind, and RabbitMQ gives up on invoices.
+- **Your own brokers** can be registered in it too. A broker on the same computer is `host.docker.internal` from there,
+  and a Kafka broker must also advertise an address that Rahdar reaches.
+- **Nothing is kept.** It answers on your computer only. Press Ctrl+C to stop it, and remove it with
+  `docker compose -p rahdar-try down -v`.
+
+## Install it
+
+Rahdar needs a PostgreSQL database, and network reach to your brokers. Your Kafka, RabbitMQ, ActiveMQ Classic and
+Artemis clusters stay as they are: you register them in the UI, and nothing here starts one.
 
 Rahdar and its Postgres, from the published image:
 
@@ -122,7 +140,7 @@ quorum or why it is unavailable, and what the account may do. A failed check nam
 | The certificate is not trusted, or does not match the host name | TLS failed. | Give a TLS bundle that trusts the broker's certificate, and check that it names the advertised address. |
 | Authentication failed | The broker rejected the credentials. | Check the mechanism, the username and the secret. |
 | The account may not describe the cluster | The credentials were accepted, but the account lacks the permission. | Grant `Describe` on the cluster. This is different from a rejected password. |
-| This Kafka version is not supported | The cluster is older than 2.8. | See [Supported broker versions](/guide/supported-versions). |
+| This Kafka version is not supported | The cluster is older than 2.1. | See [Supported broker versions](/guide/supported-versions). |
 
 A bootstrap server may answer while a broker advertises an address Rahdar cannot reach, for example a name
 that only resolves inside the cluster's network. The check then names that broker and its advertised address as
@@ -139,28 +157,6 @@ The management URLs, the optional AMQP endpoints and the account are on [RabbitM
 ### Apache Artemis
 
 One broker's management URL is enough. Registration and the capability gaps a first launch reports are on [Apache Artemis](/guide/artemis#register-a-cluster).
-
-## Try it against throwaway brokers
-
-If you want to see it working before pointing it at anything real, the repository ships a dev stack. It **builds
-Rahdar from source** and starts **Artemis pairs only**: two live/backup pairs, filled with traffic that looks like
-a working estate, including one address with no consumer so depth climbs, a real dead-letter backlog, and one
-stopped node. It starts no Kafka or RabbitMQ cluster.
-
-```bash
-just dev-up                          # Postgres + an Artemis pair + Rahdar
-ADMIN_PASSWORD=… NEW_ADMIN_PASSWORD=… just demo   # a second pair, plus realistic traffic
-```
-
-The password `just dev-up` prints is one-time: Rahdar refuses everything else until it
-is changed. `NEW_ADMIN_PASSWORD` is the one you choose; the seed changes it for you on
-the first run. It also sets up an authenticator app for `admin`, which its role requires,
-and prints `ADMIN_TOTP_SECRET`. Later runs, and `just shots`, need
-`ADMIN_PASSWORD` set to the new password and `ADMIN_TOTP_SECRET` to that secret.
-
-Nothing in that seed writes to `metric_sample` or `subscription_snapshot` directly —
-the traffic is produced and consumed through the broker's own CLI, so the charts
-are measurements rather than fiction.
 
 ## Next
 
