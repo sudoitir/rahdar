@@ -2,7 +2,7 @@
 
 - **Status**: accepted; supersedes in part [ADR-0088](0088-path-filtered-ci-and-releases.md)
   (the site's pull-request build and the release trigger's path list) and
-  [ADR-0124](0124-codeql-and-osv-scanner-run-in-ci.md) (OSV on every pull request); decision 5 superseded by [ADR-0129](0129-releases-tag-the-merge-commit-and-commit-nothing.md); the up-to-date rule of decisions 1 and 2 is met by the author's rebase since [ADR-0278](0278-a-pull-request-is-brought-up-to-date-by-its-author.md); Maven Central publishing is a maintainer's step since [ADR-0205](0205-a-maintainer-publishes-releases-to-maven-central.md); main publishes `:dev` and a stable release is cut by hand since [ADR-0229](0229-stable-releases-are-cut-by-hand.md)
+  [ADR-0124](0124-codeql-and-osv-scanner-run-in-ci.md) (OSV on every pull request); decision 5 superseded by [ADR-0129](0129-releases-tag-the-merge-commit-and-commit-nothing.md); the up-to-date rule of decisions 1 and 2 is gone since [ADR-0280](0280-a-pull-request-merges-on-its-own-green-check.md); Maven Central publishing is a maintainer's step since [ADR-0205](0205-a-maintainer-publishes-releases-to-maven-central.md); main publishes `:dev` and a stable release is cut by hand since [ADR-0229](0229-stable-releases-are-cut-by-hand.md)
 - **Date**: 2026-09-29
 - **Deciders**: Mahdi Amirabdollahi
 

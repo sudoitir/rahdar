@@ -1,6 +1,6 @@
 # ADR-0278: A pull request is brought up to date by its author
 
-- **Status**: accepted; supersedes [ADR-0170](0170-auto-update-keeps-pull-requests-up-to-date.md) and keeps the
+- **Status**: accepted; decision 2 superseded by [ADR-0280](0280-a-pull-request-merges-on-its-own-green-check.md); supersedes [ADR-0170](0170-auto-update-keeps-pull-requests-up-to-date.md) and keeps the
   up-to-date rule of [ADR-0126](0126-pull-requests-verify-main-releases-what-changed.md)
 - **Date**: 2026-12-21
 - **Deciders**: Mahdi Amirabdollahi
