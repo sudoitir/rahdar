@@ -28,7 +28,7 @@ describe('the Message search feature', () => {
       ),
     );
     const route = sqlFeature.routes?.cluster?.[0];
-    const thrown = await (route?.options.beforeLoad as (o: unknown) => Promise<unknown>)({
+    const thrown = await (route!.options.beforeLoad as (o: unknown) => Promise<unknown>)({
       params: { clusterId: 'c1' },
     }).catch((e: unknown) => e);
     vi.unstubAllGlobals();

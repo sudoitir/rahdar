@@ -1,4 +1,4 @@
-# ADR-0277: A pull request is brought up to date by its author
+# ADR-0278: A pull request is brought up to date by its author
 
 - **Status**: accepted; supersedes [ADR-0170](0170-auto-update-keeps-pull-requests-up-to-date.md) and keeps the
   up-to-date rule of [ADR-0126](0126-pull-requests-verify-main-releases-what-changed.md)

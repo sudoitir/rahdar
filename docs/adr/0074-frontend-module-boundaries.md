@@ -1,6 +1,6 @@
 # ADR-0074: Frontend module boundaries are enforced with eslint-plugin-boundaries
 
-- **Status**: accepted
+- **Status**: accepted; amended by [ADR-0277](0277-the-web-is-linted-by-oxlint-and-type-tools-stand-alone.md) (Oxlint runs the plugin, and the edges are data in `web/lint/boundaries.ts`)
 - **Date**: 2026-09-13
 - **Deciders**: Mahdi Amirabdollahi
 - **Depends on**: [ADR-0069](0069-kernel-plugin-modular-monolith.md), [ADR-0070](0070-extension-contract-and-feature-manifest.md)

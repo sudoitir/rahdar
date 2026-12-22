@@ -1,6 +1,6 @@
 # ADR-0170: Auto-update keeps pull requests up to date
 
-- **Status**: superseded by [ADR-0277](0277-a-pull-request-is-brought-up-to-date-by-its-author.md); superseded [ADR-0169](0169-a-merge-queue-tests-the-commit-it-merges.md)
+- **Status**: superseded by [ADR-0278](0278-a-pull-request-is-brought-up-to-date-by-its-author.md); superseded [ADR-0169](0169-a-merge-queue-tests-the-commit-it-merges.md)
   and keeps the rule of [ADR-0126](0126-pull-requests-verify-main-releases-what-changed.md)
 - **Date**: 2026-10-06
 - **Deciders**: Mahdi Amirabdollahi

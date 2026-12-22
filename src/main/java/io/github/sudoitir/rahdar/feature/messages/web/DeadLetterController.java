@@ -51,8 +51,11 @@ public class DeadLetterController {
     }
 
     @GetMapping("/mappings")
-    public PagedView<DeadLetterMapping> mappings(@PathVariable UUID clusterId) {
-        return ResourceQuery.ofPage(null, null).paginate(mappings.list(clusterId), null);
+    public PagedView<DeadLetterMapping> mappings(
+            @PathVariable UUID clusterId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return ResourceQuery.ofPage(page, size).paginate(mappings.list(clusterId), null);
     }
 
     @PutMapping("/mappings")
@@ -67,8 +70,11 @@ public class DeadLetterController {
     }
 
     @GetMapping("/rules")
-    public PagedView<DeadLetterRule> rules(@PathVariable UUID clusterId) {
-        return ResourceQuery.ofPage(null, null).paginate(conventions.list(clusterId), null);
+    public PagedView<DeadLetterRule> rules(
+            @PathVariable UUID clusterId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return ResourceQuery.ofPage(page, size).paginate(conventions.list(clusterId), null);
     }
 
     @PostMapping("/rules")
@@ -95,8 +101,11 @@ public class DeadLetterController {
     }
 
     @GetMapping("/exclusions")
-    public PagedView<DeadLetterExclusion> exclusions(@PathVariable UUID clusterId) {
-        return ResourceQuery.ofPage(null, null).paginate(exclusions.list(clusterId), null);
+    public PagedView<DeadLetterExclusion> exclusions(
+            @PathVariable UUID clusterId,
+            @RequestParam(required = false) Integer page,
+            @RequestParam(required = false) Integer size) {
+        return ResourceQuery.ofPage(page, size).paginate(exclusions.list(clusterId), null);
     }
 
     @PutMapping("/exclusions")

@@ -240,9 +240,12 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npm run build
+      # The build uses the committed types, so they are generated here to compare.
       - name: Fail on a stale generated API schema
-        run: git diff --exit-code src/kernel/api/schema.d.ts
+        run: |
+          npm run gen:api
+          git diff --exit-code src/kernel/api/schema.d.ts
+      - run: npm run build
       # The published TypeScript client compiles against the schema just generated (ADR-0151).
       - name: Build the TypeScript client
         run: node packages/client/build.mjs 2026.01.0

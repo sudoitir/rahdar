@@ -35,6 +35,7 @@ import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.audit.internal.AuditRowWriter;
+import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -53,6 +54,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.security.access.AccessDeniedException;
+import tools.jackson.databind.json.JsonMapper;
 
 /** A quota preview writes nothing, a release re-checks its etag, and a default's reach is never guessed. */
 class KafkaQuotaChangesTest {
@@ -106,6 +108,25 @@ class KafkaQuotaChangesTest {
     private static QuotaChangeParams held(String etag) {
         return new QuotaChangeParams(
                 CLUSTER, APP_PARTS, Map.of(LIMIT, 524_288.0), List.of(), Map.of(LIMIT, 2_097_152.0), etag, true);
+    }
+
+    /** A held request is bound to the canonical form of its parameters, which has no floating-point numbers. */
+    @Test
+    void aQuotaChangeCanBeHeldForApproval() {
+        QuotaChangeParams asked = new QuotaChangeParams(
+                CLUSTER,
+                APP_PARTS,
+                Map.of("request_percentage", 12.5),
+                List.of(),
+                Map.of(LIMIT, 2_097_152.0),
+                "e1",
+                true);
+
+        String canonical = CanonicalJson.write(asked);
+        QuotaChangeParams read = JsonMapper.builder().build().readValue(canonical, QuotaChangeParams.class);
+
+        assertThat(read).isEqualTo(asked);
+        assertThat(CanonicalJson.write(read)).isEqualTo(canonical);
     }
 
     @Test

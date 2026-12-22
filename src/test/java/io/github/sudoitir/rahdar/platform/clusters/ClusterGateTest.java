@@ -353,7 +353,9 @@ class ClusterGateTest extends PostgresIntegrationTest {
                 .containsExactlyInAnyOrder(
                         "/connection/credentials/password",
                         "/connection/credentials/token",
-                        "/connection/coreCredentials/password");
+                        "/connection/coreCredentials/password",
+                        "/connection/registryCredentials",
+                        "/connection/connectCredentials");
         assertThat(clusterRegisterOperation.summary(request)).isEqualTo("Register cluster prod-eu");
         assertThat(clusterRegisterOperation.traits(request)).isEqualTo(Set.of(Trait.ACCESS_CONTROL));
         assertThat(clusterRegisterOperation.estimate(request).etag())
@@ -414,8 +416,12 @@ class ClusterGateTest extends PostgresIntegrationTest {
                 .containsExactlyInAnyOrder(
                         "/management/password",
                         "/core/password",
+                        "/connection/management/password",
+                        "/connection/core/password",
                         "/connection/credentials/password",
-                        "/connection/credentials/token");
+                        "/connection/credentials/token",
+                        "/connection/registryCredentials",
+                        "/connection/connectCredentials");
         assertThat(clusterUpdateOperation.display(params).toString())
                 .doesNotContain("s3cret")
                 .contains("cleared");

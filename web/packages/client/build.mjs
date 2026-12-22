@@ -28,8 +28,7 @@ if (!/^\d/.test(fetchVersion ?? ''))
 rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 // The types come from the document itself, so the client cannot drift from it. src/schema.d.ts is not committed.
-execFileSync('npx', ['openapi-typescript', 'openapi.json', '-o', join(here, 'src/schema.d.ts')], {
-  cwd: web,
+execFileSync(process.execPath, [join(web, 'tools/openapi/generate.mjs'), join(here, 'src/schema.d.ts')], {
   stdio: 'inherit',
 });
 execFileSync('npx', ['tsc', '-p', join(here, 'tsconfig.json')], { cwd: web, stdio: 'inherit' });

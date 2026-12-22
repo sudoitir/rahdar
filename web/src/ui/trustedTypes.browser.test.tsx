@@ -35,10 +35,10 @@ describe('Trusted Types enforcement', () => {
     const element = document.createElement('div');
 
     expect(() => {
-      // eslint-disable-next-line no-restricted-syntax -- The point of the test: this sink must refuse.
+      // oxlint-disable-next-line rahdar/no-raw-html -- The point of the test: this sink must refuse.
       element.innerHTML = PAYLOADS[0];
     }).toThrow(TypeError);
-    // eslint-disable-next-line no-restricted-syntax -- A string without markup is what Mantine's CSS is.
+    // oxlint-disable-next-line rahdar/no-raw-html -- A string without markup is what Mantine's CSS is.
     element.innerHTML = 'a > b { color: red }';
     expect(element.textContent).toBe('a > b { color: red }');
   });

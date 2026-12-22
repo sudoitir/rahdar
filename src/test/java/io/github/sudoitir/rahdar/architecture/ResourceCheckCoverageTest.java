@@ -165,6 +165,12 @@ class ResourceCheckCoverageTest {
                     "system.activemq.ActiveMqTransferStaging",
                     "broker primitive behind TransferStaging; the transfer services check before they call it"),
             Map.entry(
+                    "platform.mcp.McpRunbookPrompts.investigateSubscription",
+                    "writes the name into a runbook's text and reads nothing; each tool the runbook names checks"),
+            Map.entry(
+                    "platform.mcp.McpRunbookPrompts.beforeYouPurge",
+                    "writes the name into a runbook's text and reads nothing; each tool the runbook names checks"),
+            Map.entry(
                     "platform.scrape.QueueSnapshotUpsert",
                     "the scrape's own bookkeeping, driven by the broker and no caller"),
             Map.entry(
