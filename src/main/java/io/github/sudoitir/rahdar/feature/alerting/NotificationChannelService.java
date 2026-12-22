@@ -197,8 +197,8 @@ public class NotificationChannelService {
     private String keyOf(UUID channelId, Notifying rules) {
         return approvalRoutes
                 .find(channelId)
-                .map(routed -> SeenState.key(new NotifyingAndTelling(
-                        rules.ruleIds(), routed.route().facts())))
+                .map(routed -> SeenState.key(
+                        new NotifyingAndTelling(rules.ruleIds(), routed.route().facts())))
                 .orElseGet(() -> SeenState.key(rules));
     }
 

@@ -7,8 +7,8 @@ import io.github.sudoitir.rahdar.feature.alerting.AlertPermissions;
 import io.github.sudoitir.rahdar.feature.alerting.ApprovalNoticeContent;
 import io.github.sudoitir.rahdar.feature.alerting.ApprovalNoticeEvent;
 import io.github.sudoitir.rahdar.feature.alerting.ApprovalRouteService;
-import io.github.sudoitir.rahdar.feature.alerting.NotificationChannelService;
 import io.github.sudoitir.rahdar.feature.alerting.NoticeMessage;
+import io.github.sudoitir.rahdar.feature.alerting.NotificationChannelService;
 import io.github.sudoitir.rahdar.feature.alerting.OutboundNoticeService;
 import io.github.sudoitir.rahdar.feature.alerting.web.ApprovalRouteViews.ApprovalNoticeRouteRequest;
 import io.github.sudoitir.rahdar.feature.alerting.web.ApprovalRouteViews.ApprovalNoticeRouteView;
@@ -314,8 +314,8 @@ class ApprovalNoticesIntegrationTest extends GatedAccessTestBase {
     void whatOneTransactionDoesToManyRequestsIsToldInItsOrder() {
         route(ApprovalNoticeContent.SUMMARY);
 
-        transactions.executeWithoutResult(status -> IntStream.range(0, 250)
-                .forEach(i -> events.publishEvent(change("Purge queue " + i, List.of()))));
+        transactions.executeWithoutResult(status ->
+                IntStream.range(0, 250).forEach(i -> events.publishEvent(change("Purge queue " + i, List.of()))));
 
         assertThat(told())
                 .isEqualTo(IntStream.range(0, 250)
@@ -341,7 +341,8 @@ class ApprovalNoticesIntegrationTest extends GatedAccessTestBase {
     @ValueSource(strings = {"approval_notice_route", "cluster", "plugin_install"})
     void aReadThatWaitsUndoesNoDecision(String table) throws Exception {
         route(ApprovalNoticeContent.SUMMARY);
-        jdbc.update("UPDATE approval_notice_route SET stands_aside_for = 'acme-approvals' WHERE channel_id = ?", channel);
+        jdbc.update(
+                "UPDATE approval_notice_route SET stands_aside_for = 'acme-approvals' WHERE channel_id = ?", channel);
         CountDownLatch locked = new CountDownLatch(1);
         CountDownLatch decided = new CountDownLatch(1);
         CompletableFuture<Void> other = CompletableFuture.runAsync(() -> transactions.executeWithoutResult(status -> {
@@ -408,8 +409,7 @@ class ApprovalNoticesIntegrationTest extends GatedAccessTestBase {
 
         assertThat(told())
                 .as("the end knows the other cluster too")
-                .containsExactly(
-                        "An approval request waits for a decision", "An approval request was cancelled");
+                .containsExactly("An approval request waits for a decision", "An approval request was cancelled");
         assertThat(payloads()).doesNotContain("-target", target.toString(), "Copy", "-source");
     }
 
@@ -585,18 +585,18 @@ class ApprovalNoticesIntegrationTest extends GatedAccessTestBase {
     void aRouteIsHeldThenMadeChangedAndDeleted() {
         arm();
 
-        UUID made = hold(
-                ops, () -> routes.set(channel, request(ApprovalNoticeContent.SUMMARY, List.of(source), null)));
+        UUID made = hold(ops, () -> routes.set(channel, request(ApprovalNoticeContent.SUMMARY, List.of(source), null)));
         assertTraits("approval-notice-route.set", Trait.SETTINGS);
         assertThat(lastRequest("approval-notice-route.set").scope()).isEqualTo(OperationScope.GLOBAL);
-        assertThat(lastRequest("approval-notice-route.set").display().toString()).contains(name + "-source");
+        assertThat(lastRequest("approval-notice-route.set").display().toString())
+                .contains(name + "-source");
         approve(bob, made);
         awaitState(made, HeldState.SUCCEEDED);
         signIn(ops);
         assertThat(routes.get(channel).clusterIds()).containsExactly(source);
 
-        UUID changed = hold(
-                ops, () -> routes.set(channel, request(ApprovalNoticeContent.MINIMAL, List.of(source), null)));
+        UUID changed =
+                hold(ops, () -> routes.set(channel, request(ApprovalNoticeContent.MINIMAL, List.of(source), null)));
         assertTraits("approval-notice-route.set", Trait.SETTINGS, Trait.DESTRUCTIVE);
         approve(bob, changed);
         awaitState(changed, HeldState.SUCCEEDED);
@@ -614,7 +614,8 @@ class ApprovalNoticesIntegrationTest extends GatedAccessTestBase {
         route(ApprovalNoticeContent.SUMMARY);
         arm();
         UUID id = hold(ops, () -> routes.set(channel, request(ApprovalNoticeContent.MINIMAL, null, null)));
-        jdbc.update("UPDATE approval_notice_route SET cluster_ids = ARRAY[?::uuid] WHERE channel_id = ?", source, channel);
+        jdbc.update(
+                "UPDATE approval_notice_route SET cluster_ids = ARRAY[?::uuid] WHERE channel_id = ?", source, channel);
 
         approve(bob, id);
 
@@ -663,6 +664,7 @@ class ApprovalNoticesIntegrationTest extends GatedAccessTestBase {
                 .toList();
         assertThat(mine).extracting(ApprovalNoticeRouteView::channelEnabled).containsExactly(true, false);
         assertThat(routes.list().hasNext()).isFalse();
+        assertThat(mine).as("this context has no public address").noneMatch(ApprovalNoticeRouteView::linked);
     }
 
     @Test
@@ -670,8 +672,8 @@ class ApprovalNoticesIntegrationTest extends GatedAccessTestBase {
         signIn(ops);
         assertThatThrownBy(() -> routes.set(UUID.randomUUID(), request(ApprovalNoticeContent.SUMMARY, null, null)))
                 .isInstanceOf(NotFoundException.class);
-        assertThatThrownBy(() -> routes.set(
-                        channel, request(ApprovalNoticeContent.SUMMARY, List.of(UUID.randomUUID()), null)))
+        assertThatThrownBy(() ->
+                        routes.set(channel, request(ApprovalNoticeContent.SUMMARY, List.of(UUID.randomUUID()), null)))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("clusterIds");
         signIn(newUser(AlertPermissions.ALERT_READ));

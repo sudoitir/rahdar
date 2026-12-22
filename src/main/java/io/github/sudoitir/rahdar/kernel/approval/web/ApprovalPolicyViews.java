@@ -88,7 +88,8 @@ public final class ApprovalPolicyViews {
                     nullable = true,
                     description =
                             "While a plugin decides: its permission whose holders manage policies. They get approval:manage where"
-                                    + " they hold it. The plugin's approvers get approval:decide in any case.")
+                                    + " they hold it. The one in the file when absent. The plugin's approvers get approval:decide"
+                                    + " in any case.")
             String managePermission,
 
             @Schema(description = "Take the other policies when one cannot be taken. False when absent.")
@@ -113,7 +114,8 @@ public final class ApprovalPolicyViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "What happens to each entry of notificationRoutes. One that is left out holds nothing back.")
+                    description =
+                            "What happens to each entry of notificationRoutes. One that is left out holds nothing back.")
             List<ImportedRouteView> notificationRoutes) {
 
         static ApprovalPolicyImportView of(PolicyFiles.Imported imported) {

@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.approval.policy;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.NoticeRoute;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policy;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Version;
@@ -37,7 +38,15 @@ public record ApprovalPolicyFile(
                 nullable = true,
                 description =
                         "Which notification channels are told about approval requests. Absent says nothing about them.")
-        List<FileRoute> notificationRoutes) {
+        List<FileRoute> notificationRoutes,
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        @Schema(
+                nullable = true,
+                description =
+                        "Written by an approval plugin: its permission whose holders manage its policies. An import uses it when"
+                                + " the request names none. An export of the policies here leaves it out.")
+        String managePermission) {
 
     public static final String FORMAT = "approval-policies";
     public static final int FORMAT_VERSION = 1;
@@ -77,15 +86,26 @@ public record ApprovalPolicyFile(
         MINIMAL
     }
 
+    /** What a channel can be told about, under the names of {@link HeldEvent.Kind}. */
+    public enum RouteEvent {
+        REQUESTED,
+        APPROVED,
+        REJECTED,
+        CANCELLED,
+        EXPIRED,
+        SUCCEEDED,
+        FAILED,
+        REFUSED,
+        OUTCOME_UNKNOWN
+    }
+
     @Schema(name = "ApprovalPolicyFileRoute")
     public record FileRoute(
             @Schema(requiredMode = REQUIRED, description = "The id of the notification channel.")
             UUID channelId,
 
-            @Schema(
-                    requiredMode = REQUIRED,
-                    description = "What it is told about: any but VOTE_REFUSED and EXECUTING.")
-            List<HeldEvent.Kind> events,
+            @Schema(requiredMode = REQUIRED, description = "What it is told about.")
+            List<RouteEvent> events,
 
             @Schema(
                     description =
@@ -113,13 +133,16 @@ public record ApprovalPolicyFile(
                         .toList(),
                 routes == null
                         ? null
-                        : routes.stream().map(ApprovalPolicyFile::fileRoute).toList());
+                        : routes.stream().map(ApprovalPolicyFile::fileRoute).toList(),
+                null);
     }
 
     private static FileRoute fileRoute(NoticeRoute route) {
         return new FileRoute(
                 route.channelId(),
-                route.events(),
+                route.events().stream()
+                        .map(event -> RouteEvent.valueOf(event.name()))
+                        .toList(),
                 route.minimal() ? RouteContent.MINIMAL : RouteContent.SUMMARY,
                 route.environmentIds(),
                 route.clusterIds());
@@ -194,6 +217,15 @@ public record ApprovalPolicyFile(
                 says.mfaRequired());
     }
 
+    private static List<HeldEvent.Kind> kinds(List<RouteEvent> events) {
+        return events == null
+                ? List.of()
+                : events.stream()
+                        .filter(Objects::nonNull)
+                        .map(event -> HeldEvent.Kind.valueOf(event.name()))
+                        .toList();
+    }
+
     /** The routes in it, or {@code null} when it says nothing about them. */
     List<NoticeRoute> readRoutes() {
         return notificationRoutes == null
@@ -203,7 +235,7 @@ public record ApprovalPolicyFile(
                                 ? new NoticeRoute(null, null, true, null, null)
                                 : new NoticeRoute(
                                         route.channelId(),
-                                        route.events(),
+                                        kinds(route.events()),
                                         route.content() != RouteContent.SUMMARY,
                                         route.environmentIds(),
                                         route.clusterIds()))

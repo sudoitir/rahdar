@@ -23,10 +23,12 @@ class HandedOverRoutesTest {
 
     @Test
     void eachRouteIsLeftOutAndSaysWhy() {
-        assertThat(routes.take("acme-approvals", List.of(ROUTE), "ops")).singleElement().satisfies(result -> {
-            assertThat(result.outcome()).isEqualTo(RouteOutcome.LEFT_OUT);
-            assertThat(result.reason()).contains("switched off");
-        });
+        assertThat(routes.take("acme-approvals", List.of(ROUTE), "ops"))
+                .singleElement()
+                .satisfies(result -> {
+                    assertThat(result.outcome()).isEqualTo(RouteOutcome.LEFT_OUT);
+                    assertThat(result.reason()).contains("switched off");
+                });
         assertThat(HandedOverRoutes.change(routes.plan("acme-approvals", List.of(ROUTE))))
                 .isFalse();
     }

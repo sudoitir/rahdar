@@ -116,9 +116,7 @@ public class ApprovalProviderRegistry implements PluginBridge {
     }
 
     private static Optional<Armed> armedPlugin(JdbcOperations jdbc) {
-        return jdbc
-                .query(ARMED_SQL, (rs, row) -> new Armed(rs.getString(1), rs.getString(2)), DESIRED_ACTIVE)
-                .stream()
+        return jdbc.query(ARMED_SQL, (rs, row) -> new Armed(rs.getString(1), rs.getString(2)), DESIRED_ACTIVE).stream()
                 .findFirst();
     }
 

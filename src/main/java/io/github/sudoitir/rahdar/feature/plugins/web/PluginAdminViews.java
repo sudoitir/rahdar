@@ -351,8 +351,7 @@ public final class PluginAdminViews {
                     outlook.handedOverAt(),
                     outlook.handedOverBy(),
                     outlook.noticeRoutes().stream()
-                            .map(r -> new NoticeRouteTakingOverView(
-                                    r.route().channelId(), r.channel(), r.says()))
+                            .map(r -> new NoticeRouteTakingOverView(r.route().channelId(), r.channel(), r.says()))
                             .toList());
         }
 

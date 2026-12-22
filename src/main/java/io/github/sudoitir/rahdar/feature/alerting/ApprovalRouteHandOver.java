@@ -83,8 +83,7 @@ class ApprovalRouteHandOver implements ApprovalNoticeRoutes {
                 .filter(routed -> routed.route().facts().cameFrom(pluginId)
                         && !offered.contains(routed.route().channelId()))
                 .forEach(routed -> planned.add(new Planned(
-                        new RouteResult(
-                                routed.route().channelId(), routed.channel(), RouteOutcome.REMOVED, null),
+                        new RouteResult(routed.route().channelId(), routed.channel(), RouteOutcome.REMOVED, null),
                         null)));
         return planned;
     }

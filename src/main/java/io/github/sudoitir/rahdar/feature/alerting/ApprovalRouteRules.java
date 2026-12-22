@@ -67,8 +67,12 @@ class ApprovalRouteRules {
         add(rows, "Told", before, after, ApprovalRouteRules::content);
         add(rows, "Environments", before, after, this::environments);
         add(rows, "Clusters", before, after, this::clusters);
-        add(rows, "Silent while this plugin decides", before, after, route -> Objects.requireNonNullElse(
-                route.standsAsideFor(), "none"));
+        add(
+                rows,
+                "Silent while this plugin decides",
+                before,
+                after,
+                route -> Objects.requireNonNullElse(route.standsAsideFor(), "none"));
         return rows;
     }
 

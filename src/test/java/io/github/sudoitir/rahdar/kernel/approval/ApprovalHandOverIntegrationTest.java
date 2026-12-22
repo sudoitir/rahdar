@@ -1004,8 +1004,9 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         assertThat(result.noticeRoutes()).extracting(RouteResult::outcome).containsExactly(RouteOutcome.NEW);
         hold(alice, () -> service.purge(new PurgeParams("orders", null)));
         assertThat(notices(channel)).as("the plugin still tells it").isEmpty();
-        assertThat(outlook().noticeRoutes()).singleElement().satisfies(route -> assertThat(route.says())
-                .contains("requested", "cancelled"));
+        assertThat(outlook().noticeRoutes())
+                .singleElement()
+                .satisfies(route -> assertThat(route.says()).contains("requested", "cancelled"));
         UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
         assertThat(shown(disabling)).contains("Approval requests told to hand-over-on-call");
 
@@ -1144,7 +1145,8 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
                 null,
                 List.of(),
                 List.of(new ApprovalPolicyFile.FileRoute(
-                        channel, List.of(HeldEvent.Kind.REQUESTED), null, null, null)));
+                        channel, List.of(ApprovalPolicyFile.RouteEvent.REQUESTED), null, null, null)),
+                null);
     }
 
     @Test
@@ -1193,7 +1195,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
 
     private static ApprovalPolicyFile file(Instant exportedAt, ApprovalPolicyFile.FilePolicy... filed) {
         return new ApprovalPolicyFile(
-                ApprovalPolicyFile.FORMAT, ApprovalPolicyFile.FORMAT_VERSION, exportedAt, List.of(filed), null);
+                ApprovalPolicyFile.FORMAT, ApprovalPolicyFile.FORMAT_VERSION, exportedAt, List.of(filed), null, null);
     }
 
     private ApprovalPolicyFile exportedPurges() {
@@ -1302,6 +1304,52 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         signIn(newUser(ApprovalPermissions.MANAGE));
         assertThatThrownBy(files::withdraw).isInstanceOf(AccessDeniedException.class);
         assertThat(rows("approval_policy_staged")).isEqualTo(2);
+    }
+
+    private static ApprovalPolicyFile naming(ApprovalPolicyFile file, String managePermission) {
+        return new ApprovalPolicyFile(
+                file.format(),
+                file.formatVersion(),
+                file.exportedAt(),
+                file.policies(),
+                file.notificationRoutes(),
+                managePermission);
+    }
+
+    @Test
+    void theFileNamesThePermissionToManageAndTheRequestWins() {
+        ApprovalPolicyFile file = naming(exportedPurges(), MANAGE);
+        Person editor = newUser(EDIT);
+        signInManager();
+
+        assertThat(files.importPolicies(file, null, null, false, true).grants())
+                .extracting(RoleGrant::heldPermission, RoleGrant::permission)
+                .contains(tuple(MANAGE, ApprovalPermissions.MANAGE));
+        assertThat(files.importPolicies(file, null, EDIT, false, true).grants())
+                .extracting(RoleGrant::heldPermission)
+                .contains(EDIT)
+                .doesNotContain(MANAGE);
+
+        files.importPolicies(file, null, null, false, false);
+        assertThat(holding(bob)).contains(ApprovalPermissions.MANAGE);
+        assertThat(holding(editor)).doesNotContain(ApprovalPermissions.MANAGE);
+        assertThat(files.export().managePermission()).isNull();
+    }
+
+    @Test
+    void whatTheFileNamesIsCheckedLikeWhatTheRequestNames() {
+        ApprovalPolicyFile file = exportedPurges();
+        ApprovalPolicyFile foreign = naming(file, Permissions.USER_ADMIN);
+        assertThatThrownBy(() -> files.importPolicies(foreign, null, null, false, false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("managePermission");
+
+        ApprovalPolicyFile own = naming(file, MANAGE);
+        signIn(newUser(ApprovalPermissions.MANAGE));
+        assertThatThrownBy(() -> files.importPolicies(own, null, null, false, false))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThat(rows("approval_policy_staged")).isZero();
+        assertThat(holding(bob)).doesNotContain(ApprovalPermissions.MANAGE);
     }
 
     @Test

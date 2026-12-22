@@ -103,6 +103,7 @@ class ApprovalPolicyControllerTest {
                 .andExpect(jsonPath("$.format").value("approval-policies"))
                 .andExpect(jsonPath("$.formatVersion").value(1))
                 .andExpect(jsonPath("$.policies[0].versions[0].policy.name").value("Purges"))
+                .andExpect(jsonPath("$.managePermission").doesNotHaveJsonPath())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -132,9 +133,9 @@ class ApprovalPolicyControllerTest {
 
     @Test
     void aFileOfAnotherFormatIsRefused() {
-        assertThatThrownBy(() -> new ApprovalPolicyFile("approval-policies", 2, null, List.of(), null).read())
+        assertThatThrownBy(() -> new ApprovalPolicyFile("approval-policies", 2, null, List.of(), null, null).read())
                 .hasMessageContaining("formatVersion 1");
-        assertThatThrownBy(() -> new ApprovalPolicyFile("something", 1, null, List.of(), null).read())
+        assertThatThrownBy(() -> new ApprovalPolicyFile("something", 1, null, List.of(), null, null).read())
                 .hasMessageContaining("not a file of approval policies");
     }
 

@@ -109,7 +109,8 @@ class ApprovalRouteStore {
                     connection.createArrayOf(
                             "text", facts.events().stream().map(Enum::name).toArray()));
             put.setString(3, facts.content().name());
-            put.setArray(4, connection.createArrayOf("uuid", facts.environmentIds().toArray()));
+            put.setArray(
+                    4, connection.createArrayOf("uuid", facts.environmentIds().toArray()));
             put.setArray(5, connection.createArrayOf("uuid", facts.clusterIds().toArray()));
             put.setString(6, facts.standsAsideFor());
             put.setBoolean(7, facts.handedOver());
@@ -131,7 +132,8 @@ class ApprovalRouteStore {
     /** Forgets what the plugin handed over and that never started. */
     void forgetWaiting(String pluginId) {
         jdbc.update(
-                "DELETE FROM approval_notice_route WHERE handed_over AND NOT settled AND stands_aside_for = ?", pluginId);
+                "DELETE FROM approval_notice_route WHERE handed_over AND NOT settled AND stands_aside_for = ?",
+                pluginId);
     }
 
     /** What the plugin handed over has started. It still stands aside should the plugin come back. */

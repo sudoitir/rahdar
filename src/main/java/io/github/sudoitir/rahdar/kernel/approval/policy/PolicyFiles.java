@@ -99,7 +99,8 @@ public class PolicyFiles {
     }
 
     /**
-     * @param managePermission of the plugin that decides now; its holders get to manage policies here. Not used without one
+     * @param managePermission of the plugin that decides now; its holders get to manage policies here. Not used without one.
+     *     {@code null} for the one the file names
      * @param leaveOutInvalid take the other policies when one cannot be taken
      */
     @PreAuthorize(MAY_MANAGE)
@@ -111,7 +112,11 @@ public class PolicyFiles {
             boolean dryRun) {
         requireNoNull(operationTypes);
         Policies offered = new Policies(
-                file.read(), operationTypes, managePermission, leaveOutInvalid, file.readRoutes());
+                file.read(),
+                operationTypes,
+                managePermission == null ? file.managePermission() : managePermission,
+                leaveOutInvalid,
+                file.readRoutes());
         Optional<String> plugin =
                 providers.armed().filter(armed -> !armed.builtIn()).map(Armed::id);
         if (plugin.isPresent()) {
@@ -185,11 +190,9 @@ public class PolicyFiles {
                         "Nothing was stored, because not every policy can be taken. "
                                 + new Plan(result.policies(), List.of(), Map.of()).problems());
             }
-            return new Imported(
-                    true, true, result.policies(), result.grants(), routes.shown(result.noticeRoutes()));
+            return new Imported(true, true, result.policies(), result.grants(), routes.shown(result.noticeRoutes()));
         }
-        return new Imported(
-                true, false, preview.policies(), preview.grants(), routes.shown(preview.noticeRoutes()));
+        return new Imported(true, false, preview.policies(), preview.grants(), routes.shown(preview.noticeRoutes()));
     }
 
     // ---- without a plugin ------------------------------------------------------------------------------
