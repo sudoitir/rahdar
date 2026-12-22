@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
 import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
+import io.github.sudoitir.rahdar.kernel.security.AccessOperation;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities.CapabilityStatus;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
@@ -37,7 +38,7 @@ import org.springframework.context.annotation.Configuration;
  * The gated cluster and environment operations (ADR-0179): {@code environment.create/update/delete}, {@code
  * cluster.register/update/node-override/delete/assign-environment} and {@code cluster.reset-write-evidence}, which is
  * never held (ADR-0283). The others change what Rahdar manages and who sees it, so each is
- * access control, and a delete is destructive too. The secrets in a registration or an edit are redacted for those who
+ * access control, and a delete is destructive too. The secrets in a registration or an edit, and the addresses, which can carry one, are redacted for those who
  * read it. A cluster's state key is its id and creation time, so a cluster deleted and registered again is refused; an edit is
  * also pinned to the connection it changes.
  */
@@ -236,7 +237,14 @@ class ClusterGatedOperations {
                         "/connection/credentials/token",
                         "/connection/coreCredentials/password",
                         "/connection/registryCredentials",
-                        "/connection/connectCredentials");
+                        "/connection/connectCredentials",
+                        "/connection/seedUrls",
+                        "/connection/managementUrlPattern",
+                        "/connection/registryUrl",
+                        "/connection/connectUrl",
+                        "/connection/managementUrls",
+                        "/connection/amqpEndpoints",
+                        "/connection/nodes");
             }
 
             @Override
@@ -244,12 +252,8 @@ class ClusterGatedOperations {
                 return new Effect(
                         1,
                         UNIT_CLUSTERS,
-                        "targets:"
-                                + String.join(
-                                        ",",
-                                        ClusterDisplays.targets(p).stream()
-                                                .sorted()
-                                                .toList()),
+                        AccessOperation.etag(
+                                ClusterDisplays.targets(p).stream().sorted().toList()),
                         null);
             }
 
@@ -291,7 +295,16 @@ class ClusterGatedOperations {
                         "/connection/credentials/password",
                         "/connection/credentials/token",
                         "/connection/registryCredentials",
-                        "/connection/connectCredentials");
+                        "/connection/connectCredentials",
+                        "/seedUrls",
+                        "/managementUrlPattern",
+                        "/connection/seedUrls",
+                        "/connection/managementUrlPattern",
+                        "/connection/registryUrl",
+                        "/connection/connectUrl",
+                        "/connection/managementUrls",
+                        "/connection/amqpEndpoints",
+                        "/connection/nodes");
             }
 
             @Override
@@ -336,6 +349,11 @@ class ClusterGatedOperations {
                 return rows;
             }
 
+            @Override
+            public Set<String> redactedPaths() {
+                return Set.of("/managementUrl", "/dataUrl");
+            }
+
             /** The node and the URLs it has now, so a node pointed elsewhere meanwhile is refused. */
             @Override
             public Effect estimate(NodeOverrideParams p) {
@@ -343,7 +361,7 @@ class ClusterGatedOperations {
                 return new Effect(
                         1,
                         "nodes",
-                        p.nodeId() + "|" + node.getManagementUrl() + "|" + node.getDataUrl(),
+                        AccessOperation.etag(p.nodeId(), node.getManagementUrl(), node.getDataUrl()),
                         sendsStoredAccount(node, p)
                                 ? "Rahdar signs in at the new address with the account stored for this cluster."
                                 : null);

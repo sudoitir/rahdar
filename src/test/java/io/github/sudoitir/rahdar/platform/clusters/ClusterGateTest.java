@@ -528,11 +528,19 @@ class ClusterGateTest extends PostgresIntegrationTest {
                         "/connection/credentials/token",
                         "/connection/coreCredentials/password",
                         "/connection/registryCredentials",
-                        "/connection/connectCredentials");
+                        "/connection/connectCredentials",
+                        "/connection/seedUrls",
+                        "/connection/managementUrlPattern",
+                        "/connection/registryUrl",
+                        "/connection/connectUrl",
+                        "/connection/managementUrls",
+                        "/connection/amqpEndpoints",
+                        "/connection/nodes");
         assertThat(clusterRegisterOperation.summary(request)).isEqualTo("Register cluster prod-eu");
         assertThat(clusterRegisterOperation.traits(request)).isEqualTo(Set.of(Trait.ACCESS_CONTROL));
         assertThat(clusterRegisterOperation.estimate(request).etag())
-                .isEqualTo("targets:http://a:8161/console/jolokia");
+                .as("the addresses it goes to, which the key does not spell out")
+                .matches("[0-9a-f]{64}");
     }
 
     @Test
@@ -595,7 +603,16 @@ class ClusterGateTest extends PostgresIntegrationTest {
                         "/connection/credentials/password",
                         "/connection/credentials/token",
                         "/connection/registryCredentials",
-                        "/connection/connectCredentials");
+                        "/connection/connectCredentials",
+                        "/seedUrls",
+                        "/managementUrlPattern",
+                        "/connection/seedUrls",
+                        "/connection/managementUrlPattern",
+                        "/connection/registryUrl",
+                        "/connection/connectUrl",
+                        "/connection/managementUrls",
+                        "/connection/amqpEndpoints",
+                        "/connection/nodes");
         assertThat(clusterUpdateOperation.display(params).toString())
                 .doesNotContain("s3cret")
                 .contains("cleared");

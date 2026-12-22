@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.platform.clusters;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -20,6 +21,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConne
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConnectionView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KafkaConnectionDetail;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.RabbitMqConnectionDetail;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -232,6 +234,21 @@ class ClusterDisplaysTest {
                 .contains(
                         new DisplayRow("Jolokia URLs", "http://a:8161/api/jolokia", "http://b:8161/api/jolokia"),
                         new DisplayRow("OpenWire URLs", "tcp://a:61616", "tcp://b:61616"));
+    }
+
+    @Test
+    void aLongHostileAddressIsReadInOnePass() {
+        List<String> hostile = List.of(
+                "tcp://a:1?" + "password".repeat(40_000),
+                "tcp://a:1" + "?key".repeat(80_000),
+                "tcp:" + "//a".repeat(100_000),
+                "tcp:" + "/".repeat(300_000));
+
+        assertTimeoutPreemptively(
+                Duration.ofSeconds(5),
+                () -> hostile.forEach(address -> assertThat(ClusterDisplays.address("Data URL", null, address)
+                                .to())
+                        .isEqualTo(address)));
     }
 
     @Test
