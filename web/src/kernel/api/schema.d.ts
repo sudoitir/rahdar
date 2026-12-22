@@ -9731,10 +9731,15 @@ export interface components {
             totalDeliveringCount: number;
             /** Format: int64 */
             totalScheduledCount: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description How many nodes the figures cover: the ones that hold the subscription, or every node when clusterWide.
+             */
             nodesPresent: number;
             /** Format: int32 */
             nodesTotal: number;
+            /** @description True when the system answers for the cluster as a whole, so the figures belong to no node in particular; perNode then names only the node they are filed under. */
+            clusterWide: boolean;
             /** @description True when the subscription is paused on at least one node. One paused on some nodes and not others is a divergence the operator needs to see, so this is deliberately 'any', not 'all' — perNode says which. */
             paused: boolean;
             perNode: components["schemas"]["SubscriptionNodeCell"][];
@@ -11659,6 +11664,7 @@ export interface components {
             groupId?: string | null;
             correlationId?: string | null;
             bodyPreview?: string | null;
+            /** @description Whether bodyPreview is only the start of the body: the list cut it, or the broker did. */
             bodyTruncated: boolean;
             /** Format: int32 */
             propertyCount: number;
@@ -12179,6 +12185,8 @@ export interface components {
             items: components["schemas"]["OverviewNode"][];
             /** Format: int32 */
             truncated: number;
+            /** @description True when the system answers for the cluster as a whole, so what waits belongs to no node in particular. */
+            clusterWide: boolean;
         };
         OverviewSourceStatus: {
             id: string;
@@ -12977,7 +12985,7 @@ export interface components {
             kind: string;
             /** @description The kind's name for people, singular and plural. */
             kindLabel: components["schemas"]["KindName"];
-            /** @description One of INSUFFICIENT_DATA, PAUSED, NO_CONSUMERS, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY. */
+            /** @description One of PAUSED, NO_CONSUMERS, INSUFFICIENT_DATA, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY. */
             verdict: string;
             /**
              * Format: int32
@@ -12989,8 +12997,11 @@ export interface components {
             /** @description BROKER when the broker judged it, else DERIVED. */
             source: string;
             brokerConsumerName?: string | null;
-            /** Format: int64 */
-            depth: number;
+            /**
+             * Format: int64
+             * @description What waits; null when the system gave no backlog.
+             */
+            depth: number | null;
             /** Format: int64 */
             consumers: number;
             /** Format: int64 */
@@ -32923,6 +32934,10 @@ export interface operations {
                 node?: string;
                 filter?: string;
                 partition?: number;
+                /** @description The page of the browse the message was listed on, for a queue whose broker cannot find a message by its id. Without page and size only the first messages of the queue are searched. */
+                page?: number;
+                /** @description The page size of that browse. */
+                size?: number;
             };
             header?: never;
             path: {

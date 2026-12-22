@@ -1,6 +1,7 @@
 import type { ComponentType } from 'react';
 
 import type {
+  ActionHost,
   ActionProps,
   ActionSection,
   ChannelTarget,
@@ -62,7 +63,8 @@ export interface SlotProps {
     clear: () => void;
   };
   /**
-   * Beside the messages screen's selection: what can be done to the selected messages elsewhere.
+   * In the menu over a subscription's messages: what can be done elsewhere to the selected ones, or to all of them.
+   * It draws `ActionMenuItem`s and opens its dialogs through `host`: a dialog it keeps itself goes with the menu.
    * `node` is the Rahdar node being browsed, absent for the live node; `total` is how many messages
    * the selection holds, null when the screen does not know. `clear` empties the selection.
    */
@@ -73,6 +75,7 @@ export interface SlotProps {
     selection: MessageSelection;
     total: number | null;
     clear: () => void;
+    host: ActionHost;
     /**
      * On a partitioned log, the picked records by partition and offset: an offset alone does not name a record
      * there. Absent when nothing is picked or the subscription is not a log.

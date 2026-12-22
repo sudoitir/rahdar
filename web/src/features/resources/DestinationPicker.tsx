@@ -89,7 +89,7 @@ function partsOf(entry: Entry, pick: PickKind) {
   const destination =
     pick === 'subscription' && destinationOf(row) && destinationOf(row) !== entry.label ? destinationOf(row) : '';
   const routing = routingTypeOf(row).toLowerCase();
-  const nodes = `on ${row.nodesPresent} of ${row.nodesTotal} nodes`;
+  const nodes = row.clusterWide ? '' : `on ${row.nodesPresent} of ${row.nodesTotal} nodes`;
   return {
     destination,
     routing,

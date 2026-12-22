@@ -76,7 +76,10 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
         clusterId = clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "c-" + UUID.randomUUID(), null, null))
                 .getId();
         String sharedNodeId = UUID.randomUUID().toString();
-        BrokerNodeEntity live = nodes.save(BrokerNodeEntity.fromSeed(clusterId, "live", "PRIMARY", sharedNodeId));
+        BrokerNodeEntity primary = BrokerNodeEntity.fromSeed(clusterId, "live", "PRIMARY", sharedNodeId);
+        // Managed node by node: a cluster without any management URL is one its system answers for as a whole.
+        primary.attachSeedUrl("http://live:8161/console/jolokia");
+        BrokerNodeEntity live = nodes.save(primary);
         nodes.save(BrokerNodeEntity.fromSeed(clusterId, "backup", "BACKUP", sharedNodeId));
         BrokerNodeEntity solo = nodes.save(BrokerNodeEntity.fromSeed(
                 clusterId, "solo", "PRIMARY", UUID.randomUUID().toString()));
@@ -166,6 +169,11 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
                 .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, "-backlog"))
                 .data();
         assertThat(byDepthDesc).extracting(SubscriptionView::name).containsExactly("beta", "gamma", "alpha");
+        assertThat(aggregator
+                        .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, "-depth"))
+                        .data())
+                .extracting(SubscriptionView::name)
+                .containsExactly("beta", "gamma", "alpha");
 
         List<SubscriptionView> filtered = aggregator
                 .subscriptions(clusterId, ResourceQuery.of("bet", 1, 50, null))

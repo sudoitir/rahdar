@@ -166,7 +166,6 @@ function SubscriptionDeadLetters({ clusterId }: Readonly<{ clusterId: string }>)
           action="retry"
           opened={replay !== null}
           onClose={() => setReplay(null)}
-          onDone={() => setReplay(null)}
         />
       ) : null}
     </Page>

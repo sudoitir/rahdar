@@ -7,8 +7,16 @@ import {
   type LifecycleVars,
   request,
 } from '../../kernel/api/request.ts';
-import { type PagedView, type ResourceParams, resourceSearch, useResource } from '../../kernel/api/paging.ts';
+import {
+  type PagedView,
+  requestAll,
+  type ResourceParams,
+  resourceSearch,
+  useResource,
+} from '../../kernel/api/paging.ts';
 import { nameOf, resourcePath, subscriptionNameOf } from '../../kernel/api/resourceId.ts';
+import type { FiringAlert } from '../../kernel/lanes/api.ts';
+import type { SubscriptionHealth } from '../../kernel/lanes/readings.ts';
 import { useRoleIds } from '../clusters/index.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 
@@ -63,6 +71,74 @@ export function useSubscriptions(
     enabled: id !== '' && (options.enabled ?? true),
     refetchInterval: options.live === false ? false : 5_000,
     placeholderData: (prev) => prev,
+  });
+}
+
+const HEALTH_REFRESH_MS = 15_000;
+
+/** What consumer health calls the fields the list sorts by, where its name is another. */
+const HEALTH_FIELD: Record<string, string> = { name: 'subscription' };
+
+function healthSort(sort: string | undefined): string | undefined {
+  if (!sort) return undefined;
+  const field = sort.replace(/^-/, '');
+  return `${sort.startsWith('-') ? '-' : ''}${HEALTH_FIELD[field] ?? field}`;
+}
+
+/**
+ * What the listed subscriptions take in and give out: the page of consumer health with the list's own filter, sort and
+ * place, so one read covers the rows shown wherever in the cluster they stand.
+ */
+export function useListedHealth(
+  id: string,
+  params: ResourceParams,
+): UseQueryResult<PagedView<SubscriptionHealth>, ApiError> {
+  const asked = { ...params, sort: healthSort(params.sort) };
+  return useQuery({
+    queryKey: clusterKey(id, 'consumer-health', asked),
+    queryFn: () => request<PagedView<SubscriptionHealth>>(`/clusters/${id}/consumer-health${resourceSearch(asked)}`),
+    refetchInterval: HEALTH_REFRESH_MS,
+    placeholderData: (prev) => prev,
+  });
+}
+
+/** The same for one subscription that is not among the listed ones, by its id. */
+export function useHealthOf(
+  id: string,
+  subscriptionId: string | undefined,
+): UseQueryResult<PagedView<SubscriptionHealth>, ApiError> {
+  return useQuery({
+    queryKey: clusterKey(id, 'consumer-health', { of: subscriptionId }),
+    queryFn: () =>
+      request<PagedView<SubscriptionHealth>>(
+        `/clusters/${id}/consumer-health?subscription=${encodeURIComponent(subscriptionId ?? '')}`,
+      ),
+    enabled: subscriptionId !== undefined,
+    refetchInterval: HEALTH_REFRESH_MS,
+  });
+}
+
+/** The alerts firing on the cluster, as many as the server gives in one page; `hasNext` says that there are more. */
+export function useFiring(id: string): UseQueryResult<PagedView<FiringAlert>, ApiError> {
+  const params = { size: 500 };
+  return useQuery({
+    queryKey: clusterKey(id, 'alerts', 'firing', 'names', params),
+    queryFn: () => request<PagedView<FiringAlert>>(`/clusters/${id}/alerts/firing${resourceSearch(params)}`),
+    refetchInterval: HEALTH_REFRESH_MS,
+  });
+}
+
+/**
+ * Every subscription of one destination. The listing filters by a piece of text, which also finds `orders.dlq` for
+ * `orders`, so all of its pages are read and only the rows of that very destination are kept.
+ */
+export function useSubscriptionsOf(id: string, destinationId: string): UseQueryResult<SubscriptionView[], ApiError> {
+  const q = nameOf(destinationId);
+  return useQuery({
+    queryKey: clusterKey(id, 'subscriptions', { of: destinationId }),
+    queryFn: () => requestAll<SubscriptionView>(`/clusters/${id}/subscriptions${resourceSearch({ q })}`),
+    select: (rows) => rows.filter((row) => row.destination === destinationId),
+    refetchInterval: 15_000,
   });
 }
 

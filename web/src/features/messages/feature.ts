@@ -30,6 +30,12 @@ export interface MessagesSearch {
   value?: string;
   /** Per-partition continuation of a merged page, {@code partition:offset} pairs. */
   at?: string;
+  /** The record open beside the list: its position, after its partition on a log, `3:184474`. */
+  record?: string;
+  /** The pane beside the list was closed. */
+  pane?: 'closed';
+  /** Smaller pages than the usual one, for a queue whose messages do not fit it. */
+  size?: number;
   /** Follow the topic live from its end. */
   follow?: true;
 }
@@ -45,6 +51,11 @@ function validateMessagesSearch(raw: Record<string, unknown>): MessagesSearch {
   // Router search parsing may hand back a number for a numeric one.
   const message = typeof raw.message === 'number' ? String(raw.message) : raw.message;
   if (typeof message === 'string' && message !== '' && message.length <= MAX_MESSAGE_ID) out.message = message;
+  const record = typeof raw.record === 'number' ? String(raw.record) : raw.record;
+  if (typeof record === 'string' && record !== '' && record.length <= MAX_MESSAGE_ID) out.record = record;
+  if (raw.pane === 'closed') out.pane = 'closed';
+  const size = Number(raw.size);
+  if (Number.isInteger(size) && size > 0 && size < 200) out.size = size;
   const page = Number(raw.page);
   if (Number.isFinite(page) && page > 1) out.page = Math.floor(page);
   const browse = browseAddress(raw);

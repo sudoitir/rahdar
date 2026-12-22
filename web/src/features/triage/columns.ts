@@ -58,7 +58,14 @@ export function consumerHealthColumns(system?: string): Column<ConsumerHealthVie
           priority: 'low',
           sortKey: 'destination',
         },
-    { id: 'depth', header: 'Depth', accessor: (r) => r.depth, kind: 'number', priority: 'high', sortKey: 'depth' },
+    {
+      id: 'depth',
+      header: 'Depth',
+      accessor: (r) => r.depth ?? 'Unavailable',
+      kind: 'number',
+      priority: 'high',
+      sortKey: 'depth',
+    },
     {
       id: 'consumers',
       header: 'Consumers',

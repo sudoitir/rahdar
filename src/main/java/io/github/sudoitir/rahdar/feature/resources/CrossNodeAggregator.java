@@ -4,6 +4,7 @@ import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.feature.resources.ResourceViewMapper.SubscriptionKey;
 import io.github.sudoitir.rahdar.feature.resources.ResourceViewMapper.SubscriptionKinds;
+import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionView;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
@@ -118,6 +119,7 @@ public class CrossNodeAggregator {
                 .map(CrossNodeAggregator::logicalKey)
                 .distinct()
                 .count();
+        boolean clusterWide = ClusterKinds.readAsOne(nodeRows);
         Instant staleBefore = Instant.now().minus(cadence.staleAfter());
 
         // The kinds come from what the cluster registered, never from a broker connection, so this works for a reader
@@ -141,6 +143,7 @@ public class CrossNodeAggregator {
                         e.getValue(),
                         nodeNames,
                         nodesTotal,
+                        clusterWide,
                         staleBefore))
                 .toList();
     }
@@ -157,7 +160,7 @@ public class CrossNodeAggregator {
             case "name" -> Comparator.comparing(SubscriptionView::name, String.CASE_INSENSITIVE_ORDER);
             case "destination", "address" ->
                 Comparator.comparing(SubscriptionView::destinationName, String.CASE_INSENSITIVE_ORDER);
-            case "backlog" -> Comparator.comparingLong(v -> v.backlog().valueOrZero());
+            case "depth", "backlog" -> Comparator.comparing(SubscriptionView::backlog, Backlog.SHORTEST_FIRST);
             case "consumers", "consumerCount" -> Comparator.comparingLong(SubscriptionView::totalConsumerCount);
             case "delivering" -> Comparator.comparingLong(SubscriptionView::totalDeliveringCount);
             case "scheduled" -> Comparator.comparingLong(SubscriptionView::totalScheduledCount);

@@ -159,6 +159,10 @@ public class BrokerEventService {
         optional(conditions, params, "type", w.type());
         optional(conditions, params, "node_id", w.nodeId());
         optional(conditions, params, "destination", w.destination());
+        if (!query.except().isEmpty()) {
+            conditions.append(" AND type NOT IN (:except)");
+            params.put("except", query.except());
+        }
         Cursor after = query.after();
         String sql = "SELECT " + COLUMNS + " FROM broker_event WHERE " + conditions
                 + (after == null ? "" : " AND seq < :afterSeq")

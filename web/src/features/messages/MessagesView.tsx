@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, useRef, type Dispatch, type ReactNode, type SetStateAction } from 'react';
-import { Button, Group, Select, Switch, Text, TextInput } from '@mantine/core';
+import { Button, Select, Switch, TextInput } from '@mantine/core';
+import { Split } from '../../ui/Split.tsx';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import { useDebouncedValue } from '@mantine/hooks';
 
 import { useCluster, useRoleIds } from '../clusters/index.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
@@ -10,29 +10,33 @@ import { featureStatus, useClusterFeature } from '../../kernel/shell/useClusterF
 import { kindOf, nameOf, refOf, subscriptionRefWords } from '../../kernel/api/resourceId.ts';
 import { verbRefusal } from '../../kernel/auth/kindVerbs.ts';
 import { ApiError } from '../../kernel/api/request.ts';
+import { count } from '../../kernel/lanes/readings.ts';
 import { useMessages, type MessagePageView, type MessageSummaryView, type ScanView } from './api.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
-import linkClasses from '../../ui/InlineLink.module.css';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
-import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { messageColumns } from './columns.ts';
-import { ExportMenu } from './ExportMenu.tsx';
+import { recordColumns } from './recordColumns.tsx';
+import { sharedFields } from './recordFields.ts';
+import { ListFoot, type Step } from './ListFoot.tsx';
+import { RecordElsewhere, RecordPane } from './RecordPane.tsx';
+import records from './Records.module.css';
+import { TopicGroups } from './TopicGroups.tsx';
+import { ActionsMenu, MenuSection } from './ActionsMenu.tsx';
+import { ExportItems } from './ExportMenu.tsx';
 import { fromRow } from './exportPage.ts';
 import { BrowseWindowNotice } from './BrowseWindowNotice.tsx';
 import { FollowStatus } from './FollowStatus.tsx';
 import { useLogTail } from './useLogTail.ts';
 import {
   browseOf,
-  formatResume,
-  MERGED_ORDER,
-  messageQuery,
   LOG_FILTER_HELP,
+  logSteps,
+  messageQuery,
   orderLogRecords,
   scanRange,
   scanSummary,
@@ -41,26 +45,37 @@ import {
 import { PartitionControls, PartitionNotices } from './PartitionControls.tsx';
 import { useMessageGate } from './gates.ts';
 import { MessageDetailPanel } from './MessageDetailPanel.tsx';
-import { MessageActions } from './MessageActions.tsx';
+import { MessageActions, SelectorItem } from './MessageActions.tsx';
 import { PurgeSubscription } from './PurgeSubscription.tsx';
-import { useSubscription } from '../resources/index.ts';
+import { focusList, useSubscription, useUrlFilter } from '../resources/index.ts';
 import { searchLocation } from '../sql/index.ts';
 import { ProduceRecord } from './ProduceRecord.tsx';
 import { SendMessage } from './SendMessage.tsx';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
 import type { MessageSelection } from '../../kernel/slots.ts';
+import { useActionHost } from '../../kernel/actions/hostContext.ts';
 import { ResourceActions } from '../../kernel/actions/ResourceActions.tsx';
 import { useTitlePart } from '../../kernel/shell/pageTitle.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
 import classes from './MessagesView.module.css';
 
 const PAGE_SIZE = 200;
-
+/** The smaller pages offered when the broker's answer was cut short at its byte budget, so no message is skipped. */
+const SMALLER = [100, 50, 20, 10, 5, 1];
 const NO_ROWS: MessageSummaryView[] = [];
 
 /** The kind of a RabbitMQ stream: an append-only log read by offset. */
 const STREAM_KIND = 'rabbitmq.stream';
+
+/** The list's name, which is how the focus finds it again. */
+const LIST = 'Messages';
+
+/** A record the list does not hold, by where the address says it lies. */
+function elsewhereWords(key: string, partitioned: boolean): string {
+  const [at] = partitioned ? recordsOf([key]) : [];
+  return at ? `Partition ${at.partition}, offset ${at.offset}` : key;
+}
 
 /** An offset repeats across partitions, so a merged row is named by both. A queue has only its position. */
 const messageKey = (m: MessageSummaryView) => (m.partition == null ? m.position : `${m.partition}:${m.position}`);
@@ -68,7 +83,7 @@ const messageKey = (m: MessageSummaryView) => (m.partition == null ? m.position 
 /** "12 messages", or why the total is not known. */
 function countLabel(page: { count?: number | null; countUnavailable?: string | null }): string {
   if (page.count == null) return `total unavailable — ${page.countUnavailable ?? 'the broker did not report it'}`;
-  return `${page.count} message${page.count === 1 ? '' : 's'}`;
+  return `${count(page.count)} message${page.count === 1 ? '' : 's'}`;
 }
 
 /** Picked rows win; otherwise the selector in force, otherwise the whole subscription. */
@@ -78,16 +93,11 @@ function selectionOf(pickedIds: string[], filter: string | undefined): MessageSe
 }
 
 /** The picked rows of a partitioned log as records: a merged row's key is `partition:offset`, which no number can hold. */
-function recordsOf(keys: ReadonlySet<string>): { partition: number; offset: number }[] {
+function recordsOf(keys: Iterable<string>): { partition: number; offset: number }[] {
   return [...keys].flatMap((key) => {
     const match = /^(\d+):(\d+)$/.exec(key);
     return match ? [{ partition: Number(match[1]), offset: Number(match[2]) }] : [];
   });
-}
-
-/** The last page of a total, or none while the total is not known. */
-function lastPageOf(total: number | null | undefined): number | null {
-  return total == null ? null : Math.max(1, Math.ceil(total / PAGE_SIZE));
 }
 
 function selectionTotalOf(selection: MessageSelection, total: number | null | undefined): number | null {
@@ -105,7 +115,10 @@ function MessagesEmpty({
   allPartitions,
   scan,
   filterProblem,
+  past,
 }: Readonly<{
+  /** The page of a queue is past its end: how many messages there are, and the way to the first of them. */
+  past?: { count: number | null | undefined; onFirst: () => void };
   filtered: boolean;
   /** What a filtered log page read, when it was filtered. */
   scan: ScanView | null | undefined;
@@ -127,6 +140,24 @@ function MessagesEmpty({
       />
     );
   }
+  if (past) {
+    return (
+      <EmptyState
+        kind="empty"
+        title="Nothing on this page any more"
+        description={
+          past.count == null
+            ? 'Messages were consumed since. Earlier pages may still hold some.'
+            : `Messages were consumed since. ${count(past.count)} ${past.count === 1 ? 'is' : 'are'} left, on earlier pages.`
+        }
+        action={
+          <Button size="xs" variant="default" onClick={past.onFirst}>
+            Go to the first page
+          </Button>
+        }
+      />
+    );
+  }
   if (filtered && scan && topicLogOf(partitioned, singleLog)) {
     return (
       <EmptyState
@@ -142,7 +173,7 @@ function MessagesEmpty({
       <EmptyState
         kind="empty"
         title="No records from here"
-        description="This stream has no record at or after the start you chose. Choose the earliest record or an earlier time."
+        description="The stream has no record at or after the start you chose. Choose an earlier one."
       />
     );
   }
@@ -153,8 +184,8 @@ function MessagesEmpty({
         title="No records from here"
         description={
           allPartitions
-            ? 'No partition has a committed record at or after the start you chose. Choose the earliest record, one partition or an earlier time.'
-            : 'This partition has no committed record at or after the start you chose. Choose the earliest record, another partition or an earlier time.'
+            ? 'No partition has a committed record at or after the start you chose. Choose an earlier one.'
+            : 'This partition has no committed record at or after the start you chose. Choose an earlier one.'
         }
       />
     );
@@ -164,7 +195,7 @@ function MessagesEmpty({
       <EmptyState
         kind="filtered"
         title="No message matches this selector"
-        description="The selector excludes every message in this subscription. Clear it to browse them all."
+        description="Clear the selector to see every message."
         onClearFilters={onClearSelector}
       />
     );
@@ -172,13 +203,7 @@ function MessagesEmpty({
   if (unreachable.length > 0) {
     return <EmptyState kind="unreachable" title="No messages could be listed" nodes={unreachable} />;
   }
-  return (
-    <EmptyState
-      kind="empty"
-      title="This subscription has no messages"
-      description="Messages wait in a subscription until a consumer takes them, and leave it when one does. Use Send above to add one."
-    />
-  );
+  return <EmptyState kind="empty" title="This subscription has no messages" description="Send adds one." />;
 }
 
 /**
@@ -260,99 +285,70 @@ function useRowSelection(): {
   return { selected, setSelected, toggleRow, toggleAll };
 }
 
-/** The page the header describes: a partition of a log, or a count read from one node. */
-function messagesHeading(
+/** "3 records", "1 matching record", "200 newest records": what a page of a log lists, and no more than it read. */
+function recordWords(page: MessagePageView, browse: PartitionBrowse, shown: number, filtered: boolean): string {
+  // Only the first page read from the end holds the newest records, and only when nothing cut it short.
+  const newest = browse.from === 'latest' && !browse.at && !filtered && !page.truncated;
+  const what = [filtered && 'matching', newest && 'newest'].filter(Boolean).join(' ');
+  return `${count(shown)} ${what ? `${what} ` : ''}${shown === 1 ? 'record' : 'records'}`;
+}
+
+/** What the rows are, beside the title: how many, from which end or part of the log or the queue, and what is left out. */
+function pageWords(
   page: MessagePageView | undefined,
+  browse: PartitionBrowse,
+  filtered: boolean,
   partitioned: boolean,
-  partition: number | null,
+  /** What a log that has no partitions is called, such as "Stream". */
+  noun: string | undefined,
   endpoints: readonly { id: string; name: string }[],
-  singleLog?: string,
 ): string {
+  if (!page) return '';
+  const shown = page.data.length;
   if (!partitioned) {
-    if (!page) return 'Reading the subscription…';
     const node = endpoints.find((endpoint) => endpoint.id === page.node)?.name ?? 'the live node';
-    return `${countLabel(page)} · read from ${node}`;
+    const match = filtered ? `${count(shown)} matching on this page, ` : '';
+    return `${match}${countLabel(page)}, read from ${node}`;
   }
-  if (singleLog) return page ? singleLog : 'Reading the subscription…';
-  // A topic says how it is read from the first paint, so the sentence arriving moves nothing.
-  const hidden =
-    page?.log?.uncommittedHidden === false
-      ? ''
-      : '. Only committed records are shown: those of a transaction that is still open or was aborted are not.';
-  return partition == null ? `Every partition${hidden}` : `Partition ${partition}${hidden}`;
+  const where = browse.partition == null ? '' : ` of partition ${browse.partition}`;
+  const hidden = page.log?.uncommittedHidden === false ? '' : ', committed only';
+  return `${noun ? `${noun}, ` : ''}${recordWords(page, browse, shown, filtered)}${where}${hidden}`;
 }
 
-/** The selector field of a queue, or the explanation that a log has no selector. */
-function selectorField(partitioned: boolean, singleLog: boolean, filter: string) {
-  if (singleLog) {
-    return {
-      label: 'Message selector',
-      placeholder: undefined,
-      description: 'A stream has no selector. Choose where to start reading, an offset or a time.',
-      value: '',
-      width: '22rem',
-    };
-  }
-  if (partitioned) {
-    return {
-      label: 'Filter (SQL WHERE)',
-      placeholder: "key = 'order-7' AND size > 100",
-      description: LOG_FILTER_HELP,
-      value: filter,
-      width: '26rem',
-    };
-  }
-  return {
-    label: 'Message selector',
-    placeholder: "Selector, e.g. region = 'eu'",
-    description: undefined,
-    value: filter,
-    width: '17.5rem',
-  };
+/** The filter of the page: a selector the broker runs on a queue, a WHERE over the records of a topic. */
+function selectorField(partitioned: boolean) {
+  return partitioned
+    ? { label: 'Filter (SQL WHERE)', placeholder: "key = 'a-1'", help: LOG_FILTER_HELP }
+    : { label: 'Message selector', placeholder: "Selector, e.g. region = 'eu'", help: undefined };
 }
 
-/**
- * Where the browse stands. A queue's page number is a short status that stays beside the controls (`inline`); the
- * group's offset on a log is a sentence, which is said on its own line under the toolbar (`note`).
- */
-function browsePosition(
-  partitioned: boolean,
-  singleLog: boolean,
-  partition: number | null,
-  log: MessagePageView['log'],
-  page: number,
-  lastPage: number | null,
-  pending: boolean,
-) {
-  // A stream is read by offset; no consumer group stands anywhere on it.
-  if (singleLog) return { inline: null, note: null };
-  if (partitioned) {
-    // A merged page has no one offset for the group. Focusing a partition is what shows it.
-    if (partition == null) {
-      return {
-        inline: null,
-        note: 'The consumer group has read each partition to its own offset. Focus one partition to see how far.',
-      };
-    }
-    if (log?.subscriptionPosition == null) {
-      return { inline: null, note: 'How far the consumer group has read this partition is unavailable.' };
-    }
-    return {
-      inline: null,
-      note: `The consumer group has read partition ${log.partition ?? partition} up to offset ${log.subscriptionPosition.toLocaleString()}: the records from there on are still unread.`,
-    };
-  }
-  // Until the first page answers nothing is known, so nothing is claimed; the box keeps the width of the settled text.
-  let pages = `page ${page}`;
-  if (!pending) pages = lastPage == null ? `page ${page} · total unavailable` : `page ${page} of ${lastPage}`;
-  return {
-    inline: (
-      <Text size="xs" c="dimmed" miw="6rem" ta="end">
-        {pages}
-      </Text>
-    ),
-    note: null,
-  };
+/** How far the group the page was opened from has read the one partition shown; a stream and a merged page have none. */
+function groupWords(singleLog: boolean, partition: number | null, log: MessagePageView['log']): string | null {
+  if (singleLog || partition == null || !log) return null;
+  if (log.subscriptionPosition == null) return 'How far the consumer group has read this partition is unavailable.';
+  return `The consumer group has read partition ${log.partition ?? partition} up to offset ${count(log.subscriptionPosition)}.`;
+}
+
+/** What stands under the records of a log. */
+function logFootWords(singleLog: boolean, browse: PartitionBrowse, page: MessagePageView): (string | null)[] {
+  return [
+    // Each partition goes on by itself, so the order holds for these records and not for the log.
+    !singleLog && browse.partition == null && page.data.length > 1 ? 'In order of time on this page only' : null,
+    groupWords(singleLog, browse.partition, page.log),
+    page.truncated ? 'Cut short: the page reached its size limit' : null,
+  ];
+}
+
+/** Where a page of a queue stands: "page 2 of 25", nothing when it is all there is. */
+function queueFootWords(page: MessagePageView, number: number, size: number): (string | null)[] {
+  const last = page.count == null ? null : Math.max(1, Math.ceil(page.count / size));
+  let stands: string | null = `page ${number} · total unavailable`;
+  if (last !== null && number > last) stands = `page ${number}, past the last of ${last}`;
+  else if (last !== null) stands = last === 1 && number === 1 ? null : `page ${number} of ${last}`;
+  return [
+    stands,
+    page.truncated ? `Cut short after ${count(page.data.length)} messages: the page reached its size limit` : null,
+  ];
 }
 
 /** The node to browse, offered when more than one is manageable and the subscription is not a log. */
@@ -372,7 +368,7 @@ function NodePicker({
     <Select
       size="xs"
       w="11.25rem"
-      label="Node to browse"
+      aria-label="Node to browse"
       placeholder="Live node"
       clearable
       value={value ?? null}
@@ -391,7 +387,9 @@ function SelectionSlots({
   records,
   total,
   onClear,
+  slots,
 }: Readonly<{
+  slots: ReturnType<typeof useClusterSlot<'messages.selection'>>;
   clusterId: string;
   subscription: ReturnType<typeof refOf> | undefined;
   node: string | undefined;
@@ -400,7 +398,7 @@ function SelectionSlots({
   total: number | null;
   onClear: () => void;
 }>) {
-  const slots = useClusterSlot('messages.selection', clusterId);
+  const host = useActionHost();
   if (!subscription) return null;
   return slots.map(({ id, Component }) => (
     <Component
@@ -412,89 +410,71 @@ function SelectionSlots({
       records={records}
       total={total}
       clear={onClear}
+      host={host}
     />
   ));
-}
-
-/** What the header says of the page: the refusal, or the partition or node the page was read from. */
-interface HeaderDescription {
-  /** Whether the kind cannot be browsed. */
-  refused: boolean;
-  page: MessagePageView | undefined;
-  partition: number | null;
-  endpoints: readonly { id: string; name: string }[];
-  logNoun: string | undefined;
-  /** Whether the line keeps its height while the page loads. */
-  stable: boolean;
 }
 
 function MessagesHeader({
   clusterId,
   subscriptionName,
-  node,
-  partitioned,
-  description,
+  topic,
+  what,
   sendGate,
   onSend,
   produce,
 }: Readonly<{
   clusterId: string;
   subscriptionName: string;
-  node: string | undefined;
-  partitioned: boolean;
-  description: HeaderDescription;
+  /** The topic, on a page that reads one: the group it was opened from is marked among its groups. */
+  topic?: string;
+  /** What is listed, in a few words. */
+  what: ReactNode;
   /** `null` when the cluster cannot send messages: the control is not offered. */
   sendGate: GateVerdict | null;
   onSend: () => void;
   /** On a topic, Produce takes the place of Send, which a log refuses. */
   produce?: { gate: GateVerdict | null; onProduce: () => void };
 }>) {
-  const text = description.refused
-    ? 'This kind of queue cannot be read, only sent to and purged.'
-    : messagesHeading(description.page, partitioned, description.partition, description.endpoints, description.logNoun);
   const cluster = useCluster(clusterId);
   // Message search is offered only where the cluster can read messages; the page itself checks the permission.
   const searchable = useClusterFeature(clusterId, FEATURE.messagesBrowse).visible;
   return (
     <PageHeader
-      title="Messages"
-      meta={
-        <>
-          <Link to={`/clusters/${clusterId}/subscriptions`} className={linkClasses.link}>
-            All subscriptions
-          </Link>
-          <span className={classes.subscription}>{subscriptionRefWords(subscriptionName)}</span>
-        </>
+      parent={
+        <Link to={`/clusters/${clusterId}/subscriptions`} className={classes.parent}>
+          {cluster.data?.system?.id === 'kafka' ? 'Groups on topics' : 'Subscriptions'}
+        </Link>
       }
-      description={<span className={description.stable ? classes.stableHeading : undefined}>{text}</span>}
+      title={topic ?? subscriptionRefWords(subscriptionName)}
+      meta={what}
       actions={
         <>
           {searchable && cluster.data ? (
-            <Button variant="default" component={Link} {...searchLocation(cluster.data.name, nameOf(subscriptionName))}>
+            <Button
+              size="xs"
+              variant="default"
+              component={Link}
+              {...searchLocation(cluster.data.name, nameOf(subscriptionName))}
+            >
               Search messages
             </Button>
           ) : null}
           {produce
             ? produce.gate && (
                 <PermissionGate verdict={produce.gate} what="producing a record">
-                  <Button disabled={produce.gate.kind === 'blocked'} onClick={produce.onProduce}>
+                  <Button size="xs" disabled={produce.gate.kind === 'blocked'} onClick={produce.onProduce}>
                     Produce
                   </Button>
                 </PermissionGate>
               )
             : sendGate && (
                 <PermissionGate verdict={sendGate} what="sending a message">
-                  <Button disabled={sendGate.kind === 'blocked'} onClick={onSend}>
+                  <Button size="xs" disabled={sendGate.kind === 'blocked'} onClick={onSend}>
                     Send
                   </Button>
                 </PermissionGate>
               )}
-          <PurgeSubscription
-            clusterId={clusterId}
-            subscriptionName={subscriptionName}
-            node={node}
-            moves={partitioned}
-          />
         </>
       }
     />
@@ -539,9 +519,10 @@ function everyPartition(partitioned: boolean, singleLog: boolean, partition: num
   return topicLog(partitioned, singleLog) && partition == null;
 }
 
-function visibleRows(allPartitions: boolean, rawRows: MessageSummaryView[]): MessageSummaryView[] {
-  if (allPartitions) return orderLogRecords(rawRows);
-  return rawRows;
+/** The rows of the page. A log read from its end is listed from its end, the newest first; from any other start it reads on. */
+function visibleRows(allPartitions: boolean, latest: boolean, rawRows: MessageSummaryView[]): MessageSummaryView[] {
+  const ordered = allPartitions ? orderLogRecords(rawRows) : rawRows;
+  return latest ? [...ordered].reverse() : ordered;
 }
 
 /** Reading a log needs no write, so the notice about writes is not said over one. */
@@ -549,50 +530,14 @@ function writesUnproven(uncertain: boolean, partitioned: boolean): boolean {
   return uncertain && !partitioned;
 }
 
-function streamNoun(singleLog: boolean, singular: string | undefined): string | undefined {
-  if (!singleLog) return undefined;
-  return singular;
-}
-
-/** The offset after this page of one focused partition, when that partition has more. */
-function focusedNext(partition: number | null, next: number | null | undefined): number | null {
-  if (partition == null || next == null) return null;
-  return next;
-}
-
-/** Where a merged page continues, or null when this browse is one partition or the page is finished. */
-function resumeText(partition: number | null, page: MessagePageView | undefined): string | null {
-  const resume = page?.log?.resume;
-  if (partition != null || resume == null || resume.length === 0) return null;
-  return formatResume(resume);
-}
-
 function logBrowseControls(
   partitioned: boolean,
   singleLog: boolean,
   browse: PartitionBrowse,
-  page: MessagePageView | undefined,
   onBrowse: (next: PartitionBrowse) => void,
 ): ReactNode {
   if (!partitioned) return null;
-  return (
-    <PartitionControls
-      browse={browse}
-      partitions={singleLog ? 1 : undefined}
-      onBrowse={onBrowse}
-      next={focusedNext(browse.partition, page?.log?.next)}
-      resume={resumeText(browse.partition, page)}
-    />
-  );
-}
-
-function mergedOrderNotice(show: boolean): ReactNode {
-  if (!show) return null;
-  return (
-    <Notice tone="info" title="Every partition, one page">
-      {`${MERGED_ORDER} This page holds at most ${PAGE_SIZE} records. It is the next window of each partition, not one order of the whole log.`}
-    </Notice>
-  );
+  return <PartitionControls browse={browse} partitions={singleLog ? 1 : undefined} onBrowse={onBrowse} />;
 }
 
 function logNotices(partitioned: boolean, page: MessagePageView | undefined, browse: PartitionBrowse): ReactNode {
@@ -676,6 +621,9 @@ export function MessagesView() {
     at?: string;
     messagePartition?: number;
     follow?: boolean;
+    record?: string;
+    pane?: 'closed';
+    size?: number;
   };
   const navigate = useNavigate();
 
@@ -696,45 +644,50 @@ export function MessagesView() {
   );
   // A kind the system cannot browse is refused before anything is read.
   const browseRefusal = browseRefusalOf(cluster.data, kindInfo);
-  const browse = browseOf(search);
-  const columns = useMemo(
-    () => messageColumns(zone, partitioned, partitioned && !singleLog),
-    [zone, partitioned, singleLog],
+  // A stream is one log: it has no partition to name.
+  const asked = browseOf(search);
+  const browse = singleLog ? { ...asked, partition: null } : asked;
+  // What the address says changes in one place; a change of what is listed leaves the open record behind.
+  const setSearch = (next: Record<string, unknown>) =>
+    void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...next }) });
+  const filter = useUrlFilter(search.filter, (next) =>
+    setSearch({ filter: next, page: undefined, at: undefined, record: undefined }),
   );
-  const [filter, setFilter] = useState(orDefault(search.filter, ''));
-  const [debounced] = useDebouncedValue(filter, 250);
   // The open message is in the destination, so a link to one message opens it (non-negotiable #9).
   const openId = selectedMessage(search.message);
   useTitlePart('resource', messagesTitle(subscriptionName, openId));
   const setOpenId = (id: string | null, recordPartition?: number | null) =>
-    navigate({
-      to: '.',
-      search: (prev: Record<string, unknown>) => ({
-        ...prev,
-        message: id ?? undefined,
-        messagePartition: id != null && recordPartition != null ? recordPartition : undefined,
-      }),
+    setSearch({
+      message: id ?? undefined,
+      messagePartition: id != null && recordPartition != null ? recordPartition : undefined,
     });
   const { selected, setSelected, toggleRow, toggleAll } = useRowSelection();
   const [sendOpen, setSendOpen] = useState(false);
   const [produceOpen, setProduceOpen] = useState(false);
+  // What the pane shows while its menu is open: a message that is consumed meanwhile must not hand its place, and the
+  // item pressed next, to another.
+  const [pinned, setPinned] = useState<MessageSummaryView | null>(null);
+  const selectionSlots = useClusterSlot('messages.selection', clusterId);
   const page = orDefault(search.page, 1);
 
-  // Selection is ephemeral (D10) — reset on any navigation of node / filter / page.
-  useEffect(() => setSelected(new Set()), [search.node, search.filter, page, setSelected]);
+  const size = orDefault(search.size, PAGE_SIZE);
 
-  useEffect(() => {
-    if ((search.filter ?? '') === debounced) return;
-    void navigate({
-      to: '.',
-      search: (prev: Record<string, unknown>) => ({
-        ...prev,
-        filter: debounced || undefined,
-        page: undefined,
-        at: undefined,
-      }),
-    });
-  }, [debounced, navigate, search.filter]);
+  // Selection is ephemeral (D10): it goes with the rows it was made in, whatever changes which rows are listed.
+  useEffect(
+    () => setSelected(new Set()),
+    [
+      search.node,
+      search.filter,
+      search.partition,
+      search.from,
+      search.value,
+      search.at,
+      search.follow,
+      page,
+      size,
+      setSelected,
+    ],
+  );
 
   const endpoints = useMemo(
     () => (cluster.data?.topology.nodes ?? []).flatMap((n) => n.endpoints).filter((e) => e.manageable),
@@ -748,10 +701,11 @@ export function MessagesView() {
   const following = Boolean(search.follow) && followable;
   // Following and producing act on the topic, which is the subscription's destination: the resource the broker
   // reads and writes. Only a topic's page asks for it.
-  const topicId = useSubscription(
+  const topicRow = useSubscription(
     clusterId,
     topicLogOf(partitioned, singleLog) && roleIds.loaded ? roleIds.subscription(subscriptionName) : undefined,
-  ).subscription?.destination;
+  ).subscription;
+  const topicId = topicRow?.destination;
   const tailId = stream && roleIds.loaded ? roleIds.subscription(subscriptionName) : topicId;
   const tail = useLogTail(clusterId, tailId ?? undefined, {
     enabled: following,
@@ -759,17 +713,8 @@ export function MessagesView() {
     filter: search.filter,
   });
   const setFollow = (on: boolean) =>
-    navigate({
-      to: '.',
-      search: (prev: Record<string, unknown>) => ({
-        ...prev,
-        follow: on ? true : undefined,
-        message: undefined,
-        messagePartition: undefined,
-      }),
-    });
-  const followPartition = (partition: number) =>
-    navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, partition }) });
+    setSearch({ follow: on ? true : undefined, message: undefined, messagePartition: undefined, record: undefined });
+  const followPartition = (partition: number) => setSearch({ partition });
 
   // Block only on a known refusal. Since ADR-0049 D5 a feature is UNKNOWN until it has been tried, and blocking on
   // absence of evidence would lock every operator out of a working broker until something else happened to use it first.
@@ -778,52 +723,76 @@ export function MessagesView() {
   const messages = useMessages(
     clusterId,
     subscriptionName,
-    messageQuery(partitioned, singleLog, browse, search, page, PAGE_SIZE),
+    messageQuery(partitioned, singleLog, browse, search, page, size),
     !browseRefusal && !gated && !following,
   );
+  const topicLogged = topicLogOf(partitioned, singleLog);
+  // The server merges by the same order. Sorting here keeps a page that arrived partition by partition honest.
+  const allPartitions = everyPartition(partitioned, singleLog, browse.partition);
+  const fromEnd = partitioned && browse.from === 'latest';
+  const listedRows = messages.data?.data ?? NO_ROWS;
+  const browsed = useMemo(() => visibleRows(allPartitions, fromEnd, listedRows), [allPartitions, fromEnd, listedRows]);
+  // A followed log lists what the stream delivered, newest first, as the server read it.
+  const followed = useMemo(() => tail.records.map((record) => record.row), [tail.records]);
+  const rows = following ? followed : browsed;
+
+  // The record beside the list: the one the address names, or else the first of the page until the reader closes it.
+  // The one offered stays while it is listed, so a page that refreshes does not change what is being read; a followed
+  // log never holds still, so it offers none.
+  const [held, setHeld] = useState<string | null>(null);
+  const chosen = search.record === undefined ? undefined : rows.find((m) => messageKey(m) === search.record);
+  const offers = search.record === undefined && search.pane !== 'closed' && !following;
+  const offered = offers ? (rows.find((m) => messageKey(m) === held) ?? pinned ?? rows.at(0)) : undefined;
+  if (offered && messageKey(offered) !== held) setHeld(messageKey(offered));
+  const open = chosen ?? offered;
+  const settled = following || (!messages.isPending && !messages.isPlaceholderData);
+  const elsewhere = search.record !== undefined && !chosen && settled ? search.record : undefined;
+  const beside = open !== undefined || elsewhere !== undefined;
+  const closeRecord = () => {
+    focusList(LIST);
+    setSearch({ record: undefined, pane: 'closed' });
+  };
+
+  const shared = useMemo(() => sharedFields(rows), [rows]);
+  const columns = useMemo(
+    () => recordColumns({ zone, log: partitioned, partitions: allPartitions, beside, shared }),
+    [zone, partitioned, allPartitions, beside, shared],
+  );
   const setBrowse = (next: PartitionBrowse) =>
-    navigate({
-      to: '.',
-      search: (prev: Record<string, unknown>) => ({
-        ...prev,
-        partition: next.partition ?? undefined,
-        from: next.from === 'earliest' ? undefined : next.from,
-        value: next.value,
-        at: next.at,
-        message: undefined,
-        messagePartition: undefined,
-      }),
+    setSearch({
+      partition: next.partition ?? undefined,
+      from: next.from === 'earliest' ? undefined : next.from,
+      value: next.value,
+      at: next.at,
+      message: undefined,
+      messagePartition: undefined,
+      record: undefined,
     });
 
   // Reading a log needs no write, so the notice about writes is not said over one, and its late arrival moves nothing.
   const unproven = writesUnproven(browseFeature.uncertain, partitioned);
 
+  const noun = singleLog ? kindInfo?.label.singular : undefined;
+  // The rows of the page before stand until the new one arrives: nothing is said of them in the new one's words.
+  const arriving = messages.isPlaceholderData;
+  const words = arriving
+    ? 'Reading…'
+    : pageWords(messages.data, browse, Boolean(search.filter), partitioned, noun, endpoints);
   const header = (
     <MessagesHeader
       clusterId={clusterId}
       subscriptionName={subscriptionName}
-      node={search.node}
-      partitioned={partitioned}
-      description={{
-        refused: browseRefusal !== undefined,
-        page: messages.data,
-        partition: browse.partition,
-        endpoints,
-        logNoun: streamNoun(singleLog, kindInfo?.label.singular),
-        stable: topicLog(partitioned, singleLog),
-      }}
+      topic={topicLogged && topicId ? nameOf(topicId) : undefined}
+      what={following ? null : <span>{words}</span>}
       sendGate={sendGate}
       onSend={() => setSendOpen(true)}
-      produce={
-        topicLogOf(partitioned, singleLog) ? { gate: produceGate, onProduce: () => setProduceOpen(true) } : undefined
-      }
+      produce={topicLogged ? { gate: produceGate, onProduce: () => setProduceOpen(true) } : undefined}
     />
   );
 
   const uncertainty = unproven ? (
     <Notice tone="info" title="Not yet established for this connection">
-      No management write has been attempted here yet, so Rahdar cannot say for certain that message operations will
-      work. They are offered anyway — the first one settles it.
+      No change to messages has been tried here yet. The first one shows whether this account may make it.
     </Notice>
   ) : null;
 
@@ -846,16 +815,11 @@ export function MessagesView() {
     );
   }
 
-  const rawRows = orDefault(messages.data?.data, NO_ROWS);
-  // The server merges by the same order. Sorting here keeps a page that arrived partition by partition honest.
-  const allPartitions = everyPartition(partitioned, singleLog, browse.partition);
-  const browsed = visibleRows(allPartitions, rawRows);
-  // A followed log lists what the stream delivered, newest first, as the server read it.
-  const rows = following ? tail.records.map((record) => record.row) : browsed;
+  // Where the listed messages are, as the answer that lists them says: the page before stands in until the next arrives.
+  const listedOn = { page: messages.data?.page ?? page, size: messages.data?.pageSize ?? size };
   const exported = following ? tail.records : browsed.map(fromRow);
   // An unavailable total is stated, never read as zero: the page count is then unknown too.
   const total = messages.data?.count;
-  const lastPage = lastPageOf(total);
 
   // Picked rows win; otherwise the selector in force, otherwise the whole subscription.
   // A message id is opaque (a Classic id holds colons), so it is never parsed. A merged log row is named by
@@ -872,181 +836,250 @@ export function MessagesView() {
     .flatMap((n) => n.endpoints)
     .filter((e) => e.lastError)
     .map((e) => e.name);
-  // The destination follows the field once typing pauses, so clearing the field clears the selector.
-  const clearSelector = () => setFilter('');
-  const selector = selectorField(partitioned, singleLog, filter);
+  const selector = selectorField(partitioned);
+  const setNode = (node: string | null) => setSearch({ node: node || undefined, page: undefined, record: undefined });
 
-  const setNode = (node: string | null) =>
-    navigate({
-      to: '.',
-      search: (prev: Record<string, unknown>) => ({ ...prev, node: node || undefined, page: undefined }),
-    });
+  const steps: Step[] = [];
+  let foot: (string | null)[] = [];
+  if (messages.data && !following) {
+    if (partitioned) {
+      foot = logFootWords(singleLog, browse, messages.data);
+      for (const { label, name, to } of logSteps(browse, messages.data, PAGE_SIZE)) {
+        steps.push({ label, name, onStep: () => setBrowse(to) });
+      }
+    } else {
+      const turn = (to: number) => setSearch({ page: to > 1 ? to : undefined, record: undefined });
+      const got = messages.data.data.length;
+      foot = queueFootWords(messages.data, page, size);
+      const smaller = messages.data.truncated ? SMALLER.find((n) => n <= got && n < size) : undefined;
+      if (smaller !== undefined) {
+        // The same first message, in pages that fit: what was cut off is then on the next one.
+        const at = Math.floor(((page - 1) * size) / smaller) + 1;
+        steps.push({
+          label: `Pages of ${smaller}`,
+          onStep: () => setSearch({ size: smaller, page: at > 1 ? at : undefined, record: undefined }),
+        });
+      }
+      if (page > 1 || messages.data.hasNext) {
+        steps.push(
+          { label: 'Previous', disabled: page <= 1, onStep: () => turn(page - 1) },
+          { label: 'Next', disabled: !messages.data.hasNext, onStep: () => turn(page + 1) },
+        );
+      }
+    }
+  }
 
-  const position = browsePosition(
-    partitioned,
-    singleLog,
-    browse.partition,
-    messages.data?.log,
-    page,
-    lastPage,
-    messages.isPending,
-  );
-
-  const onTopicLog = topicLogOf(partitioned, singleLog);
-  const filterField = (
+  const filterField = singleLog ? null : (
     <TextInput
       ref={filterRef}
-      className={onTopicLog ? classes.logFilter : undefined}
-      label={selector.label}
+      className={classes.filter}
+      aria-label={selector.label}
       placeholder={selector.placeholder}
-      description={selector.description}
-      disabled={singleLog}
       error={filterProblemOf(messages.error)}
-      value={selector.value}
-      onChange={(e) => setFilter(e.currentTarget.value)}
-      w={selector.width}
+      description={selector.help}
+      classNames={{ description: classes.help, wrapper: classes.flush }}
+      value={filter.text}
+      onChange={(e) => filter.type(e.currentTarget.value)}
       size="xs"
     />
   );
+  // The bar that held the focus goes with the picks, so the list takes it.
+  const clearPicked = () => {
+    focusList(LIST);
+    setSelected(new Set());
+  };
+  const elsewhereItems = (
+    <SelectionSlots
+      slots={selectionSlots}
+      clusterId={clusterId}
+      subscription={subscription}
+      node={search.node}
+      selection={selection}
+      records={pickedRecords.length > 0 ? pickedRecords : undefined}
+      total={selectionTotal}
+      onClear={clearPicked}
+    />
+  );
+  const bySelector = (action: 'move' | 'retry' | 'delete' | 'expire') => (
+    <SelectorItem
+      clusterId={clusterId}
+      subscriptionName={subscriptionName}
+      node={search.node}
+      action={action}
+      empty={total === 0}
+    />
+  );
+  // One bar in one place: where to read and what to keep, or, once rows are picked, what can be done to them.
+  const bar =
+    selected.size > 0 ? (
+      <div className={classes.bar} data-picked>
+        <MessageActions
+          clusterId={clusterId}
+          subscriptionName={subscriptionName}
+          node={search.node}
+          selected={selected}
+          onCleared={clearPicked}
+        />
+        {/* On one line, so that the rows stay where they were when the first of them is picked. */}
+        {selectionSlots.length > 0 ? (
+          <ActionsMenu>
+            <MenuSection label="Operate">{elsewhereItems}</MenuSection>
+          </ActionsMenu>
+        ) : null}
+      </div>
+    ) : (
+      <div className={classes.bar} role="group" aria-label="Message filters">
+        {logBrowseControls(partitioned, singleLog, browse, setBrowse)}
+        <NodePicker endpoints={endpoints} partitioned={partitioned} value={search.node} onChange={setNode} />
+        {filterField}
+        {followable ? (
+          <Switch size="xs" label="Follow" checked={following} onChange={(e) => setFollow(e.currentTarget.checked)} />
+        ) : null}
+        <ActionsMenu>
+          <MenuSection label="Operate">
+            {bySelector('move')}
+            {bySelector('retry')}
+            {elsewhereItems}
+          </MenuSection>
+          {followable ? <ExportItems records={exported} topic={subscriptionRefWords(subscriptionName)} /> : null}
+          <MenuSection label="Destroy">
+            {bySelector('delete')}
+            {bySelector('expire')}
+            <PurgeSubscription
+              clusterId={clusterId}
+              subscriptionName={subscriptionName}
+              node={search.node}
+              moves={partitioned}
+            />
+          </MenuSection>
+        </ActionsMenu>
+      </div>
+    );
+
+  const openWhole = (key: string) => {
+    const [at] = recordsOf([key]);
+    void setOpenId(partitioned && at ? String(at.offset) : key, partitioned ? at?.partition : undefined);
+  };
+  const menuFor = (m: MessageSummaryView, restoreFocus?: () => void) =>
+    subscription ? (
+      <ResourceActions
+        kind="message"
+        clusterId={clusterId}
+        target={{
+          subscription,
+          position: m.position,
+          node: search.node,
+          ...(m.partition != null ? { partition: m.partition } : {}),
+          ...(partitioned ? {} : { listedOn: { ...listedOn, filter: search.filter } }),
+        }}
+        restoreFocus={restoreFocus}
+      />
+    ) : null;
 
   return (
     <Page fill>
       {header}
-      {uncertainty}
-      <Toolbar
-        label="Message filters"
-        start={
-          <>
-            {logBrowseControls(partitioned, singleLog, browse, messages.data, setBrowse)}
-            {onTopicLog ? null : filterField}
-            <NodePicker endpoints={endpoints} partitioned={partitioned} value={search.node} onChange={setNode} />
-          </>
-        }
-        end={
-          // One row of controls, all the height of a toolbar control; what the position says is under it, not in it.
-          <Group gap="sm" wrap="nowrap" align="center">
-            {followable ? (
-              <>
-                <div className={classes.follow}>
-                  <Switch
-                    size="md"
-                    label="Follow"
-                    checked={following}
-                    onChange={(e) => setFollow(e.currentTarget.checked)}
-                  />
-                </div>
-                <ExportMenu records={exported} topic={subscriptionRefWords(subscriptionName)} />
-              </>
-            ) : null}
-            {position.inline}
-            <SelectionSlots
-              clusterId={clusterId}
-              subscription={subscription}
-              node={search.node}
-              selection={selection}
-              records={pickedRecords.length > 0 ? pickedRecords : undefined}
-              total={selectionTotal}
-              onClear={() => setSelected(new Set())}
-            />
-          </Group>
-        }
-      />
-      {/* A topic's record filter is a line of its own under the controls, so the controls and the actions at the end
-          share the first line instead of the actions wrapping under a wide filter. */}
-      {onTopicLog ? (
-        <Toolbar
-          label="Record filter"
-          start={
-            <>
-              {filterField}
-              {following ? null : (
-                <div className={classes.scanSlot}>
-                  {logNotices(partitioned, messages.data, browse)}
-                  {scanNotice(
-                    Boolean(search.filter) && !filterProblemOf(messages.error),
-                    messages.isPlaceholderData || messages.isPending,
-                    messages.data?.scan,
-                  )}
-                </div>
-              )}
-            </>
-          }
-        />
+      {topicLogged && topicId && topicRow ? (
+        <TopicGroups clusterId={clusterId} topicId={topicId} currentId={topicRow.id} />
       ) : null}
-      {partitioned && !singleLog ? <div className={classes.helper}>{position.note}</div> : null}
-
-      <MessageActions
-        clusterId={clusterId}
-        subscriptionName={subscriptionName}
-        node={search.node}
-        selected={selected}
-        empty={total === 0}
-        onCleared={() => setSelected(new Set())}
-      />
-
+      {uncertainty}
+      {following ? null : logNotices(partitioned, messages.data, browse)}
+      {scanNotice(
+        partitioned && !following && Boolean(search.filter) && !filterProblemOf(messages.error),
+        messages.isPlaceholderData || messages.isPending,
+        messages.data?.scan,
+      )}
       {/* Below the controls, so what the read has to say arrives under them and never pushes them down. */}
       {following ? (
         <FollowStatus tail={tail} onFollowPartition={followPartition} estimatedEnd={stream} />
       ) : (
-        <>
-          {mergedOrderNotice(allPartitions)}
-          {messages.data?.bound ? <BrowseWindowNotice bound={messages.data.bound} /> : null}
-        </>
+        <>{messages.data?.bound ? <BrowseWindowNotice bound={messages.data.bound} /> : null}</>
       )}
 
-      <DataTable
-        label="Messages"
-        storageKey="messages"
-        height="fill"
-        columns={columns}
-        data={rows}
-        rowKey={messageKey}
-        loading={following ? tail.status === 'connecting' : messages.isPending}
-        error={following ? undefined : tableError(messages.isError, messages.error, () => messages.refetch())}
-        rowClassName={(m) =>
-          following && tail.releasedKeys.has(`${m.partition}:${m.position}`) ? classes.released : undefined
-        }
-        onRowClick={(m) => setOpenId(m.position, m.partition)}
-        selectable
-        selected={selected}
-        onToggleRow={toggleRow}
-        onToggleAll={toggleAll}
-        rowMenu={{
-          label: (m) => `message ${m.position}`,
-          render: (m, menu) =>
-            subscription ? (
-              <ResourceActions
-                kind="message"
-                clusterId={clusterId}
-                target={{
-                  subscription,
-                  position: m.position,
-                  node: search.node,
-                  ...(m.partition != null ? { partition: m.partition } : {}),
-                }}
-                restoreFocus={menu.restoreFocus}
-              />
-            ) : null,
-        }}
-        empty={
-          following ? (
-            <EmptyState
-              kind="empty"
-              title="Waiting for new records"
-              description="Following starts at the end of the log, so only records written from now on appear here. Turn Follow off to browse what is already there."
+      <Split
+        detailLabel="The open record"
+        offered={chosen === undefined && elsewhere === undefined}
+        detail={
+          open ? (
+            <RecordPane
+              key={messageKey(open)}
+              source={{
+                clusterId,
+                subscriptionName,
+                node: search.node,
+                filter: partitioned ? undefined : search.filter,
+                partition: detailPartition(partitioned, singleLog, open.partition ?? undefined, browse.partition),
+                listedOn: partitioned ? undefined : listedOn,
+              }}
+              record={open}
+              actions={menuFor(open)}
+              onHold={(on) => setPinned(on ? open : null)}
+              onWhole={() => void setOpenId(open.position, open.partition)}
+              onClose={closeRecord}
             />
-          ) : (
-            <MessagesEmpty
-              filtered={Boolean(search.filter)}
-              unreachable={unreachable}
-              onClearSelector={clearSelector}
-              partitioned={partitioned}
-              singleLog={singleLog}
-              allPartitions={allPartitions}
-              scan={messages.data?.scan}
-              filterProblem={Boolean(filterProblemOf(messages.error))}
+          ) : elsewhere === undefined ? null : (
+            <RecordElsewhere
+              title={elsewhereWords(elsewhere, partitioned)}
+              onWhole={() => openWhole(elsewhere)}
+              onClose={closeRecord}
             />
           )
+        }
+        list={
+          <div className={records.listing}>
+            <DataTable
+              label={LIST}
+              storageKey={partitioned ? 'records' : 'messages'}
+              openKey={open && messageKey(open)}
+              height="fill"
+              columns={columns}
+              data={rows}
+              rowKey={messageKey}
+              toolbar={{
+                start: bar,
+              }}
+              loading={following ? tail.status === 'connecting' : messages.isPending}
+              error={following ? undefined : tableError(messages.isError, messages.error, () => messages.refetch())}
+              rowClassName={(m) =>
+                following && tail.releasedKeys.has(`${m.partition}:${m.position}`) ? classes.released : undefined
+              }
+              onRowClick={(m) => setSearch({ record: messageKey(m), pane: undefined })}
+              selectable
+              selected={selected}
+              onToggleRow={toggleRow}
+              onToggleAll={toggleAll}
+              rowMenu={{
+                label: (m) => `message ${m.position}`,
+                render: (m, menu) => menuFor(m, menu.restoreFocus),
+              }}
+              empty={
+                following ? (
+                  <EmptyState
+                    kind="empty"
+                    title="Waiting for new records"
+                    description="Only records written from now on appear here."
+                  />
+                ) : (
+                  <MessagesEmpty
+                    past={
+                      !partitioned && page > 1 && messages.data
+                        ? { count: total, onFirst: () => setSearch({ page: undefined, record: undefined }) }
+                        : undefined
+                    }
+                    filtered={Boolean(search.filter)}
+                    unreachable={unreachable}
+                    onClearSelector={filter.clear}
+                    partitioned={partitioned}
+                    singleLog={singleLog}
+                    allPartitions={allPartitions}
+                    scan={messages.data?.scan}
+                    filterProblem={Boolean(filterProblemOf(messages.error))}
+                  />
+                )
+              }
+            />
+            <ListFoot words={arriving ? [] : foot} steps={steps} inert={arriving} />
+          </div>
         }
       />
 
@@ -1057,6 +1090,7 @@ export function MessagesView() {
         node={search.node}
         filter={partitioned ? undefined : search.filter}
         partition={detailPartition(partitioned, singleLog, search.messagePartition, browse.partition)}
+        listedOn={partitioned ? undefined : { page, size }}
         onClose={() => setOpenId(null)}
       />
 

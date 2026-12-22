@@ -1,6 +1,7 @@
 # ADR-0089: Consumer health is one ordered verdict ladder, shared by every surface
 
-- **Status**: accepted
+- **Status**: accepted; the order of its first three rungs is superseded by
+  [ADR-0290](0290-a-backlog-with-no-consumers-needs-no-rate.md)
 - **Date**: 2026-09-20
 - **Deciders**: Mahdi Amirabdollahi
 

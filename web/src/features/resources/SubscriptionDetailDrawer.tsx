@@ -73,7 +73,9 @@ export function SubscriptionDetailDrawer({
             <Group gap="xs">
               <StatusBadge>{routingTypeOf(subscription).toLowerCase()}</StatusBadge>
               <StatusBadge>{subscription.durable ? 'durable' : 'non-durable'}</StatusBadge>
-              <StatusBadge>{`${subscription.nodesPresent}/${subscription.nodesTotal} nodes`}</StatusBadge>
+              {subscription.clusterWide ? null : (
+                <StatusBadge>{`${subscription.nodesPresent}/${subscription.nodesTotal} nodes`}</StatusBadge>
+              )}
               <OwnerChip team={subscription.ownerTeam} />
             </Group>
             <Group gap="xs">
@@ -102,23 +104,25 @@ export function SubscriptionDetailDrawer({
 
           <SubscriptionLifecycleActions clusterId={clusterId} subscription={subscription} onClose={onClose} />
 
-          <Section title="Per node" headingLevel={3}>
-            <DataTable
-              variant="static"
-              label={`${subscription.name} per node`}
-              columns={nodeColumns}
-              data={subscription.perNode}
-              rowKey={nodeKey}
-              height={{ maxRows: 8 }}
-              empty={
-                <EmptyState
-                  kind="empty"
-                  title="No node reported this subscription"
-                  description="The last scrape returned no per-node figures for it."
-                />
-              }
-            />
-          </Section>
+          {subscription.clusterWide ? null : (
+            <Section title="Per node" headingLevel={3}>
+              <DataTable
+                variant="static"
+                label={`${subscription.name} per node`}
+                columns={nodeColumns}
+                data={subscription.perNode}
+                rowKey={nodeKey}
+                height={{ maxRows: 8 }}
+                empty={
+                  <EmptyState
+                    kind="empty"
+                    title="No node reported this subscription"
+                    description="The last scrape returned no per-node figures for it."
+                  />
+                }
+              />
+            </Section>
+          )}
 
           {panels.map(({ id, Component }) => (
             <Component

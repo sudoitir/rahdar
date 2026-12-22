@@ -37,7 +37,7 @@ export const SubscriptionPalette: PaletteSource = ({ clusterId, query, opened, r
             return {
               id: `subscription-${destinationOf(q)}-${q.name}`,
               label: q.name,
-              description: `${where}backlog ${backlogWords(q.backlog)} · ${q.nodesPresent}/${q.nodesTotal} nodes`,
+              description: `${where}backlog ${backlogWords(q.backlog)}${q.clusterWide ? '' : ` · ${q.nodesPresent}/${q.nodesTotal} nodes`}`,
               // The query itself, so the palette's own filter keeps what the server already matched.
               keywords: [query, destinationOf(q)],
               onClick: () => navigate({ to: `/clusters/${clusterId}/subscriptions`, search: { subscription: q.id } }),

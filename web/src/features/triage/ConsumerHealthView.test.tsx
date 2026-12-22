@@ -164,6 +164,18 @@ describe('ConsumerHealthView', () => {
     expect(screen.queryByText('Healthy')).not.toBeInTheDocument();
   });
 
+  it('says that a backlog is unavailable, and never that it is zero', async () => {
+    currentSearch = {};
+    withCluster();
+    server.use(
+      http.get('*/api/v1/clusters/c1/consumer-health', () =>
+        HttpResponse.json(page([row({ verdict: 'INSUFFICIENT_DATA', depth: null })])),
+      ),
+    );
+    renderWithProviders(<ConsumerHealthView />);
+    expect(await screen.findByRole('gridcell', { name: 'Unavailable' })).toBeInTheDocument();
+  });
+
   it('states an unmeasured rate rather than rendering it as zero', async () => {
     currentSearch = {};
     withCluster();

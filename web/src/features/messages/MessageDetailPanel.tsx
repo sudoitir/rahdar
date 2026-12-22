@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Button, Collapse, CopyButton, Drawer, Group, SegmentedControl, Stack, Text } from '@mantine/core';
 import { CodeHighlight } from '@mantine/code-highlight';
 
-import { useMessageDetail, type MessageDetailView } from './api.ts';
+import { useMessageDetail, type ListedOn, type MessageDetailView } from './api.ts';
 import { BodyCode } from './BodyCode.tsx';
 import { HexDump } from './HexDump.tsx';
 import { JsonTree } from './JsonTree.tsx';
@@ -453,6 +453,7 @@ export function MessageDetailPanel({
   filter,
   partition,
   resourceId,
+  listedOn,
   onClose,
 }: Readonly<{
   clusterId: string;
@@ -463,9 +464,20 @@ export function MessageDetailPanel({
   partition?: number;
   /** Canonical id of the row's resource. A name alone is read as the cluster's subscription kind. */
   resourceId?: string;
+  /** The page of a queue it was listed on. */
+  listedOn?: ListedOn;
   onClose: () => void;
 }>) {
-  const detail = useMessageDetail(clusterId, subscriptionName, messageId, node, filter, partition, resourceId);
+  const detail = useMessageDetail(
+    clusterId,
+    subscriptionName,
+    messageId,
+    node,
+    filter,
+    partition,
+    resourceId,
+    listedOn,
+  );
   const m = detail.data;
   // Absolute timestamps here read the display zone from module state, so this
   // subscribes the view to a zone change (`app/timezone.ts`).

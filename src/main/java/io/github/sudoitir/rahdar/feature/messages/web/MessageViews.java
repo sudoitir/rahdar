@@ -57,7 +57,13 @@ public final class MessageViews {
             @Schema(nullable = true) String groupId,
             @Schema(nullable = true) String correlationId,
             @Schema(nullable = true) String bodyPreview,
-            @Schema(requiredMode = REQUIRED) boolean bodyTruncated,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description =
+                            "Whether bodyPreview is only the start of the body: the list cut it, or the broker did.")
+            boolean bodyTruncated,
+
             @Schema(requiredMode = REQUIRED) int propertyCount,
             @Schema(requiredMode = REQUIRED) List<RedactionView> redactions,
 

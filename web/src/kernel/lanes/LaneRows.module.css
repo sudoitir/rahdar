@@ -53,18 +53,38 @@
   }
 }
 
+/* One line: what stands beside the name wraps under it, out of sight, where no useful part of it fits. */
 .name {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
-  gap: 0.5rem;
+  column-gap: 0.5rem;
   min-inline-size: 0;
+  max-block-size: 1lh;
+  overflow: hidden;
   white-space: nowrap;
+}
+
+/* As wide as it is, and it wraps by its least width, not by its whole. */
+.name > .dim {
+  flex: 1 1 0;
+  max-inline-size: max-content;
+}
+
+/* What goes on after a comma stands on it. */
+.name > .dim + .dim {
+  margin-inline-start: -0.5rem;
 }
 
 /* Where it is gives way before what it is. A name that shrank by a fraction of a pixel lost two letters to its ellipsis. */
 .name > .link {
   flex: none;
   max-inline-size: 100%;
+}
+
+/* Beside the tile of its node, which never stands on a line without it. */
+.name > svg + .link {
+  max-inline-size: calc(100% - 1.25rem);
 }
 
 .row svg {
@@ -142,6 +162,8 @@
 
 .second {
   grid-column: 1 / -1;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .second > .dim {
@@ -161,7 +183,7 @@
   }
 
   .row:not(.stacked) > .name {
-    flex-wrap: wrap;
+    max-block-size: none;
   }
 
   .rows:not([data-form='lanes']) > .row > svg,

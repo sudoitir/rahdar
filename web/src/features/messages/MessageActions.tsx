@@ -1,10 +1,12 @@
-import { useState } from 'react';
-import { Button, Menu, Stack, Text } from '@mantine/core';
+import { useState, type ReactNode } from 'react';
+import { Button, Stack, Text } from '@mantine/core';
 import { useForm } from '@mantine/form';
+import { IconArrowBackUp, IconArrowsRightLeft, IconClockX, IconTrash } from '@tabler/icons-react';
 
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { kindOf, subscriptionRefWords } from '../../kernel/api/resourceId.ts';
 import { useRoleIds } from '../clusters/index.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
@@ -18,6 +20,11 @@ import { announceFailure, announceResult, destroys, messageCount, VERBS } from '
 import { DestinationPicker, targetIdOf, type SubscriptionView } from '../resources/index.ts';
 
 const ACTIONS = ['move', 'retry', 'delete', 'expire'] as const;
+
+const NOTHING_TO_MATCH: GateVerdict = {
+  kind: 'blocked',
+  reason: 'This subscription holds no messages, so a selector has nothing to match.',
+};
 
 /** What an action does to the selected messages, stated before it can be confirmed. */
 function consequenceOf(action: MessageActionKind, count: number, subscription: string, node?: string): string {
@@ -37,30 +44,50 @@ function consequenceOf(action: MessageActionKind, count: number, subscription: s
   }
 }
 
-/** One by-selector entry of the menu: visible whatever the operator may do, with the reason when they may not. */
-function SelectorItem({
+const ICONS: Record<MessageActionKind, ReactNode> = {
+  move: <IconArrowsRightLeft size="1rem" aria-hidden />,
+  retry: <IconArrowBackUp size="1rem" aria-hidden />,
+  delete: <IconTrash size="1rem" aria-hidden />,
+  expire: <IconClockX size="1rem" aria-hidden />,
+};
+
+/** The subscription's own id and kind, once the cluster has said what its subscriptions are. */
+function useSubscriptionIdentity(clusterId: string, subscriptionName: string) {
+  const roleIds = useRoleIds(clusterId);
+  const subscriptionId = roleIds.loaded ? roleIds.subscription(subscriptionName) : undefined;
+  return { roleIds, subscriptionId, kindId: subscriptionId ? kindOf(subscriptionId) : undefined };
+}
+
+/**
+ * One by-selector entry of the subscription's menu: visible whatever the operator may do, with the reason when they may
+ * not. It opens {@link BulkActionPreview}, which counts before it acts.
+ */
+export function SelectorItem({
   clusterId,
+  subscriptionName,
   action,
-  kindId,
-  subscriptionId,
-  onSelect,
+  node,
+  empty = false,
 }: Readonly<{
   clusterId: string;
+  subscriptionName: string;
   action: MessageActionKind;
-  kindId?: string;
-  subscriptionId?: string;
-  onSelect: () => void;
+  node?: string;
+  /** The subscription holds no message, so no selector can match one: the item waits, and says why. */
+  empty?: boolean;
 }>) {
   const host = useActionHost();
+  const { subscriptionId, kindId } = useSubscriptionIdentity(clusterId, subscriptionName);
   const gate = useActionGate(clusterId, action, kindId, subscriptionId);
   if (!gate) return null;
   return (
     <ActionMenuItem
-      label={`${VERBS[action].verb} by selector`}
-      verdict={gate}
+      label={`${VERBS[action].verb} by selector…`}
+      icon={ICONS[action]}
+      verdict={gate.kind === 'allowed' && empty ? NOTHING_TO_MATCH : gate}
       tone={destroys(action) ? 'danger' : undefined}
-      onExplain={(verdict) => host.explain(verdict, `${VERBS[action].verb.toLowerCase()} by selector`)}
-      onSelect={onSelect}
+      onExplain={(verdict) => host.explain(verdict, `${VERBS[action].progressive.toLowerCase()} by selector`)}
+      onSelect={() => host.open(BulkActionPreview, { clusterId, subscriptionName, action, node })}
     />
   );
 }
@@ -91,8 +118,7 @@ function SelectionAction({
 }
 
 /**
- * The by-selector entry point into {@link BulkActionPreview}, and, when the selection is non-empty,
- * the by-id actions on it. Each by-id action confirms with the number it acts on; a delete or expire
+ * What is picked, and the by-id actions on it. Each by-id action confirms with the number it acts on; a delete or expire
  * is armed by typing the subscription's name. The outcome is announced: done, failed with its cause, or
  * stopped part-way with the ids left undone.
  */
@@ -101,21 +127,16 @@ export function MessageActions({
   subscriptionName,
   node,
   selected,
-  empty = false,
   onCleared,
 }: Readonly<{
   clusterId: string;
   subscriptionName: string;
   node?: string;
   selected: ReadonlySet<string>;
-  /** The subscription holds no message, so no selector can match one: the selector actions wait, and say why. */
-  empty?: boolean;
   onCleared: () => void;
 }>) {
   const run = useMessageAction(clusterId, subscriptionName);
-  const roleIds = useRoleIds(clusterId);
-  const subscriptionId = roleIds.loaded ? roleIds.subscription(subscriptionName) : undefined;
-  const kindId = subscriptionId ? kindOf(subscriptionId) : undefined;
+  const { roleIds, subscriptionId, kindId } = useSubscriptionIdentity(clusterId, subscriptionName);
   // The action stays set while the dialog closes, so its text does not change during the exit.
   const [action, setAction] = useState<MessageActionKind>('move');
   const [opened, setOpened] = useState(false);
@@ -128,7 +149,6 @@ export function MessageActions({
       target: (value) => (action === 'move' && !value.trim() ? 'Name the subscription to move the messages to.' : null),
     },
   });
-  const [bulk, setBulk] = useState<MessageActionKind | null>(null);
 
   const ids = [...selected];
 
@@ -172,63 +192,24 @@ export function MessageActions({
       <Toolbar
         label="Message operations"
         start={
-          // Every item is unavailable on a system that offers none of these, and axe reports Mantine's focus
-          // placeholder as a child a menu may not have; without it the first item takes the focus.
-          empty ? (
-            <PermissionGate
-              verdict={{
-                kind: 'blocked',
-                reason: 'This subscription holds no messages, so a selector has nothing to move, retry or delete.',
-              }}
-              what="acting by selector"
-            >
-              <Button size="xs" variant="default" disabled>
-                By selector…
-              </Button>
-            </PermissionGate>
-          ) : (
-            <Menu withInitialFocusPlaceholder={false} position="bottom-start">
-              <Menu.Target>
-                <Button size="xs" variant="default">
-                  By selector…
-                </Button>
-              </Menu.Target>
-              <Menu.Dropdown>
-                {ACTIONS.map((a) => (
-                  <SelectorItem
-                    key={a}
-                    clusterId={clusterId}
-                    action={a}
-                    kindId={kindId}
-                    subscriptionId={subscriptionId}
-                    onSelect={() => setBulk(a)}
-                  />
-                ))}
-              </Menu.Dropdown>
-            </Menu>
-          )
-        }
-        end={
-          selected.size > 0 ? (
-            <>
-              <Text size="xs" fw="strong" role="status" className={classes.count}>
-                {selected.size} selected
-              </Text>
-              {ACTIONS.map((a) => (
-                <SelectionAction
-                  key={a}
-                  clusterId={clusterId}
-                  action={a}
-                  kindId={kindId}
-                  subscriptionId={subscriptionId}
-                  onSelect={() => open(a)}
-                />
-              ))}
-              <Button size="xs" variant="subtle" onClick={onCleared}>
-                Clear
-              </Button>
-            </>
-          ) : undefined
+          <>
+            <Text size="xs" fw="strong" role="status" className={classes.count}>
+              {selected.size} selected
+            </Text>
+            <Button size="xs" variant="subtle" onClick={onCleared}>
+              Clear
+            </Button>
+            {ACTIONS.map((a) => (
+              <SelectionAction
+                key={a}
+                clusterId={clusterId}
+                action={a}
+                kindId={kindId}
+                subscriptionId={subscriptionId}
+                onSelect={() => open(a)}
+              />
+            ))}
+          </>
         }
       />
 
@@ -262,21 +243,6 @@ export function MessageActions({
         pending={run.isPending}
         onConfirm={() => submit()}
       />
-
-      {bulk ? (
-        <BulkActionPreview
-          clusterId={clusterId}
-          subscriptionName={subscriptionName}
-          action={bulk}
-          node={node}
-          opened={bulk !== null}
-          onClose={() => setBulk(null)}
-          onDone={() => {
-            setBulk(null);
-            onCleared();
-          }}
-        />
-      ) : null}
     </>
   );
 }

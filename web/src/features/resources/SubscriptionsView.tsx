@@ -4,19 +4,25 @@ import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
 import { Button, Group, Text, TextInput } from '@mantine/core';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
-import linkClasses from '../../ui/InlineLink.module.css';
-import { destinationKindLabelOf } from './destinationKind.ts';
-import { useDebouncedCallback } from '@mantine/hooks';
 
 import { useCluster } from '../clusters/index.ts';
-import { destinationOf, routingTypeOf, useSubscription, useSubscriptions, type SubscriptionView } from './api.ts';
+import {
+  destinationOf,
+  routingTypeOf,
+  useFiring,
+  useHealthOf,
+  useListedHealth,
+  useSubscription,
+  useSubscriptions,
+  type SubscriptionView,
+} from './api.ts';
 import { DataTable } from '../../ui/table/index.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import linkClasses from '../../ui/InlineLink.module.css';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Pager } from '../../ui/Pager.tsx';
-import { Toolbar } from '../../ui/Toolbar.tsx';
 import { BacklogDrawer, type BacklogTarget } from '../../kernel/backlog/BacklogDrawer.tsx';
 import { SubscriptionDetailDrawer } from './SubscriptionDetailDrawer.tsx';
 import { CreateSubscriptionForm } from './CreateSubscriptionForm.tsx';
@@ -28,9 +34,18 @@ import { ResourceActions } from '../../kernel/actions/ResourceActions.tsx';
 import { useTitlePart } from '../../kernel/shell/pageTitle.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
-import { subscriptionColumns } from './subscriptionColumns.ts';
+import { Split } from '../../ui/Split.tsx';
+import type { SubscriptionsSearch } from './feature.ts';
+import { SubscriptionPane } from './SubscriptionPane.tsx';
+import barClasses from './laneCells.module.css';
+import { laneColumns, type LaneBook } from './laneColumns.ts';
+import { focusList, useUrlFilter } from './listState.ts';
+import { alertsOn, standingOf } from './standing.ts';
 
 const PAGE_SIZE = 200;
+
+/** Without a sort in the address the list is by what waits, and what is in trouble stands above it. */
+const DEFAULT_SORT = '-depth';
 
 const rowKey = (r: SubscriptionView) => `${destinationOf(r)}::${r.name}::${routingTypeOf(r)}`;
 
@@ -43,7 +58,6 @@ function selectionWords(
   one: string,
   many: string,
 ): string {
-  if (count === 0) return `No ${many} selected. Select ${many} in the grid to act on them together.`;
   if (allMatching) return `All ${total.toLocaleString()} ${many}${matching} are selected.`;
   return `${count.toLocaleString()} ${count === 1 ? one : many} selected`;
 }
@@ -76,7 +90,7 @@ function SelectionBar({
   return (
     <Group gap="sm" justify="space-between" role="region" aria-label={`Selected ${many}`}>
       <Group gap="xs">
-        <Text size="sm" fw={count > 0 ? 600 : undefined}>
+        <Text size="sm" fw="strong" role="status">
           {selectionWords(count, total, matching, allMatching, one, many)}
         </Text>
         {canSelectAll ? (
@@ -84,11 +98,9 @@ function SelectionBar({
             {`Select all ${total.toLocaleString()} ${many}${matching}`}
           </Button>
         ) : null}
-        {count > 0 ? (
-          <Button size="xs" variant="subtle" onClick={onClear}>
-            Clear selection
-          </Button>
-        ) : null}
+        <Button size="xs" variant="subtle" onClick={onClear}>
+          Clear selection
+        </Button>
       </Group>
       <Group gap="xs">{children}</Group>
     </Group>
@@ -97,6 +109,7 @@ function SelectionBar({
 
 /** Why the grid is empty: the filter, nodes that did not answer, or genuinely nothing yet. */
 function SubscriptionsEmpty({
+  clusterId,
   filterText,
   unreachable,
   reach,
@@ -107,6 +120,7 @@ function SubscriptionsEmpty({
   onClearFilter,
   onCreate,
 }: Readonly<{
+  clusterId: string;
   filterText: string;
   unreachable: string[];
   /** How the caller reaches subscriptions on this cluster; a team member sees only theirs, and may see none. */
@@ -126,7 +140,7 @@ function SubscriptionsEmpty({
       <EmptyState
         kind="filtered"
         title={`No ${one} matches "${filterText}"`}
-        description={`${Many} may still exist on this cluster; none of them match this filter.`}
+        description={`Clear the filter to see every ${one}.`}
         onClearFilters={onClearFilter}
       />
     );
@@ -140,9 +154,9 @@ function SubscriptionsEmpty({
             ? `${unreachable[0]} could not be reached`
             : `${unreachable.length} nodes could not be reached`
         }
-        description={`There may be ${many} here that Rahdar cannot currently see. ${
+        description={`${
           unreachable.length === 1 ? 'This node' : 'These nodes'
-        } did not answer the last scrape, so this is an incomplete view rather than an empty cluster.`}
+        } did not answer the last scrape, so ${many} may be missing here.`}
         nodes={unreachable}
       />
     );
@@ -168,13 +182,16 @@ function SubscriptionsEmpty({
       }
       description={
         kafka ? (
-          'A group appears here only after a committed offset or a live assignment. Groups with neither stay on Consumer groups.'
-        ) : (
           <>
-            A subscription is where messages wait for a consumer. Rahdar fills this grid from each broker's{' '}
-            <code>listSubscriptions</code>, so a subscription appears here within a scrape tick of being created or of
-            the first message produced to its destination.
+            A group appears here only after a committed offset or a live assignment. Groups with neither stay on
+            Consumer groups. Topics are listed under{' '}
+            <Link to={`/clusters/${clusterId}/destinations`} className={linkClasses.link}>
+              Destinations
+            </Link>
+            .
           </>
+        ) : (
+          'Create one, or send to a destination that creates its own.'
         )
       }
       action={
@@ -254,42 +271,18 @@ export function SubscriptionsView() {
   const filterRef = useRef<HTMLInputElement>(null);
   useFilterShortcut(filterRef);
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };
-  const search = useSearch({ strict: false }) as { q?: string; sort?: string; page?: number; subscription?: string };
+  const search = useSearch({ strict: false }) as SubscriptionsSearch;
   const navigate = useNavigate();
-
-  const [filter, setFilter] = useState(search.q ?? '');
+  const setSearch = (next: Partial<SubscriptionsSearch>) =>
+    void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...next }) });
   const page = search.page ?? 1;
+  const filter = useUrlFilter(search.q, (q) => setSearch({ q, page: undefined }));
 
-  const writeFilter = useDebouncedCallback(
-    (q: string) =>
-      void navigate({
-        to: '.',
-        search: (prev: Record<string, unknown>) => ({ ...prev, q: q || undefined, page: undefined }),
-      }),
-    250,
-  );
-  const typeFilter = (q: string) => {
-    setFilter(q);
-    writeFilter(q);
-  };
-  // Cancelling first: a write still waiting on the debounce would put the old filter back in the destination.
-  const clearFilter = () => {
-    writeFilter.cancel();
-    setFilter('');
-    void navigate({
-      to: '.',
-      search: (prev: Record<string, unknown>) => ({ ...prev, q: undefined, page: undefined }),
-    });
-  };
+  const sort = search.sort ?? DEFAULT_SORT;
+  const params = { q: search.q, sort, page, size: PAGE_SIZE };
+  const query = useSubscriptions(clusterId, params);
 
-  const query = useSubscriptions(clusterId, {
-    q: search.q,
-    sort: search.sort,
-    page,
-    size: PAGE_SIZE,
-  });
-
-  // The open subscription is an destination, not a copy: held as its id and looked up in the
+  // The open subscription is an address, not a copy: held as its id and looked up in the
   // rows each render, so a pause, an edit or a delete that refetches the listing is
   // reflected in the panel instead of leaving it showing the subscription as it was when
   // it was opened (non-negotiable #9).
@@ -303,8 +296,6 @@ export function SubscriptionsView() {
   const missing =
     !selected && search.subscription && !offPage.isPending && !offPage.isError ? search.subscription : undefined;
   useTitlePart('resource', selected?.name);
-  const setSelected = (subscription: SubscriptionView | null) =>
-    navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, subscription: subscription?.id }) });
   const [createOpen, setCreateOpen] = useState(false);
   const { can, reach, createPatterns, loading: grantsLoading } = useCan();
   // Through a team or a share the caller may create under their patterns; only with neither is the control not theirs.
@@ -325,7 +316,6 @@ export function SubscriptionsView() {
   // system none of whose subscription kinds can be created says so, instead of offering a form that cannot work.
   const createSlot = useClusterSlot('subscriptions.create', clusterId);
   const subscriptionKinds = (cluster.data?.kinds ?? []).filter((k) => k.resourceClass === 'SUBSCRIPTION');
-  const destinationLabel = destinationKindLabelOf(cluster.data);
   const system = cluster.data?.system?.id;
   const kafka = system === 'kafka';
   const groupOnTopic =
@@ -351,17 +341,72 @@ export function SubscriptionsView() {
 
   const selectionSlot = useClusterSlot('subscriptions.selection', clusterId);
 
-  const setSort = (sort: string | undefined) =>
-    navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, sort, page: undefined }) });
-  const setPage = (next: number) =>
-    navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, page: next > 1 ? next : undefined }) });
+  // The third press on a header takes its sort away, which for the list's own order would change nothing: it turns round.
+  const setSort = (next: string | undefined) =>
+    setSearch({ sort: next ?? (sort === DEFAULT_SORT ? 'depth' : undefined), page: undefined });
+  const setPage = (next: number) => setSearch({ page: next > 1 ? next : undefined });
 
   const [backlogOf, setBacklogOf] = useState<BacklogTarget | null>(null);
-  const columns = useMemo(
-    () => subscriptionColumns((row) => setBacklogOf({ clusterId, id: row.id, name: row.name }), system),
-    [clusterId, system],
+  // What the pane shows while its menu is open: a refresh that raises another row must not change what an item acts on.
+  const [held, setHeld] = useState<SubscriptionView | null>(null);
+  const lanes = useListedHealth(clusterId, params);
+  const alone = useHealthOf(clusterId, selected && !onPage ? selected.id : undefined);
+  const firing = useFiring(clusterId);
+  const listed = useMemo(() => query.data?.data ?? [], [query.data]);
+  const known = useMemo(() => {
+    const beside = [selected, held].filter((r) => r !== null && !listed.some((l) => l.id === r.id));
+    return [...listed, ...(beside as SubscriptionView[])];
+  }, [listed, selected, held]);
+  const health = useMemo(
+    () => new Map([...(alone.data?.data ?? []), ...(lanes.data?.data ?? [])].map((h) => [h.subscription, h])),
+    [alone.data, lanes.data],
   );
-  const rows = query.data?.data ?? [];
+  const alerts = firing.data?.data;
+  // The page before stands in until its successor arrives, and says nothing of the rows of the new one.
+  const asked = lanes.isError || (lanes.isSuccess && !lanes.isPlaceholderData);
+  const book = useMemo<LaneBook>(
+    () =>
+      new Map(
+        known.map((r) => [
+          r.id,
+          standingOf(r, health.get(r.id), { alerting: alertsOn(r, alerts ?? []).length > 0, asked }),
+        ]),
+      ),
+    [known, health, alerts, asked],
+  );
+  // What the lanes and the marks of trouble are drawn from is missing, or part of it is: said, because a quiet list is
+  // read as a healthy one.
+  const unjudged = asked && !lanes.isError ? listed.filter((r) => !health.has(r.id)).length : 0;
+  const unread = [
+    lanes.isError && 'Rates could not be read',
+    firing.isError && 'Alerts could not be read',
+    unjudged > 0 && `No rates for ${unjudged.toLocaleString('en-US')} of these`,
+    firing.data?.hasNext && `Only the first ${firing.data.data.length.toLocaleString('en-US')} alerts are shown`,
+  ]
+    .filter(Boolean)
+    .join('. ');
+
+  const troubled = (r: SubscriptionView) => (book.get(r.id)?.reading.tone ?? 'quiet') !== 'quiet';
+  // Only the list's own order raises them: a sort the operator chose is the order the operator gets.
+  const raised = sort === DEFAULT_SORT ? listed.filter(troubled) : [];
+  const rows = raised.length > 0 ? [...raised, ...listed.filter((r) => !troubled(r))] : listed;
+  const firstCalm = raised.length > 0 ? rows[raised.length]?.id : undefined;
+
+  // The pane is closed unless something is chosen, or something is in trouble and the operator has not closed it.
+  const stays = held && (listed.find((r) => r.id === held.id) ?? held);
+  const offered = !search.subscription && search.pane === undefined ? (stays ?? raised.at(0)) : undefined;
+  const shown = selected ?? offered;
+  const standing = shown && book.get(shown.id);
+  const failed = !selected && search.subscription && offPage.isError ? offPage.error : undefined;
+  const closePane = () => {
+    focusList(title);
+    setSearch({ subscription: undefined, pane: 'closed' });
+  };
+  const beside = shown !== undefined || failed !== undefined;
+  const columns = useMemo(
+    () => laneColumns(book, system, (row) => setBacklogOf({ clusterId, id: row.id, name: row.name }), beside),
+    [book, clusterId, system, beside],
+  );
   const total = query.data?.count ?? 0;
 
   const {
@@ -381,38 +426,7 @@ export function SubscriptionsView() {
     <Page fill>
       <PageHeader
         title={title}
-        description={
-          <>
-            {kafka
-              ? 'Each group on one topic, with its lag and its members. Select a row to open its detail and actions.'
-              : "Every subscription across the cluster's nodes, with its backlog and consumers. Select a row to open its detail and actions."}
-            {destinationLabel ? (
-              <>
-                {' '}
-                {destinationLabel.plural} are listed under{' '}
-                <Link to={`/clusters/${clusterId}/destinations`} className={linkClasses.link}>
-                  Destinations
-                </Link>
-                .
-              </>
-            ) : null}
-          </>
-        }
-      />
-      <Toolbar
-        label={kafka ? 'Group on topic filters' : 'Subscription filters'}
-        start={
-          <TextInput
-            ref={filterRef}
-            label={`Filter ${many}`}
-            placeholder={kafka ? 'Group or topic name' : 'Subscription or destination name'}
-            value={filter}
-            onChange={(e) => typeFilter(e.currentTarget.value)}
-            w="17.5rem"
-            size="xs"
-          />
-        }
-        end={
+        actions={
           mayCreate && createGate ? (
             <PermissionGate
               verdict={createGate}
@@ -425,74 +439,143 @@ export function SubscriptionsView() {
           ) : undefined
         }
       />
-
-      {/* Always mounted, so the first tick does not push the grid down under the cursor. */}
-      <SelectionBar
-        count={count}
-        total={total}
-        matching={matching}
-        allMatching={allMatching}
-        canSelectAll={!allMatching && pageAllPicked && total > rows.length}
-        onSelectAll={() => setAllMatching(true)}
-        onClear={clearSelection}
-        one={one}
-        many={many}
-      >
-        {selectionSlot.map(({ id, Component }) => (
-          <Component key={id} clusterId={clusterId} selection={selection} count={count} clear={clearSelection} />
-        ))}
-      </SelectionBar>
-
-      <DataTable
-        label={title}
-        storageKey="subscriptions"
-        height="fill"
-        columns={columns}
-        data={rows}
-        loading={query.isPending}
-        error={query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : undefined}
-        sort={search.sort}
-        onSortChange={setSort}
-        onRowClick={setSelected}
-        rowKey={rowKey}
-        selectable
-        selected={selectedKeys}
-        onToggleRow={toggleRow}
-        onToggleAll={toggleAll}
-        toolbar={{
-          // The count and position live in the pager, stated once. Not before the first page lands:
-          // "No subscriptions" while loading would claim there are none.
-          end: query.data ? (
-            <Pager page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} label={many} />
-          ) : undefined,
-        }}
-        rowMenu={{
-          label: (r) => r.name,
-          render: (r, menu) => (
-            <ResourceActions
-              kind="subscription"
+      <Split
+        detailLabel="The open subscription"
+        offered={offered !== undefined}
+        detail={
+          failed ? (
+            <ErrorState error={failed} />
+          ) : shown && standing ? (
+            <SubscriptionPane
+              key={shown.id}
               clusterId={clusterId}
-              target={{ id: r.id, kind: r.kind, name: r.name, destination: r.destination, snapshot: r }}
-              restoreFocus={menu.restoreFocus}
+              subscription={shown}
+              health={health.get(shown.id)}
+              standing={standing}
+              alerts={alertsOn(shown, alerts ?? [])}
+              members={kafka}
+              onHold={(on) => setHeld(on ? shown : null)}
+              onMore={() => setSearch({ subscription: shown.id, pane: 'details' })}
+              onClose={closePane}
             />
-          ),
-        }}
-        empty={
-          <SubscriptionsEmpty
-            filterText={search.q ?? ''}
-            unreachable={unreachable}
-            reach={reach('subscription:read', clusterId)}
-            mayCreate={mayCreate}
-            one={one}
-            many={many}
-            kafka={kafka}
-            onClearFilter={clearFilter}
-            onCreate={() => setCreateOpen(true)}
+          ) : null
+        }
+        list={
+          <DataTable
+            label={title}
+            openKey={shown && rowKey(shown)}
+            divider={(r) =>
+              r.id === firstCalm
+                ? // Another page may hold more that are in trouble, so the others are counted only when all are here.
+                  total > listed.length
+                  ? 'Most waiting first'
+                  : `${(total - raised.length).toLocaleString('en-US')} others, most waiting first`
+                : undefined
+            }
+            storageKey="subscriptions"
+            height="fill"
+            columns={columns}
+            data={rows}
+            loading={query.isPending}
+            error={query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : undefined}
+            sort={sort}
+            onSortChange={setSort}
+            onRowClick={(r) => setSearch({ subscription: r.id, pane: undefined })}
+            rowKey={rowKey}
+            selectable
+            selected={selectedKeys}
+            onToggleRow={toggleRow}
+            onToggleAll={toggleAll}
+            toolbar={{
+              // One bar in one place: the filter, or, once rows are picked, what can be done to them.
+              start:
+                count > 0 ? (
+                  <SelectionBar
+                    count={count}
+                    total={total}
+                    matching={matching}
+                    allMatching={allMatching}
+                    canSelectAll={!allMatching && pageAllPicked && total > rows.length}
+                    onSelectAll={() => setAllMatching(true)}
+                    onClear={clearSelection}
+                    one={one}
+                    many={many}
+                  >
+                    {selectionSlot.map(({ id, Component }) => (
+                      <Component
+                        key={id}
+                        clusterId={clusterId}
+                        selection={selection}
+                        count={count}
+                        clear={clearSelection}
+                      />
+                    ))}
+                  </SelectionBar>
+                ) : (
+                  <div className={barClasses.bar} role="search">
+                    <TextInput
+                      ref={filterRef}
+                      aria-label={`Filter ${many}`}
+                      placeholder={query.data ? `Filter ${total.toLocaleString('en-US')} ${many}` : `Filter ${many}`}
+                      value={filter.text}
+                      onChange={(e) => filter.type(e.currentTarget.value)}
+                      w="16rem"
+                      size="xs"
+                    />
+                  </div>
+                ),
+              // Not before the first page lands: a count while loading would claim there are none.
+              end: (
+                <>
+                  {unread ? (
+                    <Text size="xs" role="status">
+                      {unread}
+                    </Text>
+                  ) : null}
+                  {query.data && total > PAGE_SIZE ? (
+                    <Pager page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} label={many} />
+                  ) : query.data && search.q ? (
+                    <Text size="xs" c="dimmed" aria-live="polite">
+                      {`${total.toLocaleString('en-US')} found`}
+                    </Text>
+                  ) : null}
+                </>
+              ),
+            }}
+            rowMenu={{
+              label: (r) => r.name,
+              render: (r, menu) => (
+                <ResourceActions
+                  kind="subscription"
+                  clusterId={clusterId}
+                  target={{ id: r.id, kind: r.kind, name: r.name, destination: r.destination, snapshot: r }}
+                  restoreFocus={menu.restoreFocus}
+                />
+              ),
+            }}
+            empty={
+              <SubscriptionsEmpty
+                clusterId={clusterId}
+                filterText={search.q ?? ''}
+                unreachable={unreachable}
+                reach={reach('subscription:read', clusterId)}
+                mayCreate={mayCreate}
+                one={one}
+                many={many}
+                kafka={kafka}
+                onClearFilter={filter.clear}
+                onCreate={() => setCreateOpen(true)}
+              />
+            }
           />
         }
       />
 
-      <SubscriptionDetailDrawer subscription={selected} missing={missing} onClose={() => setSelected(null)} />
+      <SubscriptionDetailDrawer
+        subscription={search.pane === 'details' ? selected : null}
+        missing={missing}
+        onClose={() => setSearch(missing ? { subscription: undefined, pane: undefined } : { pane: undefined })}
+      />
       <BacklogDrawer target={backlogOf} onClose={() => setBacklogOf(null)} />
       {kafka ? null : createSlot.length > 0 ? (
         createSlot.map(({ id, Component }) => (

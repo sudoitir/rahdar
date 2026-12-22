@@ -36,7 +36,11 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
       if (typeof options.search === 'function') searchState = options.search(searchState);
       searchListeners.forEach((listener) => listener());
     },
-    Link: ({ children }: { children: React.ReactNode }) => <a>{children}</a>,
+    Link: ({ children, 'aria-current': current }: { children: React.ReactNode; 'aria-current'?: boolean }) => (
+      <a href="#there" aria-current={current}>
+        {children}
+      </a>
+    ),
   };
 });
 
@@ -92,15 +96,39 @@ function focusedLog(partition: number, extra: Record<string, unknown> = {}) {
 
 /** The data columns, in the order the grid announces them. */
 function dataHeaders(): string[] {
-  const wanted = ['Partition', 'Offset', 'Written', 'Key', 'Size', 'Body preview'];
   return screen
     .getAllByRole('columnheader')
+    .slice(1)
     .map((header) => (header.textContent ?? '').replace(/\s+/g, ' ').trim())
-    .filter((name) => wanted.includes(name));
+    .filter((name) => name !== '' && name !== 'Actions');
 }
 
+/** The rows alone: the open record repeats what its row says. */
+const list = () => within(screen.getByRole('grid', { name: 'Messages' }));
+const listed = (text: string) => waitFor(() => list().getByText(text));
+const openRecord = () => within(screen.getByRole('region', { name: 'The open record' }));
+
+/** A group on a topic, as the listing answers with it. */
+const group = (name: string, topic = 'orders', extra: Record<string, unknown> = {}) => ({
+  id: `kafka.group-topic/${name}/${topic}`,
+  kind: 'kafka.group-topic',
+  kindLabel: { singular: 'Group on topic', plural: 'Groups on topics' },
+  name,
+  destination: `kafka.topic/${topic}`,
+  nativeAttributes: {},
+  allowedActions: [],
+  backlog: { value: 12, accuracy: 'ESTIMATE', reason: null, breakdown: true },
+  totalConsumerCount: 2,
+  totalDeliveringCount: 0,
+  totalScheduledCount: 0,
+  nodesPresent: 1,
+  nodesTotal: 1,
+  perNode: [],
+  ...extra,
+});
+
 /** A Kafka cluster whose browse answers with `answer(url)`; every request is recorded. */
-function mockKafka(answer: (url: URL) => object) {
+function mockKafka(answer: (url: URL) => object, others: object[] = []) {
   const seen: URL[] = [];
   server.use(
     http.get('*/api/v1/auth/me', () =>
@@ -133,10 +161,10 @@ function mockKafka(answer: (url: URL) => object) {
     // The topic a subscription reads is its destination: following and producing act on that resource.
     http.get('*/api/v1/clusters/k1/subscriptions', () =>
       HttpResponse.json({
-        data: [{ id: 'kafka.group-topic/orders', destination: 'kafka.topic/orders' }],
+        data: [group('fulfilment', 'orders', { id: 'kafka.group-topic/orders' }), ...others],
         page: 1,
         pageSize: 50,
-        count: 1,
+        count: 1 + others.length,
         hasNext: false,
       }),
     ),
@@ -284,12 +312,14 @@ describe('MessagesView exporting a log page', () => {
     const spy = vi.spyOn(downloads, 'download').mockImplementation(() => {});
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
-    expect(await screen.findByText('value-10')).toBeInTheDocument();
+    expect(await listed('value-10')).toBeInTheDocument();
+    // The open record lists its headers; with the pane closed the rows count them.
+    await user.click(screen.getByRole('button', { name: 'Close No key' }));
     expect(screen.getByRole('columnheader', { name: /Headers/ })).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Export' }));
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
     expect(await screen.findByText(/Masked values stay masked in the file/)).toBeInTheDocument();
-    await user.click(screen.getByRole('menuitem', { name: 'CSV' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'CSV' }));
 
     const [name, body] = spy.mock.calls[0];
     expect(name).toBe('orders-records.csv');
@@ -299,24 +329,66 @@ describe('MessagesView exporting a log page', () => {
 });
 
 describe('MessagesView the toolbar of a group', () => {
-  it('keeps Follow and Export in the toolbar and says where the group stands on a line under it', async () => {
-    mockKafka(() => page([record(1)], mergedLog()));
+  it('keeps Follow in the toolbar and Export in its actions, and says how far each group is behind above it', async () => {
+    mockKafka(() => page([record(1)], mergedLog()), [group('analytics', 'orders', { totalConsumerCount: 0 })]);
+    const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
-    await screen.findByText('value-1');
+    await listed('value-1');
 
     const toolbar = screen.getByRole('group', { name: 'Message filters' });
     expect(within(toolbar).getByRole('switch', { name: 'Follow' })).toBeInTheDocument();
-    expect(within(toolbar).getByRole('button', { name: 'Export' })).toBeInTheDocument();
+    await user.click(within(toolbar).getByRole('button', { name: 'Actions' }));
+    expect(within(await screen.findByRole('group', { name: 'Export' })).getAllByRole('menuitem')).toHaveLength(2);
+    await user.keyboard('{Escape}');
 
-    const note = screen.getByText(
-      'The consumer group has read each partition to its own offset. Focus one partition to see how far.',
+    const groups = await screen.findByRole('region', { name: 'Groups on orders' });
+    const [first, second] = within(groups).getAllByRole('listitem');
+    // What nobody reads comes first, and the group the page was opened from is marked.
+    expect(first).toHaveTextContent(/analytics.*≈\s12.*No members/);
+    expect(second).toHaveTextContent(/fulfilment.*≈\s12.*2 members/);
+    expect(within(second).getByRole('link')).toHaveAttribute('aria-current', 'true');
+    // One scale for all of them, not one under each.
+    expect(within(groups).getAllByText('1M')).toHaveLength(1);
+    expect(groups.compareDocumentPosition(toolbar) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("never lists another topic's group, though the listing finds topics whose names hold this one's", async () => {
+    mockKafka(
+      () => page([record(1)], mergedLog()),
+      [
+        group('retrier', 'orders.dlq'),
+        group('orders', 'payments'),
+        ...Array.from({ length: 7 }, (_, i) => group(`reader-${i}`)),
+      ],
     );
-    expect(toolbar).not.toContainElement(note);
-    // The line is directly under the toolbar, before the table.
-    expect(toolbar.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(
-      note.compareDocumentPosition(screen.getByRole('grid', { name: 'Messages' })) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+
+    const groups = await screen.findByRole('region', { name: 'Groups on orders' });
+    expect(within(groups).queryByText('retrier')).not.toBeInTheDocument();
+    expect(within(groups).queryByText('orders')).not.toBeInTheDocument();
+    await user.click(within(groups).getByRole('button', { name: /more groups?$/ }));
+    expect(within(groups).getAllByRole('listitem')).toHaveLength(8);
+    expect(within(groups).queryByText('retrier')).not.toBeInTheDocument();
+  });
+
+  it('says when the groups could not be read, instead of leaving them out', async () => {
+    mockKafka(() => page([record(1)], mergedLog()));
+    server.use(
+      http.get('*/api/v1/clusters/k1/subscriptions', ({ request }) =>
+        new URL(request.url).searchParams.get('size') === '500'
+          ? HttpResponse.json({ title: 'Listing failed', detail: 'No node answered.' }, { status: 502 })
+          : HttpResponse.json({
+              data: [group('fulfilment', 'orders', { id: 'kafka.group-topic/orders' })],
+              page: 1,
+              pageSize: 50,
+              count: 1,
+              hasNext: false,
+            }),
+      ),
+    );
+    renderWithProviders(<MessagesView />);
+    expect(await screen.findByText(/The groups of orders could not be read/)).toBeInTheDocument();
   });
 });
 
@@ -325,7 +397,7 @@ describe('MessagesView producing to a log', () => {
     mockKafka(() => page([record(1)], mergedLog()));
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
-    await screen.findByText('value-1');
+    await listed('value-1');
     expect(screen.queryByRole('button', { name: 'Send' })).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Produce' }));
     expect(await screen.findByRole('dialog', { name: 'Produce to orders' })).toBeInTheDocument();
@@ -345,7 +417,7 @@ describe('MessagesView producing to a log', () => {
     );
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
-    await screen.findByText('value-1');
+    await listed('value-1');
     await waitFor(() => expect(screen.getByRole('button', { name: 'Produce' })).toBeDisabled());
     await user.click(screen.getByRole('button', { name: 'Why producing a record is unavailable' }));
     expect(await screen.findByText(/Produce records/)).toBeInTheDocument();
@@ -361,7 +433,7 @@ describe('MessagesView following a log', () => {
     server.use(http.post(tailRoute, () => HttpResponse.json({ ticket: 't-1', partitions: [0, 1] })));
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
-    await screen.findByText('value-1');
+    await listed('value-1');
     await user.click(screen.getByRole('switch', { name: 'Follow' }));
     await waitFor(() => expect(EventSourceStub.instances).toHaveLength(1));
     return user;
@@ -371,10 +443,10 @@ describe('MessagesView following a log', () => {
     await startFollowing();
     expect(await screen.findByText('Following live')).toBeInTheDocument();
     expect(screen.getByText('Waiting for new records')).toBeInTheDocument();
-    expect(screen.queryByText('value-1')).not.toBeInTheDocument();
+    expect(list().queryByText('value-1')).not.toBeInTheDocument();
 
     push('record', { row: record(50, { partition: 1, bodyPreview: 'live-50' }), headers: [] });
-    expect(await screen.findByText('live-50')).toBeInTheDocument();
+    expect(await listed('live-50')).toBeInTheDocument();
 
     push('behind', { partition: 1, lag: 900 });
     expect(await screen.findByText('Behind by 900 records on partition 1')).toBeInTheDocument();
@@ -386,20 +458,20 @@ describe('MessagesView following a log', () => {
   it('pauses with the count waiting and shows them on resume', async () => {
     const user = await startFollowing();
     push('record', { row: record(50, { bodyPreview: 'live-50' }), headers: [] });
-    await screen.findByText('live-50');
+    await listed('live-50');
     await user.click(screen.getByRole('button', { name: 'Pause' }));
     push('record', { row: record(51, { bodyPreview: 'live-51' }), headers: [] });
     expect(await screen.findByText('Paused · 1 waiting')).toBeInTheDocument();
-    expect(screen.queryByText('live-51')).not.toBeInTheDocument();
+    expect(list().queryByText('live-51')).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: /Resume/ }));
-    expect(await screen.findByText('live-51')).toBeInTheDocument();
+    expect(await listed('live-51')).toBeInTheDocument();
   });
 
   it('closes the stream when follow is turned off', async () => {
     const user = await startFollowing();
     await user.click(screen.getByRole('switch', { name: 'Follow' }));
     expect(EventSourceStub.instances[0].readyState).toBe(2);
-    expect(await screen.findByText('value-1')).toBeInTheDocument();
+    expect(await listed('value-1')).toBeInTheDocument();
   });
 
   it('explains a refusal for too many partitions and offers one partition', async () => {
@@ -417,7 +489,7 @@ describe('MessagesView following a log', () => {
     );
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
-    await screen.findByText('value-1');
+    await listed('value-1');
     await user.click(screen.getByRole('switch', { name: 'Follow' }));
     expect(await screen.findByText(/follows at most 64/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Follow partition 0' }));
@@ -426,7 +498,7 @@ describe('MessagesView following a log', () => {
 });
 
 describe('MessagesView on a partitioned log', () => {
-  it('default browse that is not locked to a single partition; rows from at least two partitions in one result; a Partition column next to Offset plus Written, Key, Size, and Body; requested page size still 200; tombstone text, the disabled selector reason, and the committed-only notice still present', async () => {
+  it('default browse that is not locked to a single partition; rows from at least two partitions in one result; Written, Key, the partition with the offset, Body, and the size once no record is open beside the list; requested page size still 200; tombstone text, the disabled selector reason, and the committed-only notice still present', async () => {
     const seen = mockKafka(() =>
       page(
         [
@@ -438,28 +510,31 @@ describe('MessagesView on a partitioned log', () => {
     );
     renderWithProviders(<MessagesView />);
 
-    expect(await screen.findByText('value-0')).toBeInTheDocument();
-    expect(screen.getByText('Tombstone (no value)')).toBeInTheDocument();
+    expect(await listed('value-0')).toBeInTheDocument();
+    expect(list().getByText('Tombstone (no value)')).toBeInTheDocument();
     expect(seen[0].searchParams.has('partition')).toBe(false);
     expect(seen[0].searchParams.get('from')).toBe('earliest');
     expect(seen[0].searchParams.get('size')).toBe('200');
     expect(seen[0].searchParams.has('filter')).toBe(false);
     expect(seen[0].searchParams.has('at')).toBe(false);
-    expect(dataHeaders()).toEqual(['Partition', 'Offset', 'Written', 'Key', 'Size', 'Body preview']);
-    const zero = screen.getByText('value-0').closest('[role="row"]') as HTMLElement;
-    const one = screen.getByText('Tombstone (no value)').closest('[role="row"]') as HTMLElement;
-    expect(within(zero).getByRole('rowheader', { name: '2' })).toBeInTheDocument();
-    expect(within(zero).getByRole('gridcell', { name: '10' })).toBeInTheDocument();
-    expect(within(one).getByRole('rowheader', { name: '7' })).toBeInTheDocument();
-    expect(within(one).getByRole('gridcell', { name: '11' })).toBeInTheDocument();
+    // The open record says its size; the list says it once the record is closed.
+    const written = expect.stringMatching(/^Written/);
+    const place = expect.stringMatching(/^Part(ition,|\.) (o|O)ffset$/);
+    expect(dataHeaders()).toEqual([written, 'Key', place, 'Body']);
+    const zero = list().getByText('value-0').closest('[role="row"]') as HTMLElement;
+    const one = list().getByText('Tombstone (no value)').closest('[role="row"]') as HTMLElement;
+    expect(within(zero).getByRole('gridcell', { name: '2 10' })).toBeInTheDocument();
+    expect(within(one).getByRole('gridcell', { name: '7 11' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Close No key' }));
+    expect(dataHeaders()).toEqual([written, 'Key', place, 'Body', 'Headers', 'Bytes']);
     expect(screen.getByRole('textbox', { name: 'Filter (SQL WHERE)' })).toBeEnabled();
     expect(screen.getByRole('textbox', { name: 'Filter (SQL WHERE)' })).toHaveAccessibleDescription(
       /key, partition, offset, timestamp, size, body and props/,
     );
     expect(screen.queryByText(/^page 1/)).not.toBeInTheDocument();
-    expect(screen.getByText(/Only committed records are shown/)).toBeInTheDocument();
-    expect(screen.getByText(/Ordered by timestamp, then partition, then offset/)).toBeInTheDocument();
-    expect(screen.getByText(/at most 200 records/)).toBeInTheDocument();
+    // How many were read, what is left out, and that the order is the page's and not the log's.
+    expect(screen.getByText('2 records, committed only')).toBeInTheDocument();
+    expect(screen.getByText('In order of time on this page only')).toBeInTheDocument();
   });
 
   it('order timestamp, then partition, then offset', async () => {
@@ -473,11 +548,11 @@ describe('MessagesView on a partitioned log', () => {
     ];
     mockKafka(() => page(rows, mergedLog()));
     renderWithProviders(<MessagesView />);
-    expect(await screen.findByText('rec-early')).toBeInTheDocument();
+    expect(await listed('rec-early')).toBeInTheDocument();
 
     const expected = ['rec-early', 'rec-first', 'rec-second', 'rec-other', 'rec-mid', 'rec-none'];
     expect(orderLogRecords(rows).map((row) => row.bodyPreview)).toEqual(expected);
-    const rendered = expected.map((body) => screen.getByText(body).closest('[role="row"]'));
+    const rendered = expected.map((body) => list().getByText(body).closest('[role="row"]'));
     for (let i = 1; i < rendered.length; i += 1) {
       expect(rendered[i - 1]!.compareDocumentPosition(rendered[i]!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     }
@@ -495,9 +570,10 @@ describe('MessagesView on a partitioned log', () => {
     );
     renderWithProviders(<MessagesView />);
 
-    expect(await screen.findByText('missing-time')).toBeInTheDocument();
-    expect(screen.getByText('zero-time')).toBeInTheDocument();
-    expect(screen.getAllByText('No timestamp')).toHaveLength(2);
+    expect(await listed('missing-time')).toBeInTheDocument();
+    expect(list().getByText('zero-time')).toBeInTheDocument();
+    expect(list().getAllByText('No timestamp')).toHaveLength(2);
+    expect(openRecord().getByText('No timestamp')).toBeInTheDocument();
     expect(screen.queryByText(/1970/)).not.toBeInTheDocument();
     expect(
       orderLogRecords([
@@ -521,8 +597,8 @@ describe('MessagesView on a partitioned log', () => {
     );
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
-    expect(await screen.findByText('from-partition-0')).toBeInTheDocument();
-    expect(screen.getByText('from-partition-1')).toBeInTheDocument();
+    expect(await listed('from-partition-0')).toBeInTheDocument();
+    expect(list().getByText('from-partition-1')).toBeInTheDocument();
 
     await user.click(screen.getByRole('combobox', { name: 'Partitions' }));
     await user.click(await screen.findByRole('option', { name: 'One partition' }));
@@ -531,29 +607,29 @@ describe('MessagesView on a partitioned log', () => {
     await user.type(field, '1');
     await user.click(screen.getByRole('button', { name: 'Browse' }));
 
-    expect(await screen.findByText('only-partition-1')).toBeInTheDocument();
-    expect(screen.queryByText('from-partition-0')).not.toBeInTheDocument();
+    expect(await listed('only-partition-1')).toBeInTheDocument();
+    expect(list().queryByText('from-partition-0')).not.toBeInTheDocument();
     expect(seen.at(-1)!.searchParams.get('partition')).toBe('1');
-    expect(screen.getByRole('columnheader', { name: 'Partition' })).toBeInTheDocument();
-    expect(screen.getByText(/^Partition 1/)).toBeInTheDocument();
+    expect(screen.getByText('1 record of partition 1, committed only')).toBeInTheDocument();
+    expect(openRecord().getByText('Partition 1')).toBeInTheDocument();
   });
 
   it('starts earliest, latest, offset, and time accepted', async () => {
     const seen = mockKafka(() => page([record(1)], mergedLog()));
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
-    await screen.findByText('value-1');
+    await listed('value-1');
     expect(seen[0].searchParams.get('from')).toBe('earliest');
     expect(seen[0].searchParams.has('partition')).toBe(false);
 
     await user.click(screen.getByRole('combobox', { name: 'Start from' }));
-    await user.click(await screen.findByRole('option', { name: 'The latest records' }));
-    await user.click(screen.getByRole('button', { name: 'Browse' }));
-    expect(seen.at(-1)!.searchParams.get('from')).toBe('latest');
+    // It needs no more words, so it is read at once.
+    await user.click(await screen.findByRole('option', { name: 'Latest records' }));
+    await waitFor(() => expect(seen.at(-1)!.searchParams.get('from')).toBe('latest'));
     expect(seen.at(-1)!.searchParams.has('partition')).toBe(false);
 
     await user.click(screen.getByRole('combobox', { name: 'Start from' }));
-    await user.click(await screen.findByRole('option', { name: 'An offset' }));
+    await user.click(await screen.findByRole('option', { name: 'From an offset' }));
     const offset = await screen.findByRole('textbox', { name: 'Offset' });
     expect(offset).toHaveAccessibleDescription(/each partition/);
     await user.type(offset, '40');
@@ -563,7 +639,7 @@ describe('MessagesView on a partitioned log', () => {
     expect(seen.at(-1)!.searchParams.has('partition')).toBe(false);
 
     await user.click(screen.getByRole('combobox', { name: 'Start from' }));
-    await user.click(await screen.findByRole('option', { name: 'A time' }));
+    await user.click(await screen.findByRole('option', { name: 'From a time' }));
     const time = await screen.findByRole('textbox', { name: 'Time (ISO-8601)' });
     await user.clear(time);
     await user.type(time, '2026-10-28T09:30:00Z');
@@ -614,7 +690,7 @@ describe('MessagesView on a partitioned log', () => {
     searchState = { from: 'latest' };
     const seen = mockKafka(() => page([record(1)], mergedLog()));
     renderWithProviders(<MessagesView />);
-    await screen.findByText('value-1');
+    await listed('value-1');
     expect(seen[0].searchParams.get('from')).toBe('latest');
     expect(seen[0].searchParams.has('partition')).toBe(false);
 
@@ -622,7 +698,7 @@ describe('MessagesView on a partitioned log', () => {
     searchState = { partition: 2, from: 'offset', value: '9' };
     const focused = mockKafka(() => page([record(9, { partition: 2 })], focusedLog(2, { end: 20 })));
     renderWithProviders(<MessagesView />);
-    await screen.findByText('value-9');
+    await listed('value-9');
     expect(focused[0].searchParams.get('partition')).toBe('2');
     expect(focused[0].searchParams.get('from')).toBe('offset');
     expect(focused[0].searchParams.get('value')).toBe('9');
@@ -666,10 +742,10 @@ describe('MessagesView on a partitioned log', () => {
     );
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
-    await screen.findByText('on-partition-0');
+    await listed('on-partition-0');
     expect(seen[0].searchParams.has('partition')).toBe(false);
 
-    await user.click(await screen.findByRole('button', { name: 'Actions for message 40' }));
+    await user.click(await list().findByRole('button', { name: 'Actions for message 40' }));
     const menu = await screen.findByRole('menu', { name: 'Actions for message 40' });
     await user.click(within(menu).getByRole('menuitem', { name: 'Copy link to this message' }));
     expect(await navigator.clipboard.readText()).toContain('messagePartition=0');
@@ -701,7 +777,7 @@ describe('MessagesView on a partitioned log', () => {
     const seen = mockKafka(() => page([record(500, { partition: 3 })], focusedLog(3)));
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
-    await screen.findByText('value-500');
+    await listed('value-500');
 
     await user.click(screen.getByRole('combobox', { name: 'Partitions' }));
     await user.click(await screen.findByRole('option', { name: 'One partition' }));
@@ -709,13 +785,13 @@ describe('MessagesView on a partitioned log', () => {
     await user.clear(field);
     await user.type(field, '3');
     await user.click(screen.getByRole('combobox', { name: 'Start from' }));
-    await user.click(await screen.findByRole('option', { name: 'An offset' }));
+    await user.click(await screen.findByRole('option', { name: 'From an offset' }));
     await user.click(screen.getByRole('button', { name: 'Browse' }));
     expect(await screen.findByText('Enter the offset as a whole number, such as 120.')).toBeInTheDocument();
 
     await user.type(screen.getByRole('textbox', { name: 'Offset' }), '500');
     await user.click(screen.getByRole('button', { name: 'Browse' }));
-    await screen.findByText('value-500');
+    await listed('value-500');
     const last = seen.at(-1)!;
     expect(last.searchParams.get('partition')).toBe('3');
     expect(last.searchParams.get('from')).toBe('offset');
@@ -794,15 +870,11 @@ describe('MessagesView on a partitioned log', () => {
     );
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
-    await screen.findByText('value-0');
+    await listed('value-0');
 
-    await user.click(screen.getByRole('button', { name: 'By selector…' }));
-    const menu = await screen.findByRole('menu');
-    for (const label of ['Move by selector', 'Delete by selector']) {
-      await vi.waitFor(() =>
-        expect(within(menu).queryByRole('menuitem', { name: new RegExp(label) })).not.toBeInTheDocument(),
-      );
-    }
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(await screen.findByRole('menuitem', { name: /^Purge subscription/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: /by selector/ })).not.toBeInTheDocument());
   });
 
   it('offers the next records from the offset the focused partition ends at, and shows the record key', async () => {
@@ -815,9 +887,9 @@ describe('MessagesView on a partitioned log', () => {
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
 
-    expect(await screen.findByText('order-17')).toBeInTheDocument();
+    expect(await listed('order-17')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Next records in partition 0, from offset 2' }));
-    expect(await screen.findByText('value-2')).toBeInTheDocument();
+    expect(await listed('value-2')).toBeInTheDocument();
     const last = seen.at(-1)!;
     expect(last.searchParams.get('partition')).toBe('0');
     expect(last.searchParams.get('from')).toBe('offset');
@@ -843,11 +915,11 @@ describe('MessagesView on a partitioned log', () => {
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
 
-    expect(await screen.findByText('kept-0')).toBeInTheDocument();
+    expect(await listed('kept-0')).toBeInTheDocument();
     await user.click(
       screen.getByRole('button', { name: 'Next records, continuing each partition from its own offset' }),
     );
-    expect(await screen.findByText('continued')).toBeInTheDocument();
+    expect(await listed('continued')).toBeInTheDocument();
     const last = seen.at(-1)!;
     expect(last.searchParams.get('at')).toBe('0:11,1:6');
     expect(last.searchParams.has('partition')).toBe(false);
@@ -871,11 +943,11 @@ describe('MessagesView on a partitioned log', () => {
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
 
-    expect(await screen.findByText('shown-11')).toBeInTheDocument();
+    expect(await listed('shown-11')).toBeInTheDocument();
     await user.click(
       screen.getByRole('button', { name: 'Next records, continuing each partition from its own offset' }),
     );
-    expect(await screen.findByText('owed-10')).toBeInTheDocument();
+    expect(await listed('owed-10')).toBeInTheDocument();
     expect(seen.at(-1)!.searchParams.get('at')).toBe(`0:15::${pending}`);
     expect(seen.at(-1)!.searchParams.has('partition')).toBe(false);
     expect(seen.at(-1)!.searchParams.has('value')).toBe(false);
@@ -900,9 +972,10 @@ describe('MessagesView on a partitioned log', () => {
     );
     const user = userEvent.setup();
     renderWithProviders(<MessagesView />);
-    await user.click(await screen.findByRole('button', { name: 'Purge subscription' }));
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: /^Purge subscription/ }));
 
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('dialog', { name: 'Skip the records of orders' });
     expect(await within(dialog).findByText(/moves the position of orders to the end of its log/)).toBeInTheDocument();
     expect(within(dialog).getByText(/No record is deleted/)).toBeInTheDocument();
     await holdButton(within(dialog).getByRole('button', { name: 'Skip 1,200 records' }));
@@ -912,5 +985,142 @@ describe('MessagesView on a partitioned log', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Skip 1,200 records' })).toBeDisabled();
     expect(calls).toEqual([true, false]);
+  });
+
+  it('claims the newest records only for the first page read from the end', async () => {
+    searchState = { from: 'latest' };
+    const resume = [{ partition: 0, offset: 3, end: 10 }];
+    mockKafka((url) =>
+      url.searchParams.has('at')
+        ? page([record(3)], mergedLog())
+        : page([record(10, { timestamp: 100 }), record(11, { timestamp: 200 })], mergedLog({ resume })),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    expect(await screen.findByText('2 newest records, committed only')).toBeInTheDocument();
+    // Newest first.
+    const [, newest, older] = list().getAllByRole('row');
+    expect(newest).toHaveTextContent('value-11');
+    expect(older).toHaveTextContent('value-10');
+
+    await user.click(
+      screen.getByRole('button', { name: 'More records, continuing each partition from its own offset' }),
+    );
+    expect(await screen.findByText('1 record, committed only')).toBeInTheDocument();
+    // The end has been read; what is older than it is one step away.
+    await user.click(screen.getByRole('button', { name: 'Read from the earliest record' }));
+    expect(searchState).toMatchObject({ from: undefined, at: undefined });
+  });
+
+  it('does not claim the newest records when the page was cut short or filtered', async () => {
+    searchState = { from: 'latest' };
+    mockKafka(() => ({ ...page([record(10)], mergedLog()), truncated: true }));
+    renderWithProviders(<MessagesView />);
+    expect(await screen.findByText('1 record, committed only')).toBeInTheDocument();
+    expect(screen.getByText('Cut short: the page reached its size limit')).toBeInTheDocument();
+    cleanup();
+
+    searchState = { from: 'latest', filter: 'size > 1' };
+    mockKafka(() => page([record(10)], mergedLog()));
+    renderWithProviders(<MessagesView />);
+    expect(await screen.findByText('1 matching record, committed only')).toBeInTheDocument();
+  });
+
+  it('goes back from the latest records of a partition to the ones before them', async () => {
+    searchState = { partition: 2, from: 'latest' };
+    const seen = mockKafka(() => page([record(700, { partition: 2 })], focusedLog(2)));
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await listed('value-700');
+    await user.click(screen.getByRole('button', { name: 'Earlier records in partition 2, from offset 500' }));
+    await waitFor(() => expect(seen.at(-1)!.searchParams.get('value')).toBe('500'));
+    // The controls say where the page now starts.
+    expect(screen.getByRole('textbox', { name: 'Offset' })).toHaveValue('500');
+  });
+
+  it('keeps the open record and a closed pane in the address, and says when the list no longer holds the record', async () => {
+    mockKafka(() => page([record(10), record(11, { partition: 3 })], mergedLog()));
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await listed('value-11');
+    // Offered by the page, so the address does not name it.
+    expect(openRecord().getByText('Offset 10')).toBeInTheDocument();
+    expect(searchState.record).toBeUndefined();
+
+    await user.click(list().getByText('value-11'));
+    expect(searchState).toMatchObject({ record: '3:11' });
+    expect(openRecord().getByText('Offset 11')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Close No key' }));
+    expect(searchState).toMatchObject({ record: undefined, pane: 'closed' });
+    expect(screen.queryByRole('region', { name: 'The open record' })).not.toBeInTheDocument();
+    expect(screen.getByRole('grid', { name: 'Messages' })).toContainElement(document.activeElement as HTMLElement);
+
+    // As the back button does it.
+    act(() => {
+      searchState = { record: '3:99' };
+      searchListeners.forEach((listener) => listener());
+    });
+    expect(openRecord().getByRole('heading', { name: 'Partition 3, offset 99' })).toBeInTheDocument();
+    expect(openRecord().getByText('Not in this list')).toBeInTheDocument();
+    await user.click(openRecord().getByRole('button', { name: 'Details' }));
+    expect(searchState).toMatchObject({ message: '99', messagePartition: 3 });
+  });
+
+  it('follows the address when it changes under the filter', async () => {
+    searchState = { filter: 'size > 1' };
+    mockKafka(() => page([record(10)], mergedLog()));
+    renderWithProviders(<MessagesView />);
+    await listed('value-10');
+    act(() => {
+      searchState = { filter: 'size > 9' };
+      searchListeners.forEach((listener) => listener());
+    });
+    expect(screen.getByRole('textbox', { name: 'Filter (SQL WHERE)' })).toHaveValue('size > 9');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 300)));
+    expect(searchState).toEqual({ filter: 'size > 9' });
+  });
+
+  it('says a body the list holds only the start of, and keeps a masked value masked in the row, the pane and the file', async () => {
+    const start = '{"status":"paid","card":"[redacted card number]","note":"';
+    const masked = {
+      location: 'BODY',
+      path: '$.card',
+      dataClass: 'PAN',
+      label: 'card number',
+      action: 'REDACT',
+      clear: false,
+    };
+    const row = record(10, {
+      size: 900,
+      bodyPreview: start.padEnd(200, 'x'),
+      bodyTruncated: true,
+      redactions: [masked],
+      headers: [{ name: 'token', value: '[redacted secret]', encoding: 'TEXT', masked: true }],
+      headerCount: 1,
+    });
+    mockKafka(() => page([row], mergedLog()));
+    server.use(
+      http.get('*/api/v1/clusters/k1/resources/:kind/:name/messages/:position', () =>
+        HttpResponse.json({ title: 'Gone', detail: 'The record was removed.' }, { status: 404 }),
+      ),
+    );
+    const spy = vi.spyOn(downloads, 'download').mockImplementation(() => {});
+    const user = userEvent.setup();
+    renderWithProviders(<MessagesView />);
+    await listed('[redacted card number]');
+    // The list has 200 characters of 900: the fields it counts are at least so many.
+    expect(list().getByRole('columnheader', { name: 'card' })).toBeInTheDocument();
+    expect(list().getByText(/^x+…$/)).toBeInTheDocument();
+    expect(openRecord().getByText('first 200 of 900 bytes')).toBeInTheDocument();
+    expect(openRecord().getByText('Masked')).toBeInTheDocument();
+    expect(openRecord().getByText('Masked: card number')).toBeInTheDocument();
+    expect(await openRecord().findByText(/The record was removed/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'JSON' }));
+    expect(String(spy.mock.calls[0][1])).toContain('[redacted card number]');
+    expect(String(spy.mock.calls[0][1])).toContain('[redacted secret]');
+    spy.mockRestore();
   });
 });

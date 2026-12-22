@@ -251,9 +251,10 @@ connection at once.
 ### Consumer health (derived read)
 
 One queue's verdict — why a backlog is not draining — is an ordered ladder
-evaluated in `feature/triage`: `INSUFFICIENT_DATA`, `PAUSED`, `NO_CONSUMERS`,
+evaluated in `feature/triage`: `PAUSED`, `NO_CONSUMERS`, `INSUFFICIENT_DATA`,
 `BROKER_SLOW`, `STALLED`, `STARVED`, `FALLING_BEHIND`, `DRAINING`, `HEALTHY`,
-first match wins (ADR-0089). It is derived from `subscription_snapshot` and windowed
+first match wins (ADR-0089, ADR-0290). The first two need no rate, so they hold for a
+system that reports none. It is derived from `subscription_snapshot` and windowed
 sample aggregates — a fixed number of queries per request whatever the
 queue count, and no broker call. `deliveringCount` is what separates a stalled
 consumer from a starved one; a `CONSUMER_SLOW` notification outranks any derived
