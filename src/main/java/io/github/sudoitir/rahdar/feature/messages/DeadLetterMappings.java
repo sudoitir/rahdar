@@ -184,7 +184,8 @@ public class DeadLetterMappings {
     private DeadLetterMapping remove(DeadLetterMappingParams p) {
         AuditEvent event = begin(UNMAP, p, Map.of("deadLetter", p.deadLetter()));
         return changes.run(event, () -> {
-            DeadLetterMappingEntity mapping = mappings.findByClusterIdAndDeadLetter(p.clusterId(), p.deadLetter())
+            DeadLetterMappingEntity mapping = mappings.findWithLockByClusterIdAndDeadLetter(
+                            p.clusterId(), p.deadLetter())
                     .orElse(null);
             SeenState.requireSame(p.before(), seen(mapping));
             mappings.delete(mapping);
@@ -201,7 +202,7 @@ public class DeadLetterMappings {
         Saved saved = changes.run(
                 event,
                 () -> {
-                    DeadLetterMappingEntity existing = mappings.findByClusterIdAndDeadLetter(
+                    DeadLetterMappingEntity existing = mappings.findWithLockByClusterIdAndDeadLetter(
                                     p.clusterId(), p.deadLetter())
                             .orElse(null);
                     SeenState.requireSame(p.before(), seen(existing));

@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditScope;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.FailureText;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.AttachedProvider;
@@ -211,7 +212,7 @@ class Executions {
                 return;
             }
             log.warn("approval-run id={} type={} failed", row.id(), row.type(), e);
-            finish(row, HeldState.FAILED, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            finish(row, HeldState.FAILED, FailureText.of(e));
             return;
         } catch (Error e) {
             // Such as a plugin built against classes that are gone: nobody else would end the request.
@@ -265,7 +266,7 @@ class Executions {
             throw e;
         } catch (RuntimeException e) {
             runs.failed(row.id(), e);
-            finish(row, HeldState.FAILED, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            finish(row, HeldState.FAILED, FailureText.of(e));
             throw e;
         } catch (Error e) {
             runs.failed(row.id(), e);

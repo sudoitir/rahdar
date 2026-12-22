@@ -388,6 +388,8 @@ class SetupReviewServiceTest {
 
     private void findingExists(String code, String subject) {
         Finding f = finding(code, Category.DURABILITY, Severity.WARNING, subject);
+        when(findings.findWithLockByClusterIdAndCodeAndSubject(CLUSTER, code, subject))
+                .thenAnswer(_ -> findings.findById(new FindingKey(CLUSTER, code, subject)));
         when(findings.findById(new FindingKey(CLUSTER, code, subject)))
                 .thenReturn(Optional.of(stored(f, Instant.now(), Instant.now())));
     }
@@ -480,6 +482,8 @@ class SetupReviewServiceTest {
         SetupFindingAcceptanceEntity acceptance =
                 new SetupFindingAcceptanceEntity(CLUSTER, "CODE", "cluster", "why", "bob", Instant.now(), null);
         when(acceptances.findById(new FindingKey(CLUSTER, "CODE", "cluster"))).thenReturn(Optional.of(acceptance));
+        when(acceptances.findWithLockByClusterIdAndCodeAndSubject(CLUSTER, "CODE", "cluster"))
+                .thenReturn(Optional.of(acceptance));
         AuditEvent event = mock(AuditEvent.class);
         when(audit.begin(any(), eq("REVOKE_SETUP_RISK"), anyString(), anyString(), any(), any(), any(), eq(false)))
                 .thenReturn(event);

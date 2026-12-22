@@ -267,7 +267,15 @@ public class MessageIndexService {
                     || after.maxBytes() < before.maxBytes()
                     || after.maxRate() < before.maxRate()
                     || after.bodyCapBytes() < before.bodyCapBytes();
-            return stops || samplesOnly || narrows || lowers || after.retentionDays() < before.retentionDays();
+            boolean readsLessOften = before.mode() == CaptureMode.SAMPLE
+                    && after.mode() == CaptureMode.SAMPLE
+                    && after.intervalMs() > before.intervalMs();
+            return stops
+                    || samplesOnly
+                    || readsLessOften
+                    || narrows
+                    || lowers
+                    || after.retentionDays() < before.retentionDays();
         }
     }
 
@@ -352,7 +360,10 @@ public class MessageIndexService {
             return null;
         }
         MessageIndexSubscriptionEntity draft = draftOf(p);
-        return refusal(List.copyOf(captureAddresses.of(p.clusterId(), draft)), draft);
+        List<String> addresses = List.copyOf(captureAddresses.of(p.clusterId(), draft));
+        return addresses.isEmpty()
+                ? "The pattern matches no address, so nothing is captured."
+                : refusal(addresses, draft);
     }
 
     /** What the subscription says and holds now, as a caller who may change it. */
@@ -514,7 +525,10 @@ public class MessageIndexService {
 
     /** The subscription, unless it is no longer the one the change was asked for. */
     private MessageIndexSubscriptionEntity unchanged(UUID clusterId, UUID id, Indexing before) {
-        MessageIndexSubscriptionEntity entity = require(clusterId, id);
+        MessageIndexSubscriptionEntity entity = subscriptions
+                .findWithLockById(id)
+                .filter(s -> s.getClusterId().equals(clusterId))
+                .orElseThrow(() -> new NotFoundException("Index subscription", id));
         SeenState.requireSame(before, Indexing.of(entity));
         return entity;
     }

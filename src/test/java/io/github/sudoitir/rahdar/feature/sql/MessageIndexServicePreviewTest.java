@@ -178,6 +178,7 @@ class MessageIndexServicePreviewTest {
         entity.setMode(CaptureMode.CAPTURE);
         entity.setRetentionDays(7);
         when(subscriptions.findById(id)).thenReturn(Optional.of(entity));
+        when(subscriptions.findWithLockById(id)).thenReturn(Optional.of(entity));
         when(addresses.of(any(), any())).thenReturn(Set.of("ORDER.IN"));
         AuditEvent auditEvent = mock(AuditEvent.class);
         when(audit.begin(any(), any(), any(), any(), any(), any(), any(), ArgumentMatchers.anyBoolean()))
@@ -234,6 +235,7 @@ class MessageIndexServicePreviewTest {
         entity.setEnabled(true);
         entity.setRetentionDays(7);
         when(subscriptions.findById(id)).thenReturn(Optional.of(entity));
+        when(subscriptions.findWithLockById(id)).thenReturn(Optional.of(entity));
         when(subscriptions.save(any())).thenAnswer(invocation -> invocation.getArgument(0));
         when(addresses.of(any(), any())).thenReturn(Set.of());
         AuditEvent auditEvent = mock(AuditEvent.class);

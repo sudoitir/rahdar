@@ -20,6 +20,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -55,18 +56,19 @@ public class GovernanceRuleService {
     /**
      * What the gate holds of adding a masking rule.
      *
-     * @param exposes whether a value masked today could be shown afterwards, which approval policies select on
+     * @param exposure what is masked today and could be shown afterwards, which approval policies select on
      */
-    record MaskingRuleCreateParams(RuleFacts rule, boolean exposes) {}
+    record MaskingRuleCreateParams(RuleFacts rule, MaskingExposure exposure) {}
 
     /** What the gate holds of changing a masking rule. */
-    record MaskingRuleUpdateParams(UUID ruleId, boolean builtin, RuleFacts before, RuleFacts after, boolean exposes) {}
+    record MaskingRuleUpdateParams(
+            UUID ruleId, boolean builtin, RuleFacts before, RuleFacts after, MaskingExposure exposure) {}
 
     /** What the gate holds of deleting a masking rule. */
-    record MaskingRuleDeleteParams(UUID ruleId, RuleFacts before, boolean exposes) {}
+    record MaskingRuleDeleteParams(UUID ruleId, RuleFacts before, MaskingExposure exposure) {}
 
-    /** The state a change is pinned to: the rule itself, and whether changing it would expose data now. */
-    private record Pinned(RuleFacts rule, boolean exposes) {}
+    /** The state a change is pinned to: the rule itself, and what changing it would expose now. */
+    private record Pinned(RuleFacts rule, MaskingExposure exposure) {}
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
     public RuleView create(RuleRequest request) {
@@ -87,7 +89,7 @@ public class GovernanceRuleService {
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
     public MaskingRuleCreateParams planCreate(RuleRequest request) {
         RuleFacts rule = RuleFacts.of(request, false);
-        return new MaskingRuleCreateParams(rule, exposes(null, null, rule));
+        return new MaskingRuleCreateParams(rule, exposure(null, null, rule));
     }
 
     /** What {@link #update} would change. */
@@ -102,8 +104,8 @@ public class GovernanceRuleService {
         RuleFacts before = RuleFacts.of(entity);
         RuleFacts after = entity.isBuiltin()
                 ? before.withEnabled(request.enabled())
-                : RuleFacts.of(request, entity.isException());
-        return new MaskingRuleUpdateParams(id, entity.isBuiltin(), before, after, exposes(id, before, after));
+                : RuleFacts.of(request, entity.isException()).spelledAs(before);
+        return new MaskingRuleUpdateParams(id, entity.isBuiltin(), before, after, exposure(id, before, after));
     }
 
     /** What {@link #delete} would change. */
@@ -116,26 +118,28 @@ public class GovernanceRuleService {
                     "Built-in rule '" + entity.getSelector() + "' cannot be deleted. Disable it instead.");
         }
         RuleFacts before = RuleFacts.of(entity);
-        return new MaskingRuleDeleteParams(id, before, exposes(id, before, null));
+        return new MaskingRuleDeleteParams(id, before, exposure(id, before, null));
     }
 
     // ---- for the gate --------------------------------------------------------------------------------
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
     public String stateNow(MaskingRuleCreateParams p) {
-        return SeenState.key(new Pinned(null, exposes(null, null, p.rule())));
+        return SeenState.key(new Pinned(null, exposure(null, null, p.rule())));
     }
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
     public String stateNow(MaskingRuleUpdateParams p) {
         RuleFacts now = factsNow(p.ruleId());
-        return SeenState.key(new Pinned(now, exposes(p.ruleId(), now, p.after())));
+        return SeenState.key(new Pinned(
+                now,
+                exposure(p.ruleId(), now, now == null ? p.after() : p.after().spelledAs(now))));
     }
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
     public String stateNow(MaskingRuleDeleteParams p) {
         RuleFacts now = factsNow(p.ruleId());
-        return SeenState.key(new Pinned(now, exposes(p.ruleId(), now, null)));
+        return SeenState.key(new Pinned(now, exposure(p.ruleId(), now, null)));
     }
 
     /** Runs an approved change as its requester. */
@@ -163,7 +167,8 @@ public class GovernanceRuleService {
         return gate.run(Operation.of(p), () -> {
             AuditEvent event = begin("CREATE_GOVERNANCE_RULE", p.rule().selector(), describe(p.rule()));
             return changes.run(event, () -> {
-                requireSameExposure(p.exposes(), exposes(null, null, p.rule()));
+                lockPolicy();
+                SeenState.requireSame(p.exposure(), exposure(null, null, p.rule()));
                 RuleFacts rule = p.rule();
                 GovernanceRuleEntity entity = new GovernanceRuleEntity(
                         rule.destinationPattern(),
@@ -190,15 +195,18 @@ public class GovernanceRuleService {
                     p.before().selector(),
                     params);
             return changes.run(event, () -> {
+                lockPolicy();
                 GovernanceRuleEntity entity = require(p.ruleId());
-                SeenState.requireSame(p.before(), RuleFacts.of(entity));
-                requireSameExposure(p.exposes(), exposes(p.ruleId(), p.before(), p.after()));
-                entity.setDestinationPattern(p.after().destinationPattern());
-                entity.setTarget(p.after().target());
-                entity.setSelector(p.after().selector());
-                entity.setDataClass(p.after().dataClass());
-                entity.setAction(p.after().action());
-                entity.setEnabled(p.after().enabled());
+                RuleFacts now = RuleFacts.of(entity);
+                RuleFacts after = p.after().spelledAs(now);
+                SeenState.requireSame(p.before(), now);
+                SeenState.requireSame(p.exposure(), exposure(p.ruleId(), now, after));
+                entity.setDestinationPattern(after.destinationPattern());
+                entity.setTarget(after.target());
+                entity.setSelector(after.selector());
+                entity.setDataClass(after.dataClass());
+                entity.setAction(after.action());
+                entity.setEnabled(after.enabled());
                 GovernanceRuleEntity saved = rules.saveAndFlush(entity);
                 changed();
                 return toView(saved);
@@ -225,9 +233,11 @@ public class GovernanceRuleService {
                             "dataClass",
                             p.before().dataClass()));
             return changes.run(event, () -> {
+                lockPolicy();
                 GovernanceRuleEntity entity = require(p.ruleId());
-                SeenState.requireSame(p.before(), RuleFacts.of(entity));
-                requireSameExposure(p.exposes(), exposes(p.ruleId(), p.before(), null));
+                RuleFacts now = RuleFacts.of(entity);
+                SeenState.requireSame(p.before(), now);
+                SeenState.requireSame(p.exposure(), exposure(p.ruleId(), now, null));
                 rules.delete(entity);
                 rules.flush();
                 changed();
@@ -236,27 +246,32 @@ public class GovernanceRuleService {
         });
     }
 
-    /** Create a rule on behalf of another governance action (deciding a finding), already audited by it. */
+    /**
+     * Raises the policy version, first of all in the transaction of a change. Its row is held until the change commits,
+     * so two changes never decide against the same rules: the later one reads what the earlier one wrote.
+     */
+    void lockPolicy() {
+        rules.bumpPolicyVersion();
+    }
+
+    /**
+     * Create a rule on behalf of another governance action (deciding a finding), already audited by it, which called
+     * {@link #lockPolicy} first.
+     */
     GovernanceRuleEntity createUnaudited(GovernanceRuleEntity entity) {
         GovernanceRuleEntity saved = rules.saveAndFlush(entity);
         changed();
         return saved;
     }
 
-    /** Whether going from {@code before} to {@code after} can show a value the rules mask now. */
-    boolean exposes(UUID ruleId, RuleFacts before, RuleFacts after) {
-        return MaskingExposure.exposes(
+    /** What going from {@code before} to {@code after} can show that is masked now. */
+    MaskingExposure exposure(UUID ruleId, RuleFacts before, RuleFacts after) {
+        return MaskingExposure.of(
                 before,
                 after,
                 rules.findAll().stream()
                         .filter(e -> !e.getId().equals(ruleId))
-                        .map(RuleFacts::of)
-                        .toList());
-    }
-
-    /** What was approved as harmless must not run once it exposes data. */
-    private static void requireSameExposure(boolean seen, boolean now) {
-        SeenState.requireSame(seen, now);
+                        .collect(Collectors.toMap(GovernanceRuleEntity::getId, RuleFacts::of)));
     }
 
     private RuleFacts factsNow(UUID id) {
@@ -264,7 +279,6 @@ public class GovernanceRuleService {
     }
 
     private void changed() {
-        rules.bumpPolicyVersion();
         events.publishEvent(new PolicyStore.PolicyChanged());
         bus.publish(new ReplicaSignal("policy", ""));
     }

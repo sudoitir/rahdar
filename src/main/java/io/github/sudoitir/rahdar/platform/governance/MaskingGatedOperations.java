@@ -25,8 +25,6 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 class MaskingGatedOperations {
 
-    private static final String EXPOSED =
-            "Values that are masked today can be shown, or stored readable, to everyone who may read messages.";
     private static final String UNIT_RULES = "masking rules";
 
     @Bean
@@ -34,11 +32,11 @@ class MaskingGatedOperations {
         return new OperationDeclaration<>(
                 "masking-rule.create",
                 MaskingRuleCreateParams.class,
-                p -> traits(p.exposes(), false),
+                p -> traits(p.exposure(), false),
                 _ -> OperationScope.GLOBAL,
-                p -> "Add a masking rule for " + named(p.rule()) + warning(p.exposes()),
-                p -> rows(null, p.rule(), p.exposes()),
-                p -> new Effect(1, UNIT_RULES, rules.stateNow(p), detail(p.exposes())),
+                p -> "Add a masking rule for " + named(p.rule()) + warning(p.exposure()),
+                p -> rows(null, p.rule(), p.exposure()),
+                p -> new Effect(1, UNIT_RULES, rules.stateNow(p), detail(p.exposure())),
                 rules::replay);
     }
 
@@ -47,11 +45,11 @@ class MaskingGatedOperations {
         return new OperationDeclaration<>(
                 "masking-rule.update",
                 MaskingRuleUpdateParams.class,
-                p -> traits(p.exposes(), false),
+                p -> traits(p.exposure(), false),
                 _ -> OperationScope.GLOBAL,
-                p -> verb(p) + " the " + kind(p.before()) + " for " + named(p.before()) + warning(p.exposes()),
-                p -> rows(p.before(), p.after(), p.exposes()),
-                p -> new Effect(1, UNIT_RULES, rules.stateNow(p), detail(p.exposes())),
+                p -> verb(p) + " the " + kind(p.before()) + " for " + named(p.before()) + warning(p.exposure()),
+                p -> rows(p.before(), p.after(), p.exposure()),
+                p -> new Effect(1, UNIT_RULES, rules.stateNow(p), detail(p.exposure())),
                 rules::replay);
     }
 
@@ -60,11 +58,11 @@ class MaskingGatedOperations {
         return new OperationDeclaration<>(
                 "masking-rule.delete",
                 MaskingRuleDeleteParams.class,
-                p -> traits(p.exposes(), true),
+                p -> traits(p.exposure(), true),
                 _ -> OperationScope.GLOBAL,
-                p -> "Delete the " + kind(p.before()) + " for " + named(p.before()) + warning(p.exposes()),
-                p -> rows(p.before(), null, p.exposes()),
-                p -> new Effect(1, UNIT_RULES, rules.stateNow(p), detail(p.exposes())),
+                p -> "Delete the " + kind(p.before()) + " for " + named(p.before()) + warning(p.exposure()),
+                p -> rows(p.before(), null, p.exposure()),
+                p -> new Effect(1, UNIT_RULES, rules.stateNow(p), detail(p.exposure())),
                 rules::replay);
     }
 
@@ -73,12 +71,12 @@ class MaskingGatedOperations {
         return new OperationDeclaration<>(
                 "masking-finding.decide",
                 MaskingFindingParams.class,
-                p -> traits(p.exposes(), false),
+                p -> traits(p.exposure(), false),
                 _ -> OperationScope.GLOBAL,
                 p -> {
                     String what =
                             DataClass.valueOf(p.dataClass()).label() + " in " + field(p) + " of " + p.destination();
-                    return (p.mask() ? "Mask " + what : "Leave " + what + " unmasked") + warning(p.exposes());
+                    return (p.mask() ? "Mask " + what : "Leave " + what + " unmasked") + warning(p.exposure());
                 },
                 p -> {
                     DataClass dataClass = DataClass.valueOf(p.dataClass());
@@ -90,16 +88,35 @@ class MaskingGatedOperations {
                             "Values",
                             "masked where they are recognised",
                             p.mask() ? words(dataClass.defaultAction()) : words(Action.CLEAR)));
-                    addExposure(rows, p.exposes());
+                    addExposure(rows, p.exposure());
                     return rows;
                 },
-                p -> new Effect(1, "findings", findings.stateNow(p), detail(p.exposes())),
+                p -> new Effect(1, "findings", findings.stateNow(p), detail(p.exposure())),
                 findings::replay);
     }
 
-    private static Set<Trait> traits(boolean exposes, boolean deletes) {
+    /** What can be shown, by what hides it today. */
+    private static String exposed(MaskingExposure exposure) {
+        List<String> said = new ArrayList<>();
+        if (exposure.own()) {
+            said.add(
+                    "Values that are masked today can be shown, or stored readable, to everyone who may read messages.");
+        }
+        if (exposure.rules() > 0) {
+            said.add("Fields it shares with " + exposure.rules()
+                    + (exposure.rules() == 1 ? " other rule" : " other rules")
+                    + " are then masked by the rule that hides less.");
+        }
+        if (exposure.detection()) {
+            said.add("Automatic detection stops in the fields it names, so a credential that is dropped there today can"
+                    + " be shown to users who read messages in clear, or in part to everyone.");
+        }
+        return String.join(" ", said);
+    }
+
+    private static Set<Trait> traits(MaskingExposure exposure, boolean deletes) {
         Set<Trait> traits = EnumSet.of(Trait.SETTINGS);
-        if (exposes) {
+        if (exposure.any()) {
             traits.add(Trait.ACCESS_CONTROL);
         }
         if (deletes) {
@@ -141,29 +158,32 @@ class MaskingGatedOperations {
         };
     }
 
-    private static String warning(boolean exposes) {
-        return exposes ? ", which can expose data masked today" : "";
+    private static String warning(MaskingExposure exposure) {
+        return exposure.any() ? ", which can expose data masked today" : "";
     }
 
-    private static String detail(boolean exposes) {
-        return exposes ? EXPOSED : "No value that a rule masks today is shown by this.";
+    private static String detail(MaskingExposure exposure) {
+        return exposure.any() ? exposed(exposure) : "No value that is masked today is shown by this.";
     }
 
     /** The rule before and after, one row for each thing it says; a deleted rule has no value after. */
-    private static List<DisplayRow> rows(RuleFacts before, RuleFacts after, boolean exposes) {
+    private static List<DisplayRow> rows(RuleFacts before, RuleFacts after, MaskingExposure exposure) {
         List<DisplayRow> rows = new ArrayList<>();
         rows.add(new DisplayRow("Destinations", destinations(before), destinations(after)));
         rows.add(new DisplayRow("Field", fieldOf(before), fieldOf(after)));
         rows.add(new DisplayRow("Data", data(before), data(after)));
         rows.add(new DisplayRow("Values", values(before), values(after)));
         rows.add(new DisplayRow("Rule", state(before), state(after)));
-        addExposure(rows, exposes);
+        addExposure(rows, exposure);
         return rows;
     }
 
-    private static void addExposure(List<DisplayRow> rows, boolean exposes) {
-        if (exposes) {
-            rows.add(DisplayRow.of("Exposes data", EXPOSED));
+    private static void addExposure(List<DisplayRow> rows, MaskingExposure exposure) {
+        if (exposure.detection()) {
+            rows.add(new DisplayRow("Automatic detection in this field", "on", "off"));
+        }
+        if (exposure.any()) {
+            rows.add(DisplayRow.of("Exposes data", exposed(exposure)));
         }
     }
 

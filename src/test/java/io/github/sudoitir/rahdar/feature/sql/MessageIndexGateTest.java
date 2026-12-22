@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterE
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.GateProbe;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.github.sudoitir.rahdar.support.RowRace;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** The changes to what the message index stores, through the real gate. */
 class MessageIndexGateTest extends PostgresIntegrationTest {
@@ -41,6 +43,9 @@ class MessageIndexGateTest extends PostgresIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    TransactionTemplate transactions;
 
     private GateProbe probe;
     private UUID clusterId;
@@ -137,7 +142,7 @@ class MessageIndexGateTest extends PostgresIntegrationTest {
                 Map.of("clusterId", clusterId.toString(), "subscriptionPattern", "ORDER.IN", "retentionDays", 3));
         assertThat(create.traits()).containsExactly(Trait.SETTINGS);
         assertThat(create.summary())
-                .startsWith("Store the messages of ORDER.IN")
+                .startsWith("Store the messages of ORDER.IN on ")
                 .endsWith("for 3 days");
         assertThat(create.effect().detail()).contains("message content for 3 days");
 
@@ -167,5 +172,67 @@ class MessageIndexGateTest extends PostgresIntegrationTest {
                 .isFalse();
         Spec lowerRate = new Spec(null, null, null, null, null, null, null, null, 1, null);
         assertThat(index.planUpdate(clusterId, id, lowerRate).losesMessages()).isTrue();
+    }
+
+    @Test
+    void readingASampledQueueLessOftenIsDestructive() {
+        UUID id = created();
+        Spec slower = new Spec(null, 60_000L, null, null, null, null, null, null, null, null);
+        Spec faster = new Spec(null, 1_000L, null, null, null, null, null, null, null, null);
+
+        assertThat(index.planUpdate(clusterId, id, slower).losesMessages()).isTrue();
+        assertThat(index.planUpdate(clusterId, id, faster).losesMessages()).isFalse();
+    }
+
+    @Test
+    void ofTwoEditsAtTheSameMomentTheLaterIsRefused() {
+        UUID id = created();
+
+        Throwable later = RowRace.against(
+                transactions,
+                jdbc,
+                () -> jdbc.update("UPDATE message_index_subscription SET max_rate = 7 WHERE id = ?", id),
+                () -> index.update(clusterId, id, changes(2, null)));
+
+        assertThat(later).isInstanceOf(StalePreviewException.class);
+        assertThat(index.list(clusterId).getFirst().entity().getMaxRate()).isEqualTo(7);
+    }
+
+    @Test
+    void theRecordNamesThePattern() {
+        UUID id = created();
+        index.update(clusterId, id, changes(2, null));
+        index.delete(clusterId, id);
+
+        assertThat(recorded("summary"))
+                .hasSize(3)
+                .allSatisfy(summary -> assertThat(summary).contains("messages of ORDER.IN on "));
+        assertThat(recorded("display::text"))
+                .hasSize(3)
+                .allSatisfy(rows -> assertThat(rows).contains("Queues").contains("ORDER.IN"));
+    }
+
+    @Test
+    void theRecordHoldsNoFilterText() {
+        UUID id = created();
+        jdbc.update(
+                "UPDATE message_index_subscription SET mode = 'CAPTURE', enabled = false,"
+                        + " filter_string = 'customer = 42' WHERE id = ?",
+                id);
+        index.update(clusterId, id, new Spec(null, null, null, null, null, null, "customer = 43", null, null, null));
+
+        assertThat(recorded("summary"))
+                .hasSize(2)
+                .allSatisfy(summary -> assertThat(summary).doesNotContain("customer"));
+        List<String> display = recorded("display::text");
+        assertThat(display).hasSize(2).allSatisfy(rows -> assertThat(rows).doesNotContain("customer"));
+        assertThat(display.getLast()).contains("a filter").contains("another filter");
+    }
+
+    private List<String> recorded(String column) {
+        return jdbc.queryForList(
+                "SELECT " + column + " FROM operation_run WHERE cluster_id = ? ORDER BY started_at, id",
+                String.class,
+                clusterId);
     }
 }

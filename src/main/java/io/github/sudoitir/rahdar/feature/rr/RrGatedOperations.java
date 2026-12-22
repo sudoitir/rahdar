@@ -20,7 +20,8 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * The gated changes to what request-reply tracing follows on a cluster. Tracing reads messages and can keep a copy of
- * their content, so an approver sees whether it does. Flows already traced stay when an expectation is deleted.
+ * their content, so an approver sees whether it does. Each names the addresses it traces: an approver must know what they
+ * decide about. Flows already traced stay when an expectation is deleted.
  */
 @Configuration(proxyBeanMethods = false)
 class RrGatedOperations {

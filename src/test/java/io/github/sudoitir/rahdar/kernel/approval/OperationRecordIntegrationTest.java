@@ -42,6 +42,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Import;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
@@ -178,6 +179,19 @@ class OperationRecordIntegrationTest extends PostgresIntegrationTest {
             assertThat(o.state()).isEqualTo(OperationState.FAILED);
             assertThat(o.error()).contains("went away").doesNotContain("s3cret");
         });
+    }
+
+    @Test
+    void aDatabaseErrorIsRecordedByItsKindAndNotWithTheValuesItQuotes() {
+        service.duringPurge = () -> {
+            throw new DataIntegrityViolationException("Key (name)=(jane@example.com) already exists");
+        };
+
+        assertThatThrownBy(() -> service.purge(ORDERS)).isInstanceOf(DataIntegrityViolationException.class);
+
+        assertThat(mine())
+                .singleElement()
+                .satisfies(o -> assertThat(o.error()).isEqualTo("DataIntegrityViolationException"));
     }
 
     @Test

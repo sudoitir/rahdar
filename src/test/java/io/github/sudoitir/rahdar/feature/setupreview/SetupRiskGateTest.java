@@ -17,6 +17,7 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterE
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.GateProbe;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.github.sudoitir.rahdar.support.RowRace;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.time.Instant;
 import java.util.List;
@@ -28,6 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
 
 /** Accepting a setup finding as a known risk, and taking that back, through the real gate. */
@@ -53,6 +55,9 @@ class SetupRiskGateTest extends PostgresIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    TransactionTemplate transactions;
 
     private GateProbe probe;
     private UUID clusterId;
@@ -169,6 +174,28 @@ class SetupRiskGateTest extends PostgresIntegrationTest {
                         new DisplayRow("Accepted until", null, "2999-01-01T00:00:00Z"));
 
         types.run("setup-risk.accept", input, plan.etag());
+        assertThat(reviews.view(clusterId).accepted()).isEqualTo(1);
+    }
+
+    @Test
+    void ofTwoDecisionsAtTheSameMomentTheLaterIsRefused() {
+        Throwable accepting = RowRace.against(
+                transactions,
+                jdbc,
+                () -> jdbc.update(
+                        "UPDATE artemis_setup_finding SET severity = 'CRITICAL' WHERE cluster_id = ?", clusterId),
+                () -> reviews.accept(clusterId, ACCEPT));
+        assertThat(accepting).isInstanceOf(StalePreviewException.class);
+
+        reviews.accept(clusterId, ACCEPT);
+        Throwable revoking = RowRace.against(
+                transactions,
+                jdbc,
+                () -> jdbc.update(
+                        "UPDATE artemis_setup_finding_acceptance SET reason = 'another' WHERE cluster_id = ?",
+                        clusterId),
+                () -> reviews.revoke(clusterId, CODE, SetupRules.CLUSTER));
+        assertThat(revoking).isInstanceOf(StalePreviewException.class);
         assertThat(reviews.view(clusterId).accepted()).isEqualTo(1);
     }
 }

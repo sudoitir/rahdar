@@ -22,8 +22,9 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * The gated changes to which queues Rahdar stores the messages of. An index keeps message content after the broker has
- * let go of it, so each says so, and for how long. Recording less, keeping it for less time and deleting an index lose
- * messages, and are destructive.
+ * let go of it, so each says so, and for how long. Each names its queue pattern: an approver must
+ * know what they decide about. None holds the filter's text, which can quote message values. Recording less, keeping it
+ * for less time and deleting an index lose messages, and are destructive.
  */
 @Configuration(proxyBeanMethods = false)
 class MessageIndexGatedOperations {
@@ -142,17 +143,29 @@ class MessageIndexGatedOperations {
                         ? "every message sent, through a tap on the broker"
                         : "what is on the queue every " + i.intervalMs() + " ms"));
         if (captures(before) || captures(after)) {
-            rows.add(row(
+            rows.add(new DisplayRow(
                     "Only messages matching",
-                    before,
-                    after,
-                    i -> i.filterString() == null ? "no filter" : i.filterString()));
+                    before == null ? null : filter(before),
+                    after == null ? null : filterAfter(before, after)));
             rows.add(row("Messages held on the broker", before, after, i -> String.valueOf(i.ringSize())));
             rows.add(row("Messages a second at most", before, after, i -> String.valueOf(i.maxRate())));
         }
         rows.add(row("Bytes stored at most", before, after, i -> String.valueOf(i.maxBytes())));
         rows.add(row("Bytes of each body at most", before, after, i -> String.valueOf(i.bodyCapBytes())));
         return rows;
+    }
+
+    /** That there is a filter, and not its text, which can quote message values. */
+    private static String filter(Indexing indexing) {
+        return indexing.filterString() == null ? "no filter" : "a filter";
+    }
+
+    private static String filterAfter(Indexing before, Indexing after) {
+        boolean another = before != null
+                && before.filterString() != null
+                && after.filterString() != null
+                && !before.filterString().equals(after.filterString());
+        return another ? "another filter" : filter(after);
     }
 
     private static boolean captures(Indexing indexing) {

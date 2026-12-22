@@ -308,7 +308,7 @@ public class RequestReplyService {
     /** The expectation, unless it is no longer the one the change was asked for. */
     private RrExpectationEntity unchanged(UUID expectationId, Tracing before) {
         RrExpectationEntity entity = expectations
-                .findById(expectationId)
+                .findWithLockById(expectationId)
                 .orElseThrow(() -> new NotFoundException("Request-reply expectation", expectationId));
         SeenState.requireSame(before, Tracing.of(entity));
         return entity;

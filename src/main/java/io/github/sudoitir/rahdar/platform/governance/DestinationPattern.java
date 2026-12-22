@@ -13,7 +13,7 @@ final class DestinationPattern {
     static Pattern compile(String pattern) {
         String[] words = pattern.split("\\.", -1);
         if (words.length == 1 && words[0].equals("#")) {
-            return Pattern.compile("^.*$");
+            return Pattern.compile("^.*$", Pattern.DOTALL);
         }
         StringBuilder regex = new StringBuilder("^");
         boolean separatorAbsorbed = false;
@@ -44,6 +44,6 @@ final class DestinationPattern {
             }
             regex.append(Pattern.quote(parts[i]));
         }
-        return Pattern.compile(regex.append("$").toString(), Pattern.CASE_INSENSITIVE);
+        return Pattern.compile(regex.append("$").toString(), Pattern.CASE_INSENSITIVE | Pattern.DOTALL);
     }
 }
