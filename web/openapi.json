@@ -42570,6 +42570,7 @@
           },
           "channelIds" : {
             "type" : "array",
+            "description" : "Where its alerts are sent. An update without it keeps the channels the rule has.",
             "items" : {
               "type" : "string",
               "format" : "uuid"

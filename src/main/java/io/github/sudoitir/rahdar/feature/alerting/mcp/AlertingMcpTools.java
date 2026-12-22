@@ -8,7 +8,6 @@ import io.github.sudoitir.rahdar.platform.mcp.McpArgs;
 import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
 import io.github.sudoitir.rahdar.platform.mcp.McpViews;
 import io.modelcontextprotocol.spec.McpSchema;
-import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -128,6 +127,6 @@ public class AlertingMcpTools {
                 McpArgs.required("rule.severity", body.severity()),
                 body.scope(),
                 McpArgs.flag(body.enabled(), true),
-                List.of());
+                null); // a rule the assistant reads does not name its channels: an update keeps them
     }
 }
