@@ -15,6 +15,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.assertj.core.api.recursive.comparison.RecursiveComparisonConfiguration;
@@ -138,6 +139,13 @@ class MetricPackerTest extends PostgresIntegrationTest {
                 "slope",
                 samples.depthSlopeBySubject(cluster, BACKLOG, from, to).entrySet().stream()
                         .collect(Collectors.toMap(Map.Entry::getKey, e -> Math.round(e.getValue() * 1e9))));
+        out.put(
+                "one queue",
+                samples.moves(cluster, List.of(ENQUEUED, BACKLOG), List.of("orders"), from, to).stream()
+                        .map(m -> m.at() + " " + m.nodeId() + " " + m.metric() + " " + m.value())
+                        .sorted()
+                        .toList());
+        out.put("ever above zero", samples.everAboveZero(cluster, BACKLOG, List.of("payments", "other")));
         return out;
     }
 
@@ -148,6 +156,7 @@ class MetricPackerTest extends PostgresIntegrationTest {
         reads(now)
                 .forEach((read, value) ->
                         assertThat(value).as("%s, %s", read, when).isEqualTo(expected.get(read)));
+        assertThat(expected).containsEntry("ever above zero", Set.of("payments"));
     }
 
     private List<Long> held(String table) {
@@ -312,23 +321,55 @@ class MetricPackerTest extends PostgresIntegrationTest {
         assertThat(last).isNotEmpty().containsOnly(3_599_800);
     }
 
+    /** Samples of an earlier release have no series: their nodes are known by the snapshot. */
     @Test
-    void theLastSamplesOfAQueueAreFoundAcrossThePackedHours() {
+    void whenEachNodeWasFirstSampledIsFoundWhereverTheSampleIsHeld() {
+        givenClustersAndNodes();
+        try {
+            assertThat(jdbc.update("""
+                    INSERT INTO subscription_snapshot (subscription, kind, cluster_id, node_id)
+                    VALUES ('orders', 'artemis.queue', ?, ?), ('orders', 'artemis.queue', ?, ?)
+                    """, before, left, before, right)).isEqualTo(2);
+            firstSamplesAreFound("not packed");
+            packer.pack();
+            firstSamplesAreFound("packed");
+        } finally {
+            jdbc.update("DELETE FROM cluster WHERE id IN (?, ?)", before, now);
+        }
+    }
+
+    private void firstSamplesAreFound(String when) {
+        Instant to = start.plus(171, ChronoUnit.MINUTES);
+        Instant second = start.plus(2, ChronoUnit.HOURS).plusMillis(311);
+        for (UUID cluster : List.of(before, now)) {
+            assertThat(samples.firstSampled(cluster, BACKLOG, start.minusSeconds(900), to))
+                    .as(when)
+                    .isEqualTo(Map.of(left, start, right, start));
+            // The hour this begins in has no sample left, so the next one answers.
+            assertThat(samples.firstSampled(cluster, BACKLOG, start.plus(119, ChronoUnit.MINUTES), to))
+                    .as(when)
+                    .isEqualTo(Map.of(left, second, right, second));
+            assertThat(samples.firstSampled(cluster, BACKLOG, start.minusSeconds(900), start))
+                    .as(when)
+                    .isEmpty();
+        }
+    }
+
+    private void givenClustersAndNodes() {
         for (UUID cluster : List.of(before, now)) {
             jdbc.update("""
                     INSERT INTO cluster (id, name, system) VALUES (?, ?, 'artemis')
                     """, cluster, "pack-" + cluster);
         }
+        for (UUID node : List.of(left, right)) {
+            jdbc.update("INSERT INTO broker_node (id, cluster_id, name) VALUES (?, ?, ?)", node, before, "n-" + node);
+        }
+    }
+
+    @Test
+    void theLastSamplesOfAQueueAreFoundAcrossThePackedHours() {
+        givenClustersAndNodes();
         try {
-            for (UUID cluster : List.of(before, now)) {
-                for (UUID node : List.of(left, right)) {
-                    jdbc.update(
-                            "INSERT INTO broker_node (id, cluster_id, name) VALUES (?, ?, ?) ON CONFLICT DO NOTHING",
-                            node,
-                            cluster,
-                            "n-" + node);
-                }
-            }
             packer.pack();
             Instant from = start.plus(100, ChronoUnit.MINUTES);
             Instant to = start.plus(125, ChronoUnit.MINUTES);

@@ -24,7 +24,7 @@ public final class TriageModule {
                             "Omit for the cluster: HA role per node, who is live, split-brain, replication "
                                     + "lag, clock skew and firing alerts. Give a subscription's id from "
                                     + "list_resources for that subscription: its consumer-health verdict with the depth, trend, enqueue and acknowledge "
-                                    + "rates behind it, plus dead-letter hints and recent events."))))
+                                    + "rates behind it, what the broker sends there, and recent events."))))
             .mcpTool(new McpToolDef(
                     "activity_log",
                     McpToolDef.Posture.READ,

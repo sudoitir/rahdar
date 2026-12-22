@@ -24,6 +24,7 @@ import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
 import io.github.sudoitir.rahdar.platform.mcp.McpProperties;
 import io.github.sudoitir.rahdar.platform.mcp.McpResources;
 import io.github.sudoitir.rahdar.platform.mcp.McpViews;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -59,6 +60,7 @@ public class TriageMcpTools {
     private final PermissionResolver perm;
     private final ClockOffsetService clocks;
     private final McpResources resources;
+    private final UnattendedQueues unattended;
 
     /**
      * Cluster health and single-subscription diagnosis behind one optional argument
@@ -184,11 +186,15 @@ public class TriageMcpTools {
                     + "and are counted in the depth.");
         }
 
-        // A DLQ relationship is a naming convention, not broker metadata: say what was
-        // observed rather than asserting a link the broker never declared.
-        String dlq = subscription.startsWith("DLQ") || subscription.contains(".DLQ") || subscription.endsWith(".dlq")
-                ? "This subscription looks like a dead-letter queue by name."
-                : null;
+        // Only what the broker's own settings say: a name proves nothing (ADR-0239). Whether consumers are expected is
+        // for the verdict, which also knows how much waits and who used to consume it.
+        String dlq = unattended
+                .purposeOf(clusterId, subscription, health.destination())
+                .map(purpose -> switch (purpose) {
+                    case DEAD_LETTERS -> "The broker sends dead letters here.";
+                    case EXPIRED -> "The broker sends expired messages here.";
+                })
+                .orElse(null);
 
         List<McpViews.ActivityRow> recent = brokerEvents
                 .page(clusterId, new BrokerEventQuery(null, null, health.destination(), null, null, 1, 10, null))

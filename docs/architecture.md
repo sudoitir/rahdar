@@ -254,7 +254,18 @@ One queue's verdict — why a backlog is not draining — is an ordered ladder
 evaluated in `feature/triage`: `PAUSED`, `NO_CONSUMERS`, `INSUFFICIENT_DATA`,
 `BROKER_SLOW`, `STALLED`, `STARVED`, `FALLING_BEHIND`, `DRAINING`, `HEALTHY`,
 first match wins (ADR-0089, ADR-0290). The first two need no rate, so they hold for a
-system that reports none. It is derived from `subscription_snapshot` and windowed
+system that reports none.
+
+At the second rung, a queue that the broker's own settings send dead letters or expired
+messages to (Artemis, ActiveMQ Classic) is asked another question (ADR-0293):
+`DEAD_LETTERS_ARRIVING` when dead letters came in the last 24 hours,
+`NO_CONSUMERS_EXPECTED` when none did or when it holds expired messages, and
+`INSUFFICIENT_DATA` while arrivals are not measured. Above
+`rahdar.consumer-health.quiet-up-to` messages it is `NO_CONSUMERS` again.
+`platform/scrape/UnattendedQueues` decides this for the ladder and for Flow alike, from
+`dead_letter_destination` and the stored samples of those queues only.
+
+The ladder is derived from `subscription_snapshot` and windowed
 sample aggregates — a fixed number of queries per request whatever the
 queue count, and no broker call. `deliveringCount` is what separates a stalled
 consumer from a starved one; a `CONSUMER_SLOW` notification outranks any derived

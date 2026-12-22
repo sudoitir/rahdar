@@ -15,9 +15,11 @@ _Event listeners_
 _Configuration properties_
 
 * `i.g.s.r.p.s.ScrapeProperties`
+* `i.g.s.r.p.s.UnattendedProperties`
 
 _Others_
 
+* `i.g.s.r.p.s.Arrivals`
 * `i.g.s.r.p.s.CurrentRates`
 * `i.g.s.r.p.s.DeadLetterCache`
 * `i.g.s.r.p.s.DestinationNames`
@@ -30,6 +32,7 @@ _Others_
 * `i.g.s.r.p.s.ScrapeCycle`
 * `i.g.s.r.p.s.ScrapeSettings`
 * `i.g.s.r.p.s.StreamSignals`
+* `i.g.s.r.p.s.UnattendedQueues`
 |Bean references
 |* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
 * `i.g.s.r.p.b.SystemExtensions` (in Broker connectivity)
