@@ -140,7 +140,7 @@ public interface ApprovalHandOver {
 
     /** What becomes of a policy that is handed over. */
     @PluginApi
-    enum Outcome {
+    enum HandOverOutcome {
         /** It was not here. */
         NEW,
         /** It was here and gets newer versions. */
@@ -159,7 +159,7 @@ public interface ApprovalHandOver {
      * @param reason why it is left out, else {@code null}
      */
     @PluginApi
-    record PolicyResult(UUID id, String name, int version, Outcome outcome, int added, String reason) {}
+    record PolicyResult(UUID id, String name, int version, HandOverOutcome outcome, int added, String reason) {}
 
     /**
      * A role that gets a built-in permission because it holds the plugin's. Whoever has the role gets it where they have

@@ -43,11 +43,11 @@ class OldestWaitingConditionTest {
     }
 
     private static Reading waited(int seconds, boolean atLeast, boolean whole) {
-        return new Reading("address", new Waiting(NOW.minusSeconds(seconds), atLeast), whole);
+        return new Reading("address", new Waiting(NOW.minusSeconds(seconds), atLeast), whole, 1);
     }
 
     private static Reading nothing(boolean whole) {
-        return new Reading("address", null, whole);
+        return new Reading("address", null, whole, 1);
     }
 
     @Test
@@ -84,6 +84,24 @@ class OldestWaitingConditionTest {
 
         assertThat(evaluation.active()).isEmpty();
         assertThat(evaluation.unknown()).containsOnlyKeys("subscription:restarted");
+    }
+
+    @Test
+    void anAlertOnSeveralPartitionsEndsWhenTheirSumSaysSo() {
+        Waiting recent = new Waiting(NOW.minusSeconds(3), false);
+        Waiting old = new Waiting(NOW.minusSeconds(900), false);
+        when(waits.of(CLUSTER))
+                .thenReturn(Map.of(
+                        "g/caught-up",
+                        new Reading("t", recent, true, 12),
+                        "g/behind",
+                        new Reading("t", old, true, 12)));
+
+        Evaluation evaluation = condition.evaluate(CLUSTER, rule);
+
+        assertThat(evaluation.active()).containsOnlyKeys("subscription:g/behind");
+        assertThat(evaluation.universe()).contains("subscription:g/caught-up");
+        assertThat(evaluation.unknown()).isEmpty();
     }
 
     @Test

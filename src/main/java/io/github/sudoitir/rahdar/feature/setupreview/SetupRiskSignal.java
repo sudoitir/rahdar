@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupF
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupFindingAcceptanceRepository;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupFindingEntity;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupFindingRepository;
+import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -53,14 +54,14 @@ class SetupRiskSignal implements AlertSignalSource {
         Set<String> universe = new HashSet<>();
         Map<String, Double> active = new HashMap<>();
         for (SetupFindingEntity f : findings.findByClusterId(clusterId)) {
-            if (Severity.INFO.name().equals(f.getSeverity())) {
+            if (SetupSeverity.INFO.name().equals(f.getSeverity())) {
                 continue;
             }
             String key = "setup:" + f.getCode() + ":" + f.getSubject();
             universe.add(key);
             SetupFindingAcceptanceEntity a = accepted.get(new FindingKey(clusterId, f.getCode(), f.getSubject()));
             if (a == null || !a.activeAt(now)) {
-                active.put(key, Severity.CRITICAL.name().equals(f.getSeverity()) ? 2.0 : 1.0);
+                active.put(key, SetupSeverity.CRITICAL.name().equals(f.getSeverity()) ? 2.0 : 1.0);
             }
         }
         return new Evaluation(Set.copyOf(universe), Map.copyOf(active));

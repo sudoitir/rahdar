@@ -21,7 +21,7 @@ or says why.
 | Message capture | No | Yes, on queues with a binding other than the default exchange | Yes | Yes, with queue mirroring on |
 | Message transfer | No | No | Yes | Yes, out of Classic |
 | Broker configuration | No | No | Yes | No |
-| Setup review | No | No | Yes | No |
+| Setup review | Yes | No | Yes | No |
 | Offset reset | Yes | No | No | No |
 | Transactions | Yes | No | No | No |
 
