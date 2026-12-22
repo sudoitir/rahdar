@@ -1,4 +1,4 @@
-import { absoluteLabel } from '../../kernel/time/time.ts';
+import { absoluteLabel, clockLabel } from '../../kernel/time/time.ts';
 import { AUTO, localZone } from '../../kernel/time/timezone.ts';
 import type { Column } from '../../ui/table/index.ts';
 import type { BrokerEventView } from './api.ts';
@@ -13,19 +13,39 @@ export function subjectOf(e: BrokerEventView): string {
   return e.consumerName ?? e.sessionName ?? e.connectionName ?? e.routingName ?? '—';
 }
 
+/** The figures of a delivery summary; null for another event and for a summary that lacks them. */
+function deliveryOf(e: BrokerEventView): { messages: string; from: string; to: string } | null {
+  if (e.type !== 'openbroker.message.delivered') return null;
+  const { count, from, to } = e.props ?? {};
+  if (typeof count !== 'number' || typeof from !== 'string' || typeof to !== 'string') return null;
+  return { messages: `${formatNumber(count)} ${count === 1 ? 'message' : 'messages'}`, from, to };
+}
+
 /**
  * What a delivery summary says, in words: a `openbroker.message.delivered` event is the deliveries on one
  * destination and subscription over one flush interval, not one delivery. `null` for every other event, and for a
  * summary whose properties lack the figures.
  */
 export function summaryOf(e: BrokerEventView): string | null {
-  if (e.type !== 'openbroker.message.delivered') return null;
-  const { count, from, to } = e.props ?? {};
-  if (typeof count !== 'number' || typeof from !== 'string' || typeof to !== 'string') return null;
+  const delivered = deliveryOf(e);
+  if (!delivered) return null;
+  const { messages, from, to } = delivered;
   const where = e.routingName
     ? `${e.destination ?? 'a destination'}/${e.routingName}`
     : (e.destination ?? 'a destination');
-  return `${formatNumber(count)} ${count === 1 ? 'message' : 'messages'} delivered on ${where} between ${absoluteLabel(from)} and ${absoluteLabel(to)}`;
+  return `${messages} delivered on ${where} between ${absoluteLabel(from)} and ${absoluteLabel(to)}`;
+}
+
+/**
+ * The same in a row of the grid, whose other columns already say the day, the destination and the subject: only a
+ * subscription that is not the subject is named again.
+ */
+export function shortSummaryOf(e: BrokerEventView): string {
+  const delivered = deliveryOf(e);
+  if (!delivered) return '';
+  const day = Date.parse(e.occurredAt);
+  const to = e.routingName && e.routingName !== subjectOf(e) ? ` to ${e.routingName}` : '';
+  return `${delivered.messages}${to}, ${clockLabel(delivered.from, day)} to ${clockLabel(delivered.to, day)}`;
 }
 
 /** What an event is about, from the middle of its `openbroker.<family>.<verb>` type, so the grid can be read by family. */
@@ -46,9 +66,14 @@ export function family(type: string): string {
  * The events grid's columns. The time identifies a row and is never hidden; the type and what the
  * event is about go next, and the family word and the remote address are the first to be hidden when
  * the table is narrow. The time is written in the display zone `zone`, which the header states, so a
- * view builds its columns again when the zone changes.
+ * view builds its columns again when the zone changes. The spare width goes to what happened, the one value that is a
+ * sentence, and to the names while no event has one. `remote` and `summary` say what the events carry: a column with no
+ * value would take the room of one that has.
  */
-export function eventColumns(zone: string): Column<BrokerEventView>[] {
+export function eventColumns(
+  zone: string,
+  { remote, summary }: Readonly<{ remote: boolean; summary: boolean }> = { remote: true, summary: true },
+): Column<BrokerEventView>[] {
   return [
     {
       id: 'time',
@@ -59,7 +84,7 @@ export function eventColumns(zone: string): Column<BrokerEventView>[] {
       priority: 'essential',
     },
     // Wide enough for the longest standard type: they share a prefix, so a cut one names nothing.
-    { id: 'type', header: 'Type', accessor: (e) => e.type, kind: 'code', priority: 'high', min: 30 },
+    { id: 'type', header: 'Type', accessor: (e) => e.type, kind: 'code', priority: 'high', min: 28, grow: false },
     { id: 'family', header: 'Family', accessor: (e) => family(e.type), kind: 'status', priority: 'low' },
     {
       id: 'destination',
@@ -67,16 +92,43 @@ export function eventColumns(zone: string): Column<BrokerEventView>[] {
       accessor: (e) => e.destination ?? '—',
       kind: 'identifier',
       priority: 'high',
+      min: 14,
+      grow: !summary,
     },
-    { id: 'subject', header: 'Subject', accessor: subjectOf, kind: 'identifier', priority: 'high' },
     {
-      id: 'summary',
-      header: 'What happened',
-      accessor: (e) => summaryOf(e) ?? '',
-      kind: 'text',
-      wrap: true,
+      id: 'subject',
+      header: 'Subject',
+      accessor: subjectOf,
+      kind: 'identifier',
       priority: 'high',
+      min: 14,
+      grow: !summary,
     },
-    { id: 'remote', header: 'Remote', accessor: (e) => e.remoteAddress ?? '—', kind: 'code', priority: 'low', min: 17 },
+    ...(summary
+      ? [
+          {
+            id: 'summary',
+            header: 'What happened',
+            accessor: shortSummaryOf,
+            kind: 'text',
+            // A delivery's count and its two clock times, whole beside the other columns in a 1280 px window.
+            min: 32,
+            max: 80,
+            priority: 'high',
+          } as const,
+        ]
+      : []),
+    ...(remote
+      ? [
+          {
+            id: 'remote',
+            header: 'Remote',
+            accessor: (e: BrokerEventView) => e.remoteAddress ?? '—',
+            kind: 'code',
+            priority: 'low',
+            grow: false,
+          } as const,
+        ]
+      : []),
   ];
 }

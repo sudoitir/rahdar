@@ -37,7 +37,8 @@ export function routeColumns(clusterId: string): Column<RouteView>[] {
       cell: (r) => createElement(RouteDirection, { route: r }),
       kind: 'identifier',
       priority: 'high',
-      min: 24,
+      // Where a message goes is what the page answers: less important columns leave before a usual pair of names is cut.
+      min: 40,
       max: 80,
     },
     {

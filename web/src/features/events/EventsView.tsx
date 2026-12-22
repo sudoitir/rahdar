@@ -189,7 +189,6 @@ export function EventsView() {
   // Absolute timestamps here read the display zone from module state, so this
   // subscribes the view to a zone change (`app/timezone.ts`).
   const zone = useDisplayZone();
-  const columns = useMemo(() => eventColumns(zone), [zone]);
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };
   const search = useSearch({ strict: false }) as EventsSearch;
   const navigate = useNavigate();
@@ -240,6 +239,9 @@ export function EventsView() {
   const holdKey = `${page}|${search.type ?? ''}|${debouncedDestination}`;
   const [held, setHeld] = useState<{ key: string; rows: BrokerEventView[] } | null>(null);
   const shown = held?.key === holdKey ? held.rows : rows;
+  const remote = shown.some((e) => e.remoteAddress);
+  const summary = shown.some((e) => summaryOf(e) !== null);
+  const columns = useMemo(() => eventColumns(zone, { remote, summary }), [zone, remote, summary]);
   const onAtTopChange = (atTop: boolean) =>
     setHeld((prev) => {
       if (atTop) return null;
