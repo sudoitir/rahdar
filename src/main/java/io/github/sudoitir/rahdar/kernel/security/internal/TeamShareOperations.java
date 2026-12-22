@@ -7,12 +7,12 @@ import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.security.AccessOperation;
 import io.github.sudoitir.rahdar.kernel.security.PatternKind;
-import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
+import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.TeamEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.TeamRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.TeamShareEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.TeamShareRepository;
-import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.ShareRequest;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -24,7 +24,13 @@ import org.springframework.context.annotation.Configuration;
 class TeamShareOperations {
 
     record AddShare(
-            UUID ownerTeamId, UUID targetTeamId, UUID clusterId, PatternKind kind, String pattern, UUID roleId) {}
+            UUID ownerTeamId,
+            UUID targetTeamId,
+            UUID clusterId,
+            PatternKind kind,
+            String pattern,
+            UUID roleId,
+            String seen) {}
 
     record RemoveShare(UUID ownerTeamId, UUID shareId) {}
 
@@ -33,14 +39,23 @@ class TeamShareOperations {
 
     private final TeamRepository teams;
     private final TeamShareRepository shares;
-    private final RoleRepository roles;
+    private final AccessWords words;
+    private final AccessStates states;
+    private final ScopeHierarchy clusters;
     private final ApproverAccess approvers;
 
     TeamShareOperations(
-            TeamRepository teams, TeamShareRepository shares, RoleRepository roles, ApproverAccess approvers) {
+            TeamRepository teams,
+            TeamShareRepository shares,
+            AccessWords words,
+            AccessStates states,
+            ScopeHierarchy clusters,
+            ApproverAccess approvers) {
         this.teams = teams;
         this.shares = shares;
-        this.roles = roles;
+        this.words = words;
+        this.states = states;
+        this.clusters = clusters;
         this.approvers = approvers;
     }
 
@@ -61,12 +76,15 @@ class TeamShareOperations {
 
             @Override
             public List<DisplayRow> display(AddShare p) {
-                return List.of(
-                        DisplayRow.of("Owner team", team(p.ownerTeamId()).getName()),
-                        DisplayRow.of("Shared with", team(p.targetTeamId()).getName()),
-                        DisplayRow.of("Kind", p.kind().name()),
-                        DisplayRow.of(LABEL_PATTERN, p.pattern()),
-                        DisplayRow.of(LABEL_ROLE, role(p.roleId())));
+                List<DisplayRow> rows = new ArrayList<>();
+                rows.add(DisplayRow.of("Owner team", team(p.ownerTeamId()).getName()));
+                rows.add(DisplayRow.of("Shared with", team(p.targetTeamId()).getName()));
+                rows.add(DisplayRow.of("Cluster", cluster(p.clusterId())));
+                rows.add(DisplayRow.of("Kind", p.kind().name()));
+                rows.add(DisplayRow.of(LABEL_PATTERN, p.pattern()));
+                rows.add(DisplayRow.of(LABEL_ROLE, role(p.roleId())));
+                rows.addAll(words.permissionRows(List.of(), words.permissions(p.roleId())));
+                return rows;
             }
 
             @Override
@@ -74,15 +92,20 @@ class TeamShareOperations {
                 return new Effect(
                         1,
                         "share",
-                        etag(p.ownerTeamId(), p.targetTeamId(), p.clusterId(), p.kind(), p.pattern(), p.roleId()),
+                        etag(
+                                p.ownerTeamId(),
+                                p.targetTeamId(),
+                                p.clusterId(),
+                                p.kind(),
+                                p.pattern(),
+                                p.roleId(),
+                                states.role(p.roleId())),
                         null);
             }
 
             @Override
             public void replay(AddShare p) {
-                service.addShare(
-                        p.ownerTeamId(),
-                        new ShareRequest(p.targetTeamId(), p.clusterId(), p.kind(), p.pattern(), p.roleId()));
+                service.replay(p);
             }
         };
     }
@@ -104,17 +127,24 @@ class TeamShareOperations {
             @Override
             public List<DisplayRow> display(RemoveShare p) {
                 TeamShareEntity share = share(p);
-                return List.of(
-                        DisplayRow.of("Owner team", team(p.ownerTeamId()).getName()),
-                        DisplayRow.of(
-                                "Shared with", team(share.getTargetTeamId()).getName()),
-                        new DisplayRow(LABEL_PATTERN, share.getPattern(), null),
-                        DisplayRow.of(LABEL_ROLE, role(share.getRoleId())));
+                List<DisplayRow> rows = new ArrayList<>();
+                rows.add(DisplayRow.of("Owner team", team(p.ownerTeamId()).getName()));
+                rows.add(new DisplayRow(
+                        "Shared with", team(share.getTargetTeamId()).getName(), null));
+                rows.add(DisplayRow.of("Cluster", cluster(share.getClusterId())));
+                rows.add(new DisplayRow(LABEL_PATTERN, share.getPattern(), null));
+                rows.add(new DisplayRow(LABEL_ROLE, role(share.getRoleId()), null));
+                rows.addAll(words.permissionRows(words.permissions(share.getRoleId()), List.of()));
+                return rows;
             }
 
             @Override
             public Effect estimate(RemoveShare p) {
-                return new Effect(1, "share", etag(p.ownerTeamId(), p.shareId(), share(p).getPattern()), null);
+                return new Effect(
+                        1,
+                        "share",
+                        etag(p.ownerTeamId(), p.shareId(), share(p).getPattern(), share(p).getRoleId()),
+                        null);
             }
 
             @Override
@@ -134,8 +164,11 @@ class TeamShareOperations {
     }
 
     private String role(UUID roleId) {
-        return roles.findById(roleId)
-                .orElseThrow(() -> new NotFoundException("role", roleId))
-                .getName();
+        return words.roleName(roleId);
+    }
+
+    private String cluster(UUID clusterId) {
+        String name = clusters.clusterName(clusterId);
+        return name != null ? name : clusterId.toString();
     }
 }

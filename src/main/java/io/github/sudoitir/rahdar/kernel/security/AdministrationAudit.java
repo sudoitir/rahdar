@@ -9,6 +9,6 @@ import java.util.Map;
  */
 public interface AdministrationAudit {
 
-    /** Record a completed change made by the current caller, in the caller's transaction. */
+    /** Record a change made by the current caller, as done once the caller's transaction has committed. */
     void changed(String action, String targetType, String targetName, Map<String, ?> params);
 }

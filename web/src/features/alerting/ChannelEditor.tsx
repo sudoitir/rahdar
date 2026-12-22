@@ -17,6 +17,7 @@ import { useForm, type UseFormReturnType } from '@mantine/form';
 import type { ApiError } from '../../kernel/api/request.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
+import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import {
@@ -57,6 +58,12 @@ const FIELDS: Record<ChannelKind, Field[]> = {
 };
 
 const kindOf = (value: string | null | undefined): ChannelKind | undefined => KIND_ORDER.find((k) => k === value);
+
+/** What is sent of a typed secret: a pasted address or key loses the space around it, a mail password keeps its own. */
+const secretToSend = (kind: ChannelKind, typed: string): string | undefined => {
+  if (typed.trim() === '') return undefined;
+  return kind === 'EMAIL' ? typed : typed.trim();
+};
 
 const securityOf = (value: string): ChannelFields['security'] =>
   value === 'TLS' || value === 'NONE' ? value : 'STARTTLS';
@@ -244,7 +251,7 @@ function ChannelForm({
         channelId: channel?.id ?? null,
         kind,
         config: configFromFields(kind, form.values),
-        secret: form.values.secret.trim() || undefined,
+        secret: secretToSend(kind, form.values.secret),
       },
       { onSuccess: setTestResult, onError: rejected },
     );
@@ -256,17 +263,28 @@ function ChannelForm({
       name: values.name.trim(),
       kind,
       config: configFromFields(kind, values),
-      secret: values.secret.trim() || undefined,
+      secret: secretToSend(kind, values.secret),
       enabled: values.enabled,
     };
     const done = () => {
       notify.succeeded({ action: editing ? SAVE : ADD, subject: `channel "${body.name}"` });
       onClose();
     };
+    const failed = (e: ApiError) => {
+      if (heldOf(e)) {
+        notify.settle(e, {
+          action: editing ? SAVE : ADD,
+          subject: `channel "${body.name}"`,
+          cause: e.message,
+          next: '',
+          onHeld: onClose,
+        });
+      } else rejected(e);
+    };
     if (channel) {
-      update.mutate({ channelId: channel.id, body }, { onSuccess: done, onError: rejected });
+      update.mutate({ channelId: channel.id, body }, { onSuccess: done, onError: failed });
     } else {
-      create.mutate(body, { onSuccess: done, onError: rejected });
+      create.mutate(body, { onSuccess: done, onError: failed });
     }
   }, focusFirstInvalid(form.getInputNode));
 

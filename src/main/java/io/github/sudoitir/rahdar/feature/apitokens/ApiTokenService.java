@@ -251,7 +251,7 @@ public class ApiTokenService implements PersonalTokens {
 
     /**
      * An administrator revokes any user's token; the audit row names the owner. Revoking a token of another user
-     * is the gated operation {@code token.revoke-any}; an administrator's own token is not gated.
+     * is the operation {@code token.revoke-any}, which is recorded and never held; an administrator's own token is not one.
      */
     @Gated(TokenOperations.REVOKE_ANY)
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.feature.apitokens.TokenPermissions).TOKEN_ADMIN)")

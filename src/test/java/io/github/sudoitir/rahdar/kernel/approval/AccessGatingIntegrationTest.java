@@ -6,7 +6,10 @@ import static org.mockito.Mockito.doReturn;
 
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
+import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.GateDecision;
+import io.github.sudoitir.rahdar.kernel.gate.GatePreview;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.gate.OperationDeniedException;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
@@ -16,11 +19,13 @@ import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
 import io.github.sudoitir.rahdar.kernel.security.internal.GroupMappingService;
 import io.github.sudoitir.rahdar.kernel.security.internal.RoleService;
+import io.github.sudoitir.rahdar.kernel.security.internal.SessionService;
 import io.github.sudoitir.rahdar.kernel.security.internal.TeamService;
 import io.github.sudoitir.rahdar.kernel.security.internal.UserService;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.GroupMappingRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleEntity;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RolePermissionEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleEntity;
 import io.github.sudoitir.rahdar.kernel.security.web.GroupMappingViews.GroupMappingRequest;
 import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.MemberRequest;
@@ -30,14 +35,22 @@ import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.ShareRequest;
 import io.github.sudoitir.rahdar.kernel.security.web.UserViews.CreateUserRequest;
 import io.github.sudoitir.rahdar.kernel.security.web.UserViews.GrantRequest;
 import io.github.sudoitir.rahdar.kernel.security.web.UserViews.RoleRequest;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.session.FindByIndexNameSessionRepository;
+import org.springframework.session.Session;
 
 /**
  * Access control behind the approval gate (ADR-0179, threat model rows 16 to 22): every user, role, team, group mapping
@@ -459,6 +472,381 @@ class AccessGatingIntegrationTest extends GatedAccessTestBase {
                 "group-mapping.delete",
                 () -> mappingService.delete("gate-sso", mapping),
                 () -> mappings.findById(mapping).isEmpty());
+    }
+
+    // ---- what is never held -------------------------------------------------------------------------
+
+    @Autowired
+    SessionService sessionService;
+
+    @Autowired
+    ClusterService clusterService;
+
+    @Autowired
+    FindByIndexNameSessionRepository<? extends Session> store;
+
+    @Autowired
+    OperationTypes types;
+
+    private <S extends Session> String openSession(FindByIndexNameSessionRepository<S> sessions, String username) {
+        S session = sessions.createSession();
+        session.setAttribute(FindByIndexNameSessionRepository.PRINCIPAL_NAME_INDEX_NAME, username);
+        sessions.save(session);
+        return SessionService.handle(session.getId());
+    }
+
+    @Test
+    void emergencyBrakesRunAndAreRecordedWhateverTheProviderSaysOrWhenItIsGone() {
+        setUp();
+        Person admin = newUser(Permissions.WILDCARD);
+        AppUserEntity user = target();
+        UUID cluster = clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "gate-" + UUID.randomUUID(), null, null))
+                .getId();
+        signIn(admin);
+        arm();
+        provider.decide = request -> new GateDecision.Deny("Not today");
+
+        String handle = openSession(store, user.getUsername());
+        openSession(store, user.getUsername());
+        openSession(store, user.getUsername());
+        sessionService.endOf(user.getId(), handle, new MockHttpServletRequest(), new MockHttpServletResponse());
+        assertThat(store.findByPrincipalName(user.getUsername())).hasSize(2);
+
+        stopProvider();
+        assertThat(sessionService
+                        .endAllOf(user.getId(), new MockHttpServletRequest())
+                        .ended())
+                .isEqualTo(2);
+        clusterService.resetWriteEvidence(cluster);
+
+        assertThat(store.findByPrincipalName(user.getUsername())).isEmpty();
+        assertThat(provider.decisions.get()).isZero();
+        assertThat(recorded(admin))
+                .containsExactly(
+                        "user.session.end SUCCEEDED",
+                        "user.session.end-all SUCCEEDED",
+                        "cluster.reset-write-evidence SUCCEEDED");
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM held_operation WHERE requester_id = ?", Long.class, admin.id()))
+                .isZero();
+    }
+
+    @Test
+    void anEmergencyBrakeRunsByItsTypeAndIsPreviewedAsOneThatRuns() {
+        setUp();
+        AppUserEntity user = target();
+        String handle = openSession(store, user.getUsername());
+        openSession(store, user.getUsername());
+        arm();
+        signIn(alice);
+        Map<String, Object> one = Map.of("userId", user.getId().toString(), "handle", handle);
+        Map<String, Object> all = Map.of("userId", user.getId().toString());
+
+        OperationTypes.Plan plan = types.preview("user.session.end", one);
+        assertThat(plan.decision().outcome()).isEqualTo(GatePreview.Outcome.RUN);
+        types.run("user.session.end", one, plan.etag());
+        assertThatThrownBy(() -> types.preview("user.session.end", one)).isInstanceOf(NotFoundException.class);
+
+        OperationTypes.Plan rest = types.preview("user.session.end-all", all);
+        assertThat(rest.effect().count()).isEqualTo(1);
+        types.run("user.session.end-all", all, rest.etag());
+
+        assertThat(store.findByPrincipalName(user.getUsername())).isEmpty();
+        assertThat(provider.decisions.get()).isZero();
+    }
+
+    @Test
+    void anEmergencyBrakeStillNeedsThePermission() {
+        setUp();
+        AppUserEntity user = target();
+        String handle = openSession(store, user.getUsername());
+        UUID cluster = clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "gate-" + UUID.randomUUID(), null, null))
+                .getId();
+        Person nobody = newUser(Permissions.CLUSTER_READ);
+        signIn(nobody);
+        UUID userId = user.getId();
+        Map<String, Object> input = Map.of("userId", userId.toString());
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        assertThatThrownBy(() -> sessionService.endOf(userId, handle, request, response))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> sessionService.endAllOf(userId, request)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> types.preview("user.session.end-all", input))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> clusterService.resetWriteEvidence(cluster)).isInstanceOf(NotFoundException.class);
+
+        assertThat(store.findByPrincipalName(user.getUsername())).hasSize(1);
+        assertThat(recorded(nobody)).isEmpty();
+    }
+
+    @Test
+    void theSessionToEndMustBeOneOfTheNamedUserTheCallersOwnIncluded() {
+        setUp();
+        AppUserEntity user = target();
+        openSession(store, user.getUsername());
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        String own = SessionService.handle(request.getSession(true).getId());
+        MockHttpServletResponse response = new MockHttpServletResponse();
+        UUID userId = user.getId();
+
+        assertThatThrownBy(() -> sessionService.endOf(userId, own, request, response))
+                .isInstanceOf(NotFoundException.class);
+
+        assertThat(request.getSession(false)).as("the caller stays signed in").isNotNull();
+        assertThat(recorded(alice)).doesNotContain("user.session.end SUCCEEDED");
+    }
+
+    // ---- what changes while the provider answers ----------------------------------------------------
+
+    /** The provider lets the request through, and {@code meanwhile} commits before it answers. */
+    private void refusedWhenMeanwhile(Runnable meanwhile, ThrowingCallable request) {
+        provider.decide = asked -> {
+            meanwhile.run();
+            return new GateDecision.Allow(GateTestKit.POLICY);
+        };
+        assertThatThrownBy(request).isInstanceOf(StalePreviewException.class);
+    }
+
+    private void widen(UUID role) {
+        rolePermissions.save(new RolePermissionEntity(role, Permissions.DESTINATION_READ));
+    }
+
+    @Test
+    void aRoleThatChangesWhileTheProviderAnswersIsNotOverwrittenDeletedOrGiven() {
+        setUp();
+        doReturn(List.of(
+                        new IdentityProviderListing.Entry("gate-sso", IdentityProviderListing.REDIRECT, "SSO", "/sso")))
+                .when(catalog)
+                .providers();
+        UUID edited = aRole(Permissions.SUBSCRIPTION_READ);
+        UUID deleted = aRole(Permissions.SUBSCRIPTION_READ);
+        UUID given = aRole(Permissions.SUBSCRIPTION_READ);
+        UUID mapped = aRole(Permissions.SUBSCRIPTION_READ);
+        UUID fallback = aRole(Permissions.SUBSCRIPTION_READ);
+        UUID user = target().getId();
+        arm();
+        signIn(alice);
+
+        refusedWhenMeanwhile(
+                () -> widen(edited),
+                () -> roleService.update(
+                        edited,
+                        new RoleRequest(
+                                "gate-role-" + UUID.randomUUID(), List.of(Permissions.CLUSTER_READ), false, false)));
+        assertThat(rolePermissions.findByIdRoleId(edited)).hasSize(2);
+        refusedWhenMeanwhile(() -> widen(deleted), () -> roleService.delete(deleted));
+        assertThat(roles.existsById(deleted)).isTrue();
+        refusedWhenMeanwhile(
+                () -> widen(given), () -> userService.addGrant(user, new GrantRequest(given, "GLOBAL", null)));
+        assertThat(userRoles.findByIdUserId(user)).isEmpty();
+        refusedWhenMeanwhile(
+                () -> widen(mapped),
+                () -> mappingService.create("gate-sso", new GroupMappingRequest("late", mapped, "GLOBAL", null)));
+        assertThat(mappings.findByProviderId("gate-sso"))
+                .noneMatch(mapping -> mapping.getGroupName().equals("late"));
+        refusedWhenMeanwhile(() -> widen(fallback), () -> mappingService.setDefaultRole("gate-sso", fallback));
+    }
+
+    @Test
+    void aTeamThatChangesWhileTheProviderAnswersIsNotOverwrittenOrDeleted() {
+        setUp();
+        UUID team = teamService.create("gate-team-" + UUID.randomUUID()).id();
+        UUID operator = roles.findByName("TEAM_OPERATOR").orElseThrow().getId();
+        UUID viewer = roles.findByName("TEAM_VIEWER").orElseThrow().getId();
+        UUID admin = roles.findByName("TEAM_ADMIN").orElseThrow().getId();
+        UUID user = target().getId();
+        teamService.addMember(team, new MemberRequest(PrincipalType.USER, user, null, null, operator));
+        UUID member = jdbc.queryForObject("SELECT id FROM team_member WHERE team_id = ?", UUID.class, team);
+        arm();
+        signIn(alice);
+        String theirs = "gate-theirs-" + UUID.randomUUID();
+
+        refusedWhenMeanwhile(
+                () -> jdbc.update("UPDATE team SET name = ? WHERE id = ?", theirs, team),
+                () -> teamService.rename(team, "gate-mine-" + UUID.randomUUID()));
+        assertThat(teamNamed(theirs)).isTrue();
+        refusedWhenMeanwhile(
+                () -> jdbc.update("UPDATE team_member SET role_id = ? WHERE id = ?", viewer, member),
+                () -> teamService.changeMemberRole(team, member, admin));
+        refusedWhenMeanwhile(
+                () -> jdbc.update("UPDATE team_member SET role_id = ? WHERE id = ?", operator, member),
+                () -> teamService.removeMember(team, member));
+        refusedWhenMeanwhile(
+                () -> jdbc.update("UPDATE team_member SET role_id = ? WHERE id = ?", viewer, member),
+                () -> teamService.delete(team));
+        assertThat(jdbc.queryForObject("SELECT role_id FROM team_member WHERE id = ?", UUID.class, member))
+                .isEqualTo(viewer);
+    }
+
+    // ---- what a preview says ------------------------------------------------------------------------
+
+    @Test
+    void aRoleChangeSaysWhatIsGainedAndLostAndIsRefusedWhenTheRoleMoved() {
+        setUp();
+        UUID role = aRole(Permissions.SUBSCRIPTION_READ, Permissions.CLUSTER_READ);
+        Map<String, Object> input = Map.of(
+                "roleId",
+                role.toString(),
+                "name",
+                "gate-role-" + UUID.randomUUID(),
+                "permissions",
+                List.of(Permissions.SUBSCRIPTION_READ, Permissions.DESTINATION_READ),
+                "requiresMfa",
+                false,
+                "teamAssignable",
+                false);
+
+        OperationTypes.Plan plan = types.preview("role.update", input);
+
+        assertThat(plan.display())
+                .contains(
+                        DisplayRow.of("Permissions gained", Permissions.DESTINATION_READ),
+                        new DisplayRow("Permissions lost", Permissions.CLUSTER_READ, null));
+        rolePermissions.save(new RolePermissionEntity(role, Permissions.USER_ADMIN));
+        assertThatThrownBy(() -> types.run("role.update", input, plan.etag()))
+                .isInstanceOf(StalePreviewException.class);
+        types.run("role.update", input, types.preview("role.update", input).etag());
+        assertThat(rolePermissions.findByIdRoleId(role)).hasSize(2);
+    }
+
+    @Test
+    void aRoleThatNeedsASecondFactorSaysThatSessionsEndAndThatSettingIsPinned() {
+        setUp();
+        UUID user = target().getId();
+        UUID role = aRole(Permissions.SUBSCRIPTION_READ);
+        UUID teamRole = roleService
+                .create(new RoleRequest(
+                        "gate-role-" + UUID.randomUUID(), List.of(Permissions.SUBSCRIPTION_READ), false, true))
+                .id();
+        UUID team = teamService.create("gate-team-" + UUID.randomUUID()).id();
+        Map<String, Object> grant = Map.of("userId", user.toString(), "roleId", role.toString(), "scopeType", "GLOBAL");
+        Map<String, Object> join = Map.of(
+                "teamId",
+                team.toString(),
+                "principalType",
+                "USER",
+                "userId",
+                user.toString(),
+                "roleId",
+                teamRole.toString());
+        OperationTypes.Plan grantBefore = types.preview("user.grant", grant);
+        OperationTypes.Plan joinBefore = types.preview("team.member.add", join);
+        assertThat(grantBefore.effect().detail()).isNull();
+        assertThat(joinBefore.effect().detail()).isNull();
+
+        jdbc.update("UPDATE role SET requires_mfa = true WHERE id IN (?, ?)", role, teamRole);
+
+        assertThat(types.preview("user.grant", grant).effect().detail()).contains("their sessions end");
+        assertThat(types.preview("team.member.add", join).effect().detail()).contains("their sessions end");
+        assertThatThrownBy(() -> types.run("user.grant", grant, grantBefore.etag()))
+                .isInstanceOf(StalePreviewException.class);
+        assertThatThrownBy(() -> types.run("team.member.add", join, joinBefore.etag()))
+                .isInstanceOf(StalePreviewException.class);
+
+        teamService.addMember(team, new MemberRequest(PrincipalType.USER, user, null, null, teamRole));
+        UUID member = jdbc.queryForObject("SELECT id FROM team_member WHERE team_id = ?", UUID.class, team);
+        assertThat(types.preview(
+                                "team.member.role",
+                                Map.of(
+                                        "teamId",
+                                        team.toString(),
+                                        "memberId",
+                                        member.toString(),
+                                        "roleId",
+                                        teamRole.toString()))
+                        .effect()
+                        .detail())
+                .contains("their sessions end");
+    }
+
+    @Test
+    void aHeldGrantIsRefusedWhenTheRoleAllowsMoreSinceTheRequest() {
+        setUp();
+        AppUserEntity user = target();
+        UUID role = aRole(Permissions.SUBSCRIPTION_READ);
+        arm();
+        UUID id = hold(alice, () -> userService.addGrant(user.getId(), new GrantRequest(role, "GLOBAL", null)));
+        assertThat(lastRequest("user.grant").display())
+                .contains(
+                        DisplayRow.of("Scope", "everywhere"),
+                        DisplayRow.of("Permissions gained", Permissions.SUBSCRIPTION_READ));
+        rolePermissions.save(new RolePermissionEntity(role, Permissions.CLUSTER_READ));
+
+        approve(bob, id);
+
+        awaitState(id, HeldState.REFUSED);
+        assertThat(userRoles.findByIdUserId(user.getId())).isEmpty();
+    }
+
+    @Test
+    void userRoleAndTeamMembershipChangesRunByTheirType() {
+        setUp();
+        AppUserEntity user = target();
+        String userId = user.getId().toString();
+        String role = aRole(Permissions.SUBSCRIPTION_READ).toString();
+        String teamRole =
+                roles.findByName("TEAM_OPERATOR").orElseThrow().getId().toString();
+        String adminRole = roles.findByName("TEAM_ADMIN").orElseThrow().getId().toString();
+        UUID team = teamService.create("gate-team-" + UUID.randomUUID()).id();
+        Map<String, Object> grant = Map.of("userId", userId, "roleId", role, "scopeType", "GLOBAL");
+        Map<String, Object> member =
+                Map.of("teamId", team.toString(), "principalType", "USER", "userId", userId, "roleId", teamRole);
+
+        run("user.grant", grant);
+        run("user.revoke", grant);
+        assertThatThrownBy(() -> types.preview("user.revoke", grant)).isInstanceOf(NotFoundException.class);
+        run("role.delete", Map.of("roleId", role));
+        run("team.member.add", member);
+        assertThatThrownBy(() -> types.preview("team.member.add", member)).isInstanceOf(ConflictException.class);
+        String memberId = jdbc.queryForObject("SELECT id::text FROM team_member WHERE team_id = ?", String.class, team);
+        OperationTypes.Plan promote = types.preview(
+                "team.member.role", Map.of("teamId", team.toString(), "memberId", memberId, "roleId", adminRole));
+        assertThat(promote.summary()).contains("user " + user.getUsername());
+        assertThat(promote.display()).contains(new DisplayRow("Role", "TEAM_OPERATOR", "TEAM_ADMIN"));
+        run("team.member.remove", Map.of("teamId", team.toString(), "memberId", memberId));
+        run("user.disable", Map.of("userId", userId));
+        run("user.enable", Map.of("userId", userId));
+
+        assertThat(memberCount(team)).isZero();
+        assertThat(disabled(user.getId())).isFalse();
+        assertThat(recorded(alice))
+                .endsWith(
+                        "user.grant SUCCEEDED",
+                        "user.revoke SUCCEEDED",
+                        "role.delete SUCCEEDED",
+                        "team.member.add SUCCEEDED",
+                        "team.member.remove SUCCEEDED",
+                        "user.disable SUCCEEDED",
+                        "user.enable SUCCEEDED");
+    }
+
+    @Test
+    void anAccessChangeByItsTypeNeedsThePermissionBeforeAnythingElse() {
+        setUp();
+        String unknown = UUID.randomUUID().toString();
+        signIn(newUser(Permissions.CLUSTER_READ));
+
+        for (String type : List.of("user.disable", "user.enable", "user.unlock")) {
+            Map<String, Object> input = Map.of("userId", unknown);
+            assertThatThrownBy(() -> types.preview(type, input)).as(type).isInstanceOf(AccessDeniedException.class);
+        }
+        Map<String, Object> grant = Map.of("userId", unknown, "roleId", unknown, "scopeType", "GLOBAL");
+        assertThatThrownBy(() -> types.preview("user.grant", grant)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> types.preview("user.revoke", grant)).isInstanceOf(AccessDeniedException.class);
+        Map<String, Object> role = Map.of("roleId", unknown);
+        assertThatThrownBy(() -> types.preview("role.delete", role)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void nothingThatNeedsOrShowsASecretRunsByItsType() {
+        assertThat(types.list())
+                .extracting(OperationTypes.Published::type)
+                .doesNotContain("user.create", "user.reset-second-factors", "token.create");
+    }
+
+    private void run(String type, Map<String, Object> input) {
+        types.run(type, input, types.preview(type, input).etag());
     }
 
     @Test

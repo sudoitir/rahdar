@@ -10,6 +10,7 @@ import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import io.github.sudoitir.rahdar.kernel.approval.EmergencyBrakes;
 import io.github.sudoitir.rahdar.kernel.approval.OperationTypes;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
@@ -48,8 +49,9 @@ import org.springframework.web.bind.annotation.RestController;
  *   <li>every {@link Gated} method calls {@link OperationGate#run};
  *   <li>every gated type has exactly one {@link GatedOperation} bean, and every bean's type is gated somewhere, each
  *       with a parameters record of its own;
- *   <li>an endpoint documents the held {@code 202} ({@link HeldResponse}) exactly when it reaches a gated method;
- *   <li>every mutating endpoint reaches a gated method, unless it is listed with the reason, or in {@link #NOT_YET}.
+ *   <li>an endpoint documents the held {@code 202} ({@link HeldResponse}) exactly when it reaches a gated method that can
+ *       be held, which {@link EmergencyBrakes} cannot;
+ *   <li>every mutating endpoint reaches a gated method, unless it is listed with the reason.
  * </ul>
  *
  * <p>"Reaches" follows calls, method references and lambdas through the code base, from the endpoint method. It is a
@@ -152,18 +154,6 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry("kernel.approval.web.HeldOperationController.decide", CONTROLS),
             Map.entry("feature.alerting.web.NotificationChannelsController.retry", CONTROLS));
 
-    /** Changes that still bypass the gate, so nothing records them as an operation. This list only shrinks. */
-    private static final Set<String> NOT_YET = Set.of(
-            "feature.alerting.web.AlertsController.createRule",
-            "feature.alerting.web.AlertsController.deleteRule",
-            "feature.alerting.web.AlertsController.updateRule",
-            "feature.alerting.web.NotificationChannelsController.create",
-            "feature.alerting.web.NotificationChannelsController.delete",
-            "feature.alerting.web.NotificationChannelsController.update",
-            "kernel.security.web.UsersController.endSessionOf",
-            "kernel.security.web.UsersController.endSessionsOf",
-            "platform.clusters.web.ClusterController.resetWriteEvidence");
-
     private static final String REFUSAL = "records only that the request was refused, before the gate";
     private static final String DRY_RUN = "records only a dry run, which changes nothing";
     private static final String HANDED_OVER = "a lambda handed to the gated method, which runs it inside the gate";
@@ -176,6 +166,12 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry("feature.messages.web.MessageController.send by MessageService.begin", DRY_RUN),
             Map.entry("feature.messages.web.ProduceController.produce by ProduceService.produce", REFUSAL),
             Map.entry("kernel.settings.web.SecretsController.rotate by SecretRotationService.refused", REFUSAL),
+            Map.entry(
+                    "kernel.security.web.UsersController.endSessionOf by AdministrationAuditRecorder.changed",
+                    HANDED_OVER),
+            Map.entry(
+                    "kernel.security.web.UsersController.endSessionOf by AuthenticationAuditRecorder.loggedOut",
+                    HANDED_OVER),
             Map.entry("platform.clusters.web.ClusterController.register by ClusterService.checkConnection", DRY_RUN),
             Map.entry("platform.clusters.web.ClusterController.update by ClusterService.reachUpdate", DRY_RUN),
             Map.entry("system.kafka.web.KafkaSchemaController.delete by KafkaSchemaReviews.runDelete", HANDED_OVER),
@@ -285,6 +281,11 @@ class GateCoverageTest extends PostgresIntegrationTest {
     @Test
     void anEndpointDocumentsTheHeldResponseExactlyWhenItReachesTheGate() {
         Set<String> gated = gates();
+        gatedMethods().stream()
+                .filter(m -> EmergencyBrakes.TYPES.contains(
+                        m.reflect().getAnnotation(Gated.class).value()))
+                .map(GateCoverageTest::id)
+                .forEach(gated::remove);
         List<String> undocumented = new ArrayList<>();
         List<String> stale = new ArrayList<>();
         for (JavaMethod endpoint : endpoints()) {
@@ -306,6 +307,13 @@ class GateCoverageTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void everythingThatIsNeverHeldIsAnOperation() {
+        assertThat(operations.stream().map(GatedOperation::type))
+                .as("a type in EmergencyBrakes that no operation has, such as one that was renamed")
+                .containsAll(EmergencyBrakes.TYPES);
+    }
+
+    @Test
     void everyMutatingEndpointReachesTheGateOrSaysWhyNot() {
         Set<String> gated = gates();
         Set<String> ungated = new TreeSet<>();
@@ -317,7 +325,7 @@ class GateCoverageTest extends PostgresIntegrationTest {
             }
             boolean reaches = reaches(endpoint, gated);
             String name = id(endpoint);
-            boolean listed = UNGATED.containsKey(name) || NOT_YET.contains(name);
+            boolean listed = UNGATED.containsKey(name);
             seen.add(name);
             if (!reaches && !listed && !endpoint.getName().startsWith("preview")) {
                 ungated.add(name);
@@ -330,10 +338,7 @@ class GateCoverageTest extends PostgresIntegrationTest {
                 .as("a mutating endpoint that reaches no gated method: gate it, or list it in UNGATED with the reason")
                 .isEmpty();
         assertThat(needlessly).as("listed as ungated but reaches the gate").isEmpty();
-        assertThat(seen)
-                .as("a listed endpoint that is gone")
-                .containsAll(UNGATED.keySet())
-                .containsAll(NOT_YET);
+        assertThat(seen).as("a listed endpoint that is gone").containsAll(UNGATED.keySet());
     }
 
     /**
@@ -358,7 +363,6 @@ class GateCoverageTest extends PostgresIntegrationTest {
             String name = id(endpoint);
             if (isMutation(endpoint)
                     && !UNGATED.containsKey(name)
-                    && !NOT_YET.contains(name)
                     && !endpoint.getName().startsWith("preview")) {
                 recordersPastTheGate(endpoint, gated, work)
                         .forEach((recorder, path) -> past.put(name + " by " + recorder, path));

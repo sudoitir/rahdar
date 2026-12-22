@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -73,6 +74,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.RegisterPrev
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemConnectionDetail;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.TopologyView;
 import java.net.URI;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -171,7 +173,8 @@ public class ClusterService {
             AccountUpdate core,
             boolean clearCore,
             ConnectionUpdate connection,
-            UUID environmentId) {
+            UUID environmentId,
+            String seen) {
 
         UpdateClusterRequest toRequest() {
             boolean artemis = seedUrls != null
@@ -808,10 +811,36 @@ public class ClusterService {
 
     /**
      * Lets management writes be tried again: the operator fixed the account on the broker, and what a refused write
-     * showed no longer holds. The next write settles it. Audited, and it needs the right to edit the cluster.
+     * showed no longer holds. The next write settles it. It needs the right to edit the cluster, and is recorded but
+     * never held (ADR-0283): until it runs, nobody can change anything on the broker.
      */
     public ClusterFeaturesView resetWriteEvidence(UUID clusterId) {
+        return gatedReset(planResetWriteEvidence(clusterId));
+    }
+
+    /** What {@link #resetWriteEvidence} would change. */
+    ResetWriteEvidenceParams planResetWriteEvidence(UUID clusterId) {
         clusterAccess.requireCluster(clusterId, ClusterPermissions.CLUSTER_WRITE);
+        requireCluster(clusterId);
+        return new ResetWriteEvidenceParams(clusterId);
+    }
+
+    /** What is recorded now, and when it was observed, as the gate pins it. */
+    String writeEvidenceState(UUID clusterId) {
+        clusterAccess.requireCluster(clusterId, ClusterPermissions.CLUSTER_WRITE);
+        ClusterEntity cluster = requireCluster(clusterId);
+        return cluster.getManagementWriteStatus() + "|" + cluster.getManagementWriteObservedAt();
+    }
+
+    /** What the gate records of forgetting whether management writes work. */
+    record ResetWriteEvidenceParams(UUID clusterId) {}
+
+    @Gated("cluster.reset-write-evidence")
+    private ClusterFeaturesView gatedReset(ResetWriteEvidenceParams p) {
+        return gate.run(Operation.of(p), () -> resetNow(p.clusterId()));
+    }
+
+    private ClusterFeaturesView resetNow(UUID clusterId) {
         ClusterEntity cluster = requireCluster(clusterId);
         AuditEvent event = audit.begin(
                 actorResolver.resolve(),
@@ -1105,19 +1134,64 @@ public class ClusterService {
      */
     public ClusterConnectionView updateConnection(UUID clusterId, UpdateClusterRequest request) {
         clusterAccess.requireCluster(clusterId, ClusterPermissions.CLUSTER_WRITE);
+        return update(updateParams(clusterId, request, connectionState(clusterId)), request);
+    }
+
+    /** Runs an edit of the connection that was as it was when the edit was asked for. */
+    void replay(ClusterUpdateParams p) {
+        clusterAccess.requireCluster(p.clusterId(), ClusterPermissions.CLUSTER_WRITE);
+        update(p, p.toRequest());
+    }
+
+    private ClusterConnectionView update(ClusterUpdateParams params, UpdateClusterRequest request) {
+        UUID clusterId = params.clusterId();
         ClusterEntity cluster = requireCluster(clusterId);
         systemRegistration.requireSameSystem(cluster.getSystem(), request);
         if (systemRegistration.handles(cluster.getSystem())) {
-            return gatedSystemUpdate(updateParams(clusterId, request), request);
+            // Refused now rather than after an approval: such as a new address without the password for it.
+            systemRegistration.requireEditable(clusterId, request);
+            return gatedSystemUpdate(params, request);
         }
         Edited edited = merge(clusterId, cluster, request);
         Set<String> knownHosts = knownHostPorts(nodes.findByClusterIdOrderByNameAsc(clusterId));
         edited.seedUrls().forEach(url -> requireSuppliedForNewHost(edited, url, knownHosts));
-        return gatedUpdate(updateParams(clusterId, request), cluster, edited, request);
+        return gatedUpdate(params, cluster, edited, request);
+    }
+
+    /** The cluster's connection as it is stored, without a secret. */
+    ClusterConnectionView connectionOf(UUID clusterId) {
+        ClusterEntity cluster = requireCluster(clusterId);
+        return new ClusterConnectionView(
+                clusterId, cluster.getName(), cluster.getDescription(), connectionView(clusterId, cluster));
+    }
+
+    /** What an edit of the connection acts on; a stored secret counts by its fingerprint. */
+    private record ConnectionState(
+            Instant registeredAt, UUID environmentId, ClusterConnectionView connection, List<String> secrets) {}
+
+    String connectionState(UUID clusterId) {
+        ClusterEntity cluster = requireCluster(clusterId);
+        return SeenState.key(new ConnectionState(
+                cluster.getCreatedAt(),
+                cluster.getEnvironmentId(),
+                connectionOf(clusterId),
+                credentials.findByClusterId(clusterId).stream()
+                        .map(c -> c.getKind() + " " + SecretVault.fingerprint(c.getSealed()))
+                        .sorted()
+                        .toList()));
+    }
+
+    boolean hasStoredAccount(UUID clusterId) {
+        return !credentials.findByClusterId(clusterId).isEmpty();
+    }
+
+    private void requireUnchanged(UUID clusterId, String seen) {
+        clusters.lock(clusterId);
+        SeenState.requireSameKey(seen, connectionState(clusterId));
     }
 
     /** The request as the gate holds it: the Core account's {@code null}, which clears it, as a flag. */
-    private static ClusterUpdateParams updateParams(UUID clusterId, UpdateClusterRequest request) {
+    private static ClusterUpdateParams updateParams(UUID clusterId, UpdateClusterRequest request, String seen) {
         boolean clearCore = request.core() == AccountUpdate.CLEAR;
         return new ClusterUpdateParams(
                 clusterId,
@@ -1130,13 +1204,15 @@ public class ClusterService {
                 clearCore ? null : request.core(),
                 clearCore,
                 request.connection() instanceof ArtemisConnectionUpdate ? null : request.connection(),
-                request.environmentId());
+                request.environmentId(),
+                seen);
     }
 
     @Gated("cluster.update")
     private ClusterConnectionView gatedSystemUpdate(ClusterUpdateParams params, UpdateClusterRequest request) {
         return gate.run(Operation.of(params), () -> {
-            systemRegistration.update(params.clusterId(), request);
+            systemRegistration.update(
+                    params.clusterId(), request, () -> requireUnchanged(params.clusterId(), params.seen()));
             applyEnvironment(params.clusterId(), request.environmentId());
             ClusterEntity saved = requireCluster(params.clusterId());
             return new ClusterConnectionView(
@@ -1150,11 +1226,12 @@ public class ClusterService {
     @Gated("cluster.update")
     private ClusterConnectionView gatedUpdate(
             ClusterUpdateParams params, ClusterEntity cluster, Edited edited, UpdateClusterRequest request) {
-        return gate.run(Operation.of(params), () -> updateNow(params.clusterId(), cluster, edited, request));
+        return gate.run(Operation.of(params), () -> updateNow(params, cluster, edited, request));
     }
 
     private ClusterConnectionView updateNow(
-            UUID clusterId, ClusterEntity cluster, Edited edited, UpdateClusterRequest request) {
+            ClusterUpdateParams params, ClusterEntity cluster, Edited edited, UpdateClusterRequest request) {
+        UUID clusterId = params.clusterId();
         AuditEvent event = audit.begin(
                 actorResolver.resolve(),
                 UPDATE_CONNECTION,
@@ -1166,7 +1243,10 @@ public class ClusterService {
                 false);
 
         try {
-            transactions.executeWithoutResult(status -> saveConnection(clusterId, edited));
+            transactions.executeWithoutResult(status -> {
+                requireUnchanged(clusterId, params.seen());
+                saveConnection(clusterId, edited);
+            });
             // A connection that was edited may be a different account: what a write showed no longer holds.
             writeEvidence.reset(clusterId);
             capabilityAssessments.invalidate(clusterId);

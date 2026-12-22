@@ -10,6 +10,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
@@ -26,10 +27,13 @@ import io.github.sudoitir.rahdar.platform.clusters.EnvironmentService.ClusterAss
 import io.github.sudoitir.rahdar.platform.clusters.EnvironmentService.EnvironmentCreateParams;
 import io.github.sudoitir.rahdar.platform.clusters.EnvironmentService.EnvironmentDeleteParams;
 import io.github.sudoitir.rahdar.platform.clusters.EnvironmentService.EnvironmentUpdateParams;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerCredentialEntity;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerCredentialRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.EnvironmentEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.EnvironmentRepository;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.AccountUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.NodeOverrideRequest;
@@ -45,6 +49,7 @@ import io.github.sudoitir.rahdar.support.Registrations;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -108,6 +113,9 @@ class ClusterGateTest extends PostgresIntegrationTest {
 
     @Autowired
     BrokerNodeRepository nodes;
+
+    @Autowired
+    BrokerCredentialRepository credentials;
 
     private String name;
     private UUID clusterId;
@@ -204,11 +212,11 @@ class ClusterGateTest extends PostgresIntegrationTest {
         EnvironmentView env = createdEnvironment();
         allows();
 
-        environmentUpdateOperation.replay(new EnvironmentUpdateParams(env.id(), name + "-b", "red", 9));
+        environmentUpdateOperation.replay(new EnvironmentUpdateParams(env.id(), name + "-b", "red", 9, null));
         assertThat(environmentService.list())
                 .anySatisfy(e -> assertThat(e.name()).isEqualTo(name + "-b"));
 
-        environmentDeleteOperation.replay(new EnvironmentDeleteParams(env.id()));
+        environmentDeleteOperation.replay(new EnvironmentDeleteParams(env.id(), null));
         assertThat(environmentService.list())
                 .noneSatisfy(e -> assertThat(e.id()).isEqualTo(env.id()));
     }
@@ -219,13 +227,49 @@ class ClusterGateTest extends PostgresIntegrationTest {
         allows();
         environmentService.assignCluster(clusterId, env.id());
 
-        Effect effect = environmentDeleteOperation.estimate(new EnvironmentDeleteParams(env.id()));
+        Effect effect = environmentDeleteOperation.estimate(new EnvironmentDeleteParams(env.id(), null));
 
         assertThat(effect.count()).isEqualTo(1);
         assertThat(effect.unit()).isEqualTo("clusters");
-        assertThat(effect.etag()).isEqualTo(env.id().toString());
-        assertThat(environmentDeleteOperation.traits(new EnvironmentDeleteParams(env.id())))
+        assertThat(environmentDeleteOperation.display(new EnvironmentDeleteParams(env.id(), null)))
+                .anySatisfy(row -> assertThat(row.from()).startsWith("c-"));
+        environmentService.assignCluster(clusterId, null);
+        assertThat(environmentDeleteOperation
+                        .estimate(new EnvironmentDeleteParams(env.id(), null))
+                        .etag())
+                .as("a cluster that left it since is another state")
+                .isNotEqualTo(effect.etag());
+        assertThat(environmentDeleteOperation.traits(new EnvironmentDeleteParams(env.id(), null)))
                 .isEqualTo(Set.of(Trait.ACCESS_CONTROL, Trait.DESTRUCTIVE));
+    }
+
+    @Test
+    void anEnvironmentEditShowsWhatChangesAndIsPinnedToWhatItWas() {
+        EnvironmentView env = createdEnvironment();
+        allows();
+        EnvironmentUpdateParams params = new EnvironmentUpdateParams(env.id(), name + "-b", "red", 9, null);
+        String before = environmentUpdateOperation.estimate(params).etag();
+
+        assertThat(environmentUpdateOperation.display(params))
+                .containsExactly(
+                        new DisplayRow("Name", name, name + "-b"),
+                        new DisplayRow("Colour", "teal", "red"),
+                        new DisplayRow("Order", "3", "9"));
+        environmentService.update(env.id(), new EnvironmentRequest(name, "blue", 3));
+
+        assertThat(environmentUpdateOperation.estimate(params).etag()).isNotEqualTo(before);
+    }
+
+    @Test
+    void movingAClusterIsPinnedToTheEnvironmentItIsIn() {
+        EnvironmentView env = createdEnvironment();
+        allows();
+        ClusterAssignParams params = new ClusterAssignParams(clusterId, env.id(), null);
+        String before = clusterAssignEnvironmentOperation.estimate(params).etag();
+
+        environmentService.assignCluster(clusterId, env.id());
+
+        assertThat(clusterAssignEnvironmentOperation.estimate(params).etag()).isNotEqualTo(before);
     }
 
     @Test
@@ -234,7 +278,7 @@ class ClusterGateTest extends PostgresIntegrationTest {
         allows();
         environmentService.delete(env.id());
 
-        var params = new EnvironmentDeleteParams(env.id());
+        var params = new EnvironmentDeleteParams(env.id(), null);
 
         assertThatThrownBy(() -> environmentDeleteOperation.estimate(params)).isInstanceOf(NotFoundException.class);
     }
@@ -250,16 +294,145 @@ class ClusterGateTest extends PostgresIntegrationTest {
 
         assertThat(clusters.findById(clusterId).orElseThrow().getEnvironmentId())
                 .isNull();
-        assertThat(gated().params()).isEqualTo(new ClusterAssignParams(clusterId, env.id()));
+        assertThat(gated().params())
+                .usingRecursiveComparison()
+                .ignoringFields("seen")
+                .isEqualTo(new ClusterAssignParams(clusterId, env.id(), null));
         Mockito.reset(gate);
 
         allows();
-        clusterAssignEnvironmentOperation.replay(new ClusterAssignParams(clusterId, env.id()));
+        clusterAssignEnvironmentOperation.replay(new ClusterAssignParams(clusterId, env.id(), null));
 
         assertThat(clusters.findById(clusterId).orElseThrow().getEnvironmentId())
                 .isEqualTo(env.id());
-        assertThat(clusterAssignEnvironmentOperation.scope(new ClusterAssignParams(clusterId, env.id())))
+        assertThat(clusterAssignEnvironmentOperation.scope(new ClusterAssignParams(clusterId, env.id(), null)))
                 .isEqualTo(OperationScope.cluster(clusterId, env.id()));
+    }
+
+    /** Lets the change through, once {@code meanwhile} has happened. */
+    @SuppressWarnings("unchecked")
+    private void allowsAfter(Runnable meanwhile) {
+        when(gate.run(any(), any())).thenAnswer(call -> {
+            meanwhile.run();
+            return ((Supplier<Object>) call.getArgument(1)).get();
+        });
+    }
+
+    @Test
+    void whatChangesWhileTheGateDecidesIsNotOverwritten() {
+        EnvironmentView env = createdEnvironment();
+        UUID envId = env.id();
+        EnvironmentRequest edit = new EnvironmentRequest(name + "-b", "red", 9);
+
+        allowsAfter(() -> {
+            EnvironmentEntity stored = environments.findById(envId).orElseThrow();
+            stored.setColour("blue");
+            environments.save(stored);
+        });
+        assertThatThrownBy(() -> environmentService.update(envId, edit)).isInstanceOf(StalePreviewException.class);
+        assertThat(environments.findById(envId).orElseThrow().getColour()).isEqualTo("blue");
+
+        Mockito.reset(gate);
+        allowsAfter(() -> {
+            ClusterEntity stored = clusters.findById(clusterId).orElseThrow();
+            stored.setEnvironmentId(envId);
+            clusters.save(stored);
+        });
+        assertThatThrownBy(() -> environmentService.delete(envId)).isInstanceOf(StalePreviewException.class);
+        assertThat(environments.existsById(envId)).isTrue();
+
+        Mockito.reset(gate);
+        allowsAfter(() -> {
+            ClusterEntity stored = clusters.findById(clusterId).orElseThrow();
+            stored.setEnvironmentId(null);
+            clusters.save(stored);
+        });
+        assertThatThrownBy(() -> environmentService.assignCluster(clusterId, envId))
+                .isInstanceOf(StalePreviewException.class);
+        assertThat(clusters.findById(clusterId).orElseThrow().getEnvironmentId())
+                .isNull();
+    }
+
+    @Test
+    void aConnectionThatChangesWhileTheGateDecidesIsNotOverwritten() {
+        UpdateClusterRequest edit = new UpdateClusterRequest("mine-" + name, null, null, null);
+        allowsAfter(() -> {
+            ClusterEntity stored = clusters.findById(clusterId).orElseThrow();
+            stored.edit("theirs-" + name, "moved", "http://{host}:8161/console/jolokia");
+            clusters.save(stored);
+        });
+
+        assertThatThrownBy(() -> clusterService.updateConnection(clusterId, edit))
+                .isInstanceOf(StalePreviewException.class);
+
+        assertThat(clusters.findById(clusterId).orElseThrow().getName()).isEqualTo("theirs-" + name);
+    }
+
+    @Test
+    void anEditIsPinnedToTheConnectionAndToEachStoredSecret() {
+        ClusterUpdateParams rename = new ClusterUpdateParams(
+                clusterId, "renamed", null, null, null, null, null, null, false, null, null, null);
+        String first = clusterUpdateOperation.estimate(rename).etag();
+        credentials.save(new BrokerCredentialEntity(clusterId, "MANAGEMENT", "admin", sealed(1)));
+        String withAccount = clusterUpdateOperation.estimate(rename).etag();
+        BrokerCredentialEntity stored =
+                credentials.findByClusterIdAndKind(clusterId, "MANAGEMENT").orElseThrow();
+        stored.replaceSecret("admin", sealed(2));
+        credentials.save(stored);
+
+        assertThat(withAccount).isNotEqualTo(first);
+        assertThat(clusterUpdateOperation.estimate(rename).etag()).isNotEqualTo(withAccount);
+    }
+
+    private static byte[] sealed(int fill) {
+        byte[] blob = new byte[96];
+        Arrays.fill(blob, (byte) fill);
+        return blob;
+    }
+
+    @Test
+    void anEditShowsEachAddressBesideTheStoredOne() {
+        BrokerNodeEntity seeded = BrokerNodeEntity.fromSeed(
+                clusterId, "a", "PRIMARY", UUID.randomUUID().toString());
+        seeded.attachSeedUrl("http://a:8161/console/jolokia");
+        nodes.save(seeded);
+        ClusterUpdateParams move = new ClusterUpdateParams(
+                clusterId,
+                null,
+                null,
+                List.of("http://b:8161/console/jolokia"),
+                null,
+                null,
+                null,
+                null,
+                false,
+                null,
+                null,
+                null);
+
+        assertThat(clusterUpdateOperation.display(move))
+                .contains(
+                        new DisplayRow("Seed URLs", "http://a:8161/console/jolokia", "http://b:8161/console/jolokia"));
+    }
+
+    @Test
+    void aNodeOverrideSaysThatTheStoredAccountIsUsedAtTheNewAddress() {
+        BrokerNodeEntity seeded = BrokerNodeEntity.fromSeed(
+                clusterId, "a", "PRIMARY", UUID.randomUUID().toString());
+        seeded.attachSeedUrl("http://a:8161/console/jolokia");
+        UUID nodeId = nodes.save(seeded).getId();
+        NodeOverrideParams move =
+                new NodeOverrideParams(clusterId, nodeId, "http://elsewhere:8161/console/jolokia", null);
+        assertThat(clusterNodeOverrideOperation.estimate(move).detail()).isNull();
+
+        credentials.save(new BrokerCredentialEntity(clusterId, "MANAGEMENT", "admin", sealed(1)));
+
+        assertThat(clusterNodeOverrideOperation.estimate(move).detail())
+                .contains("at the new address with the account stored");
+        assertThat(clusterNodeOverrideOperation
+                        .estimate(new NodeOverrideParams(clusterId, nodeId, "http://a:8161/console/jolokia", null))
+                        .detail())
+                .isNull();
     }
 
     // ---- clusters ------------------------------------------------------------------------------------------
@@ -405,7 +578,8 @@ class ClusterGateTest extends PostgresIntegrationTest {
                 null,
                 true,
                 null,
-                null);
+                null,
+                clusterService.connectionState(clusterId));
 
         ClusterUpdateParams back =
                 JsonMapper.builder().build().readValue(CanonicalJson.write(params), ClusterUpdateParams.class);

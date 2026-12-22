@@ -3,11 +3,14 @@ package io.github.sudoitir.rahdar.kernel.security;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HexFormat;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -243,6 +246,19 @@ public class SecretVault implements SmartInitializingSingleton {
         Mac mac = Mac.getInstance(HMAC);
         mac.init(new SecretKeySpec(key, HMAC));
         return mac.doFinal(input);
+    }
+
+    /**
+     * Names what was sealed, saying nothing about it: another {@link #seal} of the same text has another fingerprint,
+     * and the same blob under another KEK, after a key rotation, keeps its own.
+     */
+    public static String fingerprint(byte[] blob) {
+        try {
+            byte[] sealed = Arrays.copyOfRange(blob, Math.min(NONCE_AT, blob.length), blob.length);
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(sealed), 0, 16);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is missing from this JVM", e);
+        }
     }
 
     /** The KEK version a blob is wrapped under. */

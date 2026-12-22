@@ -7,9 +7,19 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService.ClusterUpdateParams;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.ActiveMqNode;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ActiveMqConnectionUpdate;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ConnectionUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.KafkaConnectionUpdate;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.RabbitMqConnectionUpdate;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ActiveMqConnectionDetail;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ActiveMqNodeDetail;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConnectionDetail;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConnectionView;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KafkaConnectionDetail;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.RabbitMqConnectionDetail;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -96,8 +106,10 @@ class ClusterDisplaysTest {
         EnvironmentService environments = mock(EnvironmentService.class);
         when(clusters.labelOf(CLUSTER)).thenReturn("prod-eu");
 
-        List<DisplayRow> given = ClusterDisplays.update(clusters, environments, edit("confluent", "https://r", SECRET));
-        List<DisplayRow> blank = ClusterDisplays.update(clusters, environments, edit("confluent", "https://r", "  "));
+        List<DisplayRow> given = ClusterDisplays.update(
+                stored(null, KAFKA, null, null), clusters, environments, edit("confluent", "https://r", SECRET));
+        List<DisplayRow> blank = ClusterDisplays.update(
+                stored(null, KAFKA, null, null), clusters, environments, edit("confluent", "https://r", "  "));
 
         assertThat(given)
                 .extracting(DisplayRow::label, DisplayRow::to)
@@ -121,6 +133,118 @@ class ClusterDisplaysTest {
                 null,
                 false,
                 new KafkaConnectionUpdate("kafka", null, null, null, null, null, null, kind, url, credentials),
+                null,
                 null);
+    }
+
+    private static final KafkaConnectionDetail KAFKA = new KafkaConnectionDetail(
+            List.of("k:9092"),
+            "PLAINTEXT",
+            null,
+            null,
+            false,
+            null,
+            null,
+            "confluent",
+            "https://old",
+            true,
+            "https://connect-old",
+            false);
+
+    private static ClusterConnectionView stored(
+            List<String> seeds,
+            KafkaConnectionDetail kafka,
+            RabbitMqConnectionDetail rabbit,
+            ActiveMqConnectionDetail mq) {
+        return new ClusterConnectionView(
+                CLUSTER,
+                "prod-eu",
+                null,
+                new ClusterConnectionDetail(null, seeds, null, null, null, kafka, rabbit, mq));
+    }
+
+    private static List<DisplayRow> rows(ClusterConnectionView stored, ConnectionUpdate edit) {
+        return ClusterDisplays.update(
+                stored,
+                mock(ClusterEnvironmentIndex.class),
+                mock(EnvironmentService.class),
+                new ClusterUpdateParams(CLUSTER, null, null, null, null, null, null, null, false, edit, null, null));
+    }
+
+    @Test
+    void anEditShowsEveryAddressBeforeAndAfter() {
+        assertThat(rows(
+                        stored(null, KAFKA, null, null),
+                        new KafkaConnectionUpdate(
+                                "kafka",
+                                List.of("other:9092"),
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                null,
+                                "https://new",
+                                null,
+                                "https://connect-new",
+                                null)))
+                .contains(
+                        new DisplayRow("Bootstrap servers", "k:9092", "other:9092"),
+                        new DisplayRow("Schema registry URL", "https://old", "https://new"),
+                        new DisplayRow("Kafka Connect URL", "https://connect-old", "https://connect-new"));
+        assertThat(rows(
+                        stored(
+                                null,
+                                null,
+                                new RabbitMqConnectionDetail(
+                                        List.of("http://r:15672"),
+                                        List.of("r:5672"),
+                                        "ops",
+                                        false,
+                                        true,
+                                        null,
+                                        "/",
+                                        30),
+                                null),
+                        new RabbitMqConnectionUpdate(
+                                "rabbitmq", List.of("http://s:15672"), List.of("s:5672"), null, null, null, null)))
+                .contains(
+                        new DisplayRow("Management URLs", "http://r:15672", "http://s:15672"),
+                        new DisplayRow("AMQP endpoints", "r:5672", "s:5672"));
+        assertThat(rows(
+                        stored(
+                                null,
+                                null,
+                                null,
+                                new ActiveMqConnectionDetail(
+                                        List.of(new ActiveMqNodeDetail(
+                                                "n1", "tcp://a:61616", "http://a:8161/api/jolokia", null)),
+                                        "ops",
+                                        true,
+                                        null,
+                                        30)),
+                        new ActiveMqConnectionUpdate(
+                                "activemq",
+                                List.of(new ActiveMqNode("n1", "tcp://b:61616", "http://b:8161/api/jolokia", null)),
+                                null,
+                                null,
+                                null)))
+                .contains(
+                        new DisplayRow("Jolokia URLs", "http://a:8161/api/jolokia", "http://b:8161/api/jolokia"),
+                        new DisplayRow("OpenWire URLs", "tcp://a:61616", "tcp://b:61616"));
+    }
+
+    @Test
+    void anAddressNeverShowsWhatIsWrittenIntoItToSignIn() {
+        String hidden = "hidden";
+        DisplayRow row = ClusterDisplays.address(
+                "Data URL",
+                "tcp://ops:" + hidden + "@a:61616?x=1",
+                "tcp://ops:" + hidden + "@a:61616?x=1&trustStorePassword=" + hidden);
+        DisplayRow same = ClusterDisplays.address("Data URL", "tcp://u:" + hidden + "@a:1", "tcp://a:1");
+
+        assertThat(row.from()).isEqualTo("tcp://a:61616?x=1");
+        assertThat(row.to()).startsWith("tcp://a:61616?x=1&trustStorePassword=").doesNotContain(hidden);
+        assertThat(same.to()).isEqualTo("tcp://a:1 (changed in a part that is not shown)");
     }
 }

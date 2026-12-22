@@ -345,6 +345,34 @@ describe('ChannelEditor: editing', () => {
 });
 
 describe('ChannelEditor: sending a test', () => {
+  it('sends a mail password as it was typed, in a test and in a save', async () => {
+    const tested = capture('post', '*/api/v1/channels/test', { delivered: true, durationMs: 5, permanent: false });
+    const saved = capture('put', '*/api/v1/channels/ch1');
+    const { user } = setup(
+      channel({
+        kind: 'EMAIL',
+        config: JSON.stringify({
+          host: 'smtp.example.com',
+          port: 465,
+          security: 'TLS',
+          username: 'bot',
+          from: 'a@example.com',
+          to: ['b@example.com'],
+        }),
+      }),
+    );
+    const d = await dialog();
+    const typed = ' spaced out ';
+    await fill(user, d.getByLabelText(/^SMTP password/), typed);
+
+    await user.click(d.getByRole('button', { name: 'Send a test' }));
+    await d.findByText('Test delivered in 5 ms');
+    expect(tested.body).toMatchObject({ kind: 'EMAIL', secret: typed });
+
+    await user.click(d.getByRole('button', { name: /^Save/ }));
+    await vi.waitFor(() => expect(saved.body).toMatchObject({ secret: typed }));
+  });
+
   it('validates everything but the name first, then tests the unsaved configuration', async () => {
     const seen = capture('post', '*/api/v1/channels/test', { delivered: true, durationMs: 12, permanent: false });
     const { user } = setup();
@@ -423,5 +451,27 @@ describe('TestOutcome', () => {
     );
     expect(screen.getByText('HTTP 404')).toBeInTheDocument();
     expect(screen.getByText(/Retrying will not help/)).toBeInTheDocument();
+  });
+});
+
+describe('ChannelEditor: approval', () => {
+  it('says the channel waits for approval, and closes', async () => {
+    server.use(
+      http.put('*/api/v1/channels/ch1', () =>
+        HttpResponse.json(
+          { heldOperation: { id: 'h-1', summary: 'Change notification channel ops-hook' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+    );
+    const { user, onClose } = setup(channel());
+    const d = await dialog();
+
+    await user.click(d.getByRole('button', { name: /^Save/ }));
+
+    expect(
+      await screen.findByText(/Change notification channel ops-hook waits for a second person/),
+    ).toBeInTheDocument();
+    expect(onClose).toHaveBeenCalled();
   });
 });

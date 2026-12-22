@@ -69,7 +69,6 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Teams: who owns which queue and address names on a cluster, who is a member, and what is shared
@@ -111,7 +110,8 @@ public class TeamService {
     private final JdbcTemplate jdbc;
     private final FeatureRegistry features;
     private final OperationGate gate;
-    private final TransactionTemplate tx;
+    private final GatedWrites writes;
+    private final AccessStates states;
 
     // ---- teams --------------------------------------------------------------------------------------
 
@@ -139,8 +139,7 @@ public class TeamService {
     public TeamView create(String name) {
         String trimmed = name.strip();
         requireFreeName(trimmed, null);
-        return gate.run(
-                Operation.of(new TeamOperations.CreateTeam(trimmed)), GatedWrites.inTx(tx, () -> createNow(trimmed)));
+        return gate.run(Operation.of(new TeamOperations.CreateTeam(trimmed)), writes.inTx(() -> createNow(trimmed)));
     }
 
     private TeamView createNow(String trimmed) {
@@ -151,14 +150,24 @@ public class TeamService {
         return view(team);
     }
 
-    @Gated("team.rename")
     @PreAuthorize(USER_ADMIN)
     public TeamView rename(UUID teamId, String name) {
         String trimmed = name.strip();
         requireFreeName(trimmed, requireTeam(teamId));
+        return gatedRename(new TeamOperations.RenameTeam(teamId, trimmed, states.teamName(teamId)));
+    }
+
+    /** Renames the team that had the name it had when it was asked for. */
+    @PreAuthorize(USER_ADMIN)
+    public void replay(TeamOperations.RenameTeam p) {
+        gatedRename(p);
+    }
+
+    @Gated("team.rename")
+    private TeamView gatedRename(TeamOperations.RenameTeam p) {
         return gate.run(
-                Operation.of(new TeamOperations.RenameTeam(teamId, trimmed)),
-                GatedWrites.inTx(tx, () -> renameNow(teamId, trimmed)));
+                Operation.of(p),
+                writes.inTx(p.seen(), () -> states.teamName(p.teamId()), () -> renameNow(p.teamId(), p.name())));
     }
 
     private TeamView renameNow(UUID teamId, String trimmed) {
@@ -173,12 +182,22 @@ public class TeamService {
     }
 
     /** Removes the team with its patterns, memberships and shares, in both directions. */
-    @Gated("team.delete")
     @PreAuthorize(USER_ADMIN)
     public void delete(UUID teamId) {
         requireTeam(teamId);
+        gatedDelete(new TeamOperations.DeleteTeam(teamId, states.team(teamId)));
+    }
+
+    /** Deletes the team with what it had when it was asked for. */
+    @PreAuthorize(USER_ADMIN)
+    public void replay(TeamOperations.DeleteTeam p) {
+        gatedDelete(p);
+    }
+
+    @Gated("team.delete")
+    private void gatedDelete(TeamOperations.DeleteTeam p) {
         gate.run(
-                Operation.of(new TeamOperations.DeleteTeam(teamId)), GatedWrites.inTxVoid(tx, () -> deleteNow(teamId)));
+                Operation.of(p), writes.inTxVoid(p.seen(), () -> states.team(p.teamId()), () -> deleteNow(p.teamId())));
     }
 
     private void deleteNow(UUID teamId) {
@@ -273,7 +292,7 @@ public class TeamService {
         return gate.run(
                 Operation.of(
                         new TeamOperations.AddPattern(teamId, request.clusterId(), request.kind(), pattern.text())),
-                GatedWrites.inTx(tx, () -> addPatternNow(teamId, request)));
+                writes.inTx(() -> addPatternNow(teamId, request)));
     }
 
     private PatternView addPatternNow(UUID teamId, PatternRequest request) {
@@ -322,7 +341,7 @@ public class TeamService {
         requirePattern(teamId, patternId);
         gate.run(
                 Operation.of(new TeamOperations.RemovePattern(teamId, patternId)),
-                GatedWrites.inTxVoid(tx, () -> removePatternNow(teamId, patternId)));
+                writes.inTxVoid(() -> removePatternNow(teamId, patternId)));
     }
 
     private TeamPatternEntity requirePattern(UUID teamId, UUID patternId) {
@@ -386,18 +405,44 @@ public class TeamService {
 
     // ---- members ------------------------------------------------------------------------------------
 
-    @Gated("team.member.add")
     public MemberView addMember(UUID teamId, MemberRequest request) {
         authorizeAddMember(teamId, request);
+        return gatedAddMember(addition(teamId, request));
+    }
+
+    /** Adds the member with the role as it was when it was asked for. */
+    void replay(TeamOperations.AddMember p) {
+        authorizeAddMember(p.teamId(), requestOf(p));
+        gatedAddMember(p);
+    }
+
+    @Gated("team.member.add")
+    private MemberView gatedAddMember(TeamOperations.AddMember p) {
         return gate.run(
-                Operation.of(new TeamOperations.AddMember(
-                        teamId,
-                        request.principalType(),
-                        request.userId(),
-                        request.providerId(),
-                        request.groupName(),
-                        request.roleId())),
-                GatedWrites.inTx(tx, () -> addMemberNow(teamId, request)));
+                Operation.of(p),
+                writes.inTx(p.seen(), () -> states.role(p.roleId()), () -> addMemberNow(p.teamId(), requestOf(p))));
+    }
+
+    private static MemberRequest requestOf(TeamOperations.AddMember p) {
+        return new MemberRequest(p.principalType(), p.userId(), p.providerId(), p.groupName(), p.roleId());
+    }
+
+    /** What {@link #addMember} would change, refused when it could only fail. */
+    TeamOperations.AddMember planAddMember(UUID teamId, MemberRequest request) {
+        authorizeAddMember(teamId, request);
+        newMember(teamId, request);
+        return addition(teamId, request);
+    }
+
+    private TeamOperations.AddMember addition(UUID teamId, MemberRequest request) {
+        return new TeamOperations.AddMember(
+                teamId,
+                request.principalType(),
+                request.userId(),
+                request.providerId(),
+                request.groupName(),
+                request.roleId(),
+                states.role(request.roleId()));
     }
 
     /** Who may add this member at this role; read-only, so the gate and the replay both run it. */
@@ -417,20 +462,26 @@ public class TeamService {
         authorizeAddMember(teamId, request);
         TeamEntity team = requireTeam(teamId);
         RoleEntity role = requireTeamRole(request.roleId());
-        Candidate candidate = request.principalType() == PrincipalType.USER
-                ? userCandidate(teamId, request, role)
-                : groupCandidate(teamId, request, role);
-        TeamMemberEntity member = candidate.member();
+        Candidate candidate = newMember(teamId, request);
         String description = candidate.description();
-        if (existing(teamId, member).isPresent()) {
-            throw new ConflictException(
-                    SecurityProblems.TEAM_MEMBER_EXISTS, "The " + description + " is already a member.");
-        }
-        TeamMemberEntity saved = members.save(member);
+        TeamMemberEntity saved = members.save(candidate.member());
         audit.changed("TEAM_MEMBER_ADD", "team", team.getName(), Map.of(MEMBER, description, "role", role.getName()));
         accessChanges.changed();
         endSessionsWhereASecondFactorIsNowRequired(saved, role);
         return memberView(saved, roleNames(), usernames(List.of(saved)));
+    }
+
+    /** The member the request names, who must exist and not be one yet. */
+    private Candidate newMember(UUID teamId, MemberRequest request) {
+        RoleEntity role = requireTeamRole(request.roleId());
+        Candidate candidate = request.principalType() == PrincipalType.USER
+                ? userCandidate(teamId, request, role)
+                : groupCandidate(teamId, request, role);
+        if (existing(teamId, candidate.member()).isPresent()) {
+            throw new ConflictException(
+                    SecurityProblems.TEAM_MEMBER_EXISTS, "The " + candidate.description() + " is already a member.");
+        }
+        return candidate;
     }
 
     /** A member about to be added, and how the audit trail names them. */
@@ -458,12 +509,30 @@ public class TeamService {
                 TeamMemberEntity.ofGroup(teamId, provider, group, role.getId()), "group " + group + " of " + provider);
     }
 
-    @Gated("team.member.role")
     public MemberView changeMemberRole(UUID teamId, UUID memberId, UUID roleId) {
-        authorizeRoleChange(teamId, memberId, roleId);
+        return gatedChangeMemberRole(planChangeMemberRole(teamId, memberId, roleId));
+    }
+
+    /** Changes the role from the one the member had when it was asked for. */
+    void replay(TeamOperations.ChangeMemberRole p) {
+        authorizeRoleChange(p.teamId(), p.memberId(), p.roleId());
+        gatedChangeMemberRole(p);
+    }
+
+    @Gated("team.member.role")
+    private MemberView gatedChangeMemberRole(TeamOperations.ChangeMemberRole p) {
         return gate.run(
-                Operation.of(new TeamOperations.ChangeMemberRole(teamId, memberId, roleId)),
-                GatedWrites.inTx(tx, () -> changeMemberRoleNow(teamId, memberId, roleId)));
+                Operation.of(p),
+                writes.inTx(
+                        p.seen(),
+                        () -> states.member(p.teamId(), p.memberId(), p.roleId()),
+                        () -> changeMemberRoleNow(p.teamId(), p.memberId(), p.roleId())));
+    }
+
+    /** What {@link #changeMemberRole} would change. */
+    TeamOperations.ChangeMemberRole planChangeMemberRole(UUID teamId, UUID memberId, UUID roleId) {
+        authorizeRoleChange(teamId, memberId, roleId);
+        return new TeamOperations.ChangeMemberRole(teamId, memberId, roleId, states.member(teamId, memberId, roleId));
     }
 
     /** Who may give the member this role; read-only, so the gate and the replay both run it. */
@@ -495,12 +564,30 @@ public class TeamService {
         return memberView(member, roleNames(), usernames(List.of(member)));
     }
 
-    @Gated("team.member.remove")
     public void removeMember(UUID teamId, UUID memberId) {
-        authorizeRemoveMember(teamId, memberId);
+        gatedRemoveMember(planRemoveMember(teamId, memberId));
+    }
+
+    /** Removes the member who had the role they had when it was asked for. */
+    void replay(TeamOperations.RemoveMember p) {
+        authorizeRemoveMember(p.teamId(), p.memberId());
+        gatedRemoveMember(p);
+    }
+
+    @Gated("team.member.remove")
+    private void gatedRemoveMember(TeamOperations.RemoveMember p) {
         gate.run(
-                Operation.of(new TeamOperations.RemoveMember(teamId, memberId)),
-                GatedWrites.inTxVoid(tx, () -> removeMemberNow(teamId, memberId)));
+                Operation.of(p),
+                writes.inTxVoid(
+                        p.seen(),
+                        () -> states.member(p.teamId(), p.memberId(), null),
+                        () -> removeMemberNow(p.teamId(), p.memberId())));
+    }
+
+    /** What {@link #removeMember} would change. */
+    TeamOperations.RemoveMember planRemoveMember(UUID teamId, UUID memberId) {
+        authorizeRemoveMember(teamId, memberId);
+        return new TeamOperations.RemoveMember(teamId, memberId, states.member(teamId, memberId, null));
     }
 
     /** Who may remove the member; read-only, so the gate and the replay both run it. */
@@ -533,22 +620,34 @@ public class TeamService {
      * on the cluster: one of the owner's patterns of each kind it covers must contain it as a whole (a share
      * that only a union of the owner's patterns would cover is refused).
      */
-    @Gated("team.share.add")
     @PreAuthorize(USER_ADMIN)
     public ShareView addShare(UUID ownerTeamId, ShareRequest request) {
         requireTeam(ownerTeamId);
         requireTeam(request.targetTeamId());
         requireCluster(request.clusterId());
         requireTeamRole(request.roleId());
+        return gatedAddShare(new TeamShareOperations.AddShare(
+                ownerTeamId,
+                request.targetTeamId(),
+                request.clusterId(),
+                request.kind(),
+                request.pattern().strip(),
+                request.roleId(),
+                states.role(request.roleId())));
+    }
+
+    /** Shares with the role as it was when it was asked for. */
+    @PreAuthorize(USER_ADMIN)
+    public void replay(TeamShareOperations.AddShare p) {
+        gatedAddShare(p);
+    }
+
+    @Gated("team.share.add")
+    private ShareView gatedAddShare(TeamShareOperations.AddShare p) {
+        ShareRequest request = new ShareRequest(p.targetTeamId(), p.clusterId(), p.kind(), p.pattern(), p.roleId());
         return gate.run(
-                Operation.of(new TeamShareOperations.AddShare(
-                        ownerTeamId,
-                        request.targetTeamId(),
-                        request.clusterId(),
-                        request.kind(),
-                        request.pattern().strip(),
-                        request.roleId())),
-                GatedWrites.inTx(tx, () -> addShareNow(ownerTeamId, request)));
+                Operation.of(p),
+                writes.inTx(p.seen(), () -> states.role(p.roleId()), () -> addShareNow(p.ownerTeamId(), request)));
     }
 
     private ShareView addShareNow(UUID ownerTeamId, ShareRequest request) {
@@ -606,7 +705,7 @@ public class TeamService {
         requireShare(ownerTeamId, shareId);
         gate.run(
                 Operation.of(new TeamShareOperations.RemoveShare(ownerTeamId, shareId)),
-                GatedWrites.inTxVoid(tx, () -> removeShareNow(ownerTeamId, shareId)));
+                writes.inTxVoid(() -> removeShareNow(ownerTeamId, shareId)));
     }
 
     private TeamShareEntity requireShare(UUID ownerTeamId, UUID shareId) {

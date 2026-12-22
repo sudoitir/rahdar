@@ -5,6 +5,8 @@ import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.SeenState;
+import io.github.sudoitir.rahdar.kernel.security.AccessOperation;
 import io.github.sudoitir.rahdar.kernel.security.AdministrationAudit;
 import io.github.sudoitir.rahdar.kernel.security.ScopedGrants;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
@@ -47,13 +49,13 @@ public class EnvironmentService {
     record EnvironmentCreateParams(String name, String colour, int sortOrder) {}
 
     /** What the gate holds of an environment edit. */
-    record EnvironmentUpdateParams(UUID environmentId, String name, String colour, int sortOrder) {}
+    record EnvironmentUpdateParams(UUID environmentId, String name, String colour, int sortOrder, String seen) {}
 
     /** What the gate holds of an environment delete. */
-    record EnvironmentDeleteParams(UUID environmentId) {}
+    record EnvironmentDeleteParams(UUID environmentId, String seen) {}
 
     /** What the gate holds of moving a cluster into an environment, or out of its one when {@code environmentId} is null. */
-    record ClusterAssignParams(UUID clusterId, UUID environmentId) {}
+    record ClusterAssignParams(UUID clusterId, UUID environmentId, String seen) {}
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.clusters.ClusterPermissions).ENVIRONMENT_READ)")
     @Transactional(readOnly = true)
@@ -85,8 +87,14 @@ public class EnvironmentService {
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.clusters.ClusterPermissions).ENVIRONMENT_WRITE)")
     public EnvironmentView update(UUID environmentId, EnvironmentRequest request) {
         require(environmentId);
-        return gatedUpdate(
-                new EnvironmentUpdateParams(environmentId, request.name(), request.colour(), request.sortOrder()));
+        return gatedUpdate(new EnvironmentUpdateParams(
+                environmentId, request.name(), request.colour(), request.sortOrder(), state(environmentId)));
+    }
+
+    /** Changes the environment that was as it was when this was asked for. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.clusters.ClusterPermissions).ENVIRONMENT_WRITE)")
+    public void replay(EnvironmentUpdateParams p) {
+        gatedUpdate(p);
     }
 
     @Gated("environment.update")
@@ -94,6 +102,8 @@ public class EnvironmentService {
         return gate.run(
                 Operation.of(p),
                 () -> transactions.execute(status -> {
+                    environments.lock(p.environmentId());
+                    SeenState.requireSameKey(p.seen(), state(p.environmentId()));
                     EnvironmentEntity env = require(p.environmentId());
                     String before = env.getName();
                     env.setName(p.name());
@@ -108,13 +118,21 @@ public class EnvironmentService {
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.clusters.ClusterPermissions).ENVIRONMENT_WRITE)")
     public void delete(UUID environmentId) {
         require(environmentId);
-        gatedDelete(new EnvironmentDeleteParams(environmentId));
+        gatedDelete(new EnvironmentDeleteParams(environmentId, stateWithMembers(environmentId)));
+    }
+
+    /** Deletes the environment that had the clusters it had when this was asked for. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.clusters.ClusterPermissions).ENVIRONMENT_WRITE)")
+    public void replay(EnvironmentDeleteParams p) {
+        gatedDelete(p);
     }
 
     @Gated("environment.delete")
     private void gatedDelete(EnvironmentDeleteParams p) {
         gate.run(Operation.of(p), () -> {
             transactions.executeWithoutResult(status -> {
+                environments.lock(p.environmentId());
+                SeenState.requireSameKey(p.seen(), stateWithMembers(p.environmentId()));
                 String name = require(p.environmentId()).getName();
                 environments.deleteById(
                         p.environmentId()); // cascades cluster.environment_id -> NULL (ON DELETE SET NULL)
@@ -132,13 +150,21 @@ public class EnvironmentService {
         if (environmentId != null) {
             require(environmentId);
         }
-        gatedAssign(new ClusterAssignParams(clusterId, environmentId));
+        gatedAssign(new ClusterAssignParams(clusterId, environmentId, placement(clusterId)));
+    }
+
+    /** Moves the cluster from where it was when this was asked for. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.clusters.ClusterPermissions).CLUSTER_WRITE)")
+    public void replay(ClusterAssignParams p) {
+        gatedAssign(p);
     }
 
     @Gated("cluster.assign-environment")
     private void gatedAssign(ClusterAssignParams p) {
         gate.run(Operation.of(p), () -> {
             transactions.executeWithoutResult(status -> {
+                clusters.lock(p.clusterId());
+                SeenState.requireSameKey(p.seen(), placement(p.clusterId()));
                 ClusterEntity cluster = clusters.findById(p.clusterId())
                         .orElseThrow(() -> new NotFoundException("cluster", p.clusterId()));
                 if (p.environmentId() != null) {
@@ -159,11 +185,42 @@ public class EnvironmentService {
     }
 
     /** The clusters in an environment, which deleting it takes out of it. */
-    long memberCount(UUID environmentId) {
+    List<RegisteredCluster> members(UUID environmentId) {
         require(environmentId);
         return clusters.findAllByOrderByNameAsc().stream()
                 .filter(c -> environmentId.equals(c.getEnvironmentId()))
-                .count();
+                .map(RegisteredCluster.class::cast)
+                .toList();
+    }
+
+    /** What an edit of the environment acts on, as a key. */
+    String state(UUID environmentId) {
+        EnvironmentEntity now = require(environmentId);
+        return AccessOperation.etag(now.getId(), now.getName(), now.getColour(), now.getSortOrder());
+    }
+
+    /** {@link #state} with the clusters that deleting it takes out of it. */
+    String stateWithMembers(UUID environmentId) {
+        return AccessOperation.etag(
+                environmentId,
+                labelOf(environmentId),
+                members(environmentId).stream()
+                        .map(RegisteredCluster::getId)
+                        .sorted()
+                        .toList());
+    }
+
+    /** Where a cluster is, read from its row: the index can be a moment behind. */
+    String placement(UUID clusterId) {
+        return clusterId + "|"
+                + clusters.findById(clusterId)
+                        .orElseThrow(() -> new NotFoundException("cluster", clusterId))
+                        .getEnvironmentId();
+    }
+
+    /** The environment as it is now. */
+    EnvironmentView view(UUID environmentId) {
+        return toView(require(environmentId));
     }
 
     /** The environment's name for a sentence an operator reads, or its id when it is gone. */

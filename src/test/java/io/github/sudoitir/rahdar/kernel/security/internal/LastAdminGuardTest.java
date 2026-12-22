@@ -91,8 +91,9 @@ class LastAdminGuardTest {
                 List::of,
                 accessChanges,
                 runsAtOnce(),
-                new TransactionTemplate(mock(PlatformTransactionManager.class)),
-                mock(AccessChangeLock.class));
+                new GatedWrites(
+                        new TransactionTemplate(mock(PlatformTransactionManager.class)), mock(AccessChangeLock.class)),
+                mock(AccessStates.class));
         adminRole = role(adminRoleId, "ADMIN");
     }
 

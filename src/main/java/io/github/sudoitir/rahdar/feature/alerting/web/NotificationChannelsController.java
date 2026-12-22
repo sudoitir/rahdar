@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.NotificationCha
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.NotificationChannelView;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -37,18 +38,21 @@ public class NotificationChannelsController {
         return ResourceQuery.ofPage(page, size).paginate(channels.list(), null);
     }
 
+    @HeldResponse
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public NotificationChannelView create(@Valid @RequestBody NotificationChannelRequest request) {
         return channels.create(request);
     }
 
+    @HeldResponse
     @PutMapping("/{channelId}")
     public NotificationChannelView update(
             @PathVariable UUID channelId, @Valid @RequestBody NotificationChannelRequest request) {
         return channels.update(channelId, request);
     }
 
+    @HeldResponse
     @DeleteMapping("/{channelId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void delete(@PathVariable UUID channelId) {

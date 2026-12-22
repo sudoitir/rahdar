@@ -6,12 +6,9 @@ import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.security.AccessOperation;
-import io.github.sudoitir.rahdar.kernel.security.internal.persistence.DefaultRoleEntity;
-import io.github.sudoitir.rahdar.kernel.security.internal.persistence.DefaultRoleRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.GroupMappingEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.GroupMappingRepository;
-import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
-import io.github.sudoitir.rahdar.kernel.security.web.GroupMappingViews.GroupMappingRequest;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
@@ -24,26 +21,24 @@ class GroupMappingOperations {
 
     private static final String LABEL_PROVIDER = "Identity provider";
 
-    record CreateMapping(String providerId, String groupName, UUID roleId, String scopeType, UUID scopeId) {}
+    record CreateMapping(
+            String providerId, String groupName, UUID roleId, String scopeType, UUID scopeId, String seen) {}
 
-    record DeleteMapping(String providerId, UUID mappingId) {}
+    record DeleteMapping(String providerId, UUID mappingId, String seen) {}
 
     /** A {@code null} role clears the default. */
-    record SetDefaultRole(String providerId, UUID roleId) {}
+    record SetDefaultRole(String providerId, UUID roleId, String seen) {}
 
-    private final RoleRepository roles;
+    private final AccessWords words;
     private final GroupMappingRepository mappings;
-    private final DefaultRoleRepository defaultRoles;
+    private final AccessStates states;
     private final ApproverAccess approvers;
 
     GroupMappingOperations(
-            RoleRepository roles,
-            GroupMappingRepository mappings,
-            DefaultRoleRepository defaultRoles,
-            ApproverAccess approvers) {
-        this.roles = roles;
+            AccessWords words, GroupMappingRepository mappings, AccessStates states, ApproverAccess approvers) {
+        this.words = words;
         this.mappings = mappings;
-        this.defaultRoles = defaultRoles;
+        this.states = states;
         this.approvers = approvers;
     }
 
@@ -62,11 +57,13 @@ class GroupMappingOperations {
 
             @Override
             public List<DisplayRow> display(CreateMapping p) {
-                return List.of(
-                        DisplayRow.of(LABEL_PROVIDER, p.providerId()),
-                        DisplayRow.of("Group", p.groupName()),
-                        DisplayRow.of("Role", role(p.roleId())),
-                        DisplayRow.of("Scope", p.scopeType()));
+                List<DisplayRow> rows = new ArrayList<>();
+                rows.add(DisplayRow.of(LABEL_PROVIDER, p.providerId()));
+                rows.add(DisplayRow.of("Group", p.groupName()));
+                rows.add(DisplayRow.of("Role", role(p.roleId())));
+                rows.add(DisplayRow.of("Scope", words.scope(p.scopeType(), p.scopeId())));
+                rows.addAll(words.permissionRows(List.of(), words.permissions(p.roleId())));
+                return rows;
             }
 
             @Override
@@ -74,14 +71,19 @@ class GroupMappingOperations {
                 return new Effect(
                         1,
                         "mapping",
-                        etag(p.providerId(), p.groupName(), p.roleId(), p.scopeType(), p.scopeId()),
-                        null);
+                        etag(
+                                p.providerId(),
+                                p.groupName(),
+                                p.roleId(),
+                                p.scopeType(),
+                                p.scopeId(),
+                                states.role(p.roleId())),
+                        "Everyone in the group gets it when they next sign in.");
             }
 
             @Override
             public void replay(CreateMapping p) {
-                service.create(
-                        p.providerId(), new GroupMappingRequest(p.groupName(), p.roleId(), p.scopeType(), p.scopeId()));
+                service.replay(p);
             }
         };
     }
@@ -103,25 +105,23 @@ class GroupMappingOperations {
             @Override
             public List<DisplayRow> display(DeleteMapping p) {
                 GroupMappingEntity mapping = mapping(p);
-                return List.of(
-                        DisplayRow.of(LABEL_PROVIDER, p.providerId()),
-                        DisplayRow.of("Group", mapping.getGroupName()),
-                        new DisplayRow("Role", role(mapping.getRoleId()), null));
+                List<DisplayRow> rows = new ArrayList<>();
+                rows.add(DisplayRow.of(LABEL_PROVIDER, p.providerId()));
+                rows.add(DisplayRow.of("Group", mapping.getGroupName()));
+                rows.add(new DisplayRow("Role", role(mapping.getRoleId()), null));
+                rows.add(DisplayRow.of("Scope", words.scope(mapping.getScopeType(), mapping.getScopeId())));
+                rows.addAll(words.permissionRows(words.permissions(mapping.getRoleId()), List.of()));
+                return rows;
             }
 
             @Override
             public Effect estimate(DeleteMapping p) {
-                GroupMappingEntity mapping = mapping(p);
-                return new Effect(
-                        1,
-                        "mapping",
-                        etag(p.providerId(), p.mappingId(), mapping.getGroupName(), mapping.getRoleId()),
-                        null);
+                return new Effect(1, "mapping", states.mapping(p.providerId(), p.mappingId()), null);
             }
 
             @Override
             public void replay(DeleteMapping p) {
-                service.delete(p.providerId(), p.mappingId());
+                service.replay(p);
             }
         };
     }
@@ -132,7 +132,7 @@ class GroupMappingOperations {
             @Override
             public Set<Trait> traits(SetDefaultRole p) {
                 return access(approvers.roleGrantsApproval(p.roleId())
-                        || approvers.roleGrantsApproval(currentDefault(p.providerId())));
+                        || approvers.roleGrantsApproval(states.currentDefault(p.providerId())));
             }
 
             @Override
@@ -144,23 +144,23 @@ class GroupMappingOperations {
 
             @Override
             public List<DisplayRow> display(SetDefaultRole p) {
-                UUID now = currentDefault(p.providerId());
-                return List.of(
-                        DisplayRow.of(LABEL_PROVIDER, p.providerId()),
-                        new DisplayRow(
-                                "Default role",
-                                now == null ? null : role(now),
-                                p.roleId() == null ? null : role(p.roleId())));
+                UUID now = states.currentDefault(p.providerId());
+                List<DisplayRow> rows = new ArrayList<>();
+                rows.add(DisplayRow.of(LABEL_PROVIDER, p.providerId()));
+                rows.add(new DisplayRow(
+                        "Default role", now == null ? null : role(now), p.roleId() == null ? null : role(p.roleId())));
+                rows.addAll(words.permissionRows(words.permissions(now), words.permissions(p.roleId())));
+                return rows;
             }
 
             @Override
             public Effect estimate(SetDefaultRole p) {
-                return new Effect(1, "default role", etag(p.providerId(), currentDefault(p.providerId())), null);
+                return new Effect(1, "default role", states.defaultRole(p.providerId(), p.roleId()), null);
             }
 
             @Override
             public void replay(SetDefaultRole p) {
-                service.setDefaultRole(p.providerId(), p.roleId());
+                service.replay(p);
             }
         };
     }
@@ -170,16 +170,7 @@ class GroupMappingOperations {
                 .orElseThrow(() -> new NotFoundException("group mapping", p.mappingId()));
     }
 
-    private UUID currentDefault(String providerId) {
-        return defaultRoles
-                .findById(providerId)
-                .map(DefaultRoleEntity::getRoleId)
-                .orElse(null);
-    }
-
     private String role(UUID roleId) {
-        return roles.findById(roleId)
-                .orElseThrow(() -> new NotFoundException("role", roleId))
-                .getName();
+        return words.roleName(roleId);
     }
 }

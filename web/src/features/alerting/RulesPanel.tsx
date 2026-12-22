@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import { Text } from '@mantine/core';
 
+import type { ApiError } from '../../kernel/api/request.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { useClusterSystem } from '../../kernel/shell/useClusterSystem.ts';
+import { heldOf } from '../../ui/held.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -48,6 +50,9 @@ function withEnabled(r: AlertRuleView, enabled: boolean): AlertRuleRequest {
   };
 }
 
+/** Someone else changed the rule after this page read it, so nothing was changed. */
+const changedMeanwhile = (error: ApiError): boolean => !heldOf(error) && error.type.endsWith('stale-preview');
+
 /** The channels a deleted rule would have notified, in words. */
 function channelsPhrase(count: number): string {
   if (count === 0) return 'any channel';
@@ -73,6 +78,13 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const channelNames = new Map((channels.data ?? []).map((c) => [c.id, c.name]));
 
+  /** Reads the rules again after someone else changed one; the open form then holds what is stored, never the old values. */
+  const readAgain = (ruleId: string) => {
+    void rules.refetch().then(({ data }) => {
+      setEditing((open) => (open?.id === ruleId ? (data?.find((r) => r.id === ruleId) ?? null) : open));
+    });
+  };
+
   const submit = (body: AlertRuleRequest) => {
     const subject = `rule "${body.name}"`;
     if (editing) {
@@ -84,13 +96,19 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
             setEditing(null);
             notify.succeeded({ action: SAVE, subject });
           },
-          onError: (error) =>
+          onError: (error) => {
+            const changed = changedMeanwhile(error);
+            if (changed) readAgain(editing.id);
             notify.settle(error, {
               action: SAVE,
               subject,
-              cause: error.message,
-              next: 'The rule is unchanged. Check the fields and save again.',
-            }),
+              cause: changed ? 'Someone else changed this rule in the meantime.' : error.message,
+              next: changed
+                ? 'The form now shows the rule as it is. Make your change again.'
+                : 'The rule is unchanged. Check the fields and save again.',
+              onHeld: () => setEditing(null),
+            });
+          },
         },
       );
     } else {
@@ -114,13 +132,18 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
       { ruleId: rule.id, body: withEnabled(rule, !rule.enabled) },
       {
         onSuccess: () => notify.succeeded({ action, subject }),
-        onError: (error) =>
+        onError: (error) => {
+          const changed = changedMeanwhile(error);
+          if (changed) readAgain(rule.id);
           notify.settle(error, {
             action,
             subject,
-            cause: error.message,
-            next: 'The switch shows what is stored; try again.',
-          }),
+            cause: changed ? 'Someone else changed this rule in the meantime.' : error.message,
+            next: changed
+              ? 'The list now shows the rule as it is. Look at it before you try again.'
+              : 'The switch shows what is stored; try again.',
+          });
+        },
       },
     );
   };
@@ -132,13 +155,22 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
         setDeleteOpen(false);
         notify.succeeded({ action: DELETE, subject });
       },
-      onError: (error) =>
+      onError: (error) => {
+        const changed = changedMeanwhile(error);
+        if (changed) {
+          readAgain(rule.id);
+          setDeleteOpen(false);
+        }
         notify.settle(error, {
           action: DELETE,
           subject,
-          cause: error.message,
-          next: 'It is still listed; try again.',
-        }),
+          cause: changed ? 'Someone else changed this rule in the meantime.' : error.message,
+          next: changed
+            ? 'The list now shows the rule as it is. Look at it before you try again.'
+            : 'It is still listed; try again.',
+          onHeld: () => setDeleteOpen(false),
+        });
+      },
     });
   };
 
@@ -168,7 +200,8 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
 
       <Section title={editing ? `Edit "${editing.name}"` : 'New rule'}>
         <RuleForm
-          key={editing?.id ?? 'new'}
+          // A rule that was read again fills the form afresh.
+          key={editing ? `${editing.id} ${editing.updatedAt}` : 'new'}
           channels={channels.data ?? []}
           pluginMetrics={pluginMetrics.data ?? []}
           initial={editing ?? undefined}
