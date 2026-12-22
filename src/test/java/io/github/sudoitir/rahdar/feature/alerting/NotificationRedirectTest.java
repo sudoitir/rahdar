@@ -17,10 +17,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import tools.jackson.databind.json.JsonMapper;
 
-/** A receiver that answers with a redirect: the policy checked its address, not the one it points to. */
+/**
+ * What the shared notification client does with a channel's address: it requests it as saved, and does not follow a
+ * redirect, because the policy checked that address and not the one it points to.
+ */
 class NotificationRedirectTest {
 
     private final List<String> elsewhere = new CopyOnWriteArrayList<>();
+    private final List<String> requested = new CopyOnWriteArrayList<>();
     private HttpServer receiver;
     private HttpServer other;
     private volatile int answer = 200;
@@ -38,6 +42,7 @@ class NotificationRedirectTest {
         receiver = server();
         receiver.createContext("/", exchange -> {
             exchange.getRequestBody().readAllBytes();
+            requested.add(exchange.getRequestURI().toString());
             exchange.getResponseHeaders().add("Location", url(other));
             exchange.sendResponseHeaders(answer, -1);
             exchange.close();
@@ -79,6 +84,27 @@ class NotificationRedirectTest {
         assertThat(elsewhere).as("requests that reached the redirect's target").isEmpty();
         assertThat(result.success()).isFalse();
         assertThat(result.error()).contains(String.valueOf(status));
+    }
+
+    /** Teams and other workflow addresses carry a signature and paths in their query, already percent-encoded. */
+    @Test
+    void theAddressIsRequestedExactlyAsItWasSaved() {
+        String query = "api-version=1&sp=%2Ftriggers%2Fmanual%2Frun&sig=a%2Bb%3D";
+        String address = url(receiver) + "hook%20one?" + query;
+        AlertingProperties properties = Mockito.mock(AlertingProperties.class);
+        Mockito.when(properties.connectTimeout()).thenReturn(Duration.ofSeconds(5));
+        var client = new NotificationHttpConfig().notificationRestClient(properties);
+        var mapper = JsonMapper.builder().build();
+        String config = "{\"url\":\"" + address + "\"}";
+        String notice = "{\"alert\":\"disk\"}";
+
+        assertThat(new WebhookSender(client, mapper)
+                        .send(1, config, "c2VjcmV0", notice)
+                        .success())
+                .isTrue();
+        client.post().uri(address + " ").retrieve().toBodilessEntity();
+
+        assertThat(requested).hasSize(2).allMatch(("/hook%20one?" + query)::equals);
     }
 
     @Test

@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.alerting;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
 import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.boot.http.client.HttpRedirects;
@@ -8,6 +10,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.DefaultUriBuilderFactory;
 
 /**
  * A {@code RestClient} for outbound notification delivery only (ADR-0036) — built
@@ -29,9 +32,27 @@ public class NotificationHttpConfig {
                 .withRedirects(HttpRedirects.DONT_FOLLOW);
         return RestClient.builder()
                 .requestFactory(ClientHttpRequestFactoryBuilder.detect().build(settings))
+                .uriBuilderFactory(new AsSaved())
                 .defaultStatusHandler(HttpStatusCode::is3xxRedirection, (_, response) -> {
                     throw new HttpClientErrorException(response.getStatusCode(), "The receiver redirects");
                 })
                 .build();
+    }
+
+    /**
+     * Requests a channel's address as it was saved. The default takes it for a template and encodes its percent signs
+     * again, so {@code %2F} arrived as {@code %252F} and a signed workflow address was refused.
+     */
+    private static final class AsSaved extends DefaultUriBuilderFactory {
+
+        @Override
+        public URI expand(String address, Object... variables) {
+            try {
+                return new URI(address.trim());
+            } catch (URISyntaxException _) {
+                // Saved before addresses were checked: encoded as it always was.
+                return super.expand(address, variables);
+            }
+        }
     }
 }
