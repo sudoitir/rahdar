@@ -260,7 +260,9 @@ class ClusterFeatureServiceTest {
 
     private static Entry refused() {
         CapabilityFact fact = new CapabilityFact(
-                FeatureState.UNAVAILABLE, "r", new Remedy(RemedyKind.CREDENTIALS, "Grant it.", null, null, null));
+                FeatureState.UNAVAILABLE,
+                "r",
+                new Remedy(RemedyKind.CREDENTIALS, "Grant it.", null, null, null, "account"));
         return FeatureLedger.evaluate(
                         List.of(SCHEMAS),
                         new Facts(

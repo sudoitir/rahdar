@@ -26,6 +26,7 @@ import io.github.sudoitir.rahdar.platform.broker.ConnectionOptions.TlsBundle;
 import io.github.sudoitir.rahdar.platform.broker.ConnectionSettingsSource;
 import io.github.sudoitir.rahdar.platform.broker.CoreConnectionSettings;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.KafkaCredentials;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.Connection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
@@ -607,7 +608,7 @@ class KafkaRegistrar implements ClusterRegistrar {
                 assessment
                         .cause()
                         .map(c -> c.name().toLowerCase(Locale.ROOT))
-                        .orElse(refusesAccount(assessment) ? "account" : null));
+                        .orElse(refusesAccount(assessment) ? FeatureLedger.ACCOUNT : null));
     }
 
     /** The driver has no cause for a missing right; it says so in the reason it gives (its quota probe). */

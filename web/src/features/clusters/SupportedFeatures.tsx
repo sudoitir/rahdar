@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { changesWords } from './featureEffects.ts';
-import { Button, Collapse, SegmentedControl, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { Button, Collapse, SegmentedControl, Text, TextInput, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
@@ -212,10 +212,13 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
     ? modeWords(features.mode)
     : null;
 
-  let assessed: string | null = null;
-  if (check.isPending) assessed = 'Reading the brokers…';
-  else if (features.assessedAt)
-    assessed = `Assessed ${whenWords(features.assessedAt) ?? timesInWords(features.assessedAt)}`;
+  const assessedAt = features.assessedAt ?? null;
+  // Until a later assessment replaces the one the check was answered with.
+  const unanswered = check.isSuccess && !check.data.answered && check.data.assessedAt === assessedAt;
+  let checked = '';
+  if (check.isPending) checked = 'Reading the brokers…';
+  else if (unanswered) checked = 'Nothing was checked';
+  else if (check.isSuccess && check.data.answered) checked = 'Checked';
 
   let body;
   if (shown.length > 0) {
@@ -274,7 +277,13 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
           Features show as unknown until it has finished.
         </Notice>
       ) : null}
-      {features.stale && features.assessedAt ? (
+      {unanswered ? (
+        <Notice tone="warning" title="The brokers did not answer, so nothing was checked">
+          {assessedAt ? `This list is as of ${whenWords(assessedAt) ?? timesInWords(assessedAt)}. ` : ''}
+          Check again once they can be reached.
+        </Notice>
+      ) : null}
+      {features.stale && features.assessedAt && !unanswered ? (
         <Notice tone="warning" title="This list is from the last time Rahdar reached the cluster">
           As of {whenWords(features.assessedAt) ?? timesInWords(features.assessedAt)}.
         </Notice>
@@ -309,16 +318,18 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
         }
         end={
           <>
-            <Text size="xs" c="dimmed" role="status">
-              {assessed}
+            <Text size="xs" c="dimmed">
+              {assessedAt ? `Assessed ${whenWords(assessedAt) ?? timesInWords(assessedAt)}` : null}
             </Text>
+            {/* Only what a check someone asked for came to: the line beside it is rewritten by every assessment. */}
+            <VisuallyHidden role="status">{checked}</VisuallyHidden>
             <PermissionGate verdict={checkGate} what="checking this cluster again">
               <Button
                 size="xs"
                 variant="default"
                 disabled={checkGate.kind === 'blocked'}
                 loading={check.isPending}
-                onClick={() => check.mutate()}
+                onClick={() => check.mutate(assessedAt)}
               >
                 Check again
               </Button>

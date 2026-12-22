@@ -22,6 +22,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.ManagementRefusal;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Command;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.NodeAction;
+import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.StepFailure;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
 import java.util.List;
 import java.util.UUID;
@@ -85,14 +86,47 @@ class BrokerCommandsEvidenceTest {
         };
     }
 
-    @ParameterizedTest
-    @EnumSource(
-            value = BrokerConnectionException.Kind.class,
-            names = {"CREDENTIALS_REJECTED", "NOT_AUTHORIZED"})
-    void aRefusalOfTheAccountIsRecordedOnceForTheCommandsFeature(BrokerConnectionException.Kind kind) {
-        run(false, failing(new BrokerConnectionException(kind, "no")));
+    private static BrokerConnectionException notAllowed(String said) {
+        return new BrokerConnectionException(BrokerConnectionException.Kind.NOT_AUTHORIZED, said);
+    }
+
+    @Test
+    void aRefusalOfTheAccountIsRecordedOnceForTheCommandsFeature() {
+        run(false, failing(notAllowed("no")));
 
         verify(evidence).recordWriteRefused(CLUSTER, DIVERTS, "no");
+        verifyNoMoreInteractions(evidence);
+    }
+
+    /** A sign-in that fails stops everything and may work again in a minute: it says nothing about one feature. */
+    @ParameterizedTest
+    @EnumSource(value = BrokerConnectionException.Kind.class, mode = EnumSource.Mode.EXCLUDE, names = "NOT_AUTHORIZED")
+    void noOtherFailureIsARefusalAndLeastOfAllARejectedSignIn(BrokerConnectionException.Kind kind) {
+        run(false, failing(new BrokerConnectionException(kind, "no")));
+
+        verifyNoInteractions(evidence);
+    }
+
+    @Test
+    void aStepThatActsThroughAnotherFeatureIsRefusedForThatFeature() {
+        run(false, failing(new StepFailure("queues.other", notAllowed("no"), "the first step failed")));
+
+        verify(evidence).recordWriteRefused(CLUSTER, "queues.other", "the first step failed");
+        verifyNoMoreInteractions(evidence);
+    }
+
+    @Test
+    void aSuccessEndsNoRefusalWhileANodeWasNotAsked() {
+        AtomicInteger calls = new AtomicInteger();
+
+        run(false, target -> {
+            if (calls.getAndIncrement() == 0) {
+                return NodeStatus.APPLIED;
+            }
+            throw new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "reset");
+        });
+
+        verify(evidence).recordConnectionWrites(CLUSTER);
         verifyNoMoreInteractions(evidence);
     }
 
@@ -102,7 +136,7 @@ class BrokerCommandsEvidenceTest {
 
         LifecycleOutcome outcome = run(false, target -> {
             if (calls.getAndIncrement() == 0) {
-                throw new BrokerConnectionException(BrokerConnectionException.Kind.NOT_AUTHORIZED, "no");
+                throw notAllowed("no");
             }
             return NodeStatus.APPLIED;
         });

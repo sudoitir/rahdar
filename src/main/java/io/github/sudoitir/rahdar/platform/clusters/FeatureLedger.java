@@ -31,6 +31,9 @@ public final class FeatureLedger {
 
     public static final String MANAGEMENT_WRITE = "management.write";
 
+    /** The cause of a gap that the broker's refusal of the connection's account makes. */
+    public static final String ACCOUNT = "account";
+
     public enum FeatureState {
         AVAILABLE,
         UNAVAILABLE,
@@ -137,9 +140,12 @@ public final class FeatureLedger {
         }
     }
 
-    /** The state of an unmet requirement: refused when the account's rights are what is missing, else as it was given. */
+    /**
+     * The state of an unmet requirement: refused only when it was established that the broker refuses the account, which
+     * its cause says. The kind of remedy is no evidence: a broker that does not answer has one too.
+     */
     static FeatureState refusedByAccount(FeatureState state, Remedy remedy) {
-        return state == FeatureState.UNAVAILABLE && remedy != null && remedy.kind() == RemedyKind.CREDENTIALS
+        return state == FeatureState.UNAVAILABLE && remedy != null && ACCOUNT.equals(remedy.cause())
                 ? FeatureState.REFUSED
                 : state;
     }

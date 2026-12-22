@@ -211,7 +211,9 @@ class RabbitMqRegisterRealBrokerTest extends PostgresIntegrationTest {
     }
 
     private String awaitFeature(String cluster, String state) {
+        // The signed-in user is this thread's.
         return Awaitility.await()
+                .pollInSameThread()
                 .atMost(Duration.ofSeconds(30))
                 .until(
                         () -> mvc.perform(get("/api/v1/clusters/{id}/features", cluster))

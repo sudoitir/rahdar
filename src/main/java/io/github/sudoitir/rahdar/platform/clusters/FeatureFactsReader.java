@@ -40,9 +40,6 @@ class FeatureFactsReader {
     private static final String XML = "application/xml";
     private static final String TEXT = "text/plain";
 
-    /** The cause of a gap that a right of the connection's account closes. */
-    static final String ACCOUNT = "account";
-
     private static final String REFUSED = "The broker refused this for the connection's account.";
     private static final String GRANT =
             "Give the connection's account the right to do this on the broker, then check again.";
@@ -209,7 +206,7 @@ class FeatureFactsReader {
                                         grant,
                                         mediaType,
                                         null,
-                                        ACCOUNT))));
+                                        FeatureLedger.ACCOUNT))));
         return out;
     }
 
@@ -250,9 +247,8 @@ class FeatureFactsReader {
         } else if (f.cause() != null && (state == FeatureState.UNAVAILABLE || modeLacksIt(state, f.cause()))) {
             // A cause with no remedy text still says what kind of gap it is, and a feature the cluster's mode lacks
             // keeps its cause so Supported features can list it apart.
-            remedy = new Remedy(remedyKind(f.capability(), f.cause()), "", null, null, null, f.cause());
-        } else if (state == FeatureState.UNAVAILABLE && remedyKind(f.capability(), null) == RemedyKind.CREDENTIALS) {
-            remedy = new Remedy(RemedyKind.CREDENTIALS, GRANT, null, null, null, ACCOUNT);
+            String text = FeatureLedger.ACCOUNT.equals(f.cause()) ? GRANT : "";
+            remedy = new Remedy(remedyKind(f.capability(), f.cause()), text, null, null, null, f.cause());
         }
         return new CapabilityFact(state, f.reason(), remedy);
     }
@@ -274,7 +270,7 @@ class FeatureFactsReader {
     }
 
     private static CapabilityFact fact(String id, CapabilityAssessment a) {
-        String cause = a.refused() ? ACCOUNT : null;
+        String cause = a.refused() ? FeatureLedger.ACCOUNT : null;
         Remedy remedy = null;
         if (a.status() != CapabilityStatus.AVAILABLE && a.brokerXmlSnippet() != null) {
             remedy = new Remedy(remedyKind(id, cause), a.reason(), a.brokerXmlSnippet(), XML, null, cause);
@@ -304,7 +300,7 @@ class FeatureFactsReader {
                 case "version" -> {
                     return RemedyKind.VERSION;
                 }
-                case ACCOUNT -> {
+                case FeatureLedger.ACCOUNT -> {
                     return RemedyKind.CREDENTIALS;
                 }
                 case "mode", "configuration" -> {

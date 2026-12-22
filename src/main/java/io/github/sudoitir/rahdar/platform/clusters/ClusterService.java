@@ -1137,6 +1137,9 @@ public class ClusterService {
     private ClusterConnectionView gatedSystemUpdate(ClusterUpdateParams params, UpdateClusterRequest request) {
         return gate.run(Operation.of(params), () -> {
             systemRegistration.update(params.clusterId(), request);
+            // As for Artemis: an edited connection may be a different account.
+            writeEvidence.reset(params.clusterId());
+            capabilityAssessments.invalidate(params.clusterId());
             applyEnvironment(params.clusterId(), request.environmentId());
             ClusterEntity saved = requireCluster(params.clusterId());
             return new ClusterConnectionView(

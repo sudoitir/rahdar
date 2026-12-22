@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Every SDK reason lands on the one Rahdar kind an operator saw for it before. */
 class BrokerFailuresTest {
@@ -49,15 +50,19 @@ class BrokerFailuresTest {
         assertThat(translated).hasMessage("message for " + reason);
     }
 
-    @Test
-    void aCallTheBrokersRolesOrTheAgentsPolicyRefuseIsNotAnUnreadableAnswer() {
-        RuntimeException translated = BrokerFailures.translate(failure(
-                ErrorReasons.BAD_RESPONSE,
-                Map.of(BrokerFailures.NATIVE_ERROR, "java.lang.SecurityException : not allowed")));
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "java.lang.SecurityException : not allowed",
+                "org.apache.activemq.artemis.api.core.ActiveMQSecurityException : AMQ229032: no permission"
+            })
+    void aCallTheBrokersRolesOrTheAgentsPolicyRefuseIsNotAnUnreadableAnswer(String error) {
+        RuntimeException translated = BrokerFailures.translate(
+                failure(ErrorReasons.BAD_RESPONSE, Map.of(BrokerFailures.NATIVE_ERROR, error)));
 
         BrokerConnectionException refused = (BrokerConnectionException) translated;
         assertThat(refused.kind()).isEqualTo(BrokerConnectionException.Kind.NOT_AUTHORIZED);
-        assertThat(refused.refusedAccount()).isTrue();
+        assertThat(refused.refusedOperation()).isTrue();
     }
 
     @Test

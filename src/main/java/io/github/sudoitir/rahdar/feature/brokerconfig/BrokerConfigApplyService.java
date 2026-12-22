@@ -60,6 +60,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -474,6 +475,9 @@ public class BrokerConfigApplyService {
             throw e;
         }
         List<NodeApply> results = run.results();
+        if (writtenOnEveryNode(p, results)) {
+            capabilities.recordWriteSucceeded(clusterId, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
+        }
         p.plan.nodes().stream()
                 .filter(n -> !n.readable())
                 .map(BrokerConfigApplyService::skipped)
@@ -501,6 +505,16 @@ public class BrokerConfigApplyService {
                 p.overCap,
                 summary,
                 event.getId());
+    }
+
+    /** Whether every node of the cluster took a step and none failed one: only then has no node left to refuse. */
+    private static boolean writtenOnEveryNode(Prepared p, List<NodeApply> results) {
+        Set<UUID> written = results.stream()
+                .filter(r -> r.steps().stream().anyMatch(s -> s.status() == StepStatus.APPLIED))
+                .map(NodeApply::nodeId)
+                .collect(Collectors.toSet());
+        return written.containsAll(p.nodes.keySet())
+                && results.stream().flatMap(r -> r.steps().stream()).noneMatch(s -> s.status() == StepStatus.FAILED);
     }
 
     /** What must hold before a real run writes anything: the mode, the confirmed plan, acknowledged hazards, the cap. */
@@ -710,7 +724,7 @@ public class BrokerConfigApplyService {
             // ceiling before each one it sends (ADR-0076).
             StepStatus status = execute(
                     clusterId, run.client(), run.broker(), run.p().revision.document(), s);
-            capabilities.recordWriteSucceeded(clusterId, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
+            capabilities.recordConnectionWrites(clusterId);
             run.steps().add(stepApply(s, status, Verification.NOT_VERIFIED, null));
             recordOwnership(clusterId, run.p().revision.id(), s, status);
             publishProgress(
@@ -723,7 +737,7 @@ public class BrokerConfigApplyService {
             return false;
         } catch (ManagementRefusal e) {
             if (e.kind() == ManagementRefusal.Kind.ALREADY) {
-                capabilities.recordWriteSucceeded(clusterId, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
+                capabilities.recordConnectionWrites(clusterId);
                 run.steps().add(stepApply(s, StepStatus.ALREADY, Verification.NOT_VERIFIED, null));
                 recordOwnership(clusterId, run.p().revision.id(), s, StepStatus.ALREADY);
                 return false;
@@ -731,7 +745,7 @@ public class BrokerConfigApplyService {
             run.steps().add(stepApply(s, StepStatus.FAILED, Verification.NOT_VERIFIED, said(e)));
             return true;
         } catch (BrokerConnectionException e) {
-            if (e.refusedAccount()) {
+            if (e.refusedOperation()) {
                 capabilities.recordWriteRefused(
                         clusterId, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY, e.getMessage());
             }

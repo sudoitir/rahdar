@@ -138,7 +138,8 @@ class RefusedFeatureRealBrokerTest extends PostgresIntegrationTest {
     }
 
     private void awaitState(String feature, String state) {
-        await().atMost(Duration.ofSeconds(30))
+        await().pollInSameThread()
+                .atMost(Duration.ofSeconds(30))
                 .untilAsserted(() -> assertThat(stateOf(features(), feature)).isEqualTo(state));
     }
 

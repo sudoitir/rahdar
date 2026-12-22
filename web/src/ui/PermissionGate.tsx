@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useId, type ReactNode } from 'react';
 import { Anchor, Button, Popover, Text } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
@@ -28,6 +28,7 @@ export function PermissionGate({
   what?: string;
   children: ReactNode;
 }>) {
+  const reasonId = useId();
   if (verdict.kind === 'allowed') {
     return <>{children}</>;
   }
@@ -48,8 +49,11 @@ export function PermissionGate({
             Why?
           </Button>
         </Popover.Target>
-        <Popover.Dropdown>
-          <Text size="xs">{verdict.reason}</Text>
+        {/* Focus goes past the reason to the link, so the dialog's description is what says it. */}
+        <Popover.Dropdown aria-describedby={reasonId}>
+          <Text id={reasonId} size="xs">
+            {verdict.reason}
+          </Text>
           {verdict.link ? (
             <Anchor component={Link} to={verdict.link.to} size="xs">
               {verdict.link.label}

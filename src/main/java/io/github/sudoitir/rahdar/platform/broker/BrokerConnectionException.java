@@ -86,9 +86,12 @@ public class BrokerConnectionException extends RuntimeException {
         return kind;
     }
 
-    /** Whether the broker refused the account, rather than failing in a way that says nothing about it. */
-    public boolean refusedAccount() {
-        return kind == Kind.CREDENTIALS_REJECTED || kind == Kind.NOT_AUTHORIZED;
+    /**
+     * Whether the broker knows the account and does not allow it this one operation. A rejected sign-in is not such an
+     * answer: it stops every read as well, and ends when the sign-in works again.
+     */
+    public boolean refusedOperation() {
+        return kind == Kind.NOT_AUTHORIZED;
     }
 
     /** The rejected account of a {@link Kind#CREDENTIALS_REJECTED} failure; {@code null} for every other kind. */

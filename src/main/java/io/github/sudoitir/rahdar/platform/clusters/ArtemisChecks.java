@@ -177,6 +177,6 @@ final class ArtemisChecks {
                 a.brokerXmlSnippet(),
                 null,
                 true,
-                a.refused() ? FeatureFactsReader.ACCOUNT : null);
+                a.refused() ? FeatureLedger.ACCOUNT : null);
     }
 }

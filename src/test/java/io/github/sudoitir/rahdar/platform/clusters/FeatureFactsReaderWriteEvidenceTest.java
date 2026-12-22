@@ -86,10 +86,11 @@ class FeatureFactsReaderWriteEvidenceTest {
     void aGapOfTheAccountIsOneForItsCredentials() {
         AccessFinding quotas = new AccessFinding(
                 "kafka.client-quotas", "UNAVAILABLE", "The account may not.", null, null, true, "account");
-        AccessFinding write = new AccessFinding("management.write", "UNAVAILABLE", "Rejected.", null, null);
+        AccessFinding stopped = new AccessFinding("management.write", "UNAVAILABLE", "Not reachable.", null, null);
 
         assertThat(FeatureFactsReader.fact(quotas).remedy().kind()).isEqualTo(RemedyKind.CREDENTIALS);
-        assertThat(FeatureFactsReader.fact(write).remedy().kind()).isEqualTo(RemedyKind.CREDENTIALS);
+        assertThat(FeatureFactsReader.fact(quotas).remedy().text()).isNotBlank();
+        assertThat(FeatureFactsReader.fact(stopped).remedy()).isNull();
     }
 
     @Test

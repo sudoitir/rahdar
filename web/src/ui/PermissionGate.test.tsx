@@ -58,6 +58,7 @@ describe('PermissionGate', () => {
     const link = await screen.findByRole('link', { name: 'See what to grant' });
     expect(link).toHaveAttribute('href', '/clusters/c1/settings');
     await waitFor(() => expect(link).toHaveFocus());
+    expect(screen.getByRole('dialog', { hidden: true })).toHaveAccessibleDescription(blocked.reason);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(why).toHaveFocus());
   });

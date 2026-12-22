@@ -9,7 +9,7 @@ package io.github.sudoitir.rahdar.platform.broker;
  *
  * <p>The broker SDK's driver recognises the broker's error codes, and {@link BrokerFailures} maps
  * its reasons to these kinds. Authorization is <em>not</em> represented here: a refusal of the account is a
- * {@link BrokerConnectionException}, which {@link BrokerConnectionException#refusedAccount} tells.
+ * {@link BrokerConnectionException}, which {@link BrokerConnectionException#refusedOperation} tells.
  */
 public class ManagementRefusal extends RuntimeException {
 

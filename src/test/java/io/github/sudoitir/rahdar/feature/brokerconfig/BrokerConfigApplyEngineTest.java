@@ -74,6 +74,8 @@ import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.data.domain.PageImpl;
@@ -308,8 +310,7 @@ class BrokerConfigApplyEngineTest {
         assertThat(owns.getAllValues())
                 .extracting(BrokerConfigOwnedItemEntity::getKind)
                 .containsOnly("ADDRESS_SETTING", "SECURITY_SETTING", "DIVERT");
-        verify(capabilities, Mockito.atLeastOnce())
-                .recordWriteSucceeded(CLUSTER, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
+        verify(capabilities).recordWriteSucceeded(CLUSTER, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
         // Each node's drift state records a verified apply.
         ArgumentCaptor<BrokerConfigNodeStateEntity> states = ArgumentCaptor.forClass(BrokerConfigNodeStateEntity.class);
         verify(nodeStates, times(2)).save(states.capture());
@@ -554,6 +555,9 @@ class BrokerConfigApplyEngineTest {
         assertThat(canary.steps()).extracting(StepApply::status).containsOnly(StepStatus.NOT_ATTEMPTED);
         // An unreachable canary is not a write failure, so the run moves on to the next node.
         assertThat(of(outcome, NODE_B).steps()).extracting(StepApply::status).containsOnly(StepStatus.APPLIED);
+        // Nor has it accepted anything, so it may still refuse: the success ends no refusal.
+        verify(capabilities, Mockito.atLeastOnce()).recordConnectionWrites(CLUSTER);
+        verify(capabilities, never()).recordWriteSucceeded(any(), anyString());
     }
 
     @Test
@@ -570,8 +574,7 @@ class BrokerConfigApplyEngineTest {
                 .extracting(StepApply::status)
                 .containsOnly(StepStatus.ALREADY);
         assertThat(outcome.outcome()).isEqualTo(Outcome.APPLIED);
-        verify(capabilities, Mockito.atLeastOnce())
-                .recordWriteSucceeded(CLUSTER, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
+        verify(capabilities).recordWriteSucceeded(CLUSTER, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
     }
 
     @Test
@@ -600,9 +603,9 @@ class BrokerConfigApplyEngineTest {
     }
 
     @Test
-    void aWriteTheBrokerRefusedForItsCredentialsIsRecordedOnTheWriteEvidence() {
+    void aWriteTheBrokerDoesNotAllowTheAccountIsRecordedOnTheWriteEvidence() {
         document = fullDocument();
-        doThrow(new BrokerConnectionException(BrokerConnectionException.Kind.CREDENTIALS_REJECTED, "403"))
+        doThrow(new BrokerConnectionException(BrokerConnectionException.Kind.NOT_AUTHORIZED, "403"))
                 .when(ops)
                 .createAddress(any(), anyString(), anyString(), any());
 
@@ -612,10 +615,13 @@ class BrokerConfigApplyEngineTest {
         verify(capabilities).recordWriteRefused(CLUSTER, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY, "403");
     }
 
-    @Test
-    void aWriteThatFailsForAnotherReasonIsNotBlamedOnTheCredentials() {
+    @ParameterizedTest
+    @EnumSource(
+            value = BrokerConnectionException.Kind.class,
+            names = {"UNREACHABLE", "CREDENTIALS_REJECTED"})
+    void aWriteThatFailsForAnotherReasonIsNotBlamedOnTheAccountsRights(BrokerConnectionException.Kind kind) {
         document = fullDocument();
-        doThrow(new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "reset"))
+        doThrow(new BrokerConnectionException(kind, "reset"))
                 .when(ops)
                 .createAddress(any(), anyString(), anyString(), any());
 

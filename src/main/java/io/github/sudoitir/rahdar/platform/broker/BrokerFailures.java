@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.Plane;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -34,8 +35,11 @@ public final class BrokerFailures {
     private static final String DIFFERING = "differing";
     private static final String MBEAN_ABSENT = "InstanceNotFoundException";
 
-    /** The JMX name of a call the broker's roles or the agent's policy do not allow; the driver has no reason for it. */
-    private static final String NOT_ALLOWED = "java.lang.SecurityException";
+    /**
+     * What a call the broker's roles or the agent's policy do not allow fails with, from JMX and from the broker's own
+     * security check; the driver has no reason for it.
+     */
+    private static final List<String> NOT_ALLOWED = List.of("java.lang.SecurityException", "ActiveMQSecurityException");
 
     private BrokerFailures() {}
 
@@ -127,7 +131,7 @@ public final class BrokerFailures {
                         : connection(BrokerConnectionException.Kind.UNREACHABLE, e);
             default ->
                 connection(
-                        nativeError.contains(NOT_ALLOWED)
+                        NOT_ALLOWED.stream().anyMatch(nativeError::contains)
                                 ? BrokerConnectionException.Kind.NOT_AUTHORIZED
                                 : BrokerConnectionException.Kind.BAD_RESPONSE,
                         e);

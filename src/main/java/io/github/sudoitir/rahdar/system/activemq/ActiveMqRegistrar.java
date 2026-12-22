@@ -12,8 +12,11 @@ import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.NodeId;
 import io.github.sudoitir.openbroker.NodeSpec;
 import io.github.sudoitir.openbroker.Plane;
+import io.github.sudoitir.openbroker.access.Assessment;
+import io.github.sudoitir.openbroker.access.Capability;
 import io.github.sudoitir.openbroker.access.Remedy;
 import io.github.sudoitir.openbroker.activemq.ActiveMqOptions;
+import io.github.sudoitir.openbroker.activemq.ActiveMqRemedies;
 import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.openbroker.model.Serving;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
@@ -26,14 +29,13 @@ import io.github.sudoitir.rahdar.platform.broker.EndpointRefusedException;
 import io.github.sudoitir.rahdar.platform.broker.NodeDirectory;
 import io.github.sudoitir.rahdar.platform.broker.NodeDirectory.KnownNode;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.ActiveMqCredentials;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.ActiveMqNode;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.ActiveMqConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.Connection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ActiveMqConnectionUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ConnectionUpdate;
-import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
-import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessRemedy;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ActiveMqConnectionDetail;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ActiveMqNodeDetail;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
@@ -53,6 +55,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
@@ -72,6 +75,10 @@ import org.springframework.transaction.annotation.Transactional;
 @Component
 @RequiredArgsConstructor
 class ActiveMqRegistrar implements ClusterRegistrar {
+
+    /** What the driver says to do when the console refused the account, as opposed to one it could not reach. */
+    private static final Set<Remedy> REFUSALS =
+            Set.of(ActiveMqRemedies.WEB_CREDENTIALS, ActiveMqRemedies.JOLOKIA_ADMIN_ROLE);
 
     private static final String TIMEOUT = "TIMEOUT";
     private static final String DNS = "DNS";
@@ -195,7 +202,7 @@ class ActiveMqRegistrar implements ClusterRegistrar {
                 null,
                 rows,
                 null,
-                access(reporter.report()),
+                access(reporter.report().access().assessments()),
                 failure,
                 null,
                 null,
@@ -323,19 +330,12 @@ class ActiveMqRegistrar implements ClusterRegistrar {
                         Plane.DATA, ActiveMqOptions.OPENWIRE, node.openwireUrl().strip()));
     }
 
-    private static List<AccessFinding> access(ConnectionReport report) {
-        return report.access().assessments().entrySet().stream()
-                .map(e -> new AccessFinding(
-                        e.getKey().id(),
-                        e.getValue().status().name(),
-                        e.getValue().reason(),
-                        e.getValue().remedy().map(Remedy::snippet).orElse(null),
-                        e.getValue()
-                                .remedy()
-                                .map(r -> new AccessRemedy(r.text(), r.snippet(), r.mediaType()))
-                                .orElse(null)))
-                .sorted(Comparator.comparing(AccessFinding::capability))
-                .toList();
+    /** The console refused the account's password, or its role: the remedy the driver gives for each says so. */
+    @Override
+    public String causeOf(Capability capability, Assessment assessment) {
+        boolean refused = assessment.status() == Assessment.Status.UNAVAILABLE
+                && assessment.remedy().filter(REFUSALS::contains).isPresent();
+        return refused ? FeatureLedger.ACCOUNT : ClusterRegistrar.super.causeOf(capability, assessment);
     }
 
     // ---- versions -----------------------------------------------------------------------------------------------

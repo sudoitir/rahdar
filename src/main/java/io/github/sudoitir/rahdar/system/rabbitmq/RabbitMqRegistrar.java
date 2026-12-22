@@ -14,7 +14,7 @@ import io.github.sudoitir.openbroker.NodeOutcome;
 import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.Plane;
 import io.github.sudoitir.openbroker.access.Assessment;
-import io.github.sudoitir.openbroker.access.Remedy;
+import io.github.sudoitir.openbroker.access.Capability;
 import io.github.sudoitir.openbroker.model.Condition;
 import io.github.sudoitir.openbroker.model.ConditionStatus;
 import io.github.sudoitir.openbroker.model.ConditionTypes;
@@ -26,13 +26,13 @@ import io.github.sudoitir.rahdar.platform.broker.ConnectionOptions.TlsBundle;
 import io.github.sudoitir.rahdar.platform.broker.ConnectionSettingsSource;
 import io.github.sudoitir.rahdar.platform.broker.CoreConnectionSettings;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RabbitMqCredentials;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.Connection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.RabbitMqConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ConnectionUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.RabbitMqConnectionUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
-import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessRemedy;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.EndpointReach;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.Failure;
@@ -48,7 +48,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -255,10 +254,7 @@ class RabbitMqRegistrar implements ClusterRegistrar {
                 lowest == null ? "at least " + lowerBound() : lowest,
                 nodes.value().size() > 1 ? "Cluster of " + nodes.value().size() + " nodes" : "Single node",
                 lowest != null);
-        List<AccessFinding> access = report.access().assessments().entrySet().stream()
-                .map(e -> finding(e.getKey().id(), e.getValue()))
-                .sorted(Comparator.comparing(AccessFinding::capability))
-                .toList();
+        List<AccessFinding> access = access(report.access().assessments());
         Failure failure = dataUnreachable ? dataUnreachableFailure(endpoints) : null;
         ConnectionCheck view = new ConnectionCheck(
                 RabbitMqModule.SYSTEM,
@@ -333,16 +329,12 @@ class RabbitMqRegistrar implements ClusterRegistrar {
         return node.endpoints().stream().filter(e -> e.plane() == Plane.DATA).toList();
     }
 
-    private static AccessFinding finding(String capability, Assessment assessment) {
-        return new AccessFinding(
-                capability,
-                assessment.status().name(),
-                assessment.reason(),
-                assessment.remedy().map(Remedy::snippet).orElse(null),
-                assessment
-                        .remedy()
-                        .map(r -> new AccessRemedy(r.text(), r.snippet(), r.mediaType()))
-                        .orElse(null));
+    /** The driver says a write is unavailable only for the account's tags, which it has read. */
+    @Override
+    public String causeOf(Capability capability, Assessment assessment) {
+        boolean refused =
+                Capability.MANAGEMENT_WRITE.equals(capability) && assessment.status() == Assessment.Status.UNAVAILABLE;
+        return refused ? FeatureLedger.ACCOUNT : ClusterRegistrar.super.causeOf(capability, assessment);
     }
 
     // ---- versions -----------------------------------------------------------------------------------------------

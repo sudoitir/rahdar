@@ -168,10 +168,24 @@ public class BrokerCommands {
 
     private record Target(ClusterNode node, boolean live) {}
 
-    /** What the nodes showed about the account. One that was refused outweighs any that allowed it. */
+    /** What the nodes showed about the account: how many accepted the command, and what was refused, by feature. */
     private static final class Answers {
-        private boolean accepted;
-        private String refusal;
+        private int accepted;
+        private final Map<String, String> refusals = new LinkedHashMap<>();
+    }
+
+    /**
+     * A node's failure of a step that acts through another feature than its command does, such as removing a divert before
+     * its queue: a refusal of the account is that feature's (ADR-0291).
+     */
+    public static final class StepFailure extends BrokerConnectionException {
+
+        private final String feature;
+
+        public StepFailure(String feature, BrokerConnectionException failure, String message) {
+            super(failure.kind(), message, failure);
+            this.feature = feature;
+        }
     }
 
     public LifecycleOutcome run(Command c) {
@@ -237,11 +251,7 @@ public class BrokerCommands {
                         ? applyTo(c, t, estimates.get(t.node().getId()), answers)
                         : NodeOutcome.skipped(t.node().getId(), t.node().getName()))
                 .forEach(outcomes::add);
-        if (answers.refusal != null) {
-            capabilities.recordWriteRefused(c.clusterId(), c.feature(), answers.refusal);
-        } else if (answers.accepted) {
-            capabilities.recordWriteSucceeded(c.clusterId(), c.feature());
-        }
+        record(c, answers, targets.size());
 
         LifecycleOutcome outcome = new LifecycleOutcome(false, cap, overCap, outcomes);
         audit.finish(
@@ -252,6 +262,19 @@ public class BrokerCommands {
                 c.auditDetail().apply(outcomes));
         signalAfterCommit(c.signal());
         return outcome;
+    }
+
+    /**
+     * A refusal ends only when every node accepted: one that was not asked may still refuse. Any success shows that the
+     * connection can write at all.
+     */
+    private void record(Command c, Answers answers, int nodes) {
+        answers.refusals.forEach((feature, said) -> capabilities.recordWriteRefused(c.clusterId(), feature, said));
+        if (answers.accepted == nodes) {
+            capabilities.recordWriteSucceeded(c.clusterId(), c.feature());
+        } else if (answers.accepted > 0) {
+            capabilities.recordConnectionWrites(c.clusterId());
+        }
     }
 
     private void authorise(Command c) {
@@ -353,7 +376,7 @@ public class BrokerCommands {
         }
         try {
             NodeStatus status = translated(() -> c.action().apply(targetOf(clusterId, t.node())));
-            answers.accepted = true;
+            answers.accepted++;
             // The preflight's warning stays on the result, so what the preview stated beside
             // this node is still stated once it has happened — in the audit row too.
             return new NodeOutcome(
@@ -362,15 +385,16 @@ public class BrokerCommands {
             if (e.kind() == ManagementRefusal.Kind.ALREADY) {
                 // Already in the requested state. The broker answered, so this is still
                 // evidence the connection can write.
-                answers.accepted = true;
+                answers.accepted++;
                 return new NodeOutcome(nodeId, nodeName, NodeStatus.ALREADY, null, null);
             }
             // An argument refusal says the request is wrong, not that the connection
             // cannot write — it must never disable the capability (D5).
             return NodeOutcome.failed(nodeId, nodeName, e.getMessage());
         } catch (BrokerConnectionException e) {
-            if (e.refusedAccount()) {
-                answers.refusal = Objects.requireNonNullElse(e.getMessage(), "");
+            if (e.refusedOperation()) {
+                String feature = e instanceof StepFailure step ? step.feature : c.feature();
+                answers.refusals.put(feature, Objects.requireNonNullElse(e.getMessage(), ""));
             }
             return NodeOutcome.failed(nodeId, nodeName, e.getMessage());
         }

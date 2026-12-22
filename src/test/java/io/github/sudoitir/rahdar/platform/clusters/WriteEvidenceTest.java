@@ -61,6 +61,38 @@ class WriteEvidenceTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aNodesSuccessEndsNoRefusal() {
+        evidence.recordWriteRefused(cluster, DIVERTS, "no");
+
+        evidence.recordConnectionWrites(cluster);
+
+        assertThat(evidence.refusals(cluster)).containsOnlyKeys(DIVERTS);
+        assertThat(evidence.managementWrite(cluster)).isPresent();
+    }
+
+    /** A replica of the previous release changes the account without knowing the table. */
+    @Test
+    void aRefusalOfAnAccountTheConnectionNoLongerUsesDoesNotCount() {
+        account("first");
+        evidence.recordWriteRefused(cluster, DIVERTS, "no");
+        assertThat(evidence.refusals(cluster)).containsOnlyKeys(DIVERTS);
+
+        jdbc.update("UPDATE broker_credential SET username = 'second' WHERE cluster_id = ?", cluster);
+        assertThat(evidence.refusals(cluster)).isEmpty();
+
+        evidence.recordWriteRefused(cluster, DIVERTS, "no again");
+        assertThat(evidence.refusals(cluster)).containsEntry(DIVERTS, "no again");
+    }
+
+    private void account(String username) {
+        jdbc.update(
+                "INSERT INTO broker_credential (kind, username, sealed, cluster_id) VALUES ('MANAGEMENT', ?, ?, ?)",
+                username,
+                new byte[] {1, 2, 3},
+                cluster);
+    }
+
+    @Test
     void aNewCheckForgetsTheRefusalsAndKeepsWhatHasSucceeded() {
         evidence.recordWriteSucceeded(cluster, QUEUES);
         evidence.recordWriteRefused(cluster, DIVERTS, "no");

@@ -137,6 +137,22 @@ class FeatureLedgerTest {
         assertThat(e.reason()).isEqualTo("The plugin is off.");
     }
 
+    /** A broker that does not answer has a remedy for the management channel too, and has refused nobody. */
+    @Test
+    void aGapWithoutAnAccountsRefusalIsUnavailableWhateverKindItsRemedyIs() {
+        Remedy network =
+                new Remedy(RemedyKind.CREDENTIALS, "Let the console listen.", "<Call/>", "application/xml", null);
+        Facts stopped = artemis(
+                Map.of("management.write", new CapabilityFact(FeatureState.UNAVAILABLE, "Not reachable.", network)),
+                List.of());
+
+        Entry e = one(
+                ClusterFeatureDef.write("messages.purge", "Purge", "messaging", new Requirement.HasKindVerb("purge")),
+                stopped);
+
+        assertThat(e.state()).isEqualTo(FeatureState.UNAVAILABLE);
+    }
+
     @Test
     void ofSeveralWaysTheOneAGrantOpensSpeaks() {
         ClusterFeatureDef either = ClusterFeatureDef.read(
@@ -157,7 +173,8 @@ class FeatureLedgerTest {
 
     @Test
     void aWriteNeedsTheAccountToBeAllowedToChangeTheBroker() {
-        Remedy rights = new Remedy(RemedyKind.CREDENTIALS, "Grant manage.", "<role/>", "application/xml", null);
+        Remedy rights = new Remedy(
+                RemedyKind.CREDENTIALS, "Grant manage.", "<role/>", "application/xml", null, FeatureLedger.ACCOUNT);
         Facts refused = artemis(
                 Map.of("management.write", new CapabilityFact(FeatureState.UNAVAILABLE, "Refused.", rights)),
                 List.of());

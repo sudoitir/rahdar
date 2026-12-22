@@ -168,16 +168,43 @@ describe('SupportedFeatures', () => {
     server.use(
       http.post('*/api/v1/clusters/k1/features/check', () => {
         serve({ 'routing.manage': { ...DIVERTS['routing.manage'], state: 'UNKNOWN', reason: '', remedy: null } });
-        return HttpResponse.json(ledger());
+        return HttpResponse.json(ledger({}, { assessedAt: '2026-12-12T09:00:05Z' }));
+      }),
+    );
+    open();
+
+    const button = await screen.findByRole('button', { name: 'Check again' });
+    // An assessment nobody asked for is not announced.
+    for (const el of screen.getAllByRole('status')) expect(el).not.toHaveTextContent(/Assessed/);
+    await user.click(button);
+
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Change diverts/ })).toHaveTextContent('Not yet tried'),
+    );
+    expect(screen.getByText('Checked')).toHaveAttribute('role', 'status');
+    expect(screen.queryByText('The brokers did not answer, so nothing was checked')).toBeNull();
+  });
+
+  it.each([
+    ['is stale', { stale: true }],
+    ['is the one that was on screen', {}],
+  ])('says nothing was checked when the list that comes back %s', async (_, over) => {
+    const user = userEvent.setup();
+    const at = { assessedAt: '2026-12-12T09:00:00Z' };
+    serve(DIVERTS, at);
+    server.use(
+      http.post('*/api/v1/clusters/k1/features/check', () => {
+        serve(DIVERTS, { ...at, ...over });
+        return HttpResponse.json(ledger(DIVERTS, { ...at, ...over }));
       }),
     );
     open();
 
     await user.click(await screen.findByRole('button', { name: 'Check again' }));
 
-    await waitFor(() =>
-      expect(screen.getByRole('button', { name: /Change diverts/ })).toHaveTextContent('Not yet tried'),
-    );
+    expect(await screen.findByText('The brokers did not answer, so nothing was checked')).toBeInTheDocument();
+    expect(screen.getByText('Nothing was checked')).toHaveAttribute('role', 'status');
+    expect(screen.queryByText('Checked')).toBeNull();
   });
 
   it('says so when the check failed', async () => {
