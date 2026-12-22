@@ -104,8 +104,8 @@ Without the plugin the page says it is unavailable and which plugin enables it.
 | Topology | **Observe → Topology**, as [above](#topology). |
 
 Producers are not listed: RabbitMQ does not expose them. Views that exist only for Artemis or Kafka, such as
-flow, consumer groups or ACLs, are not shown for a RabbitMQ cluster. Consumer health in triage still
-reads Artemis consumers only and shows that as unknown for RabbitMQ.
+flow, consumer groups or ACLs, are not shown for a RabbitMQ cluster. Consumer health
+works from the queue’s message statistics. With statistics switched off it shows as unknown.
 
 ### Backlog
 

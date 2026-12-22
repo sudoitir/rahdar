@@ -37,6 +37,7 @@ import io.github.sudoitir.rahdar.platform.broker.FlowSampler;
 import io.github.sudoitir.rahdar.platform.broker.RahdarNames;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
@@ -63,6 +64,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -100,6 +102,7 @@ public class FlowGraphService {
     private final ClusterAccessGuard access;
     private final PermissionResolver permissions;
     private final SystemExtensions extensions;
+    private final ClusterKinds kinds;
     private final UnattendedQueues unattended;
     private final Clock clock;
 
@@ -178,9 +181,11 @@ public class FlowGraphService {
 
         List<FlowNodeView> drawnNodes = drawing.sortedNodes();
         List<FlowEdgeView> drawnEdges = drawing.sortedEdges();
-        FlowKpis kpis = kpis(picture, brokerNodes, routing, sampledNodes);
+        boolean sharedLogs = kinds.sharesLogs(clusterId);
+        FlowKpis kpis = kpis(picture, brokerNodes, routing, sampledNodes, sharedLogs);
         if (query.byNode()) {
-            Breakdown breakdown = new Breakdown(names.byId(), samples, rates.addedByNode(), rates.ackedByNode(), fresh);
+            Breakdown breakdown =
+                    new Breakdown(names.byId(), samples, rates.addedByNode(), rates.ackedByNode(), fresh, sharedLogs);
             drawnNodes = drawnNodes.stream().map(n -> breakdown.node(n, queues)).toList();
             drawnEdges = drawnEdges.stream()
                     .map(e -> breakdown.edge(e, picture.producers(), picture.consumers()))
@@ -1181,8 +1186,15 @@ public class FlowGraphService {
     }
 
     private static FlowKpis kpis(
-            Picture picture, List<FlowBrokerNodeView> brokerNodes, Routing routing, int sampledNodes) {
-        Double in = null;
+            Picture picture,
+            List<FlowBrokerNodeView> brokerNodes,
+            Routing routing,
+            int sampledNodes,
+            boolean sharedLogs) {
+        Double in = arrivals(picture.queues().values(), sharedLogs, q -> {
+            SubjectRate rate = picture.added().get(q.name);
+            return rate == null ? null : rate.rate();
+        });
         Double out = null;
         long backlog = 0;
         int faults = 0;
@@ -1190,7 +1202,6 @@ public class FlowGraphService {
             if (q.role != null) {
                 continue;
             }
-            in = plusRate(in, picture.added().get(q.name));
             out = plusRate(out, picture.acked().get(q.name));
             backlog += q.messageCount == null ? 0 : q.messageCount;
             faults += q.faults().size();
@@ -1199,6 +1210,30 @@ public class FlowGraphService {
         Set<String> clients = new TreeSet<>(picture.producers().keySet());
         clients.addAll(picture.consumers().keySet());
         return new FlowKpis(in, out, backlog, clients.size(), faults);
+    }
+
+    /**
+     * What arrives over several queues, or null until one of them reports it. Groups that read one log each count the same
+     * arrivals, so there each address counts once.
+     */
+    private static Double arrivals(Collection<QueueAgg> queues, boolean sharedLogs, Function<QueueAgg, Double> rateOf) {
+        Map<String, Double> byLog = new HashMap<>();
+        Double in = null;
+        for (QueueAgg q : queues) {
+            Double rate = q.role != null ? null : rateOf.apply(q);
+            if (rate == null) {
+                continue;
+            }
+            if (sharedLogs && q.address != null) {
+                byLog.merge(q.address, rate, Math::max);
+            } else {
+                in = in == null ? rate : in + rate;
+            }
+        }
+        for (Double rate : byLog.values()) {
+            in = in == null ? rate : in + rate;
+        }
+        return in;
     }
 
     /** A total stays unknown (null) until some subject reports a rate. */
@@ -1338,14 +1373,17 @@ public class FlowGraphService {
         private final Map<String, Map<UUID, SubjectRate>> added;
         private final Map<String, Map<UUID, SubjectRate>> acked;
         private final Freshness fresh;
+        private final boolean sharedLogs;
 
         Breakdown(
                 Map<UUID, String> names,
                 List<NodeSample> samples,
                 Map<String, Map<UUID, SubjectRate>> added,
                 Map<String, Map<UUID, SubjectRate>> acked,
-                Freshness fresh) {
+                Freshness fresh,
+                boolean sharedLogs) {
             this.names = names;
+            this.sharedLogs = sharedLogs;
             this.added = added;
             this.acked = acked;
             this.fresh = fresh;
@@ -1370,6 +1408,10 @@ public class FlowGraphService {
                 return a;
             }
             return Long.valueOf(a + b);
+        }
+
+        private static Double larger(Double a, Double b) {
+            return a == null || (b != null && b > a) ? b : a;
         }
 
         private static Double plus(Double a, Double b) {
@@ -1408,7 +1450,7 @@ public class FlowGraphService {
                                             prev.node(),
                                             plusCount(prev.messageCount(), s.messageCount()),
                                             prev.consumerCount() + s.consumerCount(),
-                                            plus(prev.inRate(), in),
+                                            sharedLogs ? larger(prev.inRate(), in) : plus(prev.inRate(), in),
                                             plus(prev.outRate(), outRate),
                                             prev.stale() || stale));
                 }
@@ -1466,7 +1508,7 @@ public class FlowGraphService {
             UUID node = UUID.fromString(b.nodeId());
             Long backlog = null;
             Long consumerTotal = null;
-            Double in = null;
+            Double in = arrivals(queues.values(), sharedLogs, q -> rateOf(added, q.name, node));
             Double out = null;
             for (QueueAgg q : queues.values()) {
                 if (q.role != null) {
@@ -1479,7 +1521,6 @@ public class FlowGraphService {
                     }
                     consumerTotal = (consumerTotal == null ? 0 : consumerTotal) + s.consumerCount();
                 }
-                in = plus(in, rateOf(added, q.name, node));
                 out = plus(out, rateOf(acked, q.name, node));
             }
             return b.withTotals(backlog, consumerTotal, in, out);
