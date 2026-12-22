@@ -22,8 +22,7 @@ class ApprovalProviderRegistryTest {
         assertThatThrownBy(providers::armed)
                 .isInstanceOf(ApprovalUnavailableException.class)
                 .hasMessageNotContaining("connection refused");
-        assertThatThrownBy(providers::enforcedApproverPermission)
-                .isInstanceOf(DataAccessResourceFailureException.class);
+        assertThatThrownBy(providers::enforcedApproverPermission).isInstanceOf(ApprovalUnavailableException.class);
 
         verifyNoInteractions(builtIn);
     }

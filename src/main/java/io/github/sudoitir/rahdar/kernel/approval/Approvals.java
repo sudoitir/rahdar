@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.AttachedProvider;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.ApproverPool;
+import io.github.sudoitir.rahdar.kernel.gate.BuiltInApprovalProvider;
 import io.github.sudoitir.rahdar.kernel.gate.HeldEvent;
 import io.github.sudoitir.rahdar.kernel.gate.HeldOperationView;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
@@ -165,9 +166,21 @@ public class Approvals {
         return detail(me, decisions.cancel(id));
     }
 
+    /** When nobody can tell which provider decides, this still answers: the gate is closed, and break-glass must be seen. */
     public Status status() {
-        Optional<Armed> armed = providers.armed();
-        int approvers = pool.size();
+        Optional<Armed> armed;
+        try {
+            armed = providers.armed();
+        } catch (ApprovalUnavailableException _) {
+            int approvers = providers
+                    .attached(BuiltInApprovalProvider.ID)
+                    .map(AttachedProvider::approverPermission)
+                    .map(pool::holding)
+                    .orElse(0);
+            return new Status(
+                    true, null, false, breakGlass.active(), true, approvers, approvers >= ApproverPool.QUORUM);
+        }
+        int approvers = armed.map(Armed::approverPermission).map(pool::holding).orElse(0);
         return new Status(
                 armed.isPresent(),
                 armed.map(Armed::id).orElse(null),

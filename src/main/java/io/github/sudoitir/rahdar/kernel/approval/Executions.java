@@ -160,16 +160,22 @@ class Executions {
         }
     }
 
-    /** Claims and runs one approved request, if it is still approved and its provider is attached here. */
+    /** Claims and runs one approved request, if it is still approved and its provider decides now, on this replica too. */
     void runApproved(UUID id) {
         Optional<HeldRow> approved = store.get(id)
                 .filter(row -> row.state() == HeldState.APPROVED && row.mode() == ExecutionMode.ON_APPROVAL);
-        if (approved.isEmpty()
-                || providers.attached(approved.get().providerId()).isEmpty()) {
+        if (approved.isEmpty()) {
             return;
         }
-        // Asked before the claim, so that when it cannot be told the request stays approved and is tried again.
-        providers.armed();
+        // Asked before the claim, so that the request stays approved, until its run window closes, while another
+        // provider decides or nobody can tell which one does. The checks after the claim ask again.
+        if (providers
+                .armedProviderId()
+                .filter(approved.get().providerId()::equals)
+                .flatMap(providers::attached)
+                .isEmpty()) {
+            return;
+        }
         Optional<HeldRow> claimed = claim(id);
         if (claimed.isEmpty()) {
             return;

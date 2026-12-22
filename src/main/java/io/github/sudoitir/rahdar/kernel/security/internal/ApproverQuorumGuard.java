@@ -50,6 +50,7 @@ class ApproverQuorumGuard implements AccessChangeGuard {
 
     @Override
     public void beforeCommit() {
+        // When nobody can tell which provider decides, this throws and the change is refused.
         String permission = providers.enforcedApproverPermission().orElse(null);
         if (permission == null) {
             return;

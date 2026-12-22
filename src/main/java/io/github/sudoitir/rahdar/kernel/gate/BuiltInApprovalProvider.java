@@ -18,10 +18,18 @@ public interface BuiltInApprovalProvider extends ApprovalProvider {
     String ID = "builtin";
 
     /**
-     * Whether it holds anything now, which is what arms it. Asked on every gated call, and inside the transaction of an
-     * access change, so it must be quick; and it must answer from the current state, never from a cache that another
-     * instance could have made stale. Unlike a plugin's, it throws when it cannot tell, and the gate then fails closed:
-     * neither answer may be guessed.
+     * Whether it holds anything now, which is what arms it.
+     *
+     * <ul>
+     *   <li>It is asked on every gated call, and inside the transaction of an access change, and nothing bounds the
+     *       call: it must be quick, and a query it makes needs a short timeout of its own.
+     *   <li>It answers from the current state, never from a cache that another instance could have made stale.
+     *   <li>It must not call {@link ApproverPool#size()}, which asks which provider is armed and so calls this again.
+     *   <li>It answers false until every live replica runs a release that has this provider. An older replica neither
+     *       holds anything for it nor keeps what it held: its sweep cancels requests of a provider it does not know.
+     *   <li>Unlike a plugin's, it throws when it cannot tell, and the gate then fails closed: neither answer may be
+     *       guessed.
+     * </ul>
      */
     @Override
     boolean enforcing();

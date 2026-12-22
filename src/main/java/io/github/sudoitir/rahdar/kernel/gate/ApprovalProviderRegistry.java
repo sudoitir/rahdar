@@ -84,7 +84,10 @@ public class ApprovalProviderRegistry implements PluginBridge {
      */
     public Optional<Armed> armed() {
         try {
-            Optional<Armed> plugin = armedPlugin();
+            Optional<Armed> plugin = jdbc
+                    .query(ARMED_SQL, (rs, row) -> new Armed(rs.getString(1), rs.getString(2)), DESIRED_ACTIVE)
+                    .stream()
+                    .findFirst();
             if (plugin.isPresent()) {
                 return plugin;
             }
@@ -98,13 +101,6 @@ public class ApprovalProviderRegistry implements PluginBridge {
         }
     }
 
-    private Optional<Armed> armedPlugin() {
-        return jdbc
-                .query(ARMED_SQL, (rs, row) -> new Armed(rs.getString(1), rs.getString(2)), DESIRED_ACTIVE)
-                .stream()
-                .findFirst();
-    }
-
     /** The id of the {@link #armed()} provider: a plugin's, or {@link BuiltInApprovalProvider#ID}. */
     public Optional<String> armedProviderId() {
         return armed().map(Armed::id);
@@ -116,21 +112,13 @@ public class ApprovalProviderRegistry implements PluginBridge {
     }
 
     /**
-     * The permission that enough people must keep, for what guards access changes: the armed provider's while it holds
-     * anything, and the built-in one's also when it cannot say. Such a guard refuses only what takes approvers away, so
-     * assuming that it enforces is the safe answer and does not stop every other access change, or a sign-in.
+     * The permission that enough people must keep: the armed provider's while it holds anything. Asked inside the
+     * transaction of an access change, which is refused when this throws.
+     *
+     * @throws ApprovalUnavailableException as {@link #armed()} does
      */
     public Optional<String> enforcedApproverPermission() {
-        Optional<Armed> armed;
-        try {
-            armed = armed();
-        } catch (ApprovalUnavailableException _) {
-            // Fails again, and refuses the change, when it is the plugins that cannot be read.
-            armed = armedPlugin()
-                    .or(() -> Optional.of(new Armed(
-                            BuiltInApprovalProvider.ID, builtIn.getObject().approverPermission())));
-        }
-        return armed.filter(this::enforcing).map(Armed::approverPermission);
+        return armed().filter(this::enforcing).map(Armed::approverPermission);
     }
 
     /**
@@ -265,7 +253,7 @@ public class ApprovalProviderRegistry implements PluginBridge {
             // Not asked here: a failing read would undo the transaction that removes the plugin.
             state = builtIn.getIfAvailable() == null ? "disarmed" : "left-to-built-in";
         }
-        log.info("approval-gate state={} provider={} reason=\"{}\"", state, now, why);
+        log.info("approval-gate state={} provider={} reason=\"{}\"", state, now == null ? "none" : now, why);
     }
 
     /** Runs {@code call} inside the plugin; a checked failure means the plugin could not answer. */

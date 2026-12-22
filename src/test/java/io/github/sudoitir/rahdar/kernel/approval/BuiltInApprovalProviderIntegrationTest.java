@@ -20,6 +20,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GateDecision;
 import io.github.sudoitir.rahdar.kernel.gate.GatePreview;
 import io.github.sudoitir.rahdar.kernel.gate.GateRequest;
+import io.github.sudoitir.rahdar.kernel.gate.GatedOperationRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.HeldOperationView;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -43,12 +44,18 @@ import io.github.sudoitir.rahdar.kernel.security.internal.RoleService;
 import io.github.sudoitir.rahdar.kernel.security.internal.SessionService;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.web.UserViews.RoleRequest;
+import io.github.sudoitir.rahdar.kernel.settings.SettingChange;
+import io.github.sudoitir.rahdar.kernel.settings.SettingsChangeSet;
+import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -136,6 +143,12 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
 
     @Autowired
     OperationGate gate;
+
+    @Autowired
+    OperationTypes types;
+
+    @Autowired
+    GatedOperationRegistry operations;
 
     @Autowired
     Executions executions;
@@ -492,7 +505,7 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
     }
 
     @Test
-    void whatTheBuiltInProviderApprovedDoesNotRunOnceAPluginDecides() {
+    void whatTheBuiltInProviderApprovedWaitsWhileAPluginDecidesAndRunsOnceItDecidesAgain() {
         enforce();
         UUID token = holdToken();
         approve(bob, token);
@@ -503,11 +516,98 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
         executions.runApproved(purge);
         UUID askedAgain = holdToken();
 
-        assertThat(stateOf(purge)).isEqualTo(HeldState.REFUSED);
+        assertThat(stateOf(purge)).isEqualTo(HeldState.APPROVED);
         assertThat(service.purged).isEmpty();
         assertThat(providerOf(askedAgain)).isEqualTo(PROVIDER);
         assertThat(stateOf(token)).isEqualTo(HeldState.CANCELLED);
         assertThat(service.tokens).hasValue(0);
+
+        disableThePlugin();
+        executions.runApproved(purge);
+        executions.runApproved(purge);
+
+        assertThat(stateOf(purge)).isEqualTo(HeldState.SUCCEEDED);
+        assertThat(service.purged).containsExactly("orders");
+    }
+
+    @Test
+    void aChangeThatAPluginAllowsFirstEndsTheRequestTheBuiltInProviderHeldForIt() {
+        enforce();
+        UUID old = holdPurge();
+        arm();
+        provider.decide = request -> new GateDecision.Allow(GateTestKit.POLICY);
+        AtomicReference<HeldState> whenItRan = new AtomicReference<>();
+        service.duringPurge = () -> whenItRan.set(stateOf(old));
+        signIn(alice);
+
+        service.purge(ORDERS);
+
+        assertThat(whenItRan).hasValue(HeldState.CANCELLED);
+        assertThat(detail(old)).isEqualTo(GateEngine.SUPERSEDED);
+        assertThat(service.purged).containsExactly("orders");
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM inbox_item WHERE recipient_id = ? AND dedupe_key = ?",
+                        Long.class,
+                        alice.id(),
+                        "held-outcome:" + old))
+                .isOne();
+    }
+
+    @Test
+    void aChangeThatAlreadyRunsIsNotRunAgainBecauseAPluginAllowsIt() throws Exception {
+        enforce();
+        UUID running = holdPurge();
+        CountDownLatch started = new CountDownLatch(1);
+        CountDownLatch finish = new CountDownLatch(1);
+        service.duringPurge = () -> {
+            started.countDown();
+            try {
+                finish.await(20, TimeUnit.SECONDS);
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            }
+        };
+        approve(bob, running);
+        assertThat(started.await(10, TimeUnit.SECONDS)).isTrue();
+        service.duringPurge = () -> {};
+        arm();
+        provider.decide = request -> new GateDecision.Allow(GateTestKit.POLICY);
+
+        try {
+            assertThat(holdPurge()).as("answered with the one that runs").isEqualTo(running);
+            assertThat(service.purged).isEmpty();
+        } finally {
+            finish.countDown();
+        }
+
+        awaitState(running, HeldState.SUCCEEDED);
+        assertThat(service.purged).containsExactly("orders");
+    }
+
+    /** Makes the request one for an operation of {@code plugin}, past the trigger that keeps what was requested. */
+    private void asOperationOf(String plugin, UUID id) {
+        tx.executeWithoutResult(status -> {
+            jdbc.execute("SET LOCAL session_replication_role = replica");
+            jdbc.update("UPDATE held_operation SET type = ? WHERE id = ?", plugin + ":thing", id);
+        });
+    }
+
+    @Test
+    void aRequestForAnOperationOfARemovedPluginSaysThatThePluginWasRemoved() {
+        enforce();
+        UUID swept = holdPurge();
+        asOperationOf("gate-gone", swept);
+        maintenance.sweep();
+        assertThat(stateOf(swept)).isEqualTo(HeldState.CANCELLED);
+        assertThat(detail(swept)).isEqualTo(HeldMaintenance.PLUGIN_REMOVED);
+
+        String plugin = installed("gate-leaving");
+        UUID announced = holdToken();
+        asOperationOf(plugin, announced);
+        tx.executeWithoutResult(status -> events.publishEvent(new PluginStatusChanged(
+                plugin, PluginInstallStatus.ACTIVE, PluginInstallStatus.UNINSTALLED, "tester")));
+        assertThat(stateOf(announced)).isEqualTo(HeldState.CANCELLED);
+        assertThat(detail(announced)).isEqualTo(HeldMaintenance.PLUGIN_REMOVED);
     }
 
     // ---- who may approve ---------------------------------------------------------------------------------
@@ -535,10 +635,11 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
         enforce();
         assertThatThrownBy(() -> disable(second)).isInstanceOf(ApproverQuorumException.class);
         loseTheAnswer();
-        assertThatThrownBy(() -> disable(second)).isInstanceOf(ApproverQuorumException.class);
+        assertThatThrownBy(() -> disable(second)).isInstanceOf(ApprovalUnavailableException.class);
         assertThat(disabled(second)).isFalse();
-        disable(unrelated);
-        assertThat(disabled(unrelated)).as("takes no approver away").isTrue();
+        int asked = builtIn.asked.get();
+        tx.executeWithoutResult(status -> accessChanges.gainedFor(unrelated.id()));
+        assertThat(builtIn.asked).as("a change that takes nothing away does not ask").hasValue(asked);
 
         builtIn.reset();
         disable(second);
@@ -641,6 +742,40 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
 
         assertThat(service.purged).containsExactly("orders", "orders");
         assertThat(builtIn.answers.decisions).hasValue(0);
+    }
+
+    @Test
+    void theStatusShowsTheClosedGateAndBreakGlassWhenItCannotSay() {
+        signIn(alice);
+        loseTheAnswer();
+        assertThat(approvals.status().breakGlass()).isFalse();
+        breakTheGlass();
+
+        assertThat(approvals.status()).isEqualTo(new Approvals.Status(true, null, false, true, true, 1, false));
+    }
+
+    @Test
+    void underBreakGlassAChangeIsPreviewedByItsTypeWhenItCannotSay() {
+        Person admin = requester();
+        signIn(admin);
+        breakTheGlass();
+        loseTheAnswer();
+
+        OperationTypes.Plan disable =
+                types.preview("user.disable", Map.of("userId", bob.id().toString()));
+        OperationTypes.Plan role = types.preview(
+                "role.create",
+                Map.of("name", "gate-" + UUID.randomUUID(), "permissions", List.of(Permissions.SUBSCRIPTION_READ)));
+
+        assertThat(List.of(disable, role)).allSatisfy(plan -> {
+            assertThat(plan.decision().outcome()).isEqualTo(GatePreview.Outcome.RUN);
+            assertThat(plan.traits()).containsExactlyInAnyOrder(Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
+        });
+        assertThat(operations
+                        .forParams(SettingsChangeSet.class)
+                        .orElseThrow()
+                        .traits(new SettingsChangeSet(List.of(SettingChange.set(BrokerSettings.BULK_CAP, "3")))))
+                .containsExactlyInAnyOrder(Trait.SETTINGS, Trait.GATE_INTEGRITY);
     }
 
     @Test

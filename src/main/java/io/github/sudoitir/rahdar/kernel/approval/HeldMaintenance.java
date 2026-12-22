@@ -9,7 +9,6 @@ import io.github.sudoitir.rahdar.kernel.plugin.PluginStatusChanged;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -38,14 +37,17 @@ class HeldMaintenance {
             .collect(Collectors.joining(", "));
 
     /**
-     * Open and not yet running, of a provider or a plugin that is no longer meant to run. The built-in provider has no
-     * install row and is never gone: what it held waits for it, also while it does not enforce or a plugin decides.
+     * Open and not yet running, of a provider that is no longer meant to run. The built-in provider has no install row
+     * and is never gone: what it held waits for it, also while it does not enforce or a plugin decides.
      */
-    private static final String ORPHANED = "state IN ('HELD', 'APPROVED') AND ((provider_id <> '"
-            + BuiltInApprovalProvider.ID + "' AND provider_id NOT IN (SELECT id FROM"
-            + " plugin_install WHERE approval_provider AND status IN (" + DESIRED_ACTIVE + "))) OR (position(':' IN"
-            + " type) > 0 AND split_part(type, ':', 1) NOT IN (SELECT id FROM plugin_install WHERE status IN ("
-            + DESIRED_ACTIVE + "))))";
+    private static final String PROVIDER_GONE = "state IN ('HELD', 'APPROVED') AND provider_id <> '"
+            + BuiltInApprovalProvider.ID + "' AND provider_id NOT IN (SELECT id FROM plugin_install WHERE"
+            + " approval_provider AND status IN (" + DESIRED_ACTIVE + "))";
+
+    /** Open and not yet running, for an operation of a plugin that is no longer meant to run. */
+    private static final String PLUGIN_GONE = "state IN ('HELD', 'APPROVED') AND position(':' IN type) > 0 AND"
+            + " split_part(type, ':', 1) NOT IN (SELECT id FROM plugin_install WHERE status IN (" + DESIRED_ACTIVE
+            + "))";
 
     /** Open and not yet running, of a cluster that has been deleted. */
     private static final String CLUSTER_GONE =
@@ -54,6 +56,8 @@ class HeldMaintenance {
     static final String CLUSTER_DELETED = "The cluster was deleted, so this request was cancelled.";
 
     static final String PROVIDER_REMOVED = "The approval provider was removed, so this request was cancelled.";
+
+    static final String PLUGIN_REMOVED = "The plugin this request depended on was removed, so it was cancelled.";
 
     private final HeldStore store;
     private final ApprovalNotices notices;
@@ -96,7 +100,8 @@ class HeldMaintenance {
                 HeldState.OUTCOME_UNKNOWN,
                 "The Rahdar instance running it stopped before recording the outcome. It will not run again; check"
                         + " the audit log, then request it again if needed.");
-        drain(ORPHANED, List.of(), HeldState.CANCELLED, PROVIDER_REMOVED);
+        drain(PROVIDER_GONE, List.of(), HeldState.CANCELLED, PROVIDER_REMOVED);
+        drain(PLUGIN_GONE, List.of(), HeldState.CANCELLED, PLUGIN_REMOVED);
         drain(CLUSTER_GONE, List.of(), HeldState.CANCELLED, CLUSTER_DELETED);
     }
 
@@ -137,24 +142,15 @@ class HeldMaintenance {
             return;
         }
         String plugin = changed.pluginId();
-        List<HeldRow> cancelled = new ArrayList<>();
-        List<HeldRow> batch;
-        do {
-            batch = endAll(
-                    "state IN ('HELD', 'APPROVED') AND (provider_id = ? OR type LIKE ?)",
-                    List.of(
-                            plugin,
-                            plugin.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + ":%"),
-                    HeldState.CANCELLED,
-                    PROVIDER_REMOVED);
-            cancelled.addAll(batch);
-        } while (batch.size() == BATCH);
+        String ownTypes = plugin.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + ":%";
+        int cancelled = cancelOpen("provider_id = ?", plugin, PROVIDER_REMOVED)
+                + cancelOpen("type LIKE ?", ownTypes, PLUGIN_REMOVED);
         Boolean provider = jdbc
                 .queryForList("SELECT approval_provider FROM plugin_install WHERE id = ?", Boolean.class, plugin)
                 .stream()
                 .findFirst()
                 .orElse(false);
-        if (Boolean.TRUE.equals(provider) || !cancelled.isEmpty()) {
+        if (Boolean.TRUE.equals(provider) || cancelled > 0) {
             AuditEvent event = audit.begin(
                     new Actor(changed.actor(), null, null, null),
                     "GATE_PROVIDER_REMOVED",
@@ -165,15 +161,27 @@ class HeldMaintenance {
                     Map.of(
                             "from", changed.from().dbValue(),
                             "to", changed.to().dbValue(),
-                            "cancelled", cancelled.size()),
+                            "cancelled", cancelled),
                     false);
-            audit.succeed(event, cancelled.size());
+            audit.succeed(event, cancelled);
             log.warn(
                     "approval-gate provider-removed plugin={} to={} by={} cancelled={}",
                     plugin,
                     changed.to().dbValue(),
                     changed.actor(),
-                    cancelled.size());
+                    cancelled);
         }
+    }
+
+    /** Cancels every open request that matches, in the caller's transaction; how many. */
+    private int cancelOpen(String where, String arg, String detail) {
+        int cancelled = 0;
+        int batch;
+        do {
+            batch = endAll("state IN ('HELD', 'APPROVED') AND " + where, List.of(arg), HeldState.CANCELLED, detail)
+                    .size();
+            cancelled += batch;
+        } while (batch == BATCH);
+        return cancelled;
     }
 }

@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.plugins;
 
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -487,8 +488,15 @@ class PluginOperations {
      * provider. Nothing done to a plugin removes the built-in one.
      */
     private boolean removesProvider(String id, boolean cascade) {
-        return providers.isProviderPlugin(id)
-                || (cascade && providers.armed().filter(armed -> !armed.builtIn()).isPresent());
+        if (providers.isProviderPlugin(id)) {
+            return true;
+        }
+        try {
+            return cascade
+                    && providers.armed().filter(armed -> !armed.builtIn()).isPresent();
+        } catch (ApprovalUnavailableException _) {
+            return true;
+        }
     }
 
     private String pluginOf(ActivateUpload p) {

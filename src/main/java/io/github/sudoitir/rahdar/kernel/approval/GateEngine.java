@@ -183,7 +183,10 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         GateDecision decision =
                 calls.call("decide", () -> provider.provider().decide(built.request(GateRequest.Mode.SUBMIT)));
         return switch (decision) {
-            case GateDecision.Allow(var policy) -> covered(type, params, approval(provider.id(), policy), action);
+            case GateDecision.Allow(var policy) -> {
+                endSuperseded(built, provider);
+                yield covered(type, params, approval(provider.id(), policy), action);
+            }
             case GateDecision.Deny(var reason) -> throw deny(type, built, reason);
             case GateDecision.Hold hold -> throw hold(built, provider, hold);
         };
@@ -536,12 +539,28 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         return open.state() != HeldState.EXECUTING && !open.providerId().equals(provider.id());
     }
 
-    private void supersede(HeldRow open) {
-        store.end(open.id(), List.of(HeldState.HELD, HeldState.APPROVED), HeldState.CANCELLED, SUPERSEDED)
-                .ifPresent(ended -> {
-                    store.event(ended.id(), HeldEvent.Kind.CANCELLED, null, null, SUPERSEDED);
-                    notices.ended(ended);
-                });
+    /** Cancels the request in the caller's transaction; false when it already runs or ended. */
+    private boolean supersede(HeldRow open) {
+        Optional<HeldRow> ended =
+                store.end(open.id(), List.of(HeldState.HELD, HeldState.APPROVED), HeldState.CANCELLED, SUPERSEDED);
+        ended.ifPresent(row -> {
+            store.event(row.id(), HeldEvent.Kind.CANCELLED, null, null, SUPERSEDED);
+            notices.ended(row);
+        });
+        return ended.isPresent();
+    }
+
+    /**
+     * Before the action runs because the provider allows it: ends the open request that another provider held for the
+     * same change, which would otherwise repeat it once that provider decides again. When that request can no longer be
+     * cancelled, because it already runs or has just ended, this one is answered with it and does not run.
+     */
+    private void endSuperseded(Built built, AttachedProvider provider) {
+        Optional<HeldRow> open = store.openDuplicate(built.requester().userId(), built.hash())
+                .filter(row -> !row.providerId().equals(provider.id()));
+        if (open.isPresent() && !Boolean.TRUE.equals(newTransaction.execute(status -> supersede(open.get())))) {
+            throw held(open.get());
+        }
     }
 
     private static OperationHeldException held(HeldRow row) {

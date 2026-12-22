@@ -24,10 +24,11 @@ class ApproverPools implements ApproverPool {
 
     @Override
     public int size() {
-        return providers
-                .armedApproverPermission()
-                .map(permission ->
-                        holders.holders(null, permission, COUNT_UP_TO).size())
-                .orElse(0);
+        return providers.armedApproverPermission().map(this::holding).orElse(0);
+    }
+
+    /** How many hold {@code permission} for the whole installation, for a caller that knows which one it is. */
+    int holding(String permission) {
+        return holders.holders(null, permission, COUNT_UP_TO).size();
     }
 }
