@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.scrape.internal.persistence;
 
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -17,6 +18,8 @@ public interface QueueSnapshotRepository extends JpaRepository<QueueSnapshotEnti
     List<QueueSnapshotEntity> findByClusterId(UUID clusterId);
 
     List<QueueSnapshotEntity> findByNodeId(UUID nodeId);
+
+    List<QueueSnapshotEntity> findByNodeIdInAndQueueNameIn(Collection<UUID> nodeIds, Collection<String> queueNames);
 
     /**
      * Distinct addresses seen on a cluster, for reply-address pattern resolution.
