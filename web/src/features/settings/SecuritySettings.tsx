@@ -18,6 +18,7 @@ import { DataTable } from '../../ui/table/index.ts';
 import { useSecretsStatus, useStartRotation, type RotationView, type SecretsStatus } from './api.ts';
 import { keyVersionColumns } from './columns.ts';
 import classes from './Settings.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 const PROVIDERS: Record<string, string> = {
   env: 'Environment variable',
@@ -195,7 +196,7 @@ function MissingVersions({ s }: Readonly<{ s: SecretsStatus }>) {
       {s.missingVersions
         .map((v) => {
           const n = s.countsByVersion[String(v)] ?? 0;
-          return `Version ${v} still protects ${n} stored ${secretNoun(n)}.`;
+          return `Version ${v} still protects ${formatNumber(n)} stored ${secretNoun(n)}.`;
         })
         .join(' ')}{' '}
       Those secrets cannot be read until the key is restored to the provider. Restore it, then rotate so nothing depends
@@ -271,7 +272,7 @@ function versionState(s: SecretsStatus, v: number, running: boolean): string {
   if (s.missingVersions.includes(v)) return 'Missing from the provider: restore it';
   if (v === s.currentVersion) return 'Current';
   if (v > s.currentVersion) return 'Newer, available to rotate to';
-  if (n > 0) return `Older, still wraps ${n} ${secretNoun(n)}`;
+  if (n > 0) return `Older, still wraps ${formatNumber(n)} ${secretNoun(n)}`;
   // A running rotation can still see a stale writer; removal is safe only once it has succeeded.
   return running
     ? 'Older, unused: keep until the rotation succeeds'
@@ -317,7 +318,9 @@ function RotationSummary({ rotation: r }: Readonly<{ rotation: RotationView }>) 
           />
         ) : null}
         <Text size="sm" className={classes.figure}>
-          {counting ? 'Progress: counting…' : `Progress: ${r.rewrapped} re-wrapped, ${r.remaining} remaining.`}
+          {counting
+            ? 'Progress: counting…'
+            : `Progress: ${formatNumber(r.rewrapped)} re-wrapped, ${formatNumber(r.remaining)} remaining.`}
         </Text>
         {settling ? (
           <Text size="sm">

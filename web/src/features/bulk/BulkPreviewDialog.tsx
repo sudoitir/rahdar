@@ -20,6 +20,7 @@ import {
 import { useCluster } from '../clusters/index.ts';
 import { previewColumns } from './columns.ts';
 import { OPERATIONS, plural } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const hasProblem = (i: BulkItemView) => i.status === 'REFUSED' || Boolean(i.warning);
 
@@ -373,9 +374,10 @@ export function BulkPreviewDialog({
           <Section title="Over the safety cap" headingLevel={3} variant="card">
             <Stack gap="xs">
               <Text size="sm">
-                This run would {moves ? 'skip' : 'destroy'} {data.run.estimate?.toLocaleString()}{' '}
-                {moves ? 'records' : 'messages'}, over the cap of {data.run.cap.toLocaleString()}. It can run only with
-                the cap overridden for this run, and the override is recorded in the audit log.
+                This run would {moves ? 'skip' : 'destroy'}{' '}
+                {data.run.estimate == null ? '' : formatNumber(data.run.estimate)} {moves ? 'records' : 'messages'},
+                over the cap of {formatNumber(data.run.cap)}. It can run only with the cap overridden for this run, and
+                the override is recorded in the audit log.
               </Text>
               <Checkbox
                 label="Override the safety cap for this run"

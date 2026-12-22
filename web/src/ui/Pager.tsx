@@ -1,6 +1,7 @@
 import { Button, Group, Text } from '@mantine/core';
 
 import classes from './Pager.module.css';
+import { formatNumber } from './number.ts';
 
 /**
  * Previous/Next over a server-side page, with the position stated.
@@ -37,7 +38,9 @@ export function Pager({
     <Group justify="space-between" gap="sm" className={classes.pager}>
       {/* Polite, so a page turned with the keyboard says where it landed. */}
       <Text size="xs" c="dimmed" className={classes.position} aria-live="polite">
-        {total === 0 ? `No ${label}` : `${first}–${last} of ${total} ${label}`}
+        {total === 0
+          ? `No ${label}`
+          : `${formatNumber(first)}–${formatNumber(last)} of ${formatNumber(total)} ${label}`}
       </Text>
       {lastPage > 1 ? (
         <Group gap="sm" wrap="nowrap">

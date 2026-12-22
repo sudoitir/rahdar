@@ -3,10 +3,9 @@ import { Tabs } from '@mantine/core';
 
 import type { SearchClusterEvent } from './api.ts';
 import classes from './ResultTabs.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 export type ResultTab = 'messages' | 'chart' | 'outcome' | 'plan';
-
-const number = new Intl.NumberFormat('en-US');
 
 /**
  * Clusters that did not give a full answer: failed, partial or not searched. Not supported is a fact, not a problem, and
@@ -75,8 +74,8 @@ export function ResultTabs({
         ) : (
           <Tabs.Tab value="messages">
             {total !== null && total !== matched
-              ? `Messages ${number.format(matched)} of ${number.format(total)}`
-              : `Messages ${number.format(matched)}`}
+              ? `Messages ${formatNumber(matched)} of ${formatNumber(total)}`
+              : `Messages ${formatNumber(matched)}`}
           </Tabs.Tab>
         )}
         <Tabs.Tab

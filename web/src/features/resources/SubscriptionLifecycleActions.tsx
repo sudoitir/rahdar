@@ -19,6 +19,7 @@ import { appliedEverywhere } from '../../ui/nodeOutcome.ts';
 import { NodeOutcomeSummary } from '../../ui/NodeOutcomeSummary.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { EditSubscriptionForm } from './EditSubscriptionForm.tsx';
+import { formatNumber } from '../../ui/number.ts';
 
 /**
  * Pause, resume, edit and delete for one subscription, across every live node.
@@ -307,7 +308,7 @@ function DeleteConsequence({
 
       <Checkbox
         label="Disconnect this subscription's consumers"
-        description={`${consumers.toLocaleString()} ${
+        description={`${formatNumber(consumers)} ${
           consumers === 1 ? 'consumer was' : 'consumers were'
         } attached at the last scrape. Without this, a node where the subscription has consumers refuses the delete. A client that reconnects can create the subscription again if auto-create is on.`}
         checked={disconnectConsumers}
@@ -341,9 +342,8 @@ function DeleteConsequence({
 
       {preview?.overCap ? (
         <Notice tone="warning" title="Over the safety cap">
-          This would destroy {preview.totalAffected.toLocaleString()} messages, over the cap of{' '}
-          {preview.cap.toLocaleString()}. Confirming will override the cap for this operation, and the override is
-          recorded in the audit log.
+          This would destroy {formatNumber(preview.totalAffected)} messages, over the cap of {formatNumber(preview.cap)}
+          . Confirming will override the cap for this operation, and the override is recorded in the audit log.
         </Notice>
       ) : null}
 

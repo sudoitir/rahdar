@@ -9,8 +9,7 @@ import type { SearchClusterEvent, SearchClusterRef, SearchRow, SearchTailEvent }
 import { stateWords } from './ClusterStrip.tsx';
 import { noticeLine } from './notices.ts';
 import { SYSTEM_WORD } from './scopeLabels.ts';
-
-const number = new Intl.NumberFormat('en-US');
+import { formatNumber } from '../../ui/number.ts';
 
 interface Row {
   key: string;
@@ -62,7 +61,7 @@ const SOURCE_WORD = { BROKER: 'Live', INDEX: 'Index', MIXED: 'Mixed' } as const;
 function gapWords(tail: SearchTailEvent): string {
   return tail.gap.messages === null
     ? `Unobserved: estimate unavailable${tail.gap.unavailableReason ? `: ${tail.gap.unavailableReason}` : ''}`
-    : `Unobserved: about ${number.format(tail.gap.messages)} messages`;
+    : `Unobserved: about ${formatNumber(tail.gap.messages)} messages`;
 }
 
 /**
@@ -80,8 +79,8 @@ export function nodesOf(rows: readonly SearchRow[], clusterId: string): OutcomeR
   return [...counts.entries()].map(([key, n]) => ({
     key,
     name: n.name,
-    count: number.format(n.count),
-    status: n.count === 1 ? '1 row read' : `${number.format(n.count)} rows read`,
+    count: formatNumber(n.count),
+    status: n.count === 1 ? '1 row read' : `${formatNumber(n.count)} rows read`,
   }));
 }
 

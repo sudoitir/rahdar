@@ -3,6 +3,7 @@ import { Text } from '@mantine/core';
 import type { components } from '../kernel/api/schema.d.ts';
 import classes from './NodeOutcomeSummary.module.css';
 import { appliedEverywhere } from './nodeOutcome.ts';
+import { formatNumber } from './number.ts';
 
 type LifecycleOutcomeView = components['schemas']['LifecycleOutcomeView'];
 type NodeOutcomeView = components['schemas']['NodeOutcomeView'];
@@ -53,13 +54,13 @@ export function NodeOutcomeSummary({
     <OutcomeSummary
       verdict={verdict.text}
       verdictTone={verdict.tone}
-      total={destructive ? `${verb} ${outcome.totalAffected.toLocaleString()} ${countNoun}${plural}` : undefined}
+      total={destructive ? `${verb} ${formatNumber(outcome.totalAffected)} ${countNoun}${plural}` : undefined}
       rows={outcome.nodes.map((node) => {
         const { text, tone } = statusWords(node.status, alreadyLabel);
         return {
           key: node.nodeId ?? node.nodeName,
           name: node.nodeName,
-          count: destructive && node.affected != null ? node.affected.toLocaleString() : undefined,
+          count: destructive && node.affected != null ? formatNumber(node.affected) : undefined,
           status: text,
           tone,
           detail: node.error,

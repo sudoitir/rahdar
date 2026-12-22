@@ -7,6 +7,7 @@ import { searchColumns } from './columns.ts';
 import { searchRowKey } from './useSqlStream.ts';
 import { useSearchZone } from './scopeLabels.ts';
 import classes from './ResultGrid.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 /**
  * The messages of a search, in the console's data table: the same sizing and keyboard model as every other grid. The
@@ -100,7 +101,7 @@ export function ResultGrid({
           start:
             newCount > 0 ? (
               <Button size="compact-xs" radius="xl" className={classes.pill} onClick={showNew}>
-                {`${live ? '' : 'Load '}${new Intl.NumberFormat('en-US').format(newCount)} ${live ? 'new' : 'more'}`}
+                {`${live ? '' : 'Load '}${formatNumber(newCount)} ${live ? 'new' : 'more'}`}
               </Button>
             ) : null,
           end:

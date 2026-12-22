@@ -16,6 +16,7 @@ import {
   type TopicPreview,
 } from './api.ts';
 import { KAFKA_TOPIC } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 function message(error: unknown) {
   return error instanceof ApiError ? error.message : 'The cluster could not be reached.';
@@ -38,8 +39,8 @@ export function PreviewWords({ planned }: Readonly<{ planned: TopicPreview }>) {
       <Text size="sm">{count}</Text>
       {planned.overCap ? (
         <Text size="sm">
-          That estimate is over the safety cap of {planned.cap}. Holding delete overrides the cap, and the audit records
-          the override.
+          That estimate is over the safety cap of {formatNumber(planned.cap)}. Holding delete overrides the cap, and the
+          audit records the override.
         </Text>
       ) : null}
     </>

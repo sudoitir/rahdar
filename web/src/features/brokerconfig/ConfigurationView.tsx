@@ -42,6 +42,7 @@ import {
   type Section,
 } from './words.ts';
 import { ICON } from '../../ui/icons.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 type Drawer = 'adopt' | 'import' | 'export' | null;
 
@@ -219,11 +220,17 @@ function declaredCount(declaration: ConfigDeclarationView, section: Section): nu
  */
 function SectionAside({ count, differing }: Readonly<{ count: number; differing: number }>) {
   return (
-    <span title={differing > 0 ? `${count} declared, ${differing} differ on a node` : `${count} declared`}>
+    <span
+      title={
+        differing > 0
+          ? `${formatNumber(count)} declared, ${formatNumber(differing)} differ on a node`
+          : `${formatNumber(count)} declared`
+      }
+    >
       {differing > 0 ? <IconAlertTriangle size={ICON.sm} aria-hidden style={{ verticalAlign: '-0.15em' }} /> : null}
-      <span aria-hidden> {differing > 0 ? differing : count}</span>
+      <span aria-hidden> {formatNumber(differing > 0 ? differing : count)}</span>
       <VisuallyHidden>
-        , {count} declared{differing > 0 ? `, ${differing} differ on a node` : ''}
+        , {formatNumber(count)} declared{differing > 0 ? `, ${formatNumber(differing)} differ on a node` : ''}
       </VisuallyHidden>
     </span>
   );

@@ -9,23 +9,24 @@ import { Notice } from '../../ui/Notice.tsx';
 import { OutcomeSummary } from '../../ui/NodeOutcomeSummary.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import type { ResetOutcome, ResetPartition, ResetPreview } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
-export const plural = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? '' : 's'}`;
+export const plural = (n: number, noun: string) => `${formatNumber(n)} ${noun}${n === 1 ? '' : 's'}`;
 
 const COLUMNS: Column<ResetPartition>[] = [
   { id: 'topic', header: 'Topic', accessor: (p) => p.topic, kind: 'identifier', priority: 'essential' },
-  { id: 'partition', header: 'Partition', accessor: (p) => p.partition, kind: 'number', priority: 'essential' },
+  { id: 'partition', header: 'Partition', accessor: (p) => String(p.partition), kind: 'number', priority: 'essential' },
   {
     id: 'current',
     header: 'Now at',
-    accessor: (p) => (p.current == null ? 'None' : p.current.toLocaleString()),
+    accessor: (p) => (p.current == null ? 'None' : formatNumber(p.current)),
     kind: 'number',
     priority: 'high',
   },
   {
     id: 'next',
     header: 'Moves to',
-    accessor: (p) => (p.next == null ? 'Refused' : p.next.toLocaleString()),
+    accessor: (p) => (p.next == null ? 'Refused' : formatNumber(p.next)),
     kind: 'number',
     priority: 'essential',
   },
@@ -34,7 +35,7 @@ const COLUMNS: Column<ResetPartition>[] = [
     header: 'Records skipped',
     short: 'Skipped',
     description: 'Records the group would never read, moving forward',
-    accessor: (p) => p.skipped.toLocaleString(),
+    accessor: (p) => formatNumber(p.skipped),
     kind: 'number',
     priority: 'high',
   },
@@ -43,7 +44,7 @@ const COLUMNS: Column<ResetPartition>[] = [
     header: 'Records read again',
     short: 'Re-read',
     description: 'Records the group would read a second time, moving back',
-    accessor: (p) => p.reread.toLocaleString(),
+    accessor: (p) => formatNumber(p.reread),
     kind: 'number',
     priority: 'high',
   },

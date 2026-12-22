@@ -35,6 +35,7 @@ import {
   type AclPreview,
   type AclResult,
 } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 type BindingResult = AclBindingResult;
 
@@ -215,7 +216,7 @@ function reviewWords(pending: number): string {
 
 function addsTitle(count: number): string {
   const noun = count === 1 ? 'ACL' : 'ACLs';
-  return `${count} ${noun} to add`;
+  return `${formatNumber(count)} ${noun} to add`;
 }
 
 /** The empty table: nothing matching the filter, or genuinely no ACLs. */

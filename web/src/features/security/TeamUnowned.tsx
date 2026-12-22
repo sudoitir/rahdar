@@ -12,6 +12,7 @@ import { useClusters } from '../clusters/index.ts';
 import { UNOWNED_PAGE_SIZE, useUnowned, type PatternKind, type UnownedView } from './api.ts';
 import { useTeamAccess } from './teamAccess.ts';
 import { unownedColumns } from './teamColumns.tsx';
+import { formatNumber } from '../../ui/number.ts';
 
 type Kind = 'SUBSCRIPTION' | 'DESTINATION';
 
@@ -49,7 +50,7 @@ export function TeamUnowned({
       : {
           end: (
             <Text size="sm" c="dimmed">
-              {count} unowned
+              {formatNumber(count)} unowned
             </Text>
           ),
         };

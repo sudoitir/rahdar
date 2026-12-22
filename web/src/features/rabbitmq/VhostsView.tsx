@@ -19,6 +19,7 @@ import { op, seg, useChange, useVhosts, type Vhost } from './api.ts';
 import { ChangeDialog } from './ChangeDialog.tsx';
 import { countOf, useWriteGate } from './gate.ts';
 import { QUEUE_TYPES } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const CREATE: ActionVerb = { verb: 'Create', past: 'Created', progressive: 'Creating' };
 const UPDATE: ActionVerb = { verb: 'Update', past: 'Updated', progressive: 'Updating' };
@@ -69,7 +70,7 @@ function columns(
       id: 'queues',
       header: 'Queues',
       accessor: (v) => v.queues,
-      cell: (v) => `${v.queues.toLocaleString()}${approx}`,
+      cell: (v) => `${formatNumber(v.queues)}${approx}`,
       kind: 'number',
       priority: 'essential',
     },
@@ -78,7 +79,7 @@ function columns(
       header: 'Messages ready',
       description: 'An estimate, read from the queues',
       accessor: (v) => v.messages,
-      cell: (v) => `${v.messages.toLocaleString()}${approx}`,
+      cell: (v) => `${formatNumber(v.messages)}${approx}`,
       kind: 'number',
       priority: 'high',
     },

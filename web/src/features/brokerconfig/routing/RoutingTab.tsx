@@ -15,6 +15,7 @@ import { RoutingCanvas, type Compose } from './RoutingCanvas.tsx';
 import { RoutingInspector } from './RoutingInspector.tsx';
 import { anchorCandidates, buildRoutingGraph, GRAPH_BOUND, regionAround } from './routingGraph.ts';
 import classes from './RoutingCanvas.module.css';
+import { formatNumber } from '../../../ui/number.ts';
 
 /** What a drag proposed, until its editor is closed. Nothing is written until the document is saved. */
 type Proposal =
@@ -181,10 +182,10 @@ export function RoutingTab({
     <Stack gap="sm">
       {bounded.hidden > 0 ? (
         <Notice tone="info" title="Showing a bounded region of the graph">
-          This cluster's routing has {whole.nodes.length} elements, more than the {GRAPH_BOUND} this canvas draws at
-          once. It is showing the {graph.nodes.length} reachable from {anchorName ?? 'the first address'};{' '}
-          {bounded.hidden} elements are not drawn. Every one of them is on the Configuration screen's declaration
-          sections. Choose another address to draw the region around in the toolbar.
+          This cluster's routing has {formatNumber(whole.nodes.length)} elements, more than the {GRAPH_BOUND} this
+          canvas draws at once. It is showing the {graph.nodes.length} reachable from{' '}
+          {anchorName ?? 'the first address'}; {bounded.hidden} elements are not drawn. Every one of them is on the
+          Configuration screen's declaration sections. Choose another address to draw the region around in the toolbar.
         </Notice>
       ) : null}
 

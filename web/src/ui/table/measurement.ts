@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 
-import { KIND_PRESETS, type Column } from './columns.ts';
+import { KIND_PRESETS, type Column, type ColumnKind } from './columns.ts';
+import { formatNumber } from '../number.ts';
 
 /** What a column is, once its kind's preset and its own overrides are resolved. */
 export interface ColumnSpec {
@@ -37,8 +38,9 @@ export function columnSpec<T>(column: Column<T>): ColumnSpec {
   };
 }
 
-/** The text of a cell whose column draws nothing of its own: the value, or nothing for none. */
-export function cellText(value: unknown): string {
+/** The text of a cell whose column draws nothing of its own: the value, or nothing for none. A whole number of a number column is grouped. */
+export function cellText(value: unknown, kind?: ColumnKind): string {
+  if (kind === 'number' && Number.isInteger(value)) return formatNumber(value as number);
   // Accessors return scalars; an object here would be a column that needs its own `cell`.
   return String((value ?? '') as string | number | boolean | bigint);
 }
@@ -83,7 +85,9 @@ function longestValues<T>(column: Column<T>, data: readonly T[]): string[] {
  * text-like column beyond them, one row each with the other cells empty. One string per column.
  */
 export function sampleRows<T>(columns: Column<T>[], data: readonly T[]): string[][] {
-  const head = data.slice(0, SAMPLE_ROWS).map((row) => columns.map((column) => cellText(column.accessor(row))));
+  const head = data
+    .slice(0, SAMPLE_ROWS)
+    .map((row) => columns.map((column) => cellText(column.accessor(row), column.kind)));
   const longest = columns.flatMap((column, index) => {
     if (!columnSpec(column).textLike) return [];
     return longestValues(column, data).map((text) => columns.map((_, i) => (i === index ? text : '')));

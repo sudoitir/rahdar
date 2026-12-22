@@ -32,6 +32,7 @@ import {
   type LogTransferRunView,
 } from './api.ts';
 import { bytes, plural, PURPOSE, RESOLUTION_BASIS, type Resolution } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** A selection by id takes at most this many records; a range has no such limit. */
 const MAX_RECORD_IDS = 1000;
@@ -52,8 +53,8 @@ function selectionWords(selection: LogSelection, topicName: string, purpose: Log
   if (selection.ids) return `From the ${plural(selection.ids.length, 'selected record')} of ${topicName}`;
   const range = selection.range;
   const where = range?.partition == null ? '' : ` on partition ${range.partition}`;
-  const from = range?.fromOffset == null ? '' : ` from offset ${range.fromOffset.toLocaleString()}`;
-  const until = range?.untilOffset == null ? '' : ` up to offset ${range.untilOffset.toLocaleString()}`;
+  const from = range?.fromOffset == null ? '' : ` from offset ${formatNumber(range.fromOffset)}`;
+  const until = range?.untilOffset == null ? '' : ` up to offset ${formatNumber(range.untilOffset)}`;
   const times = range?.fromTime || range?.untilTime ? ' within the chosen time range' : '';
   const filter = selection.filter ? ` matching ${selection.filter}` : '';
   const what = purpose === 'REDRIVE' ? 'Only records not yet re-driven' : `From every record of ${topicName}`;
@@ -423,7 +424,7 @@ export function LogCopyDialog({
     blockedReason =
       'Copying the records that match a filter is not offered yet. Select the records, or copy a range of the topic.';
   } else if (tooMany) {
-    blockedReason = `A selection by record takes at most ${MAX_RECORD_IDS.toLocaleString()} records. Copy a range of the topic instead.`;
+    blockedReason = `A selection by record takes at most ${formatNumber(MAX_RECORD_IDS)} records. Copy a range of the topic instead.`;
   }
 
   // While the list loads an id is not yet known to be foreign, so it does not read as another cluster.

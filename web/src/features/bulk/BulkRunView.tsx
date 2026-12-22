@@ -30,6 +30,7 @@ import {
 import classes from './BulkRunView.module.css';
 import { itemColumns } from './columns.ts';
 import { OPERATIONS, plural, runStatus } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const STOP = { verb: 'Stop', past: 'Stopped', progressive: 'Stopping' } as const;
 
@@ -60,7 +61,7 @@ function outcomeOf(item: BulkItemView, run: Run): LifecycleOutcomeView | null {
 /** The counts in words, so the outcome does not depend on reading a bar. */
 function counts(run: Run): string {
   const done = run.succeeded + run.failed + run.skipped;
-  return `${run.succeeded.toLocaleString()} succeeded, ${run.failed.toLocaleString()} failed, ${run.skipped.toLocaleString()} skipped, ${done.toLocaleString()} of ${plural(run.total, 'subscription')} settled`;
+  return `${formatNumber(run.succeeded)} succeeded, ${formatNumber(run.failed)} failed, ${formatNumber(run.skipped)} skipped, ${formatNumber(done)} of ${plural(run.total, 'subscription')} settled`;
 }
 
 const TONE_COLOR = { danger: 'var(--as-danger)', warning: 'var(--as-warning)' } as const;

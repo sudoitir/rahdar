@@ -1,4 +1,5 @@
 import type { HeldEvent, HeldOperationSummary, HeldState } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 type Tone = 'neutral' | 'info' | 'warning' | 'danger';
 
@@ -90,5 +91,5 @@ export function expiryMark(ms: number): string | undefined {
 
 /** "1,204 messages": the effect as a figure with its unit. */
 export function effectLabel(effect: { count: number; unit: string }): string {
-  return `${effect.count.toLocaleString('en-US')} ${effect.unit}`;
+  return `${formatNumber(effect.count)} ${effect.unit}`;
 }

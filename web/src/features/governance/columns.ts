@@ -14,6 +14,7 @@ import {
   type RuleControls,
 } from './cells.tsx';
 import { actionWords, fieldOf, statusLabel } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** What the rules table needs from its view: what its row controls may do, gated and busy per row. */
 export interface RuleRows {
@@ -91,7 +92,7 @@ export function findingColumns({ zone, controls }: FindingRows): Column<FindingV
     {
       id: 'seen',
       header: 'Seen',
-      accessor: (f) => f.hitCount.toLocaleString(),
+      accessor: (f) => formatNumber(f.hitCount),
       kind: 'number',
       priority: 'high',
     },

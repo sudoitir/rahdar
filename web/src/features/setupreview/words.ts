@@ -1,3 +1,5 @@
+import { formatNumber } from '../../ui/number.ts';
+
 /** Category and severity in the words the screen uses. Colour is only ever redundant. */
 export const CATEGORY_LABELS: Record<string, string> = {
   HIGH_AVAILABILITY: 'High availability',
@@ -22,7 +24,7 @@ export const SEVERITY_MEANING: Record<string, string> = {
 };
 
 export function plural(n: number, one: string, many = `${one}s`): string {
-  return `${n} ${n === 1 ? one : many}`;
+  return `${formatNumber(n)} ${n === 1 ? one : many}`;
 }
 
 export const SEVERITY_FILTERS = ['CRITICAL', 'WARNING', 'INFO'] as const;

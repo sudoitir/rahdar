@@ -35,6 +35,7 @@ import {
   type QuotaPreview,
 } from './quotasApi.ts';
 import type { QuotasSearch } from './search.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const APPLY: ActionVerb = { verb: 'Apply', past: 'Applied', progressive: 'Applying' };
 
@@ -138,7 +139,7 @@ function ReachNote({ preview }: Readonly<{ preview: QuotaPreview }>) {
   const noun = preview.affectedCount === 1 ? 'entity' : 'entities';
   return (
     <Text size="sm" role="status">
-      {preview.affectedCount} {noun} affected.
+      {formatNumber(preview.affectedCount ?? 0)} {noun} affected.
     </Text>
   );
 }

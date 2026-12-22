@@ -21,6 +21,7 @@ import { useSaveDocument } from './useSaveDocument.ts';
 import { WHY_NOT_AUTOMATIC } from './words.ts';
 import { XmlBlock } from './XmlBlock.tsx';
 import classes from './Configuration.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 const COPY: ActionVerb = { verb: 'Copy', past: 'Copied', progressive: 'Copying' };
 
@@ -53,7 +54,8 @@ export function CountsList({ current, next }: Readonly<{ current: ConfigDocument
     <List size="sm" spacing="xs">
       {sectionCounts(current, next).map((c) => (
         <List.Item key={c.label}>
-          {c.label}: {c.total} recognised — {c.added} added, {c.changed} changed, {c.unchanged} unchanged
+          {c.label}: {formatNumber(c.total)} recognised — {formatNumber(c.added)} added, {formatNumber(c.changed)}{' '}
+          changed, {formatNumber(c.unchanged)} unchanged
           {c.removed ? `, ${c.removed} no longer declared` : ''}
         </List.Item>
       ))}

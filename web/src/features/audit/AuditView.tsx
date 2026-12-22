@@ -35,6 +35,7 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { absoluteLabel, serverNow } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const PAGE_SIZE = 100;
 
@@ -318,7 +319,7 @@ function exportLabel(total: number | undefined): string {
   if (total === undefined) {
     return 'The matching events, oldest first';
   }
-  return `${total.toLocaleString()} matching ${total === 1 ? 'event' : 'events'}, oldest first`;
+  return `${formatNumber(total)} matching ${total === 1 ? 'event' : 'events'}, oldest first`;
 }
 
 /**

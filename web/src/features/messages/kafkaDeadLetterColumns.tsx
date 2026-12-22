@@ -5,6 +5,7 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
 import type { DeadLetterDestination } from './api.ts';
 import { originWords, redrivenWords, sourceWords } from './kafkaDeadLetterWords.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** What other features offer on a dead-letter topic's row, such as re-driving it. */
 function RowActions({ clusterId, destination }: Readonly<{ clusterId: string; destination: DeadLetterDestination }>) {
@@ -48,7 +49,7 @@ export function kafkaDeadLetterColumns(clusterId: string): Column<DeadLetterDest
     {
       id: 'depth',
       header: 'Records',
-      accessor: (d) => (d.depth == null ? 'Not known' : d.depth.toLocaleString()),
+      accessor: (d) => (d.depth == null ? 'Not known' : formatNumber(d.depth)),
       kind: 'number',
       priority: 'high',
     },

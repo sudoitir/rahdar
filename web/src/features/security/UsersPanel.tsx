@@ -30,6 +30,7 @@ import {
   useUsers,
   type UserView,
 } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const UNLOCK: ActionVerb = { verb: 'Unlock', past: 'Unlocked', progressive: 'Unlocking' };
 const RESET: ActionVerb = { verb: 'Reset', past: 'Reset', progressive: 'Resetting' };
@@ -121,7 +122,7 @@ export function UsersPanel() {
           end:
             count === undefined ? undefined : (
               <Text size="sm" c="dimmed">
-                {count} user{count === 1 ? '' : 's'}
+                {formatNumber(count)} user{count === 1 ? '' : 's'}
               </Text>
             ),
           primary: <Button onClick={() => setCreateOpen(true)}>New user</Button>,

@@ -1,6 +1,7 @@
 import { Stack, Text } from '@mantine/core';
 
 import type { Column } from '../../ui/table/index.ts';
+import { formatNumber } from '../../ui/number.ts';
 /** The columns' view of a partition: a breakdown's, or a group's own, both with figures that may be absent. */
 export interface PartitionRow {
   partition: number;
@@ -10,7 +11,7 @@ export interface PartitionRow {
   reason?: string | null;
 }
 
-const figure = (n: number) => n.toLocaleString();
+const figure = formatNumber;
 
 /** The partitions of a backlog, slowest first as the server sends them. A lag that could not be read says so, never 0. */
 export function partitionColumns(): Column<PartitionRow>[] {

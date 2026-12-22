@@ -18,6 +18,7 @@ import {
   type SchemaPreview,
   type SchemaVersion,
 } from './schemasApi.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const REGISTER: ActionVerb = { verb: 'Register', past: 'Registered', progressive: 'Registering' };
 
@@ -25,7 +26,7 @@ function schemaEntry(error: ReactNode, schema: string): ReactNode {
   if (error) return error;
   const text = schema.trim();
   if (text.length === 0) return 'Not entered yet.';
-  return `${text.length} characters entered.`;
+  return `${formatNumber(text.length)} characters entered.`;
 }
 
 /**

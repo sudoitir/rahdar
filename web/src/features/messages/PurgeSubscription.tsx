@@ -14,11 +14,12 @@ import { Notice } from '../../ui/Notice.tsx';
 import { usePurgeSubscription, type DryRunView } from './api.ts';
 import { useMessageGate } from './gates.ts';
 import { announceFailure, announceResult, messageCount } from './outcomes.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const records = (n: number | null | undefined): string => {
   if (n == null || Number.isNaN(n)) return 'an unavailable number of records';
   const noun = n === 1 ? 'record' : 'records';
-  return `${n.toLocaleString()} ${noun}`;
+  return `${formatNumber(n)} ${noun}`;
 };
 
 /**
@@ -78,9 +79,8 @@ function Consequence({
       <IdentityBasisNote basis={preview.identityBasis} />
       {preview.overCap ? (
         <Notice tone="warning" title="Over the safety cap">
-          This would remove {preview.affectedCount.toLocaleString()} messages, over the cap of{' '}
-          {preview.cap.toLocaleString()}. Confirming will override the cap for this operation, and the override is
-          recorded in the audit log.
+          This would remove {formatNumber(preview.affectedCount)} messages, over the cap of {formatNumber(preview.cap)}.
+          Confirming will override the cap for this operation, and the override is recorded in the audit log.
         </Notice>
       ) : null}
     </Stack>

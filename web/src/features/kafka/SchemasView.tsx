@@ -21,6 +21,7 @@ import classes from './Schemas.module.css';
 import { schemaColumns } from './schemaColumns.tsx';
 import { registryReason, schemaWriteGate, useSchemaSubjects } from './schemasApi.ts';
 import type { SchemasSearch } from './search.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** The registry cannot be used: the driver's reason, and where to configure the connection. */
 function Unavailable({ clusterId, reason }: Readonly<{ clusterId: string; reason: string }>) {
@@ -42,7 +43,7 @@ function Unavailable({ clusterId, reason }: Readonly<{ clusterId: string; reason
 /** "1 subject", "4 subjects", "1 matching subject", "4 matching subjects". */
 function subjectCount(filtered: boolean, count: number): string {
   const noun = count === 1 ? 'subject' : 'subjects';
-  return `${count}${filtered ? ' matching' : ''} ${noun}`;
+  return `${formatNumber(count)}${filtered ? ' matching' : ''} ${noun}`;
 }
 
 function SubjectsEmpty({

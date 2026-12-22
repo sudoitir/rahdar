@@ -2,6 +2,7 @@ import type { AuditEventView, PluginPurgePlanView } from './api.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { Column } from '../../ui/table/index.ts';
 import { absoluteLabel } from '../../kernel/time/time.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 type PurgeTable = PluginPurgePlanView['tables'][number];
 
@@ -11,7 +12,7 @@ export function bytes(n: number): string {
   return `${Math.ceil(n / 1024)} KB`;
 }
 
-const rowsText = (t: PurgeTable) => (t.estimatedRows < 0 ? 'not yet counted' : t.estimatedRows.toLocaleString());
+const rowsText = (t: PurgeTable) => (t.estimatedRows < 0 ? 'not yet counted' : formatNumber(t.estimatedRows));
 
 /** The tables a plugin keeps: their name, and their size as table statistics estimate it. */
 export function dataColumns(): Column<PurgeTable>[] {

@@ -30,6 +30,7 @@ import { MapDeadLetter, type MappingPreset } from './MapDeadLetter.tsx';
 import { ManageNoticeContext } from './manageNotice.ts';
 import { NamingRules } from './NamingRules.tsx';
 import { focusHeading, revealSection } from './revealSection.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const UNMAP = { verb: 'Remove', past: 'Removed', progressive: 'Removing' } as const;
 const EXCLUDE = { verb: 'Exclude', past: 'Excluded', progressive: 'Excluding' } as const;
@@ -62,7 +63,7 @@ function NoDeadLetters({
           name matches one of the {enabledRules ?? 'enabled'} enabled naming rules, such as orders.dlq or orders-dlt, or
           when you add it.
           {excluded > 0
-            ? ` ${excluded === 1 ? 'One topic a rule matches is' : `${excluded.toLocaleString()} topics rules match are`} excluded: see Excluded topics below.`
+            ? ` ${excluded === 1 ? 'One topic a rule matches is' : `${formatNumber(excluded)} topics rules match are`} excluded: see Excluded topics below.`
             : ''}
         </>
       }

@@ -28,6 +28,7 @@ import {
 import { SYSTEM_WORD, useSearchZone, type SearchZone } from './scopeLabels.ts';
 import { useQueryHistory } from './useQueryHistory.ts';
 import classes from './QueriesDrawer.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 const DELETE: ActionVerb = { verb: 'Delete', past: 'Deleted', progressive: 'Deleting' };
 const UPDATE: ActionVerb = { verb: 'Update', past: 'Updated', progressive: 'Updating' };
@@ -39,8 +40,6 @@ const OUTCOME_WORD: Record<SearchHistoryEntry['outcome'], string> = {
   FAILED: 'Failed',
   REFUSED: 'Refused',
 };
-
-const number = new Intl.NumberFormat('en-US');
 
 /** The first line of a query, which is what a row shows of it. */
 export function firstLine(query: string): string {
@@ -353,7 +352,7 @@ function HistoryTab({ onLoad }: Readonly<{ onLoad: (query: string) => void }>) {
               <li key={entry.id} className={classes.row}>
                 <button type="button" className={classes.load} onClick={() => onLoad(entry.query)}>
                   <span className={classes.meta}>
-                    {`${timeOf(entry.ranAt, zone)} · ${OUTCOME_WORD[entry.outcome]} · ${number.format(entry.rows)} ${
+                    {`${timeOf(entry.ranAt, zone)} · ${OUTCOME_WORD[entry.outcome]} · ${formatNumber(entry.rows)} ${
                       entry.rows === 1 ? 'row' : 'rows'
                     } · ${entry.clusters} ${entry.clusters === 1 ? 'cluster' : 'clusters'}${
                       ids.length > 1 ? ` · run ${ids.length} times` : ''

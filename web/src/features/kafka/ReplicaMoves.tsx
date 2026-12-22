@@ -36,6 +36,7 @@ import {
   type ReassignmentRow,
   type ReplicaSuggestion,
 } from './placement.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const ELECT: ActionVerb = { verb: 'Elect', past: 'Elected', progressive: 'Electing' };
 const REASSIGN: ActionVerb = { verb: 'Reassign', past: 'Reassigned', progressive: 'Reassigning' };
@@ -177,7 +178,7 @@ function ElectDialog({
   const only = rows.length === 1 ? rows[0] : undefined;
   const confirmLabel = only
     ? `Elect the preferred leader of ${only.topic} partition ${only.partition}`
-    : `Elect preferred leaders of ${rows.length} partitions`;
+    : `Elect preferred leaders of ${formatNumber(rows.length)} partitions`;
   return (
     <ConfirmDialog
       opened
@@ -223,7 +224,7 @@ function ElectDialog({
 }
 
 function bytesWords(bytes: number | null, unavailable: string | null): string {
-  if (bytes != null) return `${bytes.toLocaleString()} bytes`;
+  if (bytes != null) return `${formatNumber(bytes)} bytes`;
   return unavailable ?? 'Not reported';
 }
 

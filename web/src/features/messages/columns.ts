@@ -3,6 +3,7 @@ import { createElement } from 'react';
 import { kindColumn, type Column } from '../../ui/table/index.ts';
 import type { DeadLetterSubscription } from './api.ts';
 import { SubscriptionLink } from './cells.tsx';
+import { formatNumber } from '../../ui/number.ts';
 
 /** One dead-letter subscription as a row: the subscription, the destination it is dead-lettered from, and its depth. */
 export interface DeadLetterRow {
@@ -19,7 +20,7 @@ function deadLetterDepth(subscription: DeadLetterSubscription): string | number 
   if (subscription.totalDepth == null) return 'Unknown';
   if (subscription.unknownDepthNodes > 0) {
     const nodes = subscription.unknownDepthNodes === 1 ? '1 node' : `${subscription.unknownDepthNodes} nodes`;
-    return `${subscription.totalDepth.toLocaleString()} (${nodes} unknown)`;
+    return `${formatNumber(subscription.totalDepth)} (${nodes} unknown)`;
   }
   return subscription.totalDepth;
 }

@@ -22,11 +22,12 @@ import { DataTable, type Column } from '../../ui/table/index.ts';
 import { useTransferCommand, type LogProgress, type LogTransferRunView as Run } from './api.ts';
 import classes from './TransferRunView.module.css';
 import { logStateWords, LOG_ACTIVE, PURPOSE, plural, RESOLUTION_BASIS, toneColor } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const STOP: ActionVerb = { verb: 'Stop', past: 'Stopped', progressive: 'Stopping' };
 const RESUME: ActionVerb = { verb: 'Resume', past: 'Resumed', progressive: 'Resuming' };
 
-const n = (v: number) => v.toLocaleString();
+const n = formatNumber;
 
 /** The state as a sentence that says where the records are and what the operator can do next. */
 function sentence(run: Run): string {

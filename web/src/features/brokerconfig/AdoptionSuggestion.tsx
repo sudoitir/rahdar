@@ -8,6 +8,7 @@ import { Section } from '../../ui/Section.tsx';
 import { WHY_NOT_AUTOMATIC } from './words.ts';
 import classes from './Configuration.module.css';
 import { CountsList } from './XmlDrawers.tsx';
+import { formatNumber } from '../../ui/number.ts';
 
 /**
  * The first thing an operator sees on a cluster with live nodes and no
@@ -72,7 +73,7 @@ export function AdoptionSuggestion({
           {result ? (
             <Stack gap="xs">
               <Text size="sm" fw="strong">
-                {total} entr{total === 1 ? 'y' : 'ies'} would be declared
+                {formatNumber(total)} entr{total === 1 ? 'y' : 'ies'} would be declared
               </Text>
               <CountsList current={declaration.document} next={result.document} />
               {result.disagreements.length > 0 ? (

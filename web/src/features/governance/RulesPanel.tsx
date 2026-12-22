@@ -26,6 +26,7 @@ import {
 import { ruleColumns } from './columns.ts';
 import classes from './Governance.module.css';
 import { TARGETS } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const SAVE: ActionVerb = { verb: 'Save', past: 'Saved', progressive: 'Saving' };
 const ENABLE: ActionVerb = { verb: 'Enable', past: 'Enabled', progressive: 'Enabling' };
@@ -50,7 +51,7 @@ function RemaskStatus() {
       ) : (
         <Text size="sm" className={classes.figures}>
           {capped ? 'More than ' : ''}
-          {rows.toLocaleString()} stored message{rows === 1 ? ' is' : 's are'} still masked under an earlier policy.
+          {formatNumber(rows)} stored message{rows === 1 ? ' is' : 's are'} still masked under an earlier policy.
           Re-masking runs in the background; reads already apply version {version}.
         </Text>
       );

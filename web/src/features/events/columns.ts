@@ -2,6 +2,7 @@ import { absoluteLabel } from '../../kernel/time/time.ts';
 import { AUTO, localZone } from '../../kernel/time/timezone.ts';
 import type { Column } from '../../ui/table/index.ts';
 import type { BrokerEventView } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** UTC or the display zone, second precision: a broker event's useful comparison is to another one. */
 export function occurredAt(e: BrokerEventView): string {
@@ -24,7 +25,7 @@ export function summaryOf(e: BrokerEventView): string | null {
   const where = e.routingName
     ? `${e.destination ?? 'a destination'}/${e.routingName}`
     : (e.destination ?? 'a destination');
-  return `${count.toLocaleString()} ${count === 1 ? 'message' : 'messages'} delivered on ${where} between ${absoluteLabel(from)} and ${absoluteLabel(to)}`;
+  return `${formatNumber(count)} ${count === 1 ? 'message' : 'messages'} delivered on ${where} between ${absoluteLabel(from)} and ${absoluteLabel(to)}`;
 }
 
 /** What an event is about, from the middle of its `openbroker.<family>.<verb>` type, so the grid can be read by family. */

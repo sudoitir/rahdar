@@ -13,6 +13,7 @@ import { useGroups } from './api.ts';
 import { groupColumns } from './groupColumns.tsx';
 import type { GroupsSearch } from './search.ts';
 import { GROUP_STATES, GROUP_TYPES, typeWords } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /**
  * The consumer groups of a Kafka cluster: type, state, members and lag, read a page at a time by cursor.
@@ -89,7 +90,7 @@ export function GroupsView() {
             </Button>
           ) : (
             <Text size="xs" c="dimmed">
-              {rows.length === 1 ? '1 group' : `${rows.length} groups`}
+              {rows.length === 1 ? '1 group' : `${formatNumber(rows.length)} groups`}
             </Text>
           )
         }

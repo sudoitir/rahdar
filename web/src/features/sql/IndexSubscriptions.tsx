@@ -26,6 +26,7 @@ import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { bytes } from './subscriptionFormat.ts';
 import { subscriptionColumns } from './subscriptionColumns.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** The systems a capture can run on; each names its own objects, so the screen never describes another system's. */
 type CaptureSystem = 'artemis' | 'activemq' | 'rabbitmq';
@@ -243,7 +244,7 @@ function rangeError(limit: Limit, value: number | string): string | null {
   if (value === '') return null;
   const n = Number(value);
   return n < limit.min || n > limit.max
-    ? `Must be between ${limit.min.toLocaleString()} and ${limit.max.toLocaleString()}.`
+    ? `Must be between ${formatNumber(limit.min)} and ${formatNumber(limit.max)}.`
     : null;
 }
 
@@ -320,7 +321,8 @@ function CapturePreview({ preview }: Readonly<{ preview: SqlCapturePreviewView }
   return (
     <Stack gap="xs" role="status" aria-live="polite">
       <Text size="sm">
-        Covers {destinations.length} destination{destinations.length === 1 ? '' : 's'}: {destinations.join(', ')}
+        Covers {formatNumber(destinations.length)} destination{destinations.length === 1 ? '' : 's'}:{' '}
+        {destinations.join(', ')}
       </Text>
       <Text size="sm">
         Installed on {nodes.length} live node{nodes.length === 1 ? '' : 's'}: {nodes.join(', ')}
@@ -328,7 +330,7 @@ function CapturePreview({ preview }: Readonly<{ preview: SqlCapturePreviewView }
       <Details label="Objects and configuration">
         <Stack gap="sm" pt="xs">
           <Text size="sm">
-            Each capture subscription holds at most {(preview.ringMessages ?? 0).toLocaleString()} messages or{' '}
+            Each capture subscription holds at most {formatNumber(preview.ringMessages ?? 0)} messages or{' '}
             {bytes(preview.ringBytes ?? 0)}, whichever is reached first. Past that the broker drops the oldest copy and
             Rahdar reports it as missed.
           </Text>

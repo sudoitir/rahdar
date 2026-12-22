@@ -6,12 +6,13 @@ import { Section } from '../../ui/Section.tsx';
 import { useRrFlows } from './api.ts';
 import { FlowsTable } from './FlowsTable.tsx';
 import { STUCK_STATES } from './rrState.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** How many are stuck, in words; a failed read says the count is unknown, never zero. */
 function stuckWords(pending: boolean, failed: boolean, count: number): string {
   if (pending) return 'Reading the flows…';
   if (failed) return 'The flows could not be read, so how many are stuck is not known.';
-  return `${count} flow${count === 1 ? '' : 's'} timed out, orphaned, or dropped — oldest first.`;
+  return `${formatNumber(count)} flow${count === 1 ? '' : 's'} timed out, orphaned, or dropped — oldest first.`;
 }
 
 /**

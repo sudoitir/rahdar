@@ -3,6 +3,7 @@ import { absoluteLabel } from '../../kernel/time/time.ts';
 import { heldOf } from '../../ui/held.ts';
 import type { AlertDeliveryView, AlertRuleView, NotificationChannelView } from './api.ts';
 import { comparatorSymbol, stateConditionLabel } from './severity.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** Someone else changed it after this page read it, so nothing was changed. */
 export const changedMeanwhile = (error: ApiError): boolean => !heldOf(error) && error.type.endsWith('stale-preview');
@@ -56,5 +57,5 @@ export function conditionWords(rule: AlertRuleView): string {
   const words = METRIC_WORDS[rule.metric ?? ''];
   const compared = COMPARED[rule.comparator ?? ''];
   if (rule.kind !== 'METRIC_THRESHOLD' || !words || !compared || rule.threshold == null) return ruleCondition(rule);
-  return `${compared} ${rule.threshold.toLocaleString()} ${words}`;
+  return `${compared} ${formatNumber(rule.threshold)} ${words}`;
 }

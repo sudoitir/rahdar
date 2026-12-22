@@ -1,5 +1,6 @@
 import { absoluteLabel, elapsedLabel } from '../../kernel/time/time.ts';
 import type { JobHealth, NodeHealth, ReplicaHealth } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 export const JOB_STATES: Record<JobHealth['status'], string> = {
   OK: 'Last run succeeded',
@@ -19,7 +20,7 @@ export const REPLICA_STATES: Record<ReplicaHealth['state'], { label: string; det
 export function figureText(value: number | null | undefined, unit?: string): string {
   if (value === null || value === undefined) return 'Unavailable';
   const suffix = unit ? ` ${unit}` : '';
-  return `${value.toLocaleString()}${suffix}`;
+  return `${formatNumber(value)}${suffix}`;
 }
 
 export function momentText(at: string | null | undefined): string {

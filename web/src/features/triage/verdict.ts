@@ -1,4 +1,5 @@
 import type { ConsumerHealthView } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** The ladder's verdicts, as the API names them (ADR-0089). */
 export type Verdict = ConsumerHealthView['verdict'];
@@ -74,7 +75,7 @@ export function formatRate(value: number | null | undefined): string {
 
 export function formatCount(value: number | null | undefined): string {
   if (value === null || value === undefined) return 'not measured';
-  return value.toLocaleString();
+  return formatNumber(value);
 }
 
 /** A duration in seconds as a short human string; `null` where there is none to state. */

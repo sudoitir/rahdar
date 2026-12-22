@@ -26,6 +26,7 @@ import styles from './EventsView.module.css';
 import { eventColumns, occurredAt, subjectOf, summaryOf } from './columns.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const LIVE_BUFFER_MAX = 500;
 
@@ -316,8 +317,8 @@ export function EventsView() {
               <>
                 <StatusBadge tone="warning">Some events were dropped</StatusBadge>
                 <Text size="xs">
-                  {dropped} notification{dropped === 1 ? '' : 's'} arrived faster than the write buffer could be
-                  flushed. Raise <code>events.buffer-size</code> in settings if this persists.
+                  {formatNumber(dropped)} notification{dropped === 1 ? '' : 's'} arrived faster than the write buffer
+                  could be flushed. Raise <code>events.buffer-size</code> in settings if this persists.
                 </Text>
               </>
             ) : null,

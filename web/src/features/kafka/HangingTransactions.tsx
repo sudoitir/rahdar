@@ -19,10 +19,11 @@ import {
   type HangingAbortPreview,
   type HangingTransaction,
 } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const ABORT: ActionVerb = { verb: 'Abort', past: 'Aborted', progressive: 'Aborting' };
 
-const plural = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n === 1 ? '' : 's'}`;
+const plural = (n: number, noun: string) => `${formatNumber(n)} ${noun}${n === 1 ? '' : 's'}`;
 
 /** A figure the broker did not give is said so: an absent number reads as zero, which is the most misleading answer. */
 const orNotReported = (n: number | null | undefined, render: (n: number) => string): string =>
@@ -160,7 +161,7 @@ function hangingColumns(
     {
       id: 'partition',
       header: 'Partition',
-      accessor: (transaction) => transaction.partition,
+      accessor: (transaction) => String(transaction.partition),
       kind: 'number',
       priority: 'essential',
     },
@@ -179,7 +180,7 @@ function hangingColumns(
       header: 'Records held back',
       short: 'Held back',
       description: 'Records after its start that a read-committed consumer cannot reach',
-      accessor: (transaction) => orNotReported(transaction.recordsHeldBack, (count) => count.toLocaleString()),
+      accessor: (transaction) => orNotReported(transaction.recordsHeldBack, formatNumber),
       kind: 'number',
       priority: 'high',
     },
