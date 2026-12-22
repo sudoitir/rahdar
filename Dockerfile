@@ -14,14 +14,15 @@ RUN npm run build
 
 # ── 2. Jar ───────────────────────────────────────────────────────────────────
 # The `frontend` profile is skipped: the stage above already built dist.
-FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-26@sha256:b2c1ad85954592f9928e84327c65201f308ad9b5d8ed7d5b823717c97bf23fbb AS app
+FROM --platform=$BUILDPLATFORM maven:3.10.3-eclipse-temurin-25@sha256:76d19431f9ac48f100fc7b0ba10590c643816dfbe302edc8edeca954c4772cbd AS app
 WORKDIR /src
 COPY pom.xml ./
 RUN mvn -q -e -B dependency:go-offline
 COPY src/ ./src/
 COPY --from=web /web/dist/ ./src/main/resources/static/
 COPY --from=web /web/sourcemaps/ ./src/main/resources/console-sourcemaps/
-RUN mvn -q -B clean package -DskipTests
+# Sources are formatted and checked in development and CI; the formatter is dozens of downloads of no use here.
+RUN mvn -q -B clean package -DskipTests -Dspotless.skip
 
 # ── 3. Runtime (Ubuntu 26.04 LTS "resolute") ─────────────────────────────────
 # Distribution security updates are applied here: a fix reaches the archive days before a new
@@ -51,4 +52,6 @@ COPY --from=app /src/target/rahdar-exec.jar app.jar
 USER rahdar
 EXPOSE 8080
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=50"
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar app.jar"]
+# Compact object headers are here and not in JAVA_OPTS, which an install replaces with its own; JAVA_OPTS comes after,
+# so it can still turn them off.
+ENTRYPOINT ["sh", "-c", "exec java -XX:+UseCompactObjectHeaders $JAVA_OPTS -jar app.jar"]

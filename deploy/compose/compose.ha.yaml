@@ -96,7 +96,7 @@ services:
         condition: service_healthy
 
   lb:
-    image: haproxy:3.2-alpine
+    image: haproxy:3.4-alpine
     volumes:
       - ./ha/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
     ports:

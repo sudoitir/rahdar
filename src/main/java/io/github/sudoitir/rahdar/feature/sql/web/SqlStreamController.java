@@ -233,6 +233,11 @@ public class SqlStreamController {
         session.tailing = true;
         Map<UUID, SqlTailPoller.Tail> started = tailPoller.start(plan, session::listener, session::mayTail);
         session.tails.putAll(started);
+        if (session.ended.get() || session.cancelled) {
+            // Stopped or disconnected while the tails were starting, before the session knew them.
+            session.stopTails();
+            return;
+        }
         // The static rows are already on the client. Advancing the mark past them is what stops the first poll
         // from sending every one of them again.
         session.staticRows.forEach((clusterId, rows) -> {
@@ -544,7 +549,7 @@ public class SqlStreamController {
 
         /** A tail ends STOPPED: by its owner ({@code USER}), by its lifetime ({@code LIFETIME}), or with no bound. */
         void finishTail(String bound) {
-            tails.values().forEach(SqlTailPoller.Tail::stop);
+            stopTails();
             finish(
                     new Done(
                             EstateQueryCoordinator.Status.STOPPED,
@@ -553,6 +558,13 @@ public class SqlStreamController {
                                     .mapToLong(ClusterEvent::matched)
                                     .sum()),
                     bound);
+            // Again now that the session has ended: a tail recorded in between is seen here, and one recorded later
+            // is stopped by followLive.
+            stopTails();
+        }
+
+        private void stopTails() {
+            tails.values().forEach(SqlTailPoller.Tail::stop);
         }
 
         /** Sends the last word, audits the search and closes the stream. Once only. */
@@ -660,7 +672,7 @@ public class SqlStreamController {
         void close(boolean complete) {
             cancelled = true;
             token.cancel();
-            tails.values().forEach(SqlTailPoller.Tail::stop);
+            stopTails();
             if (asked != null) {
                 running.finished(asked.queryId());
             }
