@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Group, Button, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
@@ -253,17 +253,6 @@ export function QuotasView() {
       <PageHeader
         title="Client quotas"
         description="What each user, client id or address may produce, consume or request."
-        actions={
-          gate ? (
-            <Group justify="flex-end" wrap="nowrap" miw="11rem">
-              <PermissionGate verdict={gate} what="adding a quota">
-                <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setEditing({ quota: null })}>
-                  New quota
-                </Button>
-              </PermissionGate>
-            </Group>
-          ) : null
-        }
       />
       {Object.entries(waiting).map(([label, id]) => (
         <Notice key={label} tone="info" title="Waiting for approval" action={<HeldRequestLink id={id} />}>
@@ -300,6 +289,15 @@ export function QuotasView() {
               }}
             />
           </>
+        }
+        primary={
+          gate ? (
+            <PermissionGate verdict={gate} what="adding a quota">
+              <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setEditing({ quota: null })}>
+                New quota
+              </Button>
+            </PermissionGate>
+          ) : null
         }
       />
       <DataTable

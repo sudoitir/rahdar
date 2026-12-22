@@ -253,7 +253,7 @@ function TargetSummary({
   nodeName,
 }: Readonly<{ target: NonNullable<ConnectionCloseView['target']>; nodeName: string }>) {
   return (
-    <Stack gap="xs">
+    <Stack gap="var(--as-space-title)">
       <DescriptionList
         label="What this closes"
         items={[

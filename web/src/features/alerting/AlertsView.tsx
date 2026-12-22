@@ -1,9 +1,9 @@
 import { Tabs } from '@mantine/core';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
-import { TabsRow } from '../../kernel/operations/TabsRow.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
+import { TabsRow } from '../../ui/TabsRow.tsx';
 import { useFiringAlerts } from './api.ts';
 import { FiringPanel } from './FiringPanel.tsx';
 import { HistoryPanel } from './HistoryPanel.tsx';
@@ -46,7 +46,7 @@ export function AlertsView() {
         <Tabs.Panel value="rules">
           <RulesPanel clusterId={clusterId} />
         </Tabs.Panel>
-        <Tabs.Panel value="maintenance" pt="var(--as-space-controls)" keepMounted={false}>
+        <Tabs.Panel value="maintenance" pt="var(--as-space-title)" keepMounted={false}>
           <MaintenancePanel clusterId={clusterId} />
         </Tabs.Panel>
       </Tabs>

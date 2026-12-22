@@ -122,7 +122,7 @@ export function SubscriptionLifecycleActions({
           <PermissionGate verdict={deleteGate} what="deleting this subscription">
             <Button
               size="xs"
-              variant="default"
+              variant="danger"
               disabled={deleteGate.kind === 'blocked'}
               onClick={() => setDeleteOpen(true)}
             >

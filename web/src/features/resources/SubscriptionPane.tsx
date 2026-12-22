@@ -155,31 +155,33 @@ export function SubscriptionPane({
       </div>
       <Hour clusterId={clusterId} subscription={s} />
       {byNode ? (
-        <table className={classes.nodes}>
+        <table className={classes.nodes} aria-label="Nodes">
           <thead>
             <tr>
-              <th scope="col">Node</th>
               <th scope="col">{consumers}</th>
               <th scope="col">In flight</th>
               <th scope="col">Waiting</th>
             </tr>
           </thead>
-          <tbody>
-            {s.perNode.map((n) => (
-              <tr key={n.nodeId}>
-                <th scope="row">
+          {/* A node's name has a line to itself, so neither it nor a count is cut in the narrowest pane. */}
+          {s.perNode.map((n) => (
+            <tbody key={n.nodeId}>
+              <tr>
+                <th scope="rowgroup" colSpan={3}>
                   <span>
                     <NodeGlyph state={n.stale ? 'silent' : 'serving'} />
                     {n.nodeName}
                     {n.stale ? <em>old figures</em> : null}
                   </span>
                 </th>
+              </tr>
+              <tr>
                 <td>{count(n.consumerCount)}</td>
                 <td>{count(n.deliveringCount)}</td>
                 <td>{n.messageCount == null ? 'Unknown' : count(n.messageCount)}</td>
               </tr>
-            ))}
-          </tbody>
+            </tbody>
+          ))}
         </table>
       ) : null}
       <dl className={classes.facts}>

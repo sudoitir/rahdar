@@ -298,7 +298,7 @@ describe('MessageDetailPanel', () => {
     expect(await screen.findByRole('heading', { level: 3, name: 'Headers' })).toBeInTheDocument();
     const headers = screen.getByRole('group', { name: 'Message headers' });
     expect(within(headers).getByText('durable')).toBeInTheDocument();
-    expect(within(headers).getByText('8184 bytes')).toBeInTheDocument();
+    expect(within(headers).getByText('8,184 bytes')).toBeInTheDocument();
     expect(within(headers).getByText('never')).toBeInTheDocument();
     expect(within(headers).getByText('g-1')).toBeInTheDocument();
 

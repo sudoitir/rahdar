@@ -197,7 +197,7 @@ export function ConnectorView() {
           ) : null}
           <Button
             size="xs"
-            variant="default"
+            variant="danger"
             ms="lg"
             disabled={gate.kind === 'blocked' || waiting !== null}
             onClick={() => control('delete')}

@@ -170,7 +170,7 @@ export function HistogramBand({
     });
 
   return (
-    <div className={classes.band}>
+    <div className={classes.band} data-as-drawn-rows="">
       <div className={classes.bar}>
         <ul className={classes.legend} aria-label="Series">
           {shaped.series.map((s) => (

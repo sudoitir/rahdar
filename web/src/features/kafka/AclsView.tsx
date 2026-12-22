@@ -497,15 +497,15 @@ export function AclsView() {
                 Load more ACLs
               </Button>
             ) : null}
+          </>
+        }
+        primary={
+          <>
             <PermissionGate verdict={gate} what="adding an ACL">
               <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => setAdding(true)}>
                 Add an ACL
               </Button>
             </PermissionGate>
-          </>
-        }
-        primary={
-          <>
             <Button
               size="xs"
               variant="subtle"

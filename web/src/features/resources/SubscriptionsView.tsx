@@ -429,21 +429,7 @@ export function SubscriptionsView() {
 
   return (
     <Page fill>
-      <PageHeader
-        title={title}
-        actions={
-          mayCreate && createGate ? (
-            <PermissionGate
-              verdict={createGate}
-              what={kafka ? 'creating a group on a topic' : 'creating a subscription'}
-            >
-              <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreateOpen(true)}>
-                {createLabel}
-              </Button>
-            </PermissionGate>
-          ) : undefined
-        }
-      />
+      <PageHeader title={title} />
       <Split
         detailLabel="The open subscription"
         offered={offered !== undefined}
@@ -546,6 +532,17 @@ export function SubscriptionsView() {
                   ) : null}
                 </>
               ),
+              primary:
+                mayCreate && createGate ? (
+                  <PermissionGate
+                    verdict={createGate}
+                    what={kafka ? 'creating a group on a topic' : 'creating a subscription'}
+                  >
+                    <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreateOpen(true)}>
+                      {createLabel}
+                    </Button>
+                  </PermissionGate>
+                ) : undefined,
             }}
             rowMenu={{
               label: (r) => r.name,

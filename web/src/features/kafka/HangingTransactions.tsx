@@ -308,7 +308,10 @@ export function HangingTransactions({ clusterId }: Readonly<{ clusterId: string 
   }
 
   return (
-    <Section title="Hanging transactions" description="Transactions no timeout will end, found when you ask.">
+    <Section
+      title="Hanging transactions"
+      description="The coordinator has lost track of these, so no timeout ends them."
+    >
       <Toolbar
         label="Hanging transactions search"
         start={

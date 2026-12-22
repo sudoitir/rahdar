@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Group, Button, Select, TextInput } from '@mantine/core';
+import { Button, Select, TextInput } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
@@ -87,21 +87,7 @@ export function ConnectView() {
 
   return (
     <Page fill>
-      <PageHeader
-        title="Kafka Connect"
-        description="The connectors of this cluster, failed ones first."
-        actions={
-          createGate ? (
-            <Group justify="flex-end" wrap="nowrap" miw="11rem">
-              <PermissionGate verdict={createGate} what="creating a connector">
-                <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreating(true)}>
-                  New connector
-                </Button>
-              </PermissionGate>
-            </Group>
-          ) : null
-        }
-      />
+      <PageHeader title="Kafka Connect" description="The connectors of this cluster, failed ones first." />
       <Toolbar
         label="Connector filters"
         start={
@@ -127,6 +113,15 @@ export function ConnectView() {
               }}
             />
           </>
+        }
+        primary={
+          createGate ? (
+            <PermissionGate verdict={createGate} what="creating a connector">
+              <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreating(true)}>
+                New connector
+              </Button>
+            </PermissionGate>
+          ) : null
         }
       />
       {unreachable ? (

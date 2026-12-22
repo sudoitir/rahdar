@@ -255,7 +255,7 @@ export function channelColumns({ now, controls }: ChannelRows): Column<Notificat
       cell: (c) => createElement(ChannelActions, { channel: c, controls }),
       kind: 'status',
       // Four icons side by side.
-      min: 20,
+      min: 17,
       priority: 'essential',
     },
   ];

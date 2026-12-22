@@ -96,20 +96,25 @@ export function ResultGrid({
           return freshKeys?.has(key) ? classes.fresh : undefined;
         }}
         onAtTopChange={onAtTopChange}
-        // The pill leads the grid's control row, beside Columns: it never covers a row or the header.
+        // They stand with Columns on the line of the tabs, so new rows arriving never push the grid down, and the pill
+        // never covers a row or the header.
         toolbar={{
-          start:
-            newCount > 0 ? (
-              <Button size="compact-xs" radius="xl" className={classes.pill} onClick={showNew}>
-                {`${live ? '' : 'Load '}${formatNumber(newCount)} ${live ? 'new' : 'more'}`}
-              </Button>
-            ) : null,
-          end:
-            untimed > 0 && !queryOrdered ? (
-              <span className={classes.untimed}>
-                {untimed === 1 ? '1 row has no time, listed last' : `${untimed} rows have no time, listed last`}
-              </span>
-            ) : null,
+          end: (
+            <>
+              {untimed > 0 && !queryOrdered ? (
+                <span className={classes.untimed}>
+                  {untimed === 1
+                    ? '1 row has no time, listed last'
+                    : `${formatNumber(untimed)} rows have no time, listed last`}
+                </span>
+              ) : null}
+              {newCount > 0 ? (
+                <Button size="compact-xs" radius="xl" className={classes.pill} onClick={showNew}>
+                  {`${live ? '' : 'Load '}${formatNumber(newCount)} ${live ? 'new' : 'more'}`}
+                </Button>
+              ) : null}
+            </>
+          ),
         }}
       />
     </div>

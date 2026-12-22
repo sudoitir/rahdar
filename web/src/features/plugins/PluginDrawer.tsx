@@ -288,7 +288,7 @@ function ActionsTab({
         .map((a) => (
           <Button
             key={a.key}
-            variant="default"
+            variant={a.key === 'uninstall' || a.key === 'purge' ? 'danger' : 'default'}
             className={styles.start}
             disabled={!canInstall}
             onClick={() => onPick(a.key)}

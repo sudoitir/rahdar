@@ -77,7 +77,7 @@
 .sections {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xl);
+  gap: var(--as-space-group);
 }
 
 /* A control that sits on the start side of its column instead of stretching across it. */
