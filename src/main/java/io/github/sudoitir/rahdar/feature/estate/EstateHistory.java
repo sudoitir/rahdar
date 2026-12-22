@@ -1,15 +1,13 @@
 package io.github.sudoitir.rahdar.feature.estate;
 
 import io.github.sudoitir.openbroker.model.MetricKeys;
-import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleRegistry;
 import io.github.sudoitir.rahdar.kernel.security.NoCaller;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
-import io.github.sudoitir.rahdar.platform.scrape.MetricSampleStore;
-import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.ClusterBucket;
 import io.github.sudoitir.rahdar.platform.scrape.MetricWindow;
 import io.github.sudoitir.rahdar.platform.scrape.MetricWindow.Window;
+import io.github.sudoitir.rahdar.platform.scrape.SeriesHistory;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -28,11 +26,11 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * The estate's history from {@code metric_sample}, one read for every registered cluster per range and bucket,
+ * The estate's history, one read for every registered cluster per range and bucket,
  * shared by every viewer (ADR-0245). A read is built once at a time (single flight, as {@link EstateDigests}), with no
  * signed-in caller, so it can never carry the permissions of whoever asked first; filtering it for a caller is
  * {@link EstateSeriesService}'s job. It holds for as long as its newest complete bucket is the newest: one step. A
- * statement that fails or runs past {@link #TIMEOUT} fails history alone, and is held for that one step so a slow
+ * statement that fails or runs past {@link #TIMEOUT} fails history alone, and is held for {@link #RETRY} so a slow
  * database is not asked again on every request.
  */
 @Slf4j
@@ -46,9 +44,6 @@ public class EstateHistory {
     static final String ENQUEUED = MetricKeys.ENQUEUED.name();
     static final String ACKNOWLEDGED = MetricKeys.ACKNOWLEDGED.name();
     static final String BACKLOG = MetricKeys.BACKLOG.name();
-
-    /** A store that keeps everything is read as far back as this. */
-    private static final Duration FOREVER = Duration.ofDays(3650);
 
     /**
      * What one read holds.
@@ -78,14 +73,24 @@ public class EstateHistory {
         }
     }
 
-    private record Held(Instant to, CompletableFuture<Read> read) {}
+    /** How long a failure is held: a slow database is not asked again at once, and a long range not only after a day. */
+    private static final Duration RETRY = Duration.ofMinutes(1);
+
+    private record Held(Instant to, Instant since, CompletableFuture<Read> read) {
+
+        boolean serves(Instant end, Instant now) {
+            boolean failed = read.isDone()
+                    && !read.isCompletedExceptionally()
+                    && !read.join().readable();
+            return to.equals(end) && !(failed && now.isAfter(since.plus(RETRY)));
+        }
+    }
 
     private final ClusterDirectory directory;
-    private final MetricSamples samples;
-    private final LifecycleRegistry lifecycle;
+    private final SeriesHistory history;
     private final Clock clock;
 
-    /** One entry per range, so never more than five. */
+    /** One entry per range. */
     private final ConcurrentMap<EstateRange, Held> held = new ConcurrentHashMap<>();
 
     /** The range's read for its newest bucket; concurrent callers wait for one build. */
@@ -94,10 +99,10 @@ public class EstateHistory {
         Instant to = range.to(now);
         CompletableFuture<Read> mine = new CompletableFuture<>();
         Held winner = held.compute(
-                range, (k, current) -> current != null && current.to().equals(to) ? current : new Held(to, mine));
+                range, (k, current) -> current != null && current.serves(to, now) ? current : new Held(to, now, mine));
         if (winner.read() == mine) {
             try {
-                mine.complete(NoCaller.run(() -> build(range, to, now)));
+                mine.complete(NoCaller.run(() -> build(range, to)));
             } catch (Throwable failure) {
                 held.remove(range, winner);
                 mine.completeExceptionally(failure);
@@ -116,19 +121,19 @@ public class EstateHistory {
         }
     }
 
-    private Read build(EstateRange range, Instant to, Instant now) {
+    private Read build(EstateRange range, Instant to) {
         Instant from = to.minus(range.window());
-        Duration retention = lifecycle.retention(MetricSampleStore.ID).orElse(FOREVER);
-        Window window = MetricWindow.clamp(from.minus(range.window()), to, range.step(), retention, now);
+        Duration retention = history.retention();
+        Window window = history.window(from.minus(range.window()), to, range.step());
         String reason = adjustment(range, from, window, retention);
         Instant currentFrom = window.from().isAfter(from) ? window.from() : from;
         try {
             List<UUID> ids =
                     directory.clusters().stream().map(RegisteredCluster::getId).toList();
-            List<ClusterBucket> rates = samples.rateSeriesByCluster(
-                    ids, List.of(ENQUEUED, ACKNOWLEDGED), window.from(), to, window.step(), TIMEOUT);
+            List<ClusterBucket> rates = history.byCluster(
+                    false, ids, List.of(ENQUEUED, ACKNOWLEDGED), window.from(), to, window.step(), TIMEOUT);
             List<ClusterBucket> backlog =
-                    samples.gaugeTotalByCluster(ids, BACKLOG, window.from(), to, window.step(), TIMEOUT);
+                    history.byCluster(true, ids, List.of(BACKLOG), window.from(), to, window.step(), TIMEOUT);
             Map<UUID, Map<String, NavigableMap<Instant, Double>>> byCluster = new HashMap<>();
             for (ClusterBucket b : rates) {
                 put(byCluster, b);
@@ -170,7 +175,7 @@ public class EstateHistory {
                     .append(" points. ");
         }
         if (window.from().isAfter(from)) {
-            reason.append("Samples are kept for ")
+            reason.append("History is kept for ")
                     .append(retention.toDays())
                     .append(" days, so the window starts later.");
         }

@@ -218,6 +218,28 @@ class AuditStoreTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aDisabledHoldPluginStillRefusesThePurgeUntilItIsUninstalled() {
+        String id = "audit-store-test-hold";
+        AuditReceiverFixtures.installHolder(jdbc, id);
+        try {
+            jdbc.update("UPDATE plugin_install SET status = 'disabled' WHERE id = ?", id);
+            settings.put(RETENTION, "30d");
+
+            housekeeper.purgeAll();
+
+            assertThat(count(OLD)).isEqualTo(5);
+            assertThat(purgeStatus.all().get("audit").error()).contains(id, "is disabled", "uninstall it");
+
+            jdbc.update("UPDATE plugin_install SET status = 'uninstalled' WHERE id = ?", id);
+            housekeeper.purgeAll();
+
+            assertThat(count(OLD)).isZero();
+        } finally {
+            AuditReceiverFixtures.removeHolder(jdbc, id);
+        }
+    }
+
+    @Test
     void aHoldThatNamesTooManyRefusesThePurge() {
         TestHold hold = new TestHold();
         hold.holds = Collections.nCopies(201, new AuditHold(null, null, null, null, "NOTHING", null, null));

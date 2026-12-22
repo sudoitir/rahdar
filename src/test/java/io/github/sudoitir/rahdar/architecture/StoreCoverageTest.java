@@ -24,7 +24,8 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
  */
 class StoreCoverageTest extends PostgresIntegrationTest {
 
-    private static final Pattern CREATE = Pattern.compile("^CREATE TABLE (\\w+)", Pattern.MULTILINE);
+    private static final Pattern CREATE =
+            Pattern.compile("^CREATE TABLE (\\w+)\\b(?! PARTITION OF)", Pattern.MULTILINE);
 
     /** Tables that do not grow with use, and why. */
     private static final Map<String, String> BOUNDED_BY_DESIGN = Map.ofEntries(
@@ -38,6 +39,9 @@ class StoreCoverageTest extends PostgresIntegrationTest {
             Map.entry(
                     "cluster_feature_ledger",
                     "current state: one row per cluster, rewritten in place by its owner's assessment and removed with its cluster"),
+            Map.entry(
+                    "cluster_feature_refusal",
+                    "current state: at most one row per cluster and feature, deleted when the feature works or is checked again"),
             Map.entry(
                     "cluster_kind",
                     "configuration: the kinds of the cluster's system, a few rows per cluster, removed with its cluster"),
@@ -95,12 +99,16 @@ class StoreCoverageTest extends PostgresIntegrationTest {
             Map.entry("plugin_upload", "trimmed to a day on every upload"),
             Map.entry("rahdar_config_property", "configuration"),
             Map.entry("rahdar_setting", "configuration: one row per overridden setting"),
+            Map.entry("commit_counter", "a single row: what a transaction id is raised by to make a position"),
+            Map.entry("commit_counter_break", "written once, by the upgrade: one row per earlier restore it found"),
             Map.entry("audit_feed_state", "a single row: when the trail is complete from"),
             Map.entry("audit_receiver", "one row per audit receiver plugin, removed when it is uninstalled"),
             Map.entry(
                     "audit_receiver_gap",
                     "deleted once audited and delivered, so it holds only the gaps not yet told, and goes with its receiver"),
             Map.entry("job_run", "one row per installation-wide job"),
+            Map.entry("job_run_log", "the last 50 runs of each installation-wide job"),
+            Map.entry("metric_packing", "a single row: until when the samples are packed"),
             Map.entry("shedlock", "one row per installation-wide job"),
             Map.entry("cluster_lease", "one row per cluster, removed with it"),
             Map.entry("broker_identity", "one row per broker of a registered cluster, removed with it"),

@@ -88,18 +88,28 @@ export function troubledOf(
   };
 }
 
-const bySystem = (item: OverviewAttentionItem) => item.source !== 'alerts' && item.source !== 'stalled';
+/** The sources whose items are subscriptions of the cluster. */
+const STALLED = 'stalled';
+const NEW_DEAD_LETTERS = 'new-dead-letters';
+const ofSubscription = (item: OverviewAttentionItem) => item.source === STALLED || item.source === NEW_DEAD_LETTERS;
+const bySystem = (item: OverviewAttentionItem) => item.source !== 'alerts' && !ofSubscription(item);
 const TONE = { CRITICAL: 'danger', WARNING: 'warning', INFO: 'quiet' } as const;
 const withoutStop = (words: string) => words.replace(/\.$/, '');
 
 /** What the id of an item says after its source: an alert's number, a subscription's id. */
 const idOf = (item: OverviewAttentionItem) => item.id.slice(item.source.length + 1);
 
-/** Where an item opens: a stalled subscription opens itself, and not the list it is in. */
+/** Where an item opens: a subscription opens itself, and not the list it is in. */
 const opens = (clusterId: string, item: OverviewAttentionItem) =>
-  item.source === 'stalled'
+  ofSubscription(item)
     ? { to: `/clusters/${clusterId}/subscriptions`, search: { subscription: idOf(item) } }
     : placeAt(clusterId, item.path ?? 'topology');
+
+function gravityOf(item: OverviewAttentionItem, health: ClusterOverviewView['health']): number {
+  if (item.source === NEW_DEAD_LETTERS) return GRAVITY.deadLetters;
+  const gravest = health.level === 'CRITICAL' && health.notes.at(0)?.startsWith(item.subject);
+  return bySystem(item) && gravest ? GRAVITY.cluster : GRAVITY.rest;
+}
 
 /**
  * What the server says needs attention and no line of the page says: what the system itself reports, and an alert or a
@@ -109,8 +119,9 @@ export function uncovered(overview: ClusterOverviewView, named: readonly Trouble
   const { clusterId, attention, health } = overview;
   const covered = (item: OverviewAttentionItem) => {
     if (item.source === 'alerts') return named.some((t) => t.alerts?.includes(Number(idOf(item))));
-    if (item.source === 'stalled') {
-      return named.some((t) => t.lane?.unattended && t.search?.subscription === idOf(item));
+    if (ofSubscription(item)) {
+      const said = item.source === STALLED ? 'unattended' : 'deadLetters';
+      return named.some((t) => t.lane?.[said] && t.search?.subscription === idOf(item));
     }
     // A node of a cluster nobody reaches is part of that one cause.
     const lost = health.reachability === 'UNREACHABLE' && overview.nodes.items.some((n) => n.name === item.subject);
@@ -122,10 +133,7 @@ export function uncovered(overview: ClusterOverviewView, named: readonly Trouble
       key: `attention:${item.id}`,
       kind: 'finding' as const,
       // The sentence that makes the cluster critical was left to this line, which says the same.
-      gravity:
-        bySystem(item) && health.level === 'CRITICAL' && health.notes.at(0)?.startsWith(item.subject)
-          ? GRAVITY.cluster
-          : GRAVITY.rest,
+      gravity: gravityOf(item, health),
       name: item.subject,
       clusterId,
       clusterName: '',
@@ -162,7 +170,7 @@ function unreadOf({ attention, figures }: ClusterOverviewView, unread: Unread): 
   const said: string[] = [];
   if (unread.listing) said.push('The largest backlogs could not be read.');
   // The server lists stalled subscriptions among its sources wherever it judges them.
-  const judges = attention.sources.some((s) => s.id === 'stalled') || figures.state === 'UNAVAILABLE';
+  const judges = attention.sources.some((s) => s.id === STALLED) || figures.state === 'UNAVAILABLE';
   if (unread.health) {
     said.push(
       judges

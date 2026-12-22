@@ -77,7 +77,7 @@ function serve({
   permissions?: string[];
   system?: object;
   kinds?: object[];
-  states?: Record<string, 'UNAVAILABLE'>;
+  states?: Record<string, 'UNAVAILABLE' | 'REFUSED'>;
 } = {}) {
   server.use(
     http.get('*/api/v1/auth/me', () =>
@@ -346,6 +346,14 @@ describe('ResourceView page structure', () => {
       expect(
         await screen.findByText('Creating a destination needs the destination:create permission.'),
       ).toBeInTheDocument();
+    });
+
+    it('stays, disabled, when the broker refuses the account to manage destinations', async () => {
+      serve({ system: ARTEMIS_SYSTEM, kinds: ARTEMIS_KINDS, states: { 'destinations.manage': 'REFUSED' } });
+      renderWithProviders(<ResourceView kind="destinations" />);
+
+      await waitFor(() => expect(screen.getByRole('button', { name: 'New destination' })).toBeDisabled());
+      expect(screen.getByRole('button', { name: 'Why creating a destination is unavailable' })).toBeEnabled();
     });
 
     it('is not offered when the cluster cannot manage destinations', async () => {

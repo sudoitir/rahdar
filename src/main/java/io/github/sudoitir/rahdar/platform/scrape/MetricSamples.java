@@ -8,8 +8,12 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
+import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -18,7 +22,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * Bucketed reads over {@code metric_sample} (metrics spec, ADR-0033). JDBC, no JPA
+ * Bucketed reads over the stored samples (metrics spec, ADR-0033, ADR-0287). JDBC, no JPA
  * entity — an analytic read of a partitioned, disposable cache, the same shape as
  * {@code subscription_snapshot}'s bulk-upsert path (ADR-0016).
  *
@@ -45,6 +49,7 @@ public class MetricSamples {
     private static final String NODE_ID = "node_id";
     private static final String CLUSTER_ID = "cluster_id";
     private static final String BUCKET = "bucket";
+    private static final String METRIC = "metric";
 
     public record Bucket(Instant ts, double value, Double peak) {}
 
@@ -53,6 +58,44 @@ public class MetricSamples {
 
     /** One node's bucket of a per-node series (ADR-0110). */
     public record NodeBucket(UUID nodeId, Instant ts, double value, Double peak) {}
+
+    /**
+     * Every sample with what it measures, wherever it is held: the hours not packed yet, the packed ones, and what a
+     * release before ADR-0287 stored. The conditions of the query around it reach each part, but not through the
+     * hour of a packed row, so the start of the window is named here as well.
+     */
+    private static final String SAMPLES = """
+                (
+                    SELECT ts, value, subject_kind, subject_path, metric, cluster_id, node_id FROM metric_sample
+                    UNION ALL
+                    SELECT r.ts, r.value, s.subject_kind, s.subject_path, s.metric, s.cluster_id, s.node_id
+                      FROM metric_series s JOIN metric_recent r ON r.series_id = s.id
+                     WHERE r.ts >= (SELECT packed_until FROM metric_packing)
+                    UNION ALL
+                    SELECT c.hour + u.at * interval '1 millisecond', u.value,
+                           s.subject_kind, s.subject_path, s.metric, s.cluster_id, s.node_id
+                      FROM metric_series s JOIN metric_chunk c ON c.series_id = s.id,
+                           unnest(c.offsets, c.samples) AS u(at, value)
+                     WHERE c.hour > CAST(:from AS timestamptz) - interval '1 hour' AND c.hour < CAST(:to AS timestamptz)
+                ) samples
+            """;
+
+    /** {@link #SAMPLES} for a read that begins at {@code :lookbackFrom}. */
+    private static final String SAMPLES_LOOKING_BACK = """
+                (
+                    SELECT ts, value, subject_kind, subject_path, metric, cluster_id, node_id FROM metric_sample
+                    UNION ALL
+                    SELECT r.ts, r.value, s.subject_kind, s.subject_path, s.metric, s.cluster_id, s.node_id
+                      FROM metric_series s JOIN metric_recent r ON r.series_id = s.id
+                     WHERE r.ts >= (SELECT packed_until FROM metric_packing)
+                    UNION ALL
+                    SELECT c.hour + u.at * interval '1 millisecond', u.value,
+                           s.subject_kind, s.subject_path, s.metric, s.cluster_id, s.node_id
+                      FROM metric_series s JOIN metric_chunk c ON c.series_id = s.id,
+                           unnest(c.offsets, c.samples) AS u(at, value)
+                     WHERE c.hour > CAST(:lookbackFrom AS timestamptz) - interval '1 hour' AND c.hour < CAST(:to AS timestamptz)
+                ) samples
+            """;
 
     private final NamedParameterJdbcTemplate jdbc;
     private final SettingsService settings;
@@ -117,12 +160,29 @@ public class MetricSamples {
         String sql = """
                 SELECT s.subscription, s.node_id, last.ts, last.value
                   FROM subscription_snapshot s
+                  LEFT JOIN metric_series e
+                         ON e.cluster_id = :clusterId AND e.subject_kind = 'QUEUE' AND e.metric = :metric
+                        AND e.subject_path = s.subscription AND e.node_id = s.node_id
                   LEFT JOIN LATERAL (
-                       SELECT m.ts, m.value FROM metric_sample m
-                        WHERE m.cluster_id = :clusterId AND m.subject_kind = 'QUEUE'
-                          AND m.subject_path = s.subscription AND m.metric = :metric AND m.node_id = s.node_id
-                          AND m.ts >= :from AND m.ts < :to
-                        ORDER BY m.ts DESC LIMIT %d) last ON true
+                       SELECT ts, value FROM (
+                         (SELECT r.ts, r.value FROM metric_recent r
+                           WHERE r.series_id = e.id AND r.ts >= :from AND r.ts < :to
+                             AND r.ts >= (SELECT packed_until FROM metric_packing)
+                           ORDER BY r.ts DESC LIMIT %1$d)
+                         UNION ALL
+                         (SELECT c.hour + u.at * interval '1 millisecond', u.value
+                            FROM metric_chunk c, unnest(c.offsets, c.samples) AS u(at, value)
+                           WHERE c.series_id = e.id AND c.hour < :to
+                             AND c.hour > CAST(:from AS timestamptz) - interval '1 hour'
+                             AND c.hour + u.at * interval '1 millisecond' >= :from
+                             AND c.hour + u.at * interval '1 millisecond' < :to)
+                         UNION ALL
+                         (SELECT m.ts, m.value FROM metric_sample m
+                           WHERE m.cluster_id = :clusterId AND m.subject_kind = 'QUEUE'
+                             AND m.subject_path = s.subscription AND m.metric = :metric AND m.node_id = s.node_id
+                             AND m.ts >= :from AND m.ts < :to
+                           ORDER BY m.ts DESC LIMIT %1$d)) found
+                        ORDER BY ts DESC LIMIT %1$d) last ON true
                  WHERE s.cluster_id = :clusterId
                 """.formatted(LAST_SAMPLES);
         // The database stamps samples with its own clock, which may run ahead of this one.
@@ -187,7 +247,7 @@ public class MetricSamples {
     private static final String MOVED = """
             SELECT subject_path, node_id, ts,
                    GREATEST(value - lag(value) OVER (PARTITION BY subject_path, node_id ORDER BY ts), 0) AS moved
-              FROM metric_sample
+              FROM """ + SAMPLES + """
              WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
                AND ts >= :from AND ts < :to""";
 
@@ -262,6 +322,110 @@ public class MetricSamples {
         return out;
     }
 
+    /** A sample that differs from the one before it on its node, or is the first or the last one there. */
+    record Move(String subject, UUID nodeId, String metric, Instant at, double value) {}
+
+    /**
+     * The samples of a few queues in which something changed, with the first and the last of each series, in the order
+     * they were taken. A queue at rest costs two rows, however long the window.
+     */
+    List<Move> moves(
+            UUID clusterId, Collection<String> metrics, Collection<String> subjects, Instant from, Instant now) {
+        String sql = """
+                SELECT subject_path, node_id, metric, ts, value
+                  FROM (SELECT subject_path, node_id, metric, ts, value,
+                               lag(value) OVER series AS before, lead(ts) OVER series AS next_ts
+                          FROM """ + SAMPLES + """
+                         WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric IN (:metrics)
+                           AND subject_path IN (:subjects)
+                           AND ts >= :from AND ts < :to
+                        WINDOW series AS (PARTITION BY subject_path, node_id, metric ORDER BY ts)) moved
+                 WHERE before IS NULL OR next_ts IS NULL OR before <> value
+                 ORDER BY ts
+                """;
+        // The database stamps samples with its own clock, which may run ahead of this one.
+        MapSqlParameterSource p = new MapSqlParameterSource()
+                .addValue("clusterId", clusterId)
+                .addValue("metrics", metrics)
+                .addValue("subjects", subjects)
+                .addValue("from", Timestamp.from(from))
+                .addValue("to", Timestamp.from(now.plus(Duration.ofMinutes(5))));
+        return jdbc.query(
+                sql,
+                p,
+                (rs, i) -> new Move(
+                        rs.getString(SUBJECT_PATH),
+                        rs.getObject(NODE_ID, UUID.class),
+                        rs.getString(METRIC),
+                        rs.getTimestamp("ts").toInstant(),
+                        rs.getDouble("value")));
+    }
+
+    /**
+     * When each node of the cluster was first sampled in the window. A few index probes for each series, so the cost
+     * does not grow with the window. What a release before ADR-0287 stored is found through the snapshot, which keeps
+     * the rows of a node that stopped answering.
+     */
+    Map<UUID, Instant> firstSampled(UUID clusterId, String metric, Instant from, Instant now) {
+        String sql = """
+                SELECT node_id, min(ts) AS ts FROM (
+                    SELECT s.node_id, m.ts
+                      FROM subscription_snapshot s CROSS JOIN LATERAL (
+                           SELECT ts FROM metric_sample
+                            WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
+                              AND subject_path = s.subscription AND node_id = s.node_id
+                              AND ts >= :from AND ts < :to
+                            ORDER BY ts LIMIT 1) m
+                     WHERE s.cluster_id = :clusterId
+                    UNION ALL
+                    SELECT s.node_id, r.ts
+                      FROM metric_series s CROSS JOIN LATERAL (
+                           SELECT ts FROM metric_recent
+                            WHERE series_id = s.id AND ts >= :from AND ts < :to
+                              AND ts >= (SELECT packed_until FROM metric_packing)
+                            ORDER BY ts LIMIT 1) r
+                     WHERE s.cluster_id = :clusterId AND s.subject_kind = 'QUEUE' AND s.metric = :metric
+                    UNION ALL
+                    SELECT s.node_id, c.hour + u.at * interval '1 millisecond'
+                      FROM metric_series s CROSS JOIN LATERAL (
+                           SELECT hour, offsets FROM metric_chunk
+                            WHERE series_id = s.id AND hour < :to
+                              AND hour > CAST(:from AS timestamptz) - interval '1 hour'
+                            ORDER BY hour LIMIT 2) c
+                           CROSS JOIN LATERAL unnest(c.offsets) AS u(at)
+                     WHERE s.cluster_id = :clusterId AND s.subject_kind = 'QUEUE' AND s.metric = :metric
+                       AND c.hour + u.at * interval '1 millisecond' >= :from
+                       AND c.hour + u.at * interval '1 millisecond' < :to) found
+                 WHERE node_id IS NOT NULL
+                 GROUP BY node_id
+                """;
+        Map<UUID, Instant> out = new HashMap<>();
+        jdbc.query(sql, windowParams(clusterId, metric, from, now), rs -> {
+            out.put(rs.getObject(NODE_ID, UUID.class), rs.getTimestamp("ts").toInstant());
+        });
+        return out;
+    }
+
+    /** Which of these queues ever had more than zero of a gauge, as far back as samples are kept. */
+    public Set<String> everAboveZero(UUID clusterId, String metric, Collection<String> subjects) {
+        String sql = """
+                SELECT subject_path FROM metric_sample
+                 WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
+                   AND subject_path IN (:subjects) AND value > 0
+                UNION
+                SELECT s.subject_path FROM metric_series s
+                 WHERE s.cluster_id = :clusterId AND s.subject_kind = 'QUEUE' AND s.metric = :metric
+                   AND s.subject_path IN (:subjects)
+                   AND (EXISTS (SELECT 1 FROM metric_recent r WHERE r.series_id = s.id AND r.value > 0)
+                        OR EXISTS (SELECT 1 FROM metric_chunk c WHERE c.series_id = s.id AND c.peak > 0))
+                """;
+        MapSqlParameterSource p = new MapSqlParameterSource()
+                .addValue("clusterId", clusterId)
+                .addValue(METRIC, metric)
+                .addValue("subjects", subjects);
+        return new HashSet<>(jdbc.queryForList(sql, p, String.class));
+    }
+
     /**
      * The per-second slope of a gauge per subject over a window, by least-squares
      * regression (ADR-0089). Answers "is this climbing, and how fast" where
@@ -286,7 +450,7 @@ public class MetricSamples {
                 SELECT subject_path, sum(slope) AS slope
                   FROM (SELECT subject_path,
                                regr_slope(value, EXTRACT(EPOCH FROM ts)) AS slope
-                          FROM metric_sample
+                          FROM """ + SAMPLES + """
                          WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
                            AND ts >= :from AND ts < :to
                          GROUP BY subject_path, node_id
@@ -344,36 +508,45 @@ public class MetricSamples {
     /** As {@link #gaugeTotalByCluster(Collection, String, Instant, Instant, Duration)}; the statement gives up after {@code timeout}. */
     public List<ClusterBucket> gaugeTotalByCluster(
             Collection<UUID> clusterIds, String metric, Instant from, Instant to, Duration step, Duration timeout) {
-        if (clusterIds.isEmpty()) {
-            return List.of();
-        }
+        return byCluster(clusterIds, metric, from, to, step, timeout, true);
+    }
+
+    /** {@link #gaugeTotalByCluster} worked out from every queue's own samples. */
+    List<ClusterBucket> addedUpGauge(
+            Collection<UUID> clusterIds,
+            Collection<String> metrics,
+            Instant from,
+            Instant to,
+            Duration step,
+            Duration timeout) {
         String sql = """
                 WITH samples AS (
-                  SELECT cluster_id, ts, value,
+                  SELECT cluster_id, metric, ts, value,
                          lead(ts) OVER w AS next_ts,
                          ts - lag(ts) OVER w AS gap
-                    FROM metric_sample
-                   WHERE cluster_id IN (:clusterIds) AND subject_kind = 'QUEUE' AND metric = :metric
+                    FROM """ + SAMPLES_LOOKING_BACK + """
+                   WHERE cluster_id IN (:clusterIds) AND subject_kind = 'QUEUE' AND metric IN (:metrics)
                      AND ts >= :lookbackFrom AND ts < :to
-                  WINDOW w AS (PARTITION BY cluster_id, subject_path, node_id ORDER BY ts)
+                  WINDOW w AS (PARTITION BY cluster_id, metric, subject_path, node_id ORDER BY ts)
                 ), spans AS (
                   -- The bucket ends at which this sample is the queue's latest, still-fresh value.
-                  SELECT cluster_id, value,
-                         date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01')
+                  SELECT cluster_id, metric, value,
+                         date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00')
                              + make_interval(secs => :stepSeconds) AS first_end,
                          LEAST(COALESCE(next_ts, 'infinity'),
                                ts + COALESCE(gap, make_interval(secs => :fallbackSeconds)) * 1.5,
                                CAST(:to AS timestamptz) + make_interval(secs => :stepSeconds)) AS last_end
                     FROM samples
                 )
-                SELECT cluster_id, bucket_end - make_interval(secs => :stepSeconds) AS bucket, sum(value) AS v
+                SELECT cluster_id, metric, bucket_end - make_interval(secs => :stepSeconds) AS bucket, sum(value) AS v
                   FROM spans, generate_series(first_end, last_end, make_interval(secs => :stepSeconds)) AS bucket_end
                  WHERE bucket_end - make_interval(secs => :stepSeconds)
-                           >= date_bin(make_interval(secs => :stepSeconds), CAST(:from AS timestamptz), TIMESTAMPTZ '2000-01-01')
+                           >= date_bin(make_interval(secs => :stepSeconds), CAST(:from AS timestamptz), TIMESTAMPTZ '2000-01-01 00:00+00')
                    AND bucket_end - make_interval(secs => :stepSeconds) < :to
-                 GROUP BY cluster_id, bucket_end ORDER BY cluster_id, bucket_end
+                 GROUP BY cluster_id, metric, bucket_end ORDER BY cluster_id, metric, bucket_end
                 """;
-        MapSqlParameterSource p = clusterParams(clusterIds, metric, from, to, step)
+        MapSqlParameterSource p = clusterParams(clusterIds, null, from, to, step)
+                .addValue("metrics", metrics)
                 .addValue("fallbackSeconds", (double) lookback().toSeconds());
         return template(timeout)
                 .query(
@@ -381,7 +554,7 @@ public class MetricSamples {
                         p,
                         (rs, i) -> new ClusterBucket(
                                 rs.getObject(CLUSTER_ID, UUID.class),
-                                metric,
+                                rs.getString(METRIC),
                                 rs.getTimestamp(BUCKET).toInstant(),
                                 rs.getDouble("v")));
     }
@@ -404,16 +577,27 @@ public class MetricSamples {
             Instant to,
             Duration step,
             Duration timeout) {
-        if (clusterIds.isEmpty() || metrics.isEmpty()) {
-            return List.of();
-        }
+        return metrics.stream()
+                .sorted()
+                .flatMap(metric -> byCluster(clusterIds, metric, from, to, step, timeout, false).stream())
+                .toList();
+    }
+
+    /** {@link #rateSeriesByCluster} worked out from every queue's own samples. */
+    List<ClusterBucket> addedUpRate(
+            Collection<UUID> clusterIds,
+            Collection<String> metrics,
+            Instant from,
+            Instant to,
+            Duration step,
+            Duration timeout) {
         String sql = """
                 SELECT cluster_id, metric, bucket, sum(delta) / :stepSeconds AS v
                   FROM (SELECT cluster_id, metric, bucket, GREATEST(value - previous, 0) AS delta
                           FROM (SELECT cluster_id, metric, ts, value,
-                                       date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01') AS bucket,
+                                       date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket,
                                        lag(value) OVER (PARTITION BY cluster_id, metric, subject_path, node_id ORDER BY ts) AS previous
-                                  FROM metric_sample
+                                  FROM """ + SAMPLES_LOOKING_BACK + """
                                  WHERE cluster_id IN (:clusterIds) AND subject_kind = 'QUEUE' AND metric IN (:metrics)
                                    AND ts >= :lookbackFrom AND ts < :to) samples
                          -- Tested before the clamp: GREATEST skips NULLs, so it would read "no predecessor" as 0.
@@ -428,9 +612,105 @@ public class MetricSamples {
                         p,
                         (rs, i) -> new ClusterBucket(
                                 rs.getObject(CLUSTER_ID, UUID.class),
-                                rs.getString("metric"),
+                                rs.getString(METRIC),
                                 rs.getTimestamp(BUCKET).toInstant(),
                                 rs.getDouble("v")));
+    }
+
+    /** The subject kind of a cluster's own series: a total for each minute, written by {@link MetricTotals}. */
+    static final String TOTAL = "CLUSTER";
+
+    private static final String TOTALS = """
+            SELECT cluster_id, date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket,
+                   min(ts) AS first, max(ts) AS last, sum(value) AS added,
+                   (array_agg(value ORDER BY ts DESC))[1] AS at_end,
+                   array_agg(before ORDER BY ts) FILTER (WHERE ts - before > interval '90 seconds') AS gap_after,
+                   array_agg(ts ORDER BY ts) FILTER (WHERE ts - before > interval '90 seconds') AS gap_until
+              FROM (SELECT cluster_id, ts, value, lag(ts) OVER (PARTITION BY cluster_id ORDER BY ts) AS before
+                      FROM """ + SAMPLES + """
+                     WHERE cluster_id IN (:clusterIds) AND subject_kind = 'CLUSTER' AND metric = :metric
+                       AND ts >= :from AND ts < :to) totals
+             GROUP BY cluster_id, bucket ORDER BY cluster_id, bucket
+            """;
+
+    /** Minutes without a total: what is in them is added up from the queues. */
+    private record Gap(Instant from, Instant until) {}
+
+    /** One cluster's buckets as they are put together, and the gaps still to be filled. */
+    private static final class Assembly {
+        private final NavigableMap<Instant, Double> buckets = new TreeMap<>();
+        private final List<Gap> gaps = new ArrayList<>();
+        private Instant until;
+
+        void gap(Instant from, Instant until) {
+            if (from.isBefore(until)) {
+                gaps.add(new Gap(from, until));
+            }
+        }
+    }
+
+    /**
+     * A cluster's buckets from its totals of each minute, which cost the same however many queues it has. Minutes
+     * without a total are added up from the queues here: the newest ones, those before an earlier release was replaced,
+     * and any in between. A minute in which nothing was sampled costs nothing to add up.
+     */
+    private List<ClusterBucket> byCluster(
+            Collection<UUID> clusterIds,
+            String metric,
+            Instant from,
+            Instant to,
+            Duration step,
+            Duration timeout,
+            boolean gauge) {
+        if (clusterIds.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Assembly> clusters = new TreeMap<>();
+        clusterIds.forEach(id -> clusters.put(id, new Assembly()));
+        template(timeout).query(TOTALS, clusterParams(clusterIds, metric, from, to, step), rs -> {
+            Assembly cluster = clusters.get(rs.getObject(CLUSTER_ID, UUID.class));
+            Instant first = rs.getTimestamp("first").toInstant();
+            if (cluster.until == null && first.isAfter(from.plus(MetricTotals.EVERY))) {
+                cluster.gap(from, first);
+            }
+            if (rs.getArray("gap_after") != null) {
+                Timestamp[] after = (Timestamp[]) rs.getArray("gap_after").getArray();
+                Timestamp[] until = (Timestamp[]) rs.getArray("gap_until").getArray();
+                for (int i = 0; i < after.length; i++) {
+                    cluster.gap(after[i].toInstant().plus(MetricTotals.EVERY), until[i].toInstant());
+                }
+            }
+            cluster.until = rs.getTimestamp("last").toInstant().plus(MetricTotals.EVERY);
+            cluster.buckets.put(
+                    rs.getTimestamp(BUCKET).toInstant(),
+                    gauge ? rs.getDouble("at_end") : rs.getDouble("added") / step.toSeconds());
+        });
+        Map<Gap, List<UUID>> gaps = new HashMap<>();
+        clusters.forEach((id, cluster) -> {
+            cluster.gap(cluster.until == null ? from : cluster.until, to);
+            cluster.gaps.forEach(
+                    gap -> gaps.computeIfAbsent(gap, k -> new ArrayList<>()).add(id));
+        });
+        gaps.forEach((gap, ids) -> {
+            List<ClusterBucket> added = gauge
+                    ? addedUpGauge(ids, List.of(metric), gap.from(), gap.until(), step, timeout)
+                    : addedUpRate(ids, List.of(metric), gap.from(), gap.until(), step, timeout);
+            for (ClusterBucket b : added) {
+                NavigableMap<Instant, Double> buckets = clusters.get(b.clusterId()).buckets;
+                if (!gauge) {
+                    buckets.merge(b.ts(), b.value(), Double::sum);
+                } else if (b.ts().plus(step).isAfter(gap.until())) {
+                    // The bucket ends after the gap, so its own total is the better one: here only part is still fresh.
+                    buckets.putIfAbsent(b.ts(), b.value());
+                } else {
+                    buckets.put(b.ts(), b.value());
+                }
+            }
+        });
+        List<ClusterBucket> out = new ArrayList<>();
+        clusters.forEach(
+                (id, cluster) -> cluster.buckets.forEach((ts, v) -> out.add(new ClusterBucket(id, metric, ts, v))));
+        return out;
     }
 
     /** The template, or one over the same pool whose statements give up after {@code timeout}. */
@@ -452,7 +732,7 @@ public class MetricSamples {
                 .addValue("to", Timestamp.from(to))
                 .addValue("lookbackFrom", Timestamp.from(from.minus(lookback())))
                 .addValue("stepSeconds", (double) step.toSeconds());
-        return metric == null ? p : p.addValue("metric", metric);
+        return metric == null ? p : p.addValue(METRIC, metric);
     }
 
     /** A plugin metric's gauge buckets for one subject (ADR-0113). */
@@ -470,9 +750,9 @@ public class MetricSamples {
             Instant to,
             Duration step) {
         String sql = """
-                SELECT date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01') AS bucket,
+                SELECT date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket,
                        avg(value) AS v, max(value) AS peak
-                  FROM metric_sample
+                  FROM """ + SAMPLES + """
                  WHERE cluster_id = :clusterId AND subject_kind = :subjectType AND metric = :metric
                    AND (:subjectName::text IS NULL OR subject_path = :subjectName)
                    AND ts >= :from AND ts < :to
@@ -487,6 +767,11 @@ public class MetricSamples {
 
     public List<Bucket> rateSeries(
             UUID clusterId, String metric, String subjectName, Instant from, Instant to, Duration step) {
+        if (subjectName == null) {
+            return byCluster(List.of(clusterId), metric, from, to, step, null, false).stream()
+                    .map(b -> new Bucket(b.ts(), b.value(), null))
+                    .toList();
+        }
         String sql = """
                 SELECT bucket, sum(delta) / :stepSeconds AS v
                   FROM (%s) deltas
@@ -506,9 +791,9 @@ public class MetricSamples {
     private static final String DELTAS = """
             SELECT node_id, bucket, GREATEST(value - previous, 0) AS delta
               FROM (SELECT node_id, ts, value,
-                           date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01') AS bucket,
+                           date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket,
                            lag(value) OVER (PARTITION BY subject_path, node_id ORDER BY ts) AS previous
-                      FROM metric_sample
+                      FROM """ + SAMPLES_LOOKING_BACK + """
                      WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
                        AND (:subjectName::text IS NULL OR subject_path = :subjectName)
                        AND ts >= :lookbackFrom AND ts < :to) samples
@@ -540,9 +825,9 @@ public class MetricSamples {
             UUID clusterId, String metric, String subjectName, Instant from, Instant to, Duration step) {
         String sql = """
                 SELECT node_id,
-                       date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01') AS bucket,
+                       date_bin(make_interval(secs => :stepSeconds), ts, TIMESTAMPTZ '2000-01-01 00:00+00') AS bucket,
                        avg(value) AS v, max(value) AS peak
-                  FROM metric_sample
+                  FROM """ + SAMPLES + """
                  WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
                    AND subject_path = :subjectName
                    AND ts >= :from AND ts < :to

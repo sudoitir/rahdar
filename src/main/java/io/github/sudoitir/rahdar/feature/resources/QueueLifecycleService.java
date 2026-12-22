@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
@@ -36,6 +37,7 @@ import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Command;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Estimate;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.NodeAction;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.NodePreflight;
+import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.StepFailure;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
@@ -44,6 +46,7 @@ import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator.QueueLocation;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -90,6 +93,7 @@ public class QueueLifecycleService {
     private final Optional<DeclaredDiverts> declaredDiverts;
     private final Optional<CaptureTaps> captureTaps;
     private final SseHub sseHub;
+    private final SharedLists lists;
     private final BrokerCommands commands;
     private final ClusterAccessGuard access;
     private final PermissionResolver permissions;
@@ -372,7 +376,7 @@ public class QueueLifecycleService {
             if (kind == LifecycleKind.DELETE_SUBSCRIPTION) {
                 snapshotWriter.forget(clusterId, id.name());
             }
-            sseHub.publishAbout(clusterId, QUEUES_TOPIC, List.of(kind.resource(id.name())));
+            changed(clusterId, List.of(kind.resource(id.name())));
         });
     }
 
@@ -433,7 +437,7 @@ public class QueueLifecycleService {
                     // so the delete reads as though it did nothing and the row that is
                     // left fails every action against a destroyed MBean.
                     snapshotWriter.forget(clusterId, queueName);
-                    sseHub.publishAbout(clusterId, QUEUES_TOPIC, List.of(queueName), List.of());
+                    changed(clusterId, List.of(queueName), List.of());
                 })
                 .build()));
     }
@@ -578,7 +582,7 @@ public class QueueLifecycleService {
                     throw new ManagementRefusal(e.kind(), divertFailed(d, e, removed));
                 }
             } catch (BrokerConnectionException e) {
-                throw new BrokerConnectionException(e.kind(), divertFailed(d, e, removed));
+                throw new StepFailure(ClusterFeatureIds.ROUTING_MANAGE, e, divertFailed(d, e, removed));
             }
             removed.add(d);
         }
@@ -829,7 +833,7 @@ public class QueueLifecycleService {
                 attributesOf(req),
                 audited,
                 dryRun,
-                () -> sseHub.publishAbout(clusterId, QUEUES_TOPIC, List.of(ResourceRef.subscription(id.name()))));
+                () -> changed(clusterId, List.of(ResourceRef.subscription(id.name()))));
     }
 
     private static Attributes attributesOf(CreateSubscriptionRequest req) {
@@ -850,7 +854,7 @@ public class QueueLifecycleService {
                 attributesOf(req),
                 audited,
                 dryRun,
-                () -> sseHub.publishAbout(clusterId, QUEUES_TOPIC, List.of(ResourceRef.destination(id.name()))));
+                () -> changed(clusterId, List.of(ResourceRef.destination(id.name()))));
     }
 
     private static Attributes attributesOf(CreateDestinationRequest req) {
@@ -902,7 +906,7 @@ public class QueueLifecycleService {
                 .override(override)
                 .preflight(preflight)
                 .action(action)
-                .signal(() -> sseHub.publishAbout(clusterId, QUEUES_TOPIC, resources))
+                .signal(() -> changed(clusterId, resources))
                 .build()));
     }
 
@@ -965,5 +969,16 @@ public class QueueLifecycleService {
             params.put("filter", req.filter());
         }
         return params;
+    }
+
+    /** Tells every browser of a change, once no replica has a list from before it. */
+    private void changed(UUID clusterId, Collection<ResourceRef> resources) {
+        lists.forget(clusterId);
+        sseHub.publishAbout(clusterId, QUEUES_TOPIC, resources);
+    }
+
+    private void changed(UUID clusterId, Collection<String> queues, Collection<String> addresses) {
+        lists.forget(clusterId);
+        sseHub.publishAbout(clusterId, QUEUES_TOPIC, queues, addresses);
     }
 }

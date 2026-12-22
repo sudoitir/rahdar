@@ -5401,6 +5401,25 @@
               }
             }
           },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
           "4XX" : {
             "description" : "Client error",
             "content" : {
@@ -5496,6 +5515,25 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
           },
           "4XX" : {
             "description" : "Client error",
@@ -5604,6 +5642,25 @@
               }
             }
           },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
           "4XX" : {
             "description" : "Client error",
             "content" : {
@@ -5691,6 +5748,25 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
           },
           "4XX" : {
             "description" : "Client error",
@@ -7339,6 +7415,95 @@
                 }
               }
             }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/system/jobs/{id}/run" : {
+      "post" : {
+        "tags" : [ "Job runs" ],
+        "operationId" : "jobRunsRun",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "202" : {
+            "description" : "Accepted"
           },
           "4XX" : {
             "description" : "Client error",
@@ -14573,6 +14738,233 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/maintenance" : {
+      "get" : {
+        "tags" : [ "Maintenance" ],
+        "operationId" : "maintenanceList",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedViewMaintenanceView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Maintenance" ],
+        "operationId" : "maintenanceStart",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/MaintenanceRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/MaintenanceView"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/kafka/transactions/{id}:abort" : {
       "post" : {
         "tags" : [ "Kafka" ],
@@ -19715,10 +20107,10 @@
         }
       }
     },
-    "/api/v1/clusters/{clusterId}/features/write-evidence/reset" : {
+    "/api/v1/clusters/{clusterId}/features/check" : {
       "post" : {
         "tags" : [ "Cluster" ],
-        "operationId" : "clusterResetWriteEvidence",
+        "operationId" : "clusterCheckFeatures",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -19744,7 +20136,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ClusterFeaturesView"
+                  "$ref" : "#/components/schemas/ClusterFeatureCheckView"
                 }
               }
             }
@@ -21978,6 +22370,25 @@
               }
             }
           },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
           "4XX" : {
             "description" : "Client error",
             "content" : {
@@ -22166,6 +22577,25 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/NotificationChannelView"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
                 }
               }
             }
@@ -23642,6 +24072,315 @@
           }
         },
         "security" : [ ]
+      }
+    },
+    "/api/v1/alerts/{seq}/notes" : {
+      "post" : {
+        "tags" : [ "Alert answers" ],
+        "operationId" : "alertAnswersNote",
+        "parameters" : [ {
+          "name" : "seq",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NoteRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AlertDetailView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/alerts/{seq}/acknowledgement" : {
+      "post" : {
+        "tags" : [ "Alert answers" ],
+        "operationId" : "alertAnswersAcknowledge",
+        "parameters" : [ {
+          "name" : "seq",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AcknowledgeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AlertDetailView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "Alert answers" ],
+        "operationId" : "alertAnswersRelease",
+        "parameters" : [ {
+          "name" : "seq",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AlertDetailView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/admin/plugins/{id}/uninstall" : {
@@ -28094,6 +28833,92 @@
         }
       }
     },
+    "/api/v1/system/jobs/{id}/runs" : {
+      "get" : {
+        "tags" : [ "Jobs" ],
+        "operationId" : "jobsRuns",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/JobRunsResponse"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/system/health" : {
       "get" : {
         "tags" : [ "Rahdar health" ],
@@ -30561,7 +31386,7 @@
           "schema" : {
             "type" : "string",
             "default" : "1h",
-            "enum" : [ "15m", "1h", "6h", "24h", "7d" ]
+            "enum" : [ "15m", "1h", "6h", "24h", "7d", "30d", "90d", "13mo" ]
           }
         } ],
         "responses" : {
@@ -39292,6 +40117,93 @@
         }
       }
     },
+    "/api/v1/alerts/{seq}" : {
+      "get" : {
+        "tags" : [ "Alert answers" ],
+        "operationId" : "alertAnswersDetail",
+        "parameters" : [ {
+          "name" : "seq",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/AlertDetailView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/alerts/firing" : {
       "get" : {
         "tags" : [ "Alert summary" ],
@@ -41553,6 +42465,104 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/maintenance/{windowId}" : {
+      "delete" : {
+        "tags" : [ "Maintenance" ],
+        "operationId" : "maintenanceEnd",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "windowId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/dead-letters/mappings/{mappingId}" : {
       "delete" : {
         "tags" : [ "Dead letter" ],
@@ -42177,25 +43187,6 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
-          },
-          "202" : {
-            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
-            "headers" : {
-              "X-Rahdar-Held-Operation" : {
-                "description" : "The held operation's id, when the operation was held.",
-                "schema" : {
-                  "type" : "string",
-                  "format" : "uuid"
-                }
-              }
-            },
-            "content" : {
-              "application/json" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/HeldOutcome"
-                }
-              }
-            }
           },
           "4XX" : {
             "description" : "Client error",
@@ -44026,6 +45017,12 @@
               "type" : "string",
               "format" : "uuid"
             }
+          },
+          "runbookUrl" : {
+            "type" : "string",
+            "description" : "An http or https address. An update without it keeps the one the rule has; an empty one removes it.",
+            "maxLength" : 2000,
+            "minLength" : 0
           }
         },
         "required" : [ "enabled", "forSeconds", "kind", "name", "severity" ]
@@ -44092,6 +45089,10 @@
           "updatedAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "runbookUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "Where the people it pages find what to do."
           }
         },
         "required" : [ "channelIds", "createdAt", "enabled", "forSeconds", "id", "kind", "name", "severity", "sourceAvailable", "updatedAt" ]
@@ -46477,7 +47478,7 @@
           },
           "cause" : {
             "type" : [ "string", "null" ],
-            "description" : "Why it is unavailable, when the driver says: version, mode or configuration."
+            "description" : "Why it is unavailable, when it is known: version, mode, configuration or account."
           }
         },
         "required" : [ "applicable", "capability", "reason", "status" ]
@@ -46724,7 +47725,8 @@
           },
           "state" : {
             "type" : "string",
-            "enum" : [ "AVAILABLE", "UNAVAILABLE", "UNKNOWN", "NOT_APPLICABLE" ]
+            "description" : "REFUSED means the cluster can do it and the broker refuses it to the connection's account; a request through it is still sent to the broker, which has the last word.",
+            "enum" : [ "AVAILABLE", "UNAVAILABLE", "REFUSED", "UNKNOWN", "NOT_APPLICABLE" ]
           },
           "reason" : {
             "type" : "string",
@@ -46794,7 +47796,7 @@
           },
           "cause" : {
             "type" : [ "string", "null" ],
-            "description" : "Why the feature is missing, when the driver says: version, mode or configuration."
+            "description" : "Why the feature is missing, when it is known: version, mode, configuration or account."
           }
         },
         "required" : [ "kind", "text" ]
@@ -48912,6 +49914,70 @@
         },
         "required" : [ "destination", "destinationType", "source", "vhost" ]
       },
+      "MaintenanceRequest" : {
+        "type" : "object",
+        "properties" : {
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When it starts. Now when absent or in the past."
+          },
+          "minutes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "How many minutes it lasts, at most 30 days.",
+            "maximum" : 43200,
+            "minimum" : 1
+          },
+          "subscriptionPattern" : {
+            "type" : "string",
+            "description" : "The subscriptions it covers; * is any run of characters. Every alert of the cluster when absent.",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "reason" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "minutes", "reason" ]
+      },
+      "MaintenanceView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "clusterId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "startsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "endsAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "subscriptionPattern" : {
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "createdBy" : {
+            "type" : "string"
+          },
+          "createdAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "clusterId", "createdAt", "createdBy", "endsAt", "id", "reason", "startsAt" ]
+      },
       "AbortRequest" : {
         "type" : "object",
         "properties" : {
@@ -50374,6 +51440,19 @@
           }
         },
         "required" : [ "added", "bindings", "outcome", "removed" ]
+      },
+      "ClusterFeatureCheckView" : {
+        "type" : "object",
+        "properties" : {
+          "answered" : {
+            "type" : "boolean",
+            "description" : "The brokers answered this check, or one made in the ten seconds before it. When false, nothing was checked and the features are as they were."
+          },
+          "features" : {
+            "$ref" : "#/components/schemas/ClusterFeaturesView"
+          }
+        },
+        "required" : [ "answered", "features" ]
       },
       "CreateDestinationRequest" : {
         "type" : "object",
@@ -51857,6 +52936,158 @@
         },
         "required" : [ "password", "username" ]
       },
+      "NoteRequest" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "text" ]
+      },
+      "AlertDetailView" : {
+        "type" : "object",
+        "properties" : {
+          "alert" : {
+            "$ref" : "#/components/schemas/AlertFiringView"
+          },
+          "subject" : {
+            "$ref" : "#/components/schemas/AlertSubjectView"
+          },
+          "rule" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/AlertRuleView"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "owner" : {
+            "type" : [ "string", "null" ]
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AlertNoteView"
+            }
+          },
+          "earlier" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AlertFiringView"
+            }
+          }
+        },
+        "required" : [ "alert", "earlier", "notes", "subject" ]
+      },
+      "AlertFiringView" : {
+        "type" : "object",
+        "properties" : {
+          "seq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ruleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "clusterId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "Null for an installation-scoped rule (ADR-0135)"
+          },
+          "ruleName" : {
+            "type" : "string"
+          },
+          "subjectKey" : {
+            "type" : "string"
+          },
+          "severity" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : [ "number", "null" ],
+            "format" : "double"
+          },
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "resolvedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "acknowledgedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "acknowledgedBy" : {
+            "type" : [ "string", "null" ],
+            "description" : "Who has it: the last one who acknowledged it."
+          },
+          "closedBecause" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why it ended without its condition ending: RULE_DISABLED or RULE_DELETED."
+          },
+          "heldSince" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Since when it is not sent, because of maintenance; absent once it was, or when it never was held."
+          }
+        },
+        "required" : [ "ruleId", "ruleName", "seq", "severity", "startedAt", "subjectKey" ]
+      },
+      "AlertNoteView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "author" : {
+            "type" : "string"
+          },
+          "text" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "at", "author", "id", "kind" ]
+      },
+      "AlertSubjectView" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string",
+            "description" : "It in words."
+          },
+          "subscription" : {
+            "type" : [ "string", "null" ]
+          },
+          "nodeId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          }
+        },
+        "required" : [ "label" ]
+      },
+      "AcknowledgeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "note" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          }
+        }
+      },
       "PluginPurgePlanView" : {
         "type" : "object",
         "properties" : {
@@ -53031,6 +54262,41 @@
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
+      "JobRunView" : {
+        "type" : "object",
+        "properties" : {
+          "startedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "completedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "SUCCEEDED", "FAILED", "TIMED_OUT", "LOCK_LOST", "INTERRUPTED" ]
+          },
+          "error" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why it did not succeed; absent when it did."
+          }
+        },
+        "required" : [ "completedAt", "outcome", "startedAt" ]
+      },
+      "JobRunsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "runs" : {
+            "type" : "array",
+            "description" : "At most the last 50 runs on any instance, newest first. A job that runs more often than every five minutes lists only those that did not succeed.",
+            "items" : {
+              "$ref" : "#/components/schemas/JobRunView"
+            }
+          }
+        },
+        "required" : [ "runs" ]
       },
       "JobHealth" : {
         "type" : "object",
@@ -55228,7 +56494,7 @@
         "properties" : {
           "range" : {
             "type" : "string",
-            "enum" : [ "15m", "1h", "6h", "24h", "7d" ]
+            "enum" : [ "15m", "1h", "6h", "24h", "7d", "30d", "90d", "13mo" ]
           },
           "from" : {
             "type" : "string",
@@ -55332,7 +56598,7 @@
         "properties" : {
           "kind" : {
             "type" : "string",
-            "enum" : [ "ALERT", "CLUSTER_UNREACHABLE", "CLUSTER_DEGRADED", "STALLED_SUBSCRIPTIONS", "APPROVAL" ]
+            "enum" : [ "ALERT", "CLUSTER_UNREACHABLE", "CLUSTER_DEGRADED", "STALLED_SUBSCRIPTIONS", "DEAD_LETTERS_ARRIVING", "APPROVAL" ]
           },
           "severity" : {
             "type" : "string",
@@ -55449,7 +56715,7 @@
           },
           "needsAttention" : {
             "type" : "boolean",
-            "description" : "True when the cluster is unreachable, degraded or critical, has an alert firing or has a stalled subscription. A card never calls such a cluster healthy."
+            "description" : "True when the cluster is unreachable, degraded or critical, has an alert firing, a stalled subscription or new dead letters. A card never calls such a cluster healthy."
           },
           "arriving" : {
             "$ref" : "#/components/schemas/FlowRate",
@@ -55482,6 +56748,11 @@
           },
           "reason" : {
             "type" : [ "string", "null" ]
+          },
+          "expired" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Expired messages, which the count leaves out; null when the cluster declares no expiry destination."
           }
         },
         "required" : [ "state" ]
@@ -55589,7 +56860,7 @@
           "needsAttention" : {
             "type" : "integer",
             "format" : "int32",
-            "description" : "Clusters that need attention for any reason: unreachable, degraded or critical, an alert firing, or a stalled subscription. A cluster counted here is not counted in ok."
+            "description" : "Clusters that need attention for any reason: unreachable, degraded or critical, an alert firing, a stalled subscription, or new dead letters. A cluster counted here is not counted in ok."
           }
         },
         "required" : [ "critical", "degraded", "needsAttention", "ok", "unknown", "unreachable" ]
@@ -55940,6 +57211,20 @@
             "type" : [ "integer", "null" ],
             "format" : "int64",
             "description" : "Seconds until the backlog clears, while it is clearing."
+          },
+          "holds" : {
+            "type" : [ "string", "null" ],
+            "description" : "What the broker sends to a queue nobody is meant to consume, while it has messages and no consumers; null for any other.",
+            "enum" : [ "DEAD_LETTERS", "EXPIRED", null ]
+          },
+          "newDeadLetters" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The dead letters that arrived in the last 24 hours; null when not asked for or not measured."
+          },
+          "newDeadLettersAtLeast" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "True when a node that holds the queue could not be counted: there are at least newDeadLetters. Null without that figure."
           }
         },
         "required" : [ "cause", "paused", "verdict" ]
@@ -56053,11 +57338,15 @@
           "deadLetters" : {
             "$ref" : "#/components/schemas/Measure"
           },
+          "expired" : {
+            "$ref" : "#/components/schemas/Measure",
+            "description" : "Expired messages, which are not among the dead letters."
+          },
           "firingAlerts" : {
             "$ref" : "#/components/schemas/FiringTotal"
           }
         },
-        "required" : [ "backlog", "clusters", "consumers", "deadLetters", "firingAlerts", "health", "inFlight", "nodes" ]
+        "required" : [ "backlog", "clusters", "consumers", "deadLetters", "expired", "firingAlerts", "health", "inFlight", "nodes" ]
       },
       "TroubledSubscription" : {
         "type" : "object",
@@ -56109,7 +57398,7 @@
         "properties" : {
           "items" : {
             "type" : "array",
-            "description" : "Largest backlog first; at most twenty.",
+            "description" : "Largest backlog first, new dead letters after the rest; at most twenty.",
             "items" : {
               "$ref" : "#/components/schemas/TroubledSubscription"
             }
@@ -56301,9 +57590,38 @@
         },
         "required" : [ "stores" ]
       },
+      "DatabaseView" : {
+        "type" : "object",
+        "properties" : {
+          "bytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "limitBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "usedPercent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "growthBytes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "daysToLimit" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "bytes" ]
+      },
       "HealthResponse" : {
         "type" : "object",
         "properties" : {
+          "database" : {
+            "$ref" : "#/components/schemas/DatabaseView"
+          },
           "tables" : {
             "type" : "array",
             "items" : {
@@ -56311,7 +57629,7 @@
             }
           }
         },
-        "required" : [ "tables" ]
+        "required" : [ "database", "tables" ]
       },
       "TableView" : {
         "type" : "object",
@@ -56421,7 +57739,7 @@
             "type" : "object",
             "additionalProperties" : {
               "type" : "string",
-              "enum" : [ "AVAILABLE", "UNAVAILABLE", "UNKNOWN", "NOT_APPLICABLE" ]
+              "enum" : [ "AVAILABLE", "UNAVAILABLE", "REFUSED", "UNKNOWN", "NOT_APPLICABLE" ]
             },
             "description" : "Each feature's state, by id, so a list of clusters offers an action only where it can run."
           }
@@ -59298,6 +60616,34 @@
         },
         "required" : [ "from", "series", "step", "to", "truncated" ]
       },
+      "PagedViewMaintenanceView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MaintenanceView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
       "CursorPageTransactionRow" : {
         "type" : "object",
         "properties" : {
@@ -60211,7 +61557,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "NO_CONSUMER", "STALLED", "LINK_DOWN", "PARTIAL_PRESENCE" ]
+              "enum" : [ "NO_CONSUMER", "DEAD_LETTERS_ARRIVING", "STALLED", "LINK_DOWN", "PARTIAL_PRESENCE" ]
             }
           },
           "byNode" : {
@@ -60445,7 +61791,7 @@
             "type" : "array",
             "items" : {
               "type" : "string",
-              "enum" : [ "NO_CONSUMER", "STALLED", "LINK_DOWN", "PARTIAL_PRESENCE" ]
+              "enum" : [ "NO_CONSUMER", "DEAD_LETTERS_ARRIVING", "STALLED", "LINK_DOWN", "PARTIAL_PRESENCE" ]
             }
           },
           "byNode" : {
@@ -61080,7 +62426,7 @@
           },
           "verdict" : {
             "type" : "string",
-            "description" : "One of PAUSED, NO_CONSUMERS, INSUFFICIENT_DATA, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY."
+            "description" : "One of PAUSED, NO_CONSUMERS, DEAD_LETTERS_ARRIVING, NO_CONSUMERS_EXPECTED, INSUFFICIENT_DATA, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY."
           },
           "severity" : {
             "type" : "integer",
@@ -61164,6 +62510,20 @@
           "nodesTotal" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "holds" : {
+            "type" : [ "string", "null" ],
+            "description" : "What the broker sends to a queue nobody is meant to consume, while it has messages and no consumers; null for any other.",
+            "enum" : [ "DEAD_LETTERS", "EXPIRED", null ]
+          },
+          "newDeadLetters" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The dead letters that arrived in the last 24 hours; null when not asked for or not measured."
+          },
+          "newDeadLettersAtLeast" : {
+            "type" : [ "boolean", "null" ],
+            "description" : "True when a node that holds the queue could not be counted: there are at least newDeadLetters. Null without that figure."
           }
         },
         "required" : [ "cause", "consumers", "delivering", "depth", "kind", "kindLabel", "name", "nodesPresent", "nodesTotal", "paused", "scheduled", "severity", "source", "stale", "subscription", "verdict" ]
@@ -62207,46 +63567,6 @@
           }
         },
         "required" : [ "description", "metric", "plugin", "subject", "unit" ]
-      },
-      "AlertFiringView" : {
-        "type" : "object",
-        "properties" : {
-          "seq" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "ruleId" : {
-            "type" : "string",
-            "format" : "uuid"
-          },
-          "clusterId" : {
-            "type" : [ "string", "null" ],
-            "format" : "uuid",
-            "description" : "Null for an installation-scoped rule (ADR-0135)"
-          },
-          "ruleName" : {
-            "type" : "string"
-          },
-          "subjectKey" : {
-            "type" : "string"
-          },
-          "severity" : {
-            "type" : "string"
-          },
-          "value" : {
-            "type" : [ "number", "null" ],
-            "format" : "double"
-          },
-          "startedAt" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "resolvedAt" : {
-            "type" : [ "string", "null" ],
-            "format" : "date-time"
-          }
-        },
-        "required" : [ "ruleId", "ruleName", "seq", "severity", "startedAt", "subjectKey" ]
       },
       "HistoryPageAlertFiringView" : {
         "type" : "object",

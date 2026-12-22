@@ -9,7 +9,8 @@ import org.springframework.boot.context.properties.bind.DefaultValue;
  *
  * <p>The ladder itself is fixed — its value is a shared vocabulary, and site-specific
  * predicates would destroy that. These are where real variation between installations
- * lives, so they are the part that is configurable.
+ * lives, so they are the part that is configurable. How much a dead-letter or expiry queue may hold is
+ * {@link io.github.sudoitir.rahdar.platform.scrape.UnattendedProperties}, because Flow asks for it too.
  */
 @ConfigurationProperties(prefix = "rahdar.consumer-health")
 public record ConsumerHealthProperties(

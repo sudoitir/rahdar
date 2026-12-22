@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.kernel.gate.BuiltInApprovalProvider;
 import io.github.sudoitir.rahdar.kernel.plugin.Contract;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginProperties;
 import io.github.sudoitir.rahdar.kernel.plugin.RahdarVersion;
@@ -168,6 +169,12 @@ class PluginValidatorTest {
         // Control frames skip the stream's access check, so a plugin topic may never be one. A topic is the id or
         // namespaced under it, and an id needs two segments, so no plugin can declare such a topic.
         assertThat(has(validate(validPlugin(id)), "id-invalid")).isTrue();
+    }
+
+    @Test
+    void noPluginCanTakeTheIdOfTheBuiltInApprovalProvider() throws Exception {
+        assertThat(has(validate(validPlugin(BuiltInApprovalProvider.ID)), "id-invalid"))
+                .isTrue();
     }
 
     @Test

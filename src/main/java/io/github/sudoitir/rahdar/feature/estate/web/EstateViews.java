@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.feature.estate.EstateRange;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Purpose;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
@@ -98,6 +99,8 @@ public final class EstateViews {
         CLUSTER_UNREACHABLE,
         CLUSTER_DEGRADED,
         STALLED_SUBSCRIPTIONS,
+        /** New dead letters came to a queue nobody is meant to consume. */
+        DEAD_LETTERS_ARRIVING,
         APPROVAL
     }
 
@@ -129,7 +132,8 @@ public final class EstateViews {
                     requiredMode = REQUIRED,
                     description =
                             "Clusters that need attention for any reason: unreachable, degraded or critical, an alert"
-                                    + " firing, or a stalled subscription. A cluster counted here is not counted in ok.")
+                                    + " firing, a stalled subscription, or new dead letters. A cluster counted here is"
+                                    + " not counted in ok.")
             int needsAttention) {}
 
     /** Nodes across the visible clusters. */
@@ -165,6 +169,10 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED) Measure inFlight,
             @Schema(requiredMode = REQUIRED) Measure consumers,
             @Schema(requiredMode = REQUIRED) Measure deadLetters,
+
+            @Schema(requiredMode = REQUIRED, description = "Expired messages, which are not among the dead letters.")
+            Measure expired,
+
             @Schema(requiredMode = REQUIRED) FiringTotal firingAlerts) {}
 
     public record Freshness(
@@ -242,7 +250,13 @@ public final class EstateViews {
     public record DeadLetters(
             @Schema(requiredMode = REQUIRED) DeadLetterState state,
             @Schema(nullable = true) Long count,
-            @Schema(nullable = true) String reason) {}
+            @Schema(nullable = true) String reason,
+
+            @Schema(
+                    nullable = true,
+                    description = "Expired messages, which the count leaves out; null when the cluster declares no"
+                            + " expiry destination.")
+            Long expired) {}
 
     public record ClusterRow(
             @Schema(requiredMode = REQUIRED) UUID id,
@@ -292,8 +306,8 @@ public final class EstateViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "True when the cluster is unreachable, degraded or critical, has an alert firing or"
-                            + " has a stalled subscription. A card never calls such a cluster healthy.")
+                    description = "True when the cluster is unreachable, degraded or critical, has an alert firing, a"
+                            + " stalled subscription or new dead letters. A card never calls such a cluster healthy.")
             boolean needsAttention,
 
             @Schema(requiredMode = REQUIRED, description = "What the cluster takes in now.")
@@ -406,7 +420,25 @@ public final class EstateViews {
             Double net,
 
             @Schema(nullable = true, description = "Seconds until the backlog clears, while it is clearing.")
-            Long drainEtaSeconds) {}
+            Long drainEtaSeconds,
+
+            @Schema(
+                    nullable = true,
+                    description = "What the broker sends to a queue nobody is meant to consume, while it has messages"
+                            + " and no consumers; null for any other.")
+            Purpose holds,
+
+            @Schema(
+                    nullable = true,
+                    description = "The dead letters that arrived in the last 24 hours; null when not asked for or not"
+                            + " measured.")
+            Long newDeadLetters,
+
+            @Schema(
+                    nullable = true,
+                    description = "True when a node that holds the queue could not be counted: there are at least"
+                            + " newDeadLetters. Null without that figure.")
+            Boolean newDeadLettersAtLeast) {}
 
     public record TopBacklog(
             @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
@@ -423,7 +455,10 @@ public final class EstateViews {
             @Schema(nullable = true, description = "Null when consumer health is off or could not be judged.")
             SubscriptionStanding standing) {}
 
-    /** A subscription that needs the operator: an alert fires on it, or messages wait and nobody takes them. */
+    /**
+     * A subscription that needs the operator: an alert fires on it, messages wait and nobody takes them, or new dead
+     * letters came to it.
+     */
     public record TroubledSubscription(
             @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
             @Schema(requiredMode = REQUIRED) String subscriptionId,
@@ -445,7 +480,9 @@ public final class EstateViews {
             List<Long> alerts) {}
 
     public record TroubledSubscriptions(
-            @Schema(requiredMode = REQUIRED, description = "Largest backlog first; at most twenty.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Largest backlog first, new dead letters after the rest; at most twenty.")
             List<TroubledSubscription> items,
 
             @Schema(requiredMode = REQUIRED, description = "How many more there were than the list holds.")

@@ -411,7 +411,7 @@ export function LogCopyDialog({
   };
 
   const sourceGate: GateVerdict = featureGate(
-    featureStatus(source.data?.features, FEATURE.messagesBrowse),
+    featureStatus(source.data?.features, FEATURE.messagesBrowse, clusterId),
     canAnywhere('message:read', clusterId),
     'Browse messages',
     { loading },

@@ -8,6 +8,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
@@ -83,7 +84,13 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
         /** The run's thread while it runs. */
         Thread thread;
 
+        /** While a run asked for by hand takes the lock: the timer stays off. */
+        boolean reserved;
+
         boolean cancelled;
+
+        /** The lock of a run an operator asked for, taken before the run starts. */
+        Held prepared;
 
         /** Until its first run here: the context's times are of a run before this start, or on another instance. */
         boolean resumed;
@@ -199,12 +206,17 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
         return fresh != null && fresh.isBefore(resumed) ? fresh : resumed;
     }
 
-    /** Whether another instance has run the job since this one took up its schedule. */
+    /**
+     * Whether another instance has run the job since this one took up its schedule, and it is not due again since: a run
+     * by hand in the morning does not stand for the one of the night.
+     */
     private boolean ranElsewhere(Entry entry) {
         Instant known = entry.context.lastCompletion();
         return entry.resumed
                 && history.last(entry.job.id())
                         .filter(last -> last.completedAt().isAfter(known))
+                        .map(last -> entry.job.trigger().nextExecution(at(last.completedAt())))
+                        .filter(next -> next.isAfter(clock.instant()))
                         .isPresent();
     }
 
@@ -230,7 +242,7 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
     private void arm(Entry entry) {
         String id = entry.job.id();
         synchronized (this) {
-            if (paused || entry.cancelled) {
+            if (paused || entry.cancelled || entry.reserved) {
                 return;
             }
             Instant now = clock.instant();
@@ -299,14 +311,84 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
     /** On the timer thread: hands the run to its own virtual thread and returns. */
     private void dispatch(Entry entry) {
         synchronized (this) {
-            if (paused || entry.cancelled) {
+            if (paused || entry.cancelled || entry.reserved) {
                 return;
             }
-            entry.timer = null;
-            entry.thread = Thread.ofVirtual().name("job-" + entry.job.id()).unstarted(() -> execute(entry));
-            running++;
-            entry.thread.start();
+            start(entry);
         }
+    }
+
+    /** With the monitor held. */
+    private void start(Entry entry) {
+        entry.timer = null;
+        entry.thread = Thread.ofVirtual().name("job-" + entry.job.id()).unstarted(() -> execute(entry));
+        running++;
+        entry.thread.start();
+    }
+
+    /** What came of asking for a run. */
+    public enum Requested {
+        STARTED,
+        /** It runs here, or on another instance, or ended there so recently that its lock is still held. */
+        BUSY
+    }
+
+    /**
+     * Runs an installation-wide job now, on this instance, instead of waiting for its schedule, which goes on from this
+     * run. The lock is taken before this returns, so that the answer is known.
+     *
+     * @throws NoSuchElementException when no job has this id
+     * @throws IllegalArgumentException for a job that runs on every instance: this one cannot start it on the others
+     */
+    public Requested runNow(String jobId) {
+        Entry entry = entries.get(jobId);
+        if (entry == null) {
+            throw new NoSuchElementException("No job " + jobId);
+        }
+        if (entry.job.scope() != ScheduledJob.Scope.INSTALLATION) {
+            throw new IllegalArgumentException(
+                    "Job " + jobId + " runs on every instance and cannot be started from one");
+        }
+        synchronized (this) {
+            if (paused || entry.cancelled || entry.reserved || entry.thread != null) {
+                return Requested.BUSY;
+            }
+            disarm(entry);
+            entry.reserved = true;
+        }
+        Held held = null;
+        boolean started = false;
+        try {
+            held = acquire(entry);
+        } finally {
+            synchronized (this) {
+                entry.reserved = false;
+                if (held != null && !paused && !entry.cancelled) {
+                    entry.prepared = held;
+                    entry.scheduledFor = clock.instant();
+                    start(entry);
+                    started = true;
+                }
+            }
+            if (!started) {
+                arm(entry);
+            }
+        }
+        if (started) {
+            return Requested.STARTED;
+        }
+        if (held != null) {
+            held.release();
+        }
+        return Requested.BUSY;
+    }
+
+    /** The last runs of an installation-wide job on any instance, newest first. */
+    public List<JobRun> runs(String jobId) {
+        if (!entries.containsKey(jobId)) {
+            throw new NoSuchElementException("No job " + jobId);
+        }
+        return history.runs(jobId);
     }
 
     // ---- running -----------------------------------------------------------------------------------
@@ -324,7 +406,11 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
         boolean ended = false;
         try {
             if (job.scope() == ScheduledJob.Scope.INSTALLATION) {
-                held = ranElsewhere(entry) ? null : acquire(entry);
+                held = entry.prepared;
+                entry.prepared = null;
+                if (held == null && !ranElsewhere(entry)) {
+                    held = acquire(entry);
+                }
                 skipped = held == null;
             }
             if (!skipped) {
@@ -412,7 +498,7 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
                 error = failure == null ? null : String.valueOf(failure.getMessage());
             }
         }
-        remember(entry, new JobHistory.LastRun(at, started, outcome));
+        remember(entry, new JobHistory.LastRun(at, started, outcome), error);
         if (outcome == JobStatus.JobOutcome.SUCCEEDED) {
             statuses.succeeded(id, at);
             if (failing) {
@@ -427,26 +513,34 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
     }
 
     /**
-     * Writes the run down, unless it did not get to its end (it is still due then) or the job runs so often that a
-     * restart costs it nothing.
+     * Logs the run, and writes it down as the last one unless it did not get to its end: it is still due then. A job that
+     * runs so often that a restart costs it nothing is logged only when it did not succeed.
      */
-    private void remember(Entry entry, JobHistory.LastRun run) {
-        if (entry.job.scope() != ScheduledJob.Scope.INSTALLATION
-                || run.outcome() == JobStatus.JobOutcome.INTERRUPTED
-                || run.outcome() == JobStatus.JobOutcome.LOCK_LOST) {
+    private void remember(Entry entry, JobHistory.LastRun run, String error) {
+        if (entry.job.scope() != ScheduledJob.Scope.INSTALLATION) {
             return;
         }
+        String id = entry.job.id();
         try {
-            // The job's own period, from one regular run to the next: a run that was made up may be close to either.
-            Instant next = entry.job.trigger().nextExecution(at(run.completedAt()));
-            Instant after = next == null ? null : entry.job.trigger().nextExecution(at(next));
-            if (after != null && Duration.between(next, after).compareTo(WORTH_REMEMBERING) < 0) {
-                return;
+            boolean seldom = seldom(entry, run.completedAt());
+            if (seldom || run.outcome() != JobStatus.JobOutcome.SUCCEEDED) {
+                history.log(id, run, error);
             }
-            history.ended(entry.job.id(), run);
+            if (seldom
+                    && run.outcome() != JobStatus.JobOutcome.INTERRUPTED
+                    && run.outcome() != JobStatus.JobOutcome.LOCK_LOST) {
+                history.ended(id, run);
+            }
         } catch (RuntimeException e) {
-            log.warn("The run of job {} could not be written down", entry.job.id(), e);
+            log.warn("The run of job {} could not be written down", id, e);
         }
+    }
+
+    /** By the job's own period, from one regular run to the next: a run that was made up may be close to either. */
+    private static boolean seldom(Entry entry, Instant completed) {
+        Instant next = entry.job.trigger().nextExecution(at(completed));
+        Instant after = next == null ? null : entry.job.trigger().nextExecution(at(next));
+        return after == null || Duration.between(next, after).compareTo(WORTH_REMEMBERING) >= 0;
     }
 
     private static SimpleTriggerContext at(Instant run) {

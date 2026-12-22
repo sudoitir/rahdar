@@ -314,13 +314,14 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
       ? verbRefusal(cluster.data.system.name, destinationKinds[0].label, 'create')
       : undefined;
   // A cluster whose ledger says it cannot manage destinations is not offered the control (ADR-0258).
-  const manageStatus = featureStatus(cluster.data?.features, FEATURE.destinationsManage);
+  const manageStatus = featureStatus(cluster.data?.features, FEATURE.destinationsManage, clusterId);
   const offerCreate =
     kind === 'destinations' &&
     (manageStatus.visible || !manageStatus.known) &&
     (createSlot.length > 0 || createRefusal !== undefined);
   const mayCreate = can('destination:create', clusterId) || (createPatterns(clusterId, 'destination')?.length ?? 0) > 0;
-  const createGate = createGateOf(createRefusal, mayCreate, noun);
+  const permitted = createGateOf(createRefusal, mayCreate, noun);
+  const createGate = permitted.kind === 'allowed' ? (manageStatus.refusal ?? permitted) : permitted;
 
   const fetchedAt = query.dataUpdatedAt > 0 ? query.dataUpdatedAt : null;
   const system = cluster.data?.system?.id;

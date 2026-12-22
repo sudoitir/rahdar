@@ -1,11 +1,11 @@
 import { createElement } from 'react';
 
-import { absoluteLabel } from '../../kernel/time/time.ts';
+import { absoluteLabel, elapsedLabel } from '../../kernel/time/time.ts';
 import { AUTO, localZone } from '../../kernel/time/timezone.ts';
 import type { Column } from '../../ui/table/index.ts';
-import type { StoreView, TableView } from './api.ts';
-import { TableState } from './cells.tsx';
-import { bytes, count, quotaWords, retentionWords } from './words.ts';
+import type { Job, JobRun, StoreView, TableView } from './api.ts';
+import { JobState, TableState } from './cells.tsx';
+import { bytes, count, jobName, jobProblem, outcomeWords, quotaWords, retentionWords } from './words.ts';
 
 /** One table's storage health, one row of the health grid. */
 type HealthRow = TableView;
@@ -117,6 +117,72 @@ export function storeColumns(zone: string): Column<StoreView>[] {
       header: 'Last purge',
       accessor: lastPurge,
       description: `When the nightly housekeeping run last purged the store, in ${zone === AUTO ? localZone() : zone}`,
+      kind: 'text',
+      priority: 'high',
+    },
+  ];
+}
+
+/** The jobs grid's columns; times are in the display zone `zone`, so a view builds them again when it changes. */
+export function jobsColumns(zone: string): Column<Job>[] {
+  const where = zone === AUTO ? localZone() : zone;
+  return [
+    { id: 'job', header: 'Job', accessor: (j) => jobName(j.id), kind: 'text', priority: 'essential' },
+    {
+      id: 'state',
+      header: 'State',
+      accessor: (j) => jobProblem(j) ?? outcomeWords(j.lastOutcome),
+      cell: (j) => createElement(JobState, { job: j }),
+      kind: 'text',
+      badge: true,
+      priority: 'high',
+    },
+    {
+      id: 'last',
+      header: 'Last run',
+      accessor: (j) => (j.lastEnd ? absoluteLabel(j.lastEnd) : 'never'),
+      description: `When it last ended, in ${where}`,
+      kind: 'time',
+      priority: 'high',
+    },
+    {
+      id: 'next',
+      header: 'Next run',
+      accessor: (j) => (j.nextRun ? absoluteLabel(j.nextRun) : 'not scheduled'),
+      description: `When it is due, in ${where}`,
+      kind: 'time',
+      priority: 'high',
+    },
+    {
+      id: 'scope',
+      header: 'Runs on',
+      accessor: (j) => (j.scope === 'INSTALLATION' ? 'One instance' : 'Every instance'),
+      kind: 'status',
+      priority: 'low',
+    },
+  ];
+}
+
+export function runColumns(): Column<JobRun>[] {
+  return [
+    {
+      id: 'started',
+      header: 'Started',
+      accessor: (r) => absoluteLabel(r.startedAt),
+      kind: 'time',
+      priority: 'essential',
+    },
+    {
+      id: 'took',
+      header: 'Took',
+      accessor: (r) => elapsedLabel(Date.parse(r.completedAt) - Date.parse(r.startedAt)),
+      kind: 'number',
+      priority: 'high',
+    },
+    {
+      id: 'outcome',
+      header: 'Outcome',
+      accessor: (r) => (r.error ? `${outcomeWords(r.outcome)}: ${r.error}` : outcomeWords(r.outcome)),
       kind: 'text',
       priority: 'high',
     },

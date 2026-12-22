@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.settings;
 
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
@@ -55,7 +56,14 @@ class ApplySettingsOperation implements GatedOperation<SettingsChangeSet> {
     @Override
     public Set<Trait> traits(SettingsChangeSet params) {
         Set<Trait> traits = EnumSet.of(Trait.SETTINGS);
-        String armed = providers.armedProviderId().orElse(null);
+        String armed;
+        try {
+            armed = providers.armedProviderId().orElse(null);
+        } catch (ApprovalUnavailableException _) {
+            // Any of these could be the settings of the provider that decides.
+            traits.add(Trait.GATE_INTEGRITY);
+            return traits;
+        }
         if (params.changes().stream().anyMatch(change -> gateSensitive(change.key(), armed))) {
             traits.add(Trait.GATE_INTEGRITY);
         }

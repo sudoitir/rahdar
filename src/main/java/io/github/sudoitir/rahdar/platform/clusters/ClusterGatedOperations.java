@@ -1,14 +1,19 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
+import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
+import io.github.sudoitir.rahdar.kernel.security.AccessOperation;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterService.CheckFeaturesParams;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService.ClusterDeleteParams;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService.ClusterUpdateParams;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService.NodeOverrideParams;
@@ -18,18 +23,23 @@ import io.github.sudoitir.rahdar.platform.clusters.EnvironmentService.Environmen
 import io.github.sudoitir.rahdar.platform.clusters.EnvironmentService.EnvironmentUpdateParams;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.EnvironmentViews.EnvironmentRequest;
+import io.github.sudoitir.rahdar.platform.clusters.web.EnvironmentViews.EnvironmentView;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * The gated cluster and environment operations (ADR-0179): {@code environment.create/update/delete} and {@code
- * cluster.register/update/node-override/delete/assign-environment}. They change what Rahdar manages and who sees it, so each is
- * access control, and a delete is destructive too. The secrets in a registration or an edit are redacted for those who
- * read it. A cluster's state key is its id and creation time, so a cluster deleted and registered again is refused.
+ * The gated cluster and environment operations (ADR-0179): {@code environment.create/update/delete}, {@code
+ * cluster.register/update/node-override/delete/assign-environment} and {@code cluster.check-features}, which is
+ * never held (ADR-0283). The others change what Rahdar manages and who sees it, so each is
+ * access control, and a delete is destructive too. The secrets in a registration or an edit, and the addresses, which can carry one, are redacted for those who
+ * read it. A cluster's state key is its id and creation time, so a cluster deleted and registered again is refused; an edit is
+ * also pinned to the connection it changes.
  */
 @Configuration(proxyBeanMethods = false)
 class ClusterGatedOperations {
@@ -54,7 +64,13 @@ class ClusterGatedOperations {
 
             @Override
             public List<DisplayRow> display(EnvironmentCreateParams p) {
-                return List.of(DisplayRow.of(LABEL_ENVIRONMENT, p.name()));
+                List<DisplayRow> rows = new ArrayList<>();
+                rows.add(DisplayRow.of(LABEL_ENVIRONMENT, p.name()));
+                if (p.colour() != null) {
+                    rows.add(DisplayRow.of("Colour", p.colour()));
+                }
+                rows.add(DisplayRow.of("Order", String.valueOf(p.sortOrder())));
+                return rows;
             }
 
             @Override
@@ -85,20 +101,21 @@ class ClusterGatedOperations {
 
             @Override
             public List<DisplayRow> display(EnvironmentUpdateParams p) {
+                EnvironmentView now = environments.view(p.environmentId());
                 return List.of(
-                        new DisplayRow("Name", environments.labelOf(p.environmentId()), p.name()),
-                        DisplayRow.of("Colour", p.colour()),
-                        DisplayRow.of("Order", String.valueOf(p.sortOrder())));
+                        new DisplayRow("Name", now.name(), p.name()),
+                        new DisplayRow("Colour", now.colour(), p.colour()),
+                        new DisplayRow("Order", String.valueOf(now.sortOrder()), String.valueOf(p.sortOrder())));
             }
 
             @Override
             public Effect estimate(EnvironmentUpdateParams p) {
-                return new Effect(1, "environments", p.environmentId().toString(), null);
+                return new Effect(1, "environments", environments.state(p.environmentId()), null);
             }
 
             @Override
             public void replay(EnvironmentUpdateParams p) {
-                environments.update(p.environmentId(), new EnvironmentRequest(p.name(), p.colour(), p.sortOrder()));
+                environments.replay(p);
             }
         };
     }
@@ -119,22 +136,31 @@ class ClusterGatedOperations {
 
             @Override
             public List<DisplayRow> display(EnvironmentDeleteParams p) {
-                return List.of(DisplayRow.of(LABEL_ENVIRONMENT, environments.labelOf(p.environmentId())));
+                List<RegisteredCluster> members = environments.members(p.environmentId());
+                return List.of(
+                        new DisplayRow(LABEL_ENVIRONMENT, environments.labelOf(p.environmentId()), null),
+                        new DisplayRow(
+                                "Its clusters",
+                                members.isEmpty()
+                                        ? "none"
+                                        : members.stream()
+                                                .map(RegisteredCluster::getName)
+                                                .collect(Collectors.joining(", ")),
+                                environments.labelOf(null)));
             }
 
             @Override
             public Effect estimate(EnvironmentDeleteParams p) {
-                long members = environments.memberCount(p.environmentId());
                 return new Effect(
-                        members,
+                        environments.members(p.environmentId()).size(),
                         UNIT_CLUSTERS,
-                        p.environmentId().toString(),
+                        environments.stateWithMembers(p.environmentId()),
                         "Its clusters stay, without an environment, and every grant on it is removed.");
             }
 
             @Override
             public void replay(EnvironmentDeleteParams p) {
-                environments.delete(p.environmentId());
+                environments.replay(p);
             }
         };
     }
@@ -167,12 +193,16 @@ class ClusterGatedOperations {
 
             @Override
             public Effect estimate(ClusterAssignParams p) {
-                return new Effect(1, UNIT_CLUSTERS, p.clusterId() + "|" + p.environmentId(), null);
+                return new Effect(
+                        1,
+                        UNIT_CLUSTERS,
+                        environments.placement(p.clusterId()),
+                        "Grants on an environment reach the clusters in it, so who may use this cluster changes.");
             }
 
             @Override
             public void replay(ClusterAssignParams p) {
-                environments.assignCluster(p.clusterId(), p.environmentId());
+                environments.replay(p);
             }
         };
     }
@@ -206,7 +236,14 @@ class ClusterGatedOperations {
                         "/connection/credentials/token",
                         "/connection/coreCredentials/password",
                         "/connection/registryCredentials",
-                        "/connection/connectCredentials");
+                        "/connection/connectCredentials",
+                        "/connection/seedUrls",
+                        "/connection/managementUrlPattern",
+                        "/connection/registryUrl",
+                        "/connection/connectUrl",
+                        "/connection/managementUrls",
+                        "/connection/amqpEndpoints",
+                        "/connection/nodes");
             }
 
             @Override
@@ -214,12 +251,8 @@ class ClusterGatedOperations {
                 return new Effect(
                         1,
                         UNIT_CLUSTERS,
-                        "targets:"
-                                + String.join(
-                                        ",",
-                                        ClusterDisplays.targets(p).stream()
-                                                .sorted()
-                                                .toList()),
+                        AccessOperation.etag(
+                                ClusterDisplays.targets(p).stream().sorted().toList()),
                         null);
             }
 
@@ -234,10 +267,7 @@ class ClusterGatedOperations {
 
     @Bean
     GatedOperation<ClusterUpdateParams> clusterUpdateOperation(
-            ClusterService service,
-            ClusterDirectory directory,
-            ClusterEnvironmentIndex clusters,
-            EnvironmentService environments) {
+            ClusterService service, ClusterEnvironmentIndex clusters, EnvironmentService environments) {
         return new Operations.Base<>("cluster.update", ClusterUpdateParams.class, Set.of(Trait.ACCESS_CONTROL)) {
             @Override
             public OperationScope scope(ClusterUpdateParams p) {
@@ -251,7 +281,7 @@ class ClusterGatedOperations {
 
             @Override
             public List<DisplayRow> display(ClusterUpdateParams p) {
-                return ClusterDisplays.update(clusters, environments, p);
+                return ClusterDisplays.update(service.connectionOf(p.clusterId()), clusters, environments, p);
             }
 
             @Override
@@ -264,17 +294,26 @@ class ClusterGatedOperations {
                         "/connection/credentials/password",
                         "/connection/credentials/token",
                         "/connection/registryCredentials",
-                        "/connection/connectCredentials");
+                        "/connection/connectCredentials",
+                        "/seedUrls",
+                        "/managementUrlPattern",
+                        "/connection/seedUrls",
+                        "/connection/managementUrlPattern",
+                        "/connection/registryUrl",
+                        "/connection/connectUrl",
+                        "/connection/managementUrls",
+                        "/connection/amqpEndpoints",
+                        "/connection/nodes");
             }
 
             @Override
             public Effect estimate(ClusterUpdateParams p) {
-                return new Effect(1, UNIT_CLUSTERS, identity(directory, p.clusterId()), null);
+                return new Effect(1, UNIT_CLUSTERS, service.connectionState(p.clusterId()), null);
             }
 
             @Override
             public void replay(ClusterUpdateParams p) {
-                service.updateConnection(p.clusterId(), p.toRequest());
+                service.replay(p);
             }
         };
     }
@@ -301,12 +340,17 @@ class ClusterGatedOperations {
                 rows.add(DisplayRow.of(LABEL_CLUSTER, clusters.labelOf(p.clusterId())));
                 rows.add(DisplayRow.of("Node", node.getName()));
                 if (p.managementUrl() != null) {
-                    rows.add(new DisplayRow("Management URL", node.getManagementUrl(), p.managementUrl()));
+                    rows.add(ClusterDisplays.address("Management URL", node.getManagementUrl(), p.managementUrl()));
                 }
                 if (p.dataUrl() != null) {
-                    rows.add(new DisplayRow("Data URL", node.getDataUrl(), p.dataUrl()));
+                    rows.add(ClusterDisplays.address("Data URL", node.getDataUrl(), p.dataUrl()));
                 }
                 return rows;
+            }
+
+            @Override
+            public Set<String> redactedPaths() {
+                return Set.of("/managementUrl", "/dataUrl");
             }
 
             /** The node and the URLs it has now, so a node pointed elsewhere meanwhile is refused. */
@@ -314,7 +358,12 @@ class ClusterGatedOperations {
             public Effect estimate(NodeOverrideParams p) {
                 ClusterNode node = node(p);
                 return new Effect(
-                        1, "nodes", p.nodeId() + "|" + node.getManagementUrl() + "|" + node.getDataUrl(), null);
+                        1,
+                        "nodes",
+                        AccessOperation.etag(p.nodeId(), node.getManagementUrl(), node.getDataUrl()),
+                        sendsStoredAccount(node, p)
+                                ? "Rahdar signs in at the new address with the account stored for this cluster."
+                                : null);
             }
 
             @Override
@@ -323,6 +372,12 @@ class ClusterGatedOperations {
                         instanceof Attempt.Failed<?>(var kind, var detail)) {
                     throw new BrokerConnectionException(kind, detail);
                 }
+            }
+
+            private boolean sendsStoredAccount(ClusterNode node, NodeOverrideParams p) {
+                return service.hasStoredAccount(p.clusterId())
+                        && (p.managementUrl() != null && !p.managementUrl().equals(node.getManagementUrl())
+                                || p.dataUrl() != null && !p.dataUrl().equals(node.getDataUrl()));
             }
 
             private ClusterNode node(NodeOverrideParams p) {
@@ -368,6 +423,41 @@ class ClusterGatedOperations {
                 service.delete(p.clusterId());
             }
         };
+    }
+
+    @Bean
+    GatedOperation<CheckFeaturesParams> clusterCheckFeaturesOperation(
+            ClusterService service, ClusterEnvironmentIndex clusters) {
+        return new ClusterOperation<>(
+                "cluster.check-features",
+                CheckFeaturesParams.class,
+                CheckFeaturesParams::clusterId,
+                _ -> Set.of(Trait.SETTINGS),
+                _ -> "Check again what the cluster can do",
+                p -> {
+                    List<String> refused = service.refusedFeatures(p.clusterId());
+                    return List.of(new DisplayRow(
+                            "Refused by the broker",
+                            refused.isEmpty() ? "nothing" : String.join(", ", refused),
+                            "not tried yet"));
+                },
+                p -> new Effect(1, UNIT_CLUSTERS, String.join("|", service.refusedFeatures(p.clusterId())), null),
+                p -> service.checkFeatures(p.clusterId()),
+                clusters);
+    }
+
+    record CheckFeaturesInput(
+            @Schema(requiredMode = REQUIRED, description = "The id of the cluster.")
+            UUID clusterId) {}
+
+    @Bean
+    PublishedOperation<CheckFeaturesInput, CheckFeaturesParams> publishedClusterCheckFeatures(ClusterService service) {
+        return new ClusterOperationInput<>(
+                CheckFeaturesParams.class,
+                CheckFeaturesInput.class,
+                "Reads the brokers of a cluster again and forgets what they refused the connection's account, after its"
+                        + " rights were changed. It is never held for approval.",
+                i -> service.planCheckFeatures(i.clusterId()));
     }
 
     /** The cluster as the gate pins it: its id and when it was registered, so one registered again is a different one. */

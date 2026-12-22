@@ -43,6 +43,9 @@ import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeSettings;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Judgement;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Standing;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -97,6 +100,7 @@ public class FlowGraphService {
     private final ClusterAccessGuard access;
     private final PermissionResolver permissions;
     private final SystemExtensions extensions;
+    private final UnattendedQueues unattended;
     private final Clock clock;
 
     public FlowGraphView graph(UUID clusterId, FlowQuery query) {
@@ -125,6 +129,7 @@ public class FlowGraphService {
         Rates rates = rates(clusterId, query.byNode(), now.minus(tierC.multipliedBy(3)), now);
         Picture picture = new Picture(queues, new TreeMap<>(), new TreeMap<>(), rates.added(), rates.acked());
         addClients(clusterId, query, names.byId(), temporaryQueues, boundExchanges, picture, readable);
+        judge(clusterId, queues.values());
 
         Routing routing = new Routing();
         routes.stream()
@@ -319,6 +324,26 @@ public class FlowGraphService {
             }
         }
         return queues;
+    }
+
+    /** Consumer health asks the same judge, so a queue that is at rest there has no fault here. */
+    private void judge(UUID clusterId, Collection<QueueAgg> queues) {
+        Map<String, Judgement> judged = unattended.judge(
+                clusterId,
+                queues.stream()
+                        .filter(QueueAgg::noConsumer)
+                        .map(q -> new UnattendedQueues.Queue(
+                                q.name,
+                                q.name,
+                                q.name,
+                                q.address,
+                                q.consumerCount,
+                                q.paused,
+                                q.perNode.values().stream()
+                                        .map(s -> new UnattendedQueues.OnNode(s.nodeId(), s.ts(), s.messageCount()))
+                                        .toList()))
+                        .toList());
+        queues.forEach(q -> q.judged = judged.get(q.name));
     }
 
     /**
@@ -612,7 +637,7 @@ public class FlowGraphService {
                 List.of(),
                 List.of(),
                 List.copyOf(q.brokerNodes),
-                q.noConsumer() ? List.of(Fault.NO_CONSUMER) : List.of()));
+                q.faults()));
         if (q.address != null) {
             drawing.edge(routeEdge(q, picture.added().get(name), queueFilters.get(name), fresh));
         }
@@ -1168,7 +1193,7 @@ public class FlowGraphService {
             in = plusRate(in, picture.added().get(q.name));
             out = plusRate(out, picture.acked().get(q.name));
             backlog += q.messageCount == null ? 0 : q.messageCount;
-            faults += q.noConsumer() ? 1 : 0;
+            faults += q.faults().size();
         }
         faults += clientRoutingAndNodeFaults(picture.consumers(), routing, brokerNodes, sampledNodes);
         Set<String> clients = new TreeSet<>(picture.producers().keySet());
@@ -1596,6 +1621,10 @@ public class FlowGraphService {
         String routingType;
         Long messageCount;
         Long consumerCount;
+        boolean paused;
+        /** What a backlog with no consumers means here; null when that is all there is to say. */
+        Judgement judged;
+
         Double ownRate;
         Instant ownAsOf;
         final Set<String> brokerNodes = new TreeSet<>();
@@ -1617,6 +1646,7 @@ public class FlowGraphService {
         void add(QueueSnapshot s, String nodeName) {
             perNode.put(s.nodeId(), s);
             routingType = s.routingType();
+            paused |= s.paused();
             if (s.backlogKnown()) {
                 messageCount = (messageCount == null ? 0 : messageCount) + s.messageCount();
             }
@@ -1632,6 +1662,16 @@ public class FlowGraphService {
                     && messageCount > 0
                     && consumerCount != null
                     && consumerCount == 0;
+        }
+
+        List<Fault> faults() {
+            if (!noConsumer()) {
+                return List.of();
+            }
+            if (judged == null || judged.standing() == Standing.TOO_MANY) {
+                return List.of(Fault.NO_CONSUMER);
+            }
+            return judged.standing() == Standing.ARRIVING ? List.of(Fault.DEAD_LETTERS_ARRIVING) : List.of();
         }
     }
 

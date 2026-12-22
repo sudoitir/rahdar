@@ -10,7 +10,6 @@ import { footer } from '../content';
       </nav>
       <p class="rd-marks rd-name">{{ footer.name }}</p>
       <p v-for="m in footer.marks" :key="m" class="rd-marks">{{ m }}</p>
-      <p class="rd-marks">{{ footer.last }}</p>
     </div>
   </footer>
 </template>

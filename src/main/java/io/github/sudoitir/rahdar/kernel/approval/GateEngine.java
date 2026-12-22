@@ -62,9 +62,11 @@ import tools.jackson.databind.node.ObjectNode;
  * The one {@link OperationGate} (ADR-0179, design decision 4). In order: an issued replay ticket runs its approved
  * request once; an issued covering ticket runs the items of an operation the gate let through; with no provider armed
  * the action runs without being asked about; break-glass runs it and audits the bypass; a provider that is armed but not
- * attached here fails closed. Otherwise the request is built as the requester sees it and the provider, bounded,
+ * attached here fails closed, and so does not being able to tell which one is armed ({@link
+ * ApprovalProviderRegistry#armed()}). Otherwise the request is built as the requester sees it and the provider, bounded,
  * allows it (it runs, covered, with the policy on its audit row), denies it (refused and audited) or holds it (stored
- * with its seal, its audit row, its first event and the approvers' inbox items in one transaction). Whatever runs is
+ * with its seal, its audit row, its first event and the approvers' inbox items in one transaction). An emergency brake
+ * runs without being asked about whatever is armed ({@link EmergencyBrakes}, ADR-0283). Whatever runs is
  * recorded as one operation, with or without a provider ({@link OperationRuns}, ADR-0281).
  */
 @Component
@@ -75,6 +77,10 @@ class GateEngine implements OperationGate, PluginScopedBeans {
 
     static final String REDACTED = "[redacted]";
     static final int MAX_REASON = 500;
+    static final String SUPERSEDED =
+            "Another approval provider decides now, and this was requested again, so this request was cancelled.";
+    static final String ALLOWED_SINCE =
+            "This was requested again and no longer needed approval, so this request was cancelled.";
     static final String NO_APPROVER =
             "No other user may approve this, so it cannot be held. Grant the approver permission to"
                     + " a second person, or have whoever runs this deployment set the break-glass switch to recover"
@@ -153,12 +159,15 @@ class GateEngine implements OperationGate, PluginScopedBeans {
             throw new IllegalStateException("The approval gate was called inside a transaction for '" + type.type()
                     + "'. Call OperationGate.run outside any transaction: a hold commits on its own.");
         }
-        Optional<String> armed = providers.armedProviderId();
-        if (armed.isEmpty()) {
+        if (EmergencyBrakes.covers(type)) {
             return covered(type, params, null, action);
         }
         if (breakGlass.active()) {
-            return bypass(type, params, action);
+            return bypasses() ? bypass(type, params, action) : covered(type, params, null, action);
+        }
+        Optional<String> armed = providers.armedProviderId();
+        if (armed.isEmpty()) {
+            return covered(type, params, null, action);
         }
         AttachedProvider provider = attached(armed.get());
         Requester requester = currentRequester()
@@ -166,7 +175,9 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         Built built = build(type, params, requester);
         if (type.mode() == ExecutionMode.BY_REQUESTER) {
             Optional<HeldRow> approved = store.openDuplicate(requester.userId(), built.hash())
-                    .filter(row -> row.state() == HeldState.APPROVED && row.mode() == ExecutionMode.BY_REQUESTER);
+                    .filter(row -> row.state() == HeldState.APPROVED
+                            && row.mode() == ExecutionMode.BY_REQUESTER
+                            && row.providerId().equals(provider.id()));
             if (approved.isPresent()) {
                 return executions.completeByRequester(approved.get(), requester, action);
             }
@@ -174,7 +185,10 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         GateDecision decision =
                 calls.call("decide", () -> provider.provider().decide(built.request(GateRequest.Mode.SUBMIT)));
         return switch (decision) {
-            case GateDecision.Allow(var policy) -> covered(type, params, approval(provider.pluginId(), policy), action);
+            case GateDecision.Allow(var policy) -> {
+                endOpenDuplicate(built);
+                yield covered(type, params, approval(provider.id(), policy), action);
+            }
             case GateDecision.Deny(var reason) -> throw deny(type, built, reason);
             case GateDecision.Hold hold -> throw hold(built, provider, hold);
         };
@@ -183,8 +197,9 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     @Override
     public GatePreview preview(Operation operation) {
         GatedOperation<Record> type = typeOf(operation);
-        Optional<String> armed = providers.armedProviderId();
-        if (armed.isEmpty() || breakGlass.active()) {
+        Optional<String> armed =
+                EmergencyBrakes.covers(type) || breakGlass.active() ? Optional.empty() : providers.armedProviderId();
+        if (armed.isEmpty()) {
             return new GatePreview(GatePreview.Outcome.RUN, null, null, null);
         }
         AttachedProvider provider = attached(armed.get());
@@ -271,6 +286,15 @@ class GateEngine implements OperationGate, PluginScopedBeans {
             throw e;
         } finally {
             tickets.release(ticket);
+        }
+    }
+
+    /** Whether break-glass passes a provider by. One that cannot say whether it is armed is what break-glass is for. */
+    private boolean bypasses() {
+        try {
+            return providers.armed().isPresent();
+        } catch (ApprovalUnavailableException _) {
+            return true;
         }
     }
 
@@ -394,7 +418,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         if (hold.ttl().compareTo(ApprovalSettings.MIN_HOLD) < 0) {
             log.warn(
                     "approval-gate provider={} asked to hold for {}, under Rahdar's minimum",
-                    provider.pluginId(),
+                    provider.id(),
                     hold.ttl());
             throw new ApprovalUnavailableException("The approval provider asked to hold this for " + hold.ttl()
                     + ", under the 1 minute Rahdar allows; nothing was run.");
@@ -404,14 +428,14 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         if (!ttl.equals(hold.ttl())) {
             log.info(
                     "approval-gate provider={} asked to hold for {}, held for {}, Rahdar's maximum",
-                    provider.pluginId(),
+                    provider.id(),
                     hold.ttl(),
                     ttl);
         }
         requireHoldable(built);
         Requester requester = built.requester();
         Optional<HeldRow> existing = store.openDuplicate(requester.userId(), built.hash());
-        if (existing.isPresent()) {
+        if (existing.isPresent() && !superseded(existing.get(), provider)) {
             return held(existing.get());
         }
         Instant now = store.now();
@@ -420,7 +444,8 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         if (approvers.isEmpty()) {
             throw deny(built.type(), built, NO_APPROVER);
         }
-        int open = store.openCount(requester.userId());
+        // The one this replaces is about to end.
+        int open = store.openCount(requester.userId()) - (existing.isPresent() ? 1 : 0);
         if (open >= bounds.maxOpenPerRequester()) {
             throw new TooManyHeldOperationsException(open);
         }
@@ -440,7 +465,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         Map<String, Object> auditParams = new LinkedHashMap<>();
         auditParams.put("heldOperation", id.toString());
         auditParams.put("type", type);
-        auditParams.put("provider", provider.pluginId());
+        auditParams.put("provider", provider.id());
         auditParams.put("policy", policyLabel(hold.policy()));
         auditParams.put(REQUEST_DIGEST, built.shownHash());
         AuditEvent event = audit.begin(
@@ -455,13 +480,14 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         HeldRow row;
         try {
             row = newTransaction.execute(status -> {
+                existing.ifPresent(waiting -> cancel(waiting, SUPERSEDED));
                 boolean inserted = store.insert(new HeldStore.NewHeld(
                         id,
                         type,
                         built.type().version(),
                         built.type().mode(),
                         requester.authKind(),
-                        provider.pluginId(),
+                        provider.id(),
                         requester.userId(),
                         requester.username(),
                         requester.tokenId(),
@@ -502,9 +528,41 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 "approval-gate held id={} type={} provider={} requester={}",
                 id,
                 type,
-                provider.pluginId(),
+                provider.id(),
                 requester.username());
         return held(row);
+    }
+
+    /**
+     * Whether an open request waits for a provider that no longer decides. Nobody can decide it, and it would stand in
+     * the way of asking the one that does.
+     */
+    private static boolean superseded(HeldRow open, AttachedProvider provider) {
+        return open.state() != HeldState.EXECUTING && !open.providerId().equals(provider.id());
+    }
+
+    /** Cancels the request in the caller's transaction; false when it already runs or ended. */
+    private boolean cancel(HeldRow open, String why) {
+        Optional<HeldRow> ended =
+                store.end(open.id(), List.of(HeldState.HELD, HeldState.APPROVED), HeldState.CANCELLED, why);
+        ended.ifPresent(row -> {
+            store.event(row.id(), HeldEvent.Kind.CANCELLED, null, null, why);
+            notices.ended(row);
+        });
+        return ended.isPresent();
+    }
+
+    /**
+     * Before the action runs because the provider allows it: ends the requester's open request for the same change, which
+     * this provider or another one held earlier and which would repeat it once approved. When that request can no longer
+     * be cancelled, because it already runs or has just ended, this one is answered with it and does not run.
+     */
+    private void endOpenDuplicate(Built built) {
+        Optional<HeldRow> open = store.openDuplicate(built.requester().userId(), built.hash());
+        if (open.isPresent()
+                && !Boolean.TRUE.equals(newTransaction.execute(status -> cancel(open.get(), ALLOWED_SINCE)))) {
+            throw held(open.get());
+        }
     }
 
     private static OperationHeldException held(HeldRow row) {

@@ -92,15 +92,98 @@ class FeatureLedgerTest {
         assertThat(e.visible()).isTrue();
     }
 
+    private static final Remedy GRANT = new Remedy(RemedyKind.CREDENTIALS, "Grant it.", null, null, null, "account");
+
+    /** An Artemis cluster that has taken a write, and refused the account one through {@code feature}. */
+    private static Facts refusing(String feature, Map<String, CapabilityFact> capabilities) {
+        return new Facts(
+                "artemis",
+                "Artemis",
+                true,
+                Set.of("DESTINATION"),
+                Set.of("purge"),
+                Set.of(),
+                capabilities,
+                List.of(),
+                id -> id,
+                Map.of(feature, new CapabilityFact(FeatureState.REFUSED, "Refused.", GRANT)));
+    }
+
+    @Test
+    void aRefusedWriteChangesItsOwnFeatureOnly() {
+        Facts facts = refusing("routing.manage", Map.of("management.write", available()));
+        ClusterFeatureDef diverts = ClusterFeatureDef.write("routing.manage", "Change diverts", "messaging");
+        ClusterFeatureDef purge =
+                ClusterFeatureDef.write("messages.purge", "Purge", "messaging", new Requirement.HasKindVerb("purge"));
+
+        Entry refused = one(diverts, facts);
+
+        assertThat(refused.state()).isEqualTo(FeatureState.REFUSED);
+        assertThat(refused.remedy()).isEqualTo(GRANT);
+        assertThat(one(purge, facts).state()).isEqualTo(FeatureState.AVAILABLE);
+        // Before any write has succeeded, too: a refusal of one says nothing about the other.
+        assertThat(one(purge, refusing("routing.manage", Map.of())).state()).isEqualTo(FeatureState.UNKNOWN);
+        assertThat(one(diverts, refusing("routing.manage", Map.of())).state()).isEqualTo(FeatureState.REFUSED);
+    }
+
+    @Test
+    void whatTheClusterCannotDoSpeaksBeforeARefusal() {
+        Facts facts = refusing(
+                "x.manage", Map.of("x", new CapabilityFact(FeatureState.UNAVAILABLE, "The plugin is off.", SNIPPET)));
+
+        Entry e = one(ClusterFeatureDef.write("x.manage", "X", "messaging", new Requirement.HasCapability("x")), facts);
+
+        assertThat(e.state()).isEqualTo(FeatureState.UNAVAILABLE);
+        assertThat(e.reason()).isEqualTo("The plugin is off.");
+    }
+
+    /** A broker that does not answer has a remedy for the management channel too, and has refused nobody. */
+    @Test
+    void aGapWithoutAnAccountsRefusalIsUnavailableWhateverKindItsRemedyIs() {
+        Remedy network =
+                new Remedy(RemedyKind.CREDENTIALS, "Let the console listen.", "<Call/>", "application/xml", null);
+        Facts stopped = artemis(
+                Map.of("management.write", new CapabilityFact(FeatureState.UNAVAILABLE, "Not reachable.", network)),
+                List.of());
+
+        Entry e = one(
+                ClusterFeatureDef.write("messages.purge", "Purge", "messaging", new Requirement.HasKindVerb("purge")),
+                stopped);
+
+        assertThat(e.state()).isEqualTo(FeatureState.UNAVAILABLE);
+    }
+
+    @Test
+    void ofSeveralWaysTheOneAGrantOpensSpeaks() {
+        ClusterFeatureDef either = ClusterFeatureDef.read(
+                "x",
+                "X",
+                "messaging",
+                ClusterFeatureDef.anyOf(ClusterFeatureDef.capability("a"), ClusterFeatureDef.capability("b")));
+        CapabilityFact missing = new CapabilityFact(FeatureState.UNAVAILABLE, "Off.", SNIPPET);
+        CapabilityFact refused = new CapabilityFact(FeatureState.UNAVAILABLE, "Refused.", GRANT);
+
+        assertThat(one(either, artemis(Map.of("a", missing, "b", refused), List.of()))
+                        .state())
+                .isEqualTo(FeatureState.REFUSED);
+        assertThat(one(either, artemis(Map.of("a", refused, "b", available()), List.of()))
+                        .state())
+                .isEqualTo(FeatureState.AVAILABLE);
+    }
+
     @Test
     void aWriteNeedsTheAccountToBeAllowedToChangeTheBroker() {
-        Remedy rights = new Remedy(RemedyKind.CREDENTIALS, "Grant manage.", "<role/>", "application/xml", null);
+        Remedy rights = new Remedy(
+                RemedyKind.CREDENTIALS, "Grant manage.", "<role/>", "application/xml", null, FeatureLedger.ACCOUNT);
         Facts refused = artemis(
                 Map.of("management.write", new CapabilityFact(FeatureState.UNAVAILABLE, "Refused.", rights)),
                 List.of());
         ClusterFeatureDef purge =
                 ClusterFeatureDef.write("messages.purge", "Purge", "messages", new Requirement.HasKindVerb("purge"));
-        assertThat(one(purge, refused).state()).isEqualTo(FeatureState.UNAVAILABLE);
+        // The cluster can purge; its broker does not let this account. So it stays offered, with the reason.
+        assertThat(one(purge, refused).state()).isEqualTo(FeatureState.REFUSED);
+        assertThat(one(purge, refused).visible()).isTrue();
+        assertThat(one(purge, refused).reason()).isEqualTo("Refused.");
         assertThat(one(purge, refused).remedy().kind()).isEqualTo(RemedyKind.CREDENTIALS);
         assertThat(one(purge, artemis(Map.of(), List.of())).state()).isEqualTo(FeatureState.UNKNOWN);
         assertThat(one(purge, artemis(Map.of("management.write", available()), List.of()))
@@ -238,7 +321,8 @@ class FeatureLedgerTest {
                 Set.of(),
                 Map.of(),
                 List.of(),
-                id -> "artemis".equals(id) ? "Apache ActiveMQ Artemis" : id);
+                id -> "artemis".equals(id) ? "Apache ActiveMQ Artemis" : id,
+                Map.of());
         ClusterFeatureDef def =
                 ClusterFeatureDef.write("x.y", "Do it", "g", new Requirement.MinVersion("artemis", "2.40.0"));
 

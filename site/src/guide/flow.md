@@ -33,7 +33,8 @@ so nothing depends on colour:
 An edge's **thickness** and its **label** carry the rate, and **dots move along it** —
 faster and denser as the path gets busier. A dashed line is idle; a dotted one is still
 being measured. Colour appears only when something is wrong, and the problem is also
-named in words: *no consumer*, *stalled*, *not connected*, *on 1 of 2 nodes*.
+named in words: *no consumer*, *new dead letters*, *stalled*, *not connected*,
+*on 1 of 2 nodes*.
 
 Hover or focus any node and the full upstream and downstream path through it stays
 bright while the rest fades. Select it to open its details: its figures, the flow into

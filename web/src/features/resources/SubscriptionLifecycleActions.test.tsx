@@ -1,4 +1,5 @@
 import { ARTEMIS_KINDS, ARTEMIS_SYSTEM, RABBITMQ_SYSTEM, subscriptionIdentity } from '../../test/wire.ts';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -11,7 +12,13 @@ import type { SubscriptionView } from './api.ts';
 import { SubscriptionLifecycleActions } from './SubscriptionLifecycleActions.tsx';
 import { holdButton, holdByKeyboard } from '../../test/hold.ts';
 
-type Write = 'AVAILABLE' | 'UNKNOWN' | { state: 'UNAVAILABLE'; reason: string };
+// Rendered alone, without the router its page has.
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+}));
+
+type Write = 'AVAILABLE' | 'UNKNOWN' | { state: 'UNAVAILABLE' | 'REFUSED'; reason: string };
 
 function features(write: Write) {
   const state = typeof write === 'string' ? write : write.state;
@@ -107,7 +114,23 @@ describe('SubscriptionLifecycleActions feature gating', () => {
     expect(screen.getByRole('button', { name: 'Pause' })).toBeEnabled();
   });
 
-  it('leaves the actions out when the broker refused the connection, since Supported features says why', async () => {
+  it('keeps the actions, disabled with why and where the grant is, when the broker refuses the account', async () => {
+    const user = userEvent.setup();
+    server.use(meHandler(), clusterHandler({ state: 'REFUSED', reason: 'The broker refused this for the account.' }));
+    renderWithProviders(<Harness />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete subscription' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Why deleting this subscription is unavailable' }));
+
+    expect(await screen.findByText('The broker refused this for the account.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See what to grant' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('feature=subscriptions.manage'),
+    );
+  });
+
+  it('leaves the actions out when the cluster cannot do them, since Supported features says why', async () => {
     server.use(
       meHandler(),
       clusterHandler({ state: 'UNAVAILABLE', reason: 'The broker refused a management write for these credentials.' }),

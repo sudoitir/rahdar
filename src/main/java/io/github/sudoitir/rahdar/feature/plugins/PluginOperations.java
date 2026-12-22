@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.plugins;
 
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -8,6 +9,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.host.PluginHost;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.host.PluginSummary;
 import io.github.sudoitir.rahdar.kernel.security.AccessOperation;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
 import java.util.List;
@@ -28,6 +30,7 @@ class PluginOperations {
 
     private static final String LABEL_PLUGIN = "Plugin";
     private static final String LABEL_STATUS = "Status";
+    private static final String LABEL_AUDIT = "Audit records";
     private static final String UNIT_PLUGIN = "plugin";
 
     record ActivateUpload(String sha256, boolean acknowledge) {}
@@ -138,7 +141,8 @@ class PluginOperations {
         return new AccessOperation<>("plugin.rollback", RollbackPlugin.class) {
             @Override
             public Set<Trait> traits(RollbackPlugin p) {
-                return access(providers.isProviderPlugin(p.id()));
+                // The version it returns to may declare the provider the current one does not.
+                return access(providers.isProviderPlugin(p.id()) || host().rollbackDeclaresProvider(p.id()));
             }
 
             @Override
@@ -179,10 +183,14 @@ class PluginOperations {
 
             @Override
             public List<DisplayRow> display(DisablePlugin p) {
-                return List.of(
+                List<DisplayRow> rows = new ArrayList<>(List.of(
                         DisplayRow.of(LABEL_PLUGIN, p.id()),
                         new DisplayRow(LABEL_STATUS, statusOf(p.id()), "disabled"),
-                        DisplayRow.of("Also its dependents", String.valueOf(p.cascade())));
+                        DisplayRow.of("Also its dependents", String.valueOf(p.cascade()))));
+                if (mayHoldAudit(p.id())) {
+                    rows.add(DisplayRow.of(LABEL_AUDIT, "none is deleted while the plugin is disabled"));
+                }
+                return List.copyOf(rows);
             }
 
             @Override
@@ -212,9 +220,13 @@ class PluginOperations {
 
             @Override
             public List<DisplayRow> display(UninstallPlugin p) {
-                return List.of(
+                List<DisplayRow> rows = new ArrayList<>(List.of(
                         DisplayRow.of(LABEL_PLUGIN, p.id()),
-                        DisplayRow.of("Also its dependents", String.valueOf(p.cascade())));
+                        DisplayRow.of("Also its dependents", String.valueOf(p.cascade()))));
+                if (mayHoldAudit(p.id())) {
+                    rows.add(DisplayRow.of(LABEL_AUDIT, "the ones it holds back are no longer kept"));
+                }
+                return List.copyOf(rows);
             }
 
             @Override
@@ -481,10 +493,20 @@ class PluginOperations {
         return hosts.getObject();
     }
 
-    /** Whether disabling or uninstalling {@code id} (and, with {@code cascade}, what depends on it) could remove the provider. */
+    /**
+     * Whether disabling or uninstalling {@code id} (and, with {@code cascade}, what depends on it) could remove the
+     * provider. Nothing done to a plugin removes the built-in one.
+     */
     private boolean removesProvider(String id, boolean cascade) {
-        return providers.isProviderPlugin(id)
-                || (cascade && providers.armedProviderId().isPresent());
+        if (providers.isProviderPlugin(id)) {
+            return true;
+        }
+        try {
+            return cascade
+                    && providers.armed().filter(armed -> !armed.builtIn()).isPresent();
+        } catch (ApprovalUnavailableException _) {
+            return true;
+        }
     }
 
     private String pluginOf(ActivateUpload p) {
@@ -497,6 +519,13 @@ class PluginOperations {
 
     private String shaOf(String id) {
         return host().status(id).map(PluginSummary::sha256).orElse("none");
+    }
+
+    /** Whether the plugin can keep audit records from being deleted: disabling and uninstalling it then differ in more than the plugin. */
+    private boolean mayHoldAudit(String id) {
+        return host().status(id)
+                .map(summary -> summary.descriptor().audit().retentionHold())
+                .orElse(false);
     }
 
     private String statusOf(String id) {

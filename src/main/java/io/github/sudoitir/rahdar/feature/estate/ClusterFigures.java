@@ -17,6 +17,9 @@ import java.util.List;
  * @param alertingOn whether alerting runs in this installation
  * @param firingRead whether the firing counts could be read
  * @param stalledTracked whether stalled subscriptions are judged in this installation
+ * @param newDeadLetters the queues new dead letters came to, filtered and bounded as the stalled ones are
+ * @param newDeadLettersTruncated how many more there were
+ * @param deadLettersAtRest whether every queue that holds dead letters was judged and needs nobody
  * @param stalledRead whether the cluster's figures were readable, so an empty stalled list is an answer
  */
 public record ClusterFigures(
@@ -28,4 +31,11 @@ public record ClusterFigures(
         boolean alertingOn,
         boolean firingRead,
         boolean stalledTracked,
-        boolean stalledRead) {}
+        boolean stalledRead,
+        List<NewDeadLetters> newDeadLetters,
+        int newDeadLettersTruncated,
+        boolean deadLettersAtRest) {
+
+    /** One queue new dead letters came to, and how many came and wait, in words. */
+    public record NewDeadLetters(String subscriptionId, String name, String words) {}
+}

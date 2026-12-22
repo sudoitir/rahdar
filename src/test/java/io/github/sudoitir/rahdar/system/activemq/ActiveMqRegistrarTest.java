@@ -19,7 +19,11 @@ import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.Plane;
 import io.github.sudoitir.openbroker.Status;
 import io.github.sudoitir.openbroker.access.AccessSnapshot;
+import io.github.sudoitir.openbroker.access.Assessment;
+import io.github.sudoitir.openbroker.access.Capability;
+import io.github.sudoitir.openbroker.access.Remedy;
 import io.github.sudoitir.openbroker.activemq.ActiveMqOptions;
+import io.github.sudoitir.openbroker.activemq.ActiveMqRemedies;
 import io.github.sudoitir.openbroker.model.Attributes;
 import io.github.sudoitir.openbroker.model.Designation;
 import io.github.sudoitir.openbroker.model.Membership;
@@ -34,10 +38,12 @@ import io.github.sudoitir.rahdar.platform.broker.EndpointRefusedException;
 import io.github.sudoitir.rahdar.platform.broker.NodeDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Checked;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.ActiveMqCredentials;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.ActiveMqNode;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.ActiveMqConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ActiveMqConnectionUpdate;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.NodeReach;
 import io.github.sudoitir.rahdar.system.activemq.internal.persistence.ActiveMqConnectionEntity;
 import io.github.sudoitir.rahdar.system.activemq.internal.persistence.ActiveMqConnectionRepository;
@@ -132,6 +138,33 @@ class ActiveMqRegistrarTest {
             }
             return report((NodeDescription) answer);
         });
+    }
+
+    private AccessFinding write(Assessment assessment) {
+        return registrar.access(Map.of(Capability.MANAGEMENT_WRITE, assessment)).getFirst();
+    }
+
+    @Test
+    void onlyAConsoleThatRefusedThePasswordOrTheRoleRefusesTheAccount() {
+        for (Remedy remedy : List.of(ActiveMqRemedies.WEB_CREDENTIALS, ActiveMqRemedies.JOLOKIA_ADMIN_ROLE)) {
+            assertThat(write(Assessment.unavailable("No.", Optional.of(remedy))).cause())
+                    .isEqualTo(FeatureLedger.ACCOUNT);
+        }
+    }
+
+    /** Stopped, timed out, bound to loopback, or refusing the origin: none of them is about the account. */
+    @Test
+    void aConsoleThatCouldNotBeReachedOrRefusedTheOriginRefusesNoAccount() {
+        for (Optional<Remedy> remedy : List.of(
+                Optional.<Remedy>empty(),
+                Optional.of(ActiveMqRemedies.JETTY_REMOTE_ACCESS),
+                Optional.of(ActiveMqRemedies.jolokiaOrigin("http://rahdar")),
+                Optional.of(ActiveMqRemedies.JOLOKIA_OPERATIONS))) {
+            AccessFinding finding = write(Assessment.unavailable("Not available.", remedy));
+
+            assertThat(finding.cause()).isNull();
+            assertThat(finding.remedy() == null).isEqualTo(remedy.isEmpty());
+        }
     }
 
     @Test

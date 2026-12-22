@@ -20,9 +20,12 @@ import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -201,5 +204,62 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
             teams.deleteById(team.getId());
             accessChanges.changed();
         }
+    }
+
+    /** A page is built from its own rows only, and is what the whole cluster rolled up, sorted and cut would give. */
+    @Test
+    void aPageIsTheSameAsTheWholeClusterSortedAndCut() {
+        Fixture f = pairPlusStandalone();
+        List<QueueRow> rows = new ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            rows.add(row(f.nodeA(), "ORDERS." + i % 7, "queue-" + i, i * 31 % 17));
+            if (i % 3 == 0) {
+                rows.add(row(f.nodeB(), "ORDERS." + i % 7, "queue-" + i, i));
+            }
+        }
+        upsert.upsertBatch(rows);
+        Map<String, SubscriptionView> whole =
+                aggregator.allQueues(clusterId).stream().collect(Collectors.toMap(SubscriptionView::name, v -> v));
+
+        for (String sort : List.of("name", "-backlog", "-depth", "destination", "-consumers")) {
+            List<SubscriptionView> paged = new ArrayList<>();
+            for (int page = 1; page <= 4; page++) {
+                paged.addAll(aggregator
+                        .subscriptions(clusterId, new ResourceQuery("queue-", page, 10, sort))
+                        .data());
+            }
+            assertThat(paged).as(sort).hasSize(40).allSatisfy(v -> {
+                SubscriptionView same = whole.get(v.name());
+                assertThat(v.backlog()).isEqualTo(same.backlog());
+                assertThat(v.perNode()).isEqualTo(same.perNode());
+                assertThat(v.nodesTotal()).isEqualTo(same.nodesTotal());
+            });
+            assertThat(paged).extracting(SubscriptionView::name).doesNotHaveDuplicates();
+        }
+        assertThat(aggregator
+                        .subscriptions(clusterId, new ResourceQuery(null, 1, 40, "-backlog"))
+                        .data())
+                .extracting(v -> v.backlog().valueOrZero())
+                .isSortedAccordingTo(Comparator.reverseOrder());
+        assertThat(aggregator
+                        .subscriptions(clusterId, new ResourceQuery("orders.3", 1, 50, null))
+                        .count())
+                .isEqualTo(6);
+    }
+
+    /** The console asks for "depth". */
+    @Test
+    void theDeepestComeFirst() {
+        Fixture f = pairPlusStandalone();
+        upsert.upsertBatch(List.of(
+                row(f.nodeA(), "A", "shallow", 1),
+                row(f.nodeA(), "A", "deep", 900),
+                row(f.nodeA(), "A", "middle", 40)));
+
+        assertThat(aggregator
+                        .subscriptions(clusterId, new ResourceQuery(null, 1, 2, "-depth"))
+                        .data())
+                .extracting(SubscriptionView::name)
+                .containsExactly("deep", "middle");
     }
 }

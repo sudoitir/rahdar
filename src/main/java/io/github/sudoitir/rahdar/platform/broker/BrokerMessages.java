@@ -293,6 +293,30 @@ public class BrokerMessages {
     }
 
     /**
+     * Sends one message over the whole of a cluster read as one, to the resource of this name.
+     *
+     * @throws InvalidResourceIdException when a name alone does not say which resource is meant, as in a system that
+     *     keeps its queues in virtual hosts
+     */
+    public Optional<String> sendToCluster(UUID clusterId, ResourceRef target, OutboundMessage message) {
+        ResourceClass resourceClass =
+                switch (target.type()) {
+                    case DESTINATION -> ResourceClass.DESTINATION;
+                    case SUBSCRIPTION -> ResourceClass.SUBSCRIPTION;
+                };
+        ResourceId id = translated(() -> {
+            ClusterConnection c = gateway.cluster(clusterId);
+            ResourceId named = ResourceIds.of(c, resourceClass, target.name());
+            if (ResourceIds.inNamespace(c, named)) {
+                throw new InvalidResourceIdException("This system keeps '" + target.name()
+                        + "' in a virtual host, and a name alone does not say which one.");
+            }
+            return named;
+        });
+        return sendById(clusterId, id, resourceClass, null, message);
+    }
+
+    /**
      * Sends one message to a resource of a cluster read as one, by id, over the whole cluster. A routing key goes to
      * a destination only. An exchange that routes the message nowhere is a {@code 409 not-routed} naming the exchange
      * and the key the caller gave.

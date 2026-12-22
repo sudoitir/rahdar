@@ -19,7 +19,7 @@ import {
   type RuleControls,
 } from './cells.tsx';
 import { deliveryState, destination, kindLabel } from './channelKinds.ts';
-import { deliveryWhen, missingSecretHint, ruleCondition } from './words.ts';
+import { deliveryWhen, missingSecretHint, ruleCondition, subjectWords } from './words.ts';
 import { severityTone } from './severity.ts';
 
 const zoneName = (zone: string) => (zone === AUTO ? localZone() : zone);
@@ -106,14 +106,20 @@ export function firingColumns(zone: string): Column<AlertFiringView>[] {
       id: 'rule',
       header: 'Rule',
       accessor: (f) => f.ruleName,
-      cell: (f) => createElement(NameWithMark, { name: f.ruleName, clusterId: f.clusterId }),
+      cell: (f) =>
+        createElement(NameWithMark, {
+          name: f.ruleName,
+          clusterId: f.clusterId,
+          alert: f.seq,
+          held: Boolean(f.heldSince),
+        }),
       kind: 'identifier',
       priority: 'essential',
     },
     {
       id: 'subject',
       header: 'Subject',
-      accessor: (f) => f.subjectKey,
+      accessor: (f) => subjectWords(f.subjectKey),
       kind: 'code',
       wrap: true,
       priority: 'essential',
@@ -135,6 +141,13 @@ export function firingColumns(zone: string): Column<AlertFiringView>[] {
       description: `When the alert started firing, in ${zoneName(zone)}`,
       kind: 'time',
       priority: 'high',
+    },
+    {
+      id: 'holder',
+      header: 'Acknowledged by',
+      accessor: (f) => f.acknowledgedBy ?? '—',
+      kind: 'text',
+      priority: 'low',
     },
   ];
 }
@@ -167,7 +180,7 @@ export function estateFiringColumns(
 /** The history's columns: the firings' columns with the resolution in place of the value. */
 export function historyColumns(zone: string): Column<AlertFiringView>[] {
   return [
-    ...firingColumns(zone).filter((c) => c.id !== 'value' && c.id !== 'since'),
+    ...firingColumns(zone).filter((c) => c.id !== 'value' && c.id !== 'since' && c.id !== 'holder'),
     {
       id: 'started',
       header: 'Started',

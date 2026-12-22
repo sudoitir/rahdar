@@ -127,6 +127,12 @@ while that one is on — Rahdar refuses to start and says which.
 
 `GET /api/v1/manifest` lists what this installation has enabled.
 
+## Consumer health
+
+| Property | Default | What it bounds |
+|---|---|---|
+| `rahdar.consumer-health.quiet-up-to` | 100000 | Messages a dead-letter or expiry queue may hold without consumers before it is reported as having none. These queues have no retention on Artemis and ActiveMQ Classic: they grow until the broker blocks producers |
+
 ## Message search
 
 Message search (`rahdar.sql.*`) takes its bounds from these properties, set on the deploy plane or as

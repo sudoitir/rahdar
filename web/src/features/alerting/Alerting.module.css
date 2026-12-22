@@ -73,6 +73,13 @@
   color: var(--as-warning);
 }
 
+/* The sections of a tab, one under the other. */
+.sections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xl);
+}
+
 /* A control that sits on the start side of its column instead of stretching across it. */
 .start {
   align-self: flex-start;

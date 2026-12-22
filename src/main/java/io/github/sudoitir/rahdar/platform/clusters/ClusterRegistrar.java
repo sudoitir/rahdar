@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.access.Assessment;
 import io.github.sudoitir.openbroker.access.Capability;
 import io.github.sudoitir.openbroker.access.Remedy;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import io.github.sudoitir.rahdar.kernel.security.SecretVault;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtension;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.Connection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ConnectionUpdate;
@@ -14,6 +15,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCh
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemConnectionDetail;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
@@ -107,13 +109,33 @@ public interface ClusterRegistrar extends SystemExtension {
                         e.getValue()
                                 .remedy()
                                 .map(r -> new AccessRemedy(r.text(), r.snippet(), r.mediaType()))
-                                .orElse(null)))
+                                .orElse(null),
+                        true,
+                        causeOf(e.getKey(), e.getValue())))
                 .sorted(Comparator.comparing(AccessFinding::capability))
                 .toList();
     }
 
+    /**
+     * Why the capability is missing, in a word, or null. The driver has none for an account the broker refuses, so a
+     * system says {@link FeatureLedger#ACCOUNT} itself, and only for an answer that is such a refusal: a broker that
+     * could not be reached has refused nobody.
+     */
+    default String causeOf(Capability capability, Assessment assessment) {
+        return assessment.cause().map(c -> c.name().toLowerCase(Locale.ROOT)).orElse(null);
+    }
+
     /** How the registered cluster is reached, for the connection settings: never a secret. */
     SystemConnectionDetail detail(UUID clusterId);
+
+    /**
+     * A name for each secret the system stores in its own rows, such as a schema registry's credential, that changes
+     * when the secret is replaced and says nothing about it ({@link SecretVault#fingerprint}). An edit is refused when
+     * one was replaced since it was asked for.
+     */
+    default List<String> secretFingerprints(UUID clusterId) {
+        return List.of();
+    }
 
     /**
      * The registered cluster's connection with the edit laid over it.

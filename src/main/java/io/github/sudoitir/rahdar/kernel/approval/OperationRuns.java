@@ -75,24 +75,42 @@ class OperationRuns {
     <P extends Record> UUID start(
             GatedOperation<P> type, P params, Requester requester, String tokenName, Map<String, String> approval) {
         UUID id = Ids.v7();
-        start(id, type, params, requester, tokenName, approval);
+        start(
+                id,
+                type,
+                described(type, () -> type.scope(params)).orElse(OperationScope.GLOBAL),
+                described(type, () -> type.summary(params)).orElse(null),
+                described(type, () -> type.display(params)).orElse(List.of()),
+                requester,
+                tokenName,
+                approval);
         return id;
     }
 
-    /** The same under the id of the request it was held as. */
-    <P extends Record> void start(
+    /** Records that the approved {@code row} is about to run, under its id and in the words its approver read. */
+    void start(HeldRow row, GatedOperation<?> type, Map<String, String> approval) {
+        start(
+                row.id(),
+                type,
+                new OperationScope(row.clusterId(), row.environmentId()),
+                row.summary(),
+                row.display(),
+                row.requester(),
+                row.tokenName(),
+                approval);
+    }
+
+    private void start(
             UUID id,
-            GatedOperation<P> type,
-            P params,
+            GatedOperation<?> type,
+            OperationScope scope,
+            String described,
+            List<DisplayRow> display,
             Requester requester,
             String tokenName,
             Map<String, String> approval) {
-        OperationScope scope = described(type, () -> type.scope(params)).orElse(OperationScope.GLOBAL);
-        String summary = described(type, () -> type.summary(params))
-                .filter(text -> !text.isBlank())
-                .map(this::readable)
-                .orElse(type.type());
-        List<DisplayRow> display = described(type, () -> type.display(params)).orElse(List.of());
+        String text = readable(described);
+        String summary = text == null || text.isBlank() ? type.type() : text;
         store.insert(new OperationStore.NewRun(
                 id,
                 type.type(),

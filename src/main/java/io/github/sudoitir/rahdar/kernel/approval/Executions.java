@@ -160,12 +160,20 @@ class Executions {
         }
     }
 
-    /** Claims and runs one approved request, if it is still approved and its provider is attached here. */
+    /** Claims and runs one approved request, if it is still approved and its provider decides now, on this replica too. */
     void runApproved(UUID id) {
         Optional<HeldRow> approved = store.get(id)
                 .filter(row -> row.state() == HeldState.APPROVED && row.mode() == ExecutionMode.ON_APPROVAL);
-        if (approved.isEmpty()
-                || providers.attached(approved.get().providerId()).isEmpty()) {
+        if (approved.isEmpty()) {
+            return;
+        }
+        // Asked before the claim, so that the request stays approved, until its run window closes, while another
+        // provider decides or nobody can tell which one does. The checks after the claim ask again.
+        if (providers
+                .armedProviderId()
+                .filter(approved.get().providerId()::equals)
+                .flatMap(providers::attached)
+                .isEmpty()) {
             return;
         }
         Optional<HeldRow> claimed = claim(id);
@@ -181,7 +189,7 @@ class Executions {
             return;
         }
         try {
-            record(row, checked.type(), checked.params());
+            record(row, checked.type());
         } catch (RuntimeException e) {
             log.warn("approval-run id={} could not be recorded", row.id(), e);
             refuse(row, NOT_RECORDED);
@@ -262,7 +270,7 @@ class Executions {
             throw new OperationDeniedException(refusal.getMessage());
         }
         try {
-            record(row, checked.type(), checked.params());
+            record(row, checked.type());
         } catch (RuntimeException e) {
             refuse(row, NOT_RECORDED);
             throw e;
@@ -295,8 +303,8 @@ class Executions {
     }
 
     /** Records the approved request as an operation under its own id, so one address shows both. */
-    private void record(HeldRow row, GatedOperation<Record> type, Record params) {
-        runs.start(row.id(), type, params, row.requester(), row.tokenName(), approval(row));
+    private void record(HeldRow row, GatedOperation<Record> type) {
+        runs.start(row, type, approval(row));
     }
 
     // ---- the checks --------------------------------------------------------------------------------
@@ -314,8 +322,14 @@ class Executions {
             log.warn("approval-run id={} integrity: {}", row.id(), e.getMessage());
             throw new Refusal("Integrity check failed: " + e.getMessage() + ". It was not run.");
         }
-        if (!providers.armedProviderId().map(row.providerId()::equals).orElse(false)) {
-            throw new Refusal("The approval provider that held this is no longer installed.");
+        boolean armed;
+        try {
+            armed = providers.armedProviderId().filter(row.providerId()::equals).isPresent();
+        } catch (ApprovalUnavailableException e) {
+            throw new Refusal(e.getMessage());
+        }
+        if (!armed) {
+            throw new Refusal("The approval provider that held this no longer decides requests; request it again.");
         }
         AttachedProvider provider = providers
                 .attached(row.providerId())

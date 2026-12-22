@@ -4,7 +4,6 @@ import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.feature.resources.ResourceViewMapper.SubscriptionKey;
 import io.github.sudoitir.rahdar.feature.resources.ResourceViewMapper.SubscriptionKinds;
-import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionView;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
@@ -22,12 +21,16 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Totals;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -55,23 +58,82 @@ public class CrossNodeAggregator {
     private final ClusterKinds clusterKinds;
     private final ObjectProvider<DeadLetterLookup> deadLetterLookup;
 
+    /** One subscription the caller may read, with what a list is filtered and sorted by. */
+    record Listed(String name, Totals totals) {
+
+        boolean matches(ResourceQuery query) {
+            return query.matches(name) || query.matches(totals.destination());
+        }
+    }
+
     public PagedView<SubscriptionView> subscriptions(UUID clusterId, ResourceQuery query) {
-        ResourceFilter readable = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
-        List<SubscriptionView> rows = accessibleQueues(clusterId, readable).stream()
-                .filter(v -> query.matches(v.name()) || query.matches(v.destinationName()))
+        List<Listed> rows = listed(List.of(clusterId)).stream()
+                .filter(row -> row.matches(query))
                 .toList();
+        PagedView<Listed> page = query.paginate(rows, comparatorFor(query.sortField()));
+        Collection<SubscriptionView> views = views(clusterId, page.data()).values();
+        ResourceFilter readable = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
         DeadLetterLookup deadLetterQueues = deadLetterLookup.getIfAvailable();
         DeadLetterLookup.Lookup deadLetters = deadLetterQueues == null ? null : deadLetterQueues.of(clusterId);
-        return query.paginate(rows, comparatorFor(query.sortField()))
-                .map(v -> v.withAccess(
-                        readable.allowedActions(v.name()),
-                        teams.ownerTeamOf(clusterId, ResourceRef.subscription(v.name()))
-                                .orElse(null),
-                        deadLetters == null
-                                ? null
-                                : deadLetters
-                                        .deadLetter(v.name(), v.destinationName())
-                                        .orElse(null)));
+        return new PagedView<>(
+                views.stream()
+                        .map(v -> v.withAccess(
+                                readable.allowedActions(v.name()),
+                                teams.ownerTeamOf(clusterId, ResourceRef.subscription(v.name()))
+                                        .orElse(null),
+                                deadLetters == null
+                                        ? null
+                                        : deadLetters
+                                                .deadLetter(v.name(), v.destinationName())
+                                                .orElse(null)))
+                        .toList(),
+                page.page(),
+                page.pageSize(),
+                page.count(),
+                page.hasNext());
+    }
+
+    /**
+     * Every subscription of the clusters that the caller may read, as small rows. A list filters, sorts and cuts these,
+     * and builds the {@link #views} of the page alone, so that a page costs a page and not the cluster.
+     */
+    List<Listed> listed(Collection<UUID> clusterIds) {
+        clusterIds.forEach(clusterAccess::requireVisible);
+        Map<UUID, ResourceFilter> readable = new HashMap<>();
+        Map<UUID, List<KindInfo>> kinds = new HashMap<>();
+        Map<UUID, Optional<KindId>> subscriptionKinds = new HashMap<>();
+        for (UUID id : clusterIds) {
+            readable.put(id, permissions.filter(id, ResourceType.SUBSCRIPTION));
+            kinds.put(id, clusterKinds.registered(id));
+            subscriptionKinds.put(id, ResourceIds.firstKind(kinds.get(id), ResourceClass.SUBSCRIPTION));
+        }
+        return snapshots.totals(clusterIds).stream()
+                .map(t -> new Listed(
+                        ResourceViewMapper.nameOf(
+                                kinds.get(t.clusterId()),
+                                subscriptionKinds.get(t.clusterId()).orElse(null),
+                                t),
+                        t))
+                .filter(row -> readable.get(row.totals().clusterId()).readable(row.name()))
+                .toList();
+    }
+
+    /** The views of some of a cluster's subscriptions, in their order; one that has gone since is left out. */
+    Map<Listed, SubscriptionView> views(UUID clusterId, List<Listed> page) {
+        List<UUID> nodeIds =
+                nodes.nodes(clusterId).stream().map(ClusterNode::getId).toList();
+        List<String> names =
+                page.stream().map(row -> row.totals().subscription()).distinct().toList();
+        Map<SubscriptionKey, SubscriptionView> views = rolledUp(clusterId, snapshots.named(nodeIds, names));
+        Map<Listed, SubscriptionView> out = new LinkedHashMap<>();
+        for (Listed row : page) {
+            Totals t = row.totals();
+            SubscriptionView view = views.get(new SubscriptionKey(t.destination(), t.subscription(), t.routingType()));
+            if (view != null) {
+                out.put(row, view);
+            }
+        }
+        return out;
     }
 
     /**
@@ -112,6 +174,10 @@ public class CrossNodeAggregator {
     }
 
     private List<SubscriptionView> rolledUp(UUID clusterId) {
+        return List.copyOf(rolledUp(clusterId, snapshots.forCluster(clusterId)).values());
+    }
+
+    private Map<SubscriptionKey, SubscriptionView> rolledUp(UUID clusterId, List<QueueSnapshot> rows) {
         List<ClusterNode> nodeRows = nodes.nodes(clusterId);
         Map<UUID, String> nodeNames =
                 nodeRows.stream().collect(Collectors.toMap(ClusterNode::getId, ClusterNode::getName));
@@ -129,41 +195,48 @@ public class CrossNodeAggregator {
                 ResourceIds.firstKind(kinds, ResourceClass.SUBSCRIPTION).orElse(null);
         KindId destinationKind =
                 ResourceIds.firstKind(kinds, ResourceClass.DESTINATION).orElse(null);
-        Map<SubscriptionKey, List<QueueSnapshot>> byKey = snapshots.forCluster(clusterId).stream()
+        Map<SubscriptionKey, List<QueueSnapshot>> byKey = rows.stream()
                 .collect(Collectors.groupingBy(
                         s -> new SubscriptionKey(s.address(), s.queueName(), s.routingType()),
                         LinkedHashMap::new,
                         Collectors.toList()));
 
-        return byKey.entrySet().stream()
-                .map(e -> mapper.subscription(
-                        e.getKey(),
+        Map<SubscriptionKey, SubscriptionView> views = new LinkedHashMap<>();
+        byKey.forEach((key, onNodes) -> views.put(
+                key,
+                mapper.subscription(
+                        key,
                         kinds,
                         new SubscriptionKinds(subscriptionKind, destinationKind),
-                        e.getValue(),
+                        onNodes,
                         nodeNames,
                         nodesTotal,
                         clusterWide,
-                        staleBefore))
-                .toList();
+                        staleBefore)));
+        return views;
     }
 
     private static String logicalKey(ClusterNode n) {
         return n.getNativeNodeId() != null ? n.getNativeNodeId() : "id:" + n.getId();
     }
 
-    private static Comparator<SubscriptionView> comparatorFor(String field) {
+    /** A subscription without a destination sorts first. */
+    static Comparator<Listed> comparatorFor(String field) {
         if (field == null) {
             return null;
         }
         return switch (field) {
-            case "name" -> Comparator.comparing(SubscriptionView::name, String.CASE_INSENSITIVE_ORDER);
+            case "name" -> Comparator.comparing(Listed::name, String.CASE_INSENSITIVE_ORDER);
             case "destination", "address" ->
-                Comparator.comparing(SubscriptionView::destinationName, String.CASE_INSENSITIVE_ORDER);
-            case "depth", "backlog" -> Comparator.comparing(SubscriptionView::backlog, Backlog.SHORTEST_FIRST);
-            case "consumers", "consumerCount" -> Comparator.comparingLong(SubscriptionView::totalConsumerCount);
-            case "delivering" -> Comparator.comparingLong(SubscriptionView::totalDeliveringCount);
-            case "scheduled" -> Comparator.comparingLong(SubscriptionView::totalScheduledCount);
+                Comparator.comparing(
+                        row -> row.totals().destination(), Comparator.nullsFirst(String.CASE_INSENSITIVE_ORDER));
+            // One the system did not give is below an empty one, as in Backlog.SHORTEST_FIRST.
+            case "backlog", "depth" ->
+                Comparator.comparing(row -> row.totals().backlog(), Comparator.nullsFirst(Comparator.naturalOrder()));
+            case "consumers", "consumerCount" ->
+                Comparator.comparingLong(row -> row.totals().consumers());
+            case "delivering" -> Comparator.comparingLong(row -> row.totals().inFlight());
+            case "scheduled" -> Comparator.comparingLong(row -> row.totals().scheduled());
             default -> null;
         };
     }

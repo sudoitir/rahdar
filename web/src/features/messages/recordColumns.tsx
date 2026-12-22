@@ -174,7 +174,7 @@ export function recordColumns({
   return [
     timeColumn(zone, log),
     ...(log ? [KEY, placeColumn(partitions)] : [ID]),
-    ...shared.map(fieldColumn),
+    ...shared.map((field, index) => fieldColumn(field, index)),
     {
       id: 'body',
       header: shared.length > 0 ? 'More' : 'Body',

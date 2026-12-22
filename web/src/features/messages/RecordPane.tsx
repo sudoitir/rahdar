@@ -26,7 +26,7 @@ type Fact = [name: string, value: string];
 function BodyText({ text, cut }: Readonly<{ text: string; cut: boolean }>) {
   const lines = looseJson(text, cut);
   return (
-    <pre className={classes.body} tabIndex={0} aria-label="Body text">
+    <pre className={classes.body} role="group" aria-label="Body text">
       {lines
         ? lines.map((line, i) => (
             // The lines are the text itself, in order: their place is their identity.

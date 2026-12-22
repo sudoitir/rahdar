@@ -73,6 +73,8 @@ public final class FlowViews {
     public enum Fault {
         /** Messages are waiting on a queue that has no consumer. */
         NO_CONSUMER,
+        /** New dead letters came in the last day to a queue nobody is meant to consume (ADR-0293). */
+        DEAD_LETTERS_ARRIVING,
         /** Unacknowledged messages outstanding and nothing acknowledged for two sweeps. */
         STALLED,
         /** A link that is not connected to its target on every node it is deployed on. */

@@ -60,13 +60,14 @@ function blockedMessage(previewError: unknown, applyError: unknown): string | un
  */
 function useReplicaGate(clusterId: string, feature: string): GateVerdict | null {
   const { can, loading } = useCan();
-  const { known, visible, uncertain } = useClusterFeature(clusterId, feature);
+  const { known, visible, uncertain, refusal } = useClusterFeature(clusterId, feature);
   const offered = !known || visible;
   const permitted = loading || can('destination:update', clusterId);
   return useMemo(() => {
     if (!offered) return null;
-    return permitted ? { kind: 'allowed' as const, uncertain } : { kind: 'blocked' as const, reason: UPDATE_REASON };
-  }, [offered, permitted, uncertain]);
+    if (!permitted) return { kind: 'blocked' as const, reason: UPDATE_REASON };
+    return refusal ?? { kind: 'allowed' as const, uncertain };
+  }, [offered, permitted, uncertain, refusal]);
 }
 
 function selectionReason(count: number, one: boolean): string | undefined {

@@ -47,6 +47,11 @@ export interface SlotProps {
   'cluster.registration.afterProbe': { contributions: Record<string, unknown> };
   /** In a subscription's detail drawer, below its per-node breakdown. `onClose` closes the drawer before navigating. */
   'subscription.detail.panels': { clusterId: string; subscription: ResourceRef; onClose: () => void };
+  /**
+   * On an alert's page, when it is about a subscription: how that subscription is doing now. The first stands above what
+   * happened, the others below it. `onClose` does nothing there.
+   */
+  'alert.subject.panels': { clusterId: string; subscription: ResourceRef; onClose: () => void };
   /** The create-subscription dialog, for a system that has its own form: the Artemis one is shown otherwise. */
   'subscriptions.create': { clusterId: string; opened: boolean; onClose: () => void };
   /** The create-destination dialog, for a system that has its own form: the Artemis one is shown otherwise. */

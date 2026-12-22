@@ -8,6 +8,7 @@
             "kernel.core",
             "kernel.gate",
             "kernel.plugin",
+            "kernel.replica",
             "kernel.security",
             "kernel.stream",
             "platform.broker",

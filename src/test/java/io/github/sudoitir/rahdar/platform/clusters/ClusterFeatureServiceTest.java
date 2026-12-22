@@ -5,8 +5,10 @@ import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -17,6 +19,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef.Requirement;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureRegistry;
 import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
+import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService.Cause;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Stored;
@@ -24,6 +27,8 @@ import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.CapabilityFact;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Facts;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Remedy;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.RemedyKind;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.FeatureEntryView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.NodeReach;
@@ -38,6 +43,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 
 class ClusterFeatureServiceTest {
 
@@ -51,6 +57,7 @@ class ClusterFeatureServiceTest {
     private final ClusterOwnership ownership = mock(ClusterOwnership.class);
     private final SseHub hub = mock(SseHub.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC);
+    private final RahdarBus bus = mock(RahdarBus.class);
     private ClusterFeatureService service;
 
     @BeforeEach
@@ -64,14 +71,7 @@ class ClusterFeatureServiceTest {
         when(registry.enabled()).thenReturn(List.of(module));
         when(ownership.owns(cluster)).thenReturn(true);
         service = new ClusterFeatureService(
-                registry,
-                store,
-                facts,
-                ownership,
-                mock(CapabilityAssessments.class),
-                hub,
-                mock(RahdarBus.class),
-                clock);
+                registry, store, facts, ownership, mock(CapabilityAssessments.class), hub, bus, clock);
     }
 
     @Test
@@ -247,6 +247,81 @@ class ClusterFeatureServiceTest {
         assertThat(ledger.pending()).isTrue();
         assertThat(ledger.entry("kafka.schemas").orElseThrow().state()).isEqualTo(FeatureState.UNKNOWN);
         verify(facts, never()).live(any());
+    }
+
+    @Test
+    void requirePassesAFeatureTheBrokerRefusedSoTheBrokerHasTheLastWord() {
+        when(store.load(cluster)).thenReturn(Optional.of(new Stored(1, Instant.now(), false, List.of(refused()))));
+
+        service.require(cluster, "kafka.schemas");
+
+        assertThat(service.current(cluster).entry("kafka.schemas").orElseThrow().state())
+                .isEqualTo(FeatureState.REFUSED);
+    }
+
+    private static Entry refused() {
+        CapabilityFact fact = new CapabilityFact(
+                FeatureState.UNAVAILABLE,
+                "r",
+                new Remedy(RemedyKind.CREDENTIALS, "Grant it.", null, null, null, "account"));
+        return FeatureLedger.evaluate(
+                        List.of(SCHEMAS),
+                        new Facts(
+                                "kafka",
+                                "Kafka",
+                                true,
+                                Set.of(),
+                                Set.of(),
+                                Set.of(),
+                                Map.of("kafka.schema-registry", fact),
+                                List.of()))
+                .getFirst();
+    }
+
+    private static Stored ledgerOf(String assessedAt) {
+        return new Stored(1, Instant.parse(assessedAt), false, List.of(refused()));
+    }
+
+    @Test
+    void aCheckForgetsTheRefusalsHasEveryReplicaReadAgainAndSaysTheyAnswered() {
+        when(store.load(cluster))
+                .thenReturn(
+                        Optional.of(ledgerOf("2026-12-12T09:00:00Z")),
+                        Optional.of(ledgerOf("2026-12-12T09:00:00Z")),
+                        Optional.of(ledgerOf("2026-12-12T09:00:05Z")));
+        when(store.claimCheck(eq(cluster), any(), any())).thenReturn(true);
+
+        assertThat(service.check(cluster)).isTrue();
+
+        InOrder order = inOrder(bus, facts);
+        order.verify(bus).publish(new ReplicaSignal(ClusterFeatureService.REREAD, cluster.toString()));
+        order.verify(facts).forgetRefusals(cluster);
+        order.verify(bus).publish(new ReplicaSignal(CapabilityAssessments.SIGNAL, cluster.toString()));
+    }
+
+    @Test
+    void aCheckTheBrokersDidNotAnswerSaysSo() {
+        Stored fresh = ledgerOf("2026-12-12T09:59:58Z");
+        when(store.load(cluster))
+                .thenReturn(
+                        Optional.of(fresh),
+                        Optional.of(new Stored(fresh.revision(), fresh.assessedAt(), true, fresh.entries())));
+        when(store.claimCheck(eq(cluster), any(), any())).thenReturn(true);
+
+        assertThat(service.check(cluster)).isFalse();
+    }
+
+    @Test
+    void aSecondCheckSoonAfterAsksNoBrokerAndSaysWhatCameOfTheFirst() {
+        when(store.claimCheck(eq(cluster), any(), any())).thenReturn(false);
+
+        when(store.load(cluster)).thenReturn(Optional.of(ledgerOf("2026-12-12T09:59:55Z")));
+        assertThat(service.check(cluster)).isTrue();
+        when(store.load(cluster)).thenReturn(Optional.of(ledgerOf("2026-12-12T09:59:00Z")));
+        assertThat(service.check(cluster)).isFalse();
+
+        verify(bus, never()).publish(any());
+        verify(facts, times(2)).forgetRefusals(cluster);
     }
 
     @Test

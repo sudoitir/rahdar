@@ -22,6 +22,7 @@ import {
 } from './api.ts';
 import { ruleColumns } from './columns.ts';
 import { RuleForm } from './RuleForm.tsx';
+import { changedMeanwhile } from './words.ts';
 
 const ADD: ActionVerb = { verb: 'Add', past: 'Added', progressive: 'Adding' };
 const SAVE: ActionVerb = { verb: 'Save', past: 'Saved', progressive: 'Saving' };
@@ -73,6 +74,13 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const channelNames = new Map((channels.data ?? []).map((c) => [c.id, c.name]));
 
+  /** Reads the rules again after someone else changed one; the open form then holds what is stored, never the old values. */
+  const readAgain = (ruleId: string) => {
+    void rules.refetch().then(({ data }) => {
+      setEditing((open) => (open?.id === ruleId ? (data?.find((r) => r.id === ruleId) ?? null) : open));
+    });
+  };
+
   const submit = (body: AlertRuleRequest) => {
     const subject = `rule "${body.name}"`;
     if (editing) {
@@ -84,13 +92,19 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
             setEditing(null);
             notify.succeeded({ action: SAVE, subject });
           },
-          onError: (error) =>
+          onError: (error) => {
+            const changed = changedMeanwhile(error);
+            if (changed) readAgain(editing.id);
             notify.settle(error, {
               action: SAVE,
               subject,
-              cause: error.message,
-              next: 'The rule is unchanged. Check the fields and save again.',
-            }),
+              cause: changed ? 'Someone else changed this rule in the meantime.' : error.message,
+              next: changed
+                ? 'The form now shows the rule as it is. Make your change again.'
+                : 'The rule is unchanged. Check the fields and save again.',
+              onHeld: () => setEditing(null),
+            });
+          },
         },
       );
     } else {
@@ -114,13 +128,18 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
       { ruleId: rule.id, body: withEnabled(rule, !rule.enabled) },
       {
         onSuccess: () => notify.succeeded({ action, subject }),
-        onError: (error) =>
+        onError: (error) => {
+          const changed = changedMeanwhile(error);
+          if (changed) readAgain(rule.id);
           notify.settle(error, {
             action,
             subject,
-            cause: error.message,
-            next: 'The switch shows what is stored; try again.',
-          }),
+            cause: changed ? 'Someone else changed this rule in the meantime.' : error.message,
+            next: changed
+              ? 'The list now shows the rule as it is. Look at it before you try again.'
+              : 'The switch shows what is stored; try again.',
+          });
+        },
       },
     );
   };
@@ -132,13 +151,22 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
         setDeleteOpen(false);
         notify.succeeded({ action: DELETE, subject });
       },
-      onError: (error) =>
+      onError: (error) => {
+        const changed = changedMeanwhile(error);
+        if (changed) {
+          readAgain(rule.id);
+          setDeleteOpen(false);
+        }
         notify.settle(error, {
           action: DELETE,
           subject,
-          cause: error.message,
-          next: 'It is still listed; try again.',
-        }),
+          cause: changed ? 'Someone else changed this rule in the meantime.' : error.message,
+          next: changed
+            ? 'The list now shows the rule as it is. Look at it before you try again.'
+            : 'It is still listed; try again.',
+          onHeld: () => setDeleteOpen(false),
+        });
+      },
     });
   };
 
@@ -168,7 +196,8 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
 
       <Section title={editing ? `Edit "${editing.name}"` : 'New rule'}>
         <RuleForm
-          key={editing?.id ?? 'new'}
+          // A rule that was read again fills the form afresh.
+          key={editing ? `${editing.id} ${editing.updatedAt}` : 'new'}
           channels={channels.data ?? []}
           pluginMetrics={pluginMetrics.data ?? []}
           initial={editing ?? undefined}
@@ -211,7 +240,8 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
           deleting ? (
             <>
               <strong>{deleting.name}</strong> stops being evaluated, so it no longer fires or notifies{' '}
-              {channelsPhrase(deleting.channelIds.length)}. This cannot be undone.
+              {channelsPhrase(deleting.channelIds.length)}. What it has firing ends; its history stays. This cannot be
+              undone.
             </>
           ) : null
         }

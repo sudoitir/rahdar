@@ -282,6 +282,10 @@ class SecretVaultTest {
         int nonceAt = 1 + 4 + 12 + 48;
         assertThat(Arrays.copyOfRange(rewrapped, nonceAt, rewrapped.length))
                 .isEqualTo(Arrays.copyOfRange(blob, nonceAt, blob.length));
+        assertThat(SecretVault.fingerprint(rewrapped)).isEqualTo(SecretVault.fingerprint(blob));
+        assertThat(SecretVault.fingerprint(vault.seal(AAD, "keep me")))
+                .as("a secret set again is another one")
+                .isNotEqualTo(SecretVault.fingerprint(blob));
         assertThat(vault.open(AAD, blob)).isEqualTo("keep me");
     }
 

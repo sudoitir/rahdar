@@ -17,7 +17,7 @@ import { ConsumersChart } from './ConsumersChart.tsx';
 import { MetricsTable, type WindowMetric } from './MetricsTable.tsx';
 import { NodeSplitCharts } from './NodeSplitPanels.tsx';
 import { currentFigures, type CurrentValue } from './currentValues.tsx';
-import { earliest, formatCount, formatExact, formatRate, latest } from '../../kernel/metrics/axis.ts';
+import { earliest, formatCount, formatExact, formatRate, labelFormatter, latest } from '../../kernel/metrics/axis.ts';
 import { useClusterSlot } from '../../kernel/shell/useClusterSlot.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { FigureBand } from '../../ui/overview/FigureBand.tsx';
@@ -187,6 +187,9 @@ export function MetricsView() {
     },
   ];
 
+  // A long range ends with its last whole bucket, up to a day ago, and an absolute one whenever it was asked to.
+  const figuresLabel = live && spec.stepMs <= 3_600_000 ? 'Current values' : `Values at ${labelFormatter('1h')(toMs)}`;
+
   const windowMetrics = useMemo(
     () => [
       { name: 'depth', label: 'Depth', series: depth },
@@ -225,7 +228,7 @@ export function MetricsView() {
         }
       />
 
-      <FigureBand label="Current values" figures={currentFigures(figures)} loading={isPending} />
+      <FigureBand label={figuresLabel} figures={currentFigures(figures)} loading={isPending} />
 
       <ChartPanel
         title="Depth"

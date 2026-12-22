@@ -57,7 +57,7 @@ export function RemedyBlock({
   remedy: Remedy | null | undefined;
   /** The ledger was withheld from this reader, so a remedy has no text. */
   redacted?: boolean;
-  /** A step Rahdar can take for the reader, such as allowing a new attempt. */
+  /** A step Rahdar can take for the reader. */
   action?: ReactNode;
 }>) {
   if (!remedy) {

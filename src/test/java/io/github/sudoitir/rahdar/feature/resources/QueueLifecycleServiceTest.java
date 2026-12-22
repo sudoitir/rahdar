@@ -31,6 +31,7 @@ import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventEnt
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventRepository;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -42,6 +43,7 @@ import io.github.sudoitir.rahdar.platform.broker.RahdarNames;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
+import io.github.sudoitir.rahdar.platform.clusters.WriteEvidence;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity.HaObservation;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
@@ -93,6 +95,9 @@ class QueueLifecycleServiceTest extends PostgresIntegrationTest {
 
     @Autowired
     ClusterRepository clusters;
+
+    @Autowired
+    WriteEvidence evidence;
 
     @Autowired
     BrokerNodeRepository nodes;
@@ -880,6 +885,22 @@ class QueueLifecycleServiceTest extends PostgresIntegrationTest {
                 .contains("Divert 'feed' could not be removed (in use)")
                 .contains("not deleted");
         verify(ops, never()).execute(eq(QUEUE_ID), any(), any());
+    }
+
+    @Test
+    void aDivertTheAccountMayNotRemoveIsARefusalOfTheDivertsNotOfTheQueues() {
+        seedQueue();
+        onTheNode(0, QUEUE);
+        diverts(divert("feed", "incoming", ADDRESS));
+        whenExecuted(
+                divertId("feed"),
+                Operation.delete(),
+                Targets.failure(ErrorReasons.NOT_AUTHORIZED, Map.of(), "not allowed"));
+
+        NodeOutcome real = live(ok(lifecycle.deleteQueue(clusterId, QUEUE, false, false, false)));
+
+        assertThat(real.status()).isEqualTo(NodeStatus.FAILED);
+        assertThat(evidence.refusals(clusterId)).containsOnlyKeys(ClusterFeatureIds.ROUTING_MANAGE);
     }
 
     @Test

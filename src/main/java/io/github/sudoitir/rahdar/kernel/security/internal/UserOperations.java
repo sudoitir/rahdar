@@ -1,26 +1,38 @@
 package io.github.sudoitir.rahdar.kernel.security.internal;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
+import io.github.sudoitir.rahdar.kernel.gate.PublishedDeclaration;
+import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.security.AccessOperation;
+import io.github.sudoitir.rahdar.kernel.security.SecondFactors;
+import io.github.sudoitir.rahdar.kernel.security.SessionFacts;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
-import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
 import io.github.sudoitir.rahdar.kernel.security.web.UserViews.CreateUserRequest;
 import io.github.sudoitir.rahdar.kernel.security.web.UserViews.GrantRequest;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /** The gated operations of {@link UserService}. */
 @Configuration(proxyBeanMethods = false)
 class UserOperations {
+
+    private static final String USER_ID = "The id of the user.";
 
     record CreateUser(String username, String email, String password) {
 
@@ -39,18 +51,27 @@ class UserOperations {
 
     record ResetSecondFactors(UUID userId) {}
 
-    record GrantRole(UUID userId, UUID roleId, String scopeType, UUID scopeId) {}
+    record GrantRole(UUID userId, UUID roleId, String scopeType, UUID scopeId, String seen) {}
 
     record RevokeRole(UUID userId, UUID roleId, String scopeType, UUID scopeId) {}
 
     private final AppUserRepository users;
-    private final RoleRepository roles;
+    private final AccessStates states;
+    private final AccessWords words;
     private final ApproverAccess approvers;
+    private final Optional<SecondFactors> secondFactors;
 
-    UserOperations(AppUserRepository users, RoleRepository roles, ApproverAccess approvers) {
+    UserOperations(
+            AppUserRepository users,
+            AccessStates states,
+            AccessWords words,
+            ApproverAccess approvers,
+            Optional<SecondFactors> secondFactors) {
         this.users = users;
-        this.roles = roles;
+        this.states = states;
+        this.words = words;
         this.approvers = approvers;
+        this.secondFactors = secondFactors;
     }
 
     @Bean
@@ -103,7 +124,7 @@ class UserOperations {
             public List<DisplayRow> display(DisableUser p) {
                 return List.of(
                         DisplayRow.of("User", user(p.userId()).getUsername()),
-                        new DisplayRow("Account", "enabled", "disabled"));
+                        new DisplayRow("Account", account(p.userId()), "disabled"));
             }
 
             @Override
@@ -135,7 +156,7 @@ class UserOperations {
             public List<DisplayRow> display(EnableUser p) {
                 return List.of(
                         DisplayRow.of("User", user(p.userId()).getUsername()),
-                        new DisplayRow("Account", "disabled", "enabled"));
+                        new DisplayRow("Account", account(p.userId()), "enabled"));
             }
 
             @Override
@@ -160,9 +181,16 @@ class UserOperations {
 
             @Override
             public List<DisplayRow> display(UnlockUser p) {
-                return List.of(DisplayRow.of("User", user(p.userId()).getUsername()));
+                Instant until = user(p.userId()).getLockedUntil();
+                return List.of(
+                        DisplayRow.of("User", user(p.userId()).getUsername()),
+                        new DisplayRow(
+                                "Sign-in",
+                                until != null && until.isAfter(Instant.now()) ? "locked until " + until : "not locked",
+                                "not locked"));
             }
 
+            /** Pinned to the user, not to the lock: each failed sign-in moves it, and must not prevent this. */
             @Override
             public Effect estimate(UnlockUser p) {
                 return new Effect(1, "user", etag(p.userId()), null);
@@ -185,7 +213,9 @@ class UserOperations {
 
             @Override
             public List<DisplayRow> display(ResetSecondFactors p) {
-                return List.of(DisplayRow.of("User", user(p.userId()).getUsername()));
+                return List.of(
+                        DisplayRow.of("User", user(p.userId()).getUsername()),
+                        new DisplayRow("Second factors", factors(p.userId()), "none"));
             }
 
             @Override
@@ -193,7 +223,7 @@ class UserOperations {
                 return new Effect(
                         1,
                         "user",
-                        etag(p.userId()),
+                        etag(p.userId(), factors(p.userId())),
                         "Removes their authenticator, passkeys, recovery codes and trusted devices, revokes their API"
                                 + " tokens and ends their sessions.");
             }
@@ -220,20 +250,32 @@ class UserOperations {
 
             @Override
             public List<DisplayRow> display(GrantRole p) {
-                return List.of(
-                        DisplayRow.of("User", user(p.userId()).getUsername()),
-                        DisplayRow.of("Role", role(p.roleId())),
-                        DisplayRow.of("Scope", p.scopeType()));
+                boolean held = states.held(p.userId(), p.roleId(), p.scopeType(), p.scopeId());
+                List<DisplayRow> rows = new ArrayList<>();
+                rows.add(DisplayRow.of("User", user(p.userId()).getUsername()));
+                rows.add(new DisplayRow("Role", held ? role(p.roleId()) : null, role(p.roleId())));
+                rows.add(DisplayRow.of("Scope", words.scope(p.scopeType(), p.scopeId())));
+                List<String> permissions = words.permissions(p.roleId());
+                rows.addAll(words.permissionRows(held ? permissions : List.of(), permissions));
+                return rows;
             }
 
             @Override
             public Effect estimate(GrantRole p) {
-                return new Effect(1, "grant", etag(p.userId(), p.roleId(), p.scopeType(), p.scopeId()), null);
+                boolean held = states.held(p.userId(), p.roleId(), p.scopeType(), p.scopeId());
+                String detail = null;
+                if (words.role(p.roleId()).isRequiresMfa()) {
+                    detail = (held ? "They already hold it here. " : "")
+                            + "The role needs a second factor, so their sessions end and they sign in again.";
+                } else if (held) {
+                    detail = "They already hold it here, so nothing changes.";
+                }
+                return new Effect(1, "grant", states.grant(p.userId(), p.roleId(), p.scopeType(), p.scopeId()), detail);
             }
 
             @Override
             public void replay(GrantRole p) {
-                service.addGrant(p.userId(), new GrantRequest(p.roleId(), p.scopeType(), p.scopeId()));
+                service.replay(p);
             }
         };
     }
@@ -254,15 +296,21 @@ class UserOperations {
 
             @Override
             public List<DisplayRow> display(RevokeRole p) {
-                return List.of(
-                        DisplayRow.of("User", user(p.userId()).getUsername()),
-                        new DisplayRow("Role", role(p.roleId()), null),
-                        DisplayRow.of("Scope", p.scopeType()));
+                List<DisplayRow> rows = new ArrayList<>();
+                rows.add(DisplayRow.of("User", user(p.userId()).getUsername()));
+                rows.add(new DisplayRow("Role", role(p.roleId()), null));
+                rows.add(DisplayRow.of("Scope", words.scope(p.scopeType(), p.scopeId())));
+                rows.addAll(words.permissionRows(words.permissions(p.roleId()), List.of()));
+                return rows;
             }
 
             @Override
             public Effect estimate(RevokeRole p) {
-                return new Effect(1, "grant", etag(p.userId(), p.roleId(), p.scopeType(), p.scopeId()), null);
+                return new Effect(
+                        1,
+                        "grant",
+                        states.grant(p.userId(), p.roleId(), p.scopeType(), p.scopeId()),
+                        "Ends their sessions. They keep what another role or a team gives them.");
             }
 
             @Override
@@ -277,8 +325,107 @@ class UserOperations {
     }
 
     private String role(UUID roleId) {
-        return roles.findById(roleId)
-                .orElseThrow(() -> new NotFoundException("role", roleId))
-                .getName();
+        return words.roleName(roleId);
+    }
+
+    private String account(UUID userId) {
+        return user(userId).isDisabled() ? "disabled" : "enabled";
+    }
+
+    private String factors(UUID userId) {
+        List<SessionFacts.Method> enrolled =
+                secondFactors.map(f -> f.enrolledMethods(userId)).orElse(List.of());
+        return enrolled.isEmpty()
+                ? "none"
+                : enrolled.stream()
+                        .map(method -> method == SessionFacts.Method.WEBAUTHN ? "passkeys" : "authenticator app")
+                        .distinct()
+                        .sorted()
+                        .collect(Collectors.joining(", "));
+    }
+
+    enum GrantScope {
+        GLOBAL,
+        ENVIRONMENT,
+        CLUSTER
+    }
+
+    record UserInput(
+            @Schema(requiredMode = REQUIRED, description = USER_ID)
+            UUID userId) {}
+
+    record GrantInput(
+            @Schema(requiredMode = REQUIRED, description = USER_ID)
+            UUID userId,
+
+            @Schema(requiredMode = REQUIRED, description = "The id of the role.")
+            UUID roleId,
+
+            @Schema(requiredMode = REQUIRED, description = "Where they hold it.")
+            GrantScope scopeType,
+
+            @Schema(description = "The id of the environment or cluster. Absent for GLOBAL.")
+            UUID scopeId) {}
+
+    @Bean
+    PublishedOperation<UserInput, DisableUser> publishedUserDisable(UserService service) {
+        return new PublishedDeclaration<>(
+                DisableUser.class,
+                UserInput.class,
+                "Disables a user, which ends their sessions and keeps them out.",
+                i -> service.planDisable(i.userId()));
+    }
+
+    @Bean
+    PublishedOperation<UserInput, EnableUser> publishedUserEnable(UserService service) {
+        return new PublishedDeclaration<>(
+                EnableUser.class,
+                UserInput.class,
+                "Lets a disabled user sign in again.",
+                i -> service.planEnable(i.userId()));
+    }
+
+    @Bean
+    PublishedOperation<UserInput, UnlockUser> publishedUserUnlock(UserService service) {
+        return new PublishedDeclaration<>(
+                UnlockUser.class,
+                UserInput.class,
+                "Lifts the lock that repeated failed sign-ins put on a user.",
+                i -> service.planUnlock(i.userId()));
+    }
+
+    @Bean
+    PublishedOperation<GrantInput, GrantRole> publishedUserGrant(UserService service) {
+        return new PublishedDeclaration<>(
+                GrantRole.class,
+                GrantInput.class,
+                "Gives a user a role everywhere, in an environment or on a cluster.",
+                i -> {
+                    GrantRole grant = service.planGrant(
+                            i.userId(),
+                            new GrantRequest(i.roleId(), i.scopeType().name(), scopeId(i)));
+                    words.requireScope(grant.scopeType(), i.scopeId());
+                    return grant;
+                });
+    }
+
+    @Bean
+    PublishedOperation<GrantInput, RevokeRole> publishedUserRevoke(UserService service) {
+        return new PublishedDeclaration<>(
+                RevokeRole.class,
+                GrantInput.class,
+                "Takes a role from a user where they hold it, and ends their sessions.",
+                i -> {
+                    RevokeRole revoke = service.planRevoke(
+                            i.userId(), i.roleId(), i.scopeType().name(), scopeId(i));
+                    if (!states.held(revoke.userId(), revoke.roleId(), revoke.scopeType(), revoke.scopeId())) {
+                        throw new NotFoundException("This user does not hold this role there.");
+                    }
+                    return revoke;
+                });
+    }
+
+    private static UUID scopeId(GrantInput input) {
+        return input.scopeType() == GrantScope.GLOBAL ? null : input.scopeId();
     }
 }

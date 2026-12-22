@@ -45,7 +45,7 @@ export function row(id: string, name: string, over: Partial<EstateClusterRow> = 
     consumers: 3,
     subscriptions: 5,
     rate: RATE_OK,
-    deadLetters: { state: 'OK', count: 0, reason: null },
+    deadLetters: { state: 'OK', count: 0, reason: null, expired: 0 },
     firingAlerts: 0,
     needsAttention: false,
     arriving: { perSecond: 6, state: 'OK', reason: null, atLeast: false },
@@ -70,6 +70,7 @@ export const TOTALS: EstateOverview['totals'] = {
   inFlight: measure(4),
   consumers: measure(3),
   deadLetters: measure(0),
+  expired: measure(0),
   firingAlerts: { state: 'OK', count: 0, clusters: 0, reason: null },
 };
 

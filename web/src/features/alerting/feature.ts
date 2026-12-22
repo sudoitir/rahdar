@@ -16,8 +16,10 @@ const alertsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'alerts',
   component: lazyFeatureView('alerting', () => import('./AlertsView.tsx'), 'AlertsView'),
-  validateSearch: (raw: Record<string, unknown>): { tab?: 'firing' | 'history' | 'rules' } =>
-    raw.tab === 'firing' || raw.tab === 'history' || raw.tab === 'rules' ? { tab: raw.tab } : {},
+  validateSearch: (raw: Record<string, unknown>): { tab?: 'firing' | 'history' | 'rules' | 'maintenance' } =>
+    raw.tab === 'firing' || raw.tab === 'history' || raw.tab === 'rules' || raw.tab === 'maintenance'
+      ? { tab: raw.tab }
+      : {},
 });
 
 /** The estate's Alerts: what is firing across every cluster the viewer may read (ADR-0235). */
@@ -28,11 +30,18 @@ const estateAlertsRoute = createRoute({
   validateSearch: estateAlertsSearch,
 });
 
+/** One alert, whichever cluster it is on: what a notification links to. */
+const alertRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'alerts/$seq',
+  component: lazyFeatureView('alerting', () => import('./AlertPage.tsx'), 'AlertPage'),
+});
+
 /** Alert rules, what is firing and its history, and the channels a firing is sent to. */
 export const alertingFeature = defineFeature({
   contract: CONTRACT,
   id: 'alerting',
-  routes: { root: [estateAlertsRoute], cluster: [alertsRoute] },
+  routes: { root: [estateAlertsRoute, alertRoute], cluster: [alertsRoute] },
   estateNav: [
     {
       group: 'overview',

@@ -73,7 +73,7 @@ Rahdar's is on by default at `/mcp` and authenticates with a personal API key th
 
 ## More than one broker {#more-than-one-broker}
 
-If Kafka is your only broker, skip this section. If it is not, this is likely the deciding point. Rahdar puts Kafka clusters, RabbitMQ clusters and Artemis clusters in one estate, with health judged on one scale and the shared screens (subscriptions, destinations, browsing, purge, audit, alerts) working on each in its own words. A RabbitMQ quorum queue is called a quorum queue; a Kafka consumer group reading a topic is a "group on topic". What a system cannot do is hidden, or stays visible and disabled with the reason. More in [Kafka vs RabbitMQ vs Artemis](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate).
+If Kafka is your only broker, skip this section. If it is not, this is likely the deciding point. Rahdar puts Kafka clusters, RabbitMQ clusters and Artemis clusters in one estate, with health judged on one scale and the shared screens (subscriptions, destinations, browsing, purge, audit, alerts) working on each in its own words. A RabbitMQ quorum queue is called a quorum queue; a Kafka consumer group reading a topic is a "group on topic". What a system cannot do is hidden, and Supported features lists it with the reason. More in [Kafka vs RabbitMQ vs Artemis](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate).
 
 ## When Kafbat UI is the better choice {#when-kafbat-ui-is-the-better-choice}
 

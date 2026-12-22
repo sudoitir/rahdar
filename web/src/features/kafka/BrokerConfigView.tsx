@@ -152,14 +152,13 @@ export function BrokerConfigView() {
   const clusterDefault = broker === CLUSTER_DEFAULT;
   const subject = clusterDefault ? 'the cluster default' : `broker ${broker}`;
   const manage = useClusterFeature(clusterId, FEATURE.kafkaConfigManage);
-  const { known, visible, uncertain } = manage;
   // A cluster that cannot alter configuration does not offer the controls; a missing permission leaves them disabled.
   const gate = useMemo<GateVerdict | null>(
     () =>
-      featureGate({ known, visible, uncertain }, can('destination:update', clusterId), 'Change broker configuration', {
+      featureGate(manage, can('destination:update', clusterId), 'Change broker configuration', {
         loading,
       }),
-    [can, clusterId, loading, known, visible, uncertain],
+    [can, clusterId, loading, manage],
   );
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [editing, setEditing] = useState<BrokerConfigEntry | null>(null);

@@ -41,7 +41,8 @@ work runs once through ShedLock (ADR-0125). Held operations already solved gap-f
 6. **Plugins can hold records back.** A plugin that declares `audit.retentionHold` provides one
    `AuditRetentionHold` answering time ranges with optional filters. The purge leaves every record a
    hold covers. A hold provider that throws, times out or is not running on the purging replica makes
-   that run purge nothing and report why: a hold fails safe.
+   that run purge nothing and report why: a hold fails safe. That includes a disabled plugin (since December 2026;
+   before, disabling it ended its holds without a word). Uninstalling it ends them.
 7. **Both are shown on install.** The manifest flags are capabilities in the install review and need
    their own acknowledgement; a plugin that provides the beans without declaring them is not activated.
 

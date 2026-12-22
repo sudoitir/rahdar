@@ -988,7 +988,10 @@ public class PluginHost implements SmartLifecycle {
         return plan;
     }
 
-    /** ADR-0179: at most one plugin is the approval provider, counting one that is meant to be active but is not running. */
+    /**
+     * ADR-0179: at most one plugin is the approval provider, counting one that is meant to be active but is not running.
+     * The built-in provider does not count: an enabled plugin decides in its place (ADR-0295).
+     */
     private void checkSingleApprovalProvider(String pluginId, PluginDescriptor descriptor) {
         if (descriptor.approvalProvider() == null) {
             return;
@@ -1336,6 +1339,27 @@ public class PluginHost implements SmartLifecycle {
         return activateSha(entity.getPreviousSha256(), actor, true, acknowledged);
     }
 
+    /**
+     * Whether rolling {@code id} back returns it to a version that declares {@code approvalProvider}, and so would make
+     * it the approval provider. True when the stored jar cannot be read.
+     */
+    public boolean rollbackDeclaresProvider(String id) {
+        String previous = installs.findById(id)
+                .map(PluginInstallEntity::getPreviousSha256)
+                .orElse(null);
+        if (previous == null) {
+            return false;
+        }
+        try {
+            return peekDescriptor(store.materialize(previous))
+                    .map(descriptor -> descriptor.approvalProvider() != null)
+                    .orElse(true);
+        } catch (IOException | RuntimeException e) {
+            log.warn("The previous version of plugin '{}' could not be read", id, e);
+            return true;
+        }
+    }
+
     // ---- purge --------------------------------------------------------------------------------------
 
     /** design.md §4: a dry-run estimate of what {@link #purge(String, String)} would remove. */
@@ -1606,13 +1630,17 @@ public class PluginHost implements SmartLifecycle {
      * so the base-package overlap check below can exclude this plugin's own previous row before the
      * real, full {@link PluginValidator#validate} runs. */
     private Optional<String> peekId(Path jarPath) {
+        return peekDescriptor(jarPath).map(PluginDescriptor::id);
+    }
+
+    private Optional<PluginDescriptor> peekDescriptor(Path jarPath) {
         try (JarFile jar = new JarFile(jarPath.toFile())) {
             JarEntry entry = jar.getJarEntry("META-INF/rahdar/plugin.json");
             if (entry == null) {
                 return Optional.empty();
             }
             byte[] bytes = jar.getInputStream(entry).readNBytes(PluginDescriptorParser.MAX_BYTES + 1);
-            return Optional.ofNullable(descriptorParser.parse(bytes).id());
+            return Optional.of(descriptorParser.parse(bytes));
         } catch (Exception _) {
             return Optional.empty();
         }

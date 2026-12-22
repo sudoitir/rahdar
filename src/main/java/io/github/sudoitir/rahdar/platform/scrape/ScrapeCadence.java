@@ -21,6 +21,11 @@ public class ScrapeCadence {
         return settings.duration(ScrapeSettings.TIER_C).multipliedBy(2);
     }
 
+    /** The time between two full sweeps, which every queue is part of. */
+    Duration sweep() {
+        return settings.duration(ScrapeSettings.TIER_C);
+    }
+
     /** The window a slope is read over: wide enough for two stored samples of a queue tier B reads. */
     public Duration slopeWindow() {
         return SampleGate.rateWindow(settings.duration(ScrapeSettings.TIER_B));

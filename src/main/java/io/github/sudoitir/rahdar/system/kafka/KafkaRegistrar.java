@@ -20,12 +20,14 @@ import io.github.sudoitir.openbroker.kafka.KafkaOptions;
 import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.openbroker.model.NodeFunction;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.security.SecretVault;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.ConnectionOptions.TlsBundle;
 import io.github.sudoitir.rahdar.platform.broker.ConnectionSettingsSource;
 import io.github.sudoitir.rahdar.platform.broker.CoreConnectionSettings;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.KafkaCredentials;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.Connection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
@@ -260,6 +262,21 @@ class KafkaRegistrar implements ClusterRegistrar {
             return new byte[0];
         }
         return registrySecrets.seal(clusterId, kafka.registryCredentials());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> secretFingerprints(UUID clusterId) {
+        KafkaConnectionEntity stored =
+                connections.findById(clusterId).orElseThrow(() -> new NotFoundException("cluster", clusterId));
+        List<String> names = new ArrayList<>();
+        if (stored.getRegistrySecret() != null) {
+            names.add("registry " + SecretVault.fingerprint(stored.getRegistrySecret()));
+        }
+        if (stored.getConnectSecret() != null) {
+            names.add("connect " + SecretVault.fingerprint(stored.getConnectSecret()));
+        }
+        return names;
     }
 
     @Override
@@ -604,7 +621,16 @@ class KafkaRegistrar implements ClusterRegistrar {
                 // A feature the cluster's mode lacks (a KRaft-only one on a ZooKeeper cluster) is not part of this
                 // kind of cluster: Supported features lists it apart, with the reason, rather than as unavailable.
                 !modeLacksIt(assessment),
-                assessment.cause().map(c -> c.name().toLowerCase(Locale.ROOT)).orElse(null));
+                assessment
+                        .cause()
+                        .map(c -> c.name().toLowerCase(Locale.ROOT))
+                        .orElse(refusesAccount(assessment) ? FeatureLedger.ACCOUNT : null));
+    }
+
+    /** The driver has no cause for a missing right; it says so in the reason it gives (its quota probe). */
+    private static boolean refusesAccount(Assessment assessment) {
+        return assessment.status() == Assessment.Status.UNAVAILABLE
+                && assessment.reason().startsWith("The account may not ");
     }
 
     private static boolean modeLacksIt(Assessment assessment) {

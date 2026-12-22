@@ -44,6 +44,7 @@ import io.github.sudoitir.rahdar.platform.broker.CoreConnectionSettings;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Checked;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.DiscoveredNode;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Resolved;
+import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RabbitMqCredentials;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.RabbitMqConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.RabbitMqConnectionUpdate;
@@ -269,6 +270,22 @@ class RabbitMqRegistrarTest {
         assertThat(finding.capability()).isEqualTo("rabbitmq.shovels");
         assertThat(finding.snippet()).isEqualTo("rabbitmq-plugins enable rabbitmq_shovel");
         assertThat(finding.remedy().mediaType()).isEqualTo("text/x-shellscript");
+    }
+
+    @Test
+    void onlyAWriteTheAccountsTagsDoNotAllowIsARefusalOfTheAccount() {
+        var findings = registrar.access(Map.of(
+                Capability.MANAGEMENT_WRITE,
+                Assessment.unavailable("The account's tags (monitoring) do not allow changing it.", Optional.empty()),
+                new Capability("rabbitmq.shovels"),
+                Assessment.unavailable("The shovel plugin is not enabled.", Optional.empty())));
+
+        assertThat(findings).extracting(f -> f.cause()).containsExactly(FeatureLedger.ACCOUNT, null);
+        assertThat(registrar
+                        .access(Map.of(Capability.MANAGEMENT_WRITE, Assessment.unknown("Not reachable.")))
+                        .getFirst()
+                        .cause())
+                .isNull();
     }
 
     @Test

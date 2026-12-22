@@ -77,6 +77,19 @@ describe('ConsumerHealthView', () => {
               depth: 9000,
             }),
             row({ subscription: 'artemis.queue/stuck', verdict: 'STALLED', severity: 4, delivering: 30, depth: 5000 }),
+            row({ subscription: 'artemis.queue/DLQ', verdict: 'DEAD_LETTERS_ARRIVING', severity: 4 }),
+            row({
+              subscription: 'artemis.queue/DLQ.old',
+              verdict: 'NO_CONSUMERS_EXPECTED',
+              severity: 1,
+              holds: 'DEAD_LETTERS',
+            }),
+            row({
+              subscription: 'artemis.queue/ExpiryQueue',
+              verdict: 'NO_CONSUMERS_EXPECTED',
+              severity: 1,
+              holds: 'EXPIRED',
+            }),
           ]),
         ),
       ),
@@ -86,6 +99,11 @@ describe('ConsumerHealthView', () => {
 
     expect(await screen.findByText('No consumers')).toBeInTheDocument();
     expect(screen.getByText('Stalled')).toBeInTheDocument();
+    expect(screen.getByText('New dead letters')).toBeInTheDocument();
+    expect(screen.getByText('Dead letters')).toBeInTheDocument();
+    expect(screen.getByText('Expired')).toBeInTheDocument();
+    // What rests needs nobody.
+    expect(screen.getByText(/^3 of 5 on this page need attention/)).toBeInTheDocument();
   });
 
   it('tells a RabbitMQ queue of one name in two virtual hosts apart, by kind, host and whole id', async () => {

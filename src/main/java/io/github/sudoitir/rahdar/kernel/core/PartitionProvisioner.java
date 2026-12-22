@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.core;
 
 import java.sql.SQLException;
+import java.time.Instant;
 import java.util.function.Supplier;
 
 /**
@@ -29,6 +30,9 @@ public interface PartitionProvisioner {
 
     /** Creates every missing partition for the current and coming periods. Idempotent. */
     void ensureAhead();
+
+    /** Creates the partition of {@code table} that holds {@code at}, which may be long past, when it is missing. */
+    void ensureFor(String table, Instant at);
 
     /** Runs {@code write}; when it finds no partition, creates the partitions and runs it once more. */
     default <T> T retryingNoPartition(Supplier<T> write) {

@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth.Source;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth.Verdict;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.core.SharedReads;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
@@ -26,6 +27,9 @@ import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Judgement;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Standing;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
@@ -77,6 +81,9 @@ public class ConsumerHealthService {
     private final ClusterAccessGuard clusterAccess;
     private final PermissionResolver permissions;
     private final ClusterKinds kinds;
+    private final UnattendedQueues unattended;
+
+    private final SharedReads<UUID, List<ConsumerHealth>> shared = new SharedReads<>();
 
     /**
      * Every queue in the cluster, ranked worst-first unless the caller asked for another
@@ -85,7 +92,7 @@ public class ConsumerHealthService {
     public PagedView<ConsumerHealth> page(UUID clusterId, ResourceQuery query) {
         clusterAccess.requireVisible(clusterId);
         ResourceFilter readable = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
-        List<ConsumerHealth> rows = evaluated(clusterId);
+        List<ConsumerHealth> rows = shared(clusterId);
         List<ConsumerHealth> matched = rows.stream()
                 .filter(h -> readable.readable(h.subscription()))
                 .filter(h -> query.matches(h.subscription()) || query.matches(h.destination()))
@@ -106,7 +113,7 @@ public class ConsumerHealthService {
     public Optional<ConsumerHealth> forSubscription(UUID clusterId, String subscriptionId) {
         clusterAccess.requireResource(
                 clusterId, ResourceRef.subscription(ResourceIds.nameOf(subscriptionId)), Permissions.SUBSCRIPTION_READ);
-        return evaluated(clusterId).stream()
+        return shared(clusterId).stream()
                 .filter(h -> h.subscriptionId().equals(subscriptionId))
                 .findFirst();
     }
@@ -121,15 +128,27 @@ public class ConsumerHealthService {
         return evaluated(clusterId);
     }
 
+    /**
+     * As {@link #evaluate}, for a screen: everybody who looks at the cluster at about the same time gets one evaluation.
+     * It holds every queue, so a caller keeps to those the person may read. An alert rule judges the newest readings and
+     * uses {@link #evaluate}.
+     */
+    public List<ConsumerHealth> shared(UUID clusterId) {
+        return shared.get(clusterId, () -> evaluated(clusterId));
+    }
+
     private List<ConsumerHealth> evaluated(UUID clusterId) {
+        return judged(clusterId, queues.rollUp(clusterId));
+    }
+
+    /** As {@link #evaluate}, for a caller that has just read the cluster's subscriptions and need not read them twice. */
+    public List<ConsumerHealth> judged(UUID clusterId, List<SubscriptionView> rows) {
         // Unguarded on purpose: this is also the scheduler's path. The alert evaluator
         // runs on a scrape thread with no authenticated principal, so a permission check
         // here protects nothing and fails as a 404 about a cluster that plainly exists.
         // The guard belongs at the request boundary — page() and forSubscription() apply it —
         // which is the same split the other alert conditions make by reading
         // subscription_snapshot directly.
-        List<SubscriptionView> rows = queues.rollUp(clusterId);
-
         Instant to = Instant.now();
         Instant from = to.minus(cadence.slopeWindow());
 
@@ -137,11 +156,17 @@ public class ConsumerHealthService {
         Map<String, Reading> ackRates = rates.read(clusterId, ACKED);
         Map<String, Double> slopes = series.depthSlopeBySubject(clusterId, DEPTH, from, to);
         Map<String, BrokerEventView> brokerSlow = brokerSlowByAddress(clusterId, to);
+        Map<String, Judgement> judged = unattended.judge(
+                clusterId,
+                rows.stream()
+                        .filter(this::backedUp)
+                        .map(ConsumerHealthService::asQueue)
+                        .toList());
 
         boolean measured = kinds.reports(clusterId, ADDED) || kinds.reports(clusterId, ACKED);
 
         return rows.stream()
-                .map(row -> classify(row, measured, addRates, ackRates, slopes, brokerSlow))
+                .map(row -> classify(row, measured, addRates, ackRates, slopes, brokerSlow, judged.get(row.id())))
                 .toList();
     }
 
@@ -151,7 +176,8 @@ public class ConsumerHealthService {
             Map<String, Reading> addRates,
             Map<String, Reading> ackRates,
             Map<String, Double> slopes,
-            Map<String, BrokerEventView> brokerSlow) {
+            Map<String, BrokerEventView> brokerSlow,
+            Judgement judged) {
 
         String subject = subjectOf(row);
         Reading added = addRates.get(subject);
@@ -173,14 +199,41 @@ public class ConsumerHealthService {
                                     : ": " + row.backlog().reason()));
         }
 
-        boolean backlog = row.backlog().valueOrZero() >= properties.minBacklog();
+        boolean backlog = backedUp(row);
         boolean acking = b.ackRate != null && b.ackRate > properties.idleAckRate();
 
-        ConsumerHealth verdict = unmeasuredOrUnattended(b, measured, backlog, brokerSlow.get(row.destinationName()));
+        ConsumerHealth verdict =
+                unmeasuredOrUnattended(b, measured, backlog, judged, brokerSlow.get(row.destinationName()));
         if (verdict == null) {
             verdict = notAcknowledging(b, backlog, acking);
         }
         return verdict != null ? verdict : trend(b, backlog);
+    }
+
+    private boolean backedUp(SubscriptionView row) {
+        return row.backlog().valueOrZero() >= properties.minBacklog();
+    }
+
+    private static UnattendedQueues.Queue asQueue(SubscriptionView row) {
+        return new UnattendedQueues.Queue(
+                row.id(),
+                subjectOf(row),
+                row.name(),
+                row.destinationName(),
+                row.totalConsumerCount(),
+                row.paused(),
+                row.perNode().stream()
+                        .map(n -> new UnattendedQueues.OnNode(n.nodeId(), n.lastSeenAt(), n.messageCount()))
+                        .toList());
+    }
+
+    private static Verdict verdictOf(Standing standing) {
+        return switch (standing) {
+            case ARRIVING -> Verdict.DEAD_LETTERS_ARRIVING;
+            case EXPECTED -> Verdict.NO_CONSUMERS_EXPECTED;
+            case NOT_MEASURED -> Verdict.INSUFFICIENT_DATA;
+            case TOO_MANY -> Verdict.NO_CONSUMERS;
+        };
     }
 
     /**
@@ -196,7 +249,7 @@ public class ConsumerHealthService {
 
     /** Rungs 1-4 of the ladder: paused, nobody attached, no rate to reason from, or the broker's own word. */
     private static ConsumerHealth unmeasuredOrUnattended(
-            Builder b, boolean measured, boolean backlog, BrokerEventView slow) {
+            Builder b, boolean measured, boolean backlog, Judgement judged, BrokerEventView slow) {
         SubscriptionView row = b.row;
         // 1. Paused. Ahead of every consumer verdict: a paused subscription holds a backlog with
         //    no acknowledgements by design, which is indistinguishable from a stall by
@@ -212,8 +265,11 @@ public class ConsumerHealthService {
         }
 
         // 2. Nothing attached at all. Before any rate is asked for: messages that wait and nobody to take them are
-        //    the whole verdict, and a system that reports no rates would otherwise never get it (ADR-0287).
+        //    the whole verdict, and a system that reports no rates would otherwise never get it (ADR-0290).
         if (row.totalConsumerCount() == 0 && backlog) {
+            if (judged != null) {
+                return b.holding(judged).verdict(verdictOf(judged.standing()), judged.cause());
+            }
             return b.verdict(
                     Verdict.NO_CONSUMERS,
                     "No consumers are attached, so nothing is draining this subscription. Start or fix the"
@@ -349,9 +405,11 @@ public class ConsumerHealthService {
      * <p>{@code INSUFFICIENT_DATA} sorts immediately below the real faults and above
      * everything healthy: it is not a problem, but it is not an assurance either, and
      * folding it in with {@code HEALTHY} would let an unsampled queue read as a checked one.
+     * {@code DEAD_LETTERS_ARRIVING} sorts below the others of its severity: work that stands still comes first.
      */
     private static Comparator<ConsumerHealth> rankOrder() {
         return Comparator.<ConsumerHealth>comparingInt(h -> -h.verdict().severity())
+                .thenComparing(h -> h.verdict() == Verdict.DEAD_LETTERS_ARRIVING ? 1 : 0)
                 .thenComparing(h -> h.verdict() == Verdict.INSUFFICIENT_DATA ? 0 : 1)
                 .thenComparing(BY_DEPTH.reversed())
                 .thenComparing(ConsumerHealth::subscription);
@@ -388,6 +446,7 @@ public class ConsumerHealthService {
         private final boolean stale;
         private String brokerConsumerName;
         private Duration eta;
+        private Judgement judged;
 
         private Builder(SubscriptionView row, SubjectRate add, SubjectRate ack, boolean whole, Double slope) {
             this.row = row;
@@ -431,6 +490,11 @@ public class ConsumerHealthService {
             return this;
         }
 
+        private Builder holding(Judgement judgement) {
+            this.judged = judgement;
+            return this;
+        }
+
         private Builder eta(Duration value) {
             this.eta = value;
             return this;
@@ -460,7 +524,10 @@ public class ConsumerHealthService {
                     span,
                     stale,
                     row.nodesPresent(),
-                    row.nodesTotal());
+                    row.nodesTotal(),
+                    judged == null ? null : judged.purpose(),
+                    judged == null ? null : judged.arrived(),
+                    judged != null && judged.atLeast());
         }
     }
 }

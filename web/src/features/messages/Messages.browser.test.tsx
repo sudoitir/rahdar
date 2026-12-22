@@ -7,6 +7,7 @@ import { renderApp } from '../../test/appShell.tsx';
 import { axeViolations, SCHEMES, settle } from '../../test/browser.tsx';
 import { answer } from '../../test/captures/answers.ts';
 import { SCREENS } from '../../test/captures/screens.ts';
+import { SilentEventSource } from '../../test/captures/stream.ts';
 
 /**
  * The messages of a topic and of a queue laid out by Chromium over the dataset the captures use: what jsdom, which has
@@ -14,6 +15,8 @@ import { SCREENS } from '../../test/captures/screens.ts';
  */
 let fetched: ReturnType<typeof vi.spyOn>;
 beforeAll(() => {
+  // A stream that is not answered brings the notice of lost updates after three seconds, which moves the page.
+  vi.stubGlobal('EventSource', SilentEventSource);
   fetched = vi.spyOn(window, 'fetch').mockImplementation((input) => {
     const body = answer(new URL(input instanceof Request ? input.url : String(input), location.origin));
     return Promise.resolve(body === undefined ? new Response(null, { status: 501 }) : Response.json(body));
@@ -21,6 +24,7 @@ beforeAll(() => {
 });
 afterAll(async () => {
   fetched.mockRestore();
+  vi.unstubAllGlobals();
   await browserPage.viewport(1920, 1080);
 });
 beforeEach(() => localStorage.clear());

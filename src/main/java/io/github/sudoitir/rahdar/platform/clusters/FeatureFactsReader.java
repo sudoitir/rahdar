@@ -4,6 +4,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities;
 import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities.CapabilityAssessment;
 import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities.CapabilityStatus;
+import io.github.sudoitir.rahdar.platform.broker.BrokerXmlSnippets;
 import io.github.sudoitir.rahdar.platform.broker.NodeEndpoint;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.CapabilityFact;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Facts;
@@ -39,6 +40,10 @@ class FeatureFactsReader {
     private static final String XML = "application/xml";
     private static final String TEXT = "text/plain";
 
+    private static final String REFUSED = "The broker refused this for the connection's account.";
+    private static final String GRANT =
+            "Give the connection's account the right to do this on the broker, then check again.";
+
     private final ClusterKinds kinds;
     private final SystemRegistration systemRegistration;
     private final CapabilityAssessments assessments;
@@ -57,6 +62,11 @@ class FeatureFactsReader {
         if (ClusterFeatureIds.KAFKA.equals(kinds.systemId(clusterId))) {
             systemRegistration.rereadBrokers(clusterId);
         }
+    }
+
+    /** Forgets what the broker refused, so each refused feature is unknown until it is tried again. */
+    void forgetRefusals(UUID clusterId) {
+        writeEvidence.forgetRefusals(clusterId);
     }
 
     /** Asks the broker. Never throws for a broker that does not answer. */
@@ -131,7 +141,8 @@ class FeatureFactsReader {
                 kinds.extensionsOfSystem(systemId),
                 capabilities,
                 nodes,
-                kinds::systemNameOf);
+                kinds::systemNameOf,
+                Map.of());
     }
 
     /** The kinds stored with the cluster; none when they cannot be read, which leaves what needs them unknown. */
@@ -164,7 +175,39 @@ class FeatureFactsReader {
                 kinds.extensionsOf(clusterId),
                 capabilities,
                 nodes(clusterId),
-                kinds::systemNameOf);
+                kinds::systemNameOf,
+                refusals(clusterId, systemId, capabilities.get(FeatureLedger.MANAGEMENT_WRITE)));
+    }
+
+    /**
+     * The features the broker refused the account, with what it said and the grant to give: the system's own for a
+     * management write, when it has one.
+     */
+    private Map<String, CapabilityFact> refusals(UUID clusterId, String systemId, CapabilityFact write) {
+        String snippet =
+                write == null || write.remedy() == null ? null : write.remedy().snippet();
+        if (ClusterFeatureIds.ARTEMIS.equals(systemId)) {
+            snippet = BrokerXmlSnippets.MANAGEMENT_SECURITY_SETTING;
+        }
+        String grant = snippet;
+        String mediaType = snippet == null ? null : mediaType(snippet);
+        Map<String, CapabilityFact> out = new HashMap<>();
+        // The reason is read beside a disabled control, so what the broker said stands with the grant.
+        writeEvidence
+                .refusals(clusterId)
+                .forEach((feature, said) -> out.put(
+                        feature,
+                        new CapabilityFact(
+                                FeatureState.REFUSED,
+                                REFUSED,
+                                new Remedy(
+                                        RemedyKind.CREDENTIALS,
+                                        said.isBlank() ? GRANT : GRANT + " The broker said: " + said,
+                                        grant,
+                                        mediaType,
+                                        null,
+                                        FeatureLedger.ACCOUNT))));
+        return out;
     }
 
     private List<NodeFact> nodes(UUID clusterId) {
@@ -204,7 +247,8 @@ class FeatureFactsReader {
         } else if (f.cause() != null && (state == FeatureState.UNAVAILABLE || modeLacksIt(state, f.cause()))) {
             // A cause with no remedy text still says what kind of gap it is, and a feature the cluster's mode lacks
             // keeps its cause so Supported features can list it apart.
-            remedy = new Remedy(remedyKind(f.capability(), f.cause()), "", null, null, null, f.cause());
+            String text = FeatureLedger.ACCOUNT.equals(f.cause()) ? GRANT : "";
+            remedy = new Remedy(remedyKind(f.capability(), f.cause()), text, null, null, null, f.cause());
         }
         return new CapabilityFact(state, f.reason(), remedy);
     }
@@ -226,9 +270,13 @@ class FeatureFactsReader {
     }
 
     private static CapabilityFact fact(String id, CapabilityAssessment a) {
-        Remedy remedy = a.status() == CapabilityStatus.AVAILABLE || a.brokerXmlSnippet() == null
-                ? null
-                : new Remedy(remedyKind(id), a.reason(), a.brokerXmlSnippet(), XML, null);
+        String cause = a.refused() ? FeatureLedger.ACCOUNT : null;
+        Remedy remedy = null;
+        if (a.status() != CapabilityStatus.AVAILABLE && a.brokerXmlSnippet() != null) {
+            remedy = new Remedy(remedyKind(id, cause), a.reason(), a.brokerXmlSnippet(), XML, null, cause);
+        } else if (a.refused()) {
+            remedy = new Remedy(RemedyKind.CREDENTIALS, GRANT, null, null, null, cause);
+        }
         return new CapabilityFact(state(a.status().name()), a.reason(), remedy);
     }
 
@@ -251,6 +299,9 @@ class FeatureFactsReader {
             switch (cause) {
                 case "version" -> {
                     return RemedyKind.VERSION;
+                }
+                case FeatureLedger.ACCOUNT -> {
+                    return RemedyKind.CREDENTIALS;
                 }
                 case "mode", "configuration" -> {
                     // A mode is not a kind of its own: the stored ledger is read by the previous release during a

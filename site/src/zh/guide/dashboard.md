@@ -23,6 +23,7 @@ description: "在一个页面查看所有 Kafka、RabbitMQ 和 Artemis 集群中
 
 - 最大的通道是增长最快的问题订阅。
 - 它下面的行是其他需要你处理的订阅：有告警在触发，或者有消息在等待却没有人消费。
+- **New dead letters** 排在它们之后：过去 24 小时内，有消息进入了 Artemis 或 ActiveMQ Classic 存放死信的队列。没有新死信时，这样的队列不需要处理，存放过期消息的队列也一样。超过 [100,000 条消息](/zh/guide/configuration#consumer-health)后，它会重新被视为问题。
 - **Clusters** 中每个集群一条通道，显示每秒流入和流出的消息、等待中的消息，以及有多少节点应答。速率处显示圆点，表示该系统不报告速率。
 
 窗口较窄或放大到 200% 时，每行会变成两行，并保留所有数字。
@@ -45,7 +46,7 @@ description: "在一个页面查看所有 Kafka、RabbitMQ 和 Artemis 集群中
 
 ## 其他等待与发生的事件 {#also-waiting-and-what-happened}
 
-- **Also waiting** 列出上面通道没有显示的最大积压，以及各自的状态：增长、消退、暂停或平稳。
+- **Also waiting** 列出上面通道没有显示的最大积压，以及各自的状态：增长、消退、暂停或平稳，或者 **Dead letters**、**Expired**。
 - **What happened** 列出告警、无应答的节点和人员所做的更改，最新的在前。点击更改会在对应集群的审计中打开。
 
 ## 跨集群查找 {#find-across-clusters}

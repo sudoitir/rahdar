@@ -11,14 +11,24 @@ public final class RowRace {
 
     private RowRace() {}
 
+    /** {@link #against(TransactionTemplate, JdbcTemplate, Runnable, Runnable, Runnable)} with nothing to look at. */
+    public static Throwable against(
+            TransactionTemplate transactions, JdbcTemplate jdbc, Runnable write, Runnable change) {
+        return against(transactions, jdbc, write, change, () -> {});
+    }
+
     /**
      * Runs {@code write} in a transaction, starts {@code change} as the current user while it is open, waits until the
-     * change waits for one of its rows, and commits.
+     * change waits for one of its rows, runs {@code whileItWaits} in the same transaction, and commits.
      *
      * @return what the change threw, or null when it went through
      */
     public static Throwable against(
-            TransactionTemplate transactions, JdbcTemplate jdbc, Runnable write, Runnable change) {
+            TransactionTemplate transactions,
+            JdbcTemplate jdbc,
+            Runnable write,
+            Runnable change,
+            Runnable whileItWaits) {
         CompletableFuture<Throwable> outcome = new CompletableFuture<>();
         transactions.executeWithoutResult(_ -> {
             write.run();
@@ -32,11 +42,14 @@ public final class RowRace {
             }));
             Integer self = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
             for (int i = 0; i < 200 && !outcome.isDone(); i++) {
+                // Not pg_stat_activity: a transaction keeps its first reading of that, without a connection opened
+                // since.
                 Integer waiting = jdbc.queryForObject(
-                        "SELECT count(*) FROM pg_stat_activity WHERE ? = ANY(pg_blocking_pids(pid))",
+                        "SELECT count(*) FROM pg_locks WHERE NOT granted AND ? = ANY(pg_blocking_pids(pid))",
                         Integer.class,
                         self);
                 if (waiting != null && waiting > 0) {
+                    whileItWaits.run();
                     return;
                 }
                 pause();

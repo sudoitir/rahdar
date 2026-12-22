@@ -1,8 +1,10 @@
 package io.github.sudoitir.rahdar.kernel.security;
 
+import io.github.sudoitir.rahdar.kernel.gate.ApproverQuorumException;
 import io.github.sudoitir.rahdar.kernel.replica.BusResumed;
 import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.beans.factory.ObjectProvider;
@@ -49,9 +51,31 @@ public class AccessChanges {
         announce(userId);
     }
 
+    /** One user's access changed and nothing was taken from them, so nobody has to count who is left. */
+    public void gainedFor(UUID userId) {
+        publish(userId);
+    }
+
+    /**
+     * Why the changes this transaction has written so far would be refused when it commits, or empty. For a change that
+     * must not fail, which then takes back what it did.
+     */
+    public Optional<String> refusal() {
+        try {
+            guards.orderedStream().forEach(AccessChangeGuard::beforeCommit);
+            return Optional.empty();
+        } catch (ApproverQuorumException e) {
+            return Optional.of(e.getMessage());
+        }
+    }
+
     private void announce(UUID userId) {
-        log(userId);
         guardBeforeCommit();
+        publish(userId);
+    }
+
+    private void publish(UUID userId) {
+        log(userId);
         bus.publish(new ReplicaSignal(SIGNAL, userId == null ? null : userId.toString()));
         afterCommit(() -> drop(userId));
     }

@@ -1,6 +1,6 @@
 # ADR-0006: Own the metrics timeseries in PostgreSQL
 
-- **Status**: accepted
+- **Status**: accepted; amended by [ADR-0287](0287-samples-are-packed-by-the-hour-and-clusters-have-totals.md)
 - **Date**: 2026-09-03
 - **Deciders**: Mahdi Amirabdollahi
 

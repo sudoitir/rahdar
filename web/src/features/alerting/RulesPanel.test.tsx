@@ -304,6 +304,36 @@ describe('RulesPanel', () => {
     ]);
   });
 
+  it('shows the rule as it is now, and never the old form, when someone else changed it meanwhile', async () => {
+    let stored = rule();
+    server.use(
+      http.get('*/api/v1/clusters/c1/alerts/rules', () => HttpResponse.json(paged([stored]))),
+      http.get('*/api/v1/channels', () => HttpResponse.json(paged([]))),
+      http.put('*/api/v1/clusters/c1/alerts/rules/r1', () => {
+        stored = rule({ threshold: 5000, updatedAt: '2026-01-02T00:00:00Z' });
+        return HttpResponse.json(
+          { type: 'https://x/problems/stale-preview', title: 'Stale', detail: 'Changed.', status: 409 },
+          { status: 409 },
+        );
+      }),
+    );
+    const user = userEvent.setup();
+    renderRules();
+    await user.click(await screen.findByRole('button', { name: 'Edit Deep queue' }));
+    const name = screen.getByRole('textbox', { name: /^Name/ });
+    await user.clear(name);
+    await user.type(name, 'Mine');
+
+    await user.click(screen.getByRole('button', { name: /^Save/ }));
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Someone else changed this rule in the meantime.');
+    expect(alert).toHaveTextContent('Make your change again.');
+    expect(alert).not.toHaveTextContent('save again');
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /^Name/ })).toHaveValue('Deep queue'));
+    expect(screen.getByLabelText(/^Threshold/)).toHaveValue('5000');
+  });
+
   it('says a rule was switched off, and says why and what next when it was not', async () => {
     let reply: Response = HttpResponse.json(rule({ enabled: false }));
     server.use(
@@ -375,5 +405,36 @@ describe('RulesPanel', () => {
     expect(alert).toHaveTextContent('Could not delete rule "Deep queue"');
     expect(alert).toHaveTextContent('The rule is in use. It is still listed; try again.');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('says an edit and a delete wait for approval, and closes the editor and the dialog', async () => {
+    server.use(
+      http.get('*/api/v1/clusters/c1/alerts/rules', () => HttpResponse.json(paged([rule()]))),
+      http.get('*/api/v1/channels', () => HttpResponse.json(paged([]))),
+      http.put('*/api/v1/clusters/c1/alerts/rules/r1', () =>
+        HttpResponse.json(
+          { heldOperation: { id: 'h-1', summary: 'Change alert rule Deep queue' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+      http.delete('*/api/v1/clusters/c1/alerts/rules/r1', () =>
+        HttpResponse.json(
+          { heldOperation: { id: 'h-1', summary: 'Delete alert rule Deep queue' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderRules();
+
+    await user.click(await screen.findByRole('button', { name: 'Edit Deep queue' }));
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText(/Change alert rule Deep queue waits for a second person/)).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'New rule' })).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Delete Deep queue' }));
+    await holdButton(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete rule' }));
+    expect(await screen.findByText(/Delete alert rule Deep queue waits for a second person/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 });
