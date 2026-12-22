@@ -756,7 +756,8 @@ A plugin that works with the audit log declares what it needs in `plugin.json`. 
 ```
 
 - `receive`: the plugin is handed every audit event, unfiltered.
-- `retentionHold`: the plugin may hold audit records back from retention.
+- `retentionHold`: the plugin may hold audit records back from retention. While it is disabled, no audit
+  record is deleted, because Rahdar cannot ask it. Uninstalling it ends its holds.
 
 The administrator sees each flag in the install review, and a plugin that newly declares one, on install
 or in an update, is activated only after they acknowledge `audit-access-added`.

@@ -22,6 +22,7 @@ Every row is a lane: messages arrive at its start, wait in the middle and leave 
 
 - The large lane is the troubled subscription that grows fastest.
 - The rows under it are the others that need you: an alert fires on them, or messages wait and nobody takes them.
+- **New dead letters** stand below those: something arrived in the last 24 hours in a queue that Artemis or ActiveMQ Classic sends dead letters to. At rest such a queue needs nobody, and neither does one with expired messages. Above [100,000 messages](./configuration.md#consumer-health) it is trouble again.
 - **Clusters** has a lane for each cluster, with what comes in and goes out a second, what waits, and how many nodes answer. Dots in place of a rate mean that the system reports none.
 
 In a narrow window, or at 200% zoom, a row takes two lines and keeps every figure.
@@ -44,7 +45,7 @@ A figure with a dotted line under it opens its reason.
 
 ## Also waiting, and what happened
 
-- **Also waiting** lists the largest backlogs that no lane above shows, and how each stands: growing, clearing, paused or steady.
+- **Also waiting** lists the largest backlogs that no lane above shows, and how each stands: growing, clearing, paused or steady, **Dead letters** or **Expired**.
 - **What happened** lists alerts, silent nodes and people's changes, newest first. A change opens in its cluster's audit.
 
 ## Find across clusters

@@ -41,7 +41,7 @@ public class EstateMcpTools {
     @McpTool(
             name = "estate_overview",
             description = "What needs attention across every cluster you may see: unreachable or degraded clusters,"
-                    + " firing alerts, held operations, and the estate's totals. Start here for the whole estate.",
+                    + " firing alerts, new dead letters, held operations, and the totals. Start here for the estate.",
             annotations =
                     @McpTool.McpAnnotations(
                             readOnlyHint = true,

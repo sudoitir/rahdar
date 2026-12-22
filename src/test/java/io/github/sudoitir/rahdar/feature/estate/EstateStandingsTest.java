@@ -115,8 +115,9 @@ class EstateStandingsTest {
     private Candidate row(String subscriptionId, String name, Long waiting, String verdict) {
         Backlog backlog = new Backlog(
                 waiting, waiting == null ? Backlog.Accuracy.UNAVAILABLE : Backlog.Accuracy.EXACT, null, false);
-        SubscriptionStanding standing =
-                verdict == null ? null : new SubscriptionStanding(verdict, "cause", false, null, null, null, null);
+        SubscriptionStanding standing = verdict == null
+                ? null
+                : new SubscriptionStanding(verdict, "cause", false, null, null, null, null, null, null, null);
         return new Candidate(
                 digest(ReachState.REACHABLE, true, null),
                 new SubscriptionRow(
@@ -152,6 +153,19 @@ class EstateStandingsTest {
         assertThat(troubled.items().getLast().alerts()).containsExactly(1L, 2L);
         assertThat(troubled.items().getLast().backlog().value()).isNull();
         assertThat(troubled.truncated()).isZero();
+    }
+
+    /** A dead-letter queue is often the largest of them, and what stands still is the more urgent. */
+    @Test
+    void newDeadLettersStandBelowABacklogNobodyTakesAndAtRestTheyAreNotListed() {
+        TroubledSubscriptions troubled = EstateOverviewService.troubled(
+                List.of(
+                        row("DLQ", 4_210L, "DEAD_LETTERS_ARRIVING"),
+                        row("DLQ.old", 9_000L, "NO_CONSUMERS_EXPECTED"),
+                        row("orders", 300L, "NO_CONSUMERS")),
+                new Troubles(List.of()));
+
+        assertThat(troubled.items()).extracting(TroubledSubscription::name).containsExactly("orders", "DLQ");
     }
 
     @Test

@@ -37,6 +37,7 @@ import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeSettings;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -109,6 +110,7 @@ class FlowGraphServiceTest {
                 access,
                 permissions,
                 extensions,
+                mock(UnattendedQueues.class),
                 Clock.fixed(now, ZoneOffset.UTC));
     }
 

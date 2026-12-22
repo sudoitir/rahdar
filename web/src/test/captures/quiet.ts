@@ -10,12 +10,20 @@ import { CLUSTER_IDS } from './screens.ts';
 type S = components['schemas'];
 type Page<T> = { data: T[]; count: number };
 
+const RESTING = {
+  verdict: 'NO_CONSUMERS_EXPECTED',
+  severity: 1,
+  cause: 'Holds dead letters, so no consumers are expected. None arrived in the last 24 h.',
+  holds: 'DEAD_LETTERS',
+  newDeadLetters: 0,
+} as const;
+
 /** What was in trouble, as it is on a good day: how much waits, and how many read it. */
 const CALM: Record<string, { depth: number; consumers: number; rate?: number }> = {
   'ledger.postings': { depth: 118, consumers: 12 },
   'fraud.review.manual': { depth: 14, consumers: 3 },
-  // Nothing is dead-lettered, so nothing comes in and nothing goes out.
-  DLQ: { depth: 0, consumers: 0, rate: 0 },
+  // Dead letters of another week: nothing comes in, and nobody is meant to consume them.
+  DLQ: { depth: 412, consumers: 0, rate: 0 },
   analytics: { depth: 36, consumers: 4 },
 };
 const PAYMENTS = 'payments';
@@ -32,6 +40,7 @@ function health(h: S['ConsumerHealthView']): S['ConsumerHealthView'] {
     verdict: 'HEALTHY',
     severity: 0,
     cause: 'Keeping up with what arrives.',
+    ...(h.holds ? RESTING : {}),
     depth: calm?.depth ?? h.depth,
     consumers,
     ackRate: added,
@@ -159,6 +168,7 @@ function estate(o: S['Overview']): S['Overview'] {
           const standing = row.standing && {
             ...row.standing,
             ...(calm || row.standing.verdict === 'FALLING_BEHIND' ? { verdict: 'HEALTHY', net: 0 } : {}),
+            ...(row.standing.holds ? RESTING : {}),
           };
           return { ...row, standing };
         }),
@@ -178,7 +188,7 @@ function overview(o: S['ClusterOverviewView']): S['ClusterOverviewView'] {
     backlog: backlogOf(o.clusterId),
     'in-flight': sum(rows.map((s) => s.totalDeliveringCount)),
     consumers: sum(rows.map((s) => s.totalConsumerCount)),
-    'dead-letters': 0,
+    'dead-letters': CALM.DLQ.depth,
     'firing-alerts': 0,
   };
   return {

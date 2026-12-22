@@ -30,6 +30,7 @@ import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
 import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -73,7 +74,8 @@ class ConsumerHealthUnknownBacklogTest {
                 new ConsumerHealthProperties(0.01, 1, Duration.ofMinutes(10)),
                 mock(ClusterAccessGuard.class),
                 permissions,
-                kinds);
+                kinds,
+                mock(UnattendedQueues.class));
         // Rates that would read as keeping up if the missing backlog were taken for an empty one.
         when(rates.read(CLUSTER, MetricKeys.ENQUEUED.name())).thenReturn(steady());
         when(rates.read(CLUSTER, MetricKeys.ACKNOWLEDGED.name())).thenReturn(steady());

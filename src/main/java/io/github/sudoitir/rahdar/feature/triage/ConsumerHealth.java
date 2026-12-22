@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.triage;
 
 import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
 import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting.Waiting;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Purpose;
 import java.time.Duration;
 import java.time.Instant;
 import org.jspecify.annotations.Nullable;
@@ -52,6 +53,12 @@ public record ConsumerHealth(
         boolean stale,
         int nodesPresent,
         int nodesTotal,
+        /** What the broker sends here, for a queue nobody is meant to consume; null for any other (ADR-0293). */
+        @Nullable Purpose holds,
+        /** The dead letters that arrived in the last day; null when they were not asked for or not measured. */
+        @Nullable Long newDeadLetters,
+        /** Whether a node that holds it could not be counted, so that {@link #newDeadLetters} is a floor. */
+        boolean newDeadLettersAtLeast,
         /** Since when the oldest waiting message waits; null without a backlog, or when arrivals are not counted. */
         @Nullable Waiting oldestWaiting) {
 
@@ -82,6 +89,9 @@ public record ConsumerHealth(
                 stale,
                 nodesPresent,
                 nodesTotal,
+                holds,
+                newDeadLetters,
+                newDeadLettersAtLeast,
                 waited == null ? null : new Waiting(waited.since(), waited.atLeast() || !reading.whole()));
     }
 
@@ -107,6 +117,10 @@ public record ConsumerHealth(
         PAUSED(1),
         /** Messages wait and nothing is attached to drain them; needs no rate (ADR-0290). */
         NO_CONSUMERS(4),
+        /** Nobody is meant to consume it, and new dead letters came in the last day (ADR-0293). */
+        DEAD_LETTERS_ARRIVING(4),
+        /** Nobody is meant to consume it, and nothing is wrong: dead letters at rest, or expired messages. */
+        NO_CONSUMERS_EXPECTED(1),
         /** Something is attached and there is no rate to judge it by. Never means healthy. */
         INSUFFICIENT_DATA(0),
         /** The broker's own slow-consumer detection fired. */

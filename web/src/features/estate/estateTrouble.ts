@@ -56,6 +56,8 @@ export function uncovered(overview: EstateOverview, named: readonly Trouble[]): 
         return own.some((t) => t.alerts?.length);
       case 'STALLED_SUBSCRIPTIONS':
         return own.some((t) => t.lane?.unattended);
+      case 'DEAD_LETTERS_ARRIVING':
+        return own.some((t) => t.lane?.deadLetters);
       default:
         return own.some((t) => t.kind === 'cluster' || t.kind === 'node');
     }
@@ -67,7 +69,7 @@ export function uncovered(overview: EstateOverview, named: readonly Trouble[]): 
       return {
         key: `attention:${item.kind}:${item.target.id}`,
         kind: 'finding' as const,
-        gravity: GRAVITY.rest,
+        gravity: item.kind === 'DEAD_LETTERS_ARRIVING' ? GRAVITY.deadLetters : GRAVITY.rest,
         name: item.subject,
         clusterId: item.clusterId ?? undefined,
         clusterName: item.clusterName ?? '',

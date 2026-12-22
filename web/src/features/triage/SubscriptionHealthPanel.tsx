@@ -53,7 +53,7 @@ export function SubscriptionHealthPanel({
     return null;
   }
 
-  const copy = verdictCopy(row.verdict);
+  const copy = verdictCopy(row);
   const eta = formatDuration(row.drainEtaSeconds);
   const sampleAge = formatDuration(row.sampleSpanSeconds);
 

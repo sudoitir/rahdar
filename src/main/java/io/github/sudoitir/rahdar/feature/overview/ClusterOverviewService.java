@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.overview;
 import static io.github.sudoitir.rahdar.platform.clusters.ClusterSignalSource.SignalState;
 
 import io.github.sudoitir.rahdar.feature.estate.ClusterFigures;
+import io.github.sudoitir.rahdar.feature.estate.ClusterFigures.NewDeadLetters;
 import io.github.sudoitir.rahdar.feature.estate.EstateOverviewService;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ClusterRow;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.DeadLetterState;
@@ -117,14 +118,17 @@ public class ClusterOverviewService {
 
     /** The shared figures read from the scrape cache: on an unreachable cluster they are the last read, not now. */
     private static final Set<String> CACHED_FIGURES =
-            Set.of("backlog", "in-flight", "consumers", "rate", "dead-letters");
+            Set.of("backlog", "in-flight", "consumers", "rate", "dead-letters", "expired");
 
     /** The shared counts summed over nodes: read from some of them, each is a floor. */
-    private static final Set<String> FLOOR_FIGURES = Set.of("backlog", "in-flight", "consumers", "dead-letters");
+    private static final Set<String> FLOOR_FIGURES =
+            Set.of("backlog", "in-flight", "consumers", "dead-letters", "expired");
 
     private static final String ALERT_READ = "alert:read";
     private static final String SOURCE_SYSTEM = "system";
     private static final String SOURCE_STALLED = "stalled";
+    private static final String SOURCE_NEW_DEAD_LETTERS = "new-dead-letters";
+    private static final String NEW_DEAD_LETTERS = "New dead letters";
     private static final String SOURCE_CHANGES = "changes";
     private static final Duration LOG_EVERY = Duration.ofMinutes(1);
 
@@ -491,6 +495,8 @@ public class ClusterOverviewService {
                             null,
                             "subscriptions"));
                 }
+                newDeadLetters(f, items, sources);
+                more += f.newDeadLettersTruncated();
             } else {
                 String reason = f.row().freshness().reason() == null
                         ? "The subscriptions could not be read."
@@ -504,13 +510,37 @@ public class ClusterOverviewService {
                     SOURCE_STALLED, "Stalled subscriptions", OverviewSourceState.UNAVAILABLE, figures.failure(), null));
         }
 
+        // New dead letters come after what else is as severe: work that stands still is first.
         items.sort(Comparator.comparing(OverviewAttentionItem::severity)
+                .thenComparing(i -> SOURCE_NEW_DEAD_LETTERS.equals(i.source()))
                 .thenComparing(OverviewAttentionItem::since, Comparator.nullsLast(Comparator.naturalOrder()))
                 .thenComparing(OverviewAttentionItem::subject));
         int over = Math.max(0, items.size() - MAX_ATTENTION);
         List<OverviewAttentionItem> shown = items.stream().limit(MAX_ATTENTION).toList();
         return new OverviewAttention(
                 sectionState(sources.stream().map(OverviewSourceStatus::state).toList()), shown, over + more, sources);
+    }
+
+    /** A source of its own, named only when it has something to say: such a queue never stalled. */
+    private static void newDeadLetters(
+            ClusterFigures f, List<OverviewAttentionItem> items, List<OverviewSourceStatus> sources) {
+        if (f.newDeadLetters().isEmpty()) {
+            return;
+        }
+        sources.add(new OverviewSourceStatus(
+                SOURCE_NEW_DEAD_LETTERS, NEW_DEAD_LETTERS, OverviewSourceState.OK, null, null));
+        for (NewDeadLetters n : f.newDeadLetters()) {
+            items.add(new OverviewAttentionItem(
+                    SOURCE_NEW_DEAD_LETTERS + ":" + n.subscriptionId(),
+                    SOURCE_NEW_DEAD_LETTERS,
+                    NEW_DEAD_LETTERS,
+                    OverviewSeverity.WARNING,
+                    n.name(),
+                    n.words(),
+                    null,
+                    null,
+                    "subscriptions"));
+        }
     }
 
     private static String systemLabel(TopologyGraphView g) {
@@ -655,7 +685,20 @@ public class ClusterOverviewService {
                                     null,
                                     "subscriptions"));
             shared.add(rateFigure(row.rate(), noCache ? unreadable : null));
-            shared.add(deadLetters(clusterId, row, systemName, noCache ? unreadable : null));
+            shared.add(deadLetters(clusterId, f, systemName, noCache ? unreadable : null));
+            Long expired = row.deadLetters().expired();
+            if (expired != null && expired > 0) {
+                shared.add(figure(
+                        "expired",
+                        "Expired",
+                        expired.doubleValue(),
+                        OverviewUnit.MESSAGES,
+                        OverviewAccuracy.EXACT,
+                        false,
+                        OverviewTone.OK,
+                        null,
+                        pathFor(clusterId, "dead-letters", "dead-letters")));
+            }
             shared.add(firing(clusterId, f, row, read));
             if (row.reachability() == ReachState.PARTIAL) {
                 // Read from the nodes that answered: a count is then a floor, and says from how many nodes it came.
@@ -920,9 +963,9 @@ public class ClusterOverviewService {
         };
     }
 
-    private OverviewFigure deadLetters(UUID clusterId, ClusterRow row, String systemName, String override) {
+    private OverviewFigure deadLetters(UUID clusterId, ClusterFigures f, String systemName, String override) {
         String path = pathFor(clusterId, "dead-letters", "dead-letters");
-        var d = row.deadLetters();
+        var d = f.row().deadLetters();
         if (d.state() == DeadLetterState.OK && d.count() != null) {
             return figure(
                     "dead-letters",
@@ -931,7 +974,8 @@ public class ClusterOverviewService {
                     OverviewUnit.MESSAGES,
                     OverviewAccuracy.EXACT,
                     false,
-                    d.count() > 0 ? OverviewTone.WARN : OverviewTone.OK,
+                    // Dead letters at rest are a fact; too many, new ones or some nobody judged are not at rest.
+                    f.deadLettersAtRest() ? OverviewTone.OK : OverviewTone.WARN,
                     null,
                     path);
         }

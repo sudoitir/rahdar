@@ -10,6 +10,6 @@ import { isUnmeasured, verdictCopy, verdictText } from './verdict.ts';
  * and it must not read as an assurance either).
  */
 export function HealthVerdict({ row }: Readonly<{ row: ConsumerHealthView }>) {
-  const tone = isUnmeasured(row) ? 'neutral' : (verdictCopy(row.verdict).tone ?? 'neutral');
+  const tone = isUnmeasured(row) ? 'neutral' : (verdictCopy(row).tone ?? 'neutral');
   return <StatusBadge tone={tone}>{verdictText(row)}</StatusBadge>;
 }

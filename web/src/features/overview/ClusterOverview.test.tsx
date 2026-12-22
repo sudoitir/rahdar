@@ -587,6 +587,21 @@ describe('ClusterOverview', () => {
   const withItems = (...items: ClusterOverviewView['attention']['items']) =>
     overviewOf({ attention: { ...overviewOf().attention, items } });
 
+  it('says the new dead letters the server reports when consumer health cannot be read, and opens the queue', async () => {
+    const item = {
+      ...stalledItem,
+      id: 'new-dead-letters:artemis.queue/DLQ',
+      source: 'new-dead-letters',
+      sourceLabel: 'New dead letters',
+      subject: 'DLQ',
+      words: '12 new dead letters, 4,210 waiting',
+    };
+    await open(withItems(item), { subscriptions: [queue('DLQ', 4_210)], health: null });
+
+    const link = screen.getByRole('link', { name: 'DLQ: 12 new dead letters, 4,210 waiting' });
+    expect(link).toHaveAttribute('href', expect.stringContaining('DLQ'));
+  });
+
   it('says a stalled subscription the server reports when consumer health cannot be read, and what failed', async () => {
     await open(withItems(stalledItem), { subscriptions: [queue('billing', 40)], health: null });
 

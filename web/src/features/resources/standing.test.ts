@@ -78,6 +78,15 @@ describe('how a subscription stands', () => {
     );
   });
 
+  it('is quiet for dead letters at rest, and closed at its end all the same', () => {
+    const resting = health({ verdict: 'NO_CONSUMERS_EXPECTED', holds: 'DEAD_LETTERS', consumers: 0 });
+    const { reading, clock } = standingOf(row({ totalConsumerCount: 0 }), resting);
+    expect(reading).toMatchObject({ tone: 'quiet', exit: 'cut' });
+    expect(clock).toEqual({ words: 'Dead letters', loud: false });
+    const arriving = { ...resting, verdict: 'DEAD_LETTERS_ARRIVING' };
+    expect(standingOf(row({ totalConsumerCount: 0 }), arriving).reading.tone).toBe('warning');
+  });
+
   it('is in trouble when an alert fires on it, or when messages wait and nobody is there', () => {
     expect(standingOf(row(), health()).reading.tone).toBe('quiet');
     expect(standingOf(row(), health(), { alerting: true }).reading.tone).toBe('warning');
