@@ -10,11 +10,11 @@ import org.mockito.Mockito;
  * bootstraps, and with no provider armed the gate runs every action as it is, which is what this does. The engine's own
  * tests start the whole application.
  */
-final class NoApprovalGate {
+public final class NoApprovalGate {
 
     private NoApprovalGate() {}
 
-    static OperationGate operationGate() {
+    public static OperationGate operationGate() {
         return Mockito.mock(
                 OperationGate.class,
                 Mockito.withSettings()

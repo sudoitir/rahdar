@@ -29,31 +29,9 @@ describe('the estate subscriptions search', () => {
 });
 
 describe('the Dashboard search', () => {
-  it('defaults to one hour of cards and keeps nothing else', () => {
-    expect(parseDashboardSearch({})).toEqual({ range: '1h', view: 'cards' });
-  });
-
-  it('reads every key it knows', () => {
-    const env = '0b8d6f3e-5c1a-4f7e-9d2b-3a4c5d6e7f80';
-    expect(
-      parseDashboardSearch({
-        range: '6h',
-        split: 'cluster',
-        view: 'table',
-        system: 'kafka',
-        env,
-        health: 'attention',
-        healthy: 'hide',
-      }),
-    ).toEqual({
-      range: '6h',
-      split: 'cluster',
-      view: 'table',
-      system: 'kafka',
-      env,
-      health: 'attention',
-      healthy: 'hide',
-    });
+  it('defaults to one hour and keeps nothing it does not use', () => {
+    expect(parseDashboardSearch({})).toEqual({ range: '1h' });
+    expect(parseDashboardSearch({ range: '6h', view: 'table', split: 'cluster' })).toEqual({ range: '6h' });
   });
 
   it.each(METRIC_RANGES)('accepts the range %s', (range) => {
@@ -61,21 +39,9 @@ describe('the Dashboard search', () => {
   });
 
   it('ignores a value it does not know instead of failing', () => {
-    expect(
-      parseDashboardSearch({
-        range: '3d',
-        split: 'node',
-        view: 'grid',
-        system: 'No Way',
-        env: 'x',
-        health: 'bad',
-        healthy: 1,
-      }),
-    ).toEqual({ range: '1h', view: 'cards' });
+    expect(parseDashboardSearch({ range: '3d' })).toEqual({ range: '1h' });
   });
 
-  // TODO(slice B): once `schema.d.ts` is regenerated with `GET /estate/series`, assert that the `range` enum of that
-  // operation equals METRIC_RANGES (design D11). The schema does not have it yet, so there is nothing to compare.
   it('reads the same ranges as the generated EstateRange enum of the series endpoint', () => {
     // A compile-time check against the generated schema: a range one side adds and the other lacks fails the typecheck.
     type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;

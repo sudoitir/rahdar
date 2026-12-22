@@ -36,6 +36,8 @@ _Others_
 * `i.g.s.r.k.s.SettingsService` (in Settings)
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
 * `i.g.s.r.p.g.ClearViewAudit` (in Data governance)
+* `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
+* `i.g.s.r.k.a.AuditedChange` (in Audit log)
 * `i.g.s.r.k.s.SseHub` (in Event stream)
 * `i.g.s.r.k.c.PartitionProvisioner` (in Core)
 * `i.g.s.r.k.l.partition.PartitionDrops` (in Data lifecycle)

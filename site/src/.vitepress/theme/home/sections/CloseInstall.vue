@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { close, NAME } from '../content';
-import { QUICKSTART } from '../quickstart';
+import { QUICKSTART, TRY } from '../quickstart';
 import { SYMBOL_BLOCKS } from '../road';
 import { useStory } from '../useStory';
 import CodeBlock from '../parts/CodeBlock.vue';
@@ -26,7 +26,10 @@ function goBack(e: Event) {
         <path v-for="(b, i) in SYMBOL_BLOCKS" :key="i" :d="b" :class="'rd-sym-' + i" />
       </svg>
       <h2 id="close-h" class="rd-h2s rv">{{ close.headline }}</h2>
-      <p class="rd-lead rv" style="--i: 1">{{ close.lead }}</p>
+      <p class="rd-lead rv" style="--i: 1">{{ close.tryLead }}</p>
+      <CodeBlock :lines="[TRY]" :copy="close.copy" :copied="close.copied" />
+      <p class="rd-caption">{{ close.tryNeeds }}</p>
+      <p class="rd-lead">{{ close.lead }}</p>
       <p class="rd-trust"><a :href="close.trust.href">{{ close.trust.text }}</a></p>
       <CodeBlock :lines="QUICKSTART" :copy="close.copy" :copied="close.copied" />
       <p class="rd-body">{{ close.after }}</p>

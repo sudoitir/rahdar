@@ -818,4 +818,38 @@ describe('IndexSubscriptions capture form', () => {
     expect(screen.getByText(/Sampling records what was seen, not everything that passed through/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Capture filter/)).toBeNull();
   });
+
+  it('says a start and a delete wait for approval, and leaves neither armed', async () => {
+    mockMe();
+    listing([subscription()]);
+    server.use(
+      http.post('*/api/v1/clusters/c1/sql/index', () =>
+        HttpResponse.json(
+          { heldOperation: { id: 'h-1', summary: 'Store the messages' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+      http.delete('*/api/v1/clusters/c1/sql/index/s1', () =>
+        HttpResponse.json(
+          { heldOperation: { id: 'h-1', summary: 'Delete the stored messages' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+    );
+    const show = vi.spyOn(notifications, 'show').mockReturnValue('n');
+    const user = userEvent.setup();
+    renderWithProviders(<IndexSubscriptions />);
+
+    const pattern = await screen.findByLabelText('Subscription or pattern');
+    await user.type(pattern, 'ORDER.NEW');
+    await user.click(screen.getByRole('button', { name: 'Start sampling' }));
+    await waitFor(() => expect(show).toHaveBeenCalledWith(expect.objectContaining({ title: 'Sent for approval' })));
+    await waitFor(() => expect(pattern).toHaveValue(''));
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await holdButton(await screen.findByRole('button', { name: /Delete and destroy captured messages/ }));
+    await waitFor(() => expect(show).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    show.mockRestore();
+  });
 });

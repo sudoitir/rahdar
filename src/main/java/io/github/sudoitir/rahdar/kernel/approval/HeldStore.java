@@ -396,7 +396,7 @@ class HeldStore {
      * an earlier release, which knew fewer of them, may have written the row.
      */
     private String readable(String type, String params) {
-        String canonical = CanonicalJson.write(JSON.readTree(params));
+        String canonical = CanonicalJson.writeAnySize(JSON.readTree(params));
         return operations
                 .forType(type)
                 .map(operation -> GateEngine.redact(canonical, operation.redactedPaths()))

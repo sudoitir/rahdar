@@ -393,4 +393,27 @@ describe('the add-a-rule form', () => {
 
     expect(await within(f).findByText(/Nothing was added\./)).toBeInTheDocument();
   });
+
+  it('says a new rule waits for approval, and clears the form instead of showing an error', async () => {
+    mockWorld();
+    server.use(
+      http.get('*/api/v1/clusters/k1/dead-letters/rules/preview', () => HttpResponse.json({ total: 0, matches: [] })),
+      http.post('*/api/v1/clusters/k1/dead-letters/rules', () =>
+        HttpResponse.json(
+          { heldOperation: { id: 'h-1', summary: 'Add the naming rule' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    render();
+    const f = await form();
+
+    await user.type(within(f).getByLabelText('Pattern'), '{{origin}.lost');
+    await user.click(within(f).getByRole('button', { name: 'Add rule' }));
+
+    expect(await screen.findByText(/Add the naming rule waits for a second person/)).toBeInTheDocument();
+    expect(within(f).getByLabelText('Pattern')).toHaveValue('');
+    expect(within(f).queryByText(/Nothing was added/)).not.toBeInTheDocument();
+  });
 });

@@ -14,9 +14,17 @@ import io.github.sudoitir.rahdar.feature.brokerconfig.internal.persistence.Broke
 import io.github.sudoitir.rahdar.feature.brokerconfig.internal.persistence.BrokerConfigRevisionRepository;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
+import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.PackedText;
+import io.github.sudoitir.rahdar.kernel.gate.SeenState;
+import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -90,6 +98,68 @@ public class BrokerConfigService {
     private final ActorResolver actorResolver;
     private final ObjectMapper mapper;
     private final ArtemisNodes artemisNodes;
+    private final OperationGate gate;
+    private final AuditedChange changes;
+
+    /**
+     * What the gate holds of saving a declaration.
+     *
+     * @param baseRevision the revision this replaces; another one saved since refuses it
+     * @param document the document, packed: it has fractions, and it can be long
+     * @param closes how many open drift findings an adoption closes; they were confirmed with the cluster's name
+     * @param ignored how many elements of an imported file have no place in a declaration
+     * @param access whether it changes who may do what on the broker once it is applied
+     * @param changes the first of the items it changes, of {@code changeCount}
+     * @param rest the others, counted by kind, or null when there are none
+     */
+    record ConfigDeclareParams(
+            UUID clusterId,
+            int baseRevision,
+            String document,
+            String note,
+            String source,
+            int closes,
+            int ignored,
+            boolean access,
+            List<ConfigChange> changes,
+            int changeCount,
+            String rest) {}
+
+    /** How a cluster's declaration is applied, and what drift reports. */
+    record Management(String applyMode, boolean reportUndeclared, List<String> exclusions) {}
+
+    /** What the gate holds of changing how a declaration is applied, and what it saw before. */
+    record ConfigModeParams(UUID clusterId, Management before, Management after) {}
+
+    /**
+     * What the gate holds of storing a bridge's sign-in.
+     *
+     * @param password packed, so that it is stored exactly as it was sent: the form a request is held in normalises text
+     * @param state the stored one as this saw it, by a key that says nothing about it
+     */
+    record BridgeCredentialSetParams(
+            UUID clusterId,
+            String ref,
+            String username,
+            String password,
+            boolean replaces,
+            String formerUsername,
+            String state) {
+
+        /** The password is never printed. */
+        @Override
+        public String toString() {
+            return "BridgeCredentialSetParams[clusterId=" + clusterId + ", ref=" + ref + ", username=" + username + "]";
+        }
+    }
+
+    /**
+     * What the gate holds of forgetting a bridge's sign-in.
+     *
+     * @param usedBy the declared bridges that name it, which then refuse to apply
+     */
+    record BridgeCredentialForgetParams(
+            UUID clusterId, String ref, String username, List<String> usedBy, String state) {}
 
     /** What the API returns for a cluster's declaration. */
     public record Declaration(
@@ -253,7 +323,6 @@ public class BrokerConfigService {
      * silently overwriting another operator's revision is how a cluster ends up
      * declared as something nobody intended.
      */
-    @Transactional
     public Declaration save(
             UUID clusterId, BrokerConfigDocument document, Integer expectedRevision, String note, Source source) {
         return save(clusterId, document, expectedRevision, note, source, null);
@@ -267,8 +336,10 @@ public class BrokerConfigService {
      * and opposite in its meaning: the broker keeps whatever it is doing. It is also
      * refused while an apply holds the cluster, so that a run in flight cannot have
      * the declaration it is applying moved underneath it.
+     *
+     * <p>A declaration writes to no broker, and is still a change of its own: drift is measured against it, the
+     * next apply writes it, and an adoption silences every open finding.
      */
-    @Transactional
     public Declaration save(
             UUID clusterId,
             BrokerConfigDocument document,
@@ -276,74 +347,150 @@ public class BrokerConfigService {
             String note,
             Source source,
             String confirm) {
+        return gatedDeclare(planDeclare(clusterId, document, expectedRevision, note, source, confirm, 0));
+    }
+
+    /** What {@link #save} would change, once the caller is known to edit the declaration. */
+    ConfigDeclareParams planDeclare(
+            UUID clusterId,
+            BrokerConfigDocument document,
+            Integer expectedRevision,
+            String note,
+            Source source,
+            String confirm,
+            int ignored) {
         clusterAccess.requireCluster(clusterId, BrokerConfigPermissions.CONFIG_WRITE);
         List<Violation> violations = BrokerConfigValidator.validate(document);
         if (!violations.isEmpty()) {
             throw new BrokerConfigInvalidException(violations);
         }
+        int closes = 0;
         if (source == Source.ADOPT) {
-            List<ClosedFinding> closes = openFindings(clusterId);
-            if (!closes.isEmpty() && !clusterName(clusterId).equals(confirm)) {
+            closes = openFindings(clusterId).size();
+            if (closes > 0 && !clusterName(clusterId).equals(confirm)) {
                 throw new ConflictException(
                         BrokerConfigProblems.ADOPTION_UNCONFIRMED,
-                        "Adopting this document closes " + closes.size() + " open drift finding(s) without writing"
+                        "Adopting this document closes " + closes + " open drift finding(s) without writing"
                                 + " to any broker. Confirm with the cluster's name to record that as intended.");
             }
-            if (lock.isHeld(clusterId, ClusterLock.Scope.CONFIG_APPLY)) {
-                throw new ConflictException(
-                        BrokerConfigProblems.APPLY_IN_PROGRESS,
-                        "A configuration apply is running on this cluster. Adopting now would move the"
-                                + " declaration it is applying. Wait for it to finish.");
-            }
+            refuseDuringApply(clusterId);
         }
-        Optional<BrokerConfigDeclarationEntity> header = declarations.findById(clusterId);
-        int currentNumber = header.map(h -> revisions
-                        .findById(h.getCurrentRevisionId())
-                        .map(BrokerConfigRevisionEntity::getRevision)
-                        .orElse(0))
-                .orElse(0);
+        Optional<CurrentRevision> current = current(clusterId);
+        int currentNumber = current.map(CurrentRevision::revision).orElse(0);
         if (expectedRevision != null && expectedRevision != currentNumber) {
-            throw new ConflictException(
-                    BrokerConfigProblems.STALE_REVISION,
-                    "Revision " + currentNumber + " was saved while you were editing revision " + expectedRevision
-                            + ". Reload it and re-apply your edit.");
+            throw stale(currentNumber, expectedRevision);
         }
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(),
-                AUDIT_EDIT,
-                CLUSTER,
-                clusterName(clusterId),
+        List<ConfigChange> all = ConfigChange.between(
+                current.map(CurrentRevision::document).orElseGet(BrokerConfigDocument::empty), document, mapper);
+        return new ConfigDeclareParams(
                 clusterId,
-                null,
-                Map.of("revision", currentNumber + 1, "source", source.name()),
-                false);
-        BrokerConfigRevisionEntity saved = revisions.save(new BrokerConfigRevisionEntity(
-                clusterId,
-                currentNumber + 1,
-                mapper.writeValueAsString(document),
-                source.name(),
+                currentNumber,
+                PackedText.pack(mapper.writeValueAsString(document)),
                 note == null || note.isBlank() ? null : note.trim(),
-                actorResolver.resolve().displayName()));
-        if (header.isPresent()) {
-            header.get().pointAt(saved.getId());
-            declarations.save(header.get());
-        } else {
-            declarations.save(new BrokerConfigDeclarationEntity(clusterId, saved.getId()));
+                source.name(),
+                closes,
+                ignored,
+                all.stream().anyMatch(c -> ConfigChange.SECURITY.equals(c.kind())),
+                ConfigChange.shown(all),
+                all.size(),
+                ConfigChange.rest(all));
+    }
+
+    private void refuseDuringApply(UUID clusterId) {
+        if (lock.isHeld(clusterId, ClusterLock.Scope.CONFIG_APPLY)) {
+            throw new ConflictException(
+                    BrokerConfigProblems.APPLY_IN_PROGRESS,
+                    "A configuration apply is running on this cluster. Adopting now would move the"
+                            + " declaration it is applying. Wait for it to finish.");
         }
-        audit.succeed(event, 1);
-        return get(clusterId);
+    }
+
+    private static ConflictException stale(int current, int edited) {
+        return new ConflictException(
+                BrokerConfigProblems.STALE_REVISION,
+                "Revision " + current + " was saved while you were editing revision " + edited
+                        + ". Reload it and re-apply your edit.");
+    }
+
+    private int currentNumber(Optional<BrokerConfigDeclarationEntity> header) {
+        return header.flatMap(h -> revisions.findById(h.getCurrentRevisionId()))
+                .map(BrokerConfigRevisionEntity::getRevision)
+                .orElse(0);
+    }
+
+    /** What the change acts on as it is now, for the gate, as the caller who must edit the declaration. */
+    String stateNow(ConfigDeclareParams p) {
+        clusterAccess.requireCluster(p.clusterId(), BrokerConfigPermissions.CONFIG_WRITE);
+        return currentNumber(declarations.findById(p.clusterId())) + "|" + closesNow(p);
+    }
+
+    private int closesNow(ConfigDeclareParams p) {
+        return Source.ADOPT.name().equals(p.source())
+                ? openFindings(p.clusterId()).size()
+                : 0;
+    }
+
+    /** Runs an approved save as its requester. */
+    void replay(ConfigDeclareParams p) {
+        clusterAccess.requireCluster(p.clusterId(), BrokerConfigPermissions.CONFIG_WRITE);
+        gatedDeclare(p);
+    }
+
+    @Gated("artemis.configuration.declare")
+    private Declaration gatedDeclare(ConfigDeclareParams p) {
+        return gate.run(Operation.of(p), () -> {
+            Actor actor = actorResolver.resolve();
+            AuditEvent event = audit.begin(
+                    actor,
+                    AUDIT_EDIT,
+                    CLUSTER,
+                    clusterName(p.clusterId()),
+                    p.clusterId(),
+                    null,
+                    Map.of("revision", p.baseRevision() + 1, "source", p.source()),
+                    false);
+            changes.run(event, () -> {
+                if (Source.ADOPT.name().equals(p.source())) {
+                    refuseDuringApply(p.clusterId());
+                    if (closesNow(p) != p.closes()) {
+                        throw new StalePreviewException(
+                                "The drift this adoption closes changed, so nothing was saved. Preview it again.");
+                    }
+                }
+                Optional<BrokerConfigDeclarationEntity> header = declarations.findById(p.clusterId());
+                int now = currentNumber(header);
+                if (now != p.baseRevision()) {
+                    throw stale(now, p.baseRevision());
+                }
+                BrokerConfigRevisionEntity saved = revisions.save(new BrokerConfigRevisionEntity(
+                        p.clusterId(),
+                        now + 1,
+                        PackedText.unpack(p.document()),
+                        p.source(),
+                        p.note(),
+                        actor.displayName()));
+                if (header.isPresent()) {
+                    header.get().pointAt(saved.getId());
+                    declarations.save(header.get());
+                } else {
+                    declarations.save(new BrokerConfigDeclarationEntity(p.clusterId(), saved.getId()));
+                }
+                return saved;
+            });
+            return get(p.clusterId());
+        });
     }
 
     /** Change how the cluster's configuration is applied and what drift reports. */
-    @Transactional
     public Declaration configure(
             UUID clusterId, ApplyMode mode, boolean reportUndeclared, List<String> undeclaredExclusions) {
+        return gatedConfigure(planConfigure(clusterId, mode, reportUndeclared, undeclaredExclusions));
+    }
+
+    /** What {@link #configure} would change, once the caller is known to edit the declaration. */
+    ConfigModeParams planConfigure(
+            UUID clusterId, ApplyMode mode, boolean reportUndeclared, List<String> undeclaredExclusions) {
         clusterAccess.requireCluster(clusterId, BrokerConfigPermissions.CONFIG_WRITE);
-        BrokerConfigDeclarationEntity header = declarations
-                .findById(clusterId)
-                .orElseThrow(() -> new ConflictException(
-                        BrokerConfigProblems.NO_DECLARATION,
-                        "Declare the cluster's configuration first; the mode belongs to a declaration."));
         List<String> exclusions = undeclaredExclusions == null
                 ? List.of()
                 : undeclaredExclusions.stream()
@@ -351,19 +498,66 @@ public class BrokerConfigService {
                         .filter(s -> !s.isEmpty())
                         .distinct()
                         .toList();
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(),
-                AUDIT_CONFIGURE,
-                CLUSTER,
-                clusterName(clusterId),
+        return new ConfigModeParams(
                 clusterId,
-                null,
-                Map.of("applyMode", mode.name(), "reportUndeclared", reportUndeclared, "exclusions", exclusions),
-                false);
-        header.configure(mode, reportUndeclared, mapper.writeValueAsString(exclusions));
-        declarations.save(header);
-        audit.succeed(event, 1);
-        return get(clusterId);
+                managementOf(requireDeclared(clusterId)),
+                new Management(mode.name(), reportUndeclared, exclusions));
+    }
+
+    private BrokerConfigDeclarationEntity requireDeclared(UUID clusterId) {
+        return declarations
+                .findById(clusterId)
+                .orElseThrow(() -> new ConflictException(
+                        BrokerConfigProblems.NO_DECLARATION,
+                        "Declare the cluster's configuration first; the mode belongs to a declaration."));
+    }
+
+    private Management managementOf(BrokerConfigDeclarationEntity header) {
+        return new Management(header.mode().name(), header.isReportUndeclared(), exclusions(header));
+    }
+
+    /** How the declaration is applied now, for the gate, as the caller who must edit it. */
+    String stateNow(ConfigModeParams p) {
+        clusterAccess.requireCluster(p.clusterId(), BrokerConfigPermissions.CONFIG_WRITE);
+        return SeenState.key(managementOf(requireDeclared(p.clusterId())));
+    }
+
+    /** Runs an approved change of the mode as its requester. */
+    void replay(ConfigModeParams p) {
+        clusterAccess.requireCluster(p.clusterId(), BrokerConfigPermissions.CONFIG_WRITE);
+        gatedConfigure(p);
+    }
+
+    @Gated("artemis.configuration.set-mode")
+    private Declaration gatedConfigure(ConfigModeParams p) {
+        return gate.run(Operation.of(p), () -> {
+            Management after = p.after();
+            AuditEvent event = audit.begin(
+                    actorResolver.resolve(),
+                    AUDIT_CONFIGURE,
+                    CLUSTER,
+                    clusterName(p.clusterId()),
+                    p.clusterId(),
+                    null,
+                    Map.of(
+                            "applyMode",
+                            after.applyMode(),
+                            "reportUndeclared",
+                            after.reportUndeclared(),
+                            "exclusions",
+                            after.exclusions()),
+                    false);
+            changes.run(event, () -> {
+                BrokerConfigDeclarationEntity header = requireDeclared(p.clusterId());
+                SeenState.requireSame(p.before(), managementOf(header));
+                header.configure(
+                        ApplyMode.valueOf(after.applyMode()),
+                        after.reportUndeclared(),
+                        mapper.writeValueAsString(after.exclusions()));
+                return declarations.save(header);
+            });
+            return get(p.clusterId());
+        });
     }
 
     // ---- bridge credentials and connector names ---------------------------
@@ -412,37 +606,124 @@ public class BrokerConfigService {
     }
 
     /** Store or replace a bridge credential. The audit row names the reference and the user, never the secret. */
-    @Transactional
     public void setBridgeCredential(UUID clusterId, String ref, String username, String password) {
         clusterAccess.requireCluster(clusterId, BrokerConfigPermissions.CONFIG_WRITE);
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(),
-                AUDIT_CREDENTIAL,
-                CLUSTER,
-                clusterName(clusterId),
+        Optional<ClusterSecrets.Credential> before = credential(clusterId, ref);
+        gatedSetCredential(new BridgeCredentialSetParams(
                 clusterId,
-                null,
-                Map.of("credentialRef", ref, "username", username == null ? "" : username),
-                false);
-        secrets.store(clusterId, ref, username, password);
-        audit.succeed(event, 1);
+                ref,
+                username,
+                password == null ? null : PackedText.pack(password),
+                before.isPresent(),
+                before.map(ClusterSecrets.Credential::username).orElse(null),
+                secrets.stateKey(clusterId, ref)));
+    }
+
+    private Optional<ClusterSecrets.Credential> credential(UUID clusterId, String ref) {
+        return secrets.list(clusterId).stream().filter(c -> c.ref().equals(ref)).findFirst();
+    }
+
+    /** Which credential is stored under the reference now, for the gate, as the caller who must edit the declaration. */
+    String credentialState(UUID clusterId, String ref) {
+        clusterAccess.requireCluster(clusterId, BrokerConfigPermissions.CONFIG_WRITE);
+        return secrets.stateKey(clusterId, ref);
+    }
+
+    private void requireSameCredential(UUID clusterId, String ref, String seen) {
+        if (!secrets.stateKey(clusterId, ref).equals(seen)) {
+            throw new StalePreviewException(
+                    "'" + ref + "' was changed in the meantime, so nothing was changed. Look at it again.");
+        }
+    }
+
+    /** Runs an approved store as its requester. */
+    void replay(BridgeCredentialSetParams p) {
+        clusterAccess.requireCluster(p.clusterId(), BrokerConfigPermissions.CONFIG_WRITE);
+        gatedSetCredential(p);
+    }
+
+    @Gated("artemis.bridge-credential.set")
+    private void gatedSetCredential(BridgeCredentialSetParams p) {
+        gate.run(Operation.of(p), () -> {
+            AuditEvent event = beginCredential(
+                    p.clusterId(),
+                    Map.of("credentialRef", p.ref(), "username", p.username() == null ? "" : p.username()));
+            return changes.run(event, () -> {
+                requireSameCredential(p.clusterId(), p.ref(), p.state());
+                secrets.store(
+                        p.clusterId(),
+                        p.ref(),
+                        p.username(),
+                        p.password() == null ? null : PackedText.unpack(p.password()));
+                return p.ref();
+            });
+        });
     }
 
     /** Forget a bridge credential. A bridge that still references it will refuse to apply, by name. */
-    @Transactional
     public void forgetBridgeCredential(UUID clusterId, String ref) {
+        gatedForgetCredential(planForget(clusterId, ref));
+    }
+
+    /** What {@link #forgetBridgeCredential} would change, once the caller is known to edit the declaration. */
+    BridgeCredentialForgetParams planForget(UUID clusterId, String ref) {
         clusterAccess.requireCluster(clusterId, BrokerConfigPermissions.CONFIG_WRITE);
-        AuditEvent event = audit.begin(
+        return new BridgeCredentialForgetParams(
+                clusterId,
+                ref,
+                credential(clusterId, ref)
+                        .map(ClusterSecrets.Credential::username)
+                        .orElse(null),
+                usersOf(clusterId, ref),
+                secrets.stateKey(clusterId, ref));
+    }
+
+    /** Whether anything is stored under the reference; the caller was checked by whoever asks. */
+    boolean holdsCredential(UUID clusterId, String ref) {
+        return credential(clusterId, ref).isPresent();
+    }
+
+    private List<String> usersOf(UUID clusterId, String ref) {
+        return current(clusterId).stream()
+                .flatMap(c -> c.document().bridges().stream())
+                .filter(b -> ref.equals(b.credentialRef()))
+                .map(BrokerConfigDocument.BridgeDecl::name)
+                .toList();
+    }
+
+    /** The credential and the bridges that name it as they are now, for the gate. */
+    String stateNow(BridgeCredentialForgetParams p) {
+        return credentialState(p.clusterId(), p.ref()) + "|" + usersOf(p.clusterId(), p.ref());
+    }
+
+    /** Runs an approved removal as its requester. */
+    void replay(BridgeCredentialForgetParams p) {
+        clusterAccess.requireCluster(p.clusterId(), BrokerConfigPermissions.CONFIG_WRITE);
+        gatedForgetCredential(p);
+    }
+
+    @Gated("artemis.bridge-credential.forget")
+    private void gatedForgetCredential(BridgeCredentialForgetParams p) {
+        gate.run(Operation.of(p), () -> {
+            AuditEvent event = beginCredential(p.clusterId(), Map.of("credentialRef", p.ref(), "forgotten", true));
+            return changes.run(event, () -> {
+                requireSameCredential(p.clusterId(), p.ref(), p.state());
+                secrets.forget(p.clusterId(), p.ref());
+                return p.ref();
+            });
+        });
+    }
+
+    private AuditEvent beginCredential(UUID clusterId, Map<String, ?> params) {
+        return audit.begin(
                 actorResolver.resolve(),
                 AUDIT_CREDENTIAL,
                 CLUSTER,
                 clusterName(clusterId),
                 clusterId,
                 null,
-                Map.of("credentialRef", ref, "forgotten", true),
+                params,
                 false);
-        secrets.forget(clusterId, ref);
-        audit.succeed(event, 1);
     }
 
     // ---- XML -------------------------------------------------------------

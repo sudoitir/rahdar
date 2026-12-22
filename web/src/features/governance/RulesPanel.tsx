@@ -8,6 +8,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
+import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
@@ -146,7 +147,17 @@ export function RulesPanel() {
         setEditing(null);
         notify.succeeded({ action: SAVE, subject: `the rule for ${rule.selector}` });
       },
-      onError: (e: ApiError) => setSaveError(e),
+      onError: (e: ApiError) => {
+        if (heldOf(e)) {
+          notify.settle(e, {
+            action: SAVE,
+            subject: `the rule for ${body.selector}`,
+            cause: e.message,
+            next: '',
+            onHeld: () => setEditing(null),
+          });
+        } else setSaveError(e);
+      },
     };
     setSaveError(null);
     if (editing === 'new') create.mutate(body, handlers);
@@ -184,6 +195,7 @@ export function RulesPanel() {
           subject,
           cause: e.message,
           next: 'It is still listed; try again.',
+          onHeld: () => setDeleteOpen(false),
         }),
     });
   }

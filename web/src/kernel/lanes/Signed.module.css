@@ -1,0 +1,9 @@
+.figure {
+  white-space: nowrap;
+}
+
+.sign {
+  color: var(--as-text-dimmed);
+  font-size: smaller;
+  font-weight: var(--as-font-weight-regular);
+}

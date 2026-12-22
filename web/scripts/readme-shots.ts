@@ -75,6 +75,10 @@ async function searchQuery(page: Page) {
   await page.waitForTimeout(1500);
 }
 
+/** The skeleton is not busy to `settle`: wait for the list of what waits, which only a read overview has. */
+const overviewDrawn = (page: Page) =>
+  page.getByRole('region', { name: /^(Largest backlogs|Also waiting)$/ }).waitFor({ timeout: 30_000 });
+
 /**
  * One set for every picture of the product: the README, the site's home and its guide pages read the same files
  * from docs/img/readme, so a screen looks the same wherever it is shown. The README picks the shots that show the
@@ -84,19 +88,18 @@ const SETS: Record<string, Shot[]> = {
   readme: [
     // 15 minutes, so the charts are full by the time the shots run, after the sweep: a young stack has no hour yet.
     { id: 'dashboard', route: 'home', path: '/?range=15m' },
-    { id: 'dashboard-trends', route: 'home', path: '/?range=15m', section: 'Over time' },
-    { id: 'dashboard-clusters', route: 'home', path: '/?range=15m', section: 'Clusters by system' },
+    { id: 'dashboard-trends', route: 'home', path: '/?range=15m', section: 'Messages a second' },
+    { id: 'dashboard-clusters', route: 'home', path: '/?range=15m', section: 'Clusters' },
     // A cluster's own first page: the same layout on every system.
     {
       id: 'overview',
       route: 'overview-artemis',
-      // The skeleton is not busy to `settle`: wait for the read's own time line.
-      before: (page) => page.getByText('as of', { exact: false }).first().waitFor({ timeout: 30_000 }),
+      before: overviewDrawn,
     },
     {
       id: 'overview-kafka',
       route: 'overview-kafka',
-      before: (page) => page.getByText('as of', { exact: false }).first().waitFor({ timeout: 30_000 }),
+      before: overviewDrawn,
     },
     { id: 'artemis-topology', route: 'topology-artemis', scene: 'node-panel' },
     { id: 'rabbitmq-topology', route: 'topology-rabbitmq', scene: 'node-panel' },

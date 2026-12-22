@@ -45,17 +45,28 @@ public final class CanonicalJson {
      *     the result is larger than {@value #MAX_BYTES} bytes
      */
     public static String write(Object value) {
+        String canonical = writeAnySize(value);
+        int bytes = canonical.getBytes(StandardCharsets.UTF_8).length;
+        if (bytes > MAX_BYTES) {
+            throw new IllegalArgumentException(
+                    "Parameters are " + bytes + " bytes, more than the " + MAX_BYTES + " an operation may carry");
+        }
+        return canonical;
+    }
+
+    /**
+     * The same form at any size, for a request that nobody has to store: only one that is held is kept, and only what
+     * an approver reads of it is bounded.
+     *
+     * @throws IllegalArgumentException naming the JSON Pointer of a float or an array null
+     */
+    public static String writeAnySize(Object value) {
         JsonNode tree = MAPPER.valueToTree(value);
         if (tree == null || tree.isNull()) {
             throw new IllegalArgumentException("Parameters must not be null");
         }
         StringBuilder out = new StringBuilder();
         append(tree, "", out);
-        int bytes = out.toString().getBytes(StandardCharsets.UTF_8).length;
-        if (bytes > MAX_BYTES) {
-            throw new IllegalArgumentException(
-                    "Parameters are " + bytes + " bytes, more than the " + MAX_BYTES + " an operation may carry");
-        }
         return out.toString();
     }
 

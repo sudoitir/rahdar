@@ -82,6 +82,12 @@ class TransferRecoveryTest extends TransferTestSupport {
 
         assertThat(returned).isEqualTo(new OrphanReturnView(orphan, 5, 0, true));
         assertThat(p.depth(back)).isEqualTo(5);
+        assertThat(jdbc.queryForList(
+                        "SELECT state FROM operation_run WHERE type = 'transfer.return-orphan' AND cluster_id = ?",
+                        String.class,
+                        clusterP.id()))
+                .as("one operation, which ended when the call did")
+                .containsExactly("SUCCEEDED");
         assertThat(staging.list(p.jolokia())).doesNotContain(orphan);
         assertThat(transfers.orphans(clusterP.id()))
                 .extracting(OrphanView::stagingQueue)

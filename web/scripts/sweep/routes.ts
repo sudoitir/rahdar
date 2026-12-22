@@ -147,6 +147,7 @@ const EMPTY_OVERVIEW = {
   recentChanges: { state: 'OK', reason: null, items: [] },
   alertingEnabled: true,
   consumerHealthEnabled: true,
+  troubled: { items: [], truncated: 0 },
 };
 
 const NO_MATCH = 'zz-nothing-matches-this';

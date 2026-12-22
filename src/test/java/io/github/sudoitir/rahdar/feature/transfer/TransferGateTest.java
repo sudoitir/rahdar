@@ -9,12 +9,14 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.transfer.TransferService.Reach;
 import io.github.sudoitir.rahdar.feature.transfer.TransferService.TransferExecuteParams;
+import io.github.sudoitir.rahdar.feature.transfer.TransferService.TransferReturnParams;
 import io.github.sudoitir.rahdar.feature.transfer.internal.persistence.TransferRunEntity;
 import io.github.sudoitir.rahdar.feature.transfer.internal.persistence.TransferRunRepository;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.SelectionKind;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.TransferExecuteRequest;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.TransferSelection;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -66,6 +68,9 @@ class TransferGateTest extends PostgresIntegrationTest {
 
     @Autowired
     GatedOperation<TransferExecuteParams> transferExecuteOperation;
+
+    @Autowired
+    GatedOperation<TransferReturnParams> transferReturnOperation;
 
     @Autowired
     TransferRunRepository runs;
@@ -238,5 +243,67 @@ class TransferGateTest extends PostgresIntegrationTest {
         assertThat(transferExecuteOperation.summary(params))
                 .startsWith("Copy messages from queue orders.dlq on s-")
                 .endsWith("to queue orders on another cluster");
+    }
+
+    // ---- returning what a stopped move holds ----------------------------------------
+
+    private void stoppedHolding(long staged) {
+        jdbc.update(
+                "UPDATE transfer_run SET state = 'STOPPED', staged = ?, delivered = 3 WHERE id = ?",
+                staged,
+                run.getId());
+    }
+
+    @Test
+    void aReturnIsGatedOnceAndAHeldOneStartsNothing() {
+        stoppedHolding(10);
+        holds();
+        UUID runId = run.getId();
+
+        assertThatThrownBy(() -> transfers.returnRun(source, runId)).isInstanceOf(OperationHeldException.class);
+
+        assertThat(runs.findById(runId).orElseThrow().getState()).isEqualTo(TransferState.STOPPED);
+        verify(runner, never()).start(any(), any());
+        verify(gate).run(any(), any());
+
+        Mockito.reset(gate);
+        when(gate.run(any(), any())).thenAnswer(call -> ((Supplier<?>) call.getArgument(1)).get());
+        transfers.returnRun(source, runId);
+        assertThat(runs.findById(runId).orElseThrow().getState()).isEqualTo(TransferState.RETURNING);
+        verify(runner).start(any(), any());
+    }
+
+    @Test
+    void aReturnIsPinnedToWhereTheRunStoodAndNamesOnlyItsSource() {
+        stoppedHolding(10);
+        when(gate.run(any(), any())).thenAnswer(call -> ((Supplier<?>) call.getArgument(1)).get());
+        TransferReturnParams asked = transfers.planReturn(target, run.getId());
+        Effect before = transferReturnOperation.estimate(asked);
+        assertThat(before.count()).isEqualTo(7);
+        assertThat(transferReturnOperation.scope(asked).clusterId()).isEqualTo(source);
+        assertThat(transferReturnOperation.traits(asked)).containsExactly(Trait.DESTRUCTIVE);
+        assertThat(transferReturnOperation.display(asked).toString())
+                .doesNotContain("t-")
+                .contains("orders.dlq");
+
+        stoppedHolding(12);
+
+        assertThat(transferReturnOperation.estimate(asked).etag()).isNotEqualTo(before.etag());
+        assertThatThrownBy(() -> transferReturnOperation.replay(asked)).isInstanceOf(ConflictException.class);
+        verify(runner, never()).start(any(), any());
+    }
+
+    @Test
+    void whoMayNotMoveMessagesOnTheSourceReachesNeitherTheGateNorTheEstimate() {
+        stoppedHolding(10);
+        TransferReturnParams asked = transfers.planReturn(source, run.getId());
+        SecurityContextHolder.clearContext();
+        OperatorFixture.signInOnCluster(users, roles, rolePermissions, userRoles, grants, source, "cluster:read");
+        UUID runId = run.getId();
+
+        assertThatThrownBy(() -> transfers.returnRun(source, runId)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> transferReturnOperation.estimate(asked)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> transferReturnOperation.replay(asked)).isInstanceOf(NotFoundException.class);
+        verify(gate, never()).run(any(), any());
     }
 }

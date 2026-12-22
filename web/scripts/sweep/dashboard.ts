@@ -37,6 +37,13 @@ function rate(state = 'OK', reason: string | null = null) {
   return { state, reason, windowSeconds: 3600, stepSeconds: 300, points };
 }
 
+const flow = (perSecond: number | null) => ({
+  perSecond,
+  state: perSecond === null ? 'NOT_REPORTED' : 'OK',
+  reason: perSecond === null ? 'Apache Kafka does not report it.' : null,
+  atLeast: false,
+});
+
 function cluster(n: number, name: string, system: string, over: Json = {}): Json {
   const kafka = system === 'kafka';
   return {
@@ -60,6 +67,10 @@ function cluster(n: number, name: string, system: string, over: Json = {}): Json
       ? { state: 'NOT_APPLICABLE', count: null, reason: 'Kafka has no dead-letter destinations.' }
       : { state: 'OK', count: 0, reason: null },
     firingAlerts: 0,
+    needsAttention: (over.health ?? 'OK') !== 'OK' || over.reachability === 'UNREACHABLE',
+    arriving: flow(kafka ? null : 42),
+    leaving: flow(kafka ? null : 41.5),
+    silentNodes: [],
     ...over,
   };
 }
@@ -115,6 +126,7 @@ function overviewOf({ systems, attention = [], over = {}, total }: Estate): Json
     attention: { items: attention, truncated: 0 },
     topBacklogs: { items: [], truncated: 0 },
     stalled: { items: [], truncated: 0 },
+    troubled: { items: [], truncated: 0 },
     recentChanges: { state: 'OK', reason: null, items: [] },
     alertingEnabled: true,
     consumerHealthEnabled: true,
@@ -391,9 +403,6 @@ export const DASHBOARD_SCENES: Scene[] = [
     overview: overviewOf({ systems: { kafka: [cluster(40, 'events', 'kafka'), cluster(41, 'ledger', 'kafka')] } }),
     series: kafkaSeries(),
   })),
-  scene('filtered-empty', () => ({ overview: healthy() }), '/?health=attention'),
-  scene('split-cluster', () => ({ overview: mixed() }), '/?split=cluster'),
-  scene('table-view', () => ({ overview: mixed() }), '/?view=table'),
   scene('range-7d', () => ({ overview: mixed() }), '/?range=7d'),
 ];
 

@@ -18,6 +18,7 @@ import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigApplyOutcome.N
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigApplyOutcome.StepApply;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigApplyOutcome.StepStatus;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigApplyOutcome.Verification;
+import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigApplyService.ConfigApplyParams;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigApplyService.Detail;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigDocument.AddressDecl;
 import io.github.sudoitir.rahdar.feature.brokerconfig.BrokerConfigDocument.AddressSettingDecl;
@@ -41,6 +42,8 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -55,7 +58,9 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterSecrets;
 import io.github.sudoitir.rahdar.platform.clusters.SplitBrainStatus;
 import io.github.sudoitir.rahdar.platform.clusters.WriteEvidence;
+import io.github.sudoitir.rahdar.support.NoApprovalGate;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisNode;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -72,6 +77,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -116,6 +122,8 @@ class BrokerConfigApplyEngineTest {
     private final ClusterNode nodeA = node(NODE_A, "a-first", true);
     private final ClusterNode nodeB = node(NODE_B, "b-second", true);
 
+    private final OperationGate gate = NoApprovalGate.operationGate();
+
     private BrokerConfigApplyService service;
     private BrokerConfigDocument document = BrokerConfigDocument.empty();
     private BrokerConfigDeclarationEntity header = new BrokerConfigDeclarationEntity(CLUSTER, 1L);
@@ -143,7 +151,8 @@ class BrokerConfigApplyEngineTest {
                 secrets,
                 hub,
                 mapper,
-                new TransactionTemplate(mock(PlatformTransactionManager.class)));
+                new TransactionTemplate(mock(PlatformTransactionManager.class)),
+                gate);
         when(configs.current(CLUSTER))
                 .thenAnswer(invocation -> Optional.of(new CurrentRevision(1L, 3, document, header, Source.EDIT)));
         when(configs.clusterName(CLUSTER)).thenReturn("prod");
@@ -948,5 +957,36 @@ class BrokerConfigApplyEngineTest {
         assertThatThrownBy(this::applyConfirmedWithoutPreview)
                 .isInstanceOfSatisfying(
                         ConflictException.class, e -> assertThat(e.getMessage()).contains("split-brain (b-second)"));
+    }
+
+    // ---- the gate ----------------------------------------------------------------
+
+    @Test
+    void anApplyThatIsHeldNeverTakesTheClustersLock() {
+        doThrow(new OperationHeldException(UUID.randomUUID(), "Apply", Instant.now()))
+                .when(gate)
+                .run(any(), any());
+
+        BrokerConfigApplyRequest everything = BrokerConfigApplyRequest.everything();
+        assertThatThrownBy(() -> service.apply(CLUSTER, everything)).isInstanceOf(OperationHeldException.class);
+
+        verify(lock, never()).runIfHeld(any(), any(), any());
+        verify(audit, never())
+                .begin(any(), anyString(), anyString(), anyString(), any(), any(), anyMap(), any(Boolean.class));
+    }
+
+    @Test
+    void whoMayNotApplyIsRefusedBeforeTheGateAndByTheEstimateAndTheReplay() {
+        ConfigApplyParams asked = service.planApply(CLUSTER, BrokerConfigApplyRequest.everything());
+        doThrow(new AccessDeniedException("no"))
+                .when(access)
+                .requireCluster(CLUSTER, BrokerConfigPermissions.CONFIG_APPLY);
+
+        BrokerConfigApplyRequest everything = BrokerConfigApplyRequest.everything();
+        assertThatThrownBy(() -> service.apply(CLUSTER, everything)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.effectOf(asked)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.replay(asked)).isInstanceOf(AccessDeniedException.class);
+
+        verify(gate, never()).run(any(), any());
     }
 }

@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.approval;
 import io.github.sudoitir.rahdar.kernel.approval.OperationOutcome.Failure;
 import io.github.sudoitir.rahdar.kernel.audit.AuditOutcomeRecorded;
 import io.github.sudoitir.rahdar.kernel.audit.AuditParamsFilter;
+import io.github.sudoitir.rahdar.kernel.core.FailureText;
 import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
@@ -47,6 +48,7 @@ class OperationRuns {
 
     static final String REPLICA_GONE =
             "The instance running it stopped before recording the outcome. Check the audit log for what was done.";
+    static final String UNCONFIRMED = "It was not confirmed, so it may or may not have taken effect.";
     static final String NEVER_RECORDED = "Its outcome was never recorded. Check the audit log for what was done.";
 
     /** What this instance knows of an operation it runs. Guarded by itself. */
@@ -137,12 +139,19 @@ class OperationRuns {
         ended(id, null);
     }
 
+    /** Why nobody can say whether the operation took effect, when an audit event of it ended in doubt. */
+    Optional<String> doubt(UUID id) {
+        return store.events(id).stream()
+                .filter(event -> "IN_DOUBT".equals(event.outcome()))
+                .map(event -> event.error() == null ? UNCONFIRMED : event.error())
+                .findFirst();
+    }
+
     void failed(UUID id, Throwable thrown) {
-        String message = thrown.getMessage() == null ? thrown.getClass().getSimpleName() : thrown.getMessage();
         ended(
                 id,
                 new Failure(
-                        SecretRedactor.redact(message),
+                        SecretRedactor.redact(FailureText.of(thrown)),
                         thrown instanceof AccessDeniedException,
                         Thread.currentThread().isInterrupted() || Executions.interrupted(thrown)));
     }

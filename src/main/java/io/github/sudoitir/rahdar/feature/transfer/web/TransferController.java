@@ -81,6 +81,11 @@ public class TransferController {
         return ResponseEntity.accepted().body(transfers.resumeRun(clusterId, runId));
     }
 
+    @ApiResponse(
+            responseCode = "202",
+            description = "Started: the run",
+            content = @Content(schema = @Schema(implementation = TransferRun.class)))
+    @HeldResponse
     @PostMapping("/runs/{runId}/return")
     public ResponseEntity<TransferRun> returnToSource(@PathVariable UUID clusterId, @PathVariable UUID runId) {
         return ResponseEntity.accepted().body(transfers.returnRun(clusterId, runId));
@@ -107,6 +112,7 @@ public class TransferController {
         return ResourceQuery.ofPage(page, size).paginate(transfers.orphans(clusterId), null);
     }
 
+    @HeldResponse
     @PostMapping("/orphans/return")
     public OrphanReturnView returnOrphan(
             @PathVariable UUID clusterId, @Valid @RequestBody OrphanReturnRequest request) {

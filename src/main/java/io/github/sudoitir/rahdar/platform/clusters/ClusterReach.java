@@ -48,7 +48,8 @@ public record ClusterReach(ReachState state, Instant lastSeenAt, int nodes, int 
         return new ClusterReach(state, seen, nodes.size(), answering.size());
     }
 
-    private static boolean answers(ClusterNode node) {
+    /** Whether the node answered the last probe of it. */
+    public static boolean answers(ClusterNode node) {
         return node.getObservedCycle() != null && node.getLastError() == null;
     }
 }

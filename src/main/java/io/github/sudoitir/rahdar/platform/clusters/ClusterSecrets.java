@@ -4,6 +4,9 @@ import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.security.SecretVault;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerCredentialEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerCredentialRepository;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -75,6 +78,26 @@ public class ClusterSecrets {
                 .filter(e -> e.getKind().startsWith(PREFIX))
                 .map(e -> new Credential(e.getKind().substring(PREFIX.length()), e.getUsername(), null))
                 .toList();
+    }
+
+    /**
+     * A key that changes whenever the credential under {@code ref} is stored again or forgotten, and says nothing about
+     * it: it is taken over the sealed bytes, which differ each time even for the same password.
+     */
+    @Transactional(readOnly = true)
+    public String stateKey(UUID clusterId, String ref) {
+        return credentials
+                .findByClusterIdAndKind(clusterId, PREFIX + ref)
+                .map(e -> digest(e.getSealed()))
+                .orElse("absent");
+    }
+
+    private static String digest(byte[] sealed) {
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(sealed), 0, 16);
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException("SHA-256 is missing from this JVM", e);
+        }
     }
 
     /** Forget a reference. A reference that was never stored is already forgotten. */

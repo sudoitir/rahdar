@@ -16,6 +16,8 @@ import { useCan } from '../../kernel/auth/useCan.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { HoldToConfirm } from '../../ui/HoldToConfirm.tsx';
+import { heldOf } from '../../ui/held.ts';
+import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -38,6 +40,8 @@ export interface ApplyScope {
 }
 
 type Stage = 'plan' | 'confirm' | 'result';
+
+const APPLY: ActionVerb = { verb: 'Apply', past: 'Applied', progressive: 'Applying' };
 
 /**
  * Plan → Confirm → Result (ADR-0067 D3, D4, D7), as a drawer over the rows it
@@ -66,7 +70,7 @@ export function ReviewApplyDrawer({
   opened: boolean;
   onClose: () => void;
 }>) {
-  const flow = useApplyFlow(declaration, scope, opened);
+  const flow = useApplyFlow(declaration, scope, opened, onClose);
   const { stage, previewed, result } = flow;
   const title = scope?.label ? `Review & apply ${scope.label}` : `Review & apply revision ${flow.revision}`;
 
@@ -159,7 +163,12 @@ function useApplyGate(declaration: ConfigDeclarationView): GateVerdict {
 }
 
 /** The plan → confirm → result state machine, and every choice the operator makes along the way. */
-function useApplyFlow(declaration: ConfigDeclarationView, scope: ApplyScope | null, opened: boolean) {
+function useApplyFlow(
+  declaration: ConfigDeclarationView,
+  scope: ApplyScope | null,
+  opened: boolean,
+  onHeld: () => void,
+) {
   const apply = useApplyBrokerConfig(declaration.clusterId);
   const gate = useApplyGate(declaration);
 
@@ -261,6 +270,17 @@ function useApplyFlow(declaration: ConfigDeclarationView, scope: ApplyScope | nu
         onSuccess: (o) => {
           setResult(o);
           setStage('result');
+        },
+        // Sent for approval: the request waits elsewhere, so the drawer closes instead of staying armed.
+        onError: (error) => {
+          if (!heldOf(error)) return;
+          notify.settle(error, {
+            action: APPLY,
+            subject: `revision ${revision}`,
+            cause: error.message,
+            next: '',
+            onHeld,
+          });
         },
       },
     );
@@ -619,7 +639,7 @@ function ConfirmStage({ flow, previewed }: Readonly<{ flow: Flow; previewed: Con
           ))}
         </Stack>
       ) : null}
-      {apply.isError && apply.variables?.dryRun === false ? (
+      {apply.isError && !heldOf(apply.error) && apply.variables?.dryRun === false ? (
         <Stack gap="sm">
           <ErrorState error={apply.error} />
           {refusalHint(apply.error.type) ? <Text size="sm">{refusalHint(apply.error.type)}</Text> : null}

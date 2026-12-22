@@ -114,6 +114,7 @@ export function ExpectationsView({ clusterId }: Readonly<{ clusterId: string }>)
             subject,
             cause: error.message,
             next: 'Nothing was added. Check the destination and try again.',
+            onHeld: form.reset,
           }),
       },
     );

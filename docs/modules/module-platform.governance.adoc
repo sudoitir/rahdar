@@ -20,6 +20,8 @@ _Others_
 * `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
 * `i.g.s.r.k.s.SecretVault` (in Security)
+* `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
+* `i.g.s.r.k.a.AuditedChange` (in Audit log)
 * `i.g.s.r.k.r.RahdarBus` (in Replicas)
 |Events listened to
 |* `i.g.s.r.k.r.BusResumed` 

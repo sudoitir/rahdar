@@ -4,6 +4,7 @@ import { useForm } from '@mantine/form';
 
 import { useConfigureBrokerConfig, type ConfigDeclarationView } from './api.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { applyModeWords } from './words.ts';
 
@@ -37,6 +38,16 @@ export function ModeControl({
       onSuccess: () => {
         notify.succeeded({ action: SAVE_MODE, subject: `the apply mode: ${applyModeWords(values.applyMode)}` });
         setOpen(false);
+      },
+      onError: (error) => {
+        if (!heldOf(error)) return;
+        notify.settle(error, {
+          action: SAVE_MODE,
+          subject: 'the apply mode',
+          cause: error.message,
+          next: '',
+          onHeld: () => setOpen(false),
+        });
       },
     });
   });
@@ -101,7 +112,9 @@ export function ModeControl({
                 {...form.getInputProps('undeclaredExclusions')}
               />
             ) : null}
-            {configure.isError ? <ErrorState variant="inline" error={configure.error} /> : null}
+            {configure.isError && !heldOf(configure.error) ? (
+              <ErrorState variant="inline" error={configure.error} />
+            ) : null}
             {canWrite ? null : (
               <Text size="sm" c="dimmed">
                 Changing the mode needs the "Edit declared configuration" permission on this cluster.

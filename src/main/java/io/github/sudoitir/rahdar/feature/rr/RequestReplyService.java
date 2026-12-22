@@ -18,9 +18,14 @@ import io.github.sudoitir.rahdar.feature.rr.web.RrViews.TracingReasonView;
 import io.github.sudoitir.rahdar.feature.rr.web.RrViews.UpdateExpectationRequest;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
+import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -57,8 +62,7 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * Request-reply expectations (which addresses to trace, and how) and the read
  * side of reconstructed flows (request-reply-tracing spec). Every expectation
- * write is audited in the same transaction as the change (ADR-0002
- * non-negotiable #3).
+ * write passes the approval gate and is audited (ADR-0002 non-negotiable #3).
  */
 @Service
 @RequiredArgsConstructor
@@ -83,6 +87,8 @@ public class RequestReplyService {
     private final PermissionResolver permissions;
     private final RrPayloads payloads;
     private final ClearViewAudit clearViews;
+    private final OperationGate gate;
+    private final AuditedChange changes;
 
     // ---- expectations -------------------------------------------------
 
@@ -117,83 +123,209 @@ public class RequestReplyService {
                         .toList());
     }
 
-    @Transactional
-    public ExpectationView create(UUID clusterId, CreateExpectationRequest request) {
-        requireMayTrace(
-                clusterId, request.requestDestination(), normaliseReplyDestinations(request.replyDestinations()));
-        // Checked before the audit row is opened: letting the unique constraint fire
-        // instead would mark the transaction rollback-only, discarding the audit row
-        // with it, and surface as an unmapped 500 the operator cannot act on.
-        if (expectations.existsByClusterIdAndRequestDestination(clusterId, request.requestDestination())) {
-            throw new ConflictException(
-                    RrProblems.DUPLICATE_RR_EXPECTATION,
-                    "'" + request.requestDestination()
-                            + "' is already traced on this cluster. Edit the existing expectation instead.");
+    /** What an expectation says, as a change to it reads and pins it. */
+    record Tracing(
+            List<String> replyDestinations,
+            String correlationProperty,
+            Integer deadlineMs,
+            int samplePerMin,
+            boolean capturePayload,
+            boolean enabled) {
+
+        static Tracing of(RrExpectationEntity e) {
+            return new Tracing(
+                    List.copyOf(e.getReplyDestinations()),
+                    e.getCorrelationProperty(),
+                    e.getDeadlineMs(),
+                    e.getSamplePerMin(),
+                    e.isCapturePayload(),
+                    e.isEnabled());
         }
-        AuditEvent audited = audit.begin(
-                actorResolver.resolve(),
-                "CREATE_RR_EXPECTATION",
-                AUDIT_TARGET,
-                request.requestDestination(),
-                clusterId,
-                null,
-                Map.of("requestDestination", request.requestDestination()),
-                false);
-        RrExpectationEntity entity = expectations.save(new RrExpectationEntity(
-                clusterId,
-                request.requestDestination(),
-                normaliseReplyDestinations(request.replyDestinations()),
-                blankToNull(request.correlationProperty()),
-                request.deadlineMs(),
-                request.samplePerMin() > 0 ? request.samplePerMin() : 10,
-                request.capturePayload()));
-        audit.succeed(audited, 1);
-        return toView(entity);
     }
 
-    @Transactional
+    /** What the gate holds of tracing a request address. */
+    record ExpectationCreateParams(UUID clusterId, String requestDestination, Tracing after) {}
+
+    /** What the gate holds of changing how a request address is traced. */
+    record ExpectationUpdateParams(
+            UUID clusterId, UUID expectationId, String requestDestination, Tracing before, Tracing after) {}
+
+    /** What the gate holds of no longer tracing a request address. */
+    record ExpectationDeleteParams(UUID clusterId, UUID expectationId, String requestDestination, Tracing before) {}
+
+    public ExpectationView create(UUID clusterId, CreateExpectationRequest request) {
+        return gatedCreate(planCreate(clusterId, request));
+    }
+
     public ExpectationView update(UUID clusterId, UUID expectationId, UpdateExpectationRequest request) {
-        RrExpectationEntity entity = writable(clusterId, expectationId);
-        requireMayTrace(
-                clusterId, entity.getRequestDestination(), normaliseReplyDestinations(request.replyDestinations()));
-
-        AuditEvent audited = audit.begin(
-                actorResolver.resolve(),
-                "UPDATE_RR_EXPECTATION",
-                AUDIT_TARGET,
-                entity.getRequestDestination(),
-                clusterId,
-                null,
-                Map.of("enabled", request.enabled()),
-                false);
-
-        entity.setReplyDestinations(normaliseReplyDestinations(request.replyDestinations()));
-        entity.setCorrelationProperty(blankToNull(request.correlationProperty()));
-        entity.setDeadlineMs(request.deadlineMs());
-        entity.setSamplePerMin(request.samplePerMin() > 0 ? request.samplePerMin() : entity.getSamplePerMin());
-        entity.setCapturePayload(request.capturePayload());
-        entity.setEnabled(request.enabled());
-
-        audit.succeed(audited, 1);
-        return toView(entity);
+        return gatedUpdate(planUpdate(clusterId, expectationId, request));
     }
 
-    @Transactional
     public void delete(UUID clusterId, UUID expectationId) {
+        gatedDelete(planDelete(clusterId, expectationId));
+    }
+
+    /** What {@link #create} would change, once the caller is known to be allowed to trace every address it names. */
+    ExpectationCreateParams planCreate(UUID clusterId, CreateExpectationRequest request) {
+        List<String> replies = normaliseReplyDestinations(request.replyDestinations());
+        requireMayTrace(clusterId, request.requestDestination(), replies);
+        requireNotTraced(clusterId, request.requestDestination());
+        return new ExpectationCreateParams(
+                clusterId,
+                request.requestDestination(),
+                new Tracing(
+                        replies,
+                        blankToNull(request.correlationProperty()),
+                        request.deadlineMs(),
+                        request.samplePerMin() > 0 ? request.samplePerMin() : 10,
+                        request.capturePayload(),
+                        true));
+    }
+
+    /** What {@link #update} would change, once the caller is known to be allowed to trace every address it names. */
+    ExpectationUpdateParams planUpdate(UUID clusterId, UUID expectationId, UpdateExpectationRequest request) {
+        RrExpectationEntity entity = writable(clusterId, expectationId);
+        List<String> replies = normaliseReplyDestinations(request.replyDestinations());
+        requireMayTrace(clusterId, entity.getRequestDestination(), replies);
+        return new ExpectationUpdateParams(
+                clusterId,
+                expectationId,
+                entity.getRequestDestination(),
+                Tracing.of(entity),
+                new Tracing(
+                        replies,
+                        blankToNull(request.correlationProperty()),
+                        request.deadlineMs(),
+                        request.samplePerMin() > 0 ? request.samplePerMin() : entity.getSamplePerMin(),
+                        request.capturePayload(),
+                        request.enabled()));
+    }
+
+    /** What {@link #delete} would change, once the caller is known to be allowed to trace every address it names. */
+    ExpectationDeleteParams planDelete(UUID clusterId, UUID expectationId) {
         RrExpectationEntity entity = writable(clusterId, expectationId);
         requireMayTrace(clusterId, entity.getRequestDestination(), entity.getReplyDestinations());
+        return new ExpectationDeleteParams(
+                clusterId, expectationId, entity.getRequestDestination(), Tracing.of(entity));
+    }
 
-        AuditEvent audited = audit.begin(
-                actorResolver.resolve(),
-                "DELETE_RR_EXPECTATION",
-                AUDIT_TARGET,
-                entity.getRequestDestination(),
-                clusterId,
-                null,
-                Map.of(),
-                false);
-        expectations.delete(entity);
-        audit.succeed(audited, 1);
+    // ---- for the gate ---------------------------------------------------
+
+    /** Whether the address is traced now, as a caller who may trace it. */
+    String stateNow(ExpectationCreateParams p) {
+        requireMayTrace(p.clusterId(), p.requestDestination(), p.after().replyDestinations());
+        return expectations.existsByClusterIdAndRequestDestination(p.clusterId(), p.requestDestination())
+                ? "traced"
+                : "absent";
+    }
+
+    /** How the address is traced now, as a caller who may trace what it names and would name. */
+    String stateNow(ExpectationUpdateParams p) {
+        requireMayTrace(p.clusterId(), p.requestDestination(), p.after().replyDestinations());
+        return SeenState.key(Tracing.of(writable(p.clusterId(), p.expectationId())));
+    }
+
+    /** How the address is traced now, as a caller who may trace it. */
+    String stateNow(ExpectationDeleteParams p) {
+        requireMayTrace(p.clusterId(), p.requestDestination(), p.before().replyDestinations());
+        return SeenState.key(Tracing.of(writable(p.clusterId(), p.expectationId())));
+    }
+
+    /** Runs an approved change as its requester. */
+    void replay(ExpectationCreateParams p) {
+        requireMayTrace(p.clusterId(), p.requestDestination(), p.after().replyDestinations());
+        gatedCreate(p);
+    }
+
+    /** Runs an approved change as its requester. */
+    void replay(ExpectationUpdateParams p) {
+        writable(p.clusterId(), p.expectationId());
+        requireMayTrace(p.clusterId(), p.requestDestination(), p.after().replyDestinations());
+        gatedUpdate(p);
+    }
+
+    /** Runs an approved change as its requester. */
+    void replay(ExpectationDeleteParams p) {
+        writable(p.clusterId(), p.expectationId());
+        requireMayTrace(p.clusterId(), p.requestDestination(), p.before().replyDestinations());
+        gatedDelete(p);
+    }
+
+    @Gated("request-reply-expectation.create")
+    private ExpectationView gatedCreate(ExpectationCreateParams p) {
+        return gate.run(Operation.of(p), () -> {
+            AuditEvent audited = begin(
+                    "CREATE_RR_EXPECTATION",
+                    p.clusterId(),
+                    p.requestDestination(),
+                    Map.of("requestDestination", p.requestDestination()));
+            return toView(changes.run(audited, () -> {
+                requireNotTraced(p.clusterId(), p.requestDestination());
+                return expectations.save(new RrExpectationEntity(
+                        p.clusterId(),
+                        p.requestDestination(),
+                        p.after().replyDestinations(),
+                        p.after().correlationProperty(),
+                        p.after().deadlineMs(),
+                        p.after().samplePerMin(),
+                        p.after().capturePayload()));
+            }));
+        });
+    }
+
+    @Gated("request-reply-expectation.update")
+    private ExpectationView gatedUpdate(ExpectationUpdateParams p) {
+        return gate.run(Operation.of(p), () -> {
+            AuditEvent audited = begin(
+                    "UPDATE_RR_EXPECTATION",
+                    p.clusterId(),
+                    p.requestDestination(),
+                    Map.of("enabled", p.after().enabled()));
+            return toView(changes.run(audited, () -> {
+                RrExpectationEntity entity = unchanged(p.expectationId(), p.before());
+                entity.setReplyDestinations(p.after().replyDestinations());
+                entity.setCorrelationProperty(p.after().correlationProperty());
+                entity.setDeadlineMs(p.after().deadlineMs());
+                entity.setSamplePerMin(p.after().samplePerMin());
+                entity.setCapturePayload(p.after().capturePayload());
+                entity.setEnabled(p.after().enabled());
+                return expectations.save(entity);
+            }));
+        });
+    }
+
+    @Gated("request-reply-expectation.delete")
+    private void gatedDelete(ExpectationDeleteParams p) {
+        gate.run(Operation.of(p), () -> {
+            AuditEvent audited = begin("DELETE_RR_EXPECTATION", p.clusterId(), p.requestDestination(), Map.of());
+            return changes.run(audited, () -> {
+                expectations.delete(unchanged(p.expectationId(), p.before()));
+                return p.expectationId();
+            });
+        });
+    }
+
+    /** The expectation, unless it is no longer the one the change was asked for. */
+    private RrExpectationEntity unchanged(UUID expectationId, Tracing before) {
+        RrExpectationEntity entity = expectations
+                .findWithLockById(expectationId)
+                .orElseThrow(() -> new NotFoundException("Request-reply expectation", expectationId));
+        SeenState.requireSame(before, Tracing.of(entity));
+        return entity;
+    }
+
+    private void requireNotTraced(UUID clusterId, String requestDestination) {
+        if (expectations.existsByClusterIdAndRequestDestination(clusterId, requestDestination)) {
+            throw new ConflictException(
+                    RrProblems.DUPLICATE_RR_EXPECTATION,
+                    "'" + requestDestination
+                            + "' is already traced on this cluster. Edit the existing expectation instead.");
+        }
+    }
+
+    private AuditEvent begin(String action, UUID clusterId, String requestDestination, Map<String, ?> params) {
+        return audit.begin(
+                actorResolver.resolve(), action, AUDIT_TARGET, requestDestination, clusterId, null, params, false);
     }
 
     /** The expectation, when the caller may read the addresses it traces: otherwise it is not there for them. */

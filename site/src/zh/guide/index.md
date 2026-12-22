@@ -50,6 +50,6 @@ description: "面向 Apache Kafka、RabbitMQ 和 ActiveMQ Artemis 的跨集群�
 
 ## 下一步 {#next}
 
-- [快速开始](/zh/guide/quickstart)：约一分钟即可运行
+- [快速开始](/zh/guide/quickstart)：一条命令用示例 broker 试用，或者安装
 - [配置](/zh/guide/configuration)：运行所需的环境
 - [架构](/reference/architecture)（English）和[决策记录](/reference/adr/)（English）

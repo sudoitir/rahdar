@@ -37,7 +37,7 @@ export function useEstateSubscriptions(params: EstateParams): UseQueryResult<Pag
 export type EstateOverview = Schemas['Overview'];
 export type EstateClusterRow = Schemas['ClusterRow'];
 export type EstateMeasure = Schemas['Measure'];
-export type EstateRate = Schemas['Rate'];
+export type EstateFlowRate = Schemas['FlowRate'];
 export type EstateAttentionItem = Schemas['AttentionItem'];
 export type EstateTopBacklog = Schemas['TopBacklog'];
 export type EstateStalled = Schemas['StalledSubscription'];

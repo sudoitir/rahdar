@@ -21,6 +21,17 @@ class SecretRedactorTest {
                 Arguments.of(
                         "{\"password\":\"hun ter2\",\"user\":\"bob\"}",
                         "{\"password\":\"[redacted]\",\"user\":\"bob\"}"),
+                // JSON inside JSON, as a broker quotes the operation it refused, once and twice over.
+                Arguments.of(
+                        "createBridge({\\\"name\\\":\\\"b\\\",\\\"password\\\":\\\"hun ter2\\\",\\\"ha\\\":true})",
+                        "createBridge({\\\"name\\\":\\\"b\\\",\\\"password\\\":\\\"[redacted]\\\",\\\"ha\\\":true})"),
+                Arguments.of(
+                        "{\\\"password\\\": \\\"a\\\\\\\"b\\\\\\\\c\\\", \\\"user\\\":\\\"bob\\\"}",
+                        "{\\\"password\\\": \\\"[redacted]\\\", \\\"user\\\":\\\"bob\\\"}"),
+                Arguments.of(
+                        "\\\\\\\"password\\\\\\\":\\\\\\\"x y\\\\\\\" ok",
+                        "\\\\\\\"password\\\\\\\":\\\\\\\"[redacted]\\\\\\\" ok"),
+                Arguments.of("\\\"password\\\":\\\"cut of", "\\\"password\\\":\\\"[redacted]\\\""),
                 Arguments.of("api_key='abc def'", "api_key='[redacted]'"),
                 Arguments.of("apiKey=abc&x=1", "apiKey=[redacted]&x=1"),
                 Arguments.of("Authorization: Bearer abc.def-ghi", "Authorization: [redacted]"),
@@ -104,6 +115,9 @@ class SecretRedactorTest {
                 "a.",
                 "Zm9vYmFy",
                 "password=\"",
+                "password\\\":\\\"",
+                "\\",
+                "\\\\\"",
                 "://",
                 "-----BEGIN ",
                 "-----BEGIN PRIVATE KEY-----",

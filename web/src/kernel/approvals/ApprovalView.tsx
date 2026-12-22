@@ -200,7 +200,7 @@ function Outcome({ detail }: Readonly<{ detail: HeldOperationDetail }>) {
       return (
         <Notice tone="warning" title="Check the target">
           {outcome ? `${outcome} ` : ''}Rahdar started it but cannot tell whether it finished, so it will never run it
-          again. Check the target before requesting it again.
+          again. Check the target first: requesting it again could do it twice.
         </Notice>
       );
     case 'REJECTED':
