@@ -22,6 +22,8 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KafkaConnect
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.RabbitMqConnectionDetail;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -40,9 +42,10 @@ final class ClusterDisplays {
     private static final String LABEL_MANAGEMENT_ACCOUNT = "Management account";
     private static final String LABEL_TLS_BUNDLE = "TLS bundle";
     private static final String SEPARATOR = ", ";
-    private static final Pattern USER_INFO = Pattern.compile("//[^/@,\\s]*@");
-    private static final Pattern SECRET_PARAMETER =
-            Pattern.compile("(?i)([?&][^=&,]*(?:password|secret|token|key)[^=&,]*=)[^&,]*");
+    // Every run is possessive and stops where the next one can start, so a long address is read once.
+    private static final Pattern USER_INFO = Pattern.compile("//[^/@,\\s]*+@");
+    private static final Pattern PARAMETER = Pattern.compile("([?&][^=&,?]*+=)[^&,]*+");
+    private static final List<String> SECRET_NAMES = List.of("password", "secret", "token", "key");
 
     private ClusterDisplays() {}
 
@@ -174,11 +177,18 @@ final class ClusterDisplays {
     }
 
     private static String withoutSecrets(String url) {
-        return url == null
-                ? null
-                : SECRET_PARAMETER
-                        .matcher(USER_INFO.matcher(url).replaceAll("//"))
-                        .replaceAll("$1" + SecretRedactor.MASK);
+        if (url == null) {
+            return null;
+        }
+        return PARAMETER
+                .matcher(USER_INFO.matcher(url).replaceAll("//"))
+                .replaceAll(parameter -> Matcher.quoteReplacement(
+                        isSecret(parameter.group(1)) ? parameter.group(1) + SecretRedactor.MASK : parameter.group()));
+    }
+
+    private static boolean isSecret(String name) {
+        String lower = name.toLowerCase(Locale.ROOT);
+        return SECRET_NAMES.stream().anyMatch(lower::contains);
     }
 
     private static void addAddresses(List<DisplayRow> rows, String label, List<String> before, List<String> after) {

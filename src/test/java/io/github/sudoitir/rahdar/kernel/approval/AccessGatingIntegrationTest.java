@@ -36,8 +36,11 @@ import io.github.sudoitir.rahdar.kernel.security.web.UserViews.CreateUserRequest
 import io.github.sudoitir.rahdar.kernel.security.web.UserViews.GrantRequest;
 import io.github.sudoitir.rahdar.kernel.security.web.UserViews.RoleRequest;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.NodeOverrideRequest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.util.List;
 import java.util.Map;
@@ -76,6 +79,9 @@ class AccessGatingIntegrationTest extends GatedAccessTestBase {
 
     @Autowired
     ClusterRepository clusters;
+
+    @Autowired
+    BrokerNodeRepository nodes;
 
     private Person alice;
     private Person bob;
@@ -595,6 +601,38 @@ class AccessGatingIntegrationTest extends GatedAccessTestBase {
 
         assertThat(request.getSession(false)).as("the caller stays signed in").isNotNull();
         assertThat(recorded(alice)).doesNotContain("user.session.end SUCCEEDED");
+    }
+
+    @Test
+    void aSecretInAnAddressIsShownToNobodyAndIsThereWhenTheChangeRuns() {
+        setUp();
+        Person admin = newUser(Permissions.WILDCARD);
+        UUID cluster = clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "gate-" + UUID.randomUUID(), null, null))
+                .getId();
+        BrokerNodeEntity seeded = BrokerNodeEntity.fromSeed(
+                cluster, "a", "PRIMARY", UUID.randomUUID().toString());
+        seeded.attachSeedUrl("http://a:8161/console/jolokia");
+        UUID node = nodes.save(seeded).getId();
+        String hidden = "hidden-" + UUID.randomUUID();
+        String address = "tcp://10.0.0.7:61616?trustStorePassword=" + hidden;
+        arm();
+
+        UUID id = hold(
+                admin, () -> clusterService.overrideNodeUrl(cluster, node, new NodeOverrideRequest(null, address)));
+
+        assertThat(provider.requests.toString()).contains("10.0.0.7").doesNotContain(hidden);
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM held_operation h WHERE h::text LIKE ?", Long.class, "%" + hidden + "%"))
+                .isZero();
+        approve(bob, id);
+        awaitState(id, HeldState.SUCCEEDED);
+        assertThat(nodes.findById(node).orElseThrow().getDataUrl()).isEqualTo(address);
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM audit_event e WHERE e::text LIKE ?", Long.class, "%" + hidden + "%"))
+                .isZero();
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM operation_run o WHERE o::text LIKE ?", Long.class, "%" + hidden + "%"))
+                .isZero();
     }
 
     // ---- what changes while the provider answers ----------------------------------------------------

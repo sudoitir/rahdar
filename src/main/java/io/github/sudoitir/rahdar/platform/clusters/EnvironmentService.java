@@ -131,6 +131,7 @@ public class EnvironmentService {
     private void gatedDelete(EnvironmentDeleteParams p) {
         gate.run(Operation.of(p), () -> {
             transactions.executeWithoutResult(status -> {
+                grants.lock();
                 environments.lock(p.environmentId());
                 SeenState.requireSameKey(p.seen(), stateWithMembers(p.environmentId()));
                 String name = require(p.environmentId()).getName();

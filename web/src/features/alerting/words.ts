@@ -1,6 +1,11 @@
+import type { ApiError } from '../../kernel/api/request.ts';
 import { absoluteLabel } from '../../kernel/time/time.ts';
+import { heldOf } from '../../ui/held.ts';
 import type { AlertDeliveryView, AlertRuleView, NotificationChannelView } from './api.ts';
 import { comparatorSymbol, stateConditionLabel } from './severity.ts';
+
+/** Someone else changed it after this page read it, so nothing was changed. */
+export const changedMeanwhile = (error: ApiError): boolean => !heldOf(error) && error.type.endsWith('stale-preview');
 
 export function ruleCondition(rule: AlertRuleView): string {
   if (rule.kind === 'METRIC_THRESHOLD') {

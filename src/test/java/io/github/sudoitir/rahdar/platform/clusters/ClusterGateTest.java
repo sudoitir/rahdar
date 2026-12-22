@@ -61,6 +61,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -116,6 +117,9 @@ class ClusterGateTest extends PostgresIntegrationTest {
 
     @Autowired
     BrokerCredentialRepository credentials;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     private String name;
     private UUID clusterId;
@@ -384,6 +388,27 @@ class ClusterGateTest extends PostgresIntegrationTest {
         assertThat(clusterUpdateOperation.estimate(rename).etag()).isNotEqualTo(withAccount);
     }
 
+    @Test
+    void anEditIsPinnedToTheRegistryAndConnectCredentialsOfAKafkaCluster() {
+        UUID kafka = clusters.save(new ClusterEntity("kafka", "k-" + UUID.randomUUID(), null, null))
+                .getId();
+        jdbc.update("""
+                INSERT INTO kafka_connection (bootstrap_servers, security_protocol, registry_kind, registry_url,
+                                              registry_secret, connect_url, connect_secret, cluster_id)
+                VALUES ('k:9092', 'PLAINTEXT', 'confluent', 'https://registry', ?, 'https://connect', ?, ?)""", sealed(1), sealed(1), kafka);
+        try {
+            String first = clusterService.connectionState(kafka);
+            jdbc.update("UPDATE kafka_connection SET registry_secret = ? WHERE cluster_id = ?", sealed(2), kafka);
+            String otherRegistry = clusterService.connectionState(kafka);
+            jdbc.update("UPDATE kafka_connection SET connect_secret = ? WHERE cluster_id = ?", sealed(2), kafka);
+
+            assertThat(otherRegistry).isNotEqualTo(first);
+            assertThat(clusterService.connectionState(kafka)).isNotIn(first, otherRegistry);
+        } finally {
+            clusters.deleteById(kafka);
+        }
+    }
+
     private static byte[] sealed(int fill) {
         byte[] blob = new byte[96];
         Arrays.fill(blob, (byte) fill);
@@ -528,11 +553,19 @@ class ClusterGateTest extends PostgresIntegrationTest {
                         "/connection/credentials/token",
                         "/connection/coreCredentials/password",
                         "/connection/registryCredentials",
-                        "/connection/connectCredentials");
+                        "/connection/connectCredentials",
+                        "/connection/seedUrls",
+                        "/connection/managementUrlPattern",
+                        "/connection/registryUrl",
+                        "/connection/connectUrl",
+                        "/connection/managementUrls",
+                        "/connection/amqpEndpoints",
+                        "/connection/nodes");
         assertThat(clusterRegisterOperation.summary(request)).isEqualTo("Register cluster prod-eu");
         assertThat(clusterRegisterOperation.traits(request)).isEqualTo(Set.of(Trait.ACCESS_CONTROL));
         assertThat(clusterRegisterOperation.estimate(request).etag())
-                .isEqualTo("targets:http://a:8161/console/jolokia");
+                .as("the addresses it goes to, which the key does not spell out")
+                .matches("[0-9a-f]{64}");
     }
 
     @Test
@@ -595,7 +628,16 @@ class ClusterGateTest extends PostgresIntegrationTest {
                         "/connection/credentials/password",
                         "/connection/credentials/token",
                         "/connection/registryCredentials",
-                        "/connection/connectCredentials");
+                        "/connection/connectCredentials",
+                        "/seedUrls",
+                        "/managementUrlPattern",
+                        "/connection/seedUrls",
+                        "/connection/managementUrlPattern",
+                        "/connection/registryUrl",
+                        "/connection/connectUrl",
+                        "/connection/managementUrls",
+                        "/connection/amqpEndpoints",
+                        "/connection/nodes");
         assertThat(clusterUpdateOperation.display(params).toString())
                 .doesNotContain("s3cret")
                 .contains("cleared");

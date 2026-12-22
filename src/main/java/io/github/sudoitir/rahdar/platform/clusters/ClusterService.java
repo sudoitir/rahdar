@@ -88,6 +88,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.function.Supplier;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.ApplicationEventPublisher;
@@ -1175,8 +1176,12 @@ public class ClusterService {
                 cluster.getCreatedAt(),
                 cluster.getEnvironmentId(),
                 connectionOf(clusterId),
-                credentials.findByClusterId(clusterId).stream()
-                        .map(c -> c.getKind() + " " + SecretVault.fingerprint(c.getSealed()))
+                Stream.concat(
+                                credentials.findByClusterId(clusterId).stream()
+                                        .map(c -> c.getKind() + " " + SecretVault.fingerprint(c.getSealed())),
+                                systemRegistration.handles(cluster.getSystem())
+                                        ? systemRegistration.secretFingerprints(clusterId).stream()
+                                        : Stream.empty())
                         .sorted()
                         .toList()));
     }
@@ -1567,6 +1572,7 @@ public class ClusterService {
     }
 
     private void deleteNow(UUID clusterId) {
+        grants.lock();
         ClusterEntity cluster = requireCluster(clusterId);
         AuditEvent event = audit.begin(
                 actorResolver.resolve(),

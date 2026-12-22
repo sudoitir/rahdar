@@ -43,9 +43,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Mints, authenticates, rotates and revokes personal API tokens (api-tokens spec,
@@ -80,7 +78,6 @@ public class ApiTokenService implements PersonalTokens {
     /** Looked up per call: the approval engine runs approved requests as the owner through this service. */
     private final ObjectProvider<OperationGate> gate;
 
-    private final TransactionTemplate tx;
     /** Absent when the module holding the factors is off, when nobody is required to hold one. */
     private final Optional<SecondFactors> secondFactors;
 
@@ -103,7 +100,6 @@ public class ApiTokenService implements PersonalTokens {
             TokenUsage usage,
             RahdarBus bus,
             ObjectProvider<OperationGate> gate,
-            PlatformTransactionManager transactions,
             Optional<SecondFactors> secondFactors) {
         this.tokens = tokens;
         this.tokenGrants = tokenGrants;
@@ -115,7 +111,6 @@ public class ApiTokenService implements PersonalTokens {
         this.usage = usage;
         this.bus = bus;
         this.gate = gate;
-        this.tx = new TransactionTemplate(transactions);
         this.secondFactors = secondFactors;
     }
 
@@ -190,8 +185,9 @@ public class ApiTokenService implements PersonalTokens {
         return gate.getObject()
                 .run(
                         Operation.of(params),
-                        () -> tx.execute(
-                                status -> store(userId, name, expiresAt, requestedGrants, tools, mintedWithMfa)));
+                        () -> changes.run(
+                                begin("TOKEN_CREATE", name, Map.of()),
+                                () -> store(userId, name, expiresAt, requestedGrants, tools, mintedWithMfa)));
     }
 
     private Minted store(
@@ -214,9 +210,6 @@ public class ApiTokenService implements PersonalTokens {
                     g.limited() ? g.kind().name() : "",
                     g.limited() ? g.pattern().text() : ""));
         }
-        AuditEvent event =
-                audit.begin(actorResolver.resolve(), "TOKEN_CREATE", RESOURCE, name, null, null, Map.of(), false);
-        audit.succeed(event, 1);
         return new Minted(entity, plaintext);
     }
 
@@ -278,9 +271,7 @@ public class ApiTokenService implements PersonalTokens {
 
     /** The outcome is recorded once the revocation is committed: until then the token still works. */
     private void revoke(ApiTokenEntity seen, Map<String, Object> params) {
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(), "TOKEN_REVOKE", RESOURCE, seen.getName(), null, null, params, false);
-        changes.run(event, () -> {
+        changes.run(begin("TOKEN_REVOKE", seen.getName(), params), () -> {
             ApiTokenEntity token =
                     tokens.findById(seen.getId()).orElseThrow(() -> new NotFoundException(RESOURCE, seen.getId()));
             if (token.getRevokedAt() == null) {
@@ -296,23 +287,31 @@ public class ApiTokenService implements PersonalTokens {
      * A new secret for the same token. The replaced one keeps working until the overlap ends;
      * grants, allow-list, creation time and expiry stay, so rotation never extends a lifetime.
      */
-    @Transactional
     public Minted rotate(UUID userId, UUID tokenId) {
+        ApiTokenEntity seen = requireRotatable(userId, tokenId);
+        return changes.run(begin("TOKEN_ROTATE", seen.getName(), Map.of()), () -> {
+            ApiTokenEntity token = requireRotatable(userId, tokenId);
+            Secret secret = newSecret();
+            token.rotate(
+                    secret.prefix(),
+                    secret.hash(),
+                    Instant.now().plus(settings.duration(ApiTokensSettings.ROTATION_OVERLAP)));
+            tokens.save(token);
+            return new Minted(token, secret.plaintext());
+        });
+    }
+
+    private ApiTokenEntity requireRotatable(UUID userId, UUID tokenId) {
         ApiTokenEntity token = owned(userId, tokenId);
         if (!token.isActive(Instant.now(), maxLifetime())) {
             throw new ConflictException(
                     ApiTokensProblems.TOKEN_INACTIVE, "A revoked or expired token cannot be rotated");
         }
-        Secret secret = newSecret();
-        token.rotate(
-                secret.prefix(),
-                secret.hash(),
-                Instant.now().plus(settings.duration(ApiTokensSettings.ROTATION_OVERLAP)));
-        tokens.save(token);
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(), "TOKEN_ROTATE", RESOURCE, token.getName(), null, null, Map.of(), false);
-        audit.succeed(event, 1);
-        return new Minted(token, secret.plaintext());
+        return token;
+    }
+
+    private AuditEvent begin(String action, String name, Map<String, Object> params) {
+        return audit.begin(actorResolver.resolve(), action, RESOURCE, name, null, null, params, false);
     }
 
     public TokenUsage.Summary usage(UUID userId, UUID tokenId, int days) {
