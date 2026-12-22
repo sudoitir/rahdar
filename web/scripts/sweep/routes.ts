@@ -433,8 +433,8 @@ export const ROUTES: RouteSpec[] = [
   {
     area: 'setupreview',
     id: 'setup-review',
-    path: cluster('artemis/setup-review'),
-    data: [{ path: cluster('artemis/setup-review') }],
+    path: cluster('setup-review'),
+    data: [{ path: cluster('setup-review') }],
   },
   ...(
     [

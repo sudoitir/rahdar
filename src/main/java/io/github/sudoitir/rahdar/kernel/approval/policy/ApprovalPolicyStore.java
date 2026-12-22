@@ -26,6 +26,11 @@ class ApprovalPolicyStore {
     static final String COLUMNS = "policy_id, version, deleted, created_at, created_by, created_by_username, name,"
             + " types, traits, environment_ids, cluster_ids, min_count, ttl_seconds, tolerance_pct, mfa_required";
 
+    /** Every value of a version, in the order of {@link #COLUMNS}. */
+    static final String VERSION_VALUES = " (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)";
+
+    private static final String INSERT_VERSION = "INSERT INTO approval_policy_version" + VERSION_VALUES;
+
     /** The versions that are policies now; the key of the table answers whether a newer one exists. */
     private static final String CURRENT = " FROM approval_policy_version v WHERE NOT v.deleted AND NOT EXISTS (SELECT 1"
             + " FROM approval_policy_version newer WHERE newer.policy_id = v.policy_id AND newer.version > v.version)";
@@ -133,15 +138,14 @@ class ApprovalPolicyStore {
 
     /** Adds a version that was made elsewhere, with its own author and time, in the caller's transaction. */
     void insert(PolicyVersion version) {
-        insert(jdbc, "approval_policy_version", version);
+        insert(jdbc, INSERT_VERSION, version);
     }
 
-    /** Writes a version as it is into a table that has the shape of {@code approval_policy_version}. */
-    static void insert(JdbcTemplate jdbc, String table, PolicyVersion version) {
+    /** Writes a version as it is, with a constant statement that ends in {@link #VERSION_VALUES}. */
+    static void insert(JdbcTemplate jdbc, String statement, PolicyVersion version) {
         PolicyDraft policy = version.policy();
         jdbc.update(connection -> {
-            PreparedStatement insert = connection.prepareStatement(
-                    "INSERT INTO " + table + " (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            PreparedStatement insert = connection.prepareStatement(statement);
             insert.setObject(1, version.policyId());
             insert.setInt(2, version.version());
             insert.setBoolean(3, version.deleted());
