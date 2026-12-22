@@ -78,8 +78,8 @@ export function ChartPanel({
     );
   }
   return (
-    <Card withBorder padding="md" radius="md">
-      <Stack gap="xs">
+    <Card withBorder padding="var(--as-space-card)" radius="md">
+      <Stack gap="var(--as-space-heading)">
         <Group justify="space-between" align="baseline" wrap="nowrap">
           <Text size="sm" fw="strong">
             {title}

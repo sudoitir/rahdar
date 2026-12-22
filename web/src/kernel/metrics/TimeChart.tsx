@@ -203,6 +203,11 @@ export function TimeChart({
       name.at = middle + NAME_GAP / 2;
     }
   });
+  // None stands lower than the axis: under it are the times.
+  names.reduceRight((floor, name) => {
+    name.at = Math.min(name.at, floor);
+    return name.at - NAME_GAP;
+  }, MARGIN.top + inner.h);
 
   const move = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
@@ -253,11 +258,14 @@ export function TimeChart({
               </text>
             </g>
           ))}
-          {moments.map(({ ms, text }) => (
-            <text key={ms} x={x(ms)} y={height - 4} textAnchor="middle" className={classes.tick}>
-              {text}
-            </text>
-          ))}
+          {/* A moment at the very end would run into the zone written after the axis. */}
+          {moments
+            .filter(({ ms }) => x(ms) <= start + inner.w - 12)
+            .map(({ ms, text }) => (
+              <text key={ms} x={x(ms)} y={height - 4} textAnchor="middle" className={classes.tick}>
+                {text}
+              </text>
+            ))}
           <text x={start + inner.w + 8} y={height - 4} className={classes.tick}>
             {zoneSuffix(to)}
           </text>
