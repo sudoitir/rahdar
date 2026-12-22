@@ -42,7 +42,7 @@ class ScrapeJobs {
         return ScheduledJob.fixedDelay(
                 "scrape-tier-c",
                 FEATURE,
-                ScheduledJob.Scope.INSTALLATION,
+                ScheduledJob.Scope.INSTANCE,
                 () -> settings.duration(ScrapeSettings.TIER_C),
                 timed(meters, "C", scheduler::tierC));
     }
@@ -52,7 +52,7 @@ class ScrapeJobs {
         return ScheduledJob.fixedDelay(
                 "scrape-discovery",
                 FEATURE,
-                ScheduledJob.Scope.INSTALLATION,
+                ScheduledJob.Scope.INSTANCE,
                 () -> settings.duration(ScrapeSettings.DISCOVERY),
                 timed(meters, "discovery", scheduler::discovery));
     }

@@ -243,7 +243,7 @@ class ScrapeSchedulerTest {
     void discoveryRunsForEveryClusterAndOneFailureDoesNotStopAnother() {
         ClusterEntity broken = cluster("broken");
         ClusterEntity fine = cluster("fine");
-        when(clusters.clusters()).thenReturn(List.of(broken, fine));
+        when(clusters.owned()).thenReturn(List.of(broken, fine));
         doThrow(new IllegalStateException("boom")).when(clusterService).rediscover(broken.getId());
 
         scheduler.discovery();
@@ -377,14 +377,17 @@ class ScrapeSchedulerTest {
     }
 
     @Test
-    void tiersAAndBLeaveAClusterThisReplicaDoesNotOwnAlone() {
+    void aClusterThisReplicaDoesNotOwnIsLeftAlone() {
         when(clusters.owned()).thenReturn(List.of());
         when(clusters.clusters()).thenReturn(List.of(cluster("c")));
 
         scheduler.tierA();
         scheduler.tierB();
+        scheduler.tierC();
+        scheduler.discovery();
 
         verify(gateway, never()).cluster(any());
+        verify(clusterService, never()).rediscover(any());
         verify(eventPublisher, never()).publishEvent(any(Object.class));
     }
 
@@ -455,7 +458,6 @@ class ScrapeSchedulerTest {
         ClusterEntity cluster = cluster("c");
         BrokerNodeEntity n = node(clusterId, "n", GOOD);
         when(clusters.owned()).thenReturn(List.of(cluster));
-        when(clusters.clusters()).thenReturn(List.of(cluster));
         when(clusters.nodes(cluster.getId())).thenReturn(List.of(n));
         when(resources.read(any(ResourceQuery.class)))
                 .thenThrow(
@@ -664,7 +666,7 @@ class ScrapeSchedulerTest {
         ClusterEntity cluster = cluster("c");
         BrokerNodeEntity n = node(clusterId, "n", GOOD);
 
-        when(clusters.clusters()).thenReturn(List.of(cluster));
+        when(clusters.owned()).thenReturn(List.of(cluster));
         when(clusters.nodes(cluster.getId())).thenReturn(List.of(n));
         // One page, with nothing after it.
         when(resources.read(any(ResourceQuery.class))).thenReturn(queues(1, Optional.empty()));
@@ -682,7 +684,7 @@ class ScrapeSchedulerTest {
         ClusterEntity cluster = cluster("c");
         BrokerNodeEntity n = node(clusterId, "n", GOOD);
 
-        when(clusters.clusters()).thenReturn(List.of(cluster));
+        when(clusters.owned()).thenReturn(List.of(cluster));
         when(clusters.nodes(cluster.getId())).thenReturn(List.of(n));
         // Two pages, both read in this one tick.
         when(resources.read(any(ResourceQuery.class)))
@@ -701,7 +703,7 @@ class ScrapeSchedulerTest {
         ClusterEntity cluster = cluster("c");
         BrokerNodeEntity n = node(clusterId, "n", GOOD);
 
-        when(clusters.clusters()).thenReturn(List.of(cluster));
+        when(clusters.owned()).thenReturn(List.of(cluster));
         when(clusters.nodes(cluster.getId())).thenReturn(List.of(n));
         when(resources.read(any(ResourceQuery.class)))
                 .thenReturn(queues(200, Optional.of("2")))
@@ -719,7 +721,7 @@ class ScrapeSchedulerTest {
         ClusterEntity cluster = cluster("activemq");
         BrokerNodeEntity n = node(cluster.getId(), "n", GOOD); // its nodes have a management address as well
         when(systems.idOf(cluster.getId())).thenReturn("kafka");
-        when(clusters.clusters()).thenReturn(List.of(cluster));
+        when(clusters.owned()).thenReturn(List.of(cluster));
         when(clusters.nodes(cluster.getId())).thenReturn(List.of(n));
 
         scheduler.tierC();
@@ -735,7 +737,7 @@ class ScrapeSchedulerTest {
         ClusterEntity unread = cluster("unread");
         BrokerNodeEntity a = node(read.getId(), "a", GOOD);
         BrokerNodeEntity b = node(unread.getId(), "b", GOOD);
-        when(clusters.clusters()).thenReturn(List.of(read, unread));
+        when(clusters.owned()).thenReturn(List.of(read, unread));
         when(clusters.nodes(read.getId())).thenReturn(List.of(a));
         when(clusters.nodes(unread.getId())).thenReturn(List.of(b));
         CountDownLatch reading = new CountDownLatch(1);
@@ -747,9 +749,84 @@ class ScrapeSchedulerTest {
 
         Thread pass = Thread.ofVirtual().start(scheduler::tierC);
         reading.await();
-        pass.interrupt(); // the job ran out of time
+        scheduler.destroy(); // shutting down
         pass.join();
 
+        verify(eventPublisher, never()).publishEvent(any(ScrapeTierCompleted.class));
+    }
+
+    @Test
+    void clustersThatStallHoldAPassOnceNotOnceEach() {
+        List<ClusterEntity> stalled =
+                IntStream.range(0, 8).mapToObj(i -> cluster("stalled" + i)).toList();
+        when(clusters.owned()).thenReturn(List.copyOf(stalled));
+        stalled.forEach(
+                c -> when(clusters.nodes(c.getId())).thenReturn(List.of(node(c.getId(), c.getName(), STALLED))));
+        CountDownLatch release = new CountDownLatch(1);
+        when(nodes.describe(any())).thenAnswer(call -> {
+            release.await();
+            return null;
+        });
+
+        try {
+            long started = System.nanoTime();
+            scheduler.tierA();
+
+            assertThat(Duration.ofNanos(System.nanoTime() - started)).isLessThan(Duration.ofSeconds(4));
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void aClusterWhoseQueuesAreNotAnsweredDoesNotHoldTheOneBesideIt() {
+        ClusterEntity stuck = cluster("stuck");
+        ClusterEntity fine = cluster("fine");
+        BrokerNodeEntity stuckNode = node(stuck.getId(), "stuck", STALLED);
+        BrokerNodeEntity fineNode = node(fine.getId(), "fine", GOOD);
+        when(clusters.owned()).thenReturn(List.of(stuck, fine));
+        when(clusters.nodes(stuck.getId())).thenReturn(List.of(stuckNode));
+        when(clusters.nodes(fine.getId())).thenReturn(List.of(fineNode));
+        CountDownLatch release = new CountDownLatch(1);
+        ClusterConnection stuckConnection = mock(ClusterConnection.class);
+        when(gateway.cluster(stuck.getId())).thenAnswer(call -> {
+            release.await();
+            return stuckConnection;
+        });
+        when(resources.read(any(ResourceQuery.class))).thenReturn(queues(1, Optional.empty()));
+        scheduler.systemScrapeLimit = Duration.ofMillis(300);
+        scheduler.sweepLimit = Duration.ofMillis(300);
+
+        try {
+            scheduler.tierB();
+            scheduler.tierC();
+            scheduler.tierC();
+
+            verify(eventPublisher).publishEvent(new ScrapeTierCompleted(fine.getId(), ScrapeTierCompleted.Tier.B));
+            verify(eventPublisher, times(2))
+                    .publishEvent(new ScrapeTierCompleted(fine.getId(), ScrapeTierCompleted.Tier.C));
+            // Once for tier B and once for the sweep, which the second sweep finds still running.
+            verify(gateway, times(2)).cluster(stuck.getId());
+        } finally {
+            release.countDown();
+        }
+    }
+
+    @Test
+    void aSweepEndsWhenTheClusterMovesToAnotherReplica() {
+        ClusterEntity cluster = cluster("c");
+        BrokerNodeEntity n = node(cluster.getId(), "n", GOOD);
+        when(clusters.owned()).thenReturn(List.of(cluster));
+        when(clusters.nodes(cluster.getId())).thenReturn(List.of(n));
+        when(resources.read(any(ResourceQuery.class))).thenAnswer(call -> {
+            when(ownership.owns(cluster.getId())).thenReturn(false);
+            return queues(200, Optional.of("2"));
+        });
+
+        scheduler.tierC();
+
+        verify(resources, times(1)).read(any(ResourceQuery.class));
+        verify(upsert, never()).reapStale(any(), any());
         verify(eventPublisher, never()).publishEvent(any(ScrapeTierCompleted.class));
     }
 

@@ -37,6 +37,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -94,6 +95,9 @@ public class ScrapeScheduler implements DisposableBean {
      */
     static final Duration SYSTEM_SCRAPE_LIMIT = Duration.ofSeconds(10);
 
+    /** The same for a sweep and for discovery, which read every page and may well take longer than a tier B read. */
+    static final Duration SWEEP_LIMIT = Duration.ofMinutes(1);
+
     private static final String SCRAPE_TASK_FAILED = "Scrape task failed unexpectedly: {}";
 
     /** Why each node's job last failed, by cluster, node and job, so a node that keeps failing the same way is logged once. */
@@ -105,11 +109,22 @@ public class ScrapeScheduler implements DisposableBean {
     /** How long a pass waits for system reads; a test shortens it. */
     Duration systemScrapeLimit = SYSTEM_SCRAPE_LIMIT;
 
+    /** How long a pass waits for sweeps and discovery; a test shortens it. */
+    Duration sweepLimit = SWEEP_LIMIT;
+
     /** The clusters a system scrape is running for on this replica, by tier, so a slow one is never read twice at once. */
-    private final Set<String> systemScrapesInFlight = ConcurrentHashMap.newKeySet();
+    private final Set<String> readsInFlight = ConcurrentHashMap.newKeySet();
 
     /** Where tier A probes run: one virtual thread each, so a stalled node holds nothing but its own. */
     private final ExecutorService probes = Executors.newVirtualThreadPerTaskExecutor();
+
+    /**
+     * How many results are stored at once. Clusters are read side by side, so without it a hundred of them would take
+     * every database connection at the same moment, and requests would fail waiting for one.
+     */
+    private static final int STORING = 4;
+
+    private final Semaphore storing = new Semaphore(STORING);
 
     private static final int PAGE_SIZE = 200;
 
@@ -139,17 +154,22 @@ public class ScrapeScheduler implements DisposableBean {
         probes.shutdownNow();
     }
 
-    /** Tiers A and B visit the clusters this replica owns; C and discovery run once for all (ShedLock). */
+    /**
+     * Every tier visits the clusters this replica owns, side by side: a cluster that does not answer holds none of
+     * the others, and a pass waits for all of them together, once.
+     */
     public void tierA() {
-        List<SystemRead> system = new ArrayList<>();
+        List<ClusterRead> reads = new ArrayList<>();
+        List<Future<?>> probing = new ArrayList<>();
         for (RegisteredCluster cluster : clusters.owned()) {
-            tierA(cluster.getId(), system);
+            tierA(cluster.getId(), reads, probing);
         }
-        awaitSystemReads(system);
+        awaitProbes(probing);
+        awaitReads(reads, systemScrapeLimit);
     }
 
-    /** A system scrape started on the pool, with the cluster it reads. */
-    private record SystemRead(UUID clusterId, CompletableFuture<Void> read, boolean markStale) {}
+    /** A read of one cluster started on the pool. */
+    private record ClusterRead(UUID clusterId, CompletableFuture<Void> read, boolean markStale) {}
 
     /**
      * One tier A pass for one cluster. Each node is probed on its own and never twice at once, so a
@@ -158,11 +178,11 @@ public class ScrapeScheduler implements DisposableBean {
      * probes to finish, so a slow node's reading is part of it. Taking a cluster over runs a pass
      * at once, which can overlap the scheduled one.
      */
-    private void tierA(UUID clusterId, List<SystemRead> system) {
+    private void tierA(UUID clusterId, List<ClusterRead> reads, List<Future<?>> probing) {
         long cycle = scrapeCycle.next(clusterId);
         Optional<ClusterScrape> own = systemScrape(clusterId);
         if (own.isPresent()) {
-            startSystemRead(clusterId, "nodes", () -> systemTierA(clusterId, own.get(), cycle), true, system);
+            startRead(clusterId, "nodes", () -> systemTierA(clusterId, own.get(), cycle), true, reads);
             return;
         }
         List<ClusterNode> targets = manageableNodes(clusterId).stream()
@@ -173,19 +193,16 @@ public class ScrapeScheduler implements DisposableBean {
             return;
         }
         AtomicInteger pending = new AtomicInteger(targets.size());
-        List<Future<?>> started = targets.stream()
-                .<Future<?>>map(node -> probes.submit(() -> {
-                    try {
-                        runIsolated(node, "HA read", n -> probe(clusterId, n, cycle));
-                    } finally {
-                        probesInFlight.remove(node.getId());
-                        if (pending.decrementAndGet() == 0) {
-                            completeTierA(clusterId);
-                        }
-                    }
-                }))
-                .toList();
-        awaitProbes(started);
+        targets.forEach(node -> probing.add(probes.submit(() -> {
+            try {
+                runIsolated(node, "HA read", n -> probe(clusterId, n, cycle));
+            } finally {
+                probesInFlight.remove(node.getId());
+                if (pending.decrementAndGet() == 0) {
+                    completeTierA(clusterId);
+                }
+            }
+        })));
     }
 
     /** The scrape of the cluster's system, for a system that is not probed node by node. */
@@ -275,9 +292,9 @@ public class ScrapeScheduler implements DisposableBean {
     void onDutyAcquired(ClusterDutyAcquired acquired) {
         Thread.startVirtualThread(() -> {
             try {
-                List<SystemRead> system = new ArrayList<>();
-                tierA(acquired.clusterId(), system);
-                awaitSystemReads(system);
+                List<ClusterRead> reads = new ArrayList<>();
+                tierA(acquired.clusterId(), reads, new ArrayList<>());
+                awaitReads(reads, systemScrapeLimit);
             } catch (RuntimeException e) {
                 log.warn(
                         "First scrape of cluster {} after taking it over failed: {}",
@@ -303,59 +320,51 @@ public class ScrapeScheduler implements DisposableBean {
     }
 
     public void tierB() {
-        List<SystemRead> system = new ArrayList<>();
-        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
-            for (RegisteredCluster cluster : clusters.owned()) {
-                UUID clusterId = cluster.getId();
-                // Every replica that scrapes a cluster keeps its kinds loaded, so what reads the cache without a
-                // broker connection (the roll-up, the estate digest) has them (ADR-0238).
-                pool.submit(() -> discoveryReads.warm(clusterId));
-                Optional<ClusterScrape> own = systemScrape(clusterId);
-                if (own.isPresent()) {
-                    startSystemRead(
-                            clusterId,
-                            "subscriptions",
-                            () -> {
-                                systemSubscriptions(clusterId, own.get());
-                                eventPublisher.publishEvent(
-                                        new ScrapeTierCompleted(clusterId, ScrapeTierCompleted.Tier.B));
-                            },
-                            false,
-                            system);
-                } else {
-                    fanOut(
-                            pool,
-                            manageableNodes(clusterId),
-                            "hot queue read",
-                            node -> scrapeHotQueues(clusterId, node));
-                    if (Thread.currentThread().isInterrupted()) {
-                        return;
-                    }
-                    eventPublisher.publishEvent(new ScrapeTierCompleted(clusterId, ScrapeTierCompleted.Tier.B));
-                }
-            }
+        List<ClusterRead> reads = new ArrayList<>();
+        for (RegisteredCluster cluster : clusters.owned()) {
+            UUID clusterId = cluster.getId();
+            // Every replica that scrapes a cluster keeps its kinds loaded, so what reads the cache without a
+            // broker connection (the roll-up, the estate digest) has them (ADR-0238).
+            startRead(clusterId, "kinds", () -> discoveryReads.warm(clusterId), false, reads);
+            startRead(clusterId, "subscriptions", () -> readSubscriptions(clusterId), false, reads);
         }
-        awaitSystemReads(system);
+        awaitReads(reads, systemScrapeLimit);
+    }
+
+    private void readSubscriptions(UUID clusterId) {
+        Optional<ClusterScrape> own = systemScrape(clusterId);
+        if (own.isPresent()) {
+            systemSubscriptions(clusterId, own.get());
+        } else {
+            fanOut(manageableNodes(clusterId), "hot queue read", node -> scrapeHotQueues(clusterId, node));
+        }
+        completed(clusterId, ScrapeTierCompleted.Tier.B);
+    }
+
+    /** Says a tier is done, unless Rahdar is stopping or the cluster moved: then it was not read to the end. */
+    private void completed(UUID clusterId, ScrapeTierCompleted.Tier tier) {
+        if (!Thread.currentThread().isInterrupted() && ownership.owns(clusterId)) {
+            eventPublisher.publishEvent(new ScrapeTierCompleted(clusterId, tier));
+        }
     }
 
     /**
-     * Starts a system's read of one cluster on the pool, unless the last one of the same kind is still running.
+     * Starts a read of one cluster on the pool, unless the last one of the same kind is still running.
      * Clusters are read side by side, so one that does not answer holds none of the others.
      */
-    private void startSystemRead(
-            UUID clusterId, String kind, Runnable read, boolean markStale, List<SystemRead> started) {
+    private void startRead(UUID clusterId, String kind, Runnable read, boolean markStale, List<ClusterRead> started) {
         String key = clusterId + "/" + kind;
-        if (!systemScrapesInFlight.add(key)) {
+        if (!readsInFlight.add(key)) {
             return;
         }
-        started.add(new SystemRead(
+        started.add(new ClusterRead(
                 clusterId,
                 CompletableFuture.runAsync(
                         () -> {
                             try {
                                 read.run();
                             } finally {
-                                systemScrapesInFlight.remove(key);
+                                readsInFlight.remove(key);
                             }
                         },
                         probes),
@@ -366,30 +375,30 @@ public class ScrapeScheduler implements DisposableBean {
      * Waits for all the reads together, up to the limit, so one that never answers cannot use up the time of the ones
      * beside it. A cluster still reading then is recorded as not answering and left to finish on its own.
      */
-    private void awaitSystemReads(List<SystemRead> started) {
+    private void awaitReads(List<ClusterRead> started, Duration limit) {
         if (started.isEmpty()) {
             return;
         }
         try {
-            CompletableFuture.allOf(started.stream().map(SystemRead::read).toArray(CompletableFuture[]::new))
-                    .get(systemScrapeLimit.toNanos(), TimeUnit.NANOSECONDS);
+            CompletableFuture.allOf(started.stream().map(ClusterRead::read).toArray(CompletableFuture[]::new))
+                    .get(limit.toNanos(), TimeUnit.NANOSECONDS);
         } catch (TimeoutException | ExecutionException _) {
             // The ones not done are handled below; each failure is read from its own future.
         } catch (InterruptedException _) {
             Thread.currentThread().interrupt();
             return;
         }
-        for (SystemRead read : started) {
+        for (ClusterRead read : started) {
             if (!read.read().isDone()) {
                 log.warn(
                         "Cluster {} did not finish its scrape within {}; it is read again once it does",
                         read.clusterId(),
-                        systemScrapeLimit);
+                        limit);
                 if (read.markStale()) {
                     clusters.nodes(read.clusterId())
                             .forEach(node -> persist.recordNodeError(
                                     node.getId(),
-                                    "The cluster did not answer within " + systemScrapeLimit.toSeconds() + " seconds.",
+                                    "The cluster did not answer within " + limit.toSeconds() + " seconds.",
                                     BrokerConnectionException.Kind.UNREACHABLE));
                 }
             } else if (read.read().isCompletedExceptionally()) {
@@ -402,36 +411,41 @@ public class ScrapeScheduler implements DisposableBean {
     }
 
     public void tierC() {
-        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
-            for (RegisteredCluster cluster : clusters.clusters()) {
-                UUID clusterId = cluster.getId();
-                if (systemScrape(clusterId).isPresent()) {
-                    continue; // tier B reads all of it, and files a queue under a node of its own choosing
-                }
-                fanOut(pool, manageableNodes(clusterId), "queue sweep", node -> sweepQueues(clusterId, node));
-                if (Thread.currentThread().isInterrupted()) {
-                    return; // out of time: this cluster was not read to the end, and the next ones not at all
-                }
-                eventPublisher.publishEvent(new ScrapeTierCompleted(clusterId, ScrapeTierCompleted.Tier.C));
+        List<ClusterRead> reads = new ArrayList<>();
+        for (RegisteredCluster cluster : clusters.owned()) {
+            UUID clusterId = cluster.getId();
+            if (systemScrape(clusterId).isPresent()) {
+                continue; // tier B reads all of it, and files a queue under a node of its own choosing
             }
+            startRead(
+                    clusterId,
+                    "sweep",
+                    () -> {
+                        fanOut(manageableNodes(clusterId), "queue sweep", node -> sweepQueues(clusterId, node));
+                        completed(clusterId, ScrapeTierCompleted.Tier.C);
+                    },
+                    false,
+                    reads);
         }
+        awaitReads(reads, sweepLimit);
     }
 
-    /** One cluster per virtual thread, so a slow seed on one cluster never delays another's. */
     public void discovery() {
-        try (ExecutorService pool = Executors.newVirtualThreadPerTaskExecutor()) {
-            for (RegisteredCluster cluster : clusters.clusters()) {
-                UUID clusterId = cluster.getId();
-                pool.submit(() -> {
-                    try {
-                        clusterService.rediscover(clusterId);
-                    } catch (RuntimeException e) {
-                        log.warn("Topology discovery failed for cluster {}: {}", clusterId, e.toString());
-                    }
-                    discoveryReads.read(clusterId);
-                });
-            }
+        List<ClusterRead> reads = new ArrayList<>();
+        for (RegisteredCluster cluster : clusters.owned()) {
+            UUID clusterId = cluster.getId();
+            startRead(clusterId, "discovery", () -> discover(clusterId), false, reads);
         }
+        awaitReads(reads, sweepLimit);
+    }
+
+    private void discover(UUID clusterId) {
+        try {
+            clusterService.rediscover(clusterId);
+        } catch (RuntimeException e) {
+            log.warn("Topology discovery failed for cluster {}: {}", clusterId, e.toString());
+        }
+        discoveryReads.read(clusterId);
     }
 
     // ---- per-node jobs ---------------------------------------------------
@@ -464,32 +478,44 @@ public class ScrapeScheduler implements DisposableBean {
             }
             throw e;
         }
-        persist.applyTierA(node.getId(), ha, cycle);
+        storing(() -> persist.applyTierA(node.getId(), ha, cycle));
     }
 
     private void scrapeHotQueues(UUID clusterId, ClusterNode node) {
-        QueuesPage page = listQueues(clusterId, node, Optional.empty());
-        upsert.upsertBatch(page.rows());
-        metrics.appendQueueSamples(page.rows());
-        streamSignals.afterQueueScrape(clusterId, page.rows());
+        store(clusterId, listQueues(clusterId, node, Optional.empty()).rows());
+    }
+
+    private void store(UUID clusterId, List<QueueRow> rows) {
+        storing(() -> {
+            upsert.upsertBatch(rows);
+            metrics.appendQueueSamples(rows);
+        });
+        streamSignals.afterQueueScrape(clusterId, rows);
+    }
+
+    private void storing(Runnable write) {
+        storing.acquireUninterruptibly();
+        try {
+            write.run();
+        } finally {
+            storing.release();
+        }
     }
 
     /**
      * Reads every page of the node's queues, each written as it arrives so memory holds one page, then
-     * reaps the rows the walk did not touch. A walk that fails or is interrupted part way reaps nothing:
+     * reaps the rows the walk did not touch. A walk that fails, or ends because the cluster moved, reaps nothing:
      * the next tick starts over. Each page is one POST through the node's rate limiter.
      */
     private void sweepQueues(UUID clusterId, ClusterNode node) {
         Instant sweepStart = upsert.now();
         Optional<String> next = Optional.empty();
         do {
-            if (Thread.currentThread().isInterrupted()) {
+            if (Thread.currentThread().isInterrupted() || !ownership.owns(clusterId)) {
                 return;
             }
             QueuesPage page = listQueues(clusterId, node, next);
-            upsert.upsertBatch(page.rows());
-            metrics.appendQueueSamples(page.rows());
-            streamSignals.afterQueueScrape(clusterId, page.rows());
+            store(clusterId, page.rows());
             next = page.next();
         } while (next.isPresent());
         int reaped = upsert.reapStale(node.getId(), sweepStart);
@@ -526,9 +552,9 @@ public class ScrapeScheduler implements DisposableBean {
                 .toList();
     }
 
-    private void fanOut(ExecutorService pool, List<ClusterNode> targets, String jobName, NodeJob job) {
+    private void fanOut(List<ClusterNode> targets, String jobName, NodeJob job) {
         List<Future<?>> futures = targets.stream()
-                .<Future<?>>map(node -> pool.submit(() -> runIsolated(node, jobName, job)))
+                .<Future<?>>map(node -> probes.submit(() -> runIsolated(node, jobName, job)))
                 .toList();
         for (Future<?> f : futures) {
             try {

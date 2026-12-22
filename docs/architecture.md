@@ -239,7 +239,13 @@ metrics are recorded per queue per sweep, under the broker SDK's standard keys â
 read off the subscription listing the sweep already fetched, so the set costs no
 additional broker call (ADR-0089). When a
 tier completes, `ScrapeTierCompleted` lets alerting evaluate its rules in the same
-thread, so ordering is what it was before the modules split.
+thread.
+
+Every tier, discovery included, runs on the replica that owns the cluster and reads
+its clusters side by side, each on a thread of its own. A cluster still being read is
+skipped, so one that does not answer delays only itself. Storing results and evaluating
+rules each have a few permits, which keeps a large estate from taking every database
+connection at once.
 
 ### Consumer health (derived read)
 
