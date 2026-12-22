@@ -89,7 +89,11 @@ export function eventsText(events: readonly NoticeEvent[]): string {
   // Two fit beside the other columns; of more, the first says the most and the rest are in the dialog.
   const most = labels.length > 2 ? 1 : labels.length;
   const more = labels.length - most;
-  return `${labels.slice(0, most).map(lower).join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+  const named = labels
+    .slice(0, most)
+    .map((label, i) => lower(label, i))
+    .join(', ');
+  return more > 0 ? `${named} and ${more} more` : named;
 }
 
 export const contentText = (content: NoticeRoute['content']) =>

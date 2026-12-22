@@ -1,10 +1,11 @@
+import { formatNumber } from '../../ui/number.ts';
 import type { ImportResult, PolicyFile } from './api.ts';
 
 type ImportedPolicy = ImportResult['policies'][number];
 type ImportedRoute = ImportResult['notificationRoutes'][number];
 
 export const counted = (count: number, one: string, many: string) =>
-  `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;
+  `${formatNumber(count)} ${count === 1 ? one : many}`;
 
 export const policies = (count: number) => counted(count, 'policy', 'policies');
 
