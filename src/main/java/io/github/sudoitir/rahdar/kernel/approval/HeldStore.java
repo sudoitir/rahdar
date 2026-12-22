@@ -49,7 +49,8 @@ class HeldStore {
             id, type, type_version, state, mode, auth_kind, provider_id, requester_id, requester_username, token_id,
             token_name, approver_id, approver_username, summary, approver_hint, decision_reason, outcome_detail, traits,
             params::text AS params, display::text AS display, effect::text AS effect, policy::text AS policy,
-            params_hash, sealed_payload, sealed_decision, cluster_id, environment_id, requested_at, expires_at,
+            params_hash, sealed_payload, sealed_decision, cluster_id, environment_id, also_cluster_ids,
+            requested_at, expires_at,
             decided_at, run_deadline, claimed_at, claimed_by, finished_at, request_audit_id, version""";
 
     private static final String SELECT_HELD = "SELECT " + COLUMNS + " FROM held_operation";
@@ -92,6 +93,7 @@ class HeldStore {
             byte[] sealedPayload,
             UUID clusterId,
             UUID environmentId,
+            List<UUID> alsoClusterIds,
             Duration ttl,
             long requestAuditId) {
 
@@ -213,9 +215,9 @@ class HeldStore {
                         INSERT INTO held_operation (id, type, type_version, mode, auth_kind, provider_id, requester_id,
                             requester_username, token_id, token_name, summary, approver_hint, traits, params,
                             display, effect, policy, params_hash, sealed_payload, cluster_id, environment_id,
-                            expires_at, request_audit_id)
+                            expires_at, request_audit_id, also_cluster_ids)
                         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, ?::jsonb, ?::jsonb, ?::jsonb, ?, ?, ?,
-                            ?, now() + make_interval(secs => ?), ?)
+                            ?, now() + make_interval(secs => ?), ?, ?)
                         ON CONFLICT (requester_id, params_hash) WHERE state IN ('HELD', 'APPROVED', 'EXECUTING')
                         DO NOTHING""", ps -> {
                     ps.setObject(1, held.id());
@@ -249,6 +251,14 @@ class HeldStore {
                     ps.setObject(21, held.environmentId());
                     ps.setDouble(22, held.ttl().toMillis() / 1000.0);
                     ps.setLong(23, held.requestAuditId());
+                    ps.setArray(
+                            24,
+                            held.alsoClusterIds() == null
+                                    ? null
+                                    : ps.getConnection()
+                                            .createArrayOf(
+                                                    "uuid",
+                                                    held.alsoClusterIds().toArray()));
                 })
                 == 1;
     }
@@ -388,6 +398,7 @@ class HeldStore {
                 rs.getBytes("sealed_decision"),
                 rs.getObject("cluster_id", UUID.class),
                 rs.getObject("environment_id", UUID.class),
+                ids(rs.getArray("also_cluster_ids")),
                 instant(rs, "requested_at"),
                 instant(rs, "expires_at"),
                 instant(rs, "decided_at"),
@@ -409,6 +420,10 @@ class HeldStore {
                 .forType(type)
                 .map(operation -> GateEngine.redact(canonical, operation.redactedPaths()))
                 .orElse(canonical);
+    }
+
+    private static List<UUID> ids(Array array) throws SQLException {
+        return array == null ? null : List.of((UUID[]) array.getArray());
     }
 
     private static Set<Trait> traits(Array array) throws SQLException {

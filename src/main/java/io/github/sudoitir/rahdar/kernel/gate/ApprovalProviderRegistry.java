@@ -117,6 +117,11 @@ public class ApprovalProviderRegistry implements PluginBridge {
         return armed().map(Armed::id);
     }
 
+    /** The plugin that decides now, running or not; empty when the built-in provider or nobody does. */
+    public Optional<String> armedPluginId() {
+        return armed().filter(armed -> !armed.builtIn()).map(Armed::id);
+    }
+
     /** The permission the {@link #armed()} provider's approvers hold; empty when no provider is armed. */
     public Optional<String> armedApproverPermission() {
         return armed().map(Armed::approverPermission);

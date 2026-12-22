@@ -70,6 +70,7 @@ public class NotificationChannelService {
     private final ObjectMapper json;
     private final OperationGate gate;
     private final AuditedChange changes;
+    private final ApprovalRouteStore approvalRoutes;
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.feature.alerting.AlertPermissions).ALERT_READ)")
     @Transactional(readOnly = true)
@@ -128,12 +129,16 @@ public class NotificationChannelService {
     /**
      * What the gate holds of deleting a channel.
      *
-     * @param rulesKey names exactly the rules that notify it; there can be too many to hold their ids
+     * @param rulesKey names exactly the rules that notify it, and what it is told about approval requests; there can be
+     *     too many rules to hold their ids
      */
     record ChannelDeleteParams(UUID channelId, NotificationChannelFacts before, long boundRules, String rulesKey) {}
 
     /** The rules that notify a channel, by id. */
     private record Notifying(List<UUID> ruleIds) {}
+
+    /** The same for a channel that is also told about approval requests. */
+    private record NotifyingAndTelling(List<UUID> ruleIds, ApprovalRoute.Facts approvals) {}
 
     @PreAuthorize(ALERT_WRITE)
     public NotificationChannelView create(NotificationChannelRequest request) {
@@ -186,7 +191,15 @@ public class NotificationChannelService {
         NotificationChannelEntity channel = requireChannel(channelId);
         Notifying rules = rulesNotifying(channelId);
         return new ChannelDeleteParams(
-                channelId, NotificationChannelFacts.of(channel), rules.ruleIds().size(), SeenState.key(rules));
+                channelId, NotificationChannelFacts.of(channel), rules.ruleIds().size(), keyOf(channelId, rules));
+    }
+
+    private String keyOf(UUID channelId, Notifying rules) {
+        return approvalRoutes
+                .find(channelId)
+                .map(routed -> SeenState.key(new NotifyingAndTelling(
+                        rules.ruleIds(), routed.route().facts())))
+                .orElseGet(() -> SeenState.key(rules));
     }
 
     /** The key of the channel as it is now, for a request that is held: another key refuses it. */
@@ -279,7 +292,7 @@ public class NotificationChannelService {
                 channels.lockForDelete(p.channelId());
                 NotificationChannelEntity channel = requireUnchanged(p.channelId(), p.before());
                 SeenState.requireSame(p, planDelete(p.channelId()));
-                channels.delete(channel); // cascades alert_rule_channel
+                channels.delete(channel); // cascades alert_rule_channel and approval_notice_route
                 return p.channelId();
             });
         });

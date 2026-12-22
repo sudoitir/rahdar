@@ -4,6 +4,7 @@ import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertDeli
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertDeliveryRepository;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.NotificationChannelRepository;
 import io.github.sudoitir.rahdar.kernel.core.RahdarProperties;
+import io.github.sudoitir.rahdar.kernel.plugin.PluginInstallStatus;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginScopedBeans;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
@@ -12,7 +13,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,10 +32,15 @@ import tools.jackson.databind.ObjectMapper;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class OutboundNoticeService implements PluginScopedBeans {
 
     static final String BEAN_NAME = "outboundNotices";
     static final String TYPE = "notice";
+
+    /** The statuses a plugin is meant to run in, as the text of a PostgreSQL array. */
+    private static final String DESIRED_ACTIVE =
+            PluginInstallStatus.desiredActiveDbValues().stream().collect(Collectors.joining(",", "{", "}"));
 
     private final AlertDeliveryRepository deliveries;
     private final NotificationChannelRepository channels;
@@ -57,7 +65,11 @@ public class OutboundNoticeService implements PluginScopedBeans {
         if (!channels.existsById(channelId)) {
             throw new IllegalArgumentException("Unknown notification channel " + channelId + ".");
         }
-        String payload = payload(source, notice, Instant.now());
+        if (switchedOff(source)) {
+            log.info("A notice of the plugin {} is dropped, because the plugin is switched off", source);
+            return;
+        }
+        String payload = body(source, notice);
         if (payload.getBytes(StandardCharsets.UTF_8).length > OutboundNotices.MAX_BYTES) {
             throw new IllegalArgumentException(
                     "A notice is larger than " + OutboundNotices.MAX_BYTES + " bytes as JSON.");
@@ -82,7 +94,20 @@ public class OutboundNoticeService implements PluginScopedBeans {
         }
     }
 
-    private String payload(String source, NoticeMessage notice, Instant at) {
+    /**
+     * A plugin runs for a moment after it was disabled. What it did until then is taken over by others in that very commit
+     * (ADR-0302), and a notice it still sends about it would be the second one.
+     */
+    private boolean switchedOff(String source) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM plugin_install WHERE id = ? AND status <> ALL (?::text[]))",
+                Boolean.class,
+                source,
+                DESIRED_ACTIVE));
+    }
+
+    /** The notice as it is queued: the exact body a webhook receives. */
+    public String body(String source, NoticeMessage notice) {
         Map<String, Object> payload = new LinkedHashMap<>();
         payload.put("type", TYPE);
         payload.put("source", source);
@@ -95,7 +120,7 @@ public class OutboundNoticeService implements PluginScopedBeans {
                 .toList();
         payload.put("facts", facts);
         payload.put("url", notice.url() != null && rahdar.hasPublicUrl() ? rahdar.publicUrl() + notice.url() : null);
-        payload.put("sentAt", at.toString());
+        payload.put("sentAt", Instant.now().toString());
         return mapper.writeValueAsString(payload);
     }
 }
