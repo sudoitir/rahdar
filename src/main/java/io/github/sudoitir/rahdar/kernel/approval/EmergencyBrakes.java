@@ -22,7 +22,7 @@ public class EmergencyBrakes implements SmartInitializingSingleton {
 
     /** The types that are never held. */
     public static final Set<String> TYPES =
-            Set.of("cluster.reset-write-evidence", "token.revoke-any", "user.session.end", "user.session.end-all");
+            Set.of("cluster.check-features", "token.revoke-any", "user.session.end", "user.session.end-all");
 
     private final GatedOperationRegistry operations;
 

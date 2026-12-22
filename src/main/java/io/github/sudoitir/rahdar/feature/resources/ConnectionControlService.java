@@ -82,6 +82,7 @@ public class ConnectionControlService {
     private final BrokerCommands commands;
     private final BrokerGateway gateway;
     private final OperationGate gate;
+    private final SharedLists lists;
 
     /**
      * What the gate holds of a close: the target, and whom it disconnects as the broker reported when it was asked
@@ -413,6 +414,7 @@ public class ConnectionControlService {
     }
 
     private void publishTopics(UUID clusterId) {
+        lists.forget(clusterId);
         sseHub.publish(clusterId, "connections");
         sseHub.publish(clusterId, "channels");
         sseHub.publish(clusterId, "consumers");

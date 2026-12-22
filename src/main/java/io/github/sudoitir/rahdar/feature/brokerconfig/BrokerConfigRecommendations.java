@@ -127,9 +127,13 @@ public final class BrokerConfigRecommendations {
      *     with no seed, which the caller reports rather than applying blind.
      * @param account the roles of the account Rahdar connects to Core with, or why the broker could
      *     not report them (ADR-0177)
+     * @param writeRefused whether the broker has refused the management account a write
      */
     public static Recommendations from(
-            BrokerCapabilities capabilities, ObservedNodeConfig observed, BrokerAccountRoles.Read account) {
+            BrokerCapabilities capabilities,
+            ObservedNodeConfig observed,
+            BrokerAccountRoles.Read account,
+            boolean writeRefused) {
         boolean seeded = observed != null && observed.readable();
         Map<String, Object> catchAll = seeded ? observed.addressSettings().getOrDefault("#", Map.of()) : Map.of();
         List<Recommendation> out = new ArrayList<>();
@@ -189,13 +193,14 @@ public final class BrokerConfigRecommendations {
                 List.of(),
                 BrokerXmlSnippets.NOTIFICATION_PLUGIN));
 
-        if (capabilities.managementWrite().status() == CapabilityStatus.UNAVAILABLE) {
+        if (writeRefused) {
             out.add(new Recommendation(
                     "managementWrite",
                     "Grant this account management-write access",
-                    "Two gates refuse independently: the broker's security settings on"
-                            + " activemq.management, and the console/Jolokia layer in front of them, which"
-                            + " needs a role granted in artemis-roles.properties. A cluster that cannot write"
+                    "Three gates refuse independently: the broker's security settings on"
+                            + " activemq.management, the console/Jolokia layer in front of them, which"
+                            + " needs a role granted in artemis-roles.properties, and management.xml, which can"
+                            + " refuse single operations. A cluster that cannot write"
                             + " also cannot apply this for itself.",
                     false,
                     null,

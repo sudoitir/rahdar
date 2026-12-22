@@ -189,6 +189,12 @@ final class RabbitMqBrokers implements AutoCloseable {
                 "grant " + user + " on " + vhost);
     }
 
+    void tags(String name, String tags) {
+        require(
+                call("PUT", "/api/users/" + encode(name), "{\"password\":\"x\",\"tags\":\"" + tags + "\"}"),
+                "tag user " + name);
+    }
+
     void user(String name) {
         require(call("PUT", "/api/users/" + encode(name), "{\"password\":\"x\",\"tags\":\"\"}"), "create user " + name);
     }

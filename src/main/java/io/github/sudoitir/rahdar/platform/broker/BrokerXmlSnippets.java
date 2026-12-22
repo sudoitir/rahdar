@@ -236,7 +236,7 @@ public final class BrokerXmlSnippets {
      * (ADR-0049 D5) — shown when a write has been refused for an authorization
      * reason.
      *
-     * <p>Two separate gates refuse independently, and an operator who fixes only one
+     * <p>Three separate gates refuse independently, and an operator who fixes only one
      * still cannot write:
      *
      * <ul>
@@ -245,7 +245,9 @@ public final class BrokerXmlSnippets {
      *       themselves check;
      *   <li>the console/Jolokia layer in front of them, which refuses with a bare
      *       HTTP 403 before the broker sees the call at all — so the user must also
-     *       hold a role the console admits.
+     *       hold a role the console admits;
+     *   <li>the {@code role-access} of {@code management.xml}, which allows or refuses one
+     *       operation at a time (ADR-0294).
      * </ul>
      */
     public static final String MANAGEMENT_SECURITY_SETTING = """
@@ -262,6 +264,15 @@ public final class BrokerXmlSnippets {
                  is reached, so the management user must hold a role it admits. Grant
                  it in etc/artemis-roles.properties, e.g.:
                    amq = <your-management-user>
+            -->
+
+            <!-- 3. etc/management.xml can refuse single operations. Give the user's role
+                 the one that was refused, e.g. for diverts:
+                   <role-access>
+                     <match domain="org.apache.activemq.artemis">
+                       <access method="createDivert" roles="amq"/>
+                     </match>
+                   </role-access>
             -->
             """;
 

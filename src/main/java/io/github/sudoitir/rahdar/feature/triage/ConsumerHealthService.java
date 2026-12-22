@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth.Source;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth.Verdict;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.core.SharedReads;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
@@ -82,6 +83,8 @@ public class ConsumerHealthService {
     private final ClusterKinds kinds;
     private final UnattendedQueues unattended;
 
+    private final SharedReads<UUID, List<ConsumerHealth>> shared = new SharedReads<>();
+
     /**
      * Every queue in the cluster, ranked worst-first unless the caller asked for another
      * order. A request path, so it keeps to the queues the caller may read before ranking, paging or counting.
@@ -89,7 +92,7 @@ public class ConsumerHealthService {
     public PagedView<ConsumerHealth> page(UUID clusterId, ResourceQuery query) {
         clusterAccess.requireVisible(clusterId);
         ResourceFilter readable = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
-        List<ConsumerHealth> rows = evaluated(clusterId);
+        List<ConsumerHealth> rows = shared(clusterId);
         List<ConsumerHealth> matched = rows.stream()
                 .filter(h -> readable.readable(h.subscription()))
                 .filter(h -> query.matches(h.subscription()) || query.matches(h.destination()))
@@ -110,7 +113,7 @@ public class ConsumerHealthService {
     public Optional<ConsumerHealth> forSubscription(UUID clusterId, String subscriptionId) {
         clusterAccess.requireResource(
                 clusterId, ResourceRef.subscription(ResourceIds.nameOf(subscriptionId)), Permissions.SUBSCRIPTION_READ);
-        return evaluated(clusterId).stream()
+        return shared(clusterId).stream()
                 .filter(h -> h.subscriptionId().equals(subscriptionId))
                 .findFirst();
     }
@@ -125,15 +128,27 @@ public class ConsumerHealthService {
         return evaluated(clusterId);
     }
 
+    /**
+     * As {@link #evaluate}, for a screen: everybody who looks at the cluster at about the same time gets one evaluation.
+     * It holds every queue, so a caller keeps to those the person may read. An alert rule judges the newest readings and
+     * uses {@link #evaluate}.
+     */
+    public List<ConsumerHealth> shared(UUID clusterId) {
+        return shared.get(clusterId, () -> evaluated(clusterId));
+    }
+
     private List<ConsumerHealth> evaluated(UUID clusterId) {
+        return judged(clusterId, queues.rollUp(clusterId));
+    }
+
+    /** As {@link #evaluate}, for a caller that has just read the cluster's subscriptions and need not read them twice. */
+    public List<ConsumerHealth> judged(UUID clusterId, List<SubscriptionView> rows) {
         // Unguarded on purpose: this is also the scheduler's path. The alert evaluator
         // runs on a scrape thread with no authenticated principal, so a permission check
         // here protects nothing and fails as a 404 about a cluster that plainly exists.
         // The guard belongs at the request boundary — page() and forSubscription() apply it —
         // which is the same split the other alert conditions make by reading
         // subscription_snapshot directly.
-        List<SubscriptionView> rows = queues.rollUp(clusterId);
-
         Instant to = Instant.now();
         Instant from = to.minus(cadence.slopeWindow());
 

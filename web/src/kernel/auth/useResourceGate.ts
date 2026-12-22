@@ -15,7 +15,7 @@ export interface ResourceAccess {
  * <p>`hidden` when the cluster cannot do it (its feature, or a kind that lacks the verb: ADR-0258), and when the caller
  * cannot take the action anywhere on the cluster, which is not theirs to be offered. Otherwise the control is shown, and
  * `verdict` is blocked, with the permission and whom to ask, when this resource is one the action is not allowed on
- * (the row's `allowedActions`). Without a row the cluster-level answer decides. A feature not yet established leaves
+ * (the row's `allowedActions`), or with the broker's refusal when it refuses the connection's account. Without a row the cluster-level answer decides. A feature not yet established leaves
  * the control enabled, with `uncertain`.
  */
 export function useResourceGate(options: {
@@ -40,12 +40,13 @@ export function useResourceGate(options: {
   if ((kind && refusal) || (feature !== undefined && status.known && !status.visible)) {
     return { hidden: true, verdict: refusal ?? { kind: 'allowed', uncertain: false } };
   }
+  const verdict = permissionGate(permitted, label, {
+    loading: loading || pending,
+    denial: resource ? { permission, noun, owner: resource.ownerTeam?.name } : undefined,
+    uncertain: status.uncertain,
+  });
   return {
     hidden: !loading && !canAnywhere(permission, clusterId),
-    verdict: permissionGate(permitted, label, {
-      loading: loading || pending,
-      denial: resource ? { permission, noun, owner: resource.ownerTeam?.name } : undefined,
-      uncertain: status.uncertain,
-    }),
+    verdict: verdict.kind === 'allowed' ? (status.refusal ?? verdict) : verdict,
   };
 }

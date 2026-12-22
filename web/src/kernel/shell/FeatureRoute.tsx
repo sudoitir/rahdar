@@ -3,6 +3,7 @@ import { useParams } from '@tanstack/react-router';
 
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
+import { FeatureRefusedNotice } from './FeatureRefusedNotice.tsx';
 import { FeatureUnavailable } from './FeatureUnavailable.tsx';
 import { supportedFeaturesLink, useClusterFeature } from './useClusterFeature.ts';
 import { useClusterKinds } from './useClusterSystem.ts';
@@ -17,7 +18,7 @@ const VIEW_BLOCK_SIZE = '24rem';
  * cannot, and why, when it cannot. It waits for the cluster, because a claim about what it can do is made only once it
  * is known.
  *
- * <p>Two things are said over a view that stays. A feature that stops being available while its page is open does not
+ * <p>Three things are said over a view that stays. A read the broker refuses the connection's account says so. A feature that stops being available while its page is open does not
  * replace the page under the operator: the page stays, with a notice that says why, and its controls go away. A read that
  * only some nodes report says which do not, for as long as they differ.
  */
@@ -55,6 +56,7 @@ export function FeatureRoute({ feature, children }: Readonly<{ feature: string; 
   const behind = status.entry.nodes.filter((n) => !n.supported && !n.unknown);
   return (
     <>
+      <FeatureRefusedNotice status={status} />
       {status.entry.state === 'AVAILABLE' && behind.length > 0 ? (
         <Notice
           tone="info"

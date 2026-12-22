@@ -53,6 +53,7 @@ class BrokerCommandsRefusalTest {
     private Command command() {
         return Command.builder()
                 .clusterId(CLUSTER)
+                .feature("subscriptions.manage")
                 .permission("subscription:purge")
                 .resources(List.of(ResourceRef.subscription("orders.in")))
                 .auditAction("PURGE_QUEUE")

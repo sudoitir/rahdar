@@ -3,7 +3,9 @@ package io.github.sudoitir.rahdar.feature.estate;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -33,6 +35,10 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.ObjectProvider;
 
@@ -122,6 +128,63 @@ class EstateDigestsTest {
     }
 
     @Test
+    void anOlderDigestIsServedWhileTheNextOneIsBuiltAndNotForLong() {
+        build();
+        AtomicLong now = new AtomicLong();
+        digests.clock = now::get;
+        AtomicInteger builds = new AtomicInteger();
+        CountDownLatch second = new CountDownLatch(1);
+        when(aggregator.rollUp(id)).thenAnswer(_ -> {
+            if (builds.incrementAndGet() == 2) {
+                second.await();
+            }
+            return List.of();
+        });
+        EstateDigests.Digest first = digests.of(cluster);
+
+        now.addAndGet(EstateDigests.TTL.toNanos() + 1);
+        assertThat(digests.of(cluster)).isSameAs(first);
+        assertThat(digests.of(cluster)).isSameAs(first);
+        second.countDown();
+        await().until(() -> digests.of(cluster) != first);
+        assertThat(builds).hasValue(2);
+
+        EstateDigests.Digest next = digests.of(cluster);
+        now.addAndGet(EstateDigests.SERVED_FOR.toNanos());
+        assertThat(digests.of(cluster)).isNotSameAs(next);
+        assertThat(builds).hasValue(3);
+    }
+
+    @Test
+    void aFailedBuildNeitherReplacesAGoodDigestNorIsServedOnceItIsOld() {
+        build();
+        AtomicLong now = new AtomicLong();
+        digests.clock = now::get;
+        AtomicInteger builds = new AtomicInteger();
+        AtomicBoolean broken = new AtomicBoolean();
+        when(aggregator.rollUp(id)).thenAnswer(_ -> {
+            builds.incrementAndGet();
+            if (broken.get()) {
+                throw new IllegalStateException("cache unreadable");
+            }
+            return List.of();
+        });
+        EstateDigests.Digest good = digests.of(cluster);
+
+        broken.set(true);
+        now.addAndGet(EstateDigests.TTL.toNanos() + 1);
+        digests.of(cluster);
+        await().until(() -> builds.get() >= 2);
+        assertThat(digests.of(cluster)).isSameAs(good);
+
+        now.addAndGet(EstateDigests.SERVED_FOR.toNanos());
+        assertThat(digests.of(cluster).readable()).isFalse();
+        broken.set(false);
+        now.addAndGet(EstateDigests.TTL.toNanos() + 1);
+        assertThat(digests.of(cluster).readable()).isTrue();
+    }
+
+    @Test
     void aBuildThatFailsWithAnExceptionIsAnUnavailableDigestNotAnError() {
         build();
         when(aggregator.rollUp(id)).thenThrow(new IllegalStateException("cache unreadable"));
@@ -171,7 +234,7 @@ class EstateDigestsTest {
         ConsumerHealth healthy = verdict("ok", Verdict.HEALTHY, 9);
         ConsumerHealth none = verdict("nobody", Verdict.NO_CONSUMERS, 3);
         ConsumerHealth unknown = verdict("unknown", Verdict.NO_CONSUMERS, null);
-        when(healthService.evaluate(id)).thenReturn(List.of(stalled, idle, healthy, none, unknown));
+        when(healthService.judged(eq(id), any())).thenReturn(List.of(stalled, idle, healthy, none, unknown));
 
         EstateDigests.Digest digest = digests.of(cluster);
 
@@ -183,7 +246,7 @@ class EstateDigestsTest {
         healthProvider = provider(healthService);
         build();
         when(aggregator.rollUp(id)).thenReturn(List.of());
-        when(healthService.evaluate(id)).thenThrow(new IllegalStateException("no samples"));
+        when(healthService.judged(eq(id), any())).thenThrow(new IllegalStateException("no samples"));
 
         assertThat(digests.of(cluster).stalled()).isEmpty();
     }

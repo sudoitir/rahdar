@@ -132,8 +132,9 @@ public class BrokerCommands {
      * @param preflight {@code null} for a command with nothing to check first
      * @param requires the first release that has the operation, or {@code null}. The command waits for every node:
      *     when one that takes it runs an older release it is refused as a whole and names them (ADR-0258)
-     * @param feature the cluster feature the command acts through, or {@code null}: it is refused up front, with the
-     *     reason the Supported features list gives, when the cluster's ledger says it is unavailable (ADR-0258)
+     * @param feature the cluster feature the command acts through. It is refused up front, with the reason the Supported
+     *     features list gives, when the cluster's ledger says it is unavailable (ADR-0258), and what the broker answers
+     *     is remembered for it: a refusal of the account, and the success that ends one (ADR-0294)
      * @param auditDetail shapes the per-node outcomes into the audit row's detail
      * @param signal the topic signal published after commit
      */
@@ -157,6 +158,7 @@ public class BrokerCommands {
             Runnable signal) {
 
         public Command {
+            Objects.requireNonNull(feature, "feature");
             resources = resources == null ? List.of() : List.copyOf(resources);
             params = params == null ? Map.of() : params;
             auditDetail = auditDetail == null ? nodes -> nodes : auditDetail;
@@ -165,6 +167,20 @@ public class BrokerCommands {
     }
 
     private record Target(ClusterNode node, boolean live) {}
+
+    /**
+     * A node's failure of a step that acts through another feature than its command does, such as removing a divert before
+     * its queue: a refusal of the account is that feature's (ADR-0294).
+     */
+    public static final class StepFailure extends BrokerConnectionException {
+
+        private final String feature;
+
+        public StepFailure(String feature, BrokerConnectionException failure, String message) {
+            super(failure.kind(), message, failure);
+            this.feature = feature;
+        }
+    }
 
     public LifecycleOutcome run(Command c) {
         // Opened first, so a change the caller may not make leaves a REFUSED event rather than none.
@@ -185,10 +201,7 @@ public class BrokerCommands {
             throw e;
         }
         try {
-            if (c.feature() != null) {
-                features.require(
-                        c.clusterId(), c.feature(), clusterAccess.holds(c.clusterId(), Permissions.CLUSTER_READ));
-            }
+            features.require(c.clusterId(), c.feature(), clusterAccess.holds(c.clusterId(), Permissions.CLUSTER_READ));
             targets = targets(c.clusterId());
             requireRelease(c, targets);
         } catch (RuntimeException e) {
@@ -342,24 +355,25 @@ public class BrokerCommands {
         }
         try {
             NodeStatus status = translated(() -> c.action().apply(targetOf(clusterId, t.node())));
-            capabilities.recordWriteSucceeded(clusterId);
+            if (status == NodeStatus.APPLIED) {
+                capabilities.recordWriteApplied(clusterId, nodeId, c.feature());
+            }
             // The preflight's warning stays on the result, so what the preview stated beside
             // this node is still stated once it has happened — in the audit row too.
             return new NodeOutcome(
                     nodeId, nodeName, status, status == NodeStatus.APPLIED ? estimated : null, check.warning());
         } catch (ManagementRefusal e) {
             if (e.kind() == ManagementRefusal.Kind.ALREADY) {
-                // Already in the requested state. The broker answered, so this is still
-                // evidence the connection can write.
-                capabilities.recordWriteSucceeded(clusterId);
+                // Already in the requested state, which a read may have shown: no evidence that the account can write.
                 return new NodeOutcome(nodeId, nodeName, NodeStatus.ALREADY, null, null);
             }
             // An argument refusal says the request is wrong, not that the connection
             // cannot write — it must never disable the capability (D5).
             return NodeOutcome.failed(nodeId, nodeName, e.getMessage());
         } catch (BrokerConnectionException e) {
-            if (e.kind() == BrokerConnectionException.Kind.CREDENTIALS_REJECTED) {
-                capabilities.recordWriteRefused(clusterId, e.getMessage());
+            if (e.refusedOperation()) {
+                String feature = e instanceof StepFailure step ? step.feature : c.feature();
+                capabilities.recordWriteRefused(clusterId, nodeId, feature, e.getMessage());
             }
             return NodeOutcome.failed(nodeId, nodeName, e.getMessage());
         }

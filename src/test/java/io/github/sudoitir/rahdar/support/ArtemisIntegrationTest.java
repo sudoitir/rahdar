@@ -13,7 +13,6 @@ import io.github.sudoitir.openbroker.NodeSpec;
 import io.github.sudoitir.openbroker.Plane;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
-import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.support.wire.WireRecorder;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisNode;
@@ -47,8 +46,7 @@ import org.testcontainers.utility.MountableFile;
 public abstract class ArtemisIntegrationTest {
 
     /** The broker under test; CI sets {@code artemis.image} once per supported-range end. */
-    public static final String IMAGE =
-            System.getProperty("artemis.image", "apache/artemis:" + BrokerVersion.LATEST_TESTED);
+    public static final String IMAGE = ArtemisBrokers.IMAGE;
 
     public static final String BROKER_USER = "artemis";
     public static final String BROKER_PASSWORD = "artemis";

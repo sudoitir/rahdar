@@ -32,11 +32,14 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.Semaphore;
+import java.util.function.LongSupplier;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -60,6 +63,12 @@ public class EstateDigests {
 
     public static final Duration RATE_WINDOW = Duration.ofHours(1);
     public static final Duration RATE_STEP = Duration.ofMinutes(2);
+
+    /** How old a digest may be and still be served while the next one is built; after that, whoever asks waits. */
+    static final Duration SERVED_FOR = TTL.multipliedBy(4);
+
+    /** How many digests are built at once for nobody in particular, so the estate never takes the database pool. */
+    private static final int BUILT_AHEAD_AT_ONCE = 2;
 
     /** The most health notes a digest keeps; the rest are counted. */
     public static final int MAX_NOTES = 5;
@@ -133,7 +142,16 @@ public class EstateDigests {
         }
     }
 
-    private record Held(CompletableFuture<Digest> digest, long freshUntil) {}
+    private record Held(CompletableFuture<Digest> digest, long freshUntil) {
+
+        /** Whether it can be shown while the next one is built. */
+        boolean servable(long now) {
+            return digest.isDone()
+                    && !digest.isCompletedExceptionally()
+                    && digest.join().readable()
+                    && now - freshUntil < SERVED_FOR.minus(TTL).toNanos();
+        }
+    }
 
     /** The level and reachability a cluster was last seen at, and when this replica first saw them. */
     private record SeenAt(ClusterHealth.Level level, ClusterReach.ReachState reach, Instant since) {}
@@ -150,20 +168,40 @@ public class EstateDigests {
 
     private final ConcurrentMap<UUID, Held> held = new ConcurrentHashMap<>();
 
+    /** The clusters whose next digest is being built while the last one is served. */
+    private final Set<UUID> ahead = ConcurrentHashMap.newKeySet();
+
+    private final Semaphore turns = new Semaphore(BUILT_AHEAD_AT_ONCE);
+
+    /** Set by tests. */
+    LongSupplier clock = System::nanoTime;
+
     /** In memory only (ADR-0245): pruned to the registered clusters, and reset when a cluster's level changes. */
     private final ConcurrentMap<UUID, SeenAt> healthSince = new ConcurrentHashMap<>();
 
     private final NodeWatch nodeWatch = new NodeWatch();
 
-    /** The cluster's digest, shared with every request within {@link #TTL}; concurrent requests wait for one build. */
+    /**
+     * The cluster's digest, shared with every request within {@link #TTL}. One that is older is still given, up to
+     * {@link #SERVED_FOR}, while the next one is built, so that nobody waits for an estate to be read again; without one
+     * to give, concurrent requests wait for one build.
+     */
     public Digest of(RegisteredCluster cluster) {
         UUID id = cluster.getId();
-        long now = System.nanoTime();
+        long now = clock.getAsLong();
+        Held current = held.get(id);
+        if (current != null && current.freshUntil() - now > 0) {
+            return joined(current.digest());
+        }
+        if (current != null && current.servable(now)) {
+            buildAhead(cluster);
+            return joined(current.digest());
+        }
         CompletableFuture<Digest> mine = new CompletableFuture<>();
         Held winner = held.compute(
                 id,
-                (k, current) ->
-                        current != null && current.freshUntil() > now ? current : new Held(mine, now + TTL.toNanos()));
+                (k, other) ->
+                        other != null && other.freshUntil() - now > 0 ? other : new Held(mine, now + TTL.toNanos()));
         if (winner.digest() == mine) {
             try {
                 mine.complete(buildWithoutCaller(cluster));
@@ -173,8 +211,44 @@ public class EstateDigests {
                 mine.completeExceptionally(failure);
             }
         }
+        return joined(winner.digest());
+    }
+
+    /** Builds the next digest beside the one still served, unless that is under way. */
+    private void buildAhead(RegisteredCluster cluster) {
+        UUID id = cluster.getId();
+        if (!ahead.add(id)) {
+            return;
+        }
+        Thread.ofVirtual().name("estate-digest").start(() -> {
+            try {
+                turns.acquire();
+                try {
+                    Digest next = buildWithoutCaller(cluster);
+                    if (!next.readable()) {
+                        return; // the last one still says more, for as long as it is served
+                    }
+                    // Not put back for a cluster that was removed in the meantime.
+                    held.computeIfPresent(
+                            id,
+                            (k, old) -> new Held(
+                                    CompletableFuture.completedFuture(next), clock.getAsLong() + TTL.toNanos()));
+                } finally {
+                    turns.release();
+                }
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            } catch (RuntimeException e) {
+                log.warn("The next digest of cluster {} could not be built: {}", id, e.toString());
+            } finally {
+                ahead.remove(id);
+            }
+        });
+    }
+
+    private static Digest joined(CompletableFuture<Digest> digest) {
         try {
-            return winner.digest().join();
+            return digest.join();
         } catch (CompletionException e) {
             if (e.getCause() instanceof RuntimeException cause) {
                 throw cause;
@@ -277,7 +351,7 @@ public class EstateDigests {
             log.debug("Health of cluster {} not judged: {}", id, e.toString());
         }
         List<SubscriptionView> rows = aggregator.rollUp(id);
-        List<ConsumerHealth> verdicts = verdicts(id);
+        List<ConsumerHealth> verdicts = verdicts(id, rows);
         Map<String, SubscriptionStanding> standings = verdicts.stream()
                 .collect(Collectors.toMap(ConsumerHealth::subscriptionId, EstateDigests::standing, (a, _) -> a));
         List<SubscriptionRow> slim = rows.stream()
@@ -351,10 +425,10 @@ public class EstateDigests {
     }
 
     /** Every subscription's verdict; empty when consumer health is off or could not judge. */
-    private List<ConsumerHealth> verdicts(UUID id) {
+    private List<ConsumerHealth> verdicts(UUID id, List<SubscriptionView> rows) {
         try {
             ConsumerHealthService service = consumerHealth.getIfAvailable();
-            return service == null ? List.of() : service.evaluate(id);
+            return service == null ? List.of() : service.judged(id, rows);
         } catch (RuntimeException e) {
             log.debug("Verdicts of cluster {} not judged: {}", id, e.toString());
             return List.of();

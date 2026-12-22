@@ -173,6 +173,25 @@ describe('BulkActionBar', () => {
     expect(await screen.findByText(/Destroy subscriptions and destinations/)).toBeInTheDocument();
   });
 
+  it('offers a purge while the broker refuses the account to change the subscriptions themselves', async () => {
+    server.use(
+      meHandler(),
+      http.get('*/api/v1/clusters/c1', () =>
+        HttpResponse.json({
+          id: 'c1',
+          name: 'c1',
+          topology: { nodes: [] },
+          features: ledger({ 'subscriptions.manage': { state: 'REFUSED', reason: 'Refused.' } }),
+        }),
+      ),
+    );
+    renderWithProviders(<Bar />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Delete…' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Why deleting these subscriptions is unavailable' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Purge…' })).toBeEnabled();
+  });
+
   it('offers every action disabled while nothing is selected', async () => {
     server.use(meHandler(), clusterHandler());
     const { rerender } = renderWithProviders(<Bar />);
