@@ -178,6 +178,14 @@ fi
 db_user=$(dc exec -T postgres printenv POSTGRES_USER)
 db_name=$(dc exec -T postgres printenv POSTGRES_DB)
 
+# A release without commit_counter (ADR-0296) would lose track of which audit records its plugins have, once its server is a new one.
+[ -n "$(psql_ -c "SELECT to_regclass('commit_counter')")" ] \
+  || die "This Rahdar release cannot follow its audit trail to a new server. Nothing was changed.
+  Set RAHDAR_IMAGE in $env_given to the newest release (https://github.com/sudoitir/rahdar/releases) and start it:
+    docker compose --env-file $env_given ${files[*]} pull
+    docker compose --env-file $env_given ${files[*]} up -d --wait
+  Then run this again."
+
 # A dump holds one database, without what belongs to the server.
 extra=$(psql_ -c "SELECT 'role ' || rolname FROM pg_roles WHERE rolname !~ '^pg_' AND rolname <> current_user
   UNION ALL SELECT 'database ' || datname FROM pg_database WHERE NOT datistemplate AND datname NOT IN (current_database(), 'postgres')
