@@ -60,6 +60,10 @@ public class HeldMaintenance {
 
     static final String CLUSTER_DELETED = "The cluster was deleted, so this request was cancelled.";
 
+    /**
+     * Stable, word for word: it is stored with the request and in its event ({@code HeldEvent.detail}), and an approval
+     * plugin may recognise by it what was cancelled because the plugin itself was disabled.
+     */
     static final String PROVIDER_REMOVED = "The approval provider was removed, so this request was cancelled.";
 
     static final String PLUGIN_REMOVED = "The plugin this request depended on was removed, so it was cancelled.";

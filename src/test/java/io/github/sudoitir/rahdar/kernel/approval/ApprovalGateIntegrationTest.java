@@ -1746,7 +1746,14 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
 
         assertThat(stateOf(held)).isEqualTo(HeldState.CANCELLED);
         assertThat(stateOf(approved)).isEqualTo(HeldState.CANCELLED);
-        assertThat(detail(held)).isEqualTo(HeldMaintenance.PROVIDER_REMOVED);
+        assertThat(detail(held))
+                .as("plugins may recognise this text, so it never changes")
+                .isEqualTo("The approval provider was removed, so this request was cancelled.");
+        assertThat(jdbc.queryForObject(
+                        "SELECT detail FROM held_operation_event WHERE held_id = ? AND kind = 'CANCELLED'",
+                        String.class,
+                        held))
+                .isEqualTo(HeldMaintenance.PROVIDER_REMOVED);
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM audit_event WHERE action = 'GATE_PROVIDER_REMOVED' AND target_name = ?",
                         Long.class,
