@@ -101,6 +101,6 @@ export function consumerHealthColumns(system?: string): Column<ConsumerHealthVie
       kind: 'number',
       priority: 'high',
     },
-    { id: 'trend', header: 'Trend', accessor: trendWords, kind: 'text', priority: 'high', min: 18 },
+    { id: 'trend', header: 'Trend', accessor: trendWords, kind: 'text', priority: 'high' },
   ];
 }

@@ -24,11 +24,11 @@ const LIST_ROWS = 4;
     the controls stand in the heading, and the frame is its rows alone. */
 const TABLE_TOOLBAR = 'calc(var(--as-control-h) + var(--as-space-controls))';
 const listBlock = (admin: boolean) => `calc(var(--as-row-h) * ${LIST_ROWS + 1} + ${admin ? TABLE_TOOLBAR : '0rem'})`;
-/** The account page's heading grows from its line to a control when the list brings its Columns control into it. */
-const HEADING_GROWS = 'calc(var(--as-control-h) - var(--mantine-h2-font-size) * var(--mantine-h2-line-height))';
+/** How far the Columns control the list brings into the account page's heading stands out under the heading's line. */
+const CONTROL_UNDER_HEADING = '(var(--as-control-h) - var(--mantine-h2-font-size) * var(--mantine-h2-line-height)) / 2';
 /** The list and the row under it, a control high, and the gap between them. */
 const frameBlock = (admin: boolean) =>
-  `calc(${listBlock(admin)} + var(--as-control-h) + var(--as-space-controls) + ${admin ? '0rem' : HEADING_GROWS})`;
+  `calc(${listBlock(admin)} + var(--as-control-h) + var(--as-space-controls) + ${admin ? '0rem' : CONTROL_UNDER_HEADING})`;
 
 /** Ending sessions, one or every other, and saying how it went. */
 function useSessionEnding(userId: string | undefined) {
