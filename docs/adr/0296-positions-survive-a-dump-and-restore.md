@@ -1,4 +1,4 @@
-# ADR-0291: Positions survive a dump and restore
+# ADR-0296: Positions survive a dump and restore
 
 - **Status**: accepted; amends [ADR-0190](0190-audit-records-reach-plugins-in-commit-order-and-retention-waits-for-them.md)
   and the event cursor of [ADR-0179](0179-an-approval-gate-in-the-service-layer-asks-one-provider.md)
@@ -23,24 +23,39 @@ counter has caught up.
   0, and replicas of the previous release deliver as before.
 - **Records an earlier restore misplaced get a new position**, 500 to a transaction, before the new release starts. Read by
   sequence, which a restore carries on, the transaction ids drop where one happened. The triggers allow this for exactly
-  those rows, which `commit_counter_break` describes, and for nothing else.
-- **What the purge removed unsent since such a restore becomes a gap**, whose count is a ceiling.
+  those rows, which `commit_counter_break` describes, and for nothing else. A temporary receiver, `core:position-repair`,
+  makes a purge of the previous release wait meanwhile.
+- **Work that writes on two connections takes a position first**, in a transaction of its own
+  (`HeldStore.settlePositions`). Otherwise, as the first writer after a server start, it would wait for itself.
 
 ## Consequences
 
 - Positions and cursors plugins stored stay valid and comparable.
-- While the offset is above 0, a replica of the previous release delivers nothing and loses nothing: new records are above
-  its cursor and its horizon. The new release sends them. PostgreSQL restarting during a rolling upgrade has the same effect.
-- A receiver may get again a record it already had, at its new position, when it was attached after the restore.
+- While the offset is above 0, a replica of the previous release delivers nothing: new records are above its cursor and its
+  horizon. The new release sends them. PostgreSQL restarting during a rolling upgrade has the same effect.
+- **Going back to the previous release stops delivery** once the offset is above 0, which the first restart of PostgreSQL makes
+  it. Where the audit trail has a retention, its purge keeps the undelivered records only until
+  `audit.delivery.max-unacknowledged-age`, 30 days by default, and then deletes them with a gap. Moving forward again before
+  that loses nothing.
+- Going back while the repair is unfinished can leave the temporary receiver, which holds the purge back and raises the
+  delivery alert. Remove it with `DELETE FROM audit_receiver WHERE plugin_id = 'core:position-repair';`. Records the repair
+  had not reached can then be purged unsent, so finishing the upgrade is better.
+- A receiver may get again a record it already had, at its new position: one from just before the dump, or one it received
+  because it was attached after the restore.
 - The first writer after a server start makes the others wait until its transaction ends.
 - The upgrade reads the positions of the whole audit trail once, and takes longer on an install that was restored.
 
 ## What cannot be repaired
 
-- Records the purge removed unsent cannot be sent. When nothing from before the restore is left either, neither a record nor
-  a cursor, the loss cannot be seen and there is no gap. Held-operation events have no gaps at all.
+- Records the purge removed unsent after an earlier restore are gone, and no gap is written for them. How many they were is
+  not known: a sequence number is used for each change of a record, an id is also used up by an insert that failed, and
+  where the ids stood at the restore is lost with the records from before it.
+- A purge batch of the previous release that read the receivers just before the temporary one was added can still delete
+  misplaced records. It is one batch, once, and only of records past the audit retention.
+- When neither a record nor a cursor from before a restore is left, the restore cannot be found.
 - Restoring an older backup loses what was recorded since. Record ids are given out again, so a destination outside the
-  database may see a new record under the id of a lost one; the position tells them apart.
+  database may see a new record under the id of a lost one. Their positions usually differ, but two histories of one
+  database can also repeat a position.
 
 ## Alternatives considered
 

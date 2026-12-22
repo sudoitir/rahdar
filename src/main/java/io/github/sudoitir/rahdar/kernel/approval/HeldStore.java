@@ -335,6 +335,14 @@ class HeldStore {
                 args.toArray());
     }
 
+    /**
+     * Takes a position and does nothing with it. The first one after a PostgreSQL start holds every other writer back until
+     * its transaction ends (ADR-0296), so work that writes on two connections takes one in a transaction of its own first.
+     */
+    void settlePositions() {
+        jdbc.queryForObject("SELECT commit_position()::text", String.class);
+    }
+
     void event(UUID heldId, HeldEvent.Kind kind, UUID actorId, String actorUsername, String detail) {
         jdbc.update(
                 "INSERT INTO held_operation_event (held_id, kind, actor_id, actor_username, detail) VALUES (?, ?, ?, ?, ?)",

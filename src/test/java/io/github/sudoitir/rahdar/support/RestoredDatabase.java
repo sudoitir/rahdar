@@ -18,7 +18,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.utility.MountableFile;
 
 /**
- * Two PostgreSQL servers and a dump and restore between them, for what a restored database meets: a server that counts
+ * PostgreSQL servers and a dump and restore between them, for what a restored database meets: a server that counts
  * transactions from a low number. Started on first use; each {@link #source} is a database of its own.
  */
 public final class RestoredDatabase {
@@ -35,7 +35,25 @@ public final class RestoredDatabase {
         NEW.start();
     }
 
+    /** Started only by the tests that restore twice. */
+    private static final class Third {
+
+        private static final PostgreSQLContainer<?> SERVER = new PostgreSQLContainer<>(PostgresImage.NAME);
+
+        static {
+            SERVER.start();
+        }
+    }
+
     private RestoredDatabase() {}
+
+    /** As {@link #source}, for a database restored twice: the new server is itself far ahead of the third. */
+    public static DataSource sourceForTwoRestores() {
+        advance(
+                dataSource(NEW, NEW.getDatabaseName()),
+                counter(dataSource(Third.SERVER, Third.SERVER.getDatabaseName())) + AHEAD);
+        return source();
+    }
 
     /** An empty database on the old server, whose counter is far ahead of the new one's. */
     public static DataSource source() {
@@ -47,6 +65,11 @@ public final class RestoredDatabase {
     /** {@code from}, dumped and restored into a new database on the new server. */
     public static DataSource restoreToNewServer(DataSource from) {
         return restore(OLD, from, NEW);
+    }
+
+    /** {@code from}, dumped from the new server and restored into a new database on the third. */
+    public static DataSource restoreToThirdServer(DataSource from) {
+        return restore(NEW, from, Third.SERVER);
     }
 
     /** {@code from}, dumped and restored into a new database on the old server. */

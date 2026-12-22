@@ -4,7 +4,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.PluginApi;
 
 /**
  * A position in the held-operation events: a number that grows with the writing transactions, also across a restore of
- * the database (ADR-0291), and the event's sequence. Events are returned only once every transaction that could precede
+ * the database (ADR-0296), and the event's sequence. Events are returned only once every transaction that could precede
  * them has ended, so reading after a cursor never skips one. Store it in the same transaction as whatever the events
  * caused.
  */

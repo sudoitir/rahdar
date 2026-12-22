@@ -1735,6 +1735,8 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
         UUID held = hold(alice, "orders");
         UUID approved = holdToken(alice, "ci");
         decide(bob, approved, Vote.APPROVE, null);
+        // As after a PostgreSQL restart, when the first writer holds the others back until it commits.
+        jdbc.update("UPDATE commit_counter SET server_started = 'epoch'");
 
         tx.executeWithoutResult(status -> {
             jdbc.update("UPDATE plugin_install SET status = 'disabled' WHERE id = ?", PROVIDER);

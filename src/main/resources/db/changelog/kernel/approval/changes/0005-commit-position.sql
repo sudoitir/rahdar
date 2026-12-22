@@ -1,6 +1,6 @@
 --liquibase formatted sql
 
--- Event positions come from commit_position() (ADR-0291), and the positions stored so far are looked at once: here, because
+-- Event positions come from commit_position() (ADR-0296), and the positions stored so far are looked at once: here, because
 -- this is the last module that has any. Everything below does nothing on a database that was never restored.
 
 --changeset rahdar:kernel-approval-0005-commit-position splitStatements:false rollbackSplitStatements:false
@@ -80,56 +80,45 @@ $$;
 -- Finds earlier restores. The sequence was restored with the rows and kept counting, so read in its order the transaction
 -- ids drop where a restore happened. Transactions that overlap make small drops too: a drop counts only when this server
 -- has not reached the ids before it, or when records follow it that began over ten minutes after them, longer than
--- transactions here may run. What retention removed since such a restore was never sent, because the purge took it for
--- delivered: the receivers get a gap. Its count is a ceiling, since a record whose outcome changed used two numbers.
+-- transactions here may run. Everything after a drop and under the ids before it moves, so a second restore, onto a server
+-- further behind, is covered too. A few records from just before the dump may be sent twice. Both tables were counted by one
+-- server, so a restore the audit trail shows holds for the events as well, whose own older rows retention may have removed.
+-- The scan takes no transaction id: it would hold delivery back for as long as it runs.
 
 --changeset rahdar:kernel-approval-0005-commit-counter-breaks splitStatements:false
 DO $$
-DECLARE
-    counter xid8 := pg_current_xact_id();
-    retained timestamp with time zone;
-    b record;
-    last_seq bigint;
-    missing bigint;
 BEGIN
     INSERT INTO commit_counter_break (known_at, after_seq, below, source)
     SELECT coalesce(min(seen) FILTER (WHERE txid = top), max(acked) FILTER (WHERE txid = top)),
-        min(seq) FILTER (WHERE txid = top), least(top, (counter::text::bigint + 1)::text::xid8), 'audit_event'
+        min(seq) FILTER (WHERE txid = top), top, 'audit_event'
     FROM (SELECT txid, seq, ts, acked, max(txid) OVER w AS top, max(ts) OVER w AS seen
         FROM (SELECT pos_txid AS txid, pos_seq AS seq, ts, NULL::timestamp with time zone AS acked FROM audit_event
             UNION ALL
             SELECT pos_txid, pos_seq, NULL, acked_at FROM audit_receiver WHERE pos_seq > 0) known
         WINDOW w AS (ORDER BY seq ROWS UNBOUNDED PRECEDING)) ordered
     GROUP BY top
-    HAVING (top > counter AND bool_or(txid <= counter))
+    HAVING (top >= pg_snapshot_xmax(pg_current_snapshot())
+            AND bool_or(txid < pg_snapshot_xmax(pg_current_snapshot())))
         OR max(ts) FILTER (WHERE txid < top) > min(seen) FILTER (WHERE txid = top) + interval '10 minutes';
 
     INSERT INTO commit_counter_break (known_at, after_seq, below, source)
-    SELECT min(seen) FILTER (WHERE txid = top), min(seq) FILTER (WHERE txid = top),
-        least(top, (counter::text::bigint + 1)::text::xid8), 'held_operation_event'
+    SELECT min(seen) FILTER (WHERE txid = top), min(seq) FILTER (WHERE txid = top), top, 'held_operation_event'
     FROM (SELECT txid, seq, at AS ts, max(txid) OVER w AS top, max(at) OVER w AS seen
         FROM held_operation_event WINDOW w AS (ORDER BY seq ROWS UNBOUNDED PRECEDING)) ordered
     GROUP BY top
-    HAVING (top > counter AND bool_or(txid <= counter))
+    HAVING (top >= pg_snapshot_xmax(pg_current_snapshot())
+            AND bool_or(txid < pg_snapshot_xmax(pg_current_snapshot())))
         OR max(ts) FILTER (WHERE txid < top) > min(seen) FILTER (WHERE txid = top) + interval '10 minutes';
+
+    INSERT INTO commit_counter_break (known_at, after_seq, below, source)
+    SELECT a.known_at, min(e.seq) - 1, a.below, 'held_operation_event'
+    FROM commit_counter_break a JOIN held_operation_event e ON e.at > a.known_at AND e.txid < a.below
+    WHERE a.source = 'audit_event'
+    GROUP BY a.id;
 
     IF EXISTS (SELECT 1 FROM commit_counter_break WHERE source = 'audit_event') THEN
         INSERT INTO audit_receiver (plugin_id) VALUES ('core:position-repair') ON CONFLICT DO NOTHING;
     END IF;
-
-    SELECT retained_from INTO retained FROM audit_feed_state;
-    FOR b IN SELECT k.known_at, k.after_seq, k.below FROM commit_counter_break k
-            WHERE k.source = 'audit_event' AND k.known_at < retained LOOP
-        last_seq := least(
-            (SELECT max(e.pos_seq) FROM audit_event e WHERE e.pos_seq > b.after_seq AND e.pos_txid < b.below),
-            (SELECT min(e.pos_seq) - 1 FROM audit_event e WHERE e.pos_seq > b.after_seq AND e.ts > retained));
-        missing := last_seq - b.after_seq
-            - (SELECT count(*) FROM audit_event e WHERE e.pos_seq > b.after_seq AND e.pos_seq <= last_seq);
-        IF missing > 0 THEN
-            INSERT INTO audit_receiver_gap (count, first_ts, last_ts, plugin_id)
-            SELECT missing, b.known_at, retained, r.plugin_id FROM audit_receiver r WHERE r.pos_txid >= b.below;
-        END IF;
-    END LOOP;
 END
 $$;
 --rollback DELETE FROM commit_counter_break;

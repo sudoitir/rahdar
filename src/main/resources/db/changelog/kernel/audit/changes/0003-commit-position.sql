@@ -1,6 +1,6 @@
 --liquibase formatted sql
 
--- Audit positions come from commit_position() (ADR-0291). An update that changes nothing still keeps its position, except
+-- Audit positions come from commit_position() (ADR-0296). An update that changes nothing still keeps its position, except
 -- on a row that a restore put before older ones: that one moves to the end, where receivers find it.
 
 --changeset rahdar:kernel-audit-0003-commit-position splitStatements:false rollbackSplitStatements:false

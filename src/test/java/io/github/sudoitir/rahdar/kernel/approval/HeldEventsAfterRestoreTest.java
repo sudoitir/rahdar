@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** Held-operation events on a database that was dumped and restored into another server (ADR-0291). */
+/** Held-operation events on a database that was dumped and restored into another server (ADR-0296). */
 class HeldEventsAfterRestoreTest {
 
     private static final String PROVIDER = "provider";
@@ -75,6 +75,33 @@ class HeldEventsAfterRestoreTest {
 
         assertThat(after(restored, cursor)).containsExactly("hidden");
         theGuardStillRefusesEveryChange(restored);
+    }
+
+    @Test
+    void theAuditTrailShowsARestoreTheEventsNoLongerDo() {
+        DataSource source = RestoredDatabase.source();
+        RestoredDatabase.migrateToPreviousRelease(source);
+        UUID held = hold(source);
+        event(source, held, "read");
+        EventCursor cursor = last(source);
+        audited(source);
+        DataSource restored = RestoredDatabase.restoreToNewServer(source);
+        audited(restored);
+        event(restored, held, "hidden");
+        // Retention removes an operation with its events; the guard lets nothing else, so it is off here.
+        JdbcTemplate jdbc = new JdbcTemplate(restored);
+        jdbc.execute("ALTER TABLE held_operation_event DISABLE TRIGGER tg_held_operation_event_guard");
+        jdbc.update("DELETE FROM held_operation_event WHERE detail = 'read'");
+        jdbc.execute("ALTER TABLE held_operation_event ENABLE TRIGGER tg_held_operation_event_guard");
+
+        RestoredDatabase.migrate(restored);
+
+        assertThat(after(restored, cursor)).containsExactly("hidden");
+        theGuardStillRefusesEveryChange(restored);
+    }
+
+    private static void audited(DataSource database) {
+        new JdbcTemplate(database).update("INSERT INTO audit_event (action) VALUES ('audited')");
     }
 
     private static void theGuardStillRefusesEveryChange(DataSource database) {

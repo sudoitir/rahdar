@@ -34,7 +34,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.support.JdbcTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Audit delivery, retention and health on a database that was dumped and restored into another server (ADR-0291). */
+/** Audit delivery, retention and health on a database that was dumped and restored into another server (ADR-0296). */
 class AuditPositionsAfterRestoreTest {
 
     private static final String RECEIVER = "receiver";
@@ -134,27 +134,41 @@ class AuditPositionsAfterRestoreTest {
         assertThat(previousReleaseReads(restored, cursor)).containsExactly("hidden-1", "hidden-2");
     }
 
+    /** The second server's records are above the third server's counter, and below the first server's. */
     @Test
-    void whatThePurgeRemovedUnsentSinceTheRestoreIsAGap() {
+    void theUpgradeSendsWhatTwoRestoresHid() {
+        DataSource source = RestoredDatabase.sourceForTwoRestores();
+        RestoredDatabase.migrateToPreviousRelease(source);
+        AuditPosition cursor = record(source, "delivered", "5 hours");
+        receiverAt(source, cursor);
+        DataSource second = RestoredDatabase.restoreToNewServer(source);
+        AuditPosition onSecond = record(second, "hidden-on-second", "4 hours");
+        DataSource third = RestoredDatabase.restoreToThirdServer(second);
+        record(third, "hidden-on-third", "3 hours");
+        assertThat(onSecond).isLessThan(cursor);
+        assertThat(RestoredDatabase.counter(third)).isLessThan(onSecond.txid());
+
+        RestoredDatabase.migrate(third);
+
+        assertThat(actionsAfter(third, cursor)).containsExactly("hidden-on-second", "hidden-on-third");
+        assertThat(purgeable(third)).isEqualTo(1);
+    }
+
+    /** The receiver's cursor is all that is left from before the restore. */
+    @Test
+    void theUpgradeSendsWhatThePurgeLeft() {
         DataSource source = RestoredDatabase.source();
         RestoredDatabase.migrateToPreviousRelease(source);
         AuditPosition cursor = record(source, "delivered", "70 days");
         receiverAt(source, cursor);
         DataSource restored = RestoredDatabase.restoreToNewServer(source);
-        JdbcTemplate jdbc = new JdbcTemplate(restored);
         record(restored, "purged", "40 days");
-        record(restored, "purged", "39 days");
         record(restored, "kept", "1 day");
-        jdbc.update(
-                "UPDATE audit_feed_state SET retained_from = (SELECT max(ts) FROM audit_event WHERE action = 'purged')");
-        jdbc.update("DELETE FROM audit_event WHERE action IN ('purged', 'delivered')");
+        new JdbcTemplate(restored).update("DELETE FROM audit_event WHERE action IN ('purged', 'delivered')");
 
         RestoredDatabase.migrate(restored);
 
         assertThat(actionsAfter(restored, cursor)).containsExactly("kept");
-        assertThat(jdbc.queryForList("SELECT plugin_id, count FROM audit_receiver_gap"))
-                .containsExactly(Map.of("plugin_id", RECEIVER, "count", 2L));
-        assertThat(behind(restored)).isTrue();
     }
 
     @Test

@@ -1,6 +1,6 @@
 --liquibase formatted sql
 
--- Positions in commit order that survive a dump and restore (ADR-0291). A position was the id of the writing transaction,
+-- Positions in commit order that survive a dump and restore (ADR-0296). A position was the id of the writing transaction,
 -- and a restored database keeps the stored ids while its new server counts from a low number. A position is now that id
 -- plus an offset, which the first write on every newly started server raises above everything written before.
 
