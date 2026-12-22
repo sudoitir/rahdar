@@ -8,22 +8,22 @@
 # fills a line twice over. Everything goes through Rahdar's own REST API, as demo-seed.sh does, and
 # nothing writes to a table directly.
 #
-# What it builds:
-#   - the Kafka cluster "events" beside it (when demo-seed.sh has not already registered one), with topics,
+# What it builds (the names of the clusters and accounts come from lib/estate.sh):
+#   - the Kafka cluster beside it (when demo-seed.sh has not already registered one), with topics,
 #     one compacted and one with a tombstone, consumer groups (one active, one empty and far behind, one empty and
 #     a little behind, a share group), ACLs, one transaction left open, and a group and topic with 200-character names;
-#   - the RabbitMQ cluster "rabbit" beside it (when demo-seed.sh has not already registered one), with the demo's
+#   - the RabbitMQ cluster beside it (when demo-seed.sh has not already registered one), with the demo's
 #     queues and a queue name of 200 characters;
-#   - the ActiveMQ Classic cluster "activemq" (queue mirroring on, for message search) when the stack has the service;
-#   - the cluster the sweep opens, named "demo" (registered over the dev stack's two brokers when
+#   - the ActiveMQ Classic cluster (queue mirroring on, for message search) when the stack has the service;
+#   - the Artemis cluster the sweep opens (registered over the dev stack's two brokers when
 #     demo-seed.sh has not already registered the six-node one);
 #   - 60 queues: three with names past 120 characters, one on a 200-character address, anycast and
 #     multicast, and the DLQ and expiry families;
 #   - 18 messages with long headers, properties and bodies on the dead-letter and expiry queues, and 250 small
 #     ones on one order queue, for a query with many rows;
 #   - an environment, channels, alert rules, masking rules, API tokens, a role and a user with long names;
-#   - `qa-reader`, a read-only account whose password is known, for the permission-denied captures;
-#   - `qa-one`, an account granted the one cluster the sweep opens and no other, with the same password;
+#   - READER_USER, a read-only account whose password is known, for the permission-denied captures;
+#   - ONE_CLUSTER_USER, an account granted the one cluster the sweep opens and no other, with the same password;
 #   - three teams: one owning patterns with members and a share, one with a long name, and one with nothing.
 #
 # Not built: a signed plugin. Installing one needs a step-up and a trusted publisher key, which is
@@ -37,12 +37,14 @@ ADMIN_USER=${ADMIN_USER:-admin}
 ADMIN_PASSWORD=${ADMIN_PASSWORD:?set ADMIN_PASSWORD to the admin password}
 # The built-in ADMIN role requires a second factor (ADR-0143): the secret `just qa-up` enrolled.
 ADMIN_TOTP_SECRET=${ADMIN_TOTP_SECRET:-}
-# What qa-reader's and qa-one's password becomes; the sweep signs in with it.
-QA_USER_PASSWORD=${QA_USER_PASSWORD:?set QA_USER_PASSWORD to the password qa-reader should have}
+# What the password of the two accounts below becomes; the sweep signs in with it.
+QA_USER_PASSWORD=${QA_USER_PASSWORD:?set QA_USER_PASSWORD to the password the QA accounts should have}
 
 COOKIES=$(mktemp)
 trap 'rm -f "$COOKIES"' EXIT
 
+# shellcheck source=lib/estate.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/estate.sh"
 # shellcheck source=lib/signin.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/signin.sh"
 
@@ -101,12 +103,12 @@ say "signing in to Rahdar"
 rahdar_sign_in "" || exit 1
 
 say "finding the cluster the sweep opens"
-cluster=$(find_id /clusters name demo)
+cluster=$(find_id /clusters name "$ARTEMIS_NAME")
 if [ -z "$cluster" ]; then
   cluster=$(api POST /clusters -d '{
     "system": "artemis",
-    "name": "demo",
-    "description": "Primary and backup, registered by the QA seed from one URL",
+    "name": "'"$ARTEMIS_NAME"'",
+    "description": "Orders, payments and shipping: one live and backup pair",
     "adopt": true,
     "connection": {
       "system": "artemis",
@@ -177,11 +179,11 @@ for n in $(seq 1 250); do
 done
 
 say "creating an environment, channels and alert rules with long names"
-post "environment" /environments "{\"name\":\"qa-environment-with-an-unreasonably-long-name-$(repeat x 80)\",\"sortOrder\":10}" optional
+post "environment" /environments "{\"name\":\"disaster-recovery-for-the-regional-datacentres-$(repeat x 80)\",\"sortOrder\":10}" optional
 secret=$(openssl rand -base64 24)
 bound=
 for n in 1 2 3; do
-  name="qa-channel-$n-$(repeat 'notification-channel-' 6)"
+  name="on-call-$n-$(repeat 'notification-channel-' 6)"
   id=$(find_id /channels name "$name")
   if [ -z "$id" ]; then
     id=$(api POST /channels -d "{\"name\":\"$name\",\"kind\":\"WEBHOOK\",\"enabled\":true,
@@ -194,7 +196,7 @@ conditions=(NODE_DOWN CLUSTER_DEGRADED REPLICATION_BEHIND CLOCK_SKEW CONFIG_DRIF
 for n in 1 2 3 4 5 6 7; do
   severity=$([ $((n % 2)) -eq 0 ] && echo CRITICAL || echo WARNING)
   post "alert rule $n" "/clusters/$cluster/alerts/rules" \
-    "{\"name\":\"qa-alert-rule-$n-$(repeat 'fires-when-the-condition-holds-' 6)\",\"kind\":\"STATE\",\"stateCondition\":\"${conditions[$((n - 1))]}\",
+    "{\"name\":\"platform-rule-$n-$(repeat 'fires-when-the-condition-holds-' 6)\",\"kind\":\"STATE\",\"stateCondition\":\"${conditions[$((n - 1))]}\",
       \"forSeconds\":60,\"severity\":\"$severity\",\"enabled\":true,\"channelIds\":[${bound%,}]}" optional
 done
 
@@ -206,72 +208,72 @@ post "masking rule" /governance/rules \
 expires=$(python3 -c 'import datetime; print((datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ"))')
 for n in 1 2 3; do
   post "API token $n" /tokens \
-    "{\"name\":\"qa-token-$n-$(repeat 'integration-token-' 8)\",\"expiresAt\":\"$expires\",\"grants\":[{\"action\":\"cluster:read\",\"scopeType\":\"GLOBAL\"}]}" optional
+    "{\"name\":\"warehouse-$n-$(repeat 'integration-token-' 8)\",\"expiresAt\":\"$expires\",\"grants\":[{\"action\":\"cluster:read\",\"scopeType\":\"GLOBAL\"}]}" optional
 done
 
 say "creating a role and users"
 reader=$(ensure /roles name READER '{"name":"READER","requiresMfa":false,"teamAssignable":false,"permissions":["cluster:read","subscription:read","message:read","schema:read","access-rule:read","quota:read","connector:read"]}')
-long_role="qa-role-with-a-name-that-keeps-going-$(repeat 'and-going-' 8)"
+long_role="regional-compliance-reviewer-for-$(repeat 'settlement-' 8)"
 long_role_id=$(ensure /roles name "$long_role" "{\"name\":\"$long_role\",\"requiresMfa\":false,\"teamAssignable\":false,\"permissions\":[\"cluster:read\"]}")
-long_user="qa-operator-with-an-unreasonably-long-username-$(repeat 'abcdefghij' 4)"
+long_user="operations-service-account-for-settlement-$(repeat 'abcdefghij' 4)"
 if [ -z "$(find_id /users username "$long_user")" ]; then
   api POST /users -d "{\"username\":\"$long_user\",\"email\":\"$long_user@an-equally-long-domain-name.example.com\",\"password\":\"$(openssl rand -hex 16)\"}" -o /dev/null -w '  user: HTTP %{http_code}\n'
 fi
 long_user_id=$(find_id /users username "$long_user")
 [ -z "$long_user_id" ] || api POST "/users/$long_user_id/grants" -d "{\"roleId\":\"$long_role_id\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$cluster\"}" -o /dev/null || true
 
-if [ -z "$(find_id /users username qa-reader)" ]; then
+if [ -z "$(find_id /users username "$READER_USER")" ]; then
   initial=$(openssl rand -hex 16)
-  api POST /users -d "{\"username\":\"qa-reader\",\"email\":\"qa-reader@example.com\",\"password\":\"$initial\"}" >/dev/null
+  api POST /users -d "{\"username\":\"$READER_USER\",\"email\":\"$READER_USER@example.com\",\"password\":\"$initial\"}" >/dev/null
   # A new account must change its one-time password before anything else: do it here, with the same
   # sign-in the other scripts use, so the sweep can sign in with the password it was given.
   (
     COOKIES=$(mktemp)
     trap 'rm -f "$COOKIES"' EXIT
-    ADMIN_USER=qa-reader ADMIN_PASSWORD=$initial
+    ADMIN_USER=$READER_USER ADMIN_PASSWORD=$initial
     rahdar_sign_in "$QA_USER_PASSWORD" QA_USER_PASSWORD
   ) || failed=$((failed + 1))
 fi
-reader_id=$(find_id /users username qa-reader)
+reader_id=$(find_id /users username "$READER_USER")
 api POST "/users/$reader_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$cluster\"}" -o /dev/null || true
 
-# qa-one: a user granted exactly one cluster (the one the sweep opens) and nothing on the others, for the Dashboard's
-# captures of an estate that is larger than what its viewer may see. It signs in with the same password as qa-reader.
-if [ -z "$(find_id /users username qa-one)" ]; then
+# A user granted exactly one cluster (the one the sweep opens) and nothing on the others, for the Dashboard's
+# captures of an estate that is larger than what its viewer may see. It signs in with the same password as the read-only one.
+if [ -z "$(find_id /users username "$ONE_CLUSTER_USER")" ]; then
   initial=$(openssl rand -hex 16)
-  api POST /users -d "{\"username\":\"qa-one\",\"email\":\"qa-one@example.com\",\"password\":\"$initial\"}" >/dev/null
+  api POST /users -d "{\"username\":\"$ONE_CLUSTER_USER\",\"email\":\"$ONE_CLUSTER_USER@example.com\",\"password\":\"$initial\"}" >/dev/null
   (
     COOKIES=$(mktemp)
     trap 'rm -f "$COOKIES"' EXIT
-    ADMIN_USER=qa-one ADMIN_PASSWORD=$initial
+    ADMIN_USER=$ONE_CLUSTER_USER ADMIN_PASSWORD=$initial
     rahdar_sign_in "$QA_USER_PASSWORD" QA_USER_PASSWORD
   ) || failed=$((failed + 1))
 fi
-one_id=$(find_id /users username qa-one)
+one_id=$(find_id /users username "$ONE_CLUSTER_USER")
 api POST "/users/$one_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$cluster\"}" -o /dev/null || true
 
 say "creating teams"
 # One team that owns several patterns on the cluster, with members and a share; one with a long name that is
 # shared with; and one with nothing yet, for the empty tabs.
 team_operator=$(api GET /teams/lookups/roles | python3 -c "import json,sys; print(next(r['id'] for r in json.load(sys.stdin)['roles'] if r['name']=='TEAM_OPERATOR'))")
-orders=$(ensure /teams name qa-orders '{"name":"qa-orders"}')
-long_team="qa-team-for-the-regional-compliance-and-$(repeat 'onboarding-' 5)desk"
+orders=$(ensure /teams name order-management '{"name":"order-management"}')
+long_team="team-for-the-regional-compliance-and-$(repeat 'onboarding-' 5)desk"
 long_team_id=$(ensure /teams name "$long_team" "{\"name\":\"$long_team\"}")
-ensure /teams name qa-team-empty '{"name":"qa-team-empty"}' >/dev/null
+ensure /teams name data-platform '{"name":"data-platform"}' >/dev/null
 post "orders: reconciliation queues" "/teams/$orders/patterns" "{\"clusterId\":\"$cluster\",\"kind\":\"SUBSCRIPTION\",\"pattern\":\"qa.reconciliation.#\"}"
 post "orders: long address" "/teams/$orders/patterns" "{\"clusterId\":\"$cluster\",\"kind\":\"ANY\",\"pattern\":\"qa.long-address.#\"}"
 post "long team: onboarding" "/teams/$long_team_id/patterns" "{\"clusterId\":\"$cluster\",\"kind\":\"SUBSCRIPTION\",\"pattern\":\"qa.customer-onboarding.#\"}"
 post "orders: member $long_user" "/teams/$orders/members" "{\"principalType\":\"USER\",\"userId\":\"$long_user_id\",\"roleId\":\"$team_operator\"}"
-post "orders: member qa-reader" "/teams/$orders/members" "{\"principalType\":\"USER\",\"userId\":\"$reader_id\",\"roleId\":\"$team_operator\"}"
+post "orders: member $READER_USER" "/teams/$orders/members" "{\"principalType\":\"USER\",\"userId\":\"$reader_id\",\"roleId\":\"$team_operator\"}"
 post "orders shares with the long team" "/teams/$orders/shares" "{\"targetTeamId\":\"$long_team_id\",\"clusterId\":\"$cluster\",\"kind\":\"SUBSCRIPTION\",\"pattern\":\"qa.reconciliation.nightly-settlement-batch.#\",\"roleId\":\"$team_operator\"}" optional
 
 # The Kafka cluster. `just qa-up` exports COMPOSE; a seed run without it has no brokers to talk to, which is
-# said and not an error. demo-seed.sh registers "events" itself when the stack is the demo's.
+# said and not an error. demo-seed.sh registers it itself when the stack is the demo's.
 if [ -n "${COMPOSE:-}" ]; then
   # shellcheck source=lib/kafka-seed.sh
   . "$(dirname "${BASH_SOURCE[0]}")/lib/kafka-seed.sh"
   kafka_init
-  if [ -z "$(find_id /clusters name events)" ]; then
+  if [ -z "$(find_id /clusters name "$KAFKA_NAME")" ]; then
     say "registering the Kafka cluster"
     kafka_register
     kafka_seed_data
@@ -283,17 +285,17 @@ if [ -n "${COMPOSE:-}" ]; then
   kafka_seed_connect
   # The read-only account reads the Kafka cluster too: its forbidden captures are a refusal inside the cluster, not a
   # cluster that does not exist for it.
-  api POST "/users/$reader_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$(find_id /clusters name events)\"}" -o /dev/null || true
+  api POST "/users/$reader_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$(find_id /clusters name "$KAFKA_NAME")\"}" -o /dev/null || true
 else
   echo "  COMPOSE is not set: no Kafka cluster is registered or seeded" >&2
 fi
 
-# The RabbitMQ cluster, the same way: demo-seed.sh registers "rabbit" itself when the stack is the demo's.
+# The RabbitMQ cluster, the same way: demo-seed.sh registers it itself when the stack is the demo's.
 if [ -n "${COMPOSE:-}" ]; then
   # shellcheck source=lib/rabbitmq-seed.sh
   . "$(dirname "${BASH_SOURCE[0]}")/lib/rabbitmq-seed.sh"
   rabbitmq_init
-  if [ -z "$(find_id /clusters name rabbit)" ]; then
+  if [ -z "$(find_id /clusters name "$RABBITMQ_NAME")" ]; then
     say "registering the RabbitMQ cluster"
     rabbitmq_register
     rabbitmq_seed_data
@@ -301,7 +303,7 @@ if [ -n "${COMPOSE:-}" ]; then
     echo "  the RabbitMQ cluster is registered already"
   fi
   rabbitmq_seed_long
-  api POST "/users/$reader_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$(find_id /clusters name rabbit)\"}" -o /dev/null || true
+  api POST "/users/$reader_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$(find_id /clusters name "$RABBITMQ_NAME")\"}" -o /dev/null || true
 else
   echo "  COMPOSE is not set: no RabbitMQ cluster is registered or seeded" >&2
 fi
@@ -309,12 +311,12 @@ fi
 # ActiveMQ Classic, for message search: compose.isolated.yaml's mirrored broker, reached on the compose network.
 # Not every stack has it (the demo-only overlays do not), so it is registered only when the service exists.
 if [ -n "${COMPOSE:-}" ] && grep -qx activemq <<<"$($COMPOSE config --services 2>/dev/null || true)"; then
-  if [ -z "$(find_id /clusters name activemq)" ]; then
+  if [ -z "$(find_id /clusters name "$ACTIVEMQ_NAME")" ]; then
     say "registering the ActiveMQ Classic cluster"
-    activemq_cluster=$(register_cluster activemq '{
+    activemq_cluster=$(register_cluster "$ACTIVEMQ_NAME" '{
       "system": "activemq",
-      "name": "activemq",
-      "description": "ActiveMQ Classic with queue mirroring on, for message search",
+      "name": "'"$ACTIVEMQ_NAME"'",
+      "description": "Back-office queues, reports and document exports",
       "connection": {
         "system": "activemq",
         "nodes": [{"name": "primary", "openwireUrl": "tcp://activemq:61616", "jolokiaUrl": "http://activemq:8161/api/jolokia"}],
@@ -324,7 +326,7 @@ if [ -n "${COMPOSE:-}" ] && grep -qx activemq <<<"$($COMPOSE config --services 2
   else
     echo "  the ActiveMQ Classic cluster is registered already"
   fi
-  api POST "/users/$reader_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$(find_id /clusters name activemq)\"}" -o /dev/null || true
+  api POST "/users/$reader_id/grants" -d "{\"roleId\":\"$reader\",\"scopeType\":\"CLUSTER\",\"scopeId\":\"$(find_id /clusters name "$ACTIVEMQ_NAME")\"}" -o /dev/null || true
 fi
 
 if [ "$failed" -gt 0 ]; then

@@ -6,6 +6,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { CLUSTERS } from '../estate.ts';
 import type { DataCall, Scene } from './routes.ts';
 
 type Json = Record<string, unknown>;
@@ -173,19 +174,19 @@ function mixed(): Json {
     rate: rate('UNAVAILABLE', 'The cluster is not answering.'),
     freshness: { asOf: minutesAgo(12), state: 'STALE', reason: null },
   });
-  const events = cluster(40, 'events', 'kafka', {
+  const events = cluster(40, CLUSTERS.kafka, 'kafka', {
     health: 'DEGRADED',
     healthCause: '3 under-replicated partitions',
     healthNotes: ['3 under-replicated partitions', 'Offline partitions: 1'],
     firingAlerts: 2,
   });
-  const tasks = cluster(60, 'rabbit-tasks', 'rabbitmq', {
+  const tasks = cluster(60, CLUSTERS.rabbitmq, 'rabbitmq', {
     health: 'DEGRADED',
-    healthCause: 'Memory alarm on node rabbit-tasks-2',
-    healthNotes: ['Memory alarm on node rabbit-tasks-2'],
+    healthCause: 'Memory alarm on node rabbitmq-2',
+    healthNotes: ['Memory alarm on node rabbitmq-2'],
     firingAlerts: 1,
   });
-  const edge = cluster(61, 'rabbit-edge', 'rabbitmq', {
+  const edge = cluster(61, 'eu-west-rabbitmq', 'rabbitmq', {
     freshness: { asOf: minutesAgo(4), state: 'STALE', reason: null },
   });
   return overviewOf({
@@ -211,7 +212,7 @@ function mixed(): Json {
         minutesAgo(35),
         'FIRST_SEEN',
       ),
-      finding(tasks, 'CLUSTER_DEGRADED', 'warning', 'Memory alarm on node rabbit-tasks-2', minutesAgo(8), 'FIRST_SEEN'),
+      finding(tasks, 'CLUSTER_DEGRADED', 'warning', 'Memory alarm on node rabbitmq-2', minutesAgo(8), 'FIRST_SEEN'),
       finding(edge, 'CLUSTER_DEGRADED', 'warning', 'Last read 4 min ago, showing the earlier figures', null, null),
       finding(events, 'ALERT', 'warning', 'Consumer lag above threshold on 2 groups', minutesAgo(50), 'EXACT'),
     ],
@@ -241,7 +242,7 @@ function series(over: Json = {}): Json {
     leftOutTruncated: 0,
     ...extra,
   });
-  const top = ['orders-eu', 'payments', 'artemis-primary', 'orders-us', 'notifications'].map((name, i) => ({
+  const top = ['orders-eu', 'payments', CLUSTERS.artemis, 'orders-us', 'notifications'].map((name, i) => ({
     cluster: { id: id(10 + i), name, system: 'artemis' },
     mean: 1_000 - i * 180,
     points: pts((k) => (1_000 - i * 180) * (1 + Math.sin(k / 5) * 0.08), [20, 21, 22]),
@@ -260,7 +261,7 @@ function series(over: Json = {}): Json {
         others: { clusters: 4, points: pts(() => 265, [20, 21, 22]) },
         leftOut: [
           {
-            cluster: { id: id(40), name: 'events', system: 'kafka' },
+            cluster: { id: id(40), name: CLUSTERS.kafka, system: 'kafka' },
             cause: 'NOT_REPORTED',
             reason: 'Apache Kafka does not report messages added.',
           },
@@ -301,7 +302,7 @@ const kafkaSeries = (): Json => {
     previousCoverage: 0,
     top: [],
     others: null,
-    leftOut: [left(40, 'events'), left(41, 'ledger')],
+    leftOut: [left(40, CLUSTERS.kafka), left(41, 'ledger')],
     leftOutTruncated: 0,
   });
   return series({
@@ -377,7 +378,7 @@ export const DASHBOARD_SCENES: Scene[] = [
     overview: {
       ...mixed(),
       partial: true,
-      partialReasons: ['orders-us is not answering.', 'events could only be read in part.'],
+      partialReasons: ['orders-us is not answering.', `${CLUSTERS.kafka} could only be read in part.`],
     },
   })),
   scene('history-error', () => ({ overview: mixed(), series: 'fail' }), '/', [503]),
@@ -400,7 +401,9 @@ export const DASHBOARD_SCENES: Scene[] = [
     };
   }),
   scene('kafka-only', () => ({
-    overview: overviewOf({ systems: { kafka: [cluster(40, 'events', 'kafka'), cluster(41, 'ledger', 'kafka')] } }),
+    overview: overviewOf({
+      systems: { kafka: [cluster(40, CLUSTERS.kafka, 'kafka'), cluster(41, 'ledger', 'kafka')] },
+    }),
     series: kafkaSeries(),
   })),
   scene('range-7d', () => ({ overview: mixed() }), '/?range=7d'),

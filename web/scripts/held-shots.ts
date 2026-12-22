@@ -5,7 +5,7 @@
  *
  *   RAHDAR=http://127.0.0.1:18080 node --experimental-strip-types web/scripts/held-shots.ts
  *
- * Writes `web/.sweep/held/<request>-<requester|approver>-<scheme>.png`.
+ * Writes `web/.sweep/held/<request>-<requester|approver>-<scheme>.webp`.
  */
 import { chromium, type Page } from '@playwright/test';
 import { mkdir, readFile } from 'node:fs/promises';
@@ -13,6 +13,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { offsetsAt } from './e2e-kafka/broker.ts';
+import { ACCOUNTS, CLUSTERS } from './estate.ts';
 import { BASE, login } from './session.ts';
 import { storeScheme } from './sweep/probes.ts';
 
@@ -47,7 +48,7 @@ async function main() {
       data: { id: string; name: string }[];
     }
   ).data;
-  const events = clusters.find((c) => c.name === 'events')?.id ?? '';
+  const events = clusters.find((c) => c.name === CLUSTERS.kafka)?.id ?? '';
   await mkdir(OUT, { recursive: true });
 
   for (const scheme of ['light', 'dark'] as const) {
@@ -95,7 +96,7 @@ async function main() {
       const page = await requester.newPage();
       await request.open(page);
       await page.mouse.move(0, 0);
-      await page.screenshot({ path: resolve(OUT, `${request.id}-requester-${scheme}.png`) });
+      await page.screenshot({ path: resolve(OUT, `${request.id}-requester-${scheme}.webp`) });
       const held = (await (
         await requester.request.get(`${BASE}/api/v1/held-operations?scope=MINE&state=HELD&limit=50`)
       ).json()) as {
@@ -110,14 +111,14 @@ async function main() {
       const approver = await browser.newContext(options);
       await approver.addInitScript({ content: storeScheme(scheme) });
       const approverPage = await approver.newPage();
-      await login(approverPage, 'qa-approver', creds.QA_USER_PASSWORD);
+      await login(approverPage, ACCOUNTS.approver, creds.QA_USER_PASSWORD);
       await approverPage.goto(`${BASE}/operations/${mine.id}`);
       await approverPage
         .getByRole('button', { name: /^Approve/ })
         .first()
         .waitFor({ timeout: 30_000 });
       await approverPage.waitForTimeout(800);
-      await approverPage.screenshot({ path: resolve(OUT, `${request.id}-approver-${scheme}.png`) });
+      await approverPage.screenshot({ path: resolve(OUT, `${request.id}-approver-${scheme}.webp`) });
       await approver.close();
       // Leave nothing held behind: the requester cancels it.
       const cleanup = await browser.newContext({ storageState: requesterState });
