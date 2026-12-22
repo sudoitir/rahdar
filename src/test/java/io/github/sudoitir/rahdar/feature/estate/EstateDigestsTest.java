@@ -83,7 +83,7 @@ class EstateDigestsTest {
                 cadence);
     }
 
-    private static ConsumerHealth verdict(String name, Verdict verdict, long depth) {
+    private static ConsumerHealth verdict(String name, Verdict verdict, Integer depth) {
         return new ConsumerHealth(
                 null,
                 name,
@@ -92,7 +92,7 @@ class EstateDigestsTest {
                 "cause",
                 ConsumerHealth.Source.DERIVED,
                 null,
-                depth,
+                depth == null ? null : Long.valueOf(depth),
                 1,
                 0,
                 0,
@@ -167,7 +167,8 @@ class EstateDigestsTest {
         ConsumerHealth idle = verdict("idle", Verdict.NO_CONSUMERS, 0);
         ConsumerHealth healthy = verdict("ok", Verdict.HEALTHY, 9);
         ConsumerHealth none = verdict("nobody", Verdict.NO_CONSUMERS, 3);
-        when(healthService.evaluate(id)).thenReturn(List.of(stalled, idle, healthy, none));
+        ConsumerHealth unknown = verdict("unknown", Verdict.NO_CONSUMERS, null);
+        when(healthService.evaluate(id)).thenReturn(List.of(stalled, idle, healthy, none, unknown));
 
         EstateDigests.Digest digest = digests.of(cluster);
 

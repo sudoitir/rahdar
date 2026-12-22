@@ -63,6 +63,10 @@ public class ConsumerHealthService {
     /** How many broker slow-consumer notifications to consider. Bounded; the newest win. */
     private static final int BROKER_SLOW_CAP = 200;
 
+    /** The shortest backlog first; one the system did not give is below them all. */
+    private static final Comparator<ConsumerHealth> BY_DEPTH =
+            Comparator.comparing(ConsumerHealth::depth, Comparator.nullsFirst(Comparator.naturalOrder()));
+
     private final CrossNodeAggregator queues;
     private final MetricSamples series;
     private final BrokerEventService brokerEvents;
@@ -339,15 +343,16 @@ public class ConsumerHealthService {
     private static Comparator<ConsumerHealth> rankOrder() {
         return Comparator.<ConsumerHealth>comparingInt(h -> -h.verdict().severity())
                 .thenComparing(h -> h.verdict() == Verdict.INSUFFICIENT_DATA ? 0 : 1)
-                .thenComparing(Comparator.comparingLong(ConsumerHealth::depth).reversed())
+                .thenComparing(BY_DEPTH.reversed())
                 .thenComparing(ConsumerHealth::subscription);
     }
 
     private static Comparator<ConsumerHealth> comparatorFor(String field) {
         return switch (field) {
-            case "subscription" -> Comparator.comparing(ConsumerHealth::subscription);
+            // As the list of subscriptions orders names, so that a page of one is the same page of the other.
+            case "subscription" -> Comparator.comparing(ConsumerHealth::subscription, String.CASE_INSENSITIVE_ORDER);
             case "destination" -> Comparator.comparing(ConsumerHealth::destination);
-            case "depth" -> Comparator.comparingLong(ConsumerHealth::depth);
+            case "depth" -> BY_DEPTH;
             case "consumers" -> Comparator.comparingLong(ConsumerHealth::consumers);
             case "delivering" -> Comparator.comparingLong(ConsumerHealth::delivering);
             case "severity" -> Comparator.comparingInt(h -> h.verdict().severity());
@@ -430,7 +435,7 @@ public class ConsumerHealthService {
                     cause,
                     verdict == Verdict.BROKER_SLOW ? Source.BROKER : Source.DERIVED,
                     brokerConsumerName,
-                    row.backlog().valueOrZero(),
+                    row.backlog().value(),
                     row.totalConsumerCount(),
                     row.totalDeliveringCount(),
                     row.totalScheduledCount(),

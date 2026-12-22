@@ -308,7 +308,9 @@ public class EstateDigests {
         boolean reportsAdded = kinds.reports(id, ENQUEUED);
         boolean reportsAcknowledged = kinds.reports(id, ACKNOWLEDGED);
         List<StalledRow> stalled = verdicts.stream()
-                .filter(h -> (h.verdict() == Verdict.STALLED || h.verdict() == Verdict.NO_CONSUMERS) && h.depth() > 0)
+                .filter(h -> (h.verdict() == Verdict.STALLED || h.verdict() == Verdict.NO_CONSUMERS)
+                        && h.depth() != null
+                        && h.depth() > 0)
                 .map(EstateDigests::stalledRow)
                 .toList();
         return new Digest(

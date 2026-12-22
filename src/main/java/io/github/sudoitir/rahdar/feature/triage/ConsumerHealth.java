@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.triage;
 
 import java.time.Duration;
 import java.time.Instant;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One queue's consumer-health verdict and the evidence it rests on (ADR-0089).
@@ -27,7 +28,8 @@ public record ConsumerHealth(
         Source source,
         /** The consumer the broker named, when {@link Source#BROKER}; null otherwise. */
         String brokerConsumerName,
-        long depth,
+        /** What waits, or null when the system gave no backlog: an unknown one is not an empty one. */
+        @Nullable Long depth,
         long consumers,
         long delivering,
         long scheduled,

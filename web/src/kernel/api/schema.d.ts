@@ -12990,8 +12990,11 @@ export interface components {
             /** @description BROKER when the broker judged it, else DERIVED. */
             source: string;
             brokerConsumerName?: string | null;
-            /** Format: int64 */
-            depth: number;
+            /**
+             * Format: int64
+             * @description What waits; null when the system gave no backlog.
+             */
+            depth: number | null;
             /** Format: int64 */
             consumers: number;
             /** Format: int64 */

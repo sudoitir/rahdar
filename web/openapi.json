@@ -61090,8 +61090,9 @@
             "type" : [ "string", "null" ]
           },
           "depth" : {
-            "type" : "integer",
-            "format" : "int64"
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "What waits; null when the system gave no backlog."
           },
           "consumers" : {
             "type" : "integer",

@@ -151,7 +151,7 @@ class TriageMcpToolsTest {
                 "no acks",
                 Source.DERIVED,
                 null,
-                10,
+                10L,
                 1,
                 0,
                 scheduled,

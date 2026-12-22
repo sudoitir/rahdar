@@ -118,6 +118,7 @@ class ConsumerHealthServiceTest extends PostgresIntegrationTest {
 
         assertThat(health.verdict()).isEqualTo(Verdict.INSUFFICIENT_DATA);
         assertThat(health.cause()).contains("no committed offsets");
+        assertThat(health.depth()).isNull();
     }
 
     @Test

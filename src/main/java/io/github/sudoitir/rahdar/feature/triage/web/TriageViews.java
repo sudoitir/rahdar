@@ -60,7 +60,13 @@ public final class TriageViews {
             String source,
 
             @Schema(nullable = true) String brokerConsumerName,
-            @Schema(requiredMode = REQUIRED) long depth,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    nullable = true,
+                    description = "What waits; null when the system gave no backlog.")
+            Long depth,
+
             @Schema(requiredMode = REQUIRED) long consumers,
             @Schema(requiredMode = REQUIRED) long delivering,
             @Schema(requiredMode = REQUIRED) long scheduled,

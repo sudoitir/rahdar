@@ -156,7 +156,7 @@ public final class McpViews {
             String cause,
             String source,
             String brokerConsumerName,
-            long messageCount,
+            Long messageCount,
             long consumerCount,
             long deliveringCount,
             long scheduledCount,
