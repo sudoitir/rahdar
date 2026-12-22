@@ -248,10 +248,45 @@ class ApprovalProviderIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theEnabledProviderDoesNotStopBeingOneByAnUpdate() throws Exception {
+        String id = newId();
+        activate(id, ApprovalProviderPlugin.jar(id, "1.0.0"));
+        String sha = upload(new PluginJarBuilder(id).descriptorField("version", "1.1.0"));
+
+        assertThatThrownBy(() -> host.activate(sha, "tester", true))
+                .isInstanceOf(PluginRefusedException.class)
+                .satisfies(e -> assertThat(((PluginRefusedException) e).violations())
+                        .anySatisfy(v -> assertThat(v.code()).isEqualTo("approval-provider-leaves")));
+
+        assertThat(providers.armedProviderId()).contains(id);
+        assertThat(providers.attached(id)).isPresent();
+    }
+
+    @Test
+    void aRefusalInTheTransactionLeavesTheProviderRunning() throws Exception {
+        String id = newId();
+        activate(id, ApprovalProviderPlugin.jar(id, "1.0.0"));
+
+        assertThatThrownBy(() -> host.disable(id, false, "tester", plugin -> {
+                    assertThat(TransactionSynchronizationManager.isActualTransactionActive())
+                            .isTrue();
+                    throw new IllegalStateException("not " + plugin);
+                }))
+                .hasMessage("not " + id);
+
+        assertThat(providers.armedProviderId()).contains(id);
+        assertThat(providers.attached(id).orElseThrow().provider().decide(null))
+                .isInstanceOf(GateDecision.Allow.class);
+        assertThat(seen).isEmpty();
+    }
+
+    @Test
     void anUpgradeAndARollbackAnnounceNothingAndRollbackRestoresTheFlag() throws Exception {
         String id = newId();
         activate(id, ApprovalProviderPlugin.jar(id, "1.0.0"));
         // 1.1.0 stops being a provider, as a plugin that never declared the block.
+        host.disable(id, false, "tester");
+        seen.clear();
         activate(id, new PluginJarBuilder(id).descriptorField("version", "1.1.0"));
 
         assertThat(installs.findById(id))
