@@ -187,8 +187,9 @@ public class PolicySwitch implements ApprovalSwitch {
 
     private static void requireSeen(Situation now, String seen) {
         if (!digest(now).equals(seen)) {
-            throw new StalePreviewException("What follows when the plugin \"" + now.plugin().id()
-                    + "\" stops was changed in the meantime, so it was not stopped. Look at it again.");
+            throw new StalePreviewException(
+                    "What follows when the plugin \"" + now.plugin().id()
+                            + "\" stops was changed in the meantime, so it was not stopped. Look at it again.");
         }
     }
 
@@ -209,7 +210,8 @@ public class PolicySwitch implements ApprovalSwitch {
         String plugin = "\"" + now.plugin().id() + "\"";
         List<NotTaken> notTaken = now.afterwards().notTaken();
         if (!notTaken.isEmpty()) {
-            throw unconfirmed("These policies of the plugin " + plugin + " could not be taken over, so what they hold would"
+            throw unconfirmed("These policies of the plugin " + plugin
+                    + " could not be taken over, so what they hold would"
                     + " run without them: "
                     + notTaken.stream()
                             .map(left -> "\"" + (left.name() == null ? left.id() : left.name()) + "\"")
@@ -220,12 +222,13 @@ public class PolicySwitch implements ApprovalSwitch {
             return;
         }
         if (now.afterwards().policies().isEmpty()) {
-            throw unconfirmed("Without the plugin " + plugin + " no change needs a second person any more: no policy takes"
-                    + " over.");
+            throw unconfirmed("Without the plugin " + plugin
+                    + " no change needs a second person any more: no policy takes" + " over.");
         }
         if (now.handOver().isEmpty()) {
-            throw unconfirmed("The plugin " + plugin + " has not handed over its policies since it decides. The ones that"
-                    + " are here from before may not hold what it holds.");
+            throw unconfirmed(
+                    "The plugin " + plugin + " has not handed over its policies since it decides. The ones that"
+                            + " are here from before may not hold what it holds.");
         }
     }
 
@@ -244,8 +247,8 @@ public class PolicySwitch implements ApprovalSwitch {
         Optional<HandOver> handOver =
                 store.current().filter(waiting -> waiting.pluginId().equals(plugin.id()));
         List<PolicyVersion> staged = handOver.isPresent() ? store.versions() : List.of();
-        HandOverGrants.Change change = handOver.map(this::plan)
-                .orElseGet(() -> new HandOverGrants.Change(List.of(), List.of(), List.of()));
+        HandOverGrants.Change change =
+                handOver.map(this::plan).orElseGet(() -> new HandOverGrants.Change(List.of(), List.of(), List.of()));
         return new Situation(
                 plugin,
                 handOver,
@@ -280,7 +283,8 @@ public class PolicySwitch implements ApprovalSwitch {
         }
         List<Obstacle> obstacles = new ArrayList<>();
         for (PolicyVersion version : staged) {
-            PolicyVersion known = here.getOrDefault(version.policyId(), Map.of()).get(version.version());
+            PolicyVersion known =
+                    here.getOrDefault(version.policyId(), Map.of()).get(version.version());
             if (known != null && !PolicyTransfer.sameContent(known, version)) {
                 obstacles.add(invalid(
                         version,
@@ -348,10 +352,7 @@ public class PolicySwitch implements ApprovalSwitch {
 
     private static TakingOver takingOver(PolicyVersion version) {
         return new TakingOver(
-                version.policyId(),
-                version.policy().name(),
-                version.version(),
-                PolicyRows.sentence(version.policy()));
+                version.policyId(), version.policy().name(), version.version(), PolicyRows.sentence(version.policy()));
     }
 
     // ---- the switch ------------------------------------------------------------------------------------
@@ -457,7 +458,8 @@ public class PolicySwitch implements ApprovalSwitch {
                 "approval.late-hand-over",
                 Severity.DANGER,
                 "Changes may have run without approval",
-                "The plugin " + plugin + " was stopped and its approval policies took over only now. Check the audit log for"
+                "The plugin " + plugin
+                        + " was stopped and its approval policies took over only now. Check the audit log for"
                         + " what ran in between.",
                 null,
                 "late-hand-over:" + plugin,
@@ -503,11 +505,12 @@ public class PolicySwitch implements ApprovalSwitch {
     /** All of it, except the permission to approve when fewer than two people would have it. */
     private List<Granted> withoutLockingOut(List<Granted> takeBack) {
         Set<UUID> losing = approversLosing(takeBack);
-        if (losing.isEmpty()
-                || approvers.holdingWithout(ApprovalPermissions.DECIDE, losing) >= ApproverPool.QUORUM) {
+        if (losing.isEmpty() || approvers.holdingWithout(ApprovalPermissions.DECIDE, losing) >= ApproverPool.QUORUM) {
             return takeBack;
         }
-        log.warn("approval-policies {} role(s) keep the permission to approve, or too few people would have it", losing.size());
+        log.warn(
+                "approval-policies {} role(s) keep the permission to approve, or too few people would have it",
+                losing.size());
         return takeBack.stream()
                 .filter(granted -> !ApprovalPermissions.DECIDE.equals(granted.permission()))
                 .toList();

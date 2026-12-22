@@ -46,10 +46,7 @@ public class RolePermissionCopies {
         return jdbc.sql("""
                         SELECT r.id, r.name,
                                (SELECT count(DISTINCT u.user_id) FROM user_role u WHERE u.role_id = r.id) AS users
-                        FROM role r WHERE r.id = ?""")
-                .param(roleId)
-                .query(RolePermissionCopies::role)
-                .optional();
+                        FROM role r WHERE r.id = ?""").param(roleId).query(RolePermissionCopies::role).optional();
     }
 
     private static Role role(ResultSet rs, int row) throws SQLException {

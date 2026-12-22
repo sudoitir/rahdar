@@ -105,10 +105,10 @@ class ApprovalPolicyControllerTest {
 
         verify(files)
                 .importPolicies(
-                        assertArg(file -> assertThat(PolicyTransfer.read(
-                                                file.read(), Map.of(), Policies.validator(), Instant.now())
-                                        .getFirst()
-                                        .versions())
+                        assertArg(file -> assertThat(
+                                        PolicyTransfer.read(file.read(), Map.of(), Policies.validator(), Instant.now())
+                                                .getFirst()
+                                                .versions())
                                 .containsExactly(policy)),
                         eq(Map.of("a:b", "c")),
                         isNull(),

@@ -65,7 +65,8 @@ final class PolicyTransfer {
         /** Why each policy that cannot be taken cannot, in one text. */
         String problems() {
             return leftOut().stream()
-                    .map(result -> "\"" + (result.name() == null ? result.id() : result.name()) + "\": " + result.reason())
+                    .map(result ->
+                            "\"" + (result.name() == null ? result.id() : result.name()) + "\": " + result.reason())
                     .collect(Collectors.joining(" "));
         }
 
@@ -98,8 +99,7 @@ final class PolicyTransfer {
 
     // ---- reading what is offered ---------------------------------------------------------------------
 
-    static List<Offer> read(
-            List<Policy> policies, Map<String, String> types, PolicyValidator validator, Instant now) {
+    static List<Offer> read(List<Policy> policies, Map<String, String> types, PolicyValidator validator, Instant now) {
         long versions = policies.stream()
                 .filter(Objects::nonNull)
                 .mapToLong(policy -> policy.versions().size())
@@ -187,8 +187,7 @@ final class PolicyTransfer {
     /** The versions of a plan that was made earlier, to be checked again. */
     static List<Offer> again(Collection<PolicyVersion> versions) {
         Map<UUID, List<PolicyVersion>> byPolicy = new LinkedHashMap<>();
-        versions.forEach(version -> byPolicy
-                .computeIfAbsent(version.policyId(), _ -> new ArrayList<>())
+        versions.forEach(version -> byPolicy.computeIfAbsent(version.policyId(), _ -> new ArrayList<>())
                 .add(version));
         return byPolicy.entrySet().stream()
                 .map(policy -> new Offer(policy.getKey(), List.copyOf(policy.getValue()), null))
@@ -200,13 +199,14 @@ final class PolicyTransfer {
     /** @param here every version of every policy that is here, waiting ones included */
     static Plan plan(List<Offer> offers, Collection<PolicyVersion> here, PolicyValidator validator) {
         Map<UUID, Map<Integer, PolicyVersion>> stored = new LinkedHashMap<>();
-        here.forEach(version -> stored.computeIfAbsent(version.policyId(), _ -> new TreeMap<>())
-                .put(version.version(), version));
+        here.forEach(version ->
+                stored.computeIfAbsent(version.policyId(), _ -> new TreeMap<>()).put(version.version(), version));
         Map<UUID, PolicyVersion> current = new LinkedHashMap<>();
         stored.forEach((id, versions) -> place(current, id, newest(versions)));
 
         List<Candidate> candidates = offers.stream()
-                .map(offer -> new Candidate(offer, offer.id() == null ? Map.of() : stored.getOrDefault(offer.id(), Map.of())))
+                .map(offer ->
+                        new Candidate(offer, offer.id() == null ? Map.of() : stored.getOrDefault(offer.id(), Map.of())))
                 .toList();
         for (Candidate candidate : candidates) {
             if (candidate.problem == null) {
@@ -216,7 +216,8 @@ final class PolicyTransfer {
                 place(current, candidate.offer.id(), candidate.newest);
             }
         }
-        // Leaving one out gives its name back to what it would have replaced, which another may have been about to take.
+        // Leaving one out gives its name back to what it would have replaced, which another may have been about to
+        // take.
         boolean again = true;
         while (again) {
             again = false;
@@ -261,8 +262,7 @@ final class PolicyTransfer {
         return a.deleted() == b.deleted() && a.policy().equals(b.policy());
     }
 
-    private static boolean accepted(
-            Candidate candidate, Map<UUID, PolicyVersion> current, PolicyValidator validator) {
+    private static boolean accepted(Candidate candidate, Map<UUID, PolicyVersion> current, PolicyValidator validator) {
         if (candidate.newest.deleted() || !candidate.added.contains(candidate.newest)) {
             return true;
         }
@@ -276,7 +276,8 @@ final class PolicyTransfer {
     private static PolicyResult result(Candidate candidate) {
         Offer offer = candidate.offer;
         if (candidate.problem != null) {
-            int version = offer.versions().isEmpty() ? 0 : offer.versions().getLast().version();
+            int version =
+                    offer.versions().isEmpty() ? 0 : offer.versions().getLast().version();
             return new PolicyResult(offer.id(), offer.name(), version, Outcome.LEFT_OUT, 0, candidate.problem);
         }
         Outcome outcome;
@@ -299,8 +300,8 @@ final class PolicyTransfer {
     /** The newest version of each policy, a deletion included. */
     static Map<UUID, PolicyVersion> newest(Collection<PolicyVersion> versions) {
         Map<UUID, PolicyVersion> newest = new LinkedHashMap<>();
-        versions.forEach(version ->
-                newest.merge(version.policyId(), version, (a, b) -> b.version() > a.version() ? b : a));
+        versions.forEach(
+                version -> newest.merge(version.policyId(), version, (a, b) -> b.version() > a.version() ? b : a));
         return newest;
     }
 

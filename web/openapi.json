@@ -24611,6 +24611,132 @@
         }
       }
     },
+    "/api/v1/approval-policies/import" : {
+      "post" : {
+        "tags" : [ "Approval policy" ],
+        "operationId" : "approvalPolicyImportPolicies",
+        "parameters" : [ {
+          "name" : "dryRun",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ApprovalPolicyImportRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApprovalPolicyImportView"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/alerts/{seq}/notes" : {
       "post" : {
         "tags" : [ "Alert answers" ],
@@ -24933,6 +25059,14 @@
           }
         }, {
           "name" : "cascade",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "acceptUnheld",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -25502,6 +25636,14 @@
           }
         }, {
           "name" : "cascade",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "name" : "acceptUnheld",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -40834,6 +40976,84 @@
         }
       }
     },
+    "/api/v1/approval-policies/export" : {
+      "get" : {
+        "tags" : [ "Approval policy" ],
+        "operationId" : "approvalPolicyExport",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApprovalPolicyFile"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/alerts/{seq}" : {
       "get" : {
         "tags" : [ "Alert answers" ],
@@ -41407,6 +41627,100 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PluginView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/plugins/{id}/removal" : {
+      "get" : {
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminRemoval",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cascade",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PluginRemovalView"
                 }
               }
             }
@@ -43801,6 +44115,88 @@
             "format" : "uuid"
           }
         }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "responses" : {
+          "204" : {
+            "description" : "No Content"
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/approval-policies/hand-over" : {
+      "delete" : {
+        "tags" : [ "Approval policy" ],
+        "operationId" : "approvalPolicyWithdraw",
+        "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
           "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
@@ -53883,6 +54279,201 @@
           }
         },
         "required" : [ "password", "username" ]
+      },
+      "ApprovalPolicyFile" : {
+        "type" : "object",
+        "properties" : {
+          "format" : {
+            "type" : "string",
+            "enum" : [ "approval-policies" ]
+          },
+          "formatVersion" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The version of the format: 1."
+          },
+          "exportedAt" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "When it was exported. Not read by an import."
+          },
+          "policies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ApprovalPolicyFilePolicy"
+            }
+          },
+          "notificationRoutes" : {
+            "type" : [ "array", "null" ],
+            "description" : "Reserved for which channels are told about requests. An import does not read it yet and says how many entries it passed over.",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : { }
+            }
+          }
+        },
+        "required" : [ "format", "formatVersion", "policies" ]
+      },
+      "ApprovalPolicyFilePolicy" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid",
+            "description" : "The id the policy keeps."
+          },
+          "versions" : {
+            "type" : "array",
+            "description" : "Every version, in any order. The one with the highest number is the policy.",
+            "items" : {
+              "$ref" : "#/components/schemas/ApprovalPolicyFileVersion"
+            }
+          }
+        },
+        "required" : [ "id", "versions" ]
+      },
+      "ApprovalPolicyFileVersion" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "From 1."
+          },
+          "deleted" : {
+            "type" : "boolean",
+            "description" : "Whether this version is the policy's deletion. False when absent."
+          },
+          "changedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "changedById" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "The account that wrote it, if this installation knows it."
+          },
+          "changedBy" : {
+            "type" : "string",
+            "description" : "The user name of whoever wrote it."
+          },
+          "policy" : {
+            "$ref" : "#/components/schemas/ApprovalPolicyRequest",
+            "description" : "What it says; for a deletion, what it said until then."
+          }
+        },
+        "required" : [ "changedAt", "changedBy", "policy", "version" ]
+      },
+      "ApprovalPolicyImportRequest" : {
+        "type" : "object",
+        "properties" : {
+          "file" : {
+            "$ref" : "#/components/schemas/ApprovalPolicyFile"
+          },
+          "operationTypes" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "string"
+            },
+            "description" : "What operation types in the file are called here, exact or prefix*, such as the ones a plugin named after itself. A type that is not listed stays as it is."
+          },
+          "managePermission" : {
+            "type" : [ "string", "null" ],
+            "description" : "While a plugin decides: its permission whose holders manage policies. They get approval:manage where they hold it. The plugin's approvers get approval:decide in any case."
+          },
+          "leaveOutInvalid" : {
+            "type" : "boolean",
+            "description" : "Take the other policies when one cannot be taken. False when absent."
+          }
+        },
+        "required" : [ "file" ]
+      },
+      "ApprovalPolicyImportView" : {
+        "type" : "object",
+        "properties" : {
+          "staged" : {
+            "type" : "boolean",
+            "description" : "Whether the policies wait: a plugin decides now, and they take over when it is disabled."
+          },
+          "stored" : {
+            "type" : "boolean",
+            "description" : "False for a dry run."
+          },
+          "policies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportedPolicyView"
+            }
+          },
+          "grants" : {
+            "type" : "array",
+            "description" : "The roles that get a permission because they hold the plugin's.",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportedGrantView"
+            }
+          },
+          "notificationRoutesPassedOver" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "Entries of notificationRoutes, which are not read yet."
+          }
+        },
+        "required" : [ "grants", "notificationRoutesPassedOver", "policies", "staged", "stored" ]
+      },
+      "ImportedGrantView" : {
+        "type" : "object",
+        "properties" : {
+          "roleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "heldPermission" : {
+            "type" : "string"
+          },
+          "permission" : {
+            "type" : "string"
+          },
+          "users" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many users are granted the role directly."
+          }
+        },
+        "required" : [ "heldPermission", "permission", "role", "roleId", "users" ]
+      },
+      "ImportedPolicyView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "The version that will decide, or for one left out the newest in the file."
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "NEW", "EXTENDED", "UNCHANGED", "NEWER_HERE", "LEFT_OUT" ]
+          },
+          "versionsAdded" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many versions are new here."
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why it is left out."
+          }
+        },
+        "required" : [ "outcome", "version", "versionsAdded" ]
       },
       "NoteRequest" : {
         "type" : "object",
@@ -64840,12 +65431,12 @@
           },
           "type" : {
             "type" : "string",
-            "enum" : [ "approval-policy.create", "approval-policy.update", "approval-policy.delete" ]
+            "enum" : [ "approval-policy.create", "approval-policy.update", "approval-policy.delete", "approval-policy.import" ]
           },
           "policyId" : {
             "type" : [ "string", "null" ],
             "format" : "uuid",
-            "description" : "The policy it changes; null for a new one."
+            "description" : "The policy it changes; null for a new one and for an import."
           },
           "summary" : {
             "type" : "string"
@@ -65083,6 +65674,157 @@
           }
         },
         "required" : [ "command", "needed", "restarting", "supervised", "unreleased" ]
+      },
+      "CancelledRequestView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "requestedBy" : {
+            "type" : "string"
+          },
+          "requestedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "id", "requestedAt", "requestedBy", "summary", "type" ]
+      },
+      "PluginApprovalsView" : {
+        "type" : "object",
+        "properties" : {
+          "pluginId" : {
+            "type" : "string"
+          },
+          "holdsNow" : {
+            "type" : "boolean"
+          },
+          "needsConfirmation" : {
+            "type" : "boolean"
+          },
+          "policies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PolicyTakingOverView"
+            }
+          },
+          "notTaken" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PolicyNotTakenView"
+            }
+          },
+          "given" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PluginRoleGrantView"
+            }
+          },
+          "grants" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PluginRoleGrantView"
+            }
+          },
+          "takenBack" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PluginRoleGrantView"
+            }
+          },
+          "openRequests" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CancelledRequestView"
+            }
+          },
+          "obstacles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PluginProblemReasonView"
+            }
+          },
+          "handedOverAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "handedOverBy" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "given", "grants", "holdsNow", "needsConfirmation", "notTaken", "obstacles", "openRequests", "pluginId", "policies", "takenBack" ]
+      },
+      "PluginRemovalView" : {
+        "type" : "object",
+        "properties" : {
+          "approvals" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/PluginApprovalsView"
+            }, {
+              "type" : "null"
+            } ]
+          }
+        }
+      },
+      "PluginRoleGrantView" : {
+        "type" : "object",
+        "properties" : {
+          "roleId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "permission" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "permission", "role", "roleId" ]
+      },
+      "PolicyNotTakenView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "reason" ]
+      },
+      "PolicyTakingOverView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "says" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "id", "name", "says", "version" ]
       },
       "PagedViewAuditEventView" : {
         "type" : "object",

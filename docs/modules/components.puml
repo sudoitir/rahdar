@@ -110,6 +110,7 @@ Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarAppli
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Replicas, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Replicas, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Security, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Settings, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Artemis, RahdarApplication.RahdarApplication.Brokerconnectivity, "uses", $techn="", $tags="", $link="")

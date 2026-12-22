@@ -1298,11 +1298,7 @@ public class PluginHost implements SmartLifecycle {
     }
 
     private void transitionOut(
-            String id,
-            boolean cascade,
-            String actor,
-            PluginInstallStatus finalStatus,
-            Consumer<String> mayLeave) {
+            String id, boolean cascade, String actor, PluginInstallStatus finalStatus, Consumer<String> mayLeave) {
         requireInstall(id);
         List<String> dependants = dependantsOf(id);
         if (!dependants.isEmpty() && !cascade) {

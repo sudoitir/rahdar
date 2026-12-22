@@ -69,7 +69,11 @@ public class PolicyFiles {
      * @param routesPassedOver how many notification routes the file has, which are not read yet
      */
     public record Imported(
-            boolean staged, boolean stored, List<PolicyResult> policies, List<RoleGrant> grants, int routesPassedOver) {}
+            boolean staged,
+            boolean stored,
+            List<PolicyResult> policies,
+            List<RoleGrant> grants,
+            int routesPassedOver) {}
 
     /**
      * @param versions the versions that are added, oldest first within a policy
@@ -213,7 +217,8 @@ public class PolicyFiles {
         providers.armed().filter(armed -> !armed.builtIn()).map(Armed::id).ifPresent(plugin -> {
             throw new ConflictException(
                     ApprovalProblems.APPROVAL_PROVIDER_DECIDES,
-                    "The plugin \"" + plugin + "\" decides now. Import again, and the policies wait until it is disabled.");
+                    "The plugin \"" + plugin
+                            + "\" decides now. Import again, and the policies wait until it is disabled.");
         });
         List<PolicyVersion> all = store.all();
         SeenState.requireSame(new Standing(p.before(), p.first()), standing(p.versions(), all));
@@ -285,12 +290,11 @@ public class PolicyFiles {
             PolicyVersion now = before.get(id);
             boolean decides = now == null || now.version() < version.version();
             rows.add(new DisplayRow(
-                    "Policy \"" + version.policy().name() + "\"",
-                    said(now),
-                    decides ? said(version) : said(now)));
+                    "Policy \"" + version.policy().name() + "\"", said(now), decides ? said(version) : said(now)));
         });
         rows.add(DisplayRow.of(
-                "Versions added, with the authors and times the file names", String.valueOf(p.versions().size())));
+                "Versions added, with the authors and times the file names",
+                String.valueOf(p.versions().size())));
         return rows;
     }
 

@@ -94,7 +94,8 @@ class PolicyOperations {
                 PolicyImportParams.class,
                 _ -> ApprovalPolicies.TRAITS,
                 _ -> OperationScope.GLOBAL,
-                p -> "Import " + p.before().size() + (p.before().size() == 1 ? " approval policy" : " approval policies"),
+                p -> "Import " + p.before().size()
+                        + (p.before().size() == 1 ? " approval policy" : " approval policies"),
                 files::rows,
                 p -> new Effect(
                         p.before().size(),

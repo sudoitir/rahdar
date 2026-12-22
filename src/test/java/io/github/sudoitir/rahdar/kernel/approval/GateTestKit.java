@@ -137,6 +137,7 @@ class GateTestKit {
         volatile Runnable duringEnforcing = () -> {};
         /** Runs in the last question before an approved request runs, after Rahdar checked that nothing changed. */
         volatile Runnable duringRunCheck = () -> {};
+
         final AtomicInteger decisions = new AtomicInteger();
         final List<GateRequest> requests = new CopyOnWriteArrayList<>();
 

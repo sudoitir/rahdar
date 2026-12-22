@@ -49,7 +49,8 @@ class HandOverGrants {
         List<Granted> takeBack = new ArrayList<>();
         List<Granted> rename = new ArrayList<>();
         for (Granted granted : store.grants()) {
-            String reason = ApprovalPermissions.DECIDE.equals(granted.permission()) ? approverPermission : managePermission;
+            String reason =
+                    ApprovalPermissions.DECIDE.equals(granted.permission()) ? approverPermission : managePermission;
             if (reason == null || !roles.holds(granted.roleId(), reason)) {
                 takeBack.add(granted);
             } else if (!reason.equals(granted.heldPermission())) {
@@ -91,11 +92,7 @@ class HandOverGrants {
         return grants.stream()
                 .flatMap(granted -> roles.role(granted.roleId()).stream()
                         .map(role -> new RoleGrant(
-                                role.id(),
-                                role.name(),
-                                granted.heldPermission(),
-                                granted.permission(),
-                                role.users())))
+                                role.id(), role.name(), granted.heldPermission(), granted.permission(), role.users())))
                 .toList();
     }
 

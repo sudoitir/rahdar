@@ -209,7 +209,8 @@ class PolicyHandOver {
 
     /** The plugin's policies in force that are not here, from this call and from earlier ones it says nothing about. */
     private static List<LeftOut> leftOut(Optional<HandOver> before, List<Offer> offers, PolicyTransfer.Plan plan) {
-        Set<UUID> offered = offers.stream().map(Offer::id).filter(Objects::nonNull).collect(Collectors.toSet());
+        Set<UUID> offered =
+                offers.stream().map(Offer::id).filter(Objects::nonNull).collect(Collectors.toSet());
         // One that cannot be read might be in force; one whose newest version is a deletion holds nothing.
         Set<UUID> holdNothing = offers.stream()
                 .filter(offer -> !offer.versions().isEmpty() && !offer.inForce())
@@ -245,8 +246,8 @@ class PolicyHandOver {
                 .filter(armed -> !armed.builtIn() && armed.id().equals(pluginId))
                 .orElseThrow(() -> new ConflictException(
                         ApprovalProblems.APPROVAL_HAND_OVER_REFUSED,
-                        "The plugin \"" + pluginId + "\" is not the enabled approval provider, so it has nothing to hand"
-                                + " over."));
+                        "The plugin \"" + pluginId
+                                + "\" is not the enabled approval provider, so it has nothing to hand" + " over."));
     }
 
     /**

@@ -1,7 +1,7 @@
 package io.github.sudoitir.rahdar.feature.plugins;
 
-import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
@@ -563,11 +563,14 @@ class PluginOperations {
     private Effect leavingEffect(String id, boolean cascade) {
         Optional<Outlook> outlook = outlook(id, cascade);
         if (outlook.isEmpty()) {
-            return new Effect(1, UNIT_PLUGIN, etag(id, shaOf(id), statusOf(id)), null);
+            return new Effect(1, UNIT_PLUGIN, AccessOperation.etag(id, shaOf(id), statusOf(id)), null);
         }
         Outlook follows = outlook.get();
         return new Effect(
-                1, UNIT_PLUGIN, etag(id, shaOf(id), statusOf(id), follows.follows()), consequence(follows));
+                1,
+                UNIT_PLUGIN,
+                AccessOperation.etag(id, shaOf(id), statusOf(id), follows.follows()),
+                consequence(follows));
     }
 
     private static String consequence(Outlook follows) {
@@ -585,11 +588,12 @@ class PluginOperations {
                 "plugin " + follows.pluginId(),
                 follows.policies().isEmpty() ? "nobody: nothing is held" : "the built-in approval policies"));
         shown(follows.policies())
-                .forEach(policy -> rows.add(DisplayRow.of(
-                        "Policy \"" + policy.name() + "\", version " + policy.version(), policy.says())));
+                .forEach(policy -> rows.add(
+                        DisplayRow.of("Policy \"" + policy.name() + "\", version " + policy.version(), policy.says())));
         more(follows.policies()).ifPresent(more -> rows.add(DisplayRow.of("More policies", more)));
         shown(follows.notTaken())
-                .forEach(policy -> rows.add(DisplayRow.of("Not taken over: \"" + policy.name() + "\"", policy.reason())));
+                .forEach(policy ->
+                        rows.add(DisplayRow.of("Not taken over: \"" + policy.name() + "\"", policy.reason())));
         more(follows.notTaken()).ifPresent(more -> rows.add(DisplayRow.of("More that are not taken over", more)));
         rows.add(DisplayRow.of(
                 "Handed over by the plugin",
@@ -604,8 +608,8 @@ class PluginOperations {
                 "Open requests that are cancelled",
                 String.valueOf(follows.openRequests().size())));
         shown(follows.openRequests())
-                .forEach(request -> rows.add(DisplayRow.of(
-                        "Cancelled, from " + request.requester().username(), request.summary())));
+                .forEach(request -> rows.add(
+                        DisplayRow.of("Cancelled, from " + request.requester().username(), request.summary())));
         return rows;
     }
 

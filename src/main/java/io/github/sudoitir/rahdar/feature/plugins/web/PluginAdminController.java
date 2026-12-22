@@ -241,8 +241,7 @@ public class PluginAdminController {
      * unheld, which open requests are cancelled and what is in the way. {@code approvals} is null when it is not about them.
      */
     @GetMapping("/{id}/removal")
-    public PluginRemovalView removal(
-            @PathVariable String id, @RequestParam(defaultValue = "false") boolean cascade) {
+    public PluginRemovalView removal(@PathVariable String id, @RequestParam(defaultValue = "false") boolean cascade) {
         return PluginRemovalView.of(administration.approvalsWithout(id, cascade));
     }
 

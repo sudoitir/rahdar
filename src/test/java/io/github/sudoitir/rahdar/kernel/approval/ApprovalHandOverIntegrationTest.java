@@ -178,8 +178,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     }
 
     private static Policies offer(Policy... offered) {
-        return new Policies(
-                List.of(offered), Map.of(PROVIDER + ":policy.*", "approval-policy.*"), MANAGE, false);
+        return new Policies(List.of(offered), Map.of(PROVIDER + ":policy.*", "approval-policy.*"), MANAGE, false);
     }
 
     private static Policies purges() {
@@ -303,8 +302,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         Result result = stage(purges());
 
         assertThat(result.stored()).isTrue();
-        assertThat(result.policies())
-                .containsExactly(new PolicyResult(PURGES, "Purges", 2, Outcome.NEW, 2, null));
+        assertThat(result.policies()).containsExactly(new PolicyResult(PURGES, "Purges", 2, Outcome.NEW, 2, null));
         assertThat(rows("approval_policy_version")).isZero();
         assertThat(armed()).isEqualTo(PROVIDER);
         provider.decide = request -> new GateDecision.Allow(GateTestKit.POLICY);
@@ -340,8 +338,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
 
         assertThat(other.stored()).isFalse();
         assertThat(other.policies().getFirst().reason()).contains("Version 2");
-        assertThat(jdbc.queryForObject(
-                        "SELECT types[1] FROM approval_policy_staged WHERE version = 2", String.class))
+        assertThat(jdbc.queryForObject("SELECT types[1] FROM approval_policy_staged WHERE version = 2", String.class))
                 .isEqualTo("test.purge");
     }
 
@@ -383,9 +380,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
 
         assertThat(shown)
                 .extracting(RoleGrant::heldPermission, RoleGrant::permission)
-                .contains(
-                        tuple(APPROVE, ApprovalPermissions.DECIDE),
-                        tuple(MANAGE, ApprovalPermissions.MANAGE));
+                .contains(tuple(APPROVE, ApprovalPermissions.DECIDE), tuple(MANAGE, ApprovalPermissions.MANAGE));
         assertThat(holding(bob)).contains(ApprovalPermissions.DECIDE, ApprovalPermissions.MANAGE);
         assertThat(holding(carol)).contains(ApprovalPermissions.DECIDE).doesNotContain(ApprovalPermissions.MANAGE);
         assertThat(holding(alice)).doesNotContain(ApprovalPermissions.DECIDE, ApprovalPermissions.MANAGE);
@@ -447,7 +442,8 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
 
         assertThat(jdbc.queryForObject("SELECT summary FROM held_operation WHERE id = ?", String.class, disabling))
                 .contains("the built-in approval policies decide");
-        assertThat(jdbc.queryForObject("SELECT display::text FROM held_operation WHERE id = ?", String.class, disabling))
+        assertThat(jdbc.queryForObject(
+                        "SELECT display::text FROM held_operation WHERE id = ?", String.class, disabling))
                 .contains("Purges", "test.purge", "Purge queue orders", alice.username());
         approve(bob, disabling);
         awaitState(disabling, HeldState.SUCCEEDED);
@@ -459,9 +455,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         signIn(bob);
         assertThat(policies.versions(PURGES, null, 10).data())
                 .extracting(PolicyVersion::version, PolicyVersion::createdByUsername, PolicyVersion::createdAt)
-                .containsExactly(
-                        tuple(2, "erin", WRITTEN.plusSeconds(2)),
-                        tuple(1, "erin", WRITTEN.plusSeconds(1)));
+                .containsExactly(tuple(2, "erin", WRITTEN.plusSeconds(2)), tuple(1, "erin", WRITTEN.plusSeconds(1)));
         UUID held = hold(alice, () -> service.purge(new PurgeParams("orders", null)));
         approve(carol, held);
         awaitState(held, HeldState.SUCCEEDED);
@@ -536,7 +530,8 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
                 "no change needs a second person");
         UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, true));
 
-        assertThat(jdbc.queryForObject("SELECT display::text FROM held_operation WHERE id = ?", String.class, disabling))
+        assertThat(jdbc.queryForObject(
+                        "SELECT display::text FROM held_operation WHERE id = ?", String.class, disabling))
                 .contains("nobody: nothing is held");
         approve(bob, disabling);
         awaitState(disabling, HeldState.SUCCEEDED);
@@ -663,8 +658,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
 
         UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
 
-        assertThat(shown(disabling))
-                .contains("got at the hand-over", ApprovalPermissions.DECIDE, "cannot be told");
+        assertThat(shown(disabling)).contains("got at the hand-over", ApprovalPermissions.DECIDE, "cannot be told");
     }
 
     // ---- a plugin that is in the way ---------------------------------------------------------------------
@@ -675,8 +669,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
 
         assertThat(outlook().holdsNow()).isTrue();
         refused(this::cleared, ApprovalProblems.APPROVAL_UNHELD_UNCONFIRMED);
-        Clearance accepted =
-                policySwitch.requireReady(Set.of(PROVIDER), true, policySwitch.follows(Set.of(PROVIDER)));
+        Clearance accepted = policySwitch.requireReady(Set.of(PROVIDER), true, policySwitch.follows(Set.of(PROVIDER)));
         int before = asked.get();
         stopWith(accepted);
 
@@ -694,7 +687,9 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         assertThat(asked.get()).as("the guard asked").isPositive();
         assertThat(result.grants()).isNotEmpty();
         assertThat(holding(bob)).contains(ApprovalPermissions.DECIDE);
-        assertThat(providers.keptApproverPermissions()).as("no answer counts as yes").contains(APPROVE);
+        assertThat(providers.keptApproverPermissions())
+                .as("no answer counts as yes")
+                .contains(APPROVE);
     }
 
     private AtomicInteger doesNotSayWhetherItEnforces() {
@@ -754,8 +749,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         Person local = newUser();
         RoleEntity role = roles.save(new RoleEntity("role-" + UUID.randomUUID(), false));
         rolePermissions.save(new RolePermissionEntity(role.getId(), APPROVE));
-        userRoles.save(new UserRoleEntity(
-                local.id(), role.getId(), Grant.ScopeType.CLUSTER.name(), UUID.randomUUID()));
+        userRoles.save(new UserRoleEntity(local.id(), role.getId(), Grant.ScopeType.CLUSTER.name(), UUID.randomUUID()));
 
         stage(purges());
 
@@ -816,12 +810,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     void stoppingWhatTheProviderDependsOnIsTheSwitchToo() {
         String base = "gate-base-" + Long.toString(System.nanoTime(), 36);
         installs.save(new PluginInstallEntity(
-                base,
-                "1.0.0",
-                "Acme",
-                pluginStore.put(base.getBytes()),
-                "tester",
-                storedDescriptor(base, Map.of())));
+                base, "1.0.0", "Acme", pluginStore.put(base.getBytes()), "tester", storedDescriptor(base, Map.of())));
         jdbc.update("UPDATE plugin_install SET status = 'active' WHERE id = ?", base);
         describeProvider(List.of(base));
         try {
@@ -872,8 +861,9 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
 
         assertThat(same.policies()).extracting(PolicyResult::outcome).containsExactly(Outcome.UNCHANGED);
         assertThat(newer.policies()).extracting(PolicyResult::outcome).containsExactly(Outcome.EXTENDED);
-        assertThat(outlook().policies()).singleElement().satisfies(policy -> assertThat(policy.version())
-                .isEqualTo(3));
+        assertThat(outlook().policies())
+                .singleElement()
+                .satisfies(policy -> assertThat(policy.version()).isEqualTo(3));
 
         jdbc.update(
                 "INSERT INTO approval_policy_version (min_count, version, ttl_seconds, tolerance_pct, name,"
@@ -970,8 +960,8 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     /** The file with a second policy. */
     private static ApprovalPolicyFile moreThan(ApprovalPolicyFile file) {
         ApprovalPolicyFile.FilePolicy known = file.policies().getFirst();
-        PolicyDraft tokens = new PolicyDraft(
-                "Tokens", List.of("test.token"), List.of(), List.of(), List.of(), 0, 3600, 0, false);
+        PolicyDraft tokens =
+                new PolicyDraft("Tokens", List.of("test.token"), List.of(), List.of(), List.of(), 0, 3600, 0, false);
         ApprovalPolicyFile.FileVersion version = new ApprovalPolicyFile.FileVersion(
                 1,
                 false,

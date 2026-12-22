@@ -72,8 +72,7 @@ public record ApprovalPolicyFile(
 
     static ApprovalPolicyFile of(List<PolicyVersion> versions, Instant now) {
         Map<UUID, List<FileVersion>> byPolicy = new LinkedHashMap<>();
-        versions.forEach(version -> byPolicy
-                .computeIfAbsent(version.policyId(), _ -> new ArrayList<>())
+        versions.forEach(version -> byPolicy.computeIfAbsent(version.policyId(), _ -> new ArrayList<>())
                 .add(fileVersion(version)));
         return new ApprovalPolicyFile(
                 FORMAT,
@@ -108,12 +107,12 @@ public record ApprovalPolicyFile(
     /** The policies in it, if it is a file of this format. What one of them says is checked later. */
     List<Policy> read() {
         if (!FORMAT.equals(format) || formatVersion == null) {
-            throw new IllegalArgumentException(
-                    "This is not a file of approval policies: format must be \"" + FORMAT + "\", with a formatVersion.");
+            throw new IllegalArgumentException("This is not a file of approval policies: format must be \"" + FORMAT
+                    + "\", with a formatVersion.");
         }
         if (formatVersion != FORMAT_VERSION) {
-            throw new IllegalArgumentException("This release reads formatVersion " + FORMAT_VERSION + ", and the file has "
-                    + formatVersion + ".");
+            throw new IllegalArgumentException(
+                    "This release reads formatVersion " + FORMAT_VERSION + ", and the file has " + formatVersion + ".");
         }
         if (policies == null) {
             throw new IllegalArgumentException("The file has no policies.");

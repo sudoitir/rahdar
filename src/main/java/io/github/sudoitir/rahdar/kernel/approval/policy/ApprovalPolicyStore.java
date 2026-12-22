@@ -23,9 +23,8 @@ class ApprovalPolicyStore {
 
     static final int TIMEOUT_SECONDS = 2;
 
-    static final String COLUMNS =
-            "policy_id, version, deleted, created_at, created_by, created_by_username, name,"
-                    + " types, traits, environment_ids, cluster_ids, min_count, ttl_seconds, tolerance_pct, mfa_required";
+    static final String COLUMNS = "policy_id, version, deleted, created_at, created_by, created_by_username, name,"
+            + " types, traits, environment_ids, cluster_ids, min_count, ttl_seconds, tolerance_pct, mfa_required";
 
     /** The versions that are policies now; the key of the table answers whether a newer one exists. */
     private static final String CURRENT = " FROM approval_policy_version v WHERE NOT v.deleted AND NOT EXISTS (SELECT 1"
@@ -141,8 +140,8 @@ class ApprovalPolicyStore {
     static void insert(JdbcTemplate jdbc, String table, PolicyVersion version) {
         PolicyDraft policy = version.policy();
         jdbc.update(connection -> {
-            PreparedStatement insert = connection.prepareStatement("INSERT INTO " + table + " (" + COLUMNS
-                    + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            PreparedStatement insert = connection.prepareStatement(
+                    "INSERT INTO " + table + " (" + COLUMNS + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
             insert.setObject(1, version.policyId());
             insert.setInt(2, version.version());
             insert.setBoolean(3, version.deleted());
@@ -150,8 +149,7 @@ class ApprovalPolicyStore {
             insert.setObject(5, version.createdBy());
             insert.setString(6, version.createdByUsername());
             insert.setString(7, policy.name());
-            insert.setArray(
-                    8, connection.createArrayOf("text", policy.types().toArray()));
+            insert.setArray(8, connection.createArrayOf("text", policy.types().toArray()));
             insert.setArray(
                     9,
                     connection.createArrayOf(

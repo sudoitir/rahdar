@@ -289,8 +289,7 @@ class ApprovalProviderIntegrationTest extends PostgresIntegrationTest {
                 .hasMessage("not " + id);
 
         assertThat(providers.armedProviderId()).contains(id);
-        assertThat(providers.attached(id).orElseThrow().provider().decide(null))
-                .isInstanceOf(GateDecision.Allow.class);
+        assertThat(providers.attached(id).orElseThrow().provider().decide(null)).isInstanceOf(GateDecision.Allow.class);
         assertThat(seen).isEmpty();
     }
 

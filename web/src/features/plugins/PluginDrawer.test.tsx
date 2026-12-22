@@ -401,58 +401,64 @@ describe('PluginDrawer: confirmations', () => {
     expect(posted).toBe('');
   });
 
-  it.each(['Disable', 'Uninstall'])('%s names the policies that decide afterwards and what is cancelled', async (verb) => {
-    let posted: string | undefined;
-    const request = { id: 'r1', type: 't', summary: 's', requestedBy: 'ann', requestedAt: NOW };
-    server.use(
-      removal(approvals({ openRequests: [request, { ...request, id: 'r2' }] })),
-      http.post(`*/api/v1/admin/plugins/acme-notes/${verb.toLowerCase()}`, ({ request: sent }) => {
-        posted = new URL(sent.url).search;
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
-    const { user } = setup(plugin());
-    await tab(user, 'Actions');
-    await user.click(screen.getByRole('button', { name: `${verb}…` }));
+  it.each(['Disable', 'Uninstall'])(
+    '%s names the policies that decide afterwards and what is cancelled',
+    async (verb) => {
+      let posted: string | undefined;
+      const request = { id: 'r1', type: 't', summary: 's', requestedBy: 'ann', requestedAt: NOW };
+      server.use(
+        removal(approvals({ openRequests: [request, { ...request, id: 'r2' }] })),
+        http.post(`*/api/v1/admin/plugins/acme-notes/${verb.toLowerCase()}`, ({ request: sent }) => {
+          posted = new URL(sent.url).search;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      const { user } = setup(plugin());
+      await tab(user, 'Actions');
+      await user.click(screen.getByRole('button', { name: `${verb}…` }));
 
-    const dialog = await screen.findByRole('dialog', { name: `${verb} Notes` });
-    const policies = await within(dialog).findByRole('list', { name: 'Policies that decide afterwards' });
-    expect(within(policies).getByRole('listitem')).toHaveTextContent('Purges in production');
-    expect(within(dialog).getByText('2 open requests will be cancelled.')).toBeInTheDocument();
-    expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
-    const confirm = await armed(dialog, `${verb} Notes`);
-    await (verb === 'Uninstall' ? holdButton(confirm) : user.click(confirm));
+      const dialog = await screen.findByRole('dialog', { name: `${verb} Notes` });
+      const policies = await within(dialog).findByRole('list', { name: 'Policies that decide afterwards' });
+      expect(within(policies).getByRole('listitem')).toHaveTextContent('Purges in production');
+      expect(within(dialog).getByText('2 open requests will be cancelled.')).toBeInTheDocument();
+      expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+      const confirm = await armed(dialog, `${verb} Notes`);
+      await (verb === 'Uninstall' ? holdButton(confirm) : user.click(confirm));
 
-    await waitFor(() => expect(posted).toBe(''));
-  });
+      await waitFor(() => expect(posted).toBe(''));
+    },
+  );
 
-  it.each(['Disable', 'Uninstall'])('%s needs a tick, by keyboard too, when nothing is held afterwards', async (verb) => {
-    let posted: string | undefined;
-    server.use(
-      removal(approvals({ policies: [], needsConfirmation: true, handedOverAt: null })),
-      http.post(`*/api/v1/admin/plugins/acme-notes/${verb.toLowerCase()}`, ({ request }) => {
-        posted = new URL(request.url).search;
-        return new HttpResponse(null, { status: 204 });
-      }),
-    );
-    const { user } = setup(plugin());
-    await tab(user, 'Actions');
-    await user.click(screen.getByRole('button', { name: `${verb}…` }));
+  it.each(['Disable', 'Uninstall'])(
+    '%s needs a tick, by keyboard too, when nothing is held afterwards',
+    async (verb) => {
+      let posted: string | undefined;
+      server.use(
+        removal(approvals({ policies: [], needsConfirmation: true, handedOverAt: null })),
+        http.post(`*/api/v1/admin/plugins/acme-notes/${verb.toLowerCase()}`, ({ request }) => {
+          posted = new URL(request.url).search;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      const { user } = setup(plugin());
+      await tab(user, 'Actions');
+      await user.click(screen.getByRole('button', { name: `${verb}…` }));
 
-    const dialog = await screen.findByRole('dialog', { name: `${verb} Notes` });
-    expect(await within(dialog).findByText('No change needs approval afterwards.')).toBeInTheDocument();
-    const confirm = await armed(dialog, `${verb} Notes`);
-    const press = () => (verb === 'Uninstall' ? holdButton(confirm) : user.click(confirm));
-    await press();
-    expect(await within(dialog).findByText('Tick this to continue.')).toBeInTheDocument();
-    expect(posted).toBeUndefined();
+      const dialog = await screen.findByRole('dialog', { name: `${verb} Notes` });
+      expect(await within(dialog).findByText('No change needs approval afterwards.')).toBeInTheDocument();
+      const confirm = await armed(dialog, `${verb} Notes`);
+      const press = () => (verb === 'Uninstall' ? holdButton(confirm) : user.click(confirm));
+      await press();
+      expect(await within(dialog).findByText('Tick this to continue.')).toBeInTheDocument();
+      expect(posted).toBeUndefined();
 
-    within(dialog).getByRole('checkbox', { name: 'Let changes run without approval' }).focus();
-    await user.keyboard(' ');
-    await press();
+      within(dialog).getByRole('checkbox', { name: 'Let changes run without approval' }).focus();
+      await user.keyboard(' ');
+      await press();
 
-    await waitFor(() => expect(posted).toBe('?acceptUnheld=true'));
-  });
+      await waitFor(() => expect(posted).toBe('?acceptUnheld=true'));
+    },
+  );
 
   it('says that the plugin handed nothing over, and names what is not taken', async () => {
     server.use(

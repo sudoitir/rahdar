@@ -341,11 +341,7 @@ public final class PluginAdminViews {
                     roles(outlook.takenBack()),
                     outlook.openRequests().stream()
                             .map(r -> new CancelledRequestView(
-                                    r.id(),
-                                    r.type(),
-                                    r.summary(),
-                                    r.requester().username(),
-                                    r.requestedAt()))
+                                    r.id(), r.type(), r.summary(), r.requester().username(), r.requestedAt()))
                             .toList(),
                     outlook.obstacles().stream()
                             .map(o -> new PluginProblemReasonView(o.type().slug(), o.detail()))

@@ -23,8 +23,8 @@ class PolicyTransferTest {
     private static final UUID A = UUID.fromString("00000000-0000-0000-0000-00000000000a");
     private static final UUID B = UUID.fromString("00000000-0000-0000-0000-00000000000b");
 
-    private final PolicyValidator validator =
-            Policies.validator("subscription.purge", "subscription.delete", "approval-policy.create", "token.revoke-any");
+    private final PolicyValidator validator = Policies.validator(
+            "subscription.purge", "subscription.delete", "approval-policy.create", "token.revoke-any");
 
     private static Version offered(int version, boolean deleted, String name, String... types) {
         return new Version(
@@ -36,8 +36,7 @@ class PolicyTransferTest {
     }
 
     private PolicyTransfer.Plan plan(Map<String, String> types, List<PolicyVersion> here, Policy... policies) {
-        return PolicyTransfer.plan(
-                PolicyTransfer.read(List.of(policies), types, validator, NOW), here, validator);
+        return PolicyTransfer.plan(PolicyTransfer.read(List.of(policies), types, validator, NOW), here, validator);
     }
 
     private PolicyResult only(PolicyTransfer.Plan plan) {
@@ -72,8 +71,8 @@ class PolicyTransferTest {
         assertThat(only(plan(Map.of(), here, new Policy(A, List.of(first)))).outcome())
                 .isEqualTo(Outcome.UNCHANGED);
 
-        PolicyTransfer.Plan more = plan(
-                Map.of(), here, new Policy(A, List.of(first, offered(2, false, "Purges", "subscription.delete"))));
+        PolicyTransfer.Plan more =
+                plan(Map.of(), here, new Policy(A, List.of(first, offered(2, false, "Purges", "subscription.delete"))));
         assertThat(only(more)).isEqualTo(new PolicyResult(A, "Purges", 2, Outcome.EXTENDED, 1, null));
     }
 
@@ -120,8 +119,7 @@ class PolicyTransferTest {
                 new Policy(A, List.of(offered(1, false, "Policies", "acme:policy.*", "subscription.purge"))));
 
         assertThat(only(plan).reason()).isNull();
-        assertThat(plan.added().getFirst().policy().types())
-                .containsExactly("approval-policy.*", "subscription.purge");
+        assertThat(plan.added().getFirst().policy().types()).containsExactly("approval-policy.*", "subscription.purge");
     }
 
     @Test
@@ -137,8 +135,7 @@ class PolicyTransferTest {
 
         assertThat(plan.results())
                 .extracting(PolicyResult::outcome)
-                .containsExactly(
-                        Outcome.LEFT_OUT, Outcome.NEW, Outcome.LEFT_OUT, Outcome.LEFT_OUT, Outcome.LEFT_OUT);
+                .containsExactly(Outcome.LEFT_OUT, Outcome.NEW, Outcome.LEFT_OUT, Outcome.LEFT_OUT, Outcome.LEFT_OUT);
         assertThat(plan.problems()).contains("\"Unknown\": \"acme:policy.create\" is not", "emergency brake", "no id");
         assertThat(plan.added()).extracting(PolicyVersion::policyId).containsExactly(B);
     }
@@ -163,9 +160,11 @@ class PolicyTransferTest {
                 0,
                 false);
 
-        assertThat(only(plan(Map.of(), List.of(), new Policy(A, List.of(nobody)))).reason())
+        assertThat(only(plan(Map.of(), List.of(), new Policy(A, List.of(nobody))))
+                        .reason())
                 .contains("who");
-        assertThat(only(plan(Map.of(), List.of(), new Policy(A, List.of(tomorrow)))).reason())
+        assertThat(only(plan(Map.of(), List.of(), new Policy(A, List.of(tomorrow))))
+                        .reason())
                 .contains("future");
     }
 
@@ -205,10 +204,7 @@ class PolicyTransferTest {
                 Map.of(),
                 List.of(),
                 new Policy(
-                        A,
-                        List.of(
-                                offered(1, false, "Purges", "gone.type"),
-                                offered(2, true, "Purges", "gone.type"))));
+                        A, List.of(offered(1, false, "Purges", "gone.type"), offered(2, true, "Purges", "gone.type"))));
 
         assertThat(only(plan).outcome()).isEqualTo(Outcome.NEW);
         assertThat(plan.added()).hasSize(2);
