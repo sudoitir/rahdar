@@ -164,6 +164,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/subscriptions/{kind}/{path}/quiet-mark": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["quietMarkMark"];
+        post?: never;
+        delete: operations["quietMarkUnmark"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/rr/expectations/{expectationId}": {
         parameters: {
             query?: never;
@@ -5763,6 +5779,27 @@ export interface components {
             quotaWarnPercent: number;
             quotaTrims?: boolean;
         };
+        QuietMarkRequest: {
+            /**
+             * Format: int64
+             * @description How many messages may wait without consumers; 0 says that consumers are expected.
+             */
+            quietUpTo: number;
+            /** @description Why, for whoever reads it later. */
+            note?: string | null;
+        };
+        QuietMarkView: {
+            /**
+             * Format: int64
+             * @description How many messages may wait without consumers; 0 means that consumers are expected.
+             */
+            quietUpTo: number;
+            note?: string | null;
+            /** @description Who marked it last. */
+            by: string;
+            /** Format: date-time */
+            at: string;
+        };
         UpdateExpectationRequest: {
             replyDestinations?: string[];
             correlationProperty?: string;
@@ -10323,6 +10360,8 @@ export interface components {
             ownerTeam?: components["schemas"]["TeamRef"] | null;
             /** @description True when this is a known dead-letter queue, false when the cluster's dead-letter destinations are known and it is not one, absent while they are not known. */
             deadLetter?: boolean | null;
+            /** @description How many messages an operator said may wait here without consumers; null when nobody marked it. In the lists of subscriptions only. */
+            quietMark?: components["schemas"]["QuietMarkView"] | null;
         };
         /** @description A team, by id and name. */
         TeamRef: {
@@ -13690,6 +13729,8 @@ export interface components {
             oldestWaitingSince?: string | null;
             /** @description Whether it may have waited longer than that. */
             oldestWaitingAtLeast: boolean;
+            /** @description How many messages an operator said may wait here without consumers; null when nobody marked it. */
+            quietMark?: components["schemas"]["QuietMarkView"] | null;
         };
         PagedViewConsumerHealthView: {
             data: components["schemas"]["ConsumerHealthView"][];
@@ -15587,6 +15628,154 @@ export interface operations {
                 "application/json": components["schemas"]["UpdatePolicyRequest"];
             };
         };
+        responses: {
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    quietMarkMark: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+                kind: string;
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuietMarkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["QuietMarkView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    quietMarkUnmark: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+                kind: string;
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
         responses: {
             /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
             202: {
@@ -21442,6 +21631,8 @@ export interface operations {
                 page?: number;
                 size?: number;
                 sort?: string;
+                /** @description True for the subscriptions an operator marked with how many messages may wait without consumers, false for the others. */
+                marked?: boolean;
             };
             header?: never;
             path: {
@@ -32029,6 +32220,8 @@ export interface operations {
                 page?: number;
                 size?: number;
                 sort?: string;
+                /** @description True for the subscriptions an operator marked with how many messages may wait without consumers, false for the others. */
+                marked?: boolean;
             };
             header?: never;
             path?: never;

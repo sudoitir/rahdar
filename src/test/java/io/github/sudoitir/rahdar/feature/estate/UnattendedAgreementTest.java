@@ -69,6 +69,8 @@ import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks.Mark;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedProperties;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
@@ -107,12 +109,28 @@ class UnattendedAgreementTest {
             new Case("DLQ.new", 7, Verdict.INSUFFICIENT_DATA, List.of(), false),
             new Case("DLQ.full", 100_001, Verdict.NO_CONSUMERS, List.of(Fault.NO_CONSUMER), true),
             new Case("ExpiryQueue", 955, Verdict.NO_CONSUMERS_EXPECTED, List.of(), false),
-            new Case("ExpiryQueue.work", 40, Verdict.NO_CONSUMERS, List.of(Fault.NO_CONSUMER), true));
+            new Case("ExpiryQueue.work", 40, Verdict.NO_CONSUMERS, List.of(Fault.NO_CONSUMER), true),
+            new Case("audit", 48_002, Verdict.NO_CONSUMERS_EXPECTED, List.of(), false),
+            new Case("audit.full", 50_001, Verdict.NO_CONSUMERS, List.of(Fault.NO_CONSUMER), true),
+            new Case("DLQ.noisy", 4_000, Verdict.NO_CONSUMERS_EXPECTED, List.of(), false),
+            new Case("DLQ.consumed", 3, Verdict.NO_CONSUMERS, List.of(Fault.NO_CONSUMER), true));
+
+    /** What an operator said of some of them, by name. */
+    private static final Map<String, Mark> MARKS = Map.of(
+            "audit",
+            new Mark(50_000, "Kept for the auditors", "alice", Instant.EPOCH),
+            "audit.full",
+            new Mark(50_000, null, "alice", Instant.EPOCH),
+            "DLQ.noisy",
+            new Mark(5_000, null, "alice", Instant.EPOCH),
+            "DLQ.consumed",
+            new Mark(0, null, "alice", Instant.EPOCH));
 
     private final CrossNodeAggregator aggregator = mock(CrossNodeAggregator.class);
     private final QueueSnapshots snapshots = mock(QueueSnapshots.class);
     private final MetricSamples samples = mock(MetricSamples.class);
     private final DeadLetterCache cache = mock(DeadLetterCache.class);
+    private final QuietMarks marks = mock(QuietMarks.class);
     private final ClusterDirectory directory = mock(ClusterDirectory.class);
     private final PermissionResolver permissions = mock(PermissionResolver.class);
     private final ClusterAccessGuard access = mock(ClusterAccessGuard.class);
@@ -163,7 +181,7 @@ class UnattendedAgreementTest {
         Map<String, String> declared = new HashMap<>();
         CASES.stream()
                 .map(Case::name)
-                .filter(n -> !n.equals("orders"))
+                .filter(n -> n.startsWith("DLQ") || n.startsWith("ExpiryQueue"))
                 .forEach(n -> declared.put(n, n.startsWith("DLQ") ? "dead-letter" : "expiry"));
         when(cache.of(CLUSTER)).thenReturn(new DeadLetterCache.Entry(declared, CLOCK.instant(), null, true));
         when(samples.everAboveZero(eq(CLUSTER), anyString(), any())).thenReturn(Set.of("ExpiryQueue.work"));
@@ -173,9 +191,12 @@ class UnattendedAgreementTest {
                         "DLQ",
                         new Arrived(12, CLOCK.instant().minus(Duration.ofHours(5)), Arrivals.WINDOW, true),
                         "DLQ.rest",
-                        new Arrived(0, null, Arrivals.WINDOW, true)));
+                        new Arrived(0, null, Arrivals.WINDOW, true),
+                        "DLQ.noisy",
+                        new Arrived(900, CLOCK.instant(), Arrivals.WINDOW, true)));
+        when(marks.of(CLUSTER)).thenReturn(MARKS);
         judge = new UnattendedQueues(
-                cache, extensions, arrivals, samples, directory, new UnattendedProperties(100_000), CLOCK);
+                marks, cache, extensions, arrivals, samples, directory, new UnattendedProperties(100_000), CLOCK);
         health = new ConsumerHealthService(
                 aggregator,
                 samples,
@@ -233,6 +254,7 @@ class UnattendedAgreementTest {
                 false,
                 cells,
                 List.of(),
+                null,
                 null,
                 null);
     }
@@ -302,6 +324,10 @@ class UnattendedAgreementTest {
     }
 
     private Overview dashboard() {
+        return estate().overview();
+    }
+
+    private EstateOverviewService estate() {
         EstateDigests digests = new EstateDigests(
                 directory,
                 kinds,
@@ -317,16 +343,16 @@ class UnattendedAgreementTest {
         AuditQueryService audit = mock(AuditQueryService.class);
         when(audit.recent(any(), anyInt())).thenReturn(new AuditQueryService.Recent(List.of(), false));
         ObjectProvider<AlertService> alerts = provider(null);
+        when(directory.cluster(CLUSTER)).thenReturn(Optional.of(cluster));
         return new EstateOverviewService(
-                        new EstateScope(directory, digests, permissions, alerts, clusterService),
-                        mock(ClusterEnvironmentIndex.class),
-                        permissions,
-                        access,
-                        alerts,
-                        provider(health),
-                        approvals,
-                        audit)
-                .overview();
+                new EstateScope(directory, digests, permissions, alerts, clusterService),
+                mock(ClusterEnvironmentIndex.class),
+                permissions,
+                access,
+                alerts,
+                provider(health),
+                approvals,
+                audit);
     }
 
     private McpViews.SubscriptionDiagnosis diagnosed(String name) {
@@ -343,7 +369,8 @@ class UnattendedAgreementTest {
                         permissions,
                         mock(ClockOffsetService.class),
                         McpResourcesFixture.resolving(),
-                        judge)
+                        judge,
+                        marks)
                 .diagnose(CLUSTER.toString(), "artemis.queue/" + name)
                 .structuredContent();
     }
@@ -369,6 +396,9 @@ class UnattendedAgreementTest {
             // Only what is not measured yet leaves an alert as it is; what rests resolves it.
             assertThat(alert.unknown().containsKey(subject)).isEqualTo(c.verdict() == Verdict.INSUFFICIENT_DATA);
         });
+        assertThat(diagnosed("audit").quietMark())
+                .isEqualTo(new McpViews.QuietMark(50_000, "Kept for the auditors", "alice", Instant.EPOCH));
+        assertThat(diagnosed("orders").quietMark()).isNull();
         // The purpose, whatever the verdict; whether consumers are expected is the verdict's to say.
         assertThat(List.of("DLQ", "DLQ.full"))
                 .allSatisfy(q -> assertThat(diagnosed(q).dlq()).isEqualTo("The broker sends dead letters here."));
@@ -393,11 +423,34 @@ class UnattendedAgreementTest {
         assertThat(alert().active()).isEmpty();
     }
 
+    @Test
+    void twoAddressesWithAQueueOfOneNameAreJudgedTogetherEverywhere() {
+        UUID elsewhere = UUID.randomUUID();
+        List<ClusterNode> both = List.of(paired(NODE, "n1", "one"), paired(elsewhere, "n2", "two"));
+        when(directory.nodes(CLUSTER)).thenReturn(both);
+        Case half = new Case("audit", 30_000, Verdict.NO_CONSUMERS, List.of(Fault.NO_CONSUMER), true);
+        when(aggregator.rollUp(CLUSTER))
+                .thenReturn(List.of(view(half), view(half, List.of(cell(half, elsewhere, CLOCK.instant())))));
+        when(snapshots.forCluster(CLUSTER))
+                .thenReturn(List.of(snapshot(half), snapshot(half, elsewhere, CLOCK.instant())));
+
+        assertThat(health.evaluate(CLUSTER)).hasSize(2).allSatisfy(h -> {
+            assertThat(h.verdict()).isEqualTo(Verdict.NO_CONSUMERS);
+            assertThat(h.cause()).startsWith("60,000 messages wait, more than the 50,000");
+        });
+        assertThat(flow().kpis().faults()).isEqualTo(1);
+        assertThat(alert().active()).containsKey("subscription:audit");
+    }
+
     private static ClusterNode paired(UUID id, String name) {
+        return paired(id, name, "pair");
+    }
+
+    private static ClusterNode paired(UUID id, String name, String nativeId) {
         ClusterNode node = mock(ClusterNode.class);
         when(node.getId()).thenReturn(id);
         when(node.getName()).thenReturn(name);
-        when(node.getNativeNodeId()).thenReturn("pair");
+        when(node.getNativeNodeId()).thenReturn(nativeId);
         return node;
     }
 
@@ -408,7 +461,7 @@ class UnattendedAgreementTest {
         assertThat(o.attention().items())
                 .extracting(i -> i.kind(), i -> i.subject() + ": " + i.words())
                 .containsExactly(
-                        tuple(AttentionKind.STALLED_SUBSCRIPTIONS, "prod: 3 subscriptions have stalled"),
+                        tuple(AttentionKind.STALLED_SUBSCRIPTIONS, "prod: 5 subscriptions have stalled"),
                         tuple(AttentionKind.DEAD_LETTERS_ARRIVING, "DLQ: 12 new dead letters, 4,210 waiting"));
         assertThat(o.stalled().items()).extracting(s -> s.name()).doesNotContain("DLQ");
         assertThat(o.troubled().items())
@@ -431,11 +484,38 @@ class UnattendedAgreementTest {
         assertThat(o.totals().health().ok()).isEqualTo(1);
         assertThat(flow().kpis().faults()).isZero();
         assertThat(alert().active()).isEmpty();
-        assertThat(alert().universe()).hasSize(2);
+        assertThat(alert().universe()).hasSize(4);
+    }
+
+    /** The cluster's own overview warns of its dead letters from the same answer. */
+    @Test
+    void theClustersOverviewFollowsTheMarkOnADeadLetterQueue() {
+        holds(CASES.stream().filter(c -> c.name().equals("DLQ.noisy")).toList());
+        assertThat(estate().cluster(CLUSTER).deadLettersAtRest()).isTrue();
+
+        holds(CASES.stream().filter(c -> c.name().equals("DLQ.consumed")).toList());
+        assertThat(estate().cluster(CLUSTER).deadLettersAtRest()).isFalse();
+    }
+
+    /** An alert that fires on a queue ends in the next evaluation after an operator marks it, and starts again after. */
+    @Test
+    void markingAQueueResolvesItsAlertAndUnmarkingItFiresItAgain() {
+        when(marks.of(CLUSTER)).thenReturn(Map.of());
+        assertThat(alert().active()).containsKey("subscription:audit");
+
+        when(marks.of(CLUSTER)).thenReturn(MARKS);
+        Evaluation marked = alert();
+        assertThat(marked.active()).doesNotContainKey("subscription:audit");
+        assertThat(marked.unknown()).doesNotContainKey("subscription:audit");
+        assertThat(marked.universe()).contains("subscription:audit");
+
+        when(marks.of(CLUSTER)).thenReturn(Map.of());
+        assertThat(alert().active()).containsKey("subscription:audit");
     }
 
     @Test
     void settingsNobodyHasReadYetLeaveEveryReaderWithTheOldAnswer() {
+        when(marks.of(CLUSTER)).thenReturn(Map.of());
         when(cache.of(CLUSTER)).thenReturn(new DeadLetterCache.Entry(Map.of(), null, null, true));
 
         assertThat(onTheScreen())
@@ -451,6 +531,17 @@ class UnattendedAgreementTest {
                 .toList();
 
         assertThat(ranked)
-                .containsExactly("DLQ.full", "orders", "ExpiryQueue.work", "DLQ", "DLQ.rest", "ExpiryQueue", "DLQ.new");
+                .containsExactly(
+                        "DLQ.full",
+                        "audit.full",
+                        "orders",
+                        "ExpiryQueue.work",
+                        "DLQ.consumed",
+                        "DLQ",
+                        "audit",
+                        "DLQ.rest",
+                        "DLQ.noisy",
+                        "ExpiryQueue",
+                        "DLQ.new");
     }
 }

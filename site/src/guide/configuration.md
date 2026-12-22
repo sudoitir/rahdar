@@ -133,6 +133,8 @@ while that one is on — Rahdar refuses to start and says which.
 |---|---|---|
 | `rahdar.consumer-health.quiet-up-to` | 100000 | Messages a dead-letter or expiry queue may hold without consumers before it is reported as having none. These queues have no retention on Artemis and ActiveMQ Classic: they grow until the broker blocks producers |
 
+For one queue or Kafka group, on any system, say so yourself: `PUT /api/v1/clusters/{id}/subscriptions/{kind}/{path}/quiet-mark` with `{"quietUpTo": 50000, "note": "Kept for the auditors"}`. Up to that many messages may then wait without consumers, also when they are dead letters. `0` says that consumers are expected. `DELETE` removes the mark. It needs `subscription:update`.
+
 ## Message search
 
 Message search (`rahdar.sql.*`) takes its bounds from these properties, set on the deploy plane or as

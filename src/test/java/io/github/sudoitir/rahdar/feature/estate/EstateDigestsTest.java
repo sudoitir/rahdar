@@ -29,10 +29,12 @@ import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.platform.clusters.SplitBrainStatus;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarkChanges.QuietMarksChanged;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeTierCompleted;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -210,6 +212,56 @@ class EstateDigestsTest {
         assertThat(digest.readable()).isTrue();
         assertThat(digest.health()).isEqualTo(ClusterHealth.Level.UNKNOWN);
         assertThat(digest.rate()).isNull();
+    }
+
+    @Test
+    void aMarkOnTheClusterIsInTheNextDigestAndLeavesTheOthersAlone() {
+        build();
+        when(aggregator.rollUp(id)).thenReturn(List.of());
+        EstateDigests.Digest before = digests.of(cluster);
+
+        digests.onMarksChanged(new QuietMarksChanged(UUID.randomUUID()));
+        assertThat(digests.of(cluster)).isSameAs(before);
+
+        digests.onMarksChanged(new QuietMarksChanged(id));
+        assertThat(digests.of(cluster)).isNotSameAs(before);
+    }
+
+    /** The build that was under way read the marks before the change, so it must not take the place of what came after. */
+    @Test
+    void aBuildFromBeforeAMarkNeverReplacesTheDigestThatHasIt() {
+        build();
+        AtomicLong now = new AtomicLong();
+        digests.clock = now::get;
+        AtomicInteger builds = new AtomicInteger();
+        CountDownLatch second = new CountDownLatch(1);
+        when(aggregator.rollUp(id)).thenAnswer(_ -> {
+            if (builds.incrementAndGet() == 2) {
+                second.await();
+            }
+            return List.of();
+        });
+        digests.of(cluster);
+        now.addAndGet(EstateDigests.TTL.toNanos() + 1);
+        digests.of(cluster);
+        await().until(() -> builds.get() == 2);
+
+        digests.onMarksChanged(new QuietMarksChanged(id));
+        EstateDigests.Digest marked = digests.of(cluster);
+        assertThat(builds).hasValue(3);
+        second.countDown();
+
+        // The next build starts only once the late one is over: until then everybody is given the marked digest.
+        now.addAndGet(EstateDigests.TTL.toNanos() + 1);
+        List<EstateDigests.Digest> given = new ArrayList<>();
+        await().until(() -> {
+            EstateDigests.Digest digest = digests.of(cluster);
+            if (builds.get() == 3) {
+                given.add(digest);
+            }
+            return builds.get() == 4;
+        });
+        assertThat(given).allSatisfy(d -> assertThat(d).isSameAs(marked));
     }
 
     @Test

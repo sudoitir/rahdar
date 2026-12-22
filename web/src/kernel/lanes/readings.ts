@@ -141,6 +141,8 @@ export function clockOf(s: Stand): DrainClock {
 /** That nobody consumes it is the news, unless the server says that nobody is meant to. */
 function withoutConsumers(s: Stand): DrainClock {
   if (deadLettersArrive(s)) return { words: 'New dead letters', state: 'dead-letters', loud: true };
+  // An operator said so, of a queue the broker sends nothing special to.
+  if (s.verdict === 'NO_CONSUMERS_EXPECTED' && !s.holds) return { words: 'None expected', loud: false };
   if (!s.holds || s.verdict === 'NO_CONSUMERS') {
     return { words: `No ${consumerNoun(s)}s`, state: 'deserted', loud: true };
   }

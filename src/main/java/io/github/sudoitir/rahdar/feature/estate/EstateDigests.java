@@ -23,6 +23,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.Bucket;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarkChanges.QuietMarksChanged;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeTierCompleted;
 import java.time.Duration;
@@ -46,6 +47,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * One unfiltered summary of each cluster's scrape cache, kept per replica for {@link #TTL} and built once at a time
@@ -194,7 +196,7 @@ public class EstateDigests {
             return joined(current.digest());
         }
         if (current != null && current.servable(now)) {
-            buildAhead(cluster);
+            buildAhead(cluster, current);
             return joined(current.digest());
         }
         CompletableFuture<Digest> mine = new CompletableFuture<>();
@@ -214,8 +216,8 @@ public class EstateDigests {
         return joined(winner.digest());
     }
 
-    /** Builds the next digest beside the one still served, unless that is under way. */
-    private void buildAhead(RegisteredCluster cluster) {
+    /** Builds the digest that takes the place of the one still served, unless that is under way. */
+    private void buildAhead(RegisteredCluster cluster, Held served) {
         UUID id = cluster.getId();
         if (!ahead.add(id)) {
             return;
@@ -228,11 +230,12 @@ public class EstateDigests {
                     if (!next.readable()) {
                         return; // the last one still says more, for as long as it is served
                     }
-                    // Not put back for a cluster that was removed in the meantime.
-                    held.computeIfPresent(
+                    // Only in the place of the one it was built after: a cluster may be gone, and after a mark this one
+                    // may have been read before it.
+                    held.replace(
                             id,
-                            (k, old) -> new Held(
-                                    CompletableFuture.completedFuture(next), clock.getAsLong() + TTL.toNanos()));
+                            served,
+                            new Held(CompletableFuture.completedFuture(next), clock.getAsLong() + TTL.toNanos()));
                 } finally {
                     turns.release();
                 }
@@ -258,6 +261,12 @@ public class EstateDigests {
             }
             throw e;
         }
+    }
+
+    /** An operator marked a subscription, on whichever replica: whoever asks next waits for a digest that has it. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void onMarksChanged(QuietMarksChanged changed) {
+        held.remove(changed.clusterId());
     }
 
     /** Drops what is kept for clusters that are no longer registered. */
