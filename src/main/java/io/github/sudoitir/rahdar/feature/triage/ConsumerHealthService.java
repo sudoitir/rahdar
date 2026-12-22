@@ -37,6 +37,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
 
 /**
@@ -62,6 +63,13 @@ public class ConsumerHealthService {
     private static final String ADDED = MetricKeys.ENQUEUED.name();
     private static final String ACKED = MetricKeys.ACKNOWLEDGED.name();
     private static final String BROKER_SLOW_EVENT = EventTypes.CONSUMER_SLOW;
+
+    /** Longer than a consumer that works through a batch leaves between two commits. */
+    static final Duration BETWEEN_COMMITS = Duration.ofMinutes(10);
+
+    private static final String NOT_COUNTED =
+            "What this subscription acknowledged is not counted, so whether its consumers keep up is not known. Watch"
+                    + " its backlog over time.";
 
     /** How many broker slow-consumer notifications to consider. Bounded; the newest win. */
     private static final int BROKER_SLOW_CAP = 200;
@@ -166,8 +174,12 @@ public class ConsumerHealthService {
 
         boolean measured = kinds.reports(clusterId, ADDED) || kinds.reports(clusterId, ACKED);
 
+        // A group stands behind a log between two commits, however healthy it is, so there the time counts.
+        Map<String, OldestWaiting.Reading> logWaits = kinds.sharesLogs(clusterId) ? oldestWaiting.of(clusterId) : null;
+        boolean dispatches = kinds.reports(clusterId, MetricKeys.IN_FLIGHT.name());
+
         return rows.stream()
-                .map(row -> classify(row, measured, addRates, ackRates, slopes, brokerSlow))
+                .map(row -> classify(row, measured, addRates, ackRates, slopes, brokerSlow, logWaits, dispatches))
                 .toList();
     }
 
@@ -177,7 +189,9 @@ public class ConsumerHealthService {
             Map<String, Reading> addRates,
             Map<String, Reading> ackRates,
             Map<String, Double> slopes,
-            Map<String, BrokerEventView> brokerSlow) {
+            Map<String, BrokerEventView> brokerSlow,
+            @Nullable Map<String, OldestWaiting.Reading> logWaits,
+            boolean dispatches) {
 
         String subject = subjectOf(row);
         Reading added = addRates.get(subject);
@@ -187,7 +201,8 @@ public class ConsumerHealthService {
                 added == null ? null : added.seen(),
                 acked == null ? null : acked.seen(),
                 added != null && added.complete() && acked != null && acked.complete(),
-                slopes.get(subject));
+                slopes.get(subject),
+                measured && acked != null);
 
         // An unknown backlog is not an empty one: nothing below can say "caught up" about a figure it does not have.
         if (row.backlog().accuracy() == Backlog.Accuracy.UNAVAILABLE) {
@@ -202,10 +217,25 @@ public class ConsumerHealthService {
         boolean backlog = row.backlog().valueOrZero() >= properties.minBacklog();
         boolean acking = b.ackRate != null && b.ackRate > properties.idleAckRate();
 
-        ConsumerHealth verdict = unmeasuredOrUnattended(b, measured, backlog, brokerSlow.get(row.destinationName()));
-        if (verdict == null) {
-            verdict = notAcknowledging(b, backlog, acking);
+        ConsumerHealth verdict = unmeasuredOrUnattended(b, brokerSlow.get(row.destinationName()), backlog);
+        if (verdict != null) {
+            return verdict;
         }
+        if (logWaits != null && backlog) {
+            OldestWaiting.Reading waits = logWaits.get(subject);
+            if (!b.measurable) {
+                return b.verdict(Verdict.INSUFFICIENT_DATA, NOT_COUNTED);
+            }
+            if (waits == null || waits.waiting() == null) {
+                return b.verdict(
+                        Verdict.INSUFFICIENT_DATA,
+                        "How long its messages have waited is not known yet. The next readings will tell.");
+            }
+            if (!longBehind(b, waits)) {
+                return trend(b, false);
+            }
+        }
+        verdict = notAcknowledging(b, backlog, acking, dispatches);
         return verdict != null ? verdict : trend(b, backlog);
     }
 
@@ -225,9 +255,19 @@ public class ConsumerHealthService {
                 : name;
     }
 
+    /**
+     * Whether a subscription to a log is behind for longer than its consumers may take between two commits. What waits
+     * without anything arriving, and is no more than a message for each partition, is not being behind: it can be the mark
+     * a transaction leaves at the end of a partition.
+     */
+    private boolean longBehind(Builder b, OldestWaiting.Reading reading) {
+        boolean arriving = b.addRate != null && b.addRate > properties.idleAckRate();
+        return (arriving || b.row.backlog().valueOrZero() > reading.partitions())
+                && Duration.between(reading.waiting().since(), Instant.now()).compareTo(BETWEEN_COMMITS) > 0;
+    }
+
     /** Rungs 1-4 of the ladder: paused, nobody attached, no rate to reason from, or the broker's own word. */
-    private static ConsumerHealth unmeasuredOrUnattended(
-            Builder b, boolean measured, boolean backlog, BrokerEventView slow) {
+    private static ConsumerHealth unmeasuredOrUnattended(Builder b, BrokerEventView slow, boolean backlog) {
         SubscriptionView row = b.row;
         // 1. Paused. Ahead of every consumer verdict: a paused subscription holds a backlog with
         //    no acknowledgements by design, which is indistinguishable from a stall by
@@ -256,11 +296,10 @@ public class ConsumerHealthService {
         if (b.ackRate == null && b.addRate == null) {
             return b.verdict(
                     Verdict.INSUFFICIENT_DATA,
-                    measured
+                    b.measurable
                             ? "Not enough samples yet to measure throughput. A rate needs two sweeps of this"
                                     + " subscription; one more sweep will settle it."
-                            : "This system reports no rates for a subscription, so whether its consumers keep up is"
-                                    + " not known. Watch its backlog over time.");
+                            : NOT_COUNTED);
         }
 
         // 4. The broker's own verdict, which outranks anything derived (ADR-0044).
@@ -280,15 +319,17 @@ public class ConsumerHealthService {
      * consumer that is holding messages from one that is being sent none, and the two lead
      * to opposite investigations.
      */
-    private static ConsumerHealth notAcknowledging(Builder b, boolean backlog, boolean acking) {
+    private static ConsumerHealth notAcknowledging(Builder b, boolean backlog, boolean acking, boolean dispatches) {
         SubscriptionView row = b.row;
         if (row.totalConsumerCount() > 0 && backlog && !acking) {
             // A node without a rate may be the one that acknowledges.
             if (!b.whole) {
                 return b.verdict(
                         Verdict.INSUFFICIENT_DATA,
-                        "A node that holds this subscription has not been sampled twice since it last started or"
-                                + " answered, so what it acknowledges is not known.");
+                        !b.measurable
+                                ? NOT_COUNTED
+                                : "A node that holds this subscription has not been sampled twice since it last started or"
+                                        + " answered, so what it acknowledges is not known.");
             }
             if (row.totalDeliveringCount() > 0) {
                 return b.verdict(
@@ -300,9 +341,12 @@ public class ConsumerHealthService {
             }
             return b.verdict(
                     Verdict.STARVED,
-                    "Consumers are attached but nothing is being dispatched to them. Check for a"
-                            + " message selector or filter that matches nothing, and whether the"
-                            + " consumers are in a transaction they never commit.");
+                    !dispatches
+                            ? "Messages wait and nothing has been acknowledged for a while, although consumers are"
+                                    + " attached. Look for a message they cannot process, or a consumer that hangs."
+                            : "Consumers are attached but nothing is being dispatched to them. Check for a"
+                                    + " message selector or filter that matches nothing, and whether the"
+                                    + " consumers are in a transaction they never commit.");
         }
         return null;
     }
@@ -419,11 +463,19 @@ public class ConsumerHealthService {
         private final Instant asOf;
         private final Duration span;
         private final boolean stale;
+        private final boolean measurable;
         private String brokerConsumerName;
         private Duration eta;
 
-        private Builder(SubscriptionView row, SubjectRate add, SubjectRate ack, boolean whole, Double slope) {
+        private Builder(
+                SubscriptionView row,
+                SubjectRate add,
+                SubjectRate ack,
+                boolean whole,
+                Double slope,
+                boolean measurable) {
             this.row = row;
+            this.measurable = measurable;
             this.addRate = add == null ? null : add.rate();
             this.ackRate = ack == null ? null : ack.rate();
             this.whole = whole;
@@ -494,7 +546,8 @@ public class ConsumerHealthService {
                     stale,
                     row.nodesPresent(),
                     row.nodesTotal(),
-                    null);
+                    null,
+                    measurable);
         }
     }
 }

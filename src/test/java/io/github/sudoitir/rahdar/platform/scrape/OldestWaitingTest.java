@@ -139,9 +139,18 @@ class OldestWaitingTest extends PostgresIntegrationTest {
     @Test
     void aCounterThatBeganAgainSaysAtLeast() {
         counted(series(nodeId, "restarted"), 40, 5000, 30, 5100, 20, 12, 0, 40);
-        waits(nodeId, "restarted", 60, 40);
+        waits(nodeId, "restarted", 40, 40);
 
         assertWaits(of("restarted"), Duration.ofMinutes(20), true);
+    }
+
+    @Test
+    void whatCameInUncountedHasNoKnownAge() {
+        // A dead-letter queue: a few were sent to it, and most came from its dead-letter exchange.
+        counted(series(nodeId, "dlq"), 600, 2, 0, 2);
+        waits(nodeId, "dlq", 137, 2);
+
+        assertThat(oldest.read(clusterId)).containsEntry("dlq", new OldestWaiting.Reading("dlq", null, false, 1));
     }
 
     @Test
@@ -197,11 +206,14 @@ class OldestWaitingTest extends PostgresIntegrationTest {
         counted(series(nodeId, "group/topic"), 20, 940, 10, 970, 0, 1000);
         waits(nodeId, "group/topic", 40, 1000);
         jdbc.update("""
-                UPDATE subscription_snapshot SET native_attributes = '{"rahdar.several_partitions": "true"}'
+                UPDATE subscription_snapshot SET native_attributes = '{"rahdar.partitions": "12"}'
                  WHERE cluster_id = ?
                 """, clusterId);
 
-        assertWaits(of("group/topic"), Duration.ofMinutes(10), true);
+        OldestWaiting.Reading group = oldest.read(clusterId).get("group/topic");
+        assertWaits(group.waiting(), Duration.ofMinutes(10), false);
+        assertThat(group.partitions()).isEqualTo(12);
+        assertThat(group.lowerBound()).isTrue();
     }
 
     @Test
@@ -282,7 +294,7 @@ class OldestWaitingTest extends PostgresIntegrationTest {
         waits(nodeId, "uncounted", 7, 0);
 
         assertThat(oldest.read(clusterId))
-                .containsEntry("empty", new OldestWaiting.Reading("empty", null, true))
-                .containsEntry("uncounted", new OldestWaiting.Reading("uncounted", null, false));
+                .containsEntry("empty", new OldestWaiting.Reading("empty", null, true, 1))
+                .containsEntry("uncounted", new OldestWaiting.Reading("uncounted", null, false, 1));
     }
 }

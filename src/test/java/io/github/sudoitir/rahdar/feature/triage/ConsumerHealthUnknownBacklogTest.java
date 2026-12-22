@@ -135,14 +135,16 @@ class ConsumerHealthUnknownBacklogTest {
 
     @Test
     void aSystemThatReportsNoRatesIsNotPromisedOneByTheNextSweep() {
-        when(rates.read(any(), anyString())).thenReturn(Map.of());
-
         when(kinds.reports(CLUSTER, MetricKeys.ENQUEUED.name())).thenReturn(true);
+        Reading once = new Reading(Map.of(), Set.of(NODE), Set.of());
+        when(rates.read(any(), anyString())).thenReturn(Map.of("behind", once));
         assertThat(service.evaluate(CLUSTER).getLast().cause()).contains("one more sweep");
+
+        when(rates.read(any(), anyString())).thenReturn(Map.of());
         when(kinds.reports(CLUSTER, MetricKeys.ENQUEUED.name())).thenReturn(false);
         ConsumerHealth health = service.evaluate(CLUSTER).getLast();
         assertThat(health.verdict()).isEqualTo(Verdict.INSUFFICIENT_DATA);
-        assertThat(health.cause()).contains("reports no rates").doesNotContain("sweep");
+        assertThat(health.cause()).contains("is not counted").doesNotContain("sweep");
     }
 
     @Test
@@ -205,7 +207,13 @@ class ConsumerHealthUnknownBacklogTest {
 
         assertThat(evaluated(false).universe()).containsExactly("subscription:orders");
         assertThat(evaluated(false).unknown()).containsOnlyKeys("subscription:unknown");
+        // The system counts, and never this one: no later reading would end the alert either.
+        assertThat(evaluated(true).universe()).containsExactly("subscription:orders");
+
         // Where a rate is only missing for now, a stall may still be happening.
+        when(kinds.reports(eq(CLUSTER), anyString())).thenReturn(true);
+        when(rates.read(eq(CLUSTER), anyString()))
+                .thenReturn(Map.of("orders", new Reading(Map.of(), Set.of(NODE), Set.of())));
         assertThat(evaluated(true).universe()).isEmpty();
     }
 }

@@ -95,9 +95,9 @@ public record QueueRow(
     public static final String BACKLOG_BREAKDOWN = "rahdar.backlog_breakdown";
 
     /**
-     * Whether what waits lies on several partitions. Its counters are sums, which do not tell which partition waits.
+     * How many partitions the counters add up, when more than one: a sum does not tell which of them waits.
      */
-    public static final String SEVERAL_PARTITIONS = "rahdar.several_partitions";
+    public static final String PARTITIONS = "rahdar.partitions";
 
     /** The native attribute that holds a queue's routing type. */
     public static final String ROUTING_TYPE = "artemis.routing_type";
@@ -131,8 +131,9 @@ public record QueueRow(
             if (!backlog.breakdown().isEmpty()) {
                 extra.put(BACKLOG_BREAKDOWN, "true");
             }
-            if (backlog.breakdown().size() > 1) {
-                extra.put(SEVERAL_PARTITIONS, "true");
+            int partitions = backlog.breakdown().size() + unread(a);
+            if (partitions > 1) {
+                extra.put(PARTITIONS, String.valueOf(partitions));
             }
         });
         return new QueueRow(
@@ -158,6 +159,14 @@ public record QueueRow(
                         .collect(Collectors.toUnmodifiableSet()));
     }
 
+    /** The partitions whose lag the system could not tell, which its counters may hold all the same. */
+    private static int unread(Attributes a) {
+        return a.asMap().entrySet().stream()
+                .filter(e -> e.getKey().endsWith(".lag_unavailable") && e.getValue() instanceof Map<?, ?>)
+                .mapToInt(e -> ((Map<?, ?>) e.getValue()).size())
+                .sum();
+    }
+
     private static long metric(Attributes a, AttributeKey<MetricValue> key) {
         return a.get(key).map(MetricValue::asLong).orElse(0L);
     }
@@ -167,7 +176,7 @@ public record QueueRow(
         Map<String, String> kept = new LinkedHashMap<>(attributes);
         kept.remove(BACKLOG_PRECISION);
         kept.remove(BACKLOG_BREAKDOWN);
-        kept.remove(SEVERAL_PARTITIONS);
+        kept.remove(PARTITIONS);
         kept.put(BACKLOG_REASON, reason);
         return new QueueRow(
                 clusterId,

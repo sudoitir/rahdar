@@ -72,7 +72,7 @@ public class HealthVerdictCondition implements AlertCondition {
             // No verdict this tick is not healthy, and not a resolution either.
             if (!health.verdict().known()) {
                 // With nothing waiting there is nothing to judge, and an alert about it is over.
-                if (health.depth() != null && (!rated || health.depth() == 0)) {
+                if (health.depth() != null && (!rated || !health.measurable() || health.depth() == 0)) {
                     universe.add(key);
                     continue;
                 }

@@ -31,6 +31,7 @@ import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.FlowSampler;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
@@ -73,6 +74,7 @@ class FlowGraphServiceTest {
     private final Map<String, SubjectRate> acked = new HashMap<>();
 
     private final FlowSampler sampler = mock(FlowSampler.class);
+    private final ClusterKinds kinds = mock(ClusterKinds.class);
     private FlowGraphService service;
 
     @BeforeEach
@@ -109,7 +111,25 @@ class FlowGraphServiceTest {
                 access,
                 permissions,
                 extensions,
+                kinds,
                 Clock.fixed(now, ZoneOffset.UTC));
+    }
+
+    @Test
+    void whatArrivesOnALogIsCountedOnceForAllTheGroupsThatReadIt() {
+        when(kinds.sharesLogs(clusterId)).thenReturn(true);
+        for (String group : new String[] {"billing/orders", "search/orders"}) {
+            queue(group, "orders", "ANYCAST", 3, 1);
+            rate(added, group, 40.0, Duration.ofSeconds(15));
+            rate(acked, group, 30.0, Duration.ofSeconds(15));
+        }
+        queue("billing/returns", "returns", "ANYCAST", 3, 1);
+        rate(added, "billing/returns", 5.0, Duration.ofSeconds(15));
+
+        FlowGraphView graph = service.graph(clusterId, query(null, 40));
+
+        assertThat(graph.kpis().inRate()).isEqualTo(45.0);
+        assertThat(graph.kpis().outRate()).isEqualTo(60.0);
     }
 
     @Test

@@ -46,9 +46,17 @@ public class OldestWaiting {
      *
      * @param waiting null when nothing is known to wait
      * @param whole false when a node that holds it was not read lately, gave no backlog, or does not count arrivals
+     * @param partitions how many partitions its counters add up. With more than one the wait is that of the newest
+     *     arrivals on all of them, and one partition may wait longer
      */
     public record Reading(
-            @Nullable String destination, @Nullable Waiting waiting, boolean whole) {}
+            @Nullable String destination, @Nullable Waiting waiting, boolean whole, int partitions) {
+
+        /** Whether it may have waited longer than {@link #waiting} says. */
+        public boolean lowerBound() {
+            return !whole || partitions > 1 || (waiting != null && waiting.atLeast());
+        }
+    }
 
     /**
      * For each queue on each node with a backlog, back from its last reading: the first sample that is not part of the
@@ -124,8 +132,8 @@ public class OldestWaiting {
      * share a broker's own id, the one read last answers.
      */
     private static final String CELLS = """
-            SELECT subscription, destination, node_id, backlog, enqueued, seen_at, spread
-              FROM (SELECT jsonb_exists(q.native_attributes, 'rahdar.several_partitions') AS spread, q.subscription, q.destination, q.node_id, q.backlog, q.enqueued, q.ts AS seen_at,
+            SELECT subscription, destination, node_id, backlog, enqueued, seen_at, partitions
+              FROM (SELECT coalesce((q.native_attributes ->> 'rahdar.partitions')::integer, 1) AS partitions, q.subscription, q.destination, q.node_id, q.backlog, q.enqueued, q.ts AS seen_at,
                            row_number() OVER (PARTITION BY q.subscription, coalesce(nullif(n.native_node_id, ''), n.id::text)
                                                   ORDER BY q.ts DESC) AS place
                       FROM subscription_snapshot q JOIN broker_node n ON n.id = q.node_id
@@ -141,7 +149,7 @@ public class OldestWaiting {
     private record Key(String subscription, UUID nodeId) {}
 
     private record Cell(
-            Key key, String destination, @Nullable Long backlog, long enqueued, Instant seenAt, boolean spread) {
+            Key key, String destination, @Nullable Long backlog, long enqueued, Instant seenAt, int partitions) {
 
         long read() {
             return enqueued - backlog;
@@ -185,13 +193,13 @@ public class OldestWaiting {
         for (Cell cell : cells) {
             Reading reading;
             if (cell.backlog() == null || cell.seenAt().isBefore(fresh)) {
-                reading = new Reading(cell.destination(), null, false);
+                reading = new Reading(cell.destination(), null, false, cell.partitions());
             } else if (cell.backlog() == 0) {
-                reading = new Reading(cell.destination(), null, true);
+                reading = new Reading(cell.destination(), null, true, cell.partitions());
             } else {
                 Found here = found.get(cell.key());
                 boolean holds = here != null && here.holdsFor(cell);
-                reading = new Reading(cell.destination(), holds ? here.waiting() : null, holds);
+                reading = new Reading(cell.destination(), holds ? here.waiting() : null, holds, cell.partitions());
             }
             out.merge(cell.key().subscription(), reading, OldestWaiting::over);
         }
@@ -209,7 +217,9 @@ public class OldestWaiting {
         for (Cell cell : cells) {
             if (cell.backlog() == null
                     || cell.backlog() == 0
-                    || cell.enqueued() == 0
+                    // More waits than was ever counted: it came in another way than what is counted, such as from a
+                    // dead-letter exchange, or from before the count began. The count says nothing of its age.
+                    || cell.enqueued() < cell.backlog()
                     || cell.seenAt().isBefore(fresh)) {
                 continue;
             }
@@ -241,10 +251,7 @@ public class OldestWaiting {
                 rs -> {
                     Key key = new Key(rs.getString("subscription"), rs.getObject("node_id", UUID.class));
                     Cell cell = asked.get(key);
-                    Waiting waiting = new Waiting(
-                            rs.getTimestamp("since").toInstant(),
-                            // What waits on one partition may be older than the newest arrivals on all of them.
-                            rs.getBoolean("at_least") || cell.spread());
+                    Waiting waiting = new Waiting(rs.getTimestamp("since").toInstant(), rs.getBoolean("at_least"));
                     into.put(key, new Found(cell.read(), cell.enqueued(), waiting, at));
                 },
                 cells.stream().map(c -> c.key().subscription()).toArray(String[]::new),
@@ -266,7 +273,7 @@ public class OldestWaiting {
                 rs.wasNull() ? null : backlog,
                 rs.getLong("enqueued"),
                 rs.getTimestamp("seen_at").toInstant(),
-                rs.getBoolean("spread"));
+                rs.getInt("partitions"));
     }
 
     /** Two nodes that both hold it: the longer wait, which is only a lower bound while the other is not known. */
@@ -276,6 +283,6 @@ public class OldestWaiting {
                                 && b.waiting().since().isBefore(a.waiting().since()))
                 ? b.waiting()
                 : a.waiting();
-        return new Reading(a.destination(), longest, a.whole() && b.whole());
+        return new Reading(a.destination(), longest, a.whole() && b.whole(), Math.max(a.partitions(), b.partitions()));
     }
 }
