@@ -54975,9 +54975,13 @@
           "reason" : {
             "type" : [ "string", "null" ],
             "description" : "Why there is no rate."
+          },
+          "atLeast" : {
+            "type" : "boolean",
+            "description" : "True when some nodes did not answer: the rate leaves them out and is a floor."
           }
         },
-        "required" : [ "state" ]
+        "required" : [ "atLeast", "state" ]
       },
       "Freshness" : {
         "type" : "object",
@@ -55274,7 +55278,7 @@
           },
           "sinceKind" : {
             "type" : [ "string", "null" ],
-            "description" : "EXACT when this server saw it answer within a minute before; else FIRST_SEEN, a lower bound. Null when `since` is.",
+            "description" : "EXACT when this server had looked at it within a minute before; else FIRST_SEEN, a lower bound. Null when `since` is.",
             "enum" : [ "EXACT", "FIRST_SEEN", null ]
           },
           "reason" : {
@@ -55287,6 +55291,11 @@
             "items" : {
               "$ref" : "#/components/schemas/NodePeer"
             }
+          },
+          "role" : {
+            "type" : [ "string", "null" ],
+            "description" : "What it is configured to be in its pair; null when the system names no such role.",
+            "enum" : [ "PRIMARY", "BACKUP", null ]
           }
         },
         "required" : [ "id", "name", "peers", "state" ]

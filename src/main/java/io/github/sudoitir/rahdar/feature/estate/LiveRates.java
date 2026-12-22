@@ -13,6 +13,7 @@ import java.util.List;
 /**
  * What a cluster takes in and gives out now. The bucket still filling holds part of its messages and all of its seconds,
  * so it would read too low: the newest complete one is what "now" is. An old one is not now, and is not given as such.
+ * While some nodes do not answer the rate is of the others, and says that it is a floor.
  */
 final class LiveRates {
 
@@ -49,11 +50,11 @@ final class LiveRates {
                 .filter(b -> !b.ts().plus(EstateDigests.RATE_STEP).isAfter(now))
                 .max(Comparator.comparing(Bucket::ts))
                 .filter(b -> !b.ts().plus(EstateDigests.RATE_STEP).plus(RECENT).isBefore(now))
-                .map(b -> new FlowRate(b.value(), RateState.OK, null))
+                .map(b -> new FlowRate(b.value(), RateState.OK, null, d.reach().state() == ReachState.PARTIAL))
                 .orElseGet(() -> none(RateState.INSUFFICIENT, "No sample in the last few minutes."));
     }
 
     private static FlowRate none(RateState state, String reason) {
-        return new FlowRate(null, state, reason);
+        return new FlowRate(null, state, reason, false);
     }
 }

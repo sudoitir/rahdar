@@ -69,8 +69,23 @@ class EstateStandingsTest {
         Digest d =
                 digest(ReachState.REACHABLE, true, List.of(at("14:02:00", 90), at("14:04:00", 100), at("14:06:00", 7)));
 
-        assertThat(LiveRates.arriving(d, true)).isEqualTo(new FlowRate(100.0, RateState.OK, null));
+        assertThat(LiveRates.arriving(d, true)).isEqualTo(new FlowRate(100.0, RateState.OK, null, false));
         assertThat(LiveRates.leaving(d, true).perSecond()).isEqualTo(100.0);
+    }
+
+    @Test
+    void aRateReadWhileANodeIsSilentSaysThatItLeavesItOut() {
+        List<Bucket> buckets = List.of(at("14:04:00", 100));
+
+        assertThat(LiveRates.arriving(digest(ReachState.PARTIAL, true, buckets), true)
+                        .atLeast())
+                .isTrue();
+        assertThat(LiveRates.leaving(digest(ReachState.PARTIAL, true, buckets), true)
+                        .atLeast())
+                .isTrue();
+        assertThat(LiveRates.arriving(digest(ReachState.REACHABLE, true, buckets), true)
+                        .atLeast())
+                .isFalse();
     }
 
     @Test

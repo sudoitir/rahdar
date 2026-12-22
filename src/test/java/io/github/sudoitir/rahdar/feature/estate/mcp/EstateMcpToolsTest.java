@@ -69,8 +69,8 @@ class EstateMcpToolsTest {
                 0,
                 null,
                 false,
-                new FlowRate(1.0, RateState.OK, null),
-                new FlowRate(1.0, RateState.OK, null),
+                new FlowRate(1.0, RateState.OK, null, false),
+                new FlowRate(1.0, RateState.OK, null, false),
                 List.of());
     }
 

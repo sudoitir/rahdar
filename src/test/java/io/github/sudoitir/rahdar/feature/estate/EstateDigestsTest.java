@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.estate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
@@ -10,6 +11,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.model.MetricKeys;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SinceKind;
 import io.github.sudoitir.rahdar.feature.resources.CrossNodeAggregator;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth.Verdict;
@@ -26,6 +28,7 @@ import io.github.sudoitir.rahdar.platform.clusters.SplitBrainStatus;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
+import io.github.sudoitir.rahdar.platform.scrape.ScrapeTierCompleted;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -242,6 +245,34 @@ class EstateDigestsTest {
         assertThat(digest.reportsAcknowledged()).isFalse();
         assertThat(digest.acknowledged()).isNull();
         verify(samples, never()).rateSeries(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void aNodeThatFailsIsSeenByTheScrapeWithNobodyOnThePage() {
+        build();
+        when(aggregator.rollUp(id)).thenReturn(List.of());
+        ClusterNode node = answeringNode();
+        when(node.getName()).thenReturn("b2");
+        when(directory.nodes(id)).thenReturn(List.of(node));
+        digests.onTierCompleted(new ScrapeTierCompleted(id, ScrapeTierCompleted.Tier.A));
+
+        when(node.getLastError()).thenReturn("no answer");
+        digests.onTierCompleted(new ScrapeTierCompleted(id, ScrapeTierCompleted.Tier.A));
+        Instant failed = Instant.now();
+
+        assertThat(digests.of(cluster).silentNodes()).singleElement().satisfies(silent -> {
+            assertThat(silent.sinceKind()).isEqualTo(SinceKind.EXACT);
+            assertThat(silent.since()).isBeforeOrEqualTo(failed);
+        });
+    }
+
+    @Test
+    void aWatchThatCannotReadTheNodesNeverStopsTheScrape() {
+        build();
+        when(directory.nodes(id)).thenThrow(new IllegalStateException("db"));
+
+        assertThatCode(() -> digests.onTierCompleted(new ScrapeTierCompleted(id, ScrapeTierCompleted.Tier.A)))
+                .doesNotThrowAnyException();
     }
 
     @Test

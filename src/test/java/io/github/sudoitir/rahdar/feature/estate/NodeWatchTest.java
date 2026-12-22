@@ -6,6 +6,7 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.NodePeer;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNode;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNodeRole;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNodeState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SinceKind;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException.Kind;
@@ -82,6 +83,42 @@ class NodeWatchTest {
         watch.observe(cluster, List.of(b1, b2), AT.plusSeconds(60));
         fails(b2, Kind.UNREACHABLE);
         assertThat(only(AT.plusSeconds(3_600)).sinceKind()).isEqualTo(SinceKind.FIRST_SEEN);
+    }
+
+    @Test
+    void aNodeThatAnsweredAndFellSilentAgainUnwatchedStartsAgainAsALowerBound() {
+        watch.observe(cluster, List.of(b1, b2), AT);
+        fails(b2, Kind.UNREACHABLE);
+        assertThat(only(AT.plusSeconds(15)).sinceKind()).isEqualTo(SinceKind.EXACT);
+
+        // Four hours later it is silent, and its last answer is not the one it had given then.
+        when(b2.getObservedCycle()).thenReturn(2_800L);
+        SilentNode again = only(AT.plusSeconds(14_400));
+
+        assertThat(again.since()).isEqualTo(AT.plusSeconds(14_400));
+        assertThat(again.sinceKind()).isEqualTo(SinceKind.FIRST_SEEN);
+    }
+
+    @Test
+    void aSilenceNobodyLookedAtHoldsWhileTheLastAnswerIsTheSame() {
+        watch.observe(cluster, List.of(b1, b2), AT);
+        fails(b2, Kind.UNREACHABLE);
+        SilentNode first = only(AT.plusSeconds(15));
+
+        assertThat(only(AT.plusSeconds(14_400))).isEqualTo(first);
+    }
+
+    @Test
+    void aPrimaryThatFailedOverIsStillThePrimaryOfItsPair() {
+        when(b1.getHaDesignation()).thenReturn("PRIMARY");
+        when(b2.getHaDesignation()).thenReturn("BACKUP");
+        when(b2.getActive()).thenReturn(true);
+        fails(b1, Kind.UNREACHABLE);
+
+        SilentNode silent = only(AT);
+
+        assertThat(silent.role()).isEqualTo(SilentNodeRole.PRIMARY);
+        assertThat(silent.peers()).containsExactly(new NodePeer("b2", true));
     }
 
     @Test

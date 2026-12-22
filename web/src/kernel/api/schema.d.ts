@@ -10620,6 +10620,8 @@ export interface components {
             state: "OK" | "INSUFFICIENT" | "RESTRICTED" | "UNAVAILABLE" | "NOT_REPORTED";
             /** @description Why there is no rate. */
             reason?: string | null;
+            /** @description True when some nodes did not answer: the rate leaves them out and is a floor. */
+            atLeast: boolean;
         };
         Freshness: {
             /**
@@ -10750,7 +10752,7 @@ export interface components {
              */
             since?: string | null;
             /**
-             * @description EXACT when this server saw it answer within a minute before; else FIRST_SEEN, a lower bound. Null when `since` is.
+             * @description EXACT when this server had looked at it within a minute before; else FIRST_SEEN, a lower bound. Null when `since` is.
              * @enum {string|null}
              */
             sinceKind?: "EXACT" | "FIRST_SEEN" | null;
@@ -10758,6 +10760,11 @@ export interface components {
             reason?: string | null;
             /** @description The other nodes of its pair; empty when it has none. */
             peers: components["schemas"]["NodePeer"][];
+            /**
+             * @description What it is configured to be in its pair; null when the system names no such role.
+             * @enum {string|null}
+             */
+            role?: "PRIMARY" | "BACKUP" | null;
         };
         Stalled: {
             items: components["schemas"]["StalledSubscription"][];

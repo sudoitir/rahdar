@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.estate;
 
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.NodePeer;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNode;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNodeRole;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNodeState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SinceKind;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
@@ -13,24 +14,34 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 
 /**
  * Which nodes do not answer, and since when. A failed probe overwrites the time a node was last read, so the start of a
- * silence is what this replica saw: exact when it had just seen the node answer, a lower bound otherwise. In memory
- * only, like the start of a health level, and reset by a restart.
+ * silence is what this replica saw: exact when it had looked just before, a lower bound otherwise. It looks after every
+ * scrape of the cluster's nodes, and where another replica does the scraping, whenever a digest is built. A node that
+ * answered and fell silent again between two looks began a new silence: every answer is stored under the scrape cycle it
+ * came in, so an unchanged cycle is what proves that it is still the same one. In memory only, like the start of a
+ * health level, and reset by a restart.
  */
 final class NodeWatch {
 
     static final int MAX_SILENT = 20;
 
-    /** A silence found this soon after an answer began, for an operator, when it was found. */
+    /** A silence that began between two looks this close began, for an operator, when it was found. */
     static final Duration CLOSE = Duration.ofMinutes(1);
 
-    /** Either the last time a node answered, or since when it has not. */
-    private record Seen(Instant answered, Instant silent, SinceKind kind) {}
+    /**
+     * What the last look found.
+     *
+     * @param at when it was
+     * @param answer the scrape cycle of the node's last answer, or null when it never gave one
+     * @param silent since when it has not answered, or null when it did
+     */
+    private record Seen(Instant at, Long answer, Instant silent, SinceKind kind) {}
 
     private final ConcurrentMap<UUID, Map<UUID, Seen>> clusters = new ConcurrentHashMap<>();
 
@@ -57,13 +68,13 @@ final class NodeWatch {
 
     private static Seen next(Seen before, ClusterNode node, Instant now) {
         if (ClusterReach.answers(node)) {
-            return new Seen(now, null, null);
+            return new Seen(now, node.getObservedCycle(), null, null);
         }
-        if (before != null && before.silent() != null) {
-            return before;
+        if (before != null && before.silent() != null && Objects.equals(before.answer(), node.getObservedCycle())) {
+            return new Seen(now, before.answer(), before.silent(), before.kind());
         }
-        boolean witnessed = before != null && !before.answered().plus(CLOSE).isBefore(now);
-        return new Seen(null, now, witnessed ? SinceKind.EXACT : SinceKind.FIRST_SEEN);
+        boolean witnessed = before != null && !before.at().plus(CLOSE).isBefore(now);
+        return new Seen(now, node.getObservedCycle(), now, witnessed ? SinceKind.EXACT : SinceKind.FIRST_SEEN);
     }
 
     private static SilentNode silent(ClusterNode node, List<? extends ClusterNode> all, Seen seen) {
@@ -88,7 +99,17 @@ final class NodeWatch {
                 never ? null : seen.silent(),
                 never ? null : seen.kind(),
                 reason,
-                peers);
+                peers,
+                roleOf(node));
+    }
+
+    /** After a failover the primary is the one that is silent, and it is still no standby. */
+    private static SilentNodeRole roleOf(ClusterNode node) {
+        return switch (node.getHaDesignation()) {
+            case "PRIMARY" -> SilentNodeRole.PRIMARY;
+            case "BACKUP" -> SilentNodeRole.BACKUP;
+            case null, default -> null;
+        };
     }
 
     private static SilentNodeState stateOf(ClusterNode node) {

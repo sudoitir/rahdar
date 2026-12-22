@@ -23,6 +23,7 @@ import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Rate;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RatePoint;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RateState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNode;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNodeRole;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNodeState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SinceKind;
 import io.github.sudoitir.rahdar.feature.overview.ClusterOverviewService.Budgets;
@@ -145,7 +146,8 @@ class ClusterOverviewServiceTest {
             NOW,
             SinceKind.EXACT,
             null,
-            List.of(new NodePeer("b1", true)));
+            List.of(new NodePeer("b1", true)),
+            SilentNodeRole.BACKUP);
 
     private ClusterFigures figures(boolean inFlight, long backlog, int firing) {
         return figures(inFlight, backlog, firing, ReachState.REACHABLE);
@@ -173,8 +175,8 @@ class ClusterOverviewServiceTest {
                 firing,
                 null,
                 false,
-                new FlowRate(2.5, RateState.OK, null),
-                new FlowRate(null, RateState.NOT_REPORTED, "Not reported."),
+                new FlowRate(2.5, RateState.OK, null, false),
+                new FlowRate(null, RateState.NOT_REPORTED, "Not reported.", false),
                 List.of(SILENT));
         return new ClusterFigures(row, List.of(), 0, NOW, inFlight, true, true, true, true);
     }

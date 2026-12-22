@@ -24,6 +24,7 @@ import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.Bucket;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
+import io.github.sudoitir.rahdar.platform.scrape.ScrapeTierCompleted;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
@@ -40,6 +41,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
 /**
@@ -189,6 +191,24 @@ public class EstateDigests {
         held.keySet().retainAll(registered);
         healthSince.keySet().retainAll(registered);
         nodeWatch.retainOnly(registered);
+    }
+
+    /**
+     * Looks at the cluster's nodes right after they were scraped, so since when one is silent does not hang on somebody
+     * having the page open. It reads the rows the scrape just wrote, and no broker.
+     */
+    @EventListener
+    void onTierCompleted(ScrapeTierCompleted event) {
+        if (event.tier() != ScrapeTierCompleted.Tier.A) {
+            return;
+        }
+        UUID id = event.clusterId();
+        try {
+            Instant now = Instant.now();
+            nodeWatch.observe(id, NoCaller.run(() -> directory.nodes(id)), now);
+        } catch (RuntimeException e) {
+            log.debug("Nodes of cluster {} not watched: {}", id, e.toString());
+        }
     }
 
     /** When this replica first saw the cluster at this level and reachability; a change of either starts it again. */

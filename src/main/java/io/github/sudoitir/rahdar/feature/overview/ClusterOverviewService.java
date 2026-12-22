@@ -717,7 +717,7 @@ public class ClusterOverviewService {
         Rate rate = f == null
                 ? new Rate(RateState.UNAVAILABLE, got.failure(), 3600, 120, List.of())
                 : bounded(f.row().rate());
-        FlowRate unread = new FlowRate(null, RateState.UNAVAILABLE, got.failure());
+        FlowRate unread = new FlowRate(null, RateState.UNAVAILABLE, got.failure(), false);
         return new OverviewFigures(
                 state,
                 shared,

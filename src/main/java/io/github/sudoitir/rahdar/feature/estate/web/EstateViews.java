@@ -86,6 +86,12 @@ public final class EstateViews {
         REFUSED
     }
 
+    /** What a node is configured to be in its pair, whichever of the two serves now. */
+    public enum SilentNodeRole {
+        PRIMARY,
+        BACKUP
+    }
+
     /** What an attention item is about. */
     public enum AttentionKind {
         ALERT,
@@ -193,7 +199,12 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED) RateState state,
 
             @Schema(nullable = true, description = "Why there is no rate.")
-            String reason) {}
+            String reason,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "True when some nodes did not answer: the rate leaves them out and is a floor.")
+            boolean atLeast) {}
 
     /** Another node of a silent node's pair. */
     public record NodePeer(
@@ -213,16 +224,20 @@ public final class EstateViews {
 
             @Schema(
                     nullable = true,
-                    description =
-                            "EXACT when this server saw it answer within a minute before; else FIRST_SEEN, a lower"
-                                    + " bound. Null when `since` is.")
+                    description = "EXACT when this server had looked at it within a minute before; else FIRST_SEEN, a"
+                            + " lower bound. Null when `since` is.")
             SinceKind sinceKind,
 
             @Schema(nullable = true, description = "What the state does not say, such as a failed TLS handshake.")
             String reason,
 
             @Schema(requiredMode = REQUIRED, description = "The other nodes of its pair; empty when it has none.")
-            List<NodePeer> peers) {}
+            List<NodePeer> peers,
+
+            @Schema(
+                    nullable = true,
+                    description = "What it is configured to be in its pair; null when the system names no such role.")
+            SilentNodeRole role) {}
 
     public record DeadLetters(
             @Schema(requiredMode = REQUIRED) DeadLetterState state,
