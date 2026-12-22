@@ -1,6 +1,6 @@
 # ADR-0131: The web code is formatted by Prettier
 
-- **Status**: accepted
+- **Status**: accepted; amended by [ADR-0277](0277-the-web-is-linted-by-oxlint-and-type-tools-stand-alone.md) (Oxlint, not ESLint, is the linter beside it)
 - **Date**: 2026-09-29
 - **Deciders**: Mahdi Amirabdollahi
 

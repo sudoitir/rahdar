@@ -63,7 +63,7 @@ const cookieHeader = () => [...cookies].map(([name, value]) => `${name}=${value}
 
 interface Result {
   status: number;
-  body: any; // eslint-disable-line @typescript-eslint/no-explicit-any -- a script reading JSON it has just checked
+  body: any; // oxlint-disable-line typescript/no-explicit-any -- a script reading JSON it has just checked
 }
 
 /** One request. A request that got no answer at all is status 0, so a caller counts it like any other failure. */
@@ -204,6 +204,7 @@ class Stream {
       }
       if (this.stopped) return;
       await sleep(backoff);
+      // oxlint-disable-next-line no-useless-assignment -- the next round reads it when `once` throws
       backoff = Math.min(backoff * 2, 2_000);
     }
   }

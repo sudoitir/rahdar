@@ -51,7 +51,7 @@ export function SettingsDraftProvider({
       }),
     });
     // `form` is a new object every render; its methods are stable.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [settings]);
 
   const fields = form.values.fields;

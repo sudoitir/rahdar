@@ -37,7 +37,7 @@
       "extensions": [
         "vscjava.vscode-java-pack",
         "redhat.vscode-xml",
-        "dbaeumer.vscode-eslint",
+        "oxc.oxc-vscode",
         "esbenp.prettier-vscode",
         "ms-azuretools.vscode-docker",
         "skellock.just"

@@ -8,7 +8,16 @@
  */
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import ts from 'typescript';
+import {
+  isClassDeclaration,
+  isExportDeclaration,
+  isFunctionDeclaration,
+  isIdentifier,
+  isNamedExports,
+  isVariableStatement,
+  SyntaxKind,
+} from 'typescript/ast';
+import { API } from 'typescript/sync';
 
 import { GALLERY, NON_VISUAL } from '../../src/ui/gallery/registry.ts';
 
@@ -16,25 +25,21 @@ const SRC = join(import.meta.dirname, '..', '..', 'src');
 
 const isComponentName = (name: string): boolean => /^[A-Z][a-z]/.test(name) && !name.endsWith('Props');
 
-function parse(path: string): ts.SourceFile {
-  return ts.createSourceFile(path, readFileSync(path, 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-}
-
 /** The value exports of a source file, by name: declarations, and the names of an `export { … }` that are not types. */
-function valueExports(path: string): string[] {
+function valueExports(typescript: API, path: string): string[] {
   const names: string[] = [];
-  for (const statement of parse(path).statements) {
-    const modifiers = ts.canHaveModifiers(statement) ? ts.getModifiers(statement) : undefined;
-    const exported = modifiers?.some((m) => m.kind === ts.SyntaxKind.ExportKeyword) ?? false;
-    if (exported && ts.isFunctionDeclaration(statement) && statement.name) names.push(statement.name.text);
-    if (exported && ts.isClassDeclaration(statement) && statement.name) names.push(statement.name.text);
-    if (exported && ts.isVariableStatement(statement)) {
+  using parsed = typescript.createSourceFile(path, readFileSync(path, 'utf8'));
+  for (const statement of parsed.sourceFile.statements) {
+    const exported = statement.getModifiers()?.some((m) => m.kind === SyntaxKind.ExportKeyword) ?? false;
+    if (exported && isFunctionDeclaration(statement) && statement.name) names.push(statement.name.text);
+    if (exported && isClassDeclaration(statement) && statement.name) names.push(statement.name.text);
+    if (exported && isVariableStatement(statement)) {
       for (const declaration of statement.declarationList.declarations) {
-        if (ts.isIdentifier(declaration.name)) names.push(declaration.name.text);
+        if (isIdentifier(declaration.name)) names.push(declaration.name.text);
       }
     }
-    if (ts.isExportDeclaration(statement) && !statement.isTypeOnly && statement.exportClause) {
-      if (ts.isNamedExports(statement.exportClause)) {
+    if (isExportDeclaration(statement) && !statement.isTypeOnly && statement.exportClause) {
+      if (isNamedExports(statement.exportClause)) {
         for (const specifier of statement.exportClause.elements) {
           if (!specifier.isTypeOnly) names.push(specifier.name.text);
         }
@@ -50,7 +55,8 @@ export function sharedComponents(): string[] {
     .filter((name) => name.endsWith('.tsx') && !/\.(?:browser\.)?test\.tsx$/.test(name) && !name.startsWith('gallery'))
     .map((name) => join(SRC, 'ui', name));
   files.push(join(SRC, 'sdk', 'index.ts'));
-  return [...new Set(files.flatMap(valueExports).filter(isComponentName))].sort();
+  using typescript = new API();
+  return [...new Set(files.flatMap((path) => valueExports(typescript, path)).filter(isComponentName))].sort();
 }
 
 /** What is wrong with the list: components with no entry, and entries or exceptions that name nothing that exists. */
