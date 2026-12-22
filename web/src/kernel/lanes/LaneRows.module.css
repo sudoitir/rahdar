@@ -1,0 +1,163 @@
+/* Rows of lanes. Every list of them on a page shares these tracks, so names, lanes, figures and states stand in one
+   column down the whole page. */
+.rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(8rem, 1fr) 8.5rem 4.5rem 7rem;
+  column-gap: 1rem;
+  align-items: baseline;
+  /* Every text of a row stands on one baseline, whatever its size. */
+  line-height: calc(var(--as-list-row-h) - var(--as-border-w));
+  font-size: var(--as-font-size-md);
+  border-block-start: var(--as-border-w) solid var(--as-border);
+}
+
+/* Where nobody was asked how the rows stand, there is no column for it. */
+.rows[data-form='bare'] > .row {
+  grid-template-columns: minmax(8rem, 1fr) 6.5rem 4.5rem;
+}
+
+/* What the list is, and the scale over its lanes, on the tracks of its rows. */
+.rows > .head {
+  align-items: center;
+  border: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-xs);
+}
+
+.head h2 {
+  color: var(--as-text);
+}
+
+.head > .number {
+  font-size: inherit;
+}
+
+/* The channel without its roads. */
+.rows[data-form='channel'] > .row {
+  grid-template-columns: minmax(8rem, 1fr) 6.5rem 4.5rem 7rem;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:not(.head):hover {
+    background: var(--as-row-hover);
+    box-shadow:
+      -0.5rem 0 var(--as-row-hover),
+      0.5rem 0 var(--as-row-hover);
+  }
+}
+
+.name {
+  display: flex;
+  align-items: baseline;
+  gap: 0.5rem;
+  min-inline-size: 0;
+  white-space: nowrap;
+}
+
+/* Where it is gives way before what it is. A name that shrank by a fraction of a pixel lost two letters to its ellipsis. */
+.name > .link {
+  flex: none;
+  max-inline-size: 100%;
+}
+
+.row svg {
+  align-self: center;
+}
+
+.link {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--as-text);
+  font-family: var(--as-font-name);
+  font-variant-numeric: slashed-zero;
+  font-weight: var(--as-font-weight-medium);
+  text-decoration: none;
+}
+
+/* The whole row opens what it names; its ring, like its tint, stands clear of the words. */
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0 -0.5rem;
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: var(--as-focus-ring);
+  outline-offset: -0.125rem;
+}
+
+.dim {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
+}
+
+.number {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.clock {
+  white-space: nowrap;
+}
+
+.clock[data-loud='false'] {
+  color: var(--as-text-dimmed);
+}
+
+[data-tone='warning'] > .clock {
+  color: var(--as-warning);
+  font-weight: var(--as-font-weight-medium);
+}
+
+[data-tone='danger'] > .clock {
+  color: var(--as-danger);
+  font-weight: var(--as-font-weight-medium);
+}
+
+/* Under its name, where the list is too narrow for a column of its own. */
+.row.stacked {
+  grid-template-columns: minmax(0, 1fr) auto;
+  padding-block: 0.375rem;
+  line-height: var(--mantine-line-height-md);
+}
+
+.stacked:first-child {
+  border-block-start: 0;
+  padding-block-start: 0;
+}
+
+.second {
+  grid-column: 1 / -1;
+}
+
+.second > .dim {
+  margin-inline-start: 0.5rem;
+  font-weight: var(--as-font-weight-regular);
+}
+
+/* A narrow window keeps what decides: the name, the figure and the state. */
+@container page (inline-size < 40rem) {
+  .rows:not([data-form='']) > .row:not(.stacked) {
+    grid-template-columns: minmax(0, 1fr) 4.5rem 7rem;
+  }
+
+  .row > svg,
+  .head > .axis,
+  .row:not(.stacked) > .dim {
+    display: none;
+  }
+}

@@ -1,0 +1,113 @@
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.head > span {
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-xs);
+}
+
+.list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.list > li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 2.5rem 0.75rem minmax(0, 1fr) auto;
+  column-gap: 0.75rem;
+  align-items: baseline;
+  line-height: calc(var(--as-list-row-h) - var(--as-border-w));
+  border-block-start: var(--as-border-w) solid var(--as-border);
+  font-size: var(--as-font-size-md);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .list > li:hover {
+    background: var(--as-row-hover);
+    box-shadow:
+      -0.5rem 0 var(--as-row-hover),
+      0.5rem 0 var(--as-row-hover);
+  }
+}
+
+.list time,
+.end,
+.none {
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
+}
+
+.none {
+  margin: 0;
+  padding-block: 0.375rem;
+  border-block-start: var(--as-border-w) solid var(--as-border);
+}
+
+.what {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--as-text-dimmed);
+}
+
+.what [data-tone='warning'] {
+  color: var(--as-warning);
+}
+
+.what [data-tone='danger'] {
+  color: var(--as-danger);
+}
+
+.link {
+  color: var(--as-text);
+  font-family: var(--as-font-name);
+  font-variant-numeric: slashed-zero;
+  font-weight: var(--as-font-weight-medium);
+  text-decoration: none;
+}
+
+.link::after {
+  content: '';
+  position: absolute;
+  inset: 0 -0.5rem;
+}
+
+.link:focus-visible {
+  outline: none;
+}
+
+.link:focus-visible::after {
+  outline: var(--as-focus-ring);
+  outline-offset: -0.125rem;
+}
+
+.end {
+  max-inline-size: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.list svg {
+  align-self: center;
+}
+
+.mark {
+  fill: none;
+  stroke: var(--as-lane-edge);
+  stroke-width: 1.5;
+}
+
+.mark[data-kind='alert'] {
+  fill: var(--as-warning);
+  stroke: none;
+}
+
+.mark[data-kind='alert'][data-tone='danger'] {
+  fill: var(--as-danger);
+}

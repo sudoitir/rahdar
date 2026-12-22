@@ -1,6 +1,4 @@
 import { bucketGrid } from '../../kernel/metrics/axis.ts';
-import type { MetricRange } from '../../kernel/time/ranges.ts';
-import { change } from './figures.ts';
 import type { EstateLeftOut, EstateMetricSeries, EstateSeries, EstateSeriesPoint } from './api.ts';
 
 /**
@@ -14,19 +12,6 @@ export const BACKLOG: EstateMetricSeries['metric'] = 'openbroker.backlog';
 /** One row per bucket of the window; `null` where a series has no value, so its line breaks there. */
 export type TrendRow = { ts: number } & Record<string, number | null>;
 
-const WINDOW_WORDS: Record<MetricRange, string> = {
-  '15m': '15 minutes',
-  '1h': 'hour',
-  '6h': '6 hours',
-  '24h': '24 hours',
-  '7d': '7 days',
-};
-
-/** "previous 1h": what the dashed line is called in the legend and in the comparison. */
-export const previousLabel = (range: MetricRange) => `previous ${range}`;
-
-export const windowWords = (range: MetricRange) => WINDOW_WORDS[range];
-
 export const find = (series: EstateSeries, metric: string): EstateMetricSeries | undefined =>
   series.metrics.find((m) => m.metric === metric);
 
@@ -36,63 +21,19 @@ export function seriesGrid(series: EstateSeries): number[] {
 }
 
 /**
- * The series laid on one shared grid. Every named series has a value or `null` in every slot, so its length equals
- * the grid's and the crosshair, which syncs by index, points at the same instant in every chart. `shiftMs` moves a
- * series later, to draw the previous window over the current one.
+ * The series laid on one shared grid. Every named series has a value or `null` in every slot, so a missing bucket is a
+ * gap in its line and never a zero.
  */
-export function gridRows(
-  grid: number[],
-  named: Array<{ name: string; points: EstateSeriesPoint[]; shiftMs?: number }>,
-): TrendRow[] {
-  const byName = named.map(({ name, points, shiftMs = 0 }) => ({
+export function gridRows(grid: number[], named: Array<{ name: string; points: EstateSeriesPoint[] }>): TrendRow[] {
+  const byName = named.map(({ name, points }) => ({
     name,
-    values: new Map(points.map((p) => [Date.parse(p.ts) + shiftMs, p.value] as const)),
+    values: new Map(points.map((p) => [Date.parse(p.ts), p.value] as const)),
   }));
   return grid.map((ts) => {
     const row: TrendRow = { ts };
     for (const { name, values } of byName) row[name] = values.get(ts) ?? null;
     return row;
   });
-}
-
-/** Stretches of the grid with no value, as [first, last] instants, for the shaded "no samples" areas. */
-export function gaps(rows: TrendRow[], name: string, stepMs: number, limit = 10): Array<[number, number]> {
-  const out: Array<[number, number]> = [];
-  let start = -1;
-  rows.forEach((row, i) => {
-    const missing = row[name] === null;
-    if (missing && start < 0) start = i;
-    if ((!missing || i === rows.length - 1) && start >= 0) {
-      const end = missing ? i : i - 1;
-      out.push([rows[start].ts - (start > 0 ? stepMs : 0), rows[end].ts + (end < rows.length - 1 ? stepMs : 0)]);
-      start = -1;
-    }
-  });
-  return out.slice(0, limit);
-}
-
-/** The newest value of a series, or null when it has none. */
-export const newest = (points: EstateSeriesPoint[]): number | null => points.at(-1)?.value ?? null;
-
-/** Both windows must be this well sampled before they are compared. */
-export const MIN_COVERAGE = 0.8;
-
-/**
- * "up 18% vs previous 1h", only when both windows are covered; otherwise the sentence that says why there is no
- * comparison. The comparison is the newest bucket against the one a window earlier.
- */
-export function comparison(
-  metric: EstateMetricSeries,
-  range: MetricRange,
-): { phrase: string; text: string } | { phrase: null; text: string } {
-  const covered = metric.coverage >= MIN_COVERAGE && metric.previousCoverage >= MIN_COVERAGE;
-  const now = newest(metric.total);
-  const before = newest(metric.previous);
-  if (!covered || now === null || before === null || before === 0) {
-    return { phrase: null, text: `No comparison: the previous ${windowWords(range)} is not fully sampled` };
-  }
-  const phrase = change((now - before) / before);
-  return { phrase, text: `${phrase} vs ${previousLabel(range)}` };
 }
 
 /** Left-out clusters by cause, in the words the note and its disclosure use. */

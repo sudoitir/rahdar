@@ -1,0 +1,82 @@
+/* Every full-width lane of a page stands on these tracks: the lane it leads with, what else needs the operator, and the
+   clusters. Names, rates, lanes and figures then share their edges down the page, and one scale reads for all of them. */
+.row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 13.5rem 3.25rem minmax(0, 1fr) 3.25rem 4.75rem 8.5rem;
+  column-gap: 0.75rem;
+  align-items: center;
+  min-block-size: var(--as-list-row-h);
+  border-block-start: var(--as-border-w) solid var(--as-border);
+  font-size: var(--as-font-size-md);
+}
+
+.rate,
+.waiting {
+  text-align: end;
+  white-space: nowrap;
+}
+
+/* What leaves is read from the end of its road. */
+.rate[data-out] {
+  text-align: start;
+}
+
+.state {
+  padding-inline-start: 0.5rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+[data-tone='warning'] > .state {
+  color: var(--as-warning);
+  font-weight: var(--as-font-weight-medium);
+}
+
+[data-tone='danger'] > .state,
+.state[data-tone='danger'] {
+  color: var(--as-danger);
+  font-weight: var(--as-font-weight-medium);
+}
+
+/* A node has no lane: what is wrong with it stands where a queue's lane starts. */
+.said {
+  grid-column: 3 / -1;
+}
+
+.head {
+  min-block-size: 1.75rem;
+  border: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-xs);
+}
+
+.head h2 {
+  color: var(--as-text);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .row:not(.head):hover {
+    background: var(--as-row-hover);
+    box-shadow:
+      -0.5rem 0 var(--as-row-hover),
+      0.5rem 0 var(--as-row-hover);
+  }
+}
+
+/* Half the window, or 200% zoom: the rates go, which the weight of the roads still says, and the lanes stay. */
+@container page (inline-size < 52rem) {
+  .row {
+    grid-template-columns: 9.5rem minmax(0, 1fr) 4.5rem 7rem;
+  }
+
+  .rate,
+  .where {
+    display: none;
+  }
+
+  .said {
+    grid-column: 2 / -1;
+  }
+}

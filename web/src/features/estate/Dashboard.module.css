@@ -1,0 +1,129 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.page h2 {
+  margin: 0;
+  font-size: var(--mantine-h2-font-size);
+  font-weight: var(--as-font-weight-strong);
+  line-height: var(--as-list-row-h);
+}
+
+.dim {
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
+}
+
+.stale {
+  margin: 0;
+  color: var(--as-warning);
+  font-size: var(--as-font-size-sm);
+}
+
+/* The lane the page leads with: the figure stands on the channel, the name and the state on the lane's own line. */
+.lead {
+  border: 0;
+}
+
+.lead p {
+  margin: 0;
+}
+
+.leadFigure {
+  grid-column: 3 / -1;
+  padding-inline-start: 3.1875rem;
+  color: var(--as-text-dimmed);
+  line-height: calc(1.5 * var(--as-list-row-h));
+}
+
+.leadFigure > strong {
+  margin-inline-end: 0.25rem;
+  color: var(--as-text);
+  font-size: var(--as-font-size-figure);
+  font-weight: var(--as-font-weight-strong);
+  letter-spacing: -0.03em;
+}
+
+.leadName {
+  grid-column: 1;
+  display: flex;
+  flex-direction: column;
+  line-height: var(--mantine-line-height-md);
+}
+
+.lead .leadState {
+  grid-column: 5 / -1;
+  padding-inline-start: 1.25rem;
+  font-size: var(--as-font-size-lg);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.leadLink {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--as-text);
+  font-family: var(--as-font-name);
+  font-size: var(--as-font-size-lg);
+  font-weight: var(--as-font-weight-strong);
+  text-decoration: none;
+}
+
+.leadLink:hover {
+  text-decoration: underline;
+  text-decoration-thickness: var(--as-border-w);
+  text-underline-offset: 0.2em;
+}
+
+.leadLink:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem 3rem;
+}
+
+.chartHead {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.range {
+  margin-inline-start: auto;
+}
+
+/* The row opens its cluster wherever it is pressed; a figure that explains itself answers for itself. */
+.reasoned > button {
+  position: relative;
+  z-index: 1;
+}
+
+.more {
+  margin: 0;
+  padding-block: 0.375rem;
+  font-size: var(--as-font-size-sm);
+}
+
+.more > a {
+  color: inherit;
+}
+
+/* Half the window, or 200% zoom: one column. */
+@container page (inline-size < 52rem) {
+  .charts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .leadFigure {
+    grid-column: 2 / -1;
+  }
+
+  .lead .leadState {
+    grid-column: 3 / -1;
+  }
+}

@@ -5,8 +5,20 @@ import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import type { FiringAlert } from '../../kernel/lanes/api.ts';
 import type { EstateSeries, EstateOverview as Overview } from './api.ts';
-import { estateSeries, measure, overview, row, TOTALS } from './fixtures.ts';
+import {
+  backlogRow,
+  estateSeries,
+  measure,
+  metricSeries,
+  overview,
+  points,
+  row,
+  silentNode,
+  STANDING,
+  TOTALS,
+} from './fixtures.ts';
 
 const router = vi.hoisted(() => ({ search: {} as Record<string, unknown>, navigate: vi.fn() }));
 
@@ -39,9 +51,30 @@ beforeEach(() => {
   router.navigate.mockReset();
 });
 
-/** Answers the overview with `body` (or `fail` for a 500) and the history with `series`, counting every request. */
-function mockReads(body: () => Overview | 'fail', series: () => EstateSeries | 'fail' = () => estateSeries()) {
-  const hits = { overview: 0, series: 0 };
+const alert = (over: Partial<FiringAlert> = {}): FiringAlert => ({
+  seq: 1,
+  ruleId: 'r1',
+  clusterId: 'c1',
+  ruleName: 'Backlog growing',
+  subjectKey: 'subscription:orders',
+  severity: 'WARNING',
+  value: 1,
+  startedAt: new Date().toISOString(),
+  resolvedAt: null,
+  ...over,
+});
+
+/**
+ * Answers the overview with `body` (or `fail` for a 500), the history with `series` and the names of the firing alerts
+ * with `firing`, counting every request. Anything else the page asked for would be an unhandled request.
+ */
+function mockReads(
+  body: () => Overview | 'fail',
+  series: () => EstateSeries | 'fail' = () => estateSeries(),
+  firing: () => FiringAlert[] | 'fail' = () => [],
+) {
+  const hits = { overview: 0, series: 0, firing: 0, others: 0 };
+  const failed = (detail: string) => HttpResponse.json({ title: 'Error', detail }, { status: 500 });
   server.use(
     http.get('*/api/v1/auth/me', () =>
       HttpResponse.json({
@@ -51,89 +84,134 @@ function mockReads(body: () => Overview | 'fail', series: () => EstateSeries | '
         grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions: ['*'] }],
       }),
     ),
+    http.get('*/api/v1/clusters/*', () => {
+      hits.others += 1;
+      return failed('The Dashboard asks no cluster by itself.');
+    }),
     http.get('*/api/v1/estate/overview', () => {
       hits.overview += 1;
       const result = body();
-      return result === 'fail'
-        ? HttpResponse.json({ title: 'Error', detail: 'The estate could not be read.' }, { status: 500 })
-        : HttpResponse.json(result);
+      return result === 'fail' ? failed('The estate could not be read.') : HttpResponse.json(result);
     }),
     http.get('*/api/v1/estate/series', () => {
       hits.series += 1;
       const result = series();
-      return result === 'fail'
-        ? HttpResponse.json({ title: 'Error', detail: 'The history could not be read.' }, { status: 500 })
-        : HttpResponse.json(result);
+      return result === 'fail' ? failed('The history could not be read.') : HttpResponse.json(result);
+    }),
+    http.get('*/api/v1/alerts/firing', () => {
+      hits.firing += 1;
+      const result = firing();
+      if (result === 'fail') return failed('The alerts could not be read.');
+      return HttpResponse.json({ data: result, page: 1, pageSize: 50, count: result.length, hasNext: false });
     }),
   );
   return hits;
 }
 
+const artemis = { id: 'artemis', name: 'Apache ActiveMQ Artemis' };
+const HEALTHY = /is healthy\.|are healthy\./;
+const lineOf = (name: string) =>
+  within(screen.getByRole('region', { name: 'Clusters' }))
+    .getByRole('link', { name })
+    .closest('li') as HTMLElement;
+
 describe('the Dashboard', () => {
-  it('says it is loading, then nothing needs attention only after a whole read of one cluster', async () => {
+  it('says it is loading, then that the cluster is healthy only after a whole read of it', async () => {
     mockReads(() => overview());
     renderWithProviders(<EstateOverview />);
 
     expect(screen.getByText('Loading the estate')).toBeInTheDocument();
-    expect(await screen.findByText(/Nothing needs attention across 1 cluster\./)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Find across clusters' })).toBeInTheDocument();
-    const totals = screen.getByRole('region', { name: 'Totals' });
-    expect(within(totals).getByText('120')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'prod-emea' })).toHaveAttribute('href', '/clusters/c1');
-    expect(screen.getByRole('group', { name: 'Dashboard' })).toBeInTheDocument();
+    expect(await screen.findByText('prod-emea is healthy.')).toBeInTheDocument();
+    expect(screen.getByText(/^2 of 2 nodes answer, read at /)).toBeInTheDocument();
+    const line = lineOf('prod-emea');
+    expect(within(line).getByText('120')).toBeInTheDocument();
+    expect(within(line).getByText('6')).toBeInTheDocument();
+    expect(within(line).getByText('5.5')).toBeInTheDocument();
+    expect(within(line).getByRole('link', { name: 'prod-emea' })).toHaveAttribute('href', '/clusters/c1');
+    expect(screen.queryByRole('list', { name: 'What is not shown' })).not.toBeInTheDocument();
   });
 
-  it('lays the panels out in the order of the questions an operator asks', async () => {
+  it('lays the sections out in the order of the questions an operator asks', async () => {
     mockReads(() => overview());
     renderWithProviders(<EstateOverview />);
-    await screen.findByText(/Nothing needs attention/);
+    await screen.findByText(HEALTHY);
 
-    const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
-    expect(headings).toEqual([
-      'Needs attention',
-      'Over time',
-      'Throughput',
-      'Backlog',
-      'Clusters by system',
-      'Top backlogs',
-      'Stalled subscriptions',
-      'Recent changes',
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Clusters',
+      'Messages a second',
+      'Messages waiting',
+      'Largest backlogs',
+      'What happened',
     ]);
-  });
-
-  it('puts the contributors switch in the Over time header, labelled', async () => {
-    mockReads(() => overview());
-    renderWithProviders(<EstateOverview />);
-    await screen.findByText(/Nothing needs attention/);
-    const region = screen.getByRole('region', { name: 'Over time' });
-    expect(within(region).getByRole('switch', { name: 'Show the largest contributors' })).toBeInTheDocument();
   });
 
   it('never animates a finding in: nothing on the page is marked as new arrival', async () => {
     mockReads(() => overview());
     const { container } = renderWithProviders(<EstateOverview />);
-    await screen.findByText(/Nothing needs attention/);
+    await screen.findByText(HEALTHY);
     expect(container.querySelector('[data-new]')).toBeNull();
   });
 
-  it('reads the whole estate with two requests, however many clusters there are', async () => {
-    const many = Array.from({ length: 20 }, (_, i) => row(`k${i}`, `cluster-${i}`));
+  it('reads the whole estate with three requests, however many clusters there are and however many are in trouble', async () => {
+    const many = Array.from({ length: 20 }, (_, i) =>
+      row(`k${i}`, `cluster-${i}`, {
+        health: 'DEGRADED',
+        reachability: 'PARTIAL',
+        nodes: { total: 2, reachable: 1 },
+        silentNodes: [silentNode(`node-${i}`)],
+      }),
+    );
     const hits = mockReads(() =>
       overview({
         totals: { ...TOTALS, clusters: 20 },
         systems: [
-          { system: { id: 'artemis', name: 'Apache ActiveMQ Artemis' }, clusters: many.slice(0, 10) },
+          { system: artemis, clusters: many.slice(0, 10) },
           { system: { id: 'kafka', name: 'Apache Kafka' }, clusters: many.slice(10) },
         ],
       }),
     );
     renderWithProviders(<EstateOverview />);
 
-    expect(await screen.findByRole('link', { name: 'cluster-19' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 3, name: /Apache Kafka/ })).toBeInTheDocument();
-    expect(screen.getByText(/Nothing needs attention across 20 clusters\./)).toBeInTheDocument();
+    await screen.findByRole('link', { name: 'cluster-19' });
+    expect(within(lineOf('cluster-19')).getByText('Kafka')).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 150));
-    expect(hits).toEqual({ overview: 1, series: 1 });
+    expect(hits).toEqual({ overview: 1, series: 1, firing: 1, others: 0 });
+  });
+
+  it('keeps a long list of trouble from hiding the clusters, and opens it by keyboard', async () => {
+    const nodes = Array.from({ length: 16 }, (_, i) => silentNode(`node-${i}`));
+    mockReads(() =>
+      overview({
+        systems: [
+          {
+            system: artemis,
+            clusters: [row('c1', 'prod-emea', { health: 'DEGRADED', reachability: 'PARTIAL', silentNodes: nodes })],
+          },
+        ],
+      }),
+    );
+    const user = userEvent.setup();
+    renderWithProviders(<EstateOverview />);
+
+    const all = await screen.findByRole('button', { name: 'Show all 15' });
+    expect(all).toHaveAttribute('aria-expanded', 'false');
+    const list = all.previousElementSibling as HTMLElement;
+    expect(within(list).getAllByRole('listitem')).toHaveLength(10);
+    all.focus();
+    await user.keyboard('{Enter}');
+    expect(within(list).getAllByRole('listitem')).toHaveLength(15);
+    expect(screen.getByRole('button', { name: 'Show fewer' })).toHaveFocus();
+  });
+
+  it('draws the clusters that need attention first in a large estate, and counts the rest', async () => {
+    const many = Array.from({ length: 40 }, (_, i) => row(`k${i}`, `cluster-${i}`));
+    many.push(row('bad', 'broken', { health: 'DEGRADED', healthNotes: ['The backup is not caught up.'] }));
+    mockReads(() => overview({ totals: { ...TOTALS, clusters: 41 }, systems: [{ system: artemis, clusters: many }] }));
+    renderWithProviders(<EstateOverview />);
+
+    await screen.findByRole('link', { name: '17 more clusters' });
+    expect(lineOf('broken')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '17 more clusters' })).toHaveAttribute('href', '/clusters');
   });
 
   it('never writes 0 for an unreachable cluster, and says it is unreachable rather than degraded', async () => {
@@ -147,117 +225,254 @@ describe('the Dashboard', () => {
       consumers: null,
       firingAlerts: null,
       nodes: { total: 2, reachable: 0 },
-      rate: { ...row('x', 'x').rate, state: 'RESTRICTED', reason: 'You may read part of this cluster.', points: [] },
+      arriving: { perSecond: null, state: 'UNAVAILABLE', reason: 'No node answers now.' },
+      leaving: { perSecond: null, state: 'RESTRICTED', reason: 'You may read part of this cluster.' },
       freshness: { asOf: new Date(Date.now() - 600_000).toISOString(), state: 'STALE', reason: null },
-      deadLetters: { state: 'NOT_APPLICABLE', count: null, reason: 'Kafka has no dead-letter destinations.' },
+      silentNodes: [silentNode('a'), silentNode('b')],
     });
     mockReads(() =>
       overview({
         totals: {
           ...TOTALS,
           backlog: measure(null, 'UNAVAILABLE', 'No cluster could be read.'),
-          inFlight: measure(null, 'UNAVAILABLE', 'No cluster could be read.'),
-          consumers: measure(null, 'UNAVAILABLE', 'No cluster could be read.'),
-          deadLetters: measure(null, 'UNAVAILABLE', 'No cluster could be read.'),
           firingAlerts: { state: 'WITHHELD', count: null, clusters: null, reason: 'You may read no alerts.' },
         },
         systems: [{ system: { id: 'kafka', name: 'Apache Kafka' }, clusters: [down] }],
+        attention: {
+          items: [
+            {
+              kind: 'CLUSTER_UNREACHABLE',
+              severity: 'critical',
+              clusterId: 'c9',
+              clusterName: 'dark-site',
+              subject: 'dark-site',
+              words: 'Unreachable: no broker answers.',
+              since: new Date(Date.now() - 601_000).toISOString(),
+              sinceKind: 'FIRST_SEEN',
+              target: { view: 'cluster', id: 'c9' },
+            },
+          ],
+          truncated: 0,
+        },
         partial: true,
         partialReasons: ['dark-site is not answering.'],
       }),
     );
     renderWithProviders(<EstateOverview />);
 
-    const card = (await screen.findByRole('link', { name: 'dark-site' })).closest('li') as HTMLElement;
-    expect(within(card).getByText('Unreachable')).toBeInTheDocument();
-    expect(within(card).queryByText('Degraded')).not.toBeInTheDocument();
-    expect(within(card).getAllByText('Unavailable').length).toBeGreaterThanOrEqual(3);
-    expect(within(card).getByText('Not applicable')).toBeInTheDocument();
-    // The withheld figure is the control that explains itself, reachable by keyboard.
-    expect(within(card).getByRole('button', { name: /^Withheld: .*alert:read/ })).toBeInTheDocument();
-    expect(within(card).getByText('Figures 10m old')).toBeInTheDocument();
-    const totals = screen.getByRole('region', { name: 'Totals' });
-    expect(within(totals).getAllByText('Unavailable')).toHaveLength(4);
-    expect(within(totals).queryByText('0')).not.toBeInTheDocument();
-    expect(screen.queryByText(/Nothing needs attention/)).not.toBeInTheDocument();
-    expect(screen.getByText(/the read is incomplete: dark-site is not answering\./)).toBeInTheDocument();
+    // The cluster is one cause, said once, with how long it is known to have lasted; never "degraded".
+    expect(await screen.findByRole('link', { name: 'dark-site has not answered for at least 10 min' })).toHaveAttribute(
+      'href',
+      '/clusters/c9/topology',
+    );
+    expect(screen.getByText('none of its 2 nodes')).toBeInTheDocument();
+    expect(screen.queryByText(/[Dd]egraded/)).not.toBeInTheDocument();
+    const line = lineOf('dark-site');
+    expect(within(line).getByText('Unreachable')).toBeInTheDocument();
+    expect(within(line).getByText('Kafka, read 10 min ago')).toBeInTheDocument();
+    // What is not known explains itself, reachable by keyboard.
+    expect(
+      within(line).getByRole('button', { name: /^Unavailable ?: The cluster is not answering\.$/ }),
+    ).toBeInTheDocument();
+    expect(within(line).getByRole('button', { name: /^Unknown ?: No node answers now\.$/ })).toBeInTheDocument();
+    expect(within(line).getByRole('button', { name: /^Withheld ?: You may read part/ })).toBeInTheDocument();
+    expect(within(line).queryByText('0')).not.toBeInTheDocument();
+    const missing = screen.getByRole('list', { name: 'What is not shown' });
+    expect(within(missing).getByText('You may read no alerts.')).toBeInTheDocument();
+    expect(within(missing).getByText(/^Alerts of dark-site are withheld: they need alert:read/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Unavailable ?: No cluster could be read/ })).toBeInTheDocument();
+    expect(screen.queryByText(HEALTHY)).not.toBeInTheDocument();
+    expect(screen.getByText(/dark-site is not answering\./)).toBeInTheDocument();
+  });
+
+  it('never calls a cluster healthy after a partial read, or while its alert has no name yet', async () => {
+    mockReads(() => overview({ partial: true, partialReasons: ['Held operations could not be read.'] }));
+    const { unmount } = renderWithProviders(<EstateOverview />);
+    expect(await screen.findByText('Not every cluster could be read')).toBeInTheDocument();
+    expect(screen.getByText(/Held operations could not be read\./)).toBeInTheDocument();
+    unmount();
+
+    mockReads(() =>
+      overview({ systems: [{ system: artemis, clusters: [row('c1', 'prod-emea', { firingAlerts: 2 })] }] }),
+    );
+    renderWithProviders(<EstateOverview />);
+    expect(await screen.findByText('prod-emea needs attention')).toBeInTheDocument();
+    expect(screen.queryByText(HEALTHY)).not.toBeInTheDocument();
+  });
+
+  it('says a system that reports no rates reports none, never as zero', async () => {
+    const none = {
+      perSecond: null,
+      state: 'NOT_REPORTED' as const,
+      reason: 'RabbitMQ does not report messages added.',
+    };
+    mockReads(() =>
+      overview({
+        systems: [
+          {
+            system: { id: 'rabbitmq', name: 'RabbitMQ' },
+            clusters: [row('c1', 'checkout', { arriving: none, leaving: none })],
+          },
+        ],
+      }),
+    );
+    renderWithProviders(<EstateOverview />);
+    await screen.findByText(HEALTHY);
+    const line = lineOf('checkout');
+    expect(within(line).queryByText('0')).not.toBeInTheDocument();
+    expect(within(line).queryByText('Unknown')).not.toBeInTheDocument();
   });
 
   it('marks an estimate in words with its reason', async () => {
     mockReads(() =>
       overview({
         totals: { ...TOTALS, backlog: measure(900, 'ESTIMATE', 'edge-eu could not be read and is left out.') },
+        systems: [
+          {
+            system: artemis,
+            clusters: [row('c1', 'prod-emea', { backlog: measure(900, 'ESTIMATE', 'Lag is an estimate.') })],
+          },
+        ],
       }),
     );
     renderWithProviders(<EstateOverview />);
 
-    const totals = await screen.findByRole('region', { name: 'Totals' });
+    const chart = await screen.findByRole('region', { name: 'Messages waiting' });
+    expect(within(chart).getByRole('button', { name: /^Estimate ?: edge-eu could not be read/ })).toBeInTheDocument();
     expect(
-      within(totals).getByRole('button', { name: /^Estimate: see why: Estimate: edge-eu could not be read/ }),
+      within(lineOf('prod-emea')).getByRole('button', { name: /^≈\u00a0?\s?900 ?: Lag is an estimate\.$/ }),
     ).toBeInTheDocument();
-    expect(within(totals).getByText('≈ 900')).toBeInTheDocument();
+  });
+
+  it('opens with the node that does not answer, for how long, and what it is to the others', async () => {
+    const node = silentNode('payments-b2', { peers: [{ name: 'payments-b1', serving: true }] });
+    mockReads(
+      () =>
+        overview({
+          systems: [
+            {
+              system: artemis,
+              clusters: [
+                row('c1', 'payments', {
+                  health: 'DEGRADED',
+                  reachability: 'PARTIAL',
+                  nodes: { total: 2, reachable: 1 },
+                  healthNotes: ['payments-b2 is unreachable.', 'The backup is not caught up.'],
+                  silentNodes: [node],
+                }),
+              ],
+            },
+          ],
+        }),
+      undefined,
+      () => [
+        alert({ seq: 4, subjectKey: `node:${node.id}`, ruleName: 'Node down', severity: 'CRITICAL' }),
+        alert({ seq: 5, subjectKey: `node:${node.id}`, ruleName: 'Clock skew', startedAt: '2026-01-01T00:00:00Z' }),
+      ],
+    );
+    renderWithProviders(<EstateOverview />);
+
+    expect(await screen.findByRole('link', { name: 'payments-b2 has not answered for 7 min' })).toHaveAttribute(
+      'href',
+      '/clusters/c1/topology',
+    );
+    expect(screen.getByText('standby of payments-b1, on payments')).toBeInTheDocument();
+    expect(within(lineOf('payments')).getByText('1 of 2 answer')).toBeInTheDocument();
+    // The note that repeats it is not said again; the one that does not is, and so is the older alert on the node.
+    expect(screen.queryByText(/is unreachable/)).not.toBeInTheDocument();
+    expect(screen.getByText('The backup is not caught up')).toBeInTheDocument();
+    expect(screen.queryByText(/[Nn]ode down/)).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText(/[Cc]lock skew/).length).toBeGreaterThan(0));
+    const happened = screen.getByRole('region', { name: 'What happened' });
+    expect(within(happened).getByText('stopped answering')).toBeInTheDocument();
   });
 
   it('lists what needs attention and opens each in its own view', async () => {
-    mockReads(() =>
-      overview({
-        attention: {
-          items: [
-            {
-              kind: 'ALERT',
-              severity: 'critical',
-              clusterId: 'c1',
-              clusterName: 'prod-emea',
-              subject: 'prod-emea',
-              words: '2 alerts firing',
-              since: null,
-              target: { view: 'alerts', id: 'c1' },
-            },
-            {
-              kind: 'APPROVAL',
-              severity: 'info',
-              clusterId: null,
-              clusterName: null,
-              subject: 'Purge orders',
-              words: 'Waiting for your decision',
-              since: null,
-              target: { view: 'approval', id: 'a1' },
-            },
-          ],
-          truncated: 0,
-        },
-      }),
+    mockReads(
+      () =>
+        overview({
+          systems: [{ system: artemis, clusters: [row('c1', 'prod-emea', { firingAlerts: 2 })] }],
+          attention: {
+            items: [
+              {
+                kind: 'ALERT',
+                severity: 'warning',
+                clusterId: 'c1',
+                clusterName: 'prod-emea',
+                subject: 'prod-emea',
+                words: '2 alerts firing',
+                since: null,
+                target: { view: 'alerts', id: 'c1' },
+              },
+              {
+                kind: 'APPROVAL',
+                severity: 'info',
+                clusterId: null,
+                clusterName: null,
+                subject: 'Purge orders',
+                words: 'Waiting for your decision. Requested by alice.',
+                since: null,
+                target: { view: 'approval', id: 'a1' },
+              },
+            ],
+            truncated: 3,
+          },
+        }),
+      undefined,
+      () => 'fail',
     );
     renderWithProviders(<EstateOverview />);
 
-    expect(await screen.findByText('2 alerts firing')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open prod-emea' })).toHaveAttribute('href', '/alerts?cluster=c1');
-    expect(screen.getByRole('link', { name: 'Open Purge orders' })).toHaveAttribute('href', '/operations/a1');
-    expect(screen.queryByText(/Nothing needs attention/)).not.toBeInTheDocument();
+    // The alerts have no names to show, so their count still says something is wrong, and that the names are missing.
+    expect(await screen.findByRole('link', { name: 'prod-emea: 2 alerts firing' })).toHaveAttribute(
+      'href',
+      '/alerts?cluster=c1',
+    );
+    expect(screen.getByText('The names of the firing alerts could not be read.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Purge orders' })).toHaveAttribute('href', '/approvals/a1');
+    expect(screen.getByText('Waiting for your decision. Requested by alice')).toBeInTheDocument();
+    expect(screen.getByText('3 more need attention.')).toBeInTheDocument();
+    expect(screen.queryByText(HEALTHY)).not.toBeInTheDocument();
+  });
+
+  it('names an alert of the installation itself, which belongs to no cluster', async () => {
+    mockReads(
+      () => overview(),
+      undefined,
+      () => [alert({ clusterId: null, subjectKey: 'rahdar', ruleName: 'Storage quota' })],
+    );
+    renderWithProviders(<EstateOverview />);
+    expect(await screen.findByRole('link', { name: 'Storage quota, on this installation' })).toHaveAttribute(
+      'href',
+      '/alerts',
+    );
   });
 
   it('lists the top backlogs and stalled subscriptions on their own clusters, and recent changes in the audit', async () => {
-    const cluster = { id: 'c1', name: 'prod-emea', system: 'artemis' };
+    const billing = {
+      ...backlogRow('s2', 'billing', {
+        backlog: measure(10),
+        consumers: 1,
+        standing: { ...STANDING, verdict: 'STALLED', cause: 'Its consumers stopped taking messages.' },
+      }),
+      alerts: [],
+    };
+    const abandoned = {
+      ...backlogRow('s3', 'abandoned', {
+        backlog: measure(5),
+        consumers: 0,
+        standing: { ...STANDING, verdict: 'NO_CONSUMERS' },
+      }),
+      alerts: [],
+    };
     mockReads(() =>
       overview({
+        systems: [{ system: artemis, clusters: [row('c1', 'prod-emea', { stalledSubscriptions: 2 })] }],
         topBacklogs: {
-          items: [{ cluster, subscriptionId: 's1', name: 'orders', destination: 'orders', backlog: measure(9000) }],
+          items: [backlogRow('s1', 'orders', { standing: { ...STANDING, net: 2.5 } }), backlogRow('s2', 'billing')],
           truncated: 2,
         },
-        stalled: {
-          items: [
-            {
-              cluster,
-              subscriptionId: 's2',
-              name: 'billing',
-              verdict: 'NO_CONSUMERS',
-              cause: 'Its consumers stopped taking messages.',
-              depth: 10,
-              consumers: 1,
-            },
-          ],
-          truncated: 0,
-        },
+        troubled: { items: [billing, abandoned], truncated: 1 },
         recentChanges: {
           state: 'OK',
           reason: null,
@@ -268,9 +483,9 @@ describe('the Dashboard', () => {
               clusterId: 'c1',
               clusterName: 'prod-emea',
               username: 'alice',
-              action: 'Purged',
-              targetName: 'orders',
-              outcome: 'SUCCEEDED',
+              action: 'PURGE_SUBSCRIPTION',
+              targetName: 'invoices',
+              outcome: 'IN_DOUBT',
             },
           ],
         },
@@ -278,16 +493,30 @@ describe('the Dashboard', () => {
     );
     renderWithProviders(<EstateOverview />);
 
-    const orders = await screen.findByRole('link', { name: 'orders' });
-    expect(orders).toHaveAttribute('href', '/clusters/c1/subscriptions?subscription=s1');
-    expect(screen.getByRole('link', { name: 'billing' })).toHaveAttribute(
+    const waiting = await screen.findByRole('region', { name: 'Also waiting' });
+    expect(within(waiting).getByRole('link', { name: 'orders' })).toHaveAttribute(
+      'href',
+      '/clusters/c1/subscriptions?subscription=s1',
+    );
+    expect(within(waiting).getByText('Growing 2.5/s')).toBeInTheDocument();
+    // What is in trouble is said once, above.
+    expect(within(waiting).queryByRole('link', { name: 'billing' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'billing has stalled, 10 waiting' })).toHaveAttribute(
       'href',
       '/clusters/c1/subscriptions?subscription=s2',
     );
-    expect(screen.getByText('Its consumers stopped taking messages.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'abandoned' })).toHaveAttribute(
+      'href',
+      '/clusters/c1/subscriptions?subscription=s3',
+    );
     expect(screen.getByText('No consumers')).toBeInTheDocument();
-    expect(screen.getByText('2 more not shown.')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Purged orders' })).toHaveAttribute('href', '/clusters/c1/audit?event=7');
+    expect(screen.getByText('1 more subscription needs you.')).toBeInTheDocument();
+    expect(within(waiting).getByRole('link', { name: '2 more' })).toHaveAttribute('href', '/subscriptions?sort=-depth');
+    const happened = screen.getByRole('region', { name: 'What happened' });
+    const change = within(happened).getByRole('link', { name: 'invoices' });
+    expect(change).toHaveAttribute('href', '/clusters/c1/audit?event=7');
+    expect(change.closest('li')).toHaveTextContent('invoices purged, outcome unknown');
+    expect(within(happened).getByText('alice')).toBeInTheDocument();
   });
 
   it('says recent changes are restricted rather than empty', async () => {
@@ -297,11 +526,11 @@ describe('the Dashboard', () => {
     renderWithProviders(<EstateOverview />);
 
     expect(await screen.findByText('You may read no cluster’s audit.')).toBeInTheDocument();
-    expect(screen.queryByText(/No change has been audited/)).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing has changed.')).not.toBeInTheDocument();
   });
 
-  it('says alerting is off, in the tile and on the cluster, and never counts firing alerts', async () => {
-    mockReads(() =>
+  it('says alerting is off, still says what is wrong with the cluster, and never counts firing alerts', async () => {
+    const hits = mockReads(() =>
       overview({
         alertingEnabled: false,
         totals: {
@@ -315,12 +544,13 @@ describe('the Dashboard', () => {
         },
         systems: [
           {
-            system: { id: 'artemis', name: 'Apache ActiveMQ Artemis' },
+            system: artemis,
             clusters: [
               row('c1', 'prod-emea', {
                 health: 'DEGRADED',
-                healthNotes: ['A node is down.'],
-                healthCause: 'A node is down.',
+                healthNotes: ['A queue is under-replicated.'],
+                healthCause: 'A queue is under-replicated.',
+                firingAlerts: null,
               }),
             ],
           },
@@ -329,21 +559,28 @@ describe('the Dashboard', () => {
     );
     renderWithProviders(<EstateOverview />);
 
-    const totals = await screen.findByRole('region', { name: 'Totals' });
-    expect(within(totals).getByText('Off')).toBeInTheDocument();
-    expect(within(totals).getByText('Alerting is turned off in this installation.')).toBeInTheDocument();
-    expect(screen.queryByText(/alerts? firing/)).not.toBeInTheDocument();
-    expect(
-      screen.getByRole('button', { name: /Off: Alerting is turned off in this installation\./ }),
-    ).toBeInTheDocument();
+    expect(await screen.findByText('Alerting is turned off in this installation.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'prod-emea: a queue is under-replicated' })).toBeInTheDocument();
+    expect(screen.queryByText(/alerts? fir/)).not.toBeInTheDocument();
+    // Off is not withheld.
+    expect(screen.queryByText(/alert:read/)).not.toBeInTheDocument();
+    expect(hits.firing).toBeLessThanOrEqual(1);
   });
 
-  it('says consumer health is off instead of listing stalled subscriptions', async () => {
-    mockReads(() => overview({ consumerHealthEnabled: false }));
+  it('says consumer health is off instead of leaving the states of the backlogs out unexplained', async () => {
+    mockReads(() =>
+      overview({
+        consumerHealthEnabled: false,
+        topBacklogs: { items: [backlogRow('s1', 'orders', { standing: null })], truncated: 0 },
+      }),
+    );
     renderWithProviders(<EstateOverview />);
 
     expect(await screen.findByText('Consumer health is turned off in this installation.')).toBeInTheDocument();
-    expect(screen.queryByText('No subscription is stalled.')).not.toBeInTheDocument();
+    const waiting = screen.getByRole('region', { name: 'Largest backlogs' });
+    expect(within(waiting).getByRole('link', { name: 'orders' })).toBeInTheDocument();
+    expect(within(waiting).queryByText('State')).not.toBeInTheDocument();
+    expect(within(waiting).queryByText('Steady')).not.toBeInTheDocument();
   });
 
   it('teaches what a cluster is and offers to register one when the estate is empty', async () => {
@@ -361,35 +598,74 @@ describe('the Dashboard', () => {
     renderWithProviders(<EstateOverview />);
 
     expect(await screen.findByText('The estate could not be read.')).toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Totals' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Clusters' })).not.toBeInTheDocument();
     failing = false;
     await user.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() => expect(screen.getByText(/Nothing needs attention across 1 cluster/)).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByText(HEALTHY)).toBeInTheDocument());
   });
 
-  it('states a failed refresh in the toolbar and keeps the last read on screen', async () => {
+  it('states a failed refresh above everything and keeps the last read on screen', async () => {
     let failing = false;
     mockReads(() => (failing ? 'fail' : overview()));
     const { client } = renderWithProviders(<EstateOverview />);
-    await screen.findByText(/Nothing needs attention/);
-    expect(screen.getByText(/all 1 cluster current/)).toBeInTheDocument();
+    await screen.findByText(HEALTHY);
+    expect(screen.queryByText(/^Not current/)).not.toBeInTheDocument();
 
     failing = true;
     await client.refetchQueries({ queryKey: ['estate', 'overview'] });
-    expect(await screen.findByText(/The latest read failed · showing the read from/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'prod-emea' })).toBeInTheDocument();
+    expect(await screen.findByText(/^Not current: this was read at \d\d:\d\d:\d\d\./)).toBeInTheDocument();
+    expect(lineOf('prod-emea')).toBeInTheDocument();
     expect(screen.getAllByRole('button', { name: 'Retry' }).length).toBeGreaterThan(0);
   });
 
-  it('keeps the overview when only the history fails, and says so inside the charts', async () => {
+  it('keeps the overview when only the history fails, and says so in both charts', async () => {
+    let failing = true;
     mockReads(
       () => overview(),
-      () => 'fail',
+      () => (failing ? 'fail' : estateSeries()),
     );
+    const user = userEvent.setup();
     renderWithProviders(<EstateOverview />);
 
-    expect(await screen.findByText(/Nothing needs attention across 1 cluster/)).toBeInTheDocument();
+    expect(await screen.findByText(HEALTHY)).toBeInTheDocument();
     expect(await screen.findAllByText('The history could not be read.')).toHaveLength(2);
-    expect(screen.getByRole('region', { name: 'Totals' })).toBeInTheDocument();
+    expect(lineOf('prod-emea')).toBeInTheDocument();
+    failing = false;
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.queryByText('The history could not be read.')).not.toBeInTheDocument());
+  });
+
+  it('says which clusters a chart leaves out and why, and that there is nothing to draw when it leaves out all', async () => {
+    const leftOut = [
+      {
+        cluster: { id: 'k', name: 'events', system: 'kafka' },
+        cause: 'NOT_REPORTED' as const,
+        reason: 'Not reported.',
+      },
+      { cluster: { id: 'w', name: 'shared', system: 'artemis' }, cause: 'WITHHELD' as const, reason: 'Partly read.' },
+    ];
+    let total = points(60);
+    mockReads(
+      () => overview(),
+      () =>
+        estateSeries({
+          clusters: 5,
+          metrics: [
+            metricSeries('openbroker.enqueued', 'RATE', { leftOut, total, reason: 'No cluster reports a rate.' }),
+            metricSeries('openbroker.acknowledged', 'RATE', { leftOut, total }),
+            metricSeries('openbroker.backlog', 'GAUGE'),
+          ],
+        }),
+    );
+    const { client } = renderWithProviders(<EstateOverview />);
+
+    expect(
+      await screen.findByRole('button', {
+        name: /^3 of 5 clusters ?: 2 clusters left out: 1 not reported by their system, 1 withheld/,
+      }),
+    ).toBeInTheDocument();
+    total = [];
+    await client.refetchQueries({ queryKey: ['estate', 'series'] });
+    expect(await screen.findByText('No cluster reports a rate.')).toBeInTheDocument();
   });
 });
