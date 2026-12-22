@@ -36,7 +36,7 @@ tags:
 | Consumer lag | 总量和按分区 | 按分区，凡是估算都标注为估算 |
 | 重置 offset | 支持（RBAC 动作 `RESET_OFFSETS`） | 支持，带按分区预览、etag 校验和长按确认 |
 | 删除 topic | 支持 | 预览会列出有 offset 的 group 和记录估算，etag 校验，长按确认 |
-| 审批关卡 | 文档中未提及 | 支持，由插件提供策略；需要两名审批人 |
+| 审批关卡 | 文档中未提及 | 支持，[策略由你设定](/zh/guide/approvals)；需要两名审批人 |
 | 审计日志 | 支持（[审计文档](https://ui.docs.kafbat.io/configuration/audit-log)） | 每个变更调用都在调用 broker 之前写入，结束后补上结果 |
 | 认证 | OAuth 2.0、LDAP、basic、云 IAM | 本地用户加第二因素、OIDC SSO、API 密钥；LDAP 等目录服务可通过插件接入 |
 | MCP 服务器 | 支持，`mcp.enabled`，SSE 端点 `/mcp/sse`（[MCP 文档](https://ui.docs.kafbat.io/faq/mcp)） | 支持，Streamable HTTP 端点 `/mcp`，每个密钥可限定工具（[MCP 指南](/zh/guide/mcp)） |

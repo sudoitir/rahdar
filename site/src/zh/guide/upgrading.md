@@ -47,6 +47,13 @@ docker compose -f deploy/compose/compose.prod.yaml --env-file .env exec postgres
 
 第一个启动的副本负责迁移 schema，其他副本会等待它。副本如何交接工作，见[高可用](./high-availability.md#shutting-down-and-rolling-restarts)。
 
+### 使用审批时 {#approvals}
+
+早于[审批策略](./approvals.md)的版本不认识这些策略。只要还有这种版本的实例在运行，它就会不经审批直接执行收到的变更，并取消未处理的请求。因此：
+
+- **先完成升级，再开启审批。** 只要还有这样的实例在运行，Rahdar 就会拒绝创建第一条策略。
+- **之后不要再启动这样的版本。** 如果必须退回旧版本，而你仍有原来的审批插件，请先启用插件。没有插件时，旧版本不会挂起任何变更。
+
 ### jar {#the-jar}
 
 从 [GitHub 发布页](https://github.com/sudoitir/rahdar/releases)下载新版本的 jar 及其 `.sha256`，进行校验（或[验证其签名证明](./verify-releases.md)），停止旧进程，再用相同配置启动新 jar。

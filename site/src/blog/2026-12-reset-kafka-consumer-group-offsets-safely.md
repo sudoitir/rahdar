@@ -119,8 +119,8 @@ The rest of the flow follows from the checklist above:
 - **The reset runs against the state the preview read.** If the group changed since, for example a member joined or an offset moved, nothing moves and you see what the reset would do now. That closes the gap between the dry run and the execute.
 - **An out-of-range offset is refused**, and the message names the partition.
 - **You confirm by pressing and holding a button** that names the number of partitions, not by clicking OK.
-- **An approval gate can hold it.** Where the gate is on, the reset waits for approval and checks the group again when it runs.
-- **Every reset is audited** with the offsets before and after, so the operator who needs to reset back has the numbers.
+- **It can need a second person.** Where an [approval policy](/guide/approvals) covers it, the reset waits for approval and checks the group again when it runs.
+- **Every reset is audited** with the offsets before and after, and **Put it back** on its page under **Operations** moves each partition to the offset it had.
 
 Rahdar shows this per partition on one screen, and it is open source. A star on [GitHub](https://github.com/sudoitir/rahdar) helps other operators find it.
 
@@ -148,6 +148,6 @@ Use `--to-datetime` with a time in the form `2026-12-07T09:30:00.000`, or `--by-
 
 ### How do I undo an offset reset?
 
-Only if you saved the offsets before it. Reset again with `--from-file` and the saved CSV, or with `--to-offset` per partition. Rahdar records the offsets before and after in the audit event of every reset, so the way back is already written down.
+Only if you saved the offsets before it. Reset again with `--from-file` and the saved CSV, or with `--to-offset` per partition. Rahdar records the offsets before and after in the audit event of every reset, and **Put it back** under **Operations** moves the group there again.
 
 <small>Apache Kafka, Apache ActiveMQ Artemis and RabbitMQ are trademarks of their respective owners. Rahdar is not affiliated with or endorsed by them.</small>
