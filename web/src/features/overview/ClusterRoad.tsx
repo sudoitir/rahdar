@@ -2,7 +2,8 @@ import { Link } from '@tanstack/react-router';
 
 import type { NodePair } from '../../kernel/lanes/api.ts';
 import { LaneFigures } from '../../kernel/lanes/LaneFigures.tsx';
-import { count, laneWords, signed } from '../../kernel/lanes/readings.ts';
+import { count, laneWords } from '../../kernel/lanes/readings.ts';
+import { Signed } from '../../kernel/lanes/Signed.tsx';
 import type { SilentNode, Trouble } from '../../kernel/lanes/trouble.ts';
 import { LaneAxis, WideLane, type LaneLoad, type LanePart } from '../../ui/lane/Lane.tsx';
 import { NodeGlyph, type NodeState } from '../../ui/lane/NodeGlyph.tsx';
@@ -66,6 +67,7 @@ export function ClusterRoad({
   without,
   waiting,
   sign,
+  rateSign,
   waitingWord,
 }: Readonly<{
   clusterId: string;
@@ -83,6 +85,8 @@ export function ClusterRoad({
   without?: string;
   waiting: number | null;
   sign?: string;
+  /** Before both rates, when they leave a node out. */
+  rateSign?: string;
   waitingWord: string;
 }>) {
   const silent = new Set([
@@ -106,8 +110,9 @@ export function ClusterRoad({
     const holds = holdsOf(pair.serving, subscriptions);
     return { ...pair, holds, total: sumOf(holds) };
   });
-  const partOf = (amount: number): LanePart | undefined =>
-    worst && { key: worst.key, name: worst.name, waiting: amount, tone: worst.tone };
+  // The cluster's lane names the subscription in trouble; under it the same colour is the same one, and has its figure.
+  const partOf = (amount: number, name = ''): LanePart | undefined =>
+    worst && { key: worst.key, name, waiting: amount, tone: worst.tone };
   const node = (name: string, otherwise: NodeState) => (
     <Node
       key={name}
@@ -125,6 +130,7 @@ export function ClusterRoad({
         leaving={leaving}
         waiting={waiting === null ? 'Unavailable' : count(waiting)}
         sign={sign}
+        rateSign={rateSign}
         word={waitingWord}
         bedAt={`${ROAD + 4}px`}
         without={without}
@@ -134,7 +140,7 @@ export function ClusterRoad({
         road={ROAD}
         reading={reading}
         label={laneWords(reading)}
-        part={partOf(worst?.lane?.waiting ?? 0)}
+        part={partOf(worst?.lane?.waiting ?? 0, worst?.name)}
       />
       <LaneAxis road={ROAD} />
       <ul className={classes.nodes} aria-label="Nodes">
@@ -156,7 +162,7 @@ export function ClusterRoad({
                   label={nodeWords(lane.serving, lane.total, lane.holds)}
                 />
                 <b>
-                  {signed(some ? '≥' : undefined, count(lane.total))}
+                  <Signed sign={some ? '≥' : undefined}>{count(lane.total)}</Signed>
                   {/* The node gives no figures now: these are the last ones. */}
                   {silent.has(lane.serving) ? <span className={classes.last}>last read</span> : null}
                 </b>

@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Button } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
@@ -8,10 +8,12 @@ import { happeningsOf } from '../../kernel/lanes/happenings.ts';
 import { Happenings, HappeningsHead } from '../../kernel/lanes/Happenings.tsx';
 import { LaneListHead, LaneRow } from '../../kernel/lanes/LaneRow.tsx';
 import rowClasses from '../../kernel/lanes/LaneRows.module.css';
-import { clockOf, count, rate, readingOf, signed, signOf } from '../../kernel/lanes/readings.ts';
+import { clockOf, count, floorEnd, rate, readingOf, signOf } from '../../kernel/lanes/readings.ts';
+import { Signed } from '../../kernel/lanes/Signed.tsx';
 import { TroubleNotes } from '../../kernel/lanes/TroubleRows.tsx';
 import {
   causeOf,
+  ranked,
   troubleOf,
   unwellOf,
   type Candidate,
@@ -51,8 +53,8 @@ function ActionLink({ link }: Readonly<{ link: OverviewLink }>) {
 /** The figures the page says elsewhere: over the lane, on the lines of its nodes, or in the list of what needs the operator. */
 const SAID = new Set(['nodes', 'backlog', 'rate', 'firing-alerts', 'serving']);
 
-function figureWords(f: Figure): string {
-  if (f.value !== null) return signed(signOf({ partial: f.atLeast }), f.value);
+function figureWords(f: Figure): ReactNode {
+  if (f.value !== null) return <Signed sign={signOf({ partial: f.atLeast })}>{f.value}</Signed>;
   if (f.state === 'withheld') return 'Withheld';
   return f.state === 'not-reported' ? 'Not reported' : 'Unavailable';
 }
@@ -101,6 +103,8 @@ function LastHour({
   let body;
   if (refused) body = <p className={classes.dim}>{reason}</p>;
   else if (data) {
+    const partial = figures.arriving.atLeast || figures.leaving.atLeast;
+    const [arriving, leaving] = [data.values[ADDED] ?? [], data.values[TAKEN] ?? []];
     body = (
       <TimeChart
         label={rates ? 'Messages in and out a second, last hour' : 'Messages waiting, last hour'}
@@ -113,8 +117,8 @@ function LastHour({
         series={
           rates
             ? [
-                { key: 'in', label: 'In', values: data.values[ADDED] ?? [], weight: 'quiet' },
-                { key: 'out', label: 'Out', values: data.values[TAKEN] ?? [], weight: 'strong' },
+                { key: 'in', label: 'In', values: arriving, end: floorEnd(arriving, partial), weight: 'quiet' },
+                { key: 'out', label: 'Out', values: leaving, end: floorEnd(leaving, partial), weight: 'strong' },
               ]
             : [{ key: 'waiting', label: '', values: data.values[WAITING] ?? [], weight: 'strong' }]
         }
@@ -144,11 +148,14 @@ function Backlogs({
   candidates,
   troubles,
   listing,
+  whole,
 }: Readonly<{
   clusterId: string;
   candidates: readonly Candidate[];
   troubles: Trouble[];
   listing: ReturnType<typeof useNodeBacklogs>;
+  /** Whether every node answered, so that an empty list is an answer. */
+  whole: boolean;
 }>) {
   const said = new Set(troubles.map((t) => t.key));
   const waiting = candidates.filter((s) => s.stand.waiting !== 0 && !said.has(`${clusterId}:${s.id}`));
@@ -158,7 +165,7 @@ function Backlogs({
   if (listing.isError) {
     empty = <ErrorState error={listing.error} onRetry={() => void listing.refetch()} />;
   } else if (shown.length === 0 && !listing.isPending) {
-    empty = <p className={classes.dim}>Nothing else waits.</p>;
+    empty = <p className={classes.dim}>{whole ? 'Nothing else waits.' : 'Nothing else is known to wait.'}</p>;
   }
   return (
     <section aria-labelledby="overview-waiting">
@@ -195,30 +202,23 @@ function Backlogs({
   );
 }
 
-/** What needs the operator besides the cause, and at its foot the rest of the cluster in figures. */
-function NeedsYou({
-  overview,
-  items,
-  troubles,
-}: Readonly<{ overview: ClusterOverviewView; items: Trouble[]; troubles: Trouble[] }>) {
+/** What needs the operator besides the cause. */
+function NeedsYou({ clusterId, items }: Readonly<{ clusterId: string; items: Trouble[] }>) {
   const left = items.length - NOTED;
   return (
     <section aria-label="Needs you">
-      <div>
-        <TroubleNotes items={left > 1 ? items.slice(0, NOTED) : items} />
-        {left > 1 ? (
-          <p className={classes.more}>
-            <Link to={`/clusters/${overview.clusterId}/alerts`}>{count(left)} more</Link>
-          </p>
-        ) : null}
-      </div>
-      <QuietFigures overview={overview} troubles={troubles} />
+      <TroubleNotes items={left > 1 ? items.slice(0, NOTED) : items} />
+      {left > 1 ? (
+        <p className={classes.more}>
+          <Link to={`/clusters/${clusterId}/alerts`}>{count(left)} more</Link>
+        </p>
+      ) : null}
     </section>
   );
 }
 
 function Loaded({ overview, name }: Readonly<{ overview: ClusterOverviewView; name: string }>) {
-  const { clusterId, health, activity, figures } = overview;
+  const { clusterId, health, activity, attention, figures } = overview;
   const judged = useLaneHealth(clusterId);
   const listing = useNodeBacklogs(clusterId);
   const alertsOff = figures.shared.some((f) => f.key === 'firing-alerts' && f.accuracy === 'NOT_REPORTED');
@@ -230,10 +230,7 @@ function Loaded({ overview, name }: Readonly<{ overview: ClusterOverviewView; na
   const candidates = useMemo(() => candidatesOf(rows ?? [], judged.data?.data ?? []), [rows, judged.data]);
   const cluster = troubledOf(overview, name, candidates, pairs);
   const named = troubleOf([cluster], alerts);
-  const troubles = [
-    ...named,
-    ...uncovered(overview, named, { alerts: firing.isError, subscriptions: listing.isError && judged.isError }),
-  ];
+  const troubles = ranked([...named, ...uncovered(overview, named)]);
   const cause = causeOf(troubles);
   const rest = troubles.filter((t) => t !== cause);
   const { answered, total } = health.nodes;
@@ -241,7 +238,9 @@ function Loaded({ overview, name }: Readonly<{ overview: ClusterOverviewView; na
   // Read from some nodes, or without a subscription whose backlog nobody knows, a total is a floor; otherwise the
   // system's own estimate.
   const floor = answered < total || candidates.some((c) => c.stand.waiting === null);
-  const incomplete = overview.attention.state !== 'OK' || firing.isError;
+  // Refused to this account, which the page says as that and not as a failure.
+  const alertsWithheld = attention.sources.some((s) => s.id === 'alerts' && s.state === 'WITHHELD');
+  const incomplete = attention.state !== 'OK' || firing.isError;
   const unwell =
     unwellOf(cluster) ??
     (incomplete ? { words: `What needs attention on ${name} is not all known`, tone: 'warning' as const } : undefined);
@@ -274,7 +273,14 @@ function Loaded({ overview, name }: Readonly<{ overview: ClusterOverviewView; na
             {`${name} is healthy.`}
           </Calm>
         )}
-        <Gaps said={gapsOf(overview, candidates)}>
+        <Gaps
+          said={gapsOf(overview, candidates, {
+            listing: listing.isError,
+            health: judged.isError,
+            alerts: firing.isError && !alertsWithheld,
+            pairs: topology.isError,
+          })}
+        >
           {settings ? <OverviewAnchor link={clusterLink(clusterId, settings.label, settings.path)} /> : null}
         </Gaps>
       </div>
@@ -291,16 +297,23 @@ function Loaded({ overview, name }: Readonly<{ overview: ClusterOverviewView; na
             arriving={figures.arriving.perSecond ?? null}
             leaving={figures.leaving.perSecond ?? null}
             without={figures.arriving.state === 'NOT_REPORTED' ? undefined : 'Rates unknown'}
+            rateSign={signOf({ partial: figures.arriving.atLeast || figures.leaving.atLeast })}
             sign={signOf({ partial: backlog?.atLeast && floor, estimate: backlog?.accuracy === 'ESTIMATE' })}
             waiting={backlog?.value ?? null}
             waitingWord={answered < total ? `waiting, from ${answered} of ${total} nodes` : 'waiting'}
           />
-          {rest.length > 0 ? null : <QuietFigures overview={overview} troubles={troubles} />}
+          <QuietFigures overview={overview} troubles={troubles} />
         </div>
-        {rest.length > 0 ? <NeedsYou overview={overview} items={rest} troubles={troubles} /> : null}
+        {rest.length > 0 ? <NeedsYou clusterId={clusterId} items={rest} /> : null}
       </div>
       <div className={classes.columns}>
-        <Backlogs clusterId={clusterId} candidates={candidates} troubles={troubles} listing={listing} />
+        <Backlogs
+          clusterId={clusterId}
+          candidates={candidates}
+          troubles={troubles}
+          listing={listing}
+          whole={answered === total}
+        />
         <div className={classes.side}>
           <LastHour
             overview={overview}

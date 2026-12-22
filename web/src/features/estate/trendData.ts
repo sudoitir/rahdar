@@ -1,5 +1,5 @@
 import { bucketGrid } from '../../kernel/metrics/axis.ts';
-import type { EstateLeftOut, EstateMetricSeries, EstateSeries, EstateSeriesPoint } from './api.ts';
+import type { EstateMetricSeries, EstateSeries, EstateSeriesPoint } from './api.ts';
 
 /**
  * The server's names for the three estate series: the cluster metrics' own names, which the API lists as the
@@ -36,22 +36,16 @@ export function gridRows(grid: number[], named: Array<{ name: string; points: Es
   });
 }
 
-/** Left-out clusters by cause, in the words the note and its disclosure use. */
-export function leftOutSummary(metric: EstateMetricSeries): string | null {
+/** How many of the clusters a series leaves out are named; the rest are counted. */
+const NAMED = 8;
+
+/** The clusters a series leaves out, by name and with the reason of each; null when it has them all. */
+export function leftOutWords(metric: EstateMetricSeries): string | null {
   const total = metric.leftOut.length + metric.leftOutTruncated;
   if (total === 0) return null;
-  const counts = new Map<EstateLeftOut['cause'], number>();
-  for (const l of metric.leftOut) counts.set(l.cause, (counts.get(l.cause) ?? 0) + 1);
-  const unlisted = metric.leftOutTruncated > 0 ? `, ${metric.leftOutTruncated} more not listed` : '';
-  const words: Record<EstateLeftOut['cause'], string> = {
-    WITHHELD: 'withheld (you read only some of their subscriptions)',
-    NOT_REPORTED: 'not reported by their system',
-    NO_SAMPLES: 'with no samples in this window',
-    UNREADABLE: 'that could not be read',
-    BEYOND_LIMIT: 'beyond the 200 considered',
-  };
-  const parts = [...counts].map(([cause, n]) => `${n} ${words[cause]}`);
-  return `${total} ${total === 1 ? 'cluster' : 'clusters'} left out: ${parts.join(', ')}${unlisted}`;
+  const named = metric.leftOut.slice(0, NAMED).map((l) => `${l.cluster.name}: ${l.reason.replace(/\.$/, '')}.`);
+  const more = total - named.length;
+  return [`Left out: ${total}.`, ...named, more > 0 ? `And ${more} more.` : ''].filter(Boolean).join(' ');
 }
 
 /** How many clusters a series covers: the ones considered, less the ones left out. */

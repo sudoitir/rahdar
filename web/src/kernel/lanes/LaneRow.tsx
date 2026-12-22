@@ -3,7 +3,8 @@ import { Link } from '@tanstack/react-router';
 
 import { Lane, LaneAxis, type LaneReading } from '../../ui/lane/Lane.tsx';
 import classes from './LaneRows.module.css';
-import { count, laneWords, signed, type DrainClock } from './readings.ts';
+import { count, laneWords, type DrainClock } from './readings.ts';
+import { Signed } from './Signed.tsx';
 
 const WITH_ROADS = { width: 136, height: 14, road: 20, cut: 3 };
 const CHANNEL = { width: 104, height: 14, road: 0, cut: 0 };
@@ -54,11 +55,15 @@ export function LaneRow({
         <Link to={to} search={search as never} className={classes.link}>
           {name}
         </Link>
-        {beside ? <span className={classes.dim}>{beside}</span> : null}
+        {beside ? (
+          <span className={classes.dim} title={beside}>
+            {beside}
+          </span>
+        ) : null}
       </span>
       <Lane reading={reading} label={laneWords(reading, { rates: roads })} geometry={roads ? WITH_ROADS : CHANNEL} />
       <span className={classes.number}>
-        {reading.waiting === null ? 'Unavailable' : signed(sign, count(reading.waiting))}
+        {reading.waiting === null ? 'Unavailable' : <Signed sign={sign}>{count(reading.waiting)}</Signed>}
       </span>
       <span className={classes.clock} data-loud={clock?.loud ?? false}>
         {clock?.words}

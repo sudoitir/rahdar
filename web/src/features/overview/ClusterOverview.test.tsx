@@ -119,6 +119,7 @@ describe('ClusterOverview', () => {
               sinceKind: 'FIRST_SEEN',
               reason: null,
               peers: [{ name: 'primary', serving: true }],
+              role: 'BACKUP',
             },
           ],
         },
@@ -171,7 +172,7 @@ describe('ClusterOverview', () => {
     const reason = 'No node has answered, so nothing current can be read.';
     const unavailable = (key: string, label: string) =>
       figure(key, label, { value: null, accuracy: 'UNAVAILABLE', reason });
-    const unread = { perSecond: null, state: 'UNAVAILABLE' as const, reason: 'No node answers now.' };
+    const unread = { perSecond: null, state: 'UNAVAILABLE' as const, reason: 'No node answers now.', atLeast: false };
     await open(
       overviewOf({
         health: {
@@ -350,7 +351,7 @@ describe('ClusterOverview', () => {
       { subscriptions: [queue('unread', null), queue('orders', 12_400)] },
     );
 
-    expect((await screen.findByText('≥')).closest('strong')).toHaveTextContent('≥12,400');
+    expect((await screen.findByText('≥')).closest('strong')).toHaveTextContent('≥ 12,400');
     expect(within(missing()).getByText('2 subscriptions report no backlog.')).toBeInTheDocument();
     expect(figureOf('in flight')).toHaveTextContent('Not reportedin flight');
     // The subscription nobody could read is listed as such, not left out and not empty.
@@ -396,6 +397,136 @@ describe('ClusterOverview', () => {
     expect(cause).toHaveAttribute('href', '/clusters/c1/subscriptions?subscription=artemis.queue%2Forders');
     const happened = screen.getByRole('region', { name: 'What happened' });
     expect(within(happened).getByText('backlog over 500')).toBeInTheDocument();
+  });
+
+  const firingItem = (seq: number, subject: string) => ({
+    id: `alerts:${seq}`,
+    source: 'alerts',
+    sourceLabel: 'Alerts',
+    severity: 'WARNING' as const,
+    subject,
+    words: 'Firing, value 900',
+    since: new Date().toISOString(),
+    path: 'alerts',
+  });
+  const stalledItem = {
+    id: 'stalled:artemis.queue/billing',
+    source: 'stalled',
+    sourceLabel: 'Stalled subscriptions',
+    severity: 'WARNING' as const,
+    subject: 'billing',
+    words: 'Its consumers stopped taking messages.',
+    since: null,
+    path: 'subscriptions',
+  };
+  const withItems = (...items: ClusterOverviewView['attention']['items']) =>
+    overviewOf({ attention: { ...overviewOf().attention, items } });
+
+  it('says a stalled subscription the server reports when consumer health cannot be read, and what failed', async () => {
+    await open(withItems(stalledItem), { subscriptions: [queue('billing', 40)], health: null });
+
+    const cause = await screen.findByRole('link', { name: 'billing: Its consumers stopped taking messages' });
+    expect(cause).toHaveAttribute('href', '/clusters/c1/subscriptions?subscription=artemis.queue%2Fbilling');
+    expect(await within(missing()).findByText('How subscriptions are consumed could not be read.')).toBeInTheDocument();
+    expect(screen.queryByText('prod is healthy.')).not.toBeInTheDocument();
+  });
+
+  it('says an alert the server reports while its name loads, and never calls the cluster healthy meanwhile', async () => {
+    shellWith(() => withItems(firingItem(3, 'Backlog over 500 · subscription:orders')));
+    server.use(
+      http.get(`*/api/v1/clusters/${CLUSTER}/alerts/firing`, async () => {
+        await delay('infinite');
+        return HttpResponse.json({});
+      }),
+    );
+    renderAppAt(ADDRESS);
+
+    expect(await screen.findByRole('link', { name: /^Backlog over 500 · subscription:orders: / })).toBeInTheDocument();
+    expect(screen.queryByText('prod is healthy.')).not.toBeInTheDocument();
+  });
+
+  it('says an alert once: by name when its line is drawn, by the server when the list does not hold it', async () => {
+    await open(
+      withItems(firingItem(3, 'Backlog over 500 · subscription:orders'), firingItem(4, 'Clock skew · node:n1')),
+      {
+        subscriptions: [queue('orders', 900)],
+        firing: [
+          {
+            seq: 3,
+            ruleId: 'r1',
+            clusterId: CLUSTER,
+            ruleName: 'Backlog over 500',
+            subjectKey: 'subscription:orders',
+            severity: 'WARNING',
+            value: 900,
+            startedAt: new Date().toISOString(),
+            resolvedAt: null,
+          },
+        ],
+      },
+    );
+
+    await screen.findByRole('link', { name: 'orders: backlog over 500, 900 waiting' });
+    expect(screen.queryByText(/^Backlog over 500 · /)).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Clock skew · node:n1' })).toBeInTheDocument();
+  });
+
+  it('names each list that could not be read', async () => {
+    await open(overviewOf(), { subscriptions: null, health: null, firing: null });
+    server.use(http.get(`*/api/v1/clusters/${CLUSTER}/topology`, () => HttpResponse.json({}, { status: 500 })));
+
+    for (const words of [
+      'The largest backlogs could not be read.',
+      'How subscriptions are consumed could not be read.',
+      'The names of the firing alerts could not be read.',
+    ]) {
+      expect(
+        await within(await screen.findByRole('list', { name: 'What is not shown' })).findByText(words),
+      ).toBeInTheDocument();
+    }
+  });
+
+  it('says consumer health is off, and not that it failed, where the server does not judge', async () => {
+    const base = overviewOf().attention;
+    const attention = { ...base, sources: base.sources.filter((s) => s.id !== 'stalled') };
+    await open(overviewOf({ attention }), { subscriptions: [queue('orders', 1)], health: null });
+
+    expect(await screen.findByText('Consumer health is turned off in this installation.')).toBeInTheDocument();
+  });
+
+  it('opens with a split brain before the node that does not answer', async () => {
+    const note = 'Both nodes of a pair serve at once.';
+    await open(
+      overviewOf({
+        health: {
+          ...overviewOf().health,
+          verdict: 'CRITICAL',
+          level: 'CRITICAL',
+          reachability: 'PARTIAL',
+          nodes: { answered: 1, total: 2 },
+          notes: [note],
+          silentNodes: [{ id: 'u2', name: 'backup', state: 'NO_ANSWER', peers: [], reason: null }],
+        },
+      }),
+    );
+    expect(screen.getByText('prod: both nodes of a pair serve at once', { selector: 'p > a' })).toBeInTheDocument();
+    const needs = screen.getByRole('region', { name: 'Needs you' });
+    expect(within(needs).getByRole('link', { name: 'backup' })).toBeInTheDocument();
+  });
+
+  it('marks both rates as a floor when they leave a node out', async () => {
+    const base = overviewOf();
+    const { arriving, leaving } = base.figures;
+    await open(
+      overviewOf({
+        health: { ...base.health, reachability: 'PARTIAL', nodes: { answered: 1, total: 2 } },
+        figures: { ...base.figures, arriving: { ...arriving, atLeast: true }, leaving: { ...leaving, atLeast: true } },
+      }),
+    );
+    expect(screen.getByText('182.5').closest('b')).toHaveTextContent('≥ 182.5');
+    expect(screen.getByText('180').closest('b')).toHaveTextContent('≥ 180');
+    // An empty list is no answer while a node is silent.
+    expect(await screen.findByText('Nothing else is known to wait.')).toBeInTheDocument();
   });
 
   it('lists what happened with who did it and how it ended, and links the whole history', async () => {
@@ -493,7 +624,12 @@ describe('ClusterOverview', () => {
     ['Apache Kafka', KAFKA_SYSTEM],
     ['RabbitMQ', RABBITMQ_SYSTEM],
   ])('says %s reports no rates and draws what waited instead', async (name, system) => {
-    const none = { perSecond: null, state: 'NOT_REPORTED' as const, reason: `${name} does not report it.` };
+    const none = {
+      perSecond: null,
+      state: 'NOT_REPORTED' as const,
+      reason: `${name} does not report it.`,
+      atLeast: false,
+    };
     const base = overviewOf();
     await open(overviewOf({ system, figures: { ...base.figures, arriving: none, leaving: none } }));
 

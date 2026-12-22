@@ -1,5 +1,6 @@
 import classes from './LaneFigures.module.css';
 import { rate } from './readings.ts';
+import { Signed } from './Signed.tsx';
 
 /**
  * The figures of the lane a page leads with, on one baseline over its three parts: what arrives at its start, what
@@ -9,6 +10,7 @@ export function LaneFigures({
   arriving,
   waiting,
   sign,
+  rateSign,
   leaving,
   word = 'waiting',
   size = 'lead',
@@ -19,6 +21,8 @@ export function LaneFigures({
   waiting: string;
   /** "≈" or "≥" before a figure that is not exact. */
   sign?: string;
+  /** "≥" before both rates when they leave out a node that does not answer. */
+  rateSign?: string;
   leaving: number | null;
   /** After the figure: what it counts, and of how much when it could not count all. */
   word?: string;
@@ -32,23 +36,27 @@ export function LaneFigures({
   const known = arriving !== null || leaving !== null;
   return (
     <div className={classes.figures} data-size={size}>
-      {known ? <Rate value={arriving} word="in" room={bedAt} /> : null}
+      {known ? <Rate value={arriving} sign={rateSign} word="in" room={bedAt} /> : null}
       <span className={classes.waiting}>
         <strong>
-          {sign ? <span className={classes.sign}>{sign}</span> : null}
-          {waiting}
+          <Signed sign={sign}>{waiting}</Signed>
         </strong>
         <span className={classes.word}>{word}</span>
       </span>
-      {known ? <Rate value={leaving} word="out" /> : <span className={classes.word}>{without}</span>}
+      {known ? <Rate value={leaving} sign={rateSign} word="out" /> : <span className={classes.word}>{without}</span>}
     </div>
   );
 }
 
-function Rate({ value, word, room }: Readonly<{ value: number | null; word: string; room?: string }>) {
+function Rate({
+  value,
+  sign,
+  word,
+  room,
+}: Readonly<{ value: number | null; sign?: string; word: string; room?: string }>) {
   return (
     <span className={classes.rate} style={room ? { minInlineSize: room, marginInlineEnd: '-2rem' } : undefined}>
-      <b>{value === null ? 'Unknown' : rate(value)}</b>
+      <b>{value === null ? 'Unknown' : <Signed sign={sign}>{rate(value)}</Signed>}</b>
       <span className={classes.word}>/s {word}</span>
     </span>
   );

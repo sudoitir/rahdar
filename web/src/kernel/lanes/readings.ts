@@ -33,6 +33,13 @@ export const rate = (value: number) => (value >= 1_000 ? COUNT.format(Math.round
 /** @deprecated The data says it: a rate that is not reported is null. The subscriptions list still asks by system. */
 export const reportsRates = (systemId: string | undefined) => systemId === 'artemis' || systemId === 'activemq';
 
+/**
+ * Words that begin a sentence, as they go on after a name. Only an ordinary word loses its capital: "DLQ", "Page.Views"
+ * and "TLS" are names, and keep every letter.
+ */
+export const lowerFirst = (words: string) =>
+  /^[A-Z][a-z]*(-[a-z]+)*(?=$|[\s,;:])/.test(words) ? words.charAt(0).toLowerCase() + words.slice(1) : words;
+
 /** "14 min", "3 h 20 min", "2 d": how long, in the largest unit that still helps. */
 export function duration(seconds: number): string {
   const minutes = Math.max(1, Math.round(seconds / 60));
@@ -144,6 +151,18 @@ export function signOf({
 
 /** A figure with its sign, which never leaves it. */
 export const signed = (sign: string | undefined, figure: string) => (sign ? `${sign}\u00a0${figure}` : figure);
+
+/**
+ * What stands at the end of a line of rates that leave out a node: its last value as a floor. Undefined where the chart
+ * says it best itself: a whole rate, or a line that ended before the window did.
+ */
+export function floorEnd(values: readonly (number | null)[], partial: boolean): string | undefined {
+  const last = values
+    .slice(-2)
+    .filter((v) => v !== null)
+    .at(-1);
+  return partial && last != null ? signed('≥', rate(last)) : undefined;
+}
 
 /** The lane in words, for a reader who does not see it. */
 export function laneWords(r: LaneReading, { rates = true }: { rates?: boolean } = {}): string {

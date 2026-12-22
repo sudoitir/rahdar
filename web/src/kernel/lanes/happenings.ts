@@ -1,6 +1,7 @@
 import type { LaneTone } from '../../ui/lane/Lane.tsx';
 import { subjectOf } from './alerts.ts';
 import type { FiringAlert } from './api.ts';
+import { lowerFirst } from './readings.ts';
 import { isOutage, type SilentNode } from './trouble.ts';
 
 /** One thing that happened: a node went silent, an alert began, a broker said something, or a person changed something. */
@@ -65,7 +66,6 @@ const OUTCOME: Record<string, { words: string; tone: LaneTone }> = {
   PENDING: { words: 'pending', tone: 'quiet' },
 };
 
-const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
 const plain = (action: string) => action.replaceAll(/[._-]+/g, ' ').toLowerCase();
 
 function wordsOf({ action, subject, words }: Change): { subject: string; what: string } {

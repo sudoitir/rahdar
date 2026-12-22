@@ -1,11 +1,15 @@
 import type { ReactNode } from 'react';
+import { VisuallyHidden } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import { NodeGlyph } from '../../ui/lane/NodeGlyph.tsx';
 import classes from './Cause.module.css';
-import { sentenceOf, type Trouble, type unwellOf } from './trouble.ts';
+import { sentenceOf, steadyOf, type Trouble, type unwellOf } from './trouble.ts';
 
-/** What a page opens with when something is wrong: the cause in one sentence, in the colour of how bad it is. */
+/**
+ * What a page opens with when something is wrong: the cause in one sentence, in the colour of how bad it is. It is
+ * announced without its time and its figures, which move every minute while the cause stays the same.
+ */
 export function Cause({
   trouble,
   cluster = false,
@@ -14,10 +18,12 @@ export function Cause({
   /** Whether the page spans clusters, so that a trouble says where it is. */
   cluster?: boolean;
 }>) {
-  const where = cluster && trouble.clusterName && trouble.clusterName !== trouble.name;
-  const beside = [trouble.place, where && `on ${trouble.clusterName}`].filter(Boolean).join(', ');
+  const { place, on, clusterName, name } = trouble;
+  const where = cluster && clusterName && clusterName !== name;
+  const beside = [place, on && `on ${on}`, where && `${on ? 'in' : 'on'} ${clusterName}`].filter(Boolean).join(', ');
   return (
-    <p className={classes.cause} data-tone={trouble.tone} role="status">
+    <p className={classes.cause} data-tone={trouble.tone}>
+      <VisuallyHidden role="status">{steadyOf(trouble)}</VisuallyHidden>
       {trouble.silent ? <NodeGlyph state="silent" /> : null}
       <Link to={trouble.to} search={trouble.search as never} className={classes.sentence}>
         {sentenceOf(trouble)}
@@ -54,8 +60,10 @@ export function Calm({
   unwell,
 }: Readonly<{ children: string; beside?: string; unwell?: ReturnType<typeof unwellOf> }>) {
   return (
-    <p className={`${classes.cause} ${unwell ? '' : classes.quiet}`} data-tone={unwell?.tone} role="status">
-      <span className={classes.calm}>{unwell?.words ?? children}</span>
+    <p className={`${classes.cause} ${unwell ? '' : classes.quiet}`} data-tone={unwell?.tone}>
+      <span className={classes.calm} role="status">
+        {unwell?.words ?? children}
+      </span>
       {beside ? <span className={classes.beside}>{beside}</span> : null}
     </p>
   );

@@ -225,8 +225,8 @@ describe('the Dashboard', () => {
       consumers: null,
       firingAlerts: null,
       nodes: { total: 2, reachable: 0 },
-      arriving: { perSecond: null, state: 'UNAVAILABLE', reason: 'No node answers now.' },
-      leaving: { perSecond: null, state: 'RESTRICTED', reason: 'You may read part of this cluster.' },
+      arriving: { perSecond: null, state: 'UNAVAILABLE', reason: 'No node answers now.', atLeast: false },
+      leaving: { perSecond: null, state: 'RESTRICTED', reason: 'You may read part of this cluster.', atLeast: false },
       freshness: { asOf: new Date(Date.now() - 600_000).toISOString(), state: 'STALE', reason: null },
       silentNodes: [silentNode('a'), silentNode('b')],
     });
@@ -305,6 +305,7 @@ describe('the Dashboard', () => {
       perSecond: null,
       state: 'NOT_REPORTED' as const,
       reason: 'RabbitMQ does not report messages added.',
+      atLeast: false,
     };
     mockReads(() =>
       overview({
@@ -345,7 +346,7 @@ describe('the Dashboard', () => {
   });
 
   it('opens with the node that does not answer, for how long, and what it is to the others', async () => {
-    const node = silentNode('payments-b2', { peers: [{ name: 'payments-b1', serving: true }] });
+    const node = silentNode('payments-b2', { peers: [{ name: 'payments-b1', serving: true }], role: 'BACKUP' });
     mockReads(
       () =>
         overview({
@@ -519,6 +520,177 @@ describe('the Dashboard', () => {
     expect(within(happened).getByText('alice')).toBeInTheDocument();
   });
 
+  it('names the clusters the backlog history leaves out, and never joins its line to a total that has them', async () => {
+    const leftOut = [
+      {
+        cluster: { id: 'k', name: 'events', system: 'kafka' },
+        cause: 'NO_SAMPLES' as const,
+        reason: 'No samples yet.',
+      },
+    ];
+    let left: typeof leftOut = [];
+    mockReads(
+      () => overview({ totals: { ...TOTALS, backlog: measure(50_000) } }),
+      () =>
+        estateSeries({
+          metrics: [
+            metricSeries('openbroker.enqueued', 'RATE'),
+            metricSeries('openbroker.acknowledged', 'RATE'),
+            metricSeries('openbroker.backlog', 'GAUGE', { leftOut: left }),
+          ],
+        }),
+    );
+    const { client } = renderWithProviders(<EstateOverview />);
+    const chart = await screen.findByRole('region', { name: 'Messages waiting' });
+    expect(await within(chart).findByText('50,000')).toBeInTheDocument();
+
+    left = leftOut;
+    await client.refetchQueries({ queryKey: ['estate', 'series'] });
+    expect(
+      await within(chart).findByRole('button', { name: /^2 of 3 clusters ?: Left out: 1\. events: No samples yet\.$/ }),
+    ).toBeInTheDocument();
+    expect(within(chart).queryByText('50,000')).not.toBeInTheDocument();
+  });
+
+  const inTrouble = (over: Partial<Overview['troubled']['items'][number]>) => ({
+    ...backlogRow('kafka.group-topic/analytics/Page.Views', 'analytics', {
+      kind: 'kafka.group-topic',
+      destination: 'Page.Views',
+    }),
+    alerts: [1],
+    ...over,
+  });
+
+  it('names the rule that fires on a steady group, and keeps the topic apart with its own letters', async () => {
+    mockReads(
+      () => overview({ troubled: { items: [inTrouble({})], truncated: 0 } }),
+      undefined,
+      () => [alert({ subjectKey: 'subscription:analytics', ruleName: 'Lag above limit' })],
+    );
+    renderWithProviders(<EstateOverview />);
+
+    expect(await screen.findByRole('link', { name: 'analytics: lag above limit, 9,000 waiting' })).toBeInTheDocument();
+    expect(screen.getByText('on Page.Views, in prod-emea')).toBeInTheDocument();
+    const lead = screen.getByRole('region', { name: 'analytics' });
+    expect(within(lead).getByText('prod-emea, on Page.Views')).toBeInTheDocument();
+    expect(within(lead).getByText('Lag above limit')).toBeInTheDocument();
+  });
+
+  it('says a stall the server counts when no line of the page shows it', async () => {
+    mockReads(
+      () =>
+        overview({
+          systems: [{ system: artemis, clusters: [row('c1', 'prod-emea', { stalledSubscriptions: 1 })] }],
+          troubled: { items: [inTrouble({})], truncated: 0 },
+          attention: {
+            items: [
+              {
+                kind: 'STALLED_SUBSCRIPTIONS',
+                severity: 'warning',
+                clusterId: 'c1',
+                clusterName: 'prod-emea',
+                subject: 'prod-emea',
+                words: '1 subscription has stalled',
+                since: null,
+                target: { view: 'cluster', id: 'c1' },
+              },
+            ],
+            truncated: 0,
+          },
+        }),
+      undefined,
+      () => [alert({ subjectKey: 'subscription:analytics' })],
+    );
+    renderWithProviders(<EstateOverview />);
+    expect(await screen.findByText('1 subscription has stalled')).toBeInTheDocument();
+  });
+
+  it('marks the rates of a cluster that leave a silent node out as a floor, like its backlog', async () => {
+    mockReads(() =>
+      overview({
+        totals: { ...TOTALS, nodes: { ...TOTALS.nodes, reachable: 1 } },
+        systems: [
+          {
+            system: artemis,
+            clusters: [
+              row('c1', 'payments', {
+                health: 'DEGRADED',
+                reachability: 'PARTIAL',
+                nodes: { total: 2, reachable: 1 },
+                silentNodes: [silentNode('b2')],
+                arriving: { perSecond: 6, state: 'OK', reason: null, atLeast: true },
+                leaving: { perSecond: 5.5, state: 'OK', reason: null, atLeast: true },
+              }),
+            ],
+          },
+        ],
+      }),
+    );
+    renderWithProviders(<EstateOverview />);
+    await screen.findByRole('link', { name: /^b2 has not answered/ });
+    expect(within(lineOf('payments')).getAllByText('≥')).toHaveLength(3);
+    const chart = screen.getByRole('region', { name: 'Messages a second' });
+    expect(await within(chart).findAllByText(/^≥/)).toHaveLength(2);
+  });
+
+  it('never says that nothing else waits of a backlog nobody could read', async () => {
+    mockReads(() =>
+      overview({
+        totals: { ...TOTALS, backlog: measure(null, 'UNAVAILABLE', 'No cluster reported a backlog.') },
+        systems: [
+          {
+            system: artemis,
+            clusters: [row('c1', 'prod-emea', { backlog: measure(null, 'UNAVAILABLE', 'It reports no backlog.') })],
+          },
+        ],
+      }),
+    );
+    const { unmount } = renderWithProviders(<EstateOverview />);
+    expect(await screen.findByText('Nothing else is known to wait.')).toBeInTheDocument();
+    unmount();
+
+    mockReads(() => overview());
+    renderWithProviders(<EstateOverview />);
+    expect(await screen.findByText('Nothing else waits.')).toBeInTheDocument();
+  });
+
+  it('counts the reasons on the health of a cluster that it was not given', async () => {
+    mockReads(() =>
+      overview({
+        systems: [
+          {
+            system: artemis,
+            clusters: [
+              row('c1', 'prod-emea', {
+                health: 'DEGRADED',
+                healthNotes: ['The backup is not caught up.'],
+                healthNotesTruncated: 3,
+              }),
+            ],
+          },
+        ],
+      }),
+    );
+    renderWithProviders(<EstateOverview />);
+    expect(await screen.findByText('3 more on the health of prod-emea.')).toBeInTheDocument();
+  });
+
+  it('announces the cause without the time it has lasted, so a reader is not told of it every minute', async () => {
+    mockReads(() =>
+      overview({
+        systems: [
+          {
+            system: artemis,
+            clusters: [row('c1', 'payments', { reachability: 'PARTIAL', silentNodes: [silentNode('b2')] })],
+          },
+        ],
+      }),
+    );
+    renderWithProviders(<EstateOverview />);
+    await screen.findByRole('link', { name: 'b2 has not answered for 7 min' });
+    expect(screen.getByRole('status')).toHaveTextContent(/^b2 does not answer$/);
+  });
+
   it('says recent changes are restricted rather than empty', async () => {
     mockReads(() =>
       overview({ recentChanges: { state: 'RESTRICTED', reason: 'You may read no cluster’s audit.', items: [] } }),
@@ -661,7 +833,7 @@ describe('the Dashboard', () => {
 
     expect(
       await screen.findByRole('button', {
-        name: /^3 of 5 clusters ?: 2 clusters left out: 1 not reported by their system, 1 withheld/,
+        name: /^3 of 5 clusters ?: Left out: 2\. events: Not reported\. shared: Partly read\.$/,
       }),
     ).toBeInTheDocument();
     total = [];

@@ -48,8 +48,8 @@ export function row(id: string, name: string, over: Partial<EstateClusterRow> = 
     deadLetters: { state: 'OK', count: 0, reason: null },
     firingAlerts: 0,
     needsAttention: false,
-    arriving: { perSecond: 6, state: 'OK', reason: null },
-    leaving: { perSecond: 5.5, state: 'OK', reason: null },
+    arriving: { perSecond: 6, state: 'OK', reason: null, atLeast: false },
+    leaving: { perSecond: 5.5, state: 'OK', reason: null, atLeast: false },
     silentNodes: [],
     ...over,
   };
@@ -130,6 +130,7 @@ export function silentNode(name: string, over: Partial<EstateClusterRow['silentN
     sinceKind: 'EXACT' as const,
     reason: null,
     peers: [],
+    role: null,
     ...over,
   };
 }

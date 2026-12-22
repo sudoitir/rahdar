@@ -8,13 +8,6 @@
   grid-template-columns: minmax(0, 1fr);
 }
 
-/* What needs the operator at the top, and at the foot, level with the last node, the rest of the cluster in figures. */
-.lead > section {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-}
-
 /* The rest of the cluster, on one line. */
 .quiet {
   display: flex;

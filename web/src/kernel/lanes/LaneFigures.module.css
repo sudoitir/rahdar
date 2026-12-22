@@ -25,12 +25,6 @@
   letter-spacing: -0.03em;
 }
 
-.sign {
-  margin-inline-end: 0.125em;
-  color: var(--as-text-dimmed);
-  font-weight: var(--as-font-weight-regular);
-}
-
 .rate > b {
   font-size: var(--as-font-size-xl);
   font-weight: var(--as-font-weight-strong);
@@ -49,7 +43,8 @@
 /* A narrow window, or 200% zoom: the figures close up before one of them leaves the page. */
 @container page (inline-size < 52rem) {
   .figures {
-    gap: 1rem;
+    flex-wrap: wrap;
+    gap: 0 1rem;
   }
 
   .figures > .rate {

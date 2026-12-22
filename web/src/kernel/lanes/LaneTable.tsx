@@ -11,8 +11,12 @@ export function LaneTableHead({ title, last }: Readonly<{ title?: ReactNode; las
   return (
     <div className={`${table.row} ${table.head}`}>
       {title ?? <span />}
-      <span className={table.rate}>In /s</span>
-      <LaneAxis road={TABLE_ROAD} />
+      <span className={table.rate} data-in>
+        In /s
+      </span>
+      <div className={table.lane}>
+        <LaneAxis road={TABLE_ROAD} />
+      </div>
       <span className={table.rate} data-out>
         Out /s
       </span>

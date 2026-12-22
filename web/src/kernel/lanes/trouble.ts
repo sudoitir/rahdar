@@ -8,6 +8,7 @@ import {
   consumerNoun,
   count,
   duration,
+  lowerFirst,
   readingOf,
   signed,
   unattended,
@@ -20,21 +21,40 @@ export type SilentNode = components['schemas']['SilentNode'];
 /** One thing that needs the operator, by its own name: a subscription, a node, a cluster, or what an alert is about. */
 export interface Trouble {
   key: string;
+  kind: 'cluster' | 'node' | 'alert' | 'subscription' | 'finding';
   name: string;
   /** Undefined for what is wrong in the installation itself. */
   clusterId?: string;
   clusterName: string;
   tone: LaneTone;
+  /** How grave it is beside others of its tone: one of `GRAVITY`. */
+  gravity: number;
   /** What its state does not already say, in few words; empty when there is nothing to add. */
   fact: string;
   /** The whole sentence, for a page that opens with it; a subscription's is worked out from its lane. */
   sentence?: string;
+  /** The same without how long it has lasted, for a reader who is told when it changes and not every minute. */
+  steady?: string;
+  /** What a subscription reads, where that is not its own name again. */
+  on?: string;
+  /** The rules that fire on it. */
+  rules?: string;
+  /** The `seq` of each firing alert that this line stands for. */
+  alerts?: readonly number[];
   /** What it is to the others, and why, after the sentence: "standby of payments-b1". */
   place?: string;
   /** A node, or a whole cluster, that does not answer. */
   silent?: boolean;
   /** A subscription's lane, its backlog and how it stands; a node has none of them. */
-  lane?: { reading: LaneReading; waiting: number | null; estimate: boolean; clock?: DrainClock; growing: number };
+  lane?: {
+    reading: LaneReading;
+    waiting: number | null;
+    estimate: boolean;
+    clock?: DrainClock;
+    growing: number;
+    /** Messages wait in it and nobody takes them. */
+    unattended: boolean;
+  };
   since: string | null;
   to: string;
   search?: Record<string, string | number>;
@@ -57,6 +77,8 @@ export interface TroubledCluster extends ClusterState {
   since?: string | null;
   /** The server's sentences on why the cluster is not healthy. */
   notes: readonly string[];
+  /** The first of all its sentences, the gravest, where `notes` leaves out what the page says elsewhere. */
+  gravest?: string;
   subscriptions: readonly Candidate[];
   /** The nodes by id, where the page knows them. */
   nodeNames?: ReadonlyMap<string, string>;
@@ -66,7 +88,12 @@ export interface TroubledCluster extends ClusterState {
 
 const RANK: Record<LaneTone, number> = { danger: 0, warning: 1, quiet: 2 };
 
-const lowerFirst = (words: string) => words.charAt(0).toLowerCase() + words.slice(1);
+/**
+ * Within a tone: what puts messages at risk comes before what stopped, and a node nobody stands in for before one whose
+ * pair still serves.
+ */
+export const GRAVITY = { cluster: 0, serving: 1, standby: 2, rest: 3 } as const;
+
 const withoutStop = (words: string) => words.replace(/\.$/, '');
 const alertTone = (a: FiringAlert): LaneTone => (a.severity.toUpperCase() === 'CRITICAL' ? 'danger' : 'warning');
 
@@ -77,18 +104,29 @@ function lasting(since: string | null | undefined, kind: 'EXACT' | 'FIRST_SEEN' 
   return ` for ${kind === 'EXACT' ? '' : 'at least '}${duration(seconds)}`;
 }
 
+/** How a node stands, without for how long. */
+const standing = (node: SilentNode) =>
+  ({
+    NEVER_ANSWERED: 'has not answered yet',
+    REFUSED: 'has refused the account',
+    NO_ANSWER: 'does not answer',
+  })[node.state];
+
 function silence(node: SilentNode): string {
-  if (node.state === 'NEVER_ANSWERED') return 'has not answered yet';
-  const time = lasting(node.since, node.sinceKind);
-  if (node.state === 'REFUSED') return `has refused the account${time}`;
-  return time ? `has not answered${time}` : 'does not answer';
+  const time = node.state === 'NEVER_ANSWERED' ? '' : lasting(node.since, node.sinceKind);
+  if (!time) return standing(node);
+  return `${node.state === 'REFUSED' ? standing(node) : 'has not answered'}${time}`;
 }
 
-/** What a silent node is to the others: "standby of payments-b1". Undefined for a node that has no pair. */
-export function placeOf(node: Pick<SilentNode, 'peers'>): string | undefined {
+/**
+ * What a silent node is to the others: "standby of payments-b1", or after a failover "payments-b2 serves", because a
+ * primary that failed is no standby. Undefined for a node that has no pair.
+ */
+export function placeOf(node: Pick<SilentNode, 'peers' | 'role'>): string | undefined {
   if (node.peers.length === 0) return undefined;
   const serving = node.peers.find((p) => p.serving);
-  return serving ? `standby of ${serving.name}` : 'no node of its pair serves';
+  if (!serving) return 'no node of its pair serves';
+  return node.role === 'BACKUP' ? `standby of ${serving.name}` : `${serving.name} serves`;
 }
 
 const SILENT = /^ (is unreachable|did not answer|is not running)\b/;
@@ -116,19 +154,29 @@ function whyOf(name: string, notes: readonly string[]): string | undefined {
 export const isOutage = (alert: FiringAlert, node: SilentNode | undefined) =>
   node !== undefined && (!node.since || Date.parse(alert.startedAt) >= Date.parse(node.since) - 60_000);
 
-function silentNodes(cluster: TroubledCluster): Trouble[] {
+/** Whether an alert says no more than that this node is silent. */
+function isSilence(alert: FiringAlert, node: SilentNode): boolean {
+  const subject = subjectOf(alert);
+  return subject.subscription === undefined && subject.node === node.id && isOutage(alert, node);
+}
+
+function silentNodes(cluster: TroubledCluster, alerts: readonly FiringAlert[]): Trouble[] {
   return cluster.silentNodes.map((node) => {
     const words = silence(node);
     const inTopology = cluster.topologyIds?.get(node.name);
     const why = node.reason ? withoutStop(node.reason) : whyOf(node.name, cluster.notes);
     return {
       key: `${cluster.id}:node:${node.id}`,
+      kind: 'node',
       name: node.name,
       clusterId: cluster.id,
       clusterName: cluster.name,
       tone: 'danger',
+      gravity: node.peers.some((p) => p.serving) ? GRAVITY.standby : GRAVITY.serving,
       fact: words.charAt(0).toUpperCase() + words.slice(1),
       sentence: `${node.name} ${words}`,
+      steady: `${node.name} ${standing(node)}`,
+      alerts: alerts.filter((a) => isSilence(a, node)).map((a) => a.seq),
       place: [placeOf(node), why && lowerFirst(why)].filter(Boolean).join(', ') || undefined,
       silent: true,
       since: node.since ?? null,
@@ -149,18 +197,24 @@ function subscriptionTrouble(cluster: TroubledCluster, s: Candidate, alerts: rea
   return [
     {
       key: `${cluster.id}:${s.id}`,
+      kind: 'subscription',
       name: s.name,
       clusterId: cluster.id,
       clusterName: cluster.name,
       tone,
+      gravity: GRAVITY.rest,
       // An alert that says more than the state is named; one on a backlog that grows is the state itself.
-      fact: s.destination ? `On ${s.destination}` : clock?.loud && consumers > 0 ? people : rules,
+      fact: clock?.loud && consumers > 0 ? people : rules,
+      on: s.destination,
+      rules,
+      alerts: own.map((a) => a.seq),
       lane: {
         reading: readingOf(s.stand, tone),
         waiting: s.stand.waiting,
         estimate: s.estimate,
         clock,
         growing: s.stand.net ?? 0,
+        unattended: unattended(s.stand),
       },
       since: own.at(0)?.startedAt ?? null,
       to: `/clusters/${cluster.id}/subscriptions`,
@@ -176,6 +230,9 @@ function alertTrouble(a: FiringAlert, cluster?: TroubledCluster): Trouble {
   const where = cluster?.name ?? 'this installation';
   return {
     key: `alert:${a.seq}`,
+    kind: 'alert',
+    alerts: [a.seq],
+    gravity: GRAVITY.rest,
     name: name ?? a.ruleName,
     clusterId: cluster?.id,
     clusterName: cluster?.name ?? '',
@@ -197,14 +254,17 @@ function troubleIn(cluster: TroubledCluster, alerts: readonly FiringAlert[]): Tr
       {
         ...here,
         key: `${cluster.id}:cluster`,
+        kind: 'cluster',
         name: cluster.name,
         tone: 'warning',
+        gravity: GRAVITY.serving,
         fact,
         sentence: `${cluster.name} ${lowerFirst(fact)}`,
         since: null,
         to: `/clusters/${cluster.id}/settings`,
         search: { tab: 'clusters-connection' },
       },
+      ...own.map((a) => alertTrouble(a, cluster)),
     ];
   }
   const subscriptions = cluster.subscriptions.flatMap((s) => subscriptionTrouble(cluster, s, own));
@@ -216,33 +276,37 @@ function troubleIn(cluster: TroubledCluster, alerts: readonly FiringAlert[]): Tr
         {
           ...here,
           key: `${cluster.id}:cluster`,
+          kind: 'cluster',
           name: cluster.name,
           tone: 'danger',
+          gravity: GRAVITY.serving,
           fact: silence.charAt(0).toUpperCase() + silence.slice(1),
           sentence: `${cluster.name} ${silence}`,
+          steady: `${cluster.name} does not answer`,
+          alerts: own.filter((a) => cluster.silentNodes.some((n) => isSilence(a, n))).map((a) => a.seq),
           place: cluster.total > 1 ? `none of its ${cluster.total} nodes` : undefined,
           silent: true,
           since: cluster.since ?? null,
           to: `/clusters/${cluster.id}/topology`,
         },
       ]
-    : silentNodes(cluster);
+    : silentNodes(cluster, own);
   const drawn = (a: FiringAlert) => {
-    const { node, subscription } = subjectOf(a);
-    if (subscription) return cluster.subscriptions.some((s) => firesOn(a, s.name, s.id));
-    return isOutage(
-      a,
-      cluster.silentNodes.find((n) => n.id === node),
-    );
+    if (subjectOf(a).subscription) return cluster.subscriptions.some((s) => firesOn(a, s.name, s.id));
+    return cluster.silentNodes.some((n) => isSilence(a, n));
   };
   const rest = own.filter((a) => !drawn(a)).map((a) => alertTrouble(a, cluster));
   // A note no line above says still needs saying: the cluster itself is then what is in trouble.
   const notes = unreachable
     ? []
     : cluster.notes.filter((note) => !cluster.silentNodes.some((node) => repeats(note, node.name)));
+  const gravest = cluster.gravest ?? cluster.notes.at(0);
   const noted = notes.map((note, i): Trouble => ({
     ...here,
     key: `${cluster.id}:note:${i}`,
+    kind: 'cluster',
+    // Only the first sentence is sure to be why the cluster is critical: a split brain, and not what else is wrong.
+    gravity: cluster.level === 'CRITICAL' && note === gravest ? GRAVITY.cluster : GRAVITY.rest,
     name: cluster.name,
     tone: cluster.level === 'CRITICAL' ? 'danger' : cluster.level === 'OK' ? 'quiet' : 'warning',
     fact: withoutStop(note),
@@ -253,13 +317,20 @@ function troubleIn(cluster: TroubledCluster, alerts: readonly FiringAlert[]): Tr
   return [...nodes, ...rest, ...noted, ...subscriptions];
 }
 
+/** The worst first: by tone, by how grave it is in it, then by how much waits. */
+export const ranked = (troubles: readonly Trouble[]): Trouble[] =>
+  [...troubles].sort(
+    (a, b) => RANK[a.tone] - RANK[b.tone] || a.gravity - b.gravity || (b.lane?.waiting ?? 0) - (a.lane?.waiting ?? 0),
+  );
+
 /** What needs the operator across `clusters`, worst first, then by how much waits. */
 export function troubleOf(clusters: readonly TroubledCluster[], alerts: readonly FiringAlert[]): Trouble[] {
   const known = new Set(clusters.map((c) => c.id));
   const elsewhere = alerts.filter((a) => !a.clusterId || !known.has(a.clusterId));
-  return [...clusters.flatMap((cluster) => troubleIn(cluster, alerts)), ...elsewhere.map((a) => alertTrouble(a))].sort(
-    (a, b) => RANK[a.tone] - RANK[b.tone] || (b.lane?.waiting ?? 0) - (a.lane?.waiting ?? 0),
-  );
+  return ranked([
+    ...clusters.flatMap((cluster) => troubleIn(cluster, alerts)),
+    ...elsewhere.map((a) => alertTrouble(a)),
+  ]);
 }
 
 /** The one a page leads with: the troubled subscription that grows fastest, because it is the one that will not wait. */
@@ -280,7 +351,19 @@ export function sentenceOf(t: Trouble): string {
   if (words.startsWith('No ')) return `${t.name} has ${lowerFirst(words)}, ${waiting}`;
   if (words.startsWith('Growing')) return `${t.name} is ${lowerFirst(words)}, ${waiting}`;
   if (words === 'Stalled') return `${t.name} has stalled, ${waiting}`;
-  return `${t.name}: ${lowerFirst(t.fact || words)}, ${waiting}`;
+  if (words === 'Paused') return `${t.name} is paused, ${waiting}`;
+  return `${t.name}: ${lowerFirst(t.rules || t.fact || words)}, ${waiting}`;
+}
+
+/** The sentence without the figures and the time that move while the trouble stays the same. */
+export function steadyOf(t: Trouble): string {
+  if (!t.lane) return t.steady ?? sentenceOf(t);
+  const words = t.lane.clock?.words ?? '';
+  if (words.startsWith('No ')) return `${t.name} has ${lowerFirst(words)}`;
+  if (words.startsWith('Growing')) return `${t.name} is growing`;
+  if (words === 'Stalled') return `${t.name} has stalled`;
+  if (words === 'Paused') return `${t.name} is paused`;
+  return t.rules ? `${t.name}: ${lowerFirst(t.rules)}` : `${t.name} needs attention`;
 }
 
 /** How a troubled subscription stands, in the words of what is wrong: its own state, or the alert that fires on it. */
@@ -289,9 +372,13 @@ export function stateOf(t: Trouble): string {
   return t.lane?.clock?.loud || !t.fact ? words : t.fact;
 }
 
-/** The cause a page opens with: the worst trouble, a node before the queues that suffer from it. */
+/** Where a trouble is, and what it reads: "events, on Page.Views". */
+export const whereOf = (t: Trouble) =>
+  [t.clusterName === t.name ? '' : t.clusterName, t.on && `on ${t.on}`].filter(Boolean).join(', ');
+
+/** The cause a page opens with: the worst trouble, so a split brain before a node, and a node before the queues that suffer. */
 export function causeOf(troubles: readonly Trouble[]): Trouble | undefined {
-  return troubles.find((t) => t.silent) ?? troubles.find((t) => t.tone !== 'quiet');
+  return ranked(troubles).find((t) => t.tone !== 'quiet');
 }
 
 /** How a cluster was last read, in the words both the estate and a cluster's own overview use. */

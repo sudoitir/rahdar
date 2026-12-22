@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Button } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
@@ -10,9 +10,30 @@ import { LaneListHead, LaneRow } from '../../kernel/lanes/LaneRow.tsx';
 import rowClasses from '../../kernel/lanes/LaneRows.module.css';
 import { LaneTableHead, TABLE_ROAD } from '../../kernel/lanes/LaneTable.tsx';
 import table from '../../kernel/lanes/LaneTable.module.css';
-import { clockOf, count, duration, laneWords, rate, signed, signOf, standOfRow } from '../../kernel/lanes/readings.ts';
+import {
+  clockOf,
+  count,
+  duration,
+  floorEnd,
+  laneWords,
+  lowerFirst,
+  rate,
+  signed,
+  signOf,
+  standOfRow,
+} from '../../kernel/lanes/readings.ts';
+import { Signed } from '../../kernel/lanes/Signed.tsx';
 import { TroubleRows } from '../../kernel/lanes/TroubleRows.tsx';
-import { causeOf, leadOf, stateOf, troubleOf, unwellOf, type Trouble } from '../../kernel/lanes/trouble.ts';
+import {
+  causeOf,
+  leadOf,
+  ranked,
+  stateOf,
+  troubleOf,
+  unwellOf,
+  whereOf,
+  type Trouble,
+} from '../../kernel/lanes/trouble.ts';
 import { formatCount } from '../../kernel/metrics/axis.ts';
 import { RangePicker } from '../../kernel/metrics/RangePicker.tsx';
 import { TimeChart } from '../../kernel/metrics/TimeChart.tsx';
@@ -32,7 +53,7 @@ import classes from './Dashboard.module.css';
 import { gapsOf, placedOf, troubledOf, uncovered, type Placed } from './estateTrouble.ts';
 import { OverviewSkeleton } from './OverviewSkeleton.tsx';
 import { Reasoned } from './Reasoned.tsx';
-import { ACKED, ADDED, BACKLOG, find, gridRows, includedClusters, leftOutSummary, seriesGrid } from './trendData.ts';
+import { ACKED, ADDED, BACKLOG, find, gridRows, includedClusters, leftOutWords, seriesGrid } from './trendData.ts';
 import { useDashboardSearch } from './useDashboardSearch.ts';
 
 const systemWord = (name: string) => name.replace(/^Apache /, '');
@@ -48,18 +69,27 @@ function Lead({ trouble }: Readonly<{ trouble: Trouble }>) {
     <section aria-label={trouble.name}>
       <div className={`${table.row} ${classes.lead}`} data-tone={trouble.tone}>
         <p className={classes.leadFigure}>
-          <strong>{signed(signOf({ estimate: lane.estimate }), count(lane.waiting ?? 0))}</strong> waiting
+          <strong>
+            <Signed sign={signOf({ estimate: lane.estimate })}>{count(lane.waiting ?? 0)}</Signed>
+          </strong>{' '}
+          waiting
         </p>
         <p className={classes.leadName}>
           <Link to={trouble.to} search={trouble.search as never} className={classes.leadLink}>
             {trouble.name}
           </Link>
           <span className={classes.dim}>
-            {[trouble.clusterName, trouble.fact.toLowerCase()].filter(Boolean).join(', ')}
+            {[whereOf(trouble), trouble.fact === stateOf(trouble) ? '' : lowerFirst(trouble.fact)]
+              .filter(Boolean)
+              .join(', ')}
           </span>
         </p>
-        <span className={table.rate}>{arriving === null ? '' : rate(arriving)}</span>
-        <WideLane height={56} road={TABLE_ROAD} reading={lane.reading} label={laneWords(lane.reading)} />
+        <span className={table.rate} data-in>
+          {arriving === null ? '' : rate(arriving)}
+        </span>
+        <div className={table.lane}>
+          <WideLane height={56} road={TABLE_ROAD} reading={lane.reading} label={laneWords(lane.reading)} />
+        </div>
         <span className={table.rate} data-out>
           {leaving === null ? '' : rate(leaving)}
         </span>
@@ -96,10 +126,10 @@ function Rest({ items }: Readonly<{ items: Trouble[] }>) {
 /** A cluster's rate: nothing where the system reports none, which the road's dots say, and a word where it is not known. */
 function Rate({ flow, out }: Readonly<{ flow: EstateFlowRate; out?: boolean }>) {
   const known = flow.perSecond != null;
-  let words = known ? rate(flow.perSecond!) : '';
+  let words: ReactNode = known ? <Signed sign={signOf({ partial: flow.atLeast })}>{rate(flow.perSecond!)}</Signed> : '';
   if (!known && flow.state !== 'NOT_REPORTED') words = flow.state === 'RESTRICTED' ? 'Withheld' : 'Unknown';
   return (
-    <span className={table.rate} data-out={out}>
+    <span className={table.rate} data-in={!out || undefined} data-out={out}>
       <Reasoned words={words} reason={words && !known ? flow.reason : null} />
     </span>
   );
@@ -150,24 +180,28 @@ function Clusters({ clusters, troubles }: Readonly<{ clusters: Placed[]; trouble
                 <Link to={`/clusters/${c.id}`} className={rowClasses.link}>
                   {c.name}
                 </Link>
-                <span className={`${classes.dim} ${table.where}`}>
+                <span className={rowClasses.dim}>
                   {systemWord(c.system.name)}
                   {old}
                 </span>
               </span>
               <Rate flow={c.arriving} />
-              <WideLane
-                height={16}
-                road={TABLE_ROAD}
-                reading={reading}
-                label={`${laneWords(reading)}${words}`}
-                part={part}
-                holds={part && [part]}
-              />
+              <div className={table.lane}>
+                <WideLane
+                  height={16}
+                  road={TABLE_ROAD}
+                  reading={reading}
+                  label={`${laneWords(reading)}${words}`}
+                  part={part}
+                  holds={part && [part]}
+                />
+              </div>
               <Rate flow={c.leaving} out />
               <span className={`${table.waiting} ${classes.reasoned}`}>
                 <Reasoned
-                  words={reading.waiting === null ? 'Unavailable' : signed(sign, count(reading.waiting))}
+                  words={
+                    reading.waiting === null ? 'Unavailable' : <Signed sign={sign}>{count(reading.waiting)}</Signed>
+                  }
                   reason={c.backlog.reason}
                 />
               </span>
@@ -201,7 +235,9 @@ function Charts({
   const series = history.data;
   const { backlog } = overview.totals;
   const added = series && find(series, ADDED);
-  const left = added && leftOutSummary(added);
+  const left = added && leftOutWords(added);
+  const waiting = series && find(series, BACKLOG);
+  const unlike = waiting && leftOutWords(waiting);
   // A chart that could not be read says so in its own place, under its own name, and the rest of the page stays.
   const instead = history.isError ? (
     <ErrorState error={history.error} onRetry={() => void history.refetch()} blockSize={`${HEIGHT}px`} />
@@ -219,11 +255,16 @@ function Charts({
             </span>
           ) : null}
         </div>
-        {series && !history.isError ? <RateChart series={series} silent={silent} /> : instead}
+        {series && !history.isError ? <RateChart series={series} overview={overview} silent={silent} /> : instead}
       </section>
       <section aria-labelledby="dash-waiting">
         <div className={classes.chartHead}>
           <h2 id="dash-waiting">Messages waiting</h2>
+          {unlike ? (
+            <span className={classes.dim}>
+              <Reasoned words={`${includedClusters(series, waiting)} of ${series.clusters} clusters`} reason={unlike} />
+            </span>
+          ) : null}
           {backlog.reason ? (
             <span className={classes.dim}>
               <Reasoned
@@ -269,13 +310,19 @@ function markOf(silent: Trouble | undefined, from: number) {
   return at !== null && at >= from ? { at, label: `${silent!.name} stopped answering` } : undefined;
 }
 
-function RateChart({ series, silent }: Readonly<{ series: EstateSeries; silent: Trouble | undefined }>) {
+function RateChart({
+  series,
+  overview,
+  silent,
+}: Readonly<{ series: EstateSeries; overview: Overview; silent: Trouble | undefined }>) {
   const { from, ends, values } = onGrid(series, ADDED, ACKED);
   const reported = [ADDED, ACKED].some((name) => (find(series, name)?.total.length ?? 0) > 0);
   if (!reported) {
     const reason = find(series, ADDED)?.reason;
     return <p className={classes.dim}>{reason ?? 'No cluster has a rate in this window.'}</p>;
   }
+  const partial = placedOf(overview).some((c) => c.arriving.atLeast || c.leaving.atLeast);
+  const [arriving, leaving] = [values(ADDED), values(ACKED)];
   return (
     <TimeChart
       label="Messages in and out a second, every cluster"
@@ -286,8 +333,8 @@ function RateChart({ series, silent }: Readonly<{ series: EstateSeries; silent: 
       between
       mark={markOf(silent, from)}
       series={[
-        { key: 'in', label: 'In', values: values(ADDED), weight: 'quiet' },
-        { key: 'out', label: 'Out', values: values(ACKED), weight: 'strong' },
+        { key: 'in', label: 'In', values: arriving, end: floorEnd(arriving, partial), weight: 'quiet' },
+        { key: 'out', label: 'Out', values: leaving, end: floorEnd(leaving, partial), weight: 'strong' },
       ]}
     />
   );
@@ -299,11 +346,17 @@ function WaitingChart({
   silent,
 }: Readonly<{ series: EstateSeries; overview: Overview; silent: Trouble | undefined }>) {
   const { from, ends, values } = onGrid(series, BACKLOG);
-  // The backlog goes on to the figure the page shows now, so the line ends on the total it is drawn for.
+  // The backlog goes on to the figure the page shows now, so the line ends on the total it is drawn for. A total of
+  // other clusters than the history holds is not its next point: the line would jump by what the two do not share.
   const { value: now, accuracy } = overview.totals.backlog;
   const { nodes } = overview.totals;
   const readAt = Date.parse(overview.asOf);
-  const live = now != null && readAt > (ends.at(-1) ?? 0);
+  const history = find(series, BACKLOG);
+  const alike =
+    history !== undefined &&
+    history.leftOut.length + history.leftOutTruncated === 0 &&
+    placedOf(overview).every((c) => c.backlog.value != null);
+  const live = alike && now != null && readAt > (ends.at(-1) ?? 0);
   const sign = signOf({ estimate: accuracy === 'ESTIMATE', partial: nodes.reachable < nodes.total });
   return (
     <TimeChart
@@ -331,6 +384,13 @@ function Backlogs({ overview, troubles }: Readonly<{ overview: Overview; trouble
   const said = new Set(troubles.map((t) => t.key));
   const { items, truncated } = overview.topBacklogs;
   const backlogs = items.filter((b) => !said.has(`${b.cluster.id}:${b.subscriptionId}`));
+  // An empty list is an answer only when every backlog was read.
+  const { nodes, backlog } = overview.totals;
+  const whole =
+    !overview.partial &&
+    backlog.value != null &&
+    nodes.reachable === nodes.total &&
+    placedOf(overview).every((c) => c.backlog.value != null);
   // Where nobody judged how a subscription stands there is no column for it.
   const form = backlogs.some((b) => b.standing) ? 'channel' : 'bare';
   return (
@@ -344,7 +404,7 @@ function Backlogs({ overview, troubles }: Readonly<{ overview: Overview; trouble
       </div>
       <ul className={rowClasses.rows} data-form={form}>
         {backlogs.map((b) => {
-          const from = b.destination && b.destination !== b.name ? ` on ${b.destination}` : '';
+          const from = b.destination && b.destination !== b.name ? `, on ${b.destination}` : '';
           const stand = standOfRow(b);
           return (
             <LaneRow
@@ -361,7 +421,9 @@ function Backlogs({ overview, troubles }: Readonly<{ overview: Overview; trouble
           );
         })}
       </ul>
-      {backlogs.length === 0 ? <p className={classes.dim}>Nothing else waits.</p> : null}
+      {backlogs.length === 0 && truncated === 0 ? (
+        <p className={classes.dim}>{whole ? 'Nothing else waits.' : 'Nothing else is known to wait.'}</p>
+      ) : null}
       {truncated > 0 ? (
         <p className={classes.more}>
           <Link to="/subscriptions" search={{ sort: '-depth' } as never}>
@@ -397,7 +459,7 @@ export function EstateOverview() {
 
   const alerts = overview.alertingEnabled ? (firing.data?.data ?? []) : [];
   const named = troubleOf(troubledOf(overview, clusters), alerts);
-  const troubles = [...named, ...uncovered(overview, named, firing.isError)];
+  const troubles = ranked([...named, ...uncovered(overview, named)]);
   const cause = causeOf(troubles);
   const lead = leadOf(troubles);
   const rest = troubles.filter((t) => t !== lead && t !== cause);

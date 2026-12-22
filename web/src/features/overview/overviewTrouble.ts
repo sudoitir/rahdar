@@ -1,7 +1,7 @@
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import type { NodePair } from '../../kernel/lanes/api.ts';
 import { standOf, type Stand, type SubscriptionHealth } from '../../kernel/lanes/readings.ts';
-import type { Candidate, Trouble, TroubledCluster } from '../../kernel/lanes/trouble.ts';
+import { GRAVITY, type Candidate, type Trouble, type TroubledCluster } from '../../kernel/lanes/trouble.ts';
 import { clockLabel } from '../../kernel/time/time.ts';
 import { notesNotListed } from '../../ui/overview/attentionFact.ts';
 import type { ClusterOverviewView, OverviewAttentionItem, OverviewFigure, SubscriptionRow } from './api.ts';
@@ -81,6 +81,7 @@ export function troubledOf(
     silentNodes: health.silentNodes,
     // A note that opens with a listed finding repeats it.
     notes: notesNotListed(health.notes, attentionRows(clusterId, attention.items.filter(bySystem))),
+    gravest: health.notes.at(0),
     subscriptions,
     nodeNames: new Map(pairs.flatMap((p) => p.endpoints.map((e) => [e.id, e.name]))),
     topologyIds: new Map(nodes.items.map((n) => [n.name, n.id])),
@@ -91,28 +92,40 @@ const bySystem = (item: OverviewAttentionItem) => item.source !== 'alerts' && it
 const TONE = { CRITICAL: 'danger', WARNING: 'warning', INFO: 'quiet' } as const;
 const withoutStop = (words: string) => words.replace(/\.$/, '');
 
+/** What the id of an item says after its source: an alert's number, a subscription's id. */
+const idOf = (item: OverviewAttentionItem) => item.id.slice(item.source.length + 1);
+
+/** Where an item opens: a stalled subscription opens itself, and not the list it is in. */
+const opens = (clusterId: string, item: OverviewAttentionItem) =>
+  item.source === 'stalled'
+    ? { to: `/clusters/${clusterId}/subscriptions`, search: { subscription: idOf(item) } }
+    : placeAt(clusterId, item.path ?? 'topology');
+
 /**
- * What the server says needs attention and no line of the page says yet: what the system itself reports, and the alerts
- * and stalled subscriptions when the lists that name them could not be read.
+ * What the server says needs attention and no line of the page says: what the system itself reports, and an alert or a
+ * stalled subscription that the page's own lists do not name, because they failed, are still being read or were cut.
  */
-export function uncovered(
-  overview: ClusterOverviewView,
-  named: readonly Trouble[],
-  unread: { alerts: boolean; subscriptions: boolean },
-): Trouble[] {
-  const { clusterId, attention } = overview;
+export function uncovered(overview: ClusterOverviewView, named: readonly Trouble[]): Trouble[] {
+  const { clusterId, attention, health } = overview;
   const covered = (item: OverviewAttentionItem) => {
-    if (item.source === 'alerts') return !unread.alerts;
-    if (item.source === 'stalled') return !unread.subscriptions || named.some((t) => t.name === item.subject);
+    if (item.source === 'alerts') return named.some((t) => t.alerts?.includes(Number(idOf(item))));
+    if (item.source === 'stalled') {
+      return named.some((t) => t.lane?.unattended && t.search?.subscription === idOf(item));
+    }
     // A node of a cluster nobody reaches is part of that one cause.
-    const lost =
-      overview.health.reachability === 'UNREACHABLE' && overview.nodes.items.some((n) => n.name === item.subject);
+    const lost = health.reachability === 'UNREACHABLE' && overview.nodes.items.some((n) => n.name === item.subject);
     return lost || named.some((t) => t.silent && t.name === item.subject);
   };
   return attention.items
     .filter((item) => !covered(item))
     .map((item) => ({
       key: `attention:${item.id}`,
+      kind: 'finding' as const,
+      // The sentence that makes the cluster critical was left to this line, which says the same.
+      gravity:
+        bySystem(item) && health.level === 'CRITICAL' && health.notes.at(0)?.startsWith(item.subject)
+          ? GRAVITY.cluster
+          : GRAVITY.rest,
       name: item.subject,
       clusterId,
       clusterName: '',
@@ -120,7 +133,7 @@ export function uncovered(
       fact: withoutStop(item.words),
       sentence: `${item.subject}: ${withoutStop(item.words)}`,
       since: item.since ?? null,
-      ...placeAt(clusterId, item.path ?? 'topology'),
+      ...opens(clusterId, item),
     }));
 }
 
@@ -132,8 +145,38 @@ const missing = (f: OverviewFigure) =>
     ? f.reason
     : null;
 
+/** Which of the page's own reads failed, beside the overview itself. */
+export interface Unread {
+  /** The largest backlogs. */
+  listing: boolean;
+  /** Consumer health. */
+  health: boolean;
+  /** The names of the firing alerts. */
+  alerts: boolean;
+  /** The pairs of the nodes. */
+  pairs: boolean;
+}
+
+/** What each failed read leaves out of the page. */
+function unreadOf({ attention, figures }: ClusterOverviewView, unread: Unread): string[] {
+  const said: string[] = [];
+  if (unread.listing) said.push('The largest backlogs could not be read.');
+  // The server lists stalled subscriptions among its sources wherever it judges them.
+  const judges = attention.sources.some((s) => s.id === 'stalled') || figures.state === 'UNAVAILABLE';
+  if (unread.health) {
+    said.push(
+      judges
+        ? 'How subscriptions are consumed could not be read.'
+        : 'Consumer health is turned off in this installation.',
+    );
+  }
+  if (unread.alerts) said.push('The names of the firing alerts could not be read.');
+  if (unread.pairs) said.push('Which nodes are a pair could not be read.');
+  return said;
+}
+
 /** What the page does not hold, and why: withheld, unread, not current or cut. */
-export function gapsOf(overview: ClusterOverviewView, candidates: readonly Candidate[]): string[] {
+export function gapsOf(overview: ClusterOverviewView, candidates: readonly Candidate[], unread: Unread): string[] {
   const { health, attention, figures, nodes, partialReasons } = overview;
   const said: (string | null | undefined)[] = [];
   const { freshness } = health;
@@ -155,6 +198,7 @@ export function gapsOf(overview: ClusterOverviewView, candidates: readonly Candi
   }
   for (const flow of [figures.arriving, figures.leaving]) if (flow.state === 'RESTRICTED') said.push(flow.reason);
   if (nodes.state !== 'OK') said.push(nodes.reason);
+  said.push(...unreadOf(overview, unread));
   said.push(...partialReasons);
   return [...new Set(said.filter((words): words is string => !!words))];
 }

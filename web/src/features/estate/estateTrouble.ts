@@ -1,5 +1,5 @@
-import { standOfRow } from '../../kernel/lanes/readings.ts';
-import type { Trouble, TroubledCluster } from '../../kernel/lanes/trouble.ts';
+import { lowerFirst, standOfRow } from '../../kernel/lanes/readings.ts';
+import { GRAVITY, type Trouble, type TroubledCluster } from '../../kernel/lanes/trouble.ts';
 import type { EstateAttentionItem, EstateClusterRow, EstateOverview } from './api.ts';
 
 export type Placed = EstateClusterRow & { system: { id: string; name: string } };
@@ -43,20 +43,21 @@ function placeOf({ target }: EstateAttentionItem): Pick<Trouble, 'to' | 'search'
 
 /**
  * What the server says needs attention and no line of the page names yet: a decision that waits for the operator, and,
- * when the names could not be read, that something is wrong at all.
+ * while the names are not read, that something is wrong at all. An item counts as said only when a line says it: that
+ * its list was asked for is not enough.
  */
-export function uncovered(overview: EstateOverview, named: readonly Trouble[], alertsUnread: boolean): Trouble[] {
+export function uncovered(overview: EstateOverview, named: readonly Trouble[]): Trouble[] {
   const covered = (item: EstateAttentionItem) => {
     const own = named.filter((t) => t.clusterId === item.clusterId);
     switch (item.kind) {
       case 'APPROVAL':
         return false;
       case 'ALERT':
-        return !alertsUnread;
+        return own.some((t) => t.alerts?.length);
       case 'STALLED_SUBSCRIPTIONS':
-        return own.some((t) => t.lane);
+        return own.some((t) => t.lane?.unattended);
       default:
-        return own.some((t) => !t.lane);
+        return own.some((t) => t.kind === 'cluster' || t.kind === 'node');
     }
   };
   return overview.attention.items
@@ -65,12 +66,14 @@ export function uncovered(overview: EstateOverview, named: readonly Trouble[], a
       const fact = item.words.replace(/\.$/, '');
       return {
         key: `attention:${item.kind}:${item.target.id}`,
+        kind: 'finding' as const,
+        gravity: GRAVITY.rest,
         name: item.subject,
         clusterId: item.clusterId ?? undefined,
         clusterName: item.clusterName ?? '',
         tone: TONE[item.severity],
         fact,
-        sentence: `${item.subject}: ${fact.charAt(0).toLowerCase()}${fact.slice(1)}`,
+        sentence: `${item.subject}: ${lowerFirst(fact)}`,
         since: item.since ?? null,
         ...placeOf(item),
       };
@@ -92,6 +95,12 @@ export function gapsOf(
   else if (firing.isError) said.push('The names of the firing alerts could not be read.');
   if (overview.alertingEnabled && withheld.length > 0) {
     said.push(`Alerts of ${withheld.join(', ')} are withheld: they need alert:read.`);
+  }
+  for (const c of clusters) {
+    // Of a cluster nobody reaches its silence is the one thing said, and the rest follows from it.
+    if (c.healthNotesTruncated > 0 && c.reachability !== 'UNREACHABLE') {
+      said.push(more(c.healthNotesTruncated, `on the health of ${c.name}`));
+    }
   }
   const unnamed = (firing.data?.count ?? 0) - (firing.data?.data.length ?? 0);
   if (unnamed > 0) said.push(more(unnamed, unnamed === 1 ? 'alert fires' : 'alerts fire'));

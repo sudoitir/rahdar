@@ -3,9 +3,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { firesOn, subjectOf } from './alerts.ts';
 import type { FiringAlert } from './api.ts';
 import { happeningsOf } from './happenings.ts';
-import { clockOf, type Stand } from './readings.ts';
+import { clockOf, floorEnd, lowerFirst, type Stand } from './readings.ts';
 import {
+  causeOf,
+  placeOf,
   sentenceOf,
+  stateOf,
+  steadyOf,
   troubleOf,
   unwellOf,
   type ClusterState,
@@ -73,6 +77,7 @@ const node = (over: Partial<SilentNode> = {}): SilentNode => ({
   sinceKind: 'EXACT',
   reason: null,
   peers: [],
+  role: null,
   ...over,
 });
 
@@ -139,8 +144,8 @@ describe('what needs the operator', () => {
   it('keeps a sentence about a silent node that says something else', () => {
     const notes = ['Node b2 has a network partition: a1'];
     expect(sentences(cluster({ level: 'CRITICAL', silentNodes: [node()], notes }))).toEqual([
-      'b2 has not answered for 7 min',
       'payments: node b2 has a network partition: a1',
+      'b2 has not answered for 7 min',
     ]);
   });
 
@@ -166,6 +171,69 @@ describe('what needs the operator', () => {
     expect(sentences(cluster({ subscriptions }))).toEqual([]);
   });
 
+  it('is led by a critical cluster, then a node nobody stands in for, then a standby, wherever they are', () => {
+    const split = cluster({
+      id: 'c2',
+      name: 'edge',
+      level: 'CRITICAL',
+      notes: ['Two nodes of a pair serve.', 'Slow.'],
+    });
+    const standby = node({ id: 'n3', name: 'a2', peers: [{ name: 'a1', serving: true }], role: 'BACKUP' });
+    const all = troubleOf([cluster({ silentNodes: [standby, node()] }), split], []);
+    expect(all.map(sentenceOf)).toEqual([
+      'edge: two nodes of a pair serve',
+      'b2 has not answered for 7 min',
+      'a2 has not answered for 7 min',
+      'edge: slow',
+    ]);
+    expect(causeOf([...all].reverse())?.name).toBe('edge');
+  });
+
+  it('never calls a primary that failed over a standby', () => {
+    const peers = [{ name: 'edge-backup', serving: true }];
+    expect(placeOf(node({ peers, role: 'PRIMARY' }))).toBe('edge-backup serves');
+    expect(placeOf(node({ peers, role: null }))).toBe('edge-backup serves');
+    expect(placeOf(node({ peers, role: 'BACKUP' }))).toBe('standby of edge-backup');
+    expect(placeOf(node({ peers: [{ name: 'b1', serving: false }], role: 'PRIMARY' }))).toBe(
+      'no node of its pair serves',
+    );
+  });
+
+  it('keeps what a subscription reads apart from the rule that fires on it', () => {
+    const subscriptions = [
+      {
+        id: 'kafka.group-topic/analytics/Page.Views',
+        name: 'analytics',
+        destination: 'Page.Views',
+        estimate: true,
+        stand: stand(),
+      },
+    ];
+    const [t] = troubleOf(
+      [cluster({ subscriptions })],
+      [alert({ subjectKey: 'subscription:analytics', ruleName: 'Lag above limit' })],
+    );
+    expect(t).toMatchObject({ on: 'Page.Views', fact: 'Lag above limit' });
+    expect(stateOf(t)).toBe('Lag above limit');
+    expect(sentenceOf(t)).toBe('analytics: lag above limit, ≈\u00a0100 waiting');
+  });
+
+  it('is said to a listener without the figures that move', () => {
+    const [silent] = troubleOf([cluster({ silentNodes: [node()] })], []);
+    expect(steadyOf(silent)).toBe('b2 does not answer');
+    const subscriptions = [{ id: 'q/orders', name: 'orders', estimate: false, stand: stand({ net: 143 }) }];
+    const [growing] = troubleOf([cluster({ subscriptions })], [alert({})]);
+    expect(sentenceOf(growing)).toBe('orders is growing 143/s, 100 waiting');
+    expect(steadyOf(growing)).toBe('orders is growing');
+  });
+
+  it('keeps the alerts of a cluster that has not been read yet', () => {
+    expect(sentences(cluster({ reachability: 'NEVER_CONTACTED' }), [alert({ subjectKey: 'cluster' })])).toEqual([
+      'payments has not been read yet',
+      'Backlog growing, on payments',
+    ]);
+  });
+
   it('names an alert on a node that answers, and one on a subscription no list holds', () => {
     const alerts = [
       alert({ seq: 1, subjectKey: 'node:n1', ruleName: 'Clock skew' }),
@@ -177,6 +245,24 @@ describe('what needs the operator', () => {
       'a1: clock skew',
       'gone: backlog growing',
     ]);
+  });
+});
+
+describe('words and figures', () => {
+  it.each([
+    ['Backlog growing', 'backlog growing'],
+    ['Split-brain', 'split-brain'],
+    ['DLQ above 100', 'DLQ above 100'],
+    ['Page.Views lag', 'Page.Views lag'],
+    ['TLS handshake failed', 'TLS handshake failed'],
+  ])('%s goes on after a name as %s', (words, after) => {
+    expect(lowerFirst(words)).toBe(after);
+  });
+
+  it('ends a line of partial rates in a floor, and one that ended early in nothing', () => {
+    expect(floorEnd([1, 2, null], true)).toBe('≥\u00a02');
+    expect(floorEnd([1, null, null], true)).toBeUndefined();
+    expect(floorEnd([1, 2], false)).toBeUndefined();
   });
 });
 

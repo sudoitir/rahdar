@@ -14,6 +14,8 @@
   grid-template-columns: var(--road) minmax(0, 1fr) var(--road);
   align-items: center;
   min-block-size: 2.75rem;
+  /* Two nodes are a pair because they stand closer to each other than to the next one. */
+  padding-block: 0.25rem;
 }
 
 .nodes b {
@@ -63,6 +65,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   color: inherit;
+  /* A name is a target of 24 px, and the two of a pair stand one under the other. */
+  min-block-size: 1.5rem;
+  align-content: center;
   text-decoration: none;
 }
 
