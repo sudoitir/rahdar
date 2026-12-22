@@ -110,7 +110,7 @@ export function yAxisProps(options: { integral?: boolean; tickFormat?: 'compact'
           tickCount: 5,
           domain: [0, 'auto'] as [number, 'auto'],
           padding: { top: 12, bottom: 0 },
-          tickFormatter: (value: number) => COMPACT.format(value),
+          tickFormatter: formatCount,
         }
       : {}),
   };
@@ -200,13 +200,14 @@ export function earliest(series: MetricSeries | undefined): number | null {
   return points[0].value;
 }
 
-const COMPACT = new Intl.NumberFormat(undefined, { notation: 'compact', maximumFractionDigits: 1 });
-const INTEGER = new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 });
-const RATE = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 });
+// One locale, as every other number of the console: a browser's own would mix two ways of writing them on a page.
+const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
+const INTEGER = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+const RATE = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 
-/** Depth runs to millions on a real cluster; an axis tick cannot carry the digits. */
+/** Depth runs to millions on a real cluster; an axis tick cannot carry the digits. A thousand is k, as on the lanes. */
 export function formatCount(value: number): string {
-  return COMPACT.format(value);
+  return COMPACT.format(value).replace('K', 'k');
 }
 
 export function formatExact(value: number): string {
