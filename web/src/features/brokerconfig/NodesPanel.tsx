@@ -58,10 +58,11 @@ export function NodesPanel({
       title="Nodes"
       description={
         <>
+          Each node against the declaration.{' '}
           <Link to={`/clusters/${declaration.clusterId}/artemis/config-diff`} className={linkClasses.link}>
             Config diff
           </Link>{' '}
-          sets every node against the majority of the others; this screen compares every node with the declaration.
+          compares the nodes with each other.
         </>
       }
     >

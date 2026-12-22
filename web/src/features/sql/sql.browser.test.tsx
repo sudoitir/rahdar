@@ -221,6 +221,12 @@ describe.each(SCHEMES)('Message search in the %s scheme at 1280 px', (scheme) =>
     expect(band.scrollWidth).toBeLessThanOrEqual(band.clientWidth + 1);
     expect(box.left).toBeGreaterThanOrEqual(frame.left - 1);
     expect(box.right).toBeLessThanOrEqual(frame.right + 1);
+    // The table's own control has no row to itself between the bars and the rows: it stands on the line of the tabs.
+    const columns = screen.getByRole('button', { name: /^Columns/ }).getBoundingClientRect();
+    const tabs = screen.getByRole('tablist', { name: 'Result views' }).getBoundingClientRect();
+    expect(columns.bottom).toBeLessThanOrEqual(tabs.bottom + 1);
+    expect(columns.bottom).toBeGreaterThan(tabs.top);
+    expect(screen.getByRole('grid').getBoundingClientRect().top - box.bottom).toBeLessThan(24);
     await check(container);
   });
 });

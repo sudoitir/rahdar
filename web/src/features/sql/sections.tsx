@@ -1,16 +1,13 @@
-import { Text } from '@mantine/core';
-
+import { SectionDescription } from '../../ui/Section.tsx';
 import { IndexSubscriptions } from './IndexSubscriptions.tsx';
 
 /** Settings section: which subscriptions Message search keeps a searchable copy of. */
 export function IndexSection() {
   return (
     <>
-      <Text size="sm" c="dimmed" mb="sm">
-        Which subscriptions Message search keeps a searchable copy of, so a question can be answered after the message
-        has been consumed. Off by default: an index holds message payload, and starting one is a deliberate, audited
-        choice with a retention period attached.
-      </Text>
+      <SectionDescription>
+        Keeps a searchable copy of messages, bodies included, after they are consumed.
+      </SectionDescription>
       <IndexSubscriptions />
     </>
   );

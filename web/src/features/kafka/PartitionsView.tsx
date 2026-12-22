@@ -76,7 +76,7 @@ export function PartitionsView() {
             All destinations
           </Link>
         }
-        description="Where each partition's replicas sit, in the cluster's order, and how far each one is behind."
+        description="Where each partition's replicas sit, and how far each is behind."
       />
       <LogDirNotice clusterId={clusterId} pages={partitions.data.pages} rows={rows} />
       <DataTable

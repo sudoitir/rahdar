@@ -58,7 +58,7 @@ function HealthEmpty({
         }
         description={`There may be subscriptions here that Rahdar cannot currently see. ${
           unreachable.length === 1 ? 'This node' : 'These nodes'
-        } did not answer the last scrape, so this is an incomplete view rather than a healthy cluster.`}
+        } did not answer the last scrape, so this view is incomplete.`}
         nodes={unreachable}
       />
     );
@@ -67,7 +67,7 @@ function HealthEmpty({
     <EmptyState
       kind="empty"
       title="No subscriptions to report on yet"
-      description="Consumer health ranks every subscription by whether its consumers are keeping up: whether anything is attached, whether it is acknowledging, and whether the backlog is growing. Subscriptions appear here within a scrape tick of being created, so create a subscription or produce to a destination and check back."
+      description="A subscription appears here moments after it is created."
     />
   );
 }
@@ -137,7 +137,7 @@ export function ConsumerHealthView() {
     <Page fill>
       <PageHeader
         title="Consumer health"
-        description="Every subscription ranked by whether its consumers are keeping up: whether anything is attached, whether it is acknowledging, and whether the backlog is growing."
+        description="Every subscription, ranked by how far its consumers are behind."
       />
       <Toolbar
         label="Subscription filters"

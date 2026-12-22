@@ -32,6 +32,7 @@ import { ExpiresIn } from './ExpiresIn.tsx';
 import { GateNotices } from './GateNotices.tsx';
 import { policyFacts } from './policyFacts.tsx';
 import { STATE, TRAIT, eventWord, sentenceList, signedInWith } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 type EnvironmentView = components['schemas']['EnvironmentView'];
 
@@ -286,7 +287,7 @@ function WhatHappens({ detail }: Readonly<{ detail: HeldOperationDetail }>) {
       <ChangeRows display={detail.display} clusterId={detail.operation.clusterId} aligned />
       <Stat
         label="Affects"
-        value={effect ? effect.count.toLocaleString('en-US') : null}
+        value={effect ? formatNumber(effect.count) : null}
         unit={effect?.unit}
         unavailableReason="Rahdar could not estimate the effect. Read the changes above before deciding."
       />

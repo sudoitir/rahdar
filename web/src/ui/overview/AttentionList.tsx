@@ -9,6 +9,7 @@ import classes from './AttentionList.module.css';
 import type { OverviewLink } from './links.ts';
 import { OverviewAnchor } from './OverviewLink.tsx';
 import { Placeholder } from './Placeholder.tsx';
+import { formatNumber } from '../number.ts';
 
 export interface AttentionRow {
   id: string;
@@ -75,8 +76,8 @@ function Row({ row, count }: Readonly<{ row: AttentionRow; count: number }>) {
         <MiddleTruncate text={row.subject} />
         {count > 1 ? (
           <span className={classes.count}>
-            <span aria-hidden="true">×{count}</span>
-            <VisuallyHidden>, {count} items</VisuallyHidden>
+            <span aria-hidden="true">×{formatNumber(count)}</span>
+            <VisuallyHidden>, {formatNumber(count)} items</VisuallyHidden>
           </span>
         ) : null}
       </span>
@@ -143,7 +144,9 @@ export function AttentionList({
   if (total === 1) description = '1 item';
   else if (total > 0)
     description =
-      more > 0 ? `${total} items, the ${rows.length} most severe listed` : `${total} items, most severe first`;
+      more > 0
+        ? `${formatNumber(total)} items, the ${rows.length} most severe listed`
+        : `${formatNumber(total)} items, most severe first`;
   return (
     <Section title={title} headingLevel={headingLevel} description={description}>
       <VisuallyHidden aria-live="polite">{announcement}</VisuallyHidden>
@@ -176,7 +179,7 @@ export function AttentionList({
           ) : null}
           {more > 0 && (all || !capped) ? (
             <p className={classes.quiet}>
-              and {more} more, not shown. The {rows.length} most severe are listed.
+              and {formatNumber(more)} more, not shown. The {rows.length} most severe are listed.
             </p>
           ) : null}
         </div>

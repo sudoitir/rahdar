@@ -89,11 +89,8 @@ export function HistoryTab({
   }
 
   return (
-    <Stack gap="xl">
-      <Section
-        title="Revisions"
-        description="Every saved revision of the declaration, newest first, with who saved it and from where."
-      >
+    <Stack gap="xxl">
+      <Section title="Revisions" description="Every saved declaration, newest first.">
         <DataTable
           variant="static"
           label="Revisions"
@@ -111,17 +108,14 @@ export function HistoryTab({
             <EmptyState
               kind="empty"
               title="No revision has been saved yet"
-              description="A revision is one saved copy of the declaration. Adopt what the cluster runs, import broker.xml or add an entry, and the first one is saved."
+              description="Adopt what the cluster runs, import a broker.xml or add an entry to save the first one."
             />
           }
         />
         {compare ? <CompareDiff diff={diff} compare={compare} current={declaration.revision} /> : null}
       </Section>
 
-      <Section
-        title="Applies"
-        description="Every preview and apply of the declaration, newest first, with how it ended."
-      >
+      <Section title="Applies" description="Every preview and apply, newest first.">
         <DataTable
           variant="static"
           label="Applies"
@@ -136,8 +130,8 @@ export function HistoryTab({
           empty={
             <EmptyState
               kind="empty"
-              title="Nothing has been applied or previewed yet."
-              description="An apply writes the declaration to the live nodes, canary first; a preview plans one without writing. Each is listed here once it has run."
+              title="Nothing applied or previewed yet"
+              description="An apply writes the declaration to the live nodes, canary first. A preview writes nothing."
             />
           }
         />

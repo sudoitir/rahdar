@@ -31,6 +31,7 @@ import { DisclosureSection } from './DisclosureSection.tsx';
 import { ManageGate } from './ManageGate.tsx';
 import { namingRuleProblem } from './namingRuleGrammar.ts';
 import classes from './NamingRules.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 const ADD = { verb: 'Add', past: 'Added', progressive: 'Adding' } as const;
 const REMOVE = { verb: 'Remove', past: 'Removed', progressive: 'Removing' } as const;
@@ -43,7 +44,7 @@ const PREVIEW_DELAY_MS = 300;
 const rowKey = (r: DeadLetterRule) => r.id;
 
 const matchesWords = (n: number | null | undefined) =>
-  n == null ? 'Not known' : `${n.toLocaleString()} ${n === 1 ? 'topic' : 'topics'}`;
+  n == null ? 'Not known' : `${formatNumber(n)} ${n === 1 ? 'topic' : 'topics'}`;
 
 /** A rule's switch shows the server's state, never an optimistic one, and is busy while its change is in flight. */
 function RuleSwitch({
@@ -209,8 +210,8 @@ function Preview({
       const { matches, total } = preview.data;
       const cut = total > matches.length;
       status = cut
-        ? `Matches ${total.toLocaleString()} topics. The first ${matches.length.toLocaleString()}, by name:`
-        : `Matches ${total.toLocaleString()} ${total === 1 ? 'topic' : 'topics'}:`;
+        ? `Matches ${formatNumber(total)} topics. The first ${formatNumber(matches.length)}, by name:`
+        : `Matches ${formatNumber(total)} ${total === 1 ? 'topic' : 'topics'}:`;
       list = (
         // Eight lines tall at most, then it scrolls in place: the form and the table above stay where they are.
         <section className={classes.matches} tabIndex={0} aria-label="Matching topics, scrollable">
@@ -317,7 +318,7 @@ function rulesSummary(rules: DeadLetterRule[] | undefined): string | null {
   if (!rules) return null;
   const on = rules.filter((r) => r.enabled);
   const counts = on.map((r) => r.matches);
-  const words = `${on.length.toLocaleString()} of ${rules.length.toLocaleString()} on`;
+  const words = `${formatNumber(on.length)} of ${formatNumber(rules.length)} on`;
   if (counts.some((n) => n == null)) return `${words}, matches not known yet`;
   const matched = counts.reduce<number>((sum, n) => sum + (n ?? 0), 0);
   return `${words}, matching ${matchesWords(matched)}`;
@@ -412,7 +413,7 @@ export function NamingRules({
         consequence={
           removing ? (
             <>
-              The {removing.matches == null ? '' : `${removing.matches.toLocaleString()} `}topics it matches stop being
+              The {removing.matches == null ? '' : `${formatNumber(removing.matches)} `}topics it matches stop being
               listed unless the broker, another rule or a mapping names them. The topics are not touched.
             </>
           ) : null

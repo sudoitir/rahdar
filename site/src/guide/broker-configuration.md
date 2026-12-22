@@ -56,8 +56,8 @@ never seen, which is exactly the kind of action that cannot be previewed.
 
 ## Getting a first declaration
 
-A cluster with live nodes and nothing declared opens on an offer: *Adopt what
-this cluster runs as revision 1*, with the counts it would declare per section
+A cluster with live nodes and nothing declared opens on an offer: *Nothing is declared
+for this cluster yet*, with the counts it would declare per section
 and any disagreement between nodes named before you open anything. It is a read
 — the same batched read the drift pass makes — and it saves nothing. Pressing
 **Review and adopt as revision 1** opens the ordinary adoption preview, where

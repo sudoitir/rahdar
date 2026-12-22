@@ -72,10 +72,7 @@ export function TopologyView() {
         title="No node has answered"
         description={
           <>
-            <span>
-              Rahdar learns a cluster's topology from the first broker it reaches. Nothing has answered on this
-              cluster's address yet; Rahdar keeps looking and lists the nodes here as they answer.
-            </span>
+            <span>Rahdar keeps looking and lists the nodes here as they answer.</span>
             {graph.incompleteReason ? (
               <>
                 {' '}
@@ -110,7 +107,7 @@ export function TopologyView() {
     <Page>
       <PageHeader
         title="Topology"
-        description="The nodes of this cluster in their groups, how each is, and what needs attention."
+        description="Every node in its group, and what needs attention."
         actions={
           // The switch's room is held from the first paint, so its arrival never narrows the title column and rewraps
           // the description (an 18 px shift at 200% zoom). Until there is something to switch it is not drawn, read
@@ -121,7 +118,6 @@ export function TopologyView() {
             inert={!switchable || undefined}
           >
             <SegmentedControl
-              size="xs"
               aria-label="Show as"
               data={[
                 { value: 'graph', label: 'Diagram' },

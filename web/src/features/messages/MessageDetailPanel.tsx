@@ -21,6 +21,7 @@ import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 
 import classes from './MessageDetailPanel.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 type Redactions = MessageDetailView['redactions'];
 
@@ -106,7 +107,7 @@ function MessageBody({
       headingLevel={3}
       title="Body"
       description={
-        <Group gap="xs">
+        <Group gap="sm">
           <StatusBadge>{detected.label}</StatusBadge>
           {detected.source === 'declared' ? <span>declared by the producer</span> : null}
         </Group>
@@ -215,7 +216,7 @@ function RecordFacts({ m, partition }: Readonly<{ m: MessageDetailView; partitio
     ...(partition === undefined ? [] : [{ term: 'Partition', value: partition }]),
     { term: 'Offset', value: m.position },
     { term: 'Written', value: m.timestamp ? absoluteLabel(m.timestamp) : 'No timestamp' },
-    { term: 'Size', value: `${m.size} bytes` },
+    { term: 'Size', value: `${formatNumber(m.size)} bytes` },
     ...(m.key
       ? [
           {
@@ -244,7 +245,7 @@ function Headers({ m }: Readonly<{ m: MessageDetailView }>) {
     ...(m.type == null ? [] : [{ term: 'Type', value: messageTypeName(m.type) }]),
     ...(m.durable == null ? [] : [{ term: 'Durability', value: m.durable ? 'durable' : 'non-durable' }]),
     ...(m.priority == null ? [] : [{ term: 'Priority', value: m.priority }]),
-    { term: 'Size', value: `${m.size} bytes` },
+    { term: 'Size', value: `${formatNumber(m.size)} bytes` },
     { term: 'Enqueued', value: absoluteLabel(m.timestamp) },
     ...(m.expiration == null
       ? []
@@ -269,7 +270,7 @@ function RecordHeaders({ m }: Readonly<{ m: MessageDetailView }>) {
   const items: DescriptionItem[] = headers.map((h) => ({
     term: h.name,
     value: (
-      <Group gap="xs" wrap="nowrap">
+      <Group gap="sm" wrap="nowrap">
         <span>{h.value}</span>
         <StatusBadge>{h.encoding === 'TEXT' ? 'Text' : 'Base64'}</StatusBadge>
         {h.masked ? <StatusBadge tone="info">Masked</StatusBadge> : null}

@@ -108,7 +108,8 @@ At the next hand-over each policy is compared again:
 - A plugin that edits policies after handing over has to hand over again; what it did not hand over is not taken.
 - An import that a second person approves has to fit in what a request may hold, 64 KiB. A long history goes in parts,
   the newest versions first.
-- Which channels are told about requests is not handed over yet. The file has a place for it.
+- Which channels are told about requests comes along ([ADR-0302](0302-channels-are-told-about-approval-requests-with-the-decision.md)).
+  A route that cannot be taken holds nothing back: nothing runs unheld for it.
 
 ## Alternatives considered
 

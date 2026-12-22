@@ -25,7 +25,7 @@ Rahdar 是我们开发的，所以请把本页当作有出处的观点来读。�
 | Kafka Connect | 支持 | 支持 | 支持 |
 | Schema registry | 兼容 Confluent | 兼容 Confluent，AWS Glue 通过插件 | Confluent、TIBCO、AWS Glue |
 | 重置 offset | 按分区预览，预览后若有变化则拒绝执行 | 支持 | 支持 |
-| 第二个人审批 | 支持，由插件提供策略 | 文档中未提及 | 文档中未提及 |
+| 第二个人审批 | 支持，由[你设定的策略](/zh/guide/approvals)决定哪些变更需要审批 | 文档中未提及 | 文档中未提及 |
 | 审计日志 | 每次变更，在调用 broker 之前写入 | 支持 | 选定的操作，写入 Kafka topic |
 | 登录 | 本地用户加第二因素、OIDC、API 密钥，LDAP 通过插件 | OAuth 2.0、LDAP、basic、云 IAM | Basic、LDAP、OIDC、GitHub、header、JWT、AWS MSK IAM |
 | MCP 服务器 | 读取和变更 | 支持 | 读取 |

@@ -1,4 +1,5 @@
 import type { MessagePageView, ScanView } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 type LogView = NonNullable<MessagePageView['log']>;
 
@@ -204,7 +205,7 @@ export function startProblem(from: BrowseFrom, value: string | undefined): strin
 /** What a log's filter may name, said under the field while it is in use. */
 export const LOG_FILTER_HELP = 'SQL WHERE over key, partition, offset, timestamp, size, body and props.<name>';
 
-const count = (value: number) => value.toLocaleString('en-US');
+const count = formatNumber;
 
 function matchesLabel(matched: number): string {
   return `${count(matched)} ${matched === 1 ? 'match' : 'matches'}`;
@@ -217,7 +218,9 @@ export function scanRange(scan: ScanView): string {
     return `offsets ${count(only.from)}–${count(only.to)} of partition ${only.partition}`;
   }
   const records = `${count(scan.scanned)} ${scan.scanned === 1 ? 'record' : 'records'}`;
-  return scan.partitions.length === 0 ? records : `${records} across ${scan.partitions.length} partitions`;
+  return scan.partitions.length === 0
+    ? records
+    : `${records} across ${formatNumber(scan.partitions.length)} partitions`;
 }
 
 /** What a filtered page read, its matches, and whether more may match, in words. */

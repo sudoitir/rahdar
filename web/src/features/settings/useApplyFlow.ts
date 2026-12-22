@@ -5,7 +5,14 @@ import { useNavigate } from '@tanstack/react-router';
 import { ApiError } from '../../kernel/api/request.ts';
 import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
-import { previewQuery, SETTINGS_KEY, useApplyChanges, type ChangePreview, type SettingsResponse } from './api.ts';
+import {
+  plainSettings,
+  previewQuery,
+  SETTINGS_KEY,
+  useApplyChanges,
+  type ChangePreview,
+  type SettingsResponse,
+} from './api.ts';
 import { useSettingsDraft } from './draftContext.ts';
 import { changedTo, plural, type Category } from './model.ts';
 import type { ReviewMode } from './ReviewDialog.tsx';
@@ -41,6 +48,12 @@ export function useApplyFlow(categories: Category[], onSettled: () => void) {
     }).then(() => requestAnimationFrame(() => draft.focus(key)));
   };
 
+  /** What the server holds now, for the fields to go back to. */
+  const fresh = () => {
+    const read = qc.getQueryData<SettingsResponse>(SETTINGS_KEY);
+    return read && plainSettings(read).settings;
+  };
+
   const submit = () => {
     const changes = draft.changes;
     apply.mutate(
@@ -48,7 +61,7 @@ export function useApplyFlow(categories: Category[], onSettled: () => void) {
       {
         onSuccess: () => {
           setReview(null);
-          draft.discard(qc.getQueryData<SettingsResponse>(SETTINGS_KEY)?.settings);
+          draft.discard(fresh());
           notify.succeeded({ action: APPLY, subject: plural(changes.length, 'setting change', 'setting changes') });
           onSettled();
         },
@@ -56,7 +69,7 @@ export function useApplyFlow(categories: Category[], onSettled: () => void) {
           const held = heldOf(error);
           if (held) {
             setReview(null);
-            draft.discard(qc.getQueryData<SettingsResponse>(SETTINGS_KEY)?.settings);
+            draft.discard(fresh());
             notify.held(held);
             onSettled();
             return;

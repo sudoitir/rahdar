@@ -269,7 +269,8 @@ describe('the Dashboard', () => {
     expect(screen.queryByText(/[Dd]egraded/)).not.toBeInTheDocument();
     const line = lineOf('dark-site');
     expect(within(line).getByText('Unreachable')).toBeInTheDocument();
-    expect(within(line).getByText('Kafka, read 10 min ago')).toBeInTheDocument();
+    expect(within(line).getByText('Kafka')).toBeInTheDocument();
+    expect(within(line).getByText('Read 10 min ago')).toBeInTheDocument();
     // What is not known explains itself, reachable by keyboard.
     expect(
       within(line).getByRole('button', { name: /^Unavailable ?: The cluster is not answering\.$/ }),
@@ -518,6 +519,25 @@ describe('the Dashboard', () => {
     expect(change).toHaveAttribute('href', '/clusters/c1/audit?event=7');
     expect(change.closest('li')).toHaveTextContent('invoices purged, outcome unknown');
     expect(within(happened).getByText('alice')).toBeInTheDocument();
+  });
+
+  it('names no columns over a list whose backlogs are all in trouble above', async () => {
+    const billing = {
+      ...backlogRow('s2', 'billing', { consumers: 0, standing: { ...STANDING, verdict: 'NO_CONSUMERS' } }),
+      alerts: [],
+    };
+    mockReads(() =>
+      overview({
+        topBacklogs: { items: [backlogRow('s2', 'billing')], truncated: 9 },
+        troubled: { items: [billing], truncated: 0 },
+      }),
+    );
+    renderWithProviders(<EstateOverview />);
+
+    const waiting = await screen.findByRole('region', { name: 'Also waiting' });
+    expect(within(waiting).getByRole('link', { name: '9 more' })).toBeInTheDocument();
+    expect(within(waiting).queryByText('State')).not.toBeInTheDocument();
+    expect(within(waiting).queryByText('Waiting')).not.toBeInTheDocument();
   });
 
   it('names the clusters the backlog history leaves out, and never joins its line to a total that has them', async () => {

@@ -798,7 +798,7 @@ export const VIEWS: TableView_[] = [
     rowKey: (r) => r.id,
     menu: true,
     identifiers: ['name'],
-    visible1280: ['name', 'kind', 'direction', 'state', 'pending', 'acked', 'filter', 'nodes'],
+    visible1280: ['name', 'kind', 'direction', 'state', 'pending', 'nodes'],
   }),
   view({
     name: 'messages',
@@ -828,7 +828,7 @@ export const VIEWS: TableView_[] = [
     rows: (f) => ROWS.map((i) => brokerEvent(f, i)),
     rowKey: (r) => String(r.seq),
     identifiers: ['address', 'subject'],
-    visible1280: ['time', 'type', 'family', 'destination', 'subject', 'summary', 'remote'],
+    visible1280: ['time', 'type', 'destination', 'subject', 'summary'],
   }),
   view({
     name: 'audit',

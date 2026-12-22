@@ -60,6 +60,7 @@ import { ResourceActions } from '../../kernel/actions/ResourceActions.tsx';
 import { useTitlePart } from '../../kernel/shell/pageTitle.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
 import classes from './MessagesView.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 const PAGE_SIZE = 200;
 /** The smaller pages offered when the broker's answer was cut short at its byte budget, so no message is skipped. */
@@ -75,7 +76,7 @@ const LIST = 'Messages';
 /** A record the list does not hold, by where the address says it lies. */
 function elsewhereWords(key: string, partitioned: boolean): string {
   const [at] = partitioned ? recordsOf([key]) : [];
-  return at ? `Partition ${at.partition}, offset ${at.offset}` : key;
+  return at ? `Partition ${at.partition}, offset ${formatNumber(at.offset)}` : key;
 }
 
 /** An offset repeats across partitions, so a merged row is named by both. A queue has only its position. */

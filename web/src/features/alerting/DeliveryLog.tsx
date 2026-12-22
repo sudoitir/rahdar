@@ -69,14 +69,17 @@ export function DeliveryLog({
       title={channel ? `Deliveries to ${channel.name}` : ''}
     >
       <Stack gap="sm">
-        <Text size="xs" c="dimmed">
-          The newest 100 deliveries. A delivery covers everything one rule changed in one evaluation, however many
-          subjects.
-        </Text>
         {canWrite ? null : <Text size="sm">Retrying a delivery needs the alert:write permission.</Text>}
         <DataTable
           variant="static"
           label="Deliveries"
+          toolbar={{
+            start: (
+              <Text size="sm" c="dimmed">
+                The newest 100. One delivery covers everything a rule changed in one evaluation.
+              </Text>
+            ),
+          }}
           storageKey="alerting.deliveries"
           columns={columns}
           data={deliveries.data ?? []}
@@ -91,7 +94,7 @@ export function DeliveryLog({
             <EmptyState
               kind="empty"
               title="Nothing has been sent to this channel yet"
-              description="A delivery is queued when a rule bound to this channel fires or resolves; use “Send a test” on the channel to try it now."
+              description="A delivery is queued when a rule bound to this channel fires or resolves."
             />
           }
         />

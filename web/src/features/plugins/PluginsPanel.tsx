@@ -48,8 +48,7 @@ function restartReasonsOf(rows: PluginView[], unreleasedLabels: string[]): strin
 export function PluginsIntro() {
   return (
     <>
-      Plugins add screens, assistant tools and data of their own to {branding.productShortName}. A plugin runs inside{' '}
-      {branding.productShortName} with its access, so only install ones you trust.{' '}
+      A plugin runs with all of {branding.productShortName}'s access; install only ones you trust.{' '}
       <a href={GUIDE_URL} target="_blank" rel="noopener noreferrer" className={linkClasses.link}>
         How plugins work
       </a>
@@ -155,21 +154,6 @@ function PluginsBody({ view }: Readonly<{ view: PluginsInventory }>) {
         description={<PluginsIntro />}
         actions={
           <>
-            <FileButton onChange={choose} accept=".jar,application/java-archive">
-              {(props) => (
-                <Button {...props} disabled={!canInstall}>
-                  Install plugin…
-                </Button>
-              )}
-            </FileButton>
-            <Button
-              variant="default"
-              disabled={!canInstall}
-              loading={checkUpdates.isPending}
-              onClick={() => checkUpdates.mutate()}
-            >
-              Check for updates
-            </Button>
             {view.canInstall ? (
               <Button variant="subtle" onClick={() => setInstallersOpen(true)}>
                 Who can install
@@ -178,6 +162,21 @@ function PluginsBody({ view }: Readonly<{ view: PluginsInventory }>) {
             <Button variant="subtle" disabled={!view.canInstall} onClick={() => setKeysOpen(true)}>
               Trusted keys
             </Button>
+            <Button
+              variant="default"
+              disabled={!canInstall}
+              loading={checkUpdates.isPending}
+              onClick={() => checkUpdates.mutate()}
+            >
+              Check for updates
+            </Button>
+            <FileButton onChange={choose} accept=".jar,application/java-archive">
+              {(props) => (
+                <Button {...props} disabled={!canInstall}>
+                  Install plugin…
+                </Button>
+              )}
+            </FileButton>
           </>
         }
       >
@@ -233,9 +232,8 @@ function PluginsBody({ view }: Readonly<{ view: PluginsInventory }>) {
               title="No plugins yet"
               description={
                 <>
-                  A plugin is a single <code>.jar</code>. Drop one anywhere on this page, or choose Install plugin; you
-                  see everything it will be able to do before anything is installed, and most plugins start without a
-                  restart.
+                  Drop a plugin's <code>.jar</code> on this page, or choose Install plugin. You review it before
+                  anything is installed.
                 </>
               }
               action={

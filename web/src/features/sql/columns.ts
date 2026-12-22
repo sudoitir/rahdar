@@ -6,11 +6,10 @@ import type { SearchRow, SearchSystem } from './api.ts';
 import { ClusterCell, SearchSourceBadge, SummaryCell } from './cells.tsx';
 import { COLUMN_LABELS, searchSourceWord } from './resultColumns.ts';
 import { zoneName, type SearchZone } from './scopeLabels.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** The prefix of a property column the inspector's "Add as column" adds: `props.<name>`. */
 export const PROPERTY_PREFIX = 'props.';
-
-const number = new Intl.NumberFormat('en-US');
 
 /** An instant to the second in the search's zone, with the day: "19 Dec 10:00:05". */
 export function instantLabel(at: number | null | undefined, zone: SearchZone): string {
@@ -61,7 +60,7 @@ function systemColumns(system: SearchSystem): Column<SearchRow>[] {
         {
           id: 'offset',
           header: COLUMN_LABELS.offset,
-          accessor: (r) => (r.ext?.kafka ? number.format(r.ext.kafka.offset) : ''),
+          accessor: (r) => (r.ext?.kafka ? formatNumber(r.ext.kafka.offset) : ''),
           kind: 'number',
           priority: 'low',
         },

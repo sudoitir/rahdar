@@ -59,7 +59,7 @@ export function RabbitMqConnectionFields({
     <div className={classes.form}>
       <Textarea
         label="Management URLs"
-        description="http(s)://host:port, one or more, separated by commas, spaces or new lines. The port defaults to 15672 (15671 over https); a path prefix is kept. Rahdar finds the other nodes from them."
+        description="http(s)://host:port, one or more. The port defaults to 15672, or 15671 over https. Rahdar finds the other nodes."
         autosize
         minRows={2}
         autoComplete="off"
@@ -70,7 +70,7 @@ export function RabbitMqConnectionFields({
 
       <Textarea
         label="AMQP endpoints"
-        description="Optional. amqp(s)://host:port, for reading and sending messages. The port defaults to 5672 (5671 over amqps). Without any, the cluster is managed only."
+        description="Optional. amqp(s)://host:port, to read and send messages; without any, the cluster is managed only. The port defaults to 5672, or 5671 over amqps."
         autosize
         minRows={2}
         autoComplete="off"
@@ -128,7 +128,7 @@ export function RabbitMqConnectionFields({
       <Button
         variant="subtle"
         size="compact-sm"
-        className={classes.start}
+        className={classes.startText}
         onClick={() => setAdvancedOpen((o) => !o)}
         aria-expanded={advancedOpen}
         leftSection={

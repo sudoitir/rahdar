@@ -80,7 +80,7 @@ export function sessionColumns(controls: SessionControls): Column<AccountSession
       accessor: (s) => sessionAction(s, admin),
       cell: (s) => (
         <Button
-          size="xs"
+          size="compact-xs"
           // Signing out where you are ends what you are doing, so it reads as a button, not a quiet link.
           variant={s.current ? 'default' : 'subtle'}
           aria-label={endLabel(s, admin)}

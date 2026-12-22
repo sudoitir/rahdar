@@ -4,6 +4,7 @@ import type { Figure } from '../../ui/overview/FigureBand.tsx';
 import type { OverviewLink } from '../../ui/overview/links.ts';
 import { unitWords } from '../../ui/graph/measureWords.ts';
 import type { ClusterOverviewView, OverviewAttentionItem, OverviewFigure, OverviewSourceStatus } from './api.ts';
+import { formatTenths } from '../../ui/number.ts';
 
 /** A path relative to the cluster (it may carry a query) as an in-app link. */
 export function clusterLink(clusterId: string, label: string, path: string): OverviewLink {
@@ -45,7 +46,6 @@ export function attentionRows(clusterId: string, items: readonly OverviewAttenti
   }));
 }
 
-const COUNT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
 const FIGURE_STATE = {
   EXACT: 'exact',
   ESTIMATE: 'estimate',
@@ -69,8 +69,8 @@ function valueWords(figure: OverviewFigure): string | null {
       return unitWords('records', figure.value);
     default:
       return figure.of === null || figure.of === undefined
-        ? COUNT.format(figure.value)
-        : `${COUNT.format(figure.value)} of ${COUNT.format(figure.of)}`;
+        ? formatTenths(figure.value)
+        : `${formatTenths(figure.value)} of ${formatTenths(figure.of)}`;
   }
 }
 

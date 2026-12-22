@@ -82,8 +82,8 @@ describe('DeclaredTab', () => {
     const { user, onEdit } = show();
 
     const diverts = screen.getByRole('region', { name: 'Diverts' });
-    expect(within(diverts).getByText('None declared')).toBeInTheDocument();
-    expect(within(diverts).getByText(/the live nodes are not compared on it/)).toBeInTheDocument();
+    expect(within(diverts).getByText('No diverts yet')).toBeInTheDocument();
+    expect(within(diverts).getByText(/The live nodes are not compared on these/)).toBeInTheDocument();
 
     await user.click(within(diverts).getByRole('button', { name: 'Add divert' }));
     expect(onEdit).toHaveBeenCalledWith('diverts');

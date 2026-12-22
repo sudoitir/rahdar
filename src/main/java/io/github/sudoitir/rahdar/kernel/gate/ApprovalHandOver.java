@@ -4,6 +4,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.PluginApi;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
@@ -13,7 +14,10 @@ import java.util.UUID;
  *
  * <p>Call {@link #stage} again whenever a policy changes, and once after an update: what is there already is left alone, so
  * calling it often costs little. Call it from a request or a job and not while the plugin starts, because during an update
- * the permissions of the previous version still count. Notification routes are not handed over yet.
+ * the permissions of the previous version still count.
+ *
+ * <p>Notification routes can come along ({@link Policies#noticeRoutes}). Rahdar tells their channels from the moment the
+ * plugin is disabled, and until then the plugin goes on doing it: what it queues after it was disabled is dropped, and what it had not queued yet is lost.
  */
 @PluginApi
 public interface ApprovalHandOver {
@@ -42,17 +46,60 @@ public interface ApprovalHandOver {
      *     administrator should manage them here. The one of its approvers is known from {@code plugin.json}
      * @param leaveOutInvalid take the other policies when one cannot be taken. Disabling the plugin then asks for an
      *     explicit confirmation, because what that one held runs unheld
+     * @param noticeRoutes every route there is, which replaces those handed over before and not changed here since; {@code null} says nothing about
+     *     routes and leaves them. One that cannot be taken holds nothing back
      */
     @PluginApi
     record Policies(
             List<Policy> policies,
             Map<String, String> operationTypes,
             String managePermission,
-            boolean leaveOutInvalid) {
+            boolean leaveOutInvalid,
+            List<NoticeRoute> noticeRoutes) {
 
         public Policies {
             policies = policies == null ? List.of() : List.copyOf(policies);
             operationTypes = operationTypes == null ? Map.of() : Map.copyOf(operationTypes);
+            noticeRoutes = noticeRoutes == null ? null : List.copyOf(noticeRoutes);
+        }
+
+        /** Without a word about notification routes. */
+        public Policies(
+                List<Policy> policies,
+                Map<String, String> operationTypes,
+                String managePermission,
+                boolean leaveOutInvalid) {
+            this(policies, operationTypes, managePermission, leaveOutInvalid, null);
+        }
+    }
+
+    /**
+     * What one notification channel is told about approval requests.
+     *
+     * @param channelId as {@code NotificationChannels} lists it
+     * @param events any but {@code VOTE_REFUSED} and {@code EXECUTING}, which nobody is told about
+     * @param minimal only that there is a request and what became of it, with a link, and nothing about what it is
+     * @param environmentIds only about clusters in these environments; empty means any
+     * @param clusterIds only about these clusters; empty means any. Both have to match when both are set
+     */
+    @PluginApi
+    record NoticeRoute(
+            UUID channelId,
+            List<HeldEvent.Kind> events,
+            boolean minimal,
+            List<UUID> environmentIds,
+            List<UUID> clusterIds) {
+
+        public NoticeRoute {
+            events = present(events);
+            environmentIds = present(environmentIds);
+            clusterIds = present(clusterIds);
+        }
+
+        private static <T> List<T> present(List<T> values) {
+            return values == null
+                    ? List.of()
+                    : values.stream().filter(Objects::nonNull).toList();
         }
     }
 
@@ -123,12 +170,62 @@ public interface ApprovalHandOver {
     @PluginApi
     record RoleGrant(UUID roleId, String role, String heldPermission, String permission, int users) {}
 
+    /** What becomes of a notification route that is handed over. */
     @PluginApi
-    record Result(boolean stored, List<PolicyResult> policies, List<RoleGrant> grants) {
+    enum RouteOutcome {
+        /** The channel had none. */
+        NEW,
+        /** It replaces what was handed over for the channel before. */
+        CHANGED,
+        UNCHANGED,
+        /** It was handed over before, is not among these, and is forgotten. */
+        REMOVED,
+        /** Somebody made or changed the channel's route here, and that one stays. */
+        KEPT_HERE,
+        /** It cannot be taken; {@link RouteResult#reason} says why. */
+        LEFT_OUT
+    }
+
+    /**
+     * @param channel the channel's name, or {@code null} when there is no such channel
+     * @param reason why it is left out or not used, else {@code null}
+     */
+    @PluginApi
+    record RouteResult(UUID channelId, String channel, RouteOutcome outcome, String reason) {}
+
+    /**
+     * Why the plugin cannot be disabled or uninstalled now.
+     *
+     * @param code names the reason and does not change, such as {@code approver-quorum}
+     * @param message a sentence for an administrator
+     */
+    @PluginApi
+    record SwitchObstacle(String code, String message) {}
+
+    /**
+     * @param grants what roles get by this call
+     * @param given every permission that roles got for the hand-over so far and still have, this call included when it stored
+     *     something
+     * @param noticeRoutes what happened to each route; empty when nothing was said about routes
+     * @param obstacles what is in the way of disabling the plugin, as things are stored once the call returns; a preview
+     *     stores nothing. {@code GET /api/v1/admin/plugins/{id}/removal} says the same. Whoever may approve can change at any
+     *     time, so ask again before relying on it
+     */
+    @PluginApi
+    record Result(
+            boolean stored,
+            List<PolicyResult> policies,
+            List<RoleGrant> grants,
+            List<RoleGrant> given,
+            List<RouteResult> noticeRoutes,
+            List<SwitchObstacle> obstacles) {
 
         public Result {
             policies = List.copyOf(policies);
             grants = List.copyOf(grants);
+            given = List.copyOf(given);
+            noticeRoutes = List.copyOf(noticeRoutes);
+            obstacles = List.copyOf(obstacles);
         }
     }
 }

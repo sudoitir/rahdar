@@ -84,8 +84,7 @@ export function ReportBugDialog({ opened, onClose }: Readonly<{ opened: boolean;
       <form noValidate onSubmit={open}>
         <Stack gap="md">
           <Text size="sm" c="dimmed">
-            Describe what went wrong. {branding.productShortName} adds its versions and environment below; it removes
-            secrets, and nothing is sent until you submit the issue on GitHub.
+            {branding.productShortName} adds its versions and environment below, with secrets removed.
           </Text>
           <TextInput
             label="Title"
@@ -141,7 +140,7 @@ export function ReportBugDialog({ opened, onClose }: Readonly<{ opened: boolean;
             <Text size="xs" c="dimmed" maw="20rem">
               Opens github.com in a new tab. Nothing is sent until you submit the issue there.
             </Text>
-            <Group gap="xs" wrap="nowrap">
+            <Group gap="var(--as-space-control)" wrap="nowrap">
               <CopyButton value={markdown}>
                 {({ copied, copy }) => (
                   <Button variant="default" leftSection={<IconCopy size="0.875rem" aria-hidden />} onClick={copy}>

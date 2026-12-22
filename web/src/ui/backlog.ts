@@ -1,4 +1,5 @@
 import type { components } from '../kernel/api/schema.d.ts';
+import { formatNumber } from './number.ts';
 
 /** How much a backlog figure can be trusted: its value, accuracy, the reason, and whether a breakdown can be read. */
 export type BacklogValue = components['schemas']['Backlog'];
@@ -6,7 +7,7 @@ export type BacklogValue = components['schemas']['Backlog'];
 /** The figure as the table sorts and measures it: exact as a number, an estimate marked, and never 0 for unknown. */
 export function backlogWords(backlog: BacklogValue): string {
   if (backlog.accuracy === 'UNAVAILABLE' || backlog.value == null) return 'Unavailable';
-  const figure = backlog.value.toLocaleString();
+  const figure = formatNumber(backlog.value);
   return backlog.accuracy === 'ESTIMATE' ? `≈ ${figure}` : figure;
 }
 

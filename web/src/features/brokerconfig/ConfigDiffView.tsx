@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { MultiSelect, SegmentedControl, Text, TextInput } from '@mantine/core';
+import { MultiSelect, SegmentedControl, Stack, Text, TextInput } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
@@ -138,7 +138,15 @@ export function ConfigDiffView() {
     <Page fill={data?.comparable}>
       <PageHeader
         title="Config diff"
-        description="Every node's broker configuration set against the majority, so the node that differs stands out."
+        description={
+          <>
+            Each node against the majority. What you declared is compared under{' '}
+            <Link to={`/clusters/${clusterId}/artemis/configuration`} className={linkClasses.link}>
+              Configuration
+            </Link>
+            .
+          </>
+        }
       />
 
       {diff.isPending ? <LoadingState label="Comparing the nodes" blockSize="20rem" /> : null}
@@ -148,7 +156,7 @@ export function ConfigDiffView() {
 
       {data?.comparable ? (
         <>
-          <div>
+          <Stack gap="xs">
             <Text size="sm" fw="strong">
               {summaryWords(data)}
             </Text>
@@ -158,14 +166,7 @@ export function ConfigDiffView() {
                 {note}
               </Text>
             ))}
-            <Text size="sm" c="dimmed">
-              This compares the nodes with each other; the{' '}
-              <Link to={`/clusters/${clusterId}/artemis/configuration`} className={linkClasses.link}>
-                declared configuration
-              </Link>{' '}
-              reports drift of every live node against what you declared.
-            </Text>
-          </div>
+          </Stack>
 
           <Toolbar
             label="Comparison filters"

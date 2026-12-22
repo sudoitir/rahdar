@@ -191,6 +191,33 @@ class AlertDeliveryIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theEndOfARequestWaitsForTheNoticeThatItWasMadeAndOtherNoticesDoNot() {
+        UUID request = UUID.randomUUID();
+        long made = notice(request);
+        long ended = notice(request);
+        long another = notice(UUID.randomUUID());
+        long aboutNothing = notice(null);
+
+        assertThat(queue.claim(healthy, LIMIT)).map(Claimed::seq).contains(made);
+        assertThat(queue.claim(healthy, LIMIT)).map(Claimed::seq).contains(another);
+        assertThat(queue.claim(healthy, LIMIT)).map(Claimed::seq).contains(aboutNothing);
+        assertThat(queue.claim(healthy, LIMIT)).isEmpty();
+
+        due(made);
+        queue.sent(queue.claim(healthy, LIMIT).orElseThrow());
+        assertThat(queue.claim(healthy, LIMIT)).map(Claimed::seq).contains(ended);
+    }
+
+    private long notice(UUID subject) {
+        return jdbc.queryForObject(
+                "INSERT INTO alert_delivery (kind, source, channel_id, subject_id, payload)"
+                        + " VALUES ('notice', 'approvals', ?, ?, '{}') RETURNING seq",
+                Long.class,
+                healthy,
+                subject);
+    }
+
+    @Test
     void aFailureAfterTheLeaseIsIgnoredAndASuccessIsNot() {
         long seq = alert(healthy);
         Claimed late = queue.claim(healthy, LIMIT).orElseThrow();

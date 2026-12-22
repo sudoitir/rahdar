@@ -7,6 +7,7 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Section } from '../../ui/Section.tsx';
+import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { useClusters } from '../clusters/index.ts';
 import { useAccessCheck, type AccessCheckView } from './api.ts';
@@ -54,9 +55,9 @@ export function AccessCheckDrawer({
       title={user ? `Access check for ${user.username}` : ''}
     >
       {user ? (
-        <Stack gap="xl">
+        <Stack gap="var(--as-space-group)">
           <AccessCheck userId={user.id} place={place} />
-          <Section title="Role grants" headingLevel={3} description="The roles this user holds, at each scope.">
+          <Section title="Role grants" headingLevel={3}>
             <RoleGrants userId={user.id} />
           </Section>
         </Stack>
@@ -86,7 +87,7 @@ function AccessCheck({ userId, place }: Readonly<{ userId: string; place?: Where
     <Section
       title="Access check"
       headingLevel={3}
-      description="Choose a cluster, and a subscription or destination on it, to see who gives this user each permission there."
+      description="Who gives this user each permission at the chosen place."
     >
       <form
         noValidate
@@ -109,7 +110,7 @@ function AccessCheck({ userId, place }: Readonly<{ userId: string; place?: Where
             />
           </FieldRow>
           {/* The kind first, then the name it qualifies, read as one phrase: "Subscription orders". */}
-          <FieldRow>
+          <div>
             <KindField
               label="Kind"
               data={[
@@ -120,6 +121,8 @@ function AccessCheck({ userId, place }: Readonly<{ userId: string; place?: Where
               onChange={(kind) => setDraft({ ...draft, kind })}
               disabled={!draft.clusterId}
             />
+          </div>
+          <FieldRow>
             <TextInput
               label={draft.kind === 'SUBSCRIPTION' ? 'Subscription' : 'Destination'}
               description={draft.clusterId ? 'Leave empty to check the cluster as a whole.' : 'Choose a cluster first.'}
@@ -139,23 +142,28 @@ function AccessCheck({ userId, place }: Readonly<{ userId: string; place?: Where
       {result.isPending ? <LoadingState label="Checking access" blockSize="12rem" /> : null}
       {result.isError ? <ErrorState error={result.error} onRetry={() => void result.refetch()} /> : null}
       {result.data ? (
-        <Stack gap="sm">
+        <Stack gap="var(--as-space-controls)">
           <Text size="sm" role="status">
             {allowed} of {result.data.length} permissions are allowed on {placeText(asked, askedCluster)}.
           </Text>
-          <FieldRow>
-            <TextInput
-              label="Filter by permission"
-              leftSection={<IconSearch size="1rem" aria-hidden />}
-              value={query}
-              onChange={(e) => setQuery(e.currentTarget.value)}
-            />
-            <Switch
-              label="Allowed only"
-              checked={allowedOnly}
-              onChange={(e) => setAllowedOnly(e.currentTarget.checked)}
-            />
-          </FieldRow>
+          <Toolbar
+            label="Permission filters"
+            start={
+              <>
+                <TextInput
+                  label="Filter by permission"
+                  leftSection={<IconSearch size="1rem" aria-hidden />}
+                  value={query}
+                  onChange={(e) => setQuery(e.currentTarget.value)}
+                />
+                <Switch
+                  label="Allowed only"
+                  checked={allowedOnly}
+                  onChange={(e) => setAllowedOnly(e.currentTarget.checked)}
+                />
+              </>
+            }
+          />
           <DataTable
             variant="static"
             label={`Access on ${placeText(asked, askedCluster)}`}

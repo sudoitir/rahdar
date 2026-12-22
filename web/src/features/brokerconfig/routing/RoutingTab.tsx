@@ -15,6 +15,7 @@ import { RoutingCanvas, type Compose } from './RoutingCanvas.tsx';
 import { RoutingInspector } from './RoutingInspector.tsx';
 import { anchorCandidates, buildRoutingGraph, GRAPH_BOUND, regionAround } from './routingGraph.ts';
 import classes from './RoutingCanvas.module.css';
+import { formatNumber } from '../../../ui/number.ts';
 
 /** What a drag proposed, until its editor is closed. Nothing is written until the document is saved. */
 type Proposal =
@@ -167,7 +168,7 @@ export function RoutingTab({
         <EmptyState
           kind="empty"
           title="Nothing to draw yet"
-          description="The builder draws this cluster's declared routing — addresses, their queues, and the diverts and bridges between them — beside what the brokers report. Nothing is declared yet, and no node has reported anything that is not. Add a queue to start, or adopt what the cluster runs from the Configuration screen."
+          description="Nothing is declared, and no node reports more. Add a queue, or adopt what the cluster runs under Configuration."
           action={addQueueButton}
         />
         {editors}
@@ -181,10 +182,10 @@ export function RoutingTab({
     <Stack gap="sm">
       {bounded.hidden > 0 ? (
         <Notice tone="info" title="Showing a bounded region of the graph">
-          This cluster's routing has {whole.nodes.length} elements, more than the {GRAPH_BOUND} this canvas draws at
-          once. It is showing the {graph.nodes.length} reachable from {anchorName ?? 'the first address'};{' '}
-          {bounded.hidden} elements are not drawn. Every one of them is on the Configuration screen's declaration
-          sections. Choose another address to draw the region around in the toolbar.
+          This cluster's routing has {formatNumber(whole.nodes.length)} elements, more than the {GRAPH_BOUND} this
+          canvas draws at once. It is showing the {graph.nodes.length} reachable from{' '}
+          {anchorName ?? 'the first address'}; {bounded.hidden} elements are not drawn. Every one of them is on the
+          Configuration screen's declaration sections. Choose another address to draw the region around in the toolbar.
         </Notice>
       ) : null}
 

@@ -5,6 +5,7 @@ import utcPlugin from 'dayjs/plugin/utc';
 import type { components } from '../api/schema.d.ts';
 import { displayZone } from '../time/timezone.ts';
 import { rangeSpec, type MetricRange } from '../time/ranges.ts';
+import { formatCompact, formatNumber, formatTenths } from '../../ui/number.ts';
 
 type MetricSeries = components['schemas']['MetricSeries'];
 
@@ -205,20 +206,15 @@ export function earliest(series: MetricSeries | undefined): number | null {
   return points[0].value;
 }
 
-// One locale, as every other number of the console: a browser's own would mix two ways of writing them on a page.
-const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
-const INTEGER = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
-const RATE = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-
 /** Depth runs to millions on a real cluster; an axis tick cannot carry the digits. A thousand is k, as on the lanes. */
 export function formatCount(value: number): string {
-  return COMPACT.format(value).replace('K', 'k');
+  return formatCompact(value);
 }
 
 export function formatExact(value: number): string {
-  return INTEGER.format(value);
+  return formatNumber(Math.round(value));
 }
 
 export function formatRate(value: number): string {
-  return RATE.format(value);
+  return formatTenths(value);
 }

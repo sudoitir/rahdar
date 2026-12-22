@@ -18,6 +18,7 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import { HangingTransactions } from './HangingTransactions.tsx';
 import { useAbortTransaction, usePreviewAbort, useTransactions, type AbortPreview, type Transaction } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const ABORT: ActionVerb = { verb: 'Abort', past: 'Aborted', progressive: 'Aborting' };
 
@@ -129,10 +130,10 @@ function transactionColumns(
     {
       id: 'state',
       header: 'State',
-      accessor: (transaction) => (transaction.hanging ? `${transaction.state} (hanging)` : transaction.state),
+      accessor: (transaction) => (transaction.hanging ? `${transaction.state} (overdue)` : transaction.state),
       cell: (transaction) => (
         <StatusBadge tone={transaction.hanging ? 'warning' : 'neutral'}>
-          {transaction.hanging ? `${transaction.state}, hanging` : transaction.state}
+          {transaction.hanging ? `${transaction.state}, overdue` : transaction.state}
         </StatusBadge>
       ),
       kind: 'status',
@@ -158,7 +159,8 @@ function transactionColumns(
     {
       id: 'abort',
       header: 'Change',
-      accessor: () => '',
+      accessor: () => 'Abort…',
+      min: 10,
       cell: (transaction) => (
         <PermissionGate verdict={gate} what={`aborting ${transaction.id}`}>
           <Button
@@ -179,8 +181,9 @@ function transactionColumns(
 }
 
 /**
- * The transactional ids of a Kafka cluster: state, timeout and the partitions a hanging transaction holds back.
- * A hanging transaction is the one that stops consumers reading past it; aborting it is gated and previewed.
+ * The transactional ids of a Kafka cluster: state, timeout and the partitions an overdue transaction holds back.
+ * Overdue is what the coordinator knows of and ends by itself after its timeout; hanging is what it has lost, below.
+ * Either stops consumers reading past it; an abort is gated and previewed.
  */
 export function TransactionsView() {
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };
@@ -192,12 +195,12 @@ export function TransactionsView() {
 
   const columns = useMemo(() => transactionColumns(now, gate, setAborting), [gate, now]);
 
-  const hanging = transactions.data?.data.filter((t) => t.hanging) ?? [];
+  const overdue = transactions.data?.data.filter((t) => t.hanging) ?? [];
   return (
     <Page>
       <PageHeader
         title="Transactions"
-        description="Producers that write atomically. A transaction that never finishes holds back every consumer that reads committed records past it. The coordinator aborts one that outlives its timeout; the ones it does not know are found below."
+        description="One that never finishes holds back every consumer that reads committed records."
       />
       <DataTable
         label="Transactions"
@@ -216,14 +219,17 @@ export function TransactionsView() {
           <EmptyState
             kind="empty"
             title="No transactional producers"
-            description="A producer with a transactional id appears here once it has begun a transaction. None has, or the cluster keeps none."
+            description="A producer with a transactional id appears once it begins a transaction."
           />
         }
       />
-      {hanging.length > 0 ? (
-        <Notice tone="warning" title={`${hanging.length} hanging transaction${hanging.length === 1 ? '' : 's'}`}>
-          A hanging transaction is past its timeout, so the coordinator aborts it by itself. Until it does, it blocks
-          the partitions listed beside it.
+      {overdue.length > 0 ? (
+        <Notice
+          tone="warning"
+          title={`${formatNumber(overdue.length)} overdue transaction${overdue.length === 1 ? '' : 's'}`}
+        >
+          Past its timeout, so the coordinator aborts it by itself. Until it does, it blocks the partitions listed
+          beside it.
         </Notice>
       ) : null}
       <HangingTransactions clusterId={clusterId} />

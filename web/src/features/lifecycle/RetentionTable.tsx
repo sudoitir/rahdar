@@ -23,14 +23,10 @@ export function RetentionTable() {
 
   return (
     <Stack gap="sm">
-      <Text size="sm" c="dimmed">
-        Every store is purged to its retention by the nightly housekeeping run, in small batches, on one instance.
-        {canWrite ? ' Select a store to change its policy.' : ' Changing a policy needs the data:write permission.'}
-      </Text>
       <DataTable
         label="Stores"
         storageKey="data-stores"
-        height={{ maxRows: 12 }}
+        height={{ maxRows: 24 }}
         columns={columns}
         data={stores.data?.stores ?? []}
         rowKey={rowKey}
@@ -41,10 +37,14 @@ export function RetentionTable() {
           <EmptyState
             kind="empty"
             title="No store is registered"
-            description="A store is a table that grows with use, such as recorded events or samples, and has a retention and a quota. Rahdar's features and the plugins that keep data each register theirs, and none has registered one here yet. Enable such a feature or install such a plugin, and its store is listed here to set its policy."
+            description="A store is a table that grows with use. Each feature that keeps data lists its own here."
           />
         }
       />
+      <Text size="sm" c="dimmed">
+        The nightly run purges every store to its retention.
+        {canWrite ? ' Select a store to change its policy.' : ' Changing a policy needs the data:write permission.'}
+      </Text>
       <PolicyDialog store={editing} onClose={() => setEditing(null)} />
     </Stack>
   );

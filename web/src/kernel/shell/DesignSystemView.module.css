@@ -27,12 +27,12 @@
 .states {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
 }
 
 .frame {
   min-inline-size: 0;
-  padding: var(--mantine-spacing-lg);
+  padding: var(--as-space-card);
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--as-radius-surface);
   background: var(--as-surface);

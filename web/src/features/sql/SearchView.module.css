@@ -2,7 +2,7 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-controls);
   min-block-size: 0;
 }
 
@@ -54,7 +54,9 @@
 .idle {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--as-space-title);
+  /* A group of its own under the query. */
+  margin-block-start: calc(var(--as-space-title) - var(--as-space-controls));
   min-block-size: 0;
 }
 
@@ -62,7 +64,7 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: flex-start;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
 }
 
 /* The results zone fills the page below the action line. */
@@ -70,7 +72,7 @@
   display: flex;
   flex: 1 1 0;
   flex-direction: column;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
   /* At 200% zoom the query zone fills the window: the results keep a usable height and the page scrolls to them. */
   min-block-size: 22rem;
 }

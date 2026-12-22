@@ -184,7 +184,7 @@ export function TransfersView() {
     <Page fill>
       <PageHeader
         title="Message transfers"
-        description="Messages moved or copied between subscriptions on other nodes or clusters, newest first, each with its outcome."
+        description="Messages moved or copied to another node or cluster, newest first."
       />
       <Orphans clusterId={clusterId} />
       <DataTable
@@ -200,7 +200,7 @@ export function TransfersView() {
           <EmptyState
             kind="empty"
             title="No transfers yet"
-            description="A transfer moves or copies messages from a subscription to a subscription on another node or another cluster, after a preview that checks the target can accept them. None has been run from or to this cluster yet. Select messages on the Messages screen to start one."
+            description="Select messages in a subscription to move or copy them elsewhere. A preview comes first."
             action={
               <Link to={`/clusters/${clusterId}/subscriptions`} className={linkClasses.link}>
                 Go to Subscriptions

@@ -36,17 +36,25 @@ export function HistoryPanel({ clusterId }: Readonly<{ clusterId: string }>) {
         error={
           history.isError ? <ErrorState error={history.error} onRetry={() => void history.refetch()} /> : undefined
         }
+        toolbar={{
+          end: history.data ? (
+            <Pager
+              page={page}
+              pageSize={PAGE_SIZE}
+              total={history.data.count ?? 0}
+              onChange={setPage}
+              label="firings"
+            />
+          ) : undefined,
+        }}
         empty={
           <EmptyState
             kind="empty"
             title="No firings recorded yet"
-            description="A firing is recorded here when a rule on this cluster fires, and again when it resolves. None has fired yet."
+            description="A firing is recorded here when a rule on this cluster fires, and when it resolves."
           />
         }
       />
-      {history.data ? (
-        <Pager page={page} pageSize={PAGE_SIZE} total={history.data.count ?? 0} onChange={setPage} label="firings" />
-      ) : null}
     </>
   );
 }

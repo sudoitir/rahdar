@@ -109,9 +109,25 @@
   --as-row-h: var(--as-row-h-compact);
   --as-cell-pad: var(--as-cell-pad-compact);
 
-  /* Fields: the height of an extra-small Mantine control (Button size xs), for rows that hold its
-     place, and the reserved message line under a labelled input (rules below). */
-  --as-control-h-xs: calc(1.875rem * var(--mantine-scale));
+  /* The rhythm: one scale of space for every page (docs/design-system.md has the reason for each step). The parts in
+     ui/ own these; a page takes them by using the parts. */
+  /* From the application header to the title's line, and from the title block to the first content. */
+  --as-space-page-top: 1rem;
+  --as-space-title: 1rem;
+  /* A group and the next group, and the end of the page. */
+  --as-space-group: 2rem;
+  --as-space-page-end: 2rem;
+  /* A heading and what it heads; a row of controls and what it controls. */
+  --as-space-heading: 0.75rem;
+  --as-space-controls: 0.75rem;
+  /* Controls beside each other; a label and its field. */
+  --as-space-control: 0.5rem;
+  --as-space-label: 0.25rem;
+  /* Inside a card, on every side. */
+  --as-space-card: 1.25rem;
+
+  /* The one height of a control, and the reserved message line under a labelled input (rules below). */
+  --as-control-h: calc(1.875rem * var(--mantine-scale));
   --as-field-message-line: calc((var(--mantine-font-size-sm) - 0.125rem) * 1.2);
   --as-field-message-h: calc(var(--mantine-spacing-xs) / 2 + var(--as-field-message-line));
 
@@ -229,8 +245,7 @@
   --as-lane-danger: #e5604f;
   /* Words on a load. */
   --as-lane-ink: #0b1418;
-  /* The page's own measures: the title's line and the space on either side of the data. */
-  --as-title-h: 2.5rem;
+  /* The space on either side of the data. */
   --as-gutter: 2rem;
   /* A row of a list that is read, not worked through: a table's row is --as-row-h. */
   --as-list-row-h: 2rem;
@@ -364,6 +379,105 @@
   --as-grid-bleed: 0;
 }
 
+/* A dialog is drawn outside the page, and its body has padding as a page's column has. */
+.mantine-Modal-content,
+.mantine-Drawer-content {
+  --as-cell-bleed: 1;
+}
+
+/* One height for a control. A call site's xs, sm or md is the same control: two heights side by side read as a mistake,
+   and nothing on a page of data needs a taller one. Compact sizes stay for what sits in a table's row; in a row of
+   controls or beside a heading they take the one height too. */
+.mantine-Button-root {
+  --button-height-xs: var(--as-control-h);
+  --button-height-sm: var(--as-control-h);
+  --button-height-md: var(--as-control-h);
+  --button-padding-x-xs: 0.75rem;
+  --button-padding-x-sm: 0.75rem;
+  --button-padding-x-md: 0.75rem;
+}
+
+.mantine-Button-root:is(:not([data-size]), [data-size='xs'], [data-size='sm'], [data-size='md']) {
+  font-size: var(--mantine-font-size-sm);
+}
+
+/* The baseline of a button is its words', with an icon before them or not, so a row on one baseline is on one height. */
+.mantine-Button-label {
+  align-self: baseline;
+}
+
+.mantine-Input-wrapper {
+  --input-height-xs: var(--as-control-h);
+  --input-height-sm: var(--as-control-h);
+  --input-height-md: var(--as-control-h);
+  --input-padding-y-xs: 0.25rem;
+  --input-padding-y-sm: 0.25rem;
+  --input-padding-y-md: 0.25rem;
+}
+
+/* A field that holds what was picked is as tall with one pill as with none; more pills take more lines. */
+.mantine-Input-wrapper:has(.mantine-PillGroup-group) {
+  --input-padding-y-xs: 0.1875rem;
+  --input-padding-y-sm: 0.1875rem;
+  --input-padding-y-md: 0.1875rem;
+}
+
+/* A pill is one step from the page and from a field in both schemes; Mantine's own is the page's colour on dark. */
+:root .mantine-Pill-root {
+  background-color: var(--mantine-color-default-hover);
+}
+
+/* A frame round fields stands on the edges of the fields before and after it; the browser insets it by two pixels. */
+:root .mantine-Fieldset-root {
+  margin-inline: 0;
+}
+
+.mantine-SegmentedControl-root {
+  --sc-padding-xs: 0.0625rem 0.625rem;
+  --sc-padding-sm: 0.0625rem 0.625rem;
+  --sc-padding-md: 0.0625rem 0.625rem;
+}
+
+.mantine-SegmentedControl-label {
+  font-size: var(--mantine-font-size-sm);
+  line-height: 1.25rem;
+}
+
+/* Where a heading or a row of controls takes a table's own (ui/table/TableControlsHost.tsx). */
+[data-table-controls] {
+  display: contents;
+}
+
+[data-table-controls]:empty {
+  display: none;
+}
+
+:is([data-as-controls], [data-as-toolbar]) .mantine-Button-root {
+  --button-height-compact-xs: var(--as-control-h);
+  --button-height-compact-sm: var(--as-control-h);
+  --button-height-compact-md: var(--as-control-h);
+}
+
+/* A switch or a box in a row of controls stands on the row's middle; its words are on no field's baseline. */
+:is([data-as-controls], [data-as-toolbar]) :is(.mantine-Switch-root, .mantine-Checkbox-root, .mantine-Radio-root) {
+  display: flex;
+  align-items: center;
+  align-self: flex-end;
+  min-block-size: var(--as-control-h);
+}
+
+/* Controls beside each other are one step apart, whatever a call site's group says. */
+:is([data-as-controls], [data-as-toolbar]) .mantine-Group-root {
+  column-gap: var(--as-space-control);
+}
+
+:is([data-as-controls], [data-as-toolbar]) .mantine-ActionIcon-root {
+  --ai-size-xs: var(--as-control-h);
+  --ai-size-sm: var(--as-control-h);
+  --ai-size-md: var(--as-control-h);
+  --ai-size-lg: var(--as-control-h);
+}
+
 /* Fields. A labelled field keeps room under its input for one line of message, so a validation
    message appears without moving anything below or beside it; a longer one grows from there. The
    message is Mantine's error line (its own font size at line height 1.2) plus the gap Mantine opens
@@ -372,6 +486,17 @@
     [data-as-toolbar] *
   ) {
   padding-block-end: var(--as-field-message-h);
+}
+
+/* The label stands one step above its field. */
+.mantine-InputWrapper-label {
+  margin-block-end: var(--as-space-label);
+}
+
+/* A hint stands as near to the field under it as the label does to the hint: Mantine leaves half of that, on the field,
+   and the two margins are one. */
+.mantine-InputWrapper-description:has(+ .mantine-Input-wrapper) {
+  margin-block-end: var(--as-space-label);
 }
 
 .mantine-InputWrapper-error {
@@ -548,9 +673,4 @@ body {
 body,
 :is(button, input, optgroup, select, textarea) {
   font-variant-ligatures: none;
-}
-
-/* The primary action wears the corners of the mark: round where the road bends, square where it leaves. */
-.mantine-Button-root:is(:not([data-variant]), [data-variant='filled']) {
-  border-radius: 0.5rem 0.125rem;
 }

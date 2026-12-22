@@ -83,7 +83,9 @@ describe('BulkRunsView', () => {
     renderWithProviders(<BulkRunsView />);
 
     expect(await screen.findByText('No bulk runs yet')).toBeInTheDocument();
-    expect(screen.getByText(/pauses, resumes, purges or deletes many subscriptions at once/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Select subscriptions to pause, resume, purge or delete them together/),
+    ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Go to Subscriptions' })).toHaveAttribute(
       'href',
       '/clusters/c1/subscriptions',

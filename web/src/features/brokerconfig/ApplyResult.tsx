@@ -8,6 +8,7 @@ import { OutcomeSummary, type OutcomeRow } from '../../ui/NodeOutcomeSummary.tsx
 import { DataTable } from '../../ui/table/index.ts';
 import { stepColumns, type StepRow } from './stepColumns.tsx';
 import { wireSectionLabel } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const plural = (n: number) => (n === 1 ? '' : 's');
 
@@ -26,7 +27,7 @@ function verdictFor(o: ConfigApplyOutcomeView): { text: string; tone?: 'warning'
       return { text: `Nothing to do: every targeted node already matches revision ${o.revision}${suffix}` };
     }
     return {
-      text: `Would apply ${o.plan.stepCount} step${plural(o.plan.stepCount)} to ${targets.length} live node${plural(targets.length)}, canary first${suffix}`,
+      text: `Would apply ${formatNumber(o.plan.stepCount)} step${plural(o.plan.stepCount)} to ${targets.length} live node${plural(targets.length)}, canary first${suffix}`,
     };
   }
   switch (o.outcome) {
@@ -44,8 +45,8 @@ function verdictFor(o: ConfigApplyOutcomeView): { text: string; tone?: 'warning'
 /** Why a node shows no step: every one is already as declared, or none matches the filter. */
 function hiddenStepsNote(steps: { status: string }[]): string {
   const n = steps.length;
-  if (steps.every(isAlready)) return `all ${n} step${n === 1 ? ' is' : 's are'} already as declared.`;
-  return `none of its ${n} step${plural(n)} match the filter.`;
+  if (steps.every(isAlready)) return `all ${formatNumber(n)} step${n === 1 ? ' is' : 's are'} already as declared.`;
+  return `none of its ${formatNumber(n)} step${plural(n)} match the filter.`;
 }
 
 /** ", 3 already as declared" — the steps a broker already agrees with, when there are any. */
@@ -166,7 +167,7 @@ export function ApplyResult({
     <Stack gap="md">
       <OutcomeSummary verdict={verdict.text} verdictTone={verdict.tone} rows={outcome.nodes.map(nodeRow)} />
       {allKeys.length > 1 || alreadyCount > 0 ? (
-        <Group gap="xs" align="center" wrap="wrap">
+        <Group gap="sm" align="center" wrap="wrap">
           <Text size="sm" c="dimmed">
             Show
           </Text>
@@ -180,8 +181,8 @@ export function ApplyResult({
           {alreadyCount > 0 ? (
             <Button variant="subtle" size="compact-sm" onClick={() => setShowAlready((s) => !s)}>
               {showAlready
-                ? `Hide the ${alreadyCount} already as declared`
-                : `Show the ${alreadyCount} already as declared`}
+                ? `Hide the ${formatNumber(alreadyCount)} already as declared`
+                : `Show the ${formatNumber(alreadyCount)} already as declared`}
             </Button>
           ) : null}
           {filtering ? (
@@ -223,8 +224,8 @@ export function ApplyResult({
                   </Text>{' '}
                   <Text size="sm" c="dimmed" component="span">
                     {shown.length === node.steps.length
-                      ? `${node.steps.length} step${plural(node.steps.length)}`
-                      : `${shown.length} of ${node.steps.length} steps shown`}
+                      ? `${formatNumber(node.steps.length)} step${plural(node.steps.length)}`
+                      : `${formatNumber(shown.length)} of ${formatNumber(node.steps.length)} steps shown`}
                   </Text>
                 </Accordion.Control>
                 <Accordion.Panel>

@@ -260,7 +260,7 @@ export function EditSubscriptionForm({
             <Text size="xs" c="dimmed">
               {changed ? '' : 'Change at least one field to apply an update.'}
             </Text>
-            <Group gap="xs">
+            <Group gap="sm">
               <Button variant="default" size="xs" onClick={close}>
                 {result ? 'Close' : 'Cancel'}
               </Button>

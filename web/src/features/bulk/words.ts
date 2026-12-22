@@ -1,4 +1,5 @@
 import type { BulkItemView, BulkOperation, BulkRunView } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 type Tone = 'warning' | 'danger' | undefined;
 
@@ -37,7 +38,7 @@ export const OPERATIONS: Record<
   },
 };
 
-export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${formatNumber(n)} ${n === 1 ? one : many}`;
 
 /** The run's status in words; colour only where something went wrong. */
 export function runStatus(status: BulkRunView['status']): { text: string; tone: Tone } {

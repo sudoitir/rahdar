@@ -5,6 +5,7 @@ import { IconHistory, IconPencil, IconSend, IconTrash } from '@tabler/icons-reac
 import { elapsedLabel } from '../../kernel/time/time.ts';
 import link from '../../ui/InlineLink.module.css';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
+import { MiddleTruncate } from '../../ui/table/index.ts';
 import type { AlertDeliveryView, AlertRuleView, NotificationChannelView } from './api.ts';
 import classes from './Alerting.module.css';
 import { deliveryState } from './channelKinds.ts';
@@ -18,7 +19,7 @@ export function SeverityBadge({ severity }: Readonly<{ severity: string }>) {
   return <StatusBadge tone={tone}>{word}</StatusBadge>;
 }
 
-/** A rule's or firing's name, marked when it belongs to Rahdar itself rather than a cluster. */
+/** A rule's or firing's name on one line, its end kept, marked when it belongs to Rahdar itself rather than a cluster. */
 export function NameWithMark({
   name,
   clusterId,
@@ -33,12 +34,12 @@ export function NameWithMark({
   held?: boolean;
 }>) {
   return (
-    <span className={classes.inline}>
+    <span className={classes.named}>
       {alert === undefined ? (
-        name
+        <MiddleTruncate text={name} />
       ) : (
         <Link to={`/alerts/${alert}`} className={link.link}>
-          {name}
+          <MiddleTruncate text={name} />
         </Link>
       )}
       <InstallationBadge clusterId={clusterId} />

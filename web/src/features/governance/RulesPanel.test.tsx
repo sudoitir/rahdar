@@ -71,7 +71,7 @@ describe('RulesPanel', () => {
     renderRules();
 
     expect(await screen.findByText('authorization')).toBeInTheDocument();
-    expect(screen.getByText('Can be disabled, not deleted.')).toBeInTheDocument();
+    expect(screen.getByText('Cannot be deleted')).toBeInTheDocument();
     expect(screen.getByText('Drop (default)')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete the rule for authorization' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Delete the rule for customerEmail' })).toBeEnabled();

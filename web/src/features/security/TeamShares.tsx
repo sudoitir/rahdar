@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Fieldset, Select, Stack, TextInput } from '@mantine/core';
+import { Button, Fieldset, Select, Stack, TextInput, VisuallyHidden } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
@@ -22,6 +22,7 @@ import {
 } from './api.ts';
 import { KindField } from '../../ui/KindField.tsx';
 import { withNotice } from './outcomes.ts';
+import classes from './Security.module.css';
 import { useTeamAccess } from './teamAccess.ts';
 import { shareColumns } from './teamColumns.tsx';
 import { KIND_OPTIONS, patternFault, teamProblem } from './teamWords.ts';
@@ -55,11 +56,11 @@ export function TeamShares({ team }: Readonly<{ team: TeamView }>) {
   const uncovered = team.sharesOut.filter((s) => !s.covered);
 
   return (
-    <Stack gap="lg">
+    <Stack gap="var(--as-space-group)">
       <Section
         title="Shared with other teams"
         headingLevel={3}
-        description="Parts of what this team owns that other teams may use, at a team role."
+        description="What other teams may use, each at a team role."
       >
         {uncovered.length === 0 ? null : (
           <Notice title="Not covered" tone="warning">
@@ -79,7 +80,7 @@ export function TeamShares({ team }: Readonly<{ team: TeamView }>) {
             <EmptyState
               kind="empty"
               title="Nothing shared"
-              description="A share lets another team see or operate part of what this team owns, without owning it. Share a pattern below."
+              description="A share lets another team use part of what this team owns. Share a pattern below."
             />
           }
         />
@@ -92,16 +93,20 @@ export function TeamShares({ team }: Readonly<{ team: TeamView }>) {
             administrator.
           </Notice>
         )}
-        <Fieldset legend="New share" disabled={!userAdmin}>
+        <Fieldset
+          variant="unstyled"
+          bd={0}
+          p={0}
+          m={0}
+          legend={<VisuallyHidden>New share</VisuallyHidden>}
+          disabled={!userAdmin}
+          className={classes.form}
+        >
           <AddShare team={team} />
         </Fieldset>
       </Section>
 
-      <Section
-        title="Shared with this team"
-        headingLevel={3}
-        description="What other teams have shared with this one. Only the owning team can change a share."
-      >
+      <Section title="Shared with this team" headingLevel={3} description="Only the owning team can change a share.">
         <DataTable
           variant="static"
           label={`Shares with ${team.name} from other teams`}

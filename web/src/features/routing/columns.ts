@@ -3,7 +3,7 @@ import { createElement } from 'react';
 import { kindColumn, type Column } from '../../ui/table/index.ts';
 import type { RouteView } from './api.ts';
 import { NodesPresent, OwnerCell, RouteDirection, RouteState } from './cells.tsx';
-import { routeEnds, routeState } from './routeWords.ts';
+import { ownerWords, routeEnds, routeState } from './routeWords.ts';
 import { DeleteRouteCell } from './DivertActions.tsx';
 
 /** A figure only a link reports, summed over the nodes that carry it; blank for a route that has none. */
@@ -37,7 +37,8 @@ export function routeColumns(clusterId: string): Column<RouteView>[] {
       cell: (r) => createElement(RouteDirection, { route: r }),
       kind: 'identifier',
       priority: 'high',
-      min: 24,
+      // Where a message goes is what the page answers: less important columns leave before a usual pair of names is cut.
+      min: 40,
       max: 80,
     },
     {
@@ -67,10 +68,12 @@ export function routeColumns(clusterId: string): Column<RouteView>[] {
     {
       id: 'owner',
       header: 'Created by',
-      accessor: (r) => r.owner ?? '',
+      // What the cell shows, so the column is wide enough for the control.
+      accessor: ownerWords,
       cell: (r) => createElement(OwnerCell, { route: r }),
       kind: 'status',
       priority: 'low',
+      min: 30,
     },
     {
       id: 'nodes',
@@ -83,7 +86,8 @@ export function routeColumns(clusterId: string): Column<RouteView>[] {
     {
       id: 'action',
       header: 'Action',
-      accessor: () => '',
+      accessor: (r) => (r.owner === 'MESSAGE_CAPTURE' ? 'Owned by message capture' : 'Delete'),
+      min: 10,
       cell: (r) => createElement(DeleteRouteCell, { clusterId, route: r }),
       kind: 'status',
       priority: 'low',

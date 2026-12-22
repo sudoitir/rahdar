@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button, CopyButton, Group, List, Modal, Stack, Stepper, Text } from '@mantine/core';
+import { Button, CopyButton, List, Modal, Stack, Stepper, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
 
 import { request } from '../../kernel/api/request.ts';
 import { HoldToConfirm } from '../../ui/HoldToConfirm.tsx';
+import { DialogActions } from '../../ui/DialogActions.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import {
@@ -139,7 +140,7 @@ function ReviewActions({
 }: Readonly<{ plan: PluginPlanView; onCancel: () => void; onContinue: () => void }>) {
   const allowed = plan.trust.allowed;
   return (
-    <Group justify="flex-end">
+    <DialogActions>
       {allowed ? null : (
         <Text size="xs" c="dimmed">
           {blockedWords(plan)}
@@ -151,7 +152,7 @@ function ReviewActions({
       <Button disabled={!allowed} onClick={onContinue}>
         Continue
       </Button>
-    </Group>
+    </DialogActions>
   );
 }
 
@@ -339,11 +340,11 @@ export function InstallDialog({
           {plan && startedAt !== null ? (
             <Stack gap="md" mt="md">
               <ActivationProgress plan={plan} startedAt={startedAt} onOutcome={onOutcome} />
-              <Group justify="flex-end">
+              <DialogActions>
                 <Button variant={outcome === 'pending' ? 'default' : 'filled'} onClick={close}>
                   {outcome === 'pending' ? 'Close — it carries on' : 'Done'}
                 </Button>
-              </Group>
+              </DialogActions>
             </Stack>
           ) : null}
         </Stepper.Step>

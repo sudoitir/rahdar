@@ -67,49 +67,10 @@ export function FlowView() {
 
   const focus = parseFocus(search.focus);
   const rank: FlowRank = search.rank ?? 'IN';
-  const limit = search.limit ?? DEFAULT_LIMIT;
 
   return (
     <Page>
-      <PageHeader
-        title="Flow"
-        description="Who produces to which destination, how it routes into subscriptions, and who consumes it."
-      />
-
-      <Toolbar
-        label="Flow settings"
-        start={
-          <>
-            <Select
-              label="Rank paths by"
-              size="xs"
-              w="9.5rem"
-              allowDeselect={false}
-              data={FLOW_RANKS.map((value) => ({ value, label: RANK_LABELS[value] }))}
-              value={rank}
-              onChange={(value) => setSearch({ rank: value === 'IN' ? undefined : value })}
-            />
-            <Select
-              label="Group clients by"
-              size="xs"
-              w="9.5rem"
-              allowDeselect={false}
-              data={FLOW_GROUPINGS.map((value) => ({ value, label: GROUP_LABELS[value] }))}
-              value={search.groupBy ?? 'CLIENT_ID'}
-              onChange={(value) => setSearch({ groupBy: value === 'CLIENT_ID' ? undefined : (value as FlowGroupBy) })}
-            />
-            <Select
-              label="Show"
-              size="xs"
-              w="10.625rem"
-              allowDeselect={false}
-              data={FLOW_LIMITS.map((value) => ({ value: String(value), label: `${value} busiest paths` }))}
-              value={String(limit)}
-              onChange={(value) => setSearch({ limit: Number(value) === DEFAULT_LIMIT ? undefined : Number(value) })}
-            />
-          </>
-        }
-      />
+      <PageHeader title="Flow" description="Who produces where, how it routes, and who consumes it." />
 
       {focus ? (
         <Toolbar
@@ -351,7 +312,7 @@ function FlowMain({
       <EmptyState
         kind="filtered"
         title={`Nothing matches the focus ${data.focus.kind} ${data.focus.name}`}
-        description="It may have been deleted, or its clients disconnected since the link was shared. Clear the focus to see the busiest paths again."
+        description="It may have been deleted, or its clients disconnected."
         onClearFilters={() => setSearch({ focus: undefined, hops: undefined })}
       />
     );
@@ -379,7 +340,7 @@ function EmptyFlow({ unreachable }: Readonly<{ unreachable: string[] }>) {
       <EmptyState
         kind="unreachable"
         title="No flow to show, and some nodes did not answer"
-        description="Flow draws the clients producing to each destination, the subscriptions those destinations route into, and the clients consuming them. These nodes did not answer the last sweep, so this is an incomplete view rather than a cluster with no flow."
+        description="These nodes did not answer the last sweep, so flow may be missing here."
         nodes={unreachable}
       />
     );
@@ -388,14 +349,7 @@ function EmptyFlow({ unreachable }: Readonly<{ unreachable: string[] }>) {
     <EmptyState
       kind="empty"
       title="No flow to show yet"
-      description={
-        <>
-          Flow draws the clients producing to each destination, the subscriptions those destinations route into, and the
-          clients consuming them. This cluster has no subscriptions Rahdar has seen and no connected producers or
-          consumers. Clients appear here within one sampling interval of attaching, and new subscriptions appear once
-          the subscription sweep has read them.
-        </>
-      }
+      description="Rahdar has seen no subscription and no connected client. Clients appear within one sampling interval of attaching."
     />
   );
 }
@@ -424,6 +378,7 @@ function FlowViews({
 }>) {
   const [paused, setPaused] = useState(false);
   const tab = search.tab ?? 'graph';
+  const limit = search.limit ?? DEFAULT_LIMIT;
 
   return (
     <Section title="Paths">
@@ -444,9 +399,9 @@ function FlowViews({
             />
             <Select
               label="Find in this view"
-              placeholder="Client, destination or subscription"
+              placeholder="Client or destination name"
               size="xs"
-              w="16.25rem"
+              w="13rem"
               searchable
               clearable
               limit={30}
@@ -457,35 +412,62 @@ function FlowViews({
                 if (value) onFocusOn(value);
               }}
             />
+            <Select
+              label="Rank paths by"
+              size="xs"
+              w="8.5rem"
+              allowDeselect={false}
+              data={FLOW_RANKS.map((value) => ({ value, label: RANK_LABELS[value] }))}
+              value={search.rank ?? 'IN'}
+              onChange={(value) => setSearch({ rank: value === 'IN' ? undefined : value })}
+            />
+            <Select
+              label="Group clients by"
+              size="xs"
+              w="8.5rem"
+              allowDeselect={false}
+              data={FLOW_GROUPINGS.map((value) => ({ value, label: GROUP_LABELS[value] }))}
+              value={search.groupBy ?? 'CLIENT_ID'}
+              onChange={(value) => setSearch({ groupBy: value === 'CLIENT_ID' ? undefined : (value as FlowGroupBy) })}
+            />
+            <Select
+              label="Show"
+              size="xs"
+              w="10rem"
+              allowDeselect={false}
+              data={FLOW_LIMITS.map((value) => ({ value: String(value), label: `${value} busiest paths` }))}
+              value={String(limit)}
+              onChange={(value) => setSearch({ limit: Number(value) === DEFAULT_LIMIT ? undefined : Number(value) })}
+            />
           </>
         }
         end={tab === 'table' ? null : <MotionControl paused={paused} onToggle={() => setPaused((p) => !p)} />}
       />
 
-      <Group gap="xs" align="center" wrap="wrap">
-        <Text size="xs" c="dimmed" id="flow-layers">
-          Layers
-        </Text>
-        <Chip.Group
-          multiple
-          value={parseLayers(search.layers)}
-          onChange={(value) => setSearch({ layers: layersParam(value as never[]) })}
-        >
-          <Group gap="xs" wrap="wrap" role="group" aria-labelledby="flow-layers">
-            {FLOW_LAYERS.map((layer) => (
-              <Chip key={layer} value={layer} size="xs" variant="outline">
-                {LAYER_LABELS[layer]}
-              </Chip>
-            ))}
+      {/* Right above the view, so a table's own controls join this row. */}
+      <Toolbar
+        label="Layers"
+        start={
+          <Group gap="sm" align="center" wrap="wrap">
+            <Text size="xs" c="dimmed" id="flow-layers">
+              Layers
+            </Text>
+            <Chip.Group
+              multiple
+              value={parseLayers(search.layers)}
+              onChange={(value) => setSearch({ layers: layersParam(value as never[]) })}
+            >
+              <Group gap="sm" wrap="wrap" role="group" aria-labelledby="flow-layers">
+                {FLOW_LAYERS.map((layer) => (
+                  <Chip key={layer} value={layer} size="xs" variant="outline">
+                    {LAYER_LABELS[layer]}
+                  </Chip>
+                ))}
+              </Group>
+            </Chip.Group>
           </Group>
-        </Chip.Group>
-      </Group>
-
-      {(data.assumptions ?? []).map((assumption) => (
-        <Text key={assumption} size="xs" c="dimmed">
-          {assumption}
-        </Text>
-      ))}
+        }
+      />
 
       <FlowPane
         tab={tab}
@@ -500,6 +482,12 @@ function FlowViews({
         onCloseInspector={onCloseInspector}
         onFocusOn={onFocusOn}
       />
+
+      {(data.assumptions ?? []).map((assumption) => (
+        <Text key={assumption} size="xs" c="dimmed">
+          {assumption}
+        </Text>
+      ))}
     </Section>
   );
 }
@@ -587,15 +575,17 @@ function FlowPane({
           />
         </Splitter.Pane>
         <Splitter.Pane defaultSize={validSplit(split) ? split[1] : DEFAULT_SPLIT[1]} min={PANE_MIN} collapsible>
-          <FlowMonitorPane
-            clusterId={clusterId}
-            graph={data}
-            nodeId={selected}
-            range={search.range ?? '1h'}
-            breakdownPending={breakdownPending}
-            onRangeChange={(range: MetricRange) => setSearch({ range: range === '1h' ? undefined : range })}
-            onClear={onCloseInspector}
-          />
+          <div className={classes.monitor}>
+            <FlowMonitorPane
+              clusterId={clusterId}
+              graph={data}
+              nodeId={selected}
+              range={search.range ?? '1h'}
+              breakdownPending={breakdownPending}
+              onRangeChange={(range: MetricRange) => setSearch({ range: range === '1h' ? undefined : range })}
+              onClear={onCloseInspector}
+            />
+          </div>
         </Splitter.Pane>
       </Splitter>
     );

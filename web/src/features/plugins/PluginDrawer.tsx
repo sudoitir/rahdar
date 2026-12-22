@@ -30,6 +30,7 @@ import { bytes, dataColumns, historyColumns } from './drawerColumns.tsx';
 import styles from './Plugins.module.css';
 import { UnverifiedBadge } from './UnverifiedBadge.tsx';
 import { STATUS, count, licenseNeedsAction } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 type Pending = LifecycleAction | 'purge' | null;
 
@@ -290,7 +291,7 @@ function ActionsTab({
         .map((a) => (
           <Button
             key={a.key}
-            variant="default"
+            variant={a.key === 'uninstall' || a.key === 'purge' ? 'danger' : 'default'}
             className={styles.start}
             disabled={!canInstall}
             onClick={() => onPick(a.key)}
@@ -453,7 +454,7 @@ function Confirmations({
               <List.Item>
                 Schema <Code>{purgePlan.data.schema}</Code>:{' '}
                 {count(purgePlan.data.tables.length, 'table') ?? 'no tables'}, about{' '}
-                {purgePlan.data.tables.reduce((n, t) => n + Math.max(t.estimatedRows, 0), 0).toLocaleString()} rows,{' '}
+                {formatNumber(purgePlan.data.tables.reduce((n, t) => n + Math.max(t.estimatedRows, 0), 0))} rows,{' '}
                 {bytes(purgePlan.data.tables.reduce((n, t) => n + t.bytes, 0))}
               </List.Item>
               <List.Item>{count(purgePlan.data.grants, 'role grant') ?? 'no role grants'} of its permissions</List.Item>

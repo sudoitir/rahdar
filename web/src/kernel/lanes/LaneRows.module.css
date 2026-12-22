@@ -39,9 +39,10 @@
   font-size: inherit;
 }
 
-/* The channel without its roads. */
+/* The channel without its roads. Such a list spans clusters, so its names carry the cluster too and take what they can. */
 .rows[data-form='channel'] > .row {
-  grid-template-columns: minmax(8rem, 1fr) 6.5rem 4.5rem 7rem;
+  grid-template-columns: minmax(8rem, 1fr) 6rem 4.25rem 6.75rem;
+  column-gap: 0.75rem;
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -53,38 +54,54 @@
   }
 }
 
-/* One line: what stands beside the name wraps under it, out of sight, where no useful part of it fits. */
+/* One line: the name, the place it is found in, and the rest. The place keeps its room; the name shortens in its middle. */
 .name {
   display: flex;
-  flex-wrap: wrap;
   align-items: baseline;
   column-gap: 0.5rem;
   min-inline-size: 0;
-  max-block-size: 1lh;
   overflow: hidden;
   white-space: nowrap;
 }
 
-/* As wide as it is, and it wraps by its least width, not by its whole. */
-.name > .dim {
+.name > svg {
+  flex: none;
+}
+
+.name > .link {
+  flex: 0 1 auto;
+}
+
+/* Only a name longer than most of the column shortens too, so that neither is lost. */
+.name > .place {
+  flex: none;
+  max-inline-size: 60%;
+}
+
+/* What is left of the line. Each part wraps under it, out of sight, where no useful piece of it fits: by its least width,
+   not by its whole. The first, empty, piece keeps the line. */
+.rest {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  min-inline-size: 0;
+  max-block-size: 1lh;
+  overflow: hidden;
+}
+
+.rest::before {
+  content: '\200b';
+}
+
+.rest > .dim {
   flex: 1 1 0;
   max-inline-size: max-content;
 }
 
 /* What goes on after a comma stands on it. */
-.name > .dim + .dim {
+.name > .place + .rest {
   margin-inline-start: -0.5rem;
-}
-
-/* Where it is gives way before what it is. A name that shrank by a fraction of a pixel lost two letters to its ellipsis. */
-.name > .link {
-  flex: none;
-  max-inline-size: 100%;
-}
-
-/* Beside the tile of its node, which never stands on a line without it. */
-.name > svg + .link {
-  max-inline-size: calc(100% - 1.25rem);
 }
 
 .row svg {
@@ -171,6 +188,22 @@
   font-weight: var(--as-font-weight-regular);
 }
 
+/* Half of a smaller window leaves a name no room beside its cluster: the cluster then goes under it. */
+@container page (inline-size < 68rem) {
+  .rows:is([data-form='channel'], [data-form='bare']) > .row:not(.head) {
+    padding-block: 0.375rem;
+    line-height: var(--mantine-line-height-md);
+  }
+
+  .rows:is([data-form='channel'], [data-form='bare']) > .row > .name {
+    flex-wrap: wrap;
+  }
+
+  .rows:is([data-form='channel'], [data-form='bare']) > .row > .name > .place {
+    max-inline-size: 100%;
+  }
+}
+
 /* A narrow window, or 200% zoom: where a row is goes under what it is, and a lane that also says what moves goes under
    both. A lane that says only what waits is said by the figure. */
 @container page (inline-size < 40rem) {
@@ -183,7 +216,7 @@
   }
 
   .row:not(.stacked) > .name {
-    max-block-size: none;
+    flex-wrap: wrap;
   }
 
   .rows:not([data-form='lanes']) > .row > svg,

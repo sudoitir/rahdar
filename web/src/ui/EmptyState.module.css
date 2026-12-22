@@ -1,20 +1,20 @@
-/* What a view shows in place of rows. Start-aligned and quiet: it is read, not admired. */
+/* What a view shows in place of rows. Start-aligned and quiet: it is read, not admired. It starts on the edge the rows
+   would, which is the heading's. */
 
 .root {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--as-space-label);
   max-inline-size: 36rem;
-  padding-block: var(--mantine-spacing-xl);
-  padding-inline: var(--mantine-spacing-lg);
   min-inline-size: 0;
 }
 
 .title {
   font-weight: var(--as-font-weight-strong);
-  font-size: var(--mantine-font-size-lg);
-  line-height: var(--mantine-line-height-lg);
+  /* A section's heading is this size: what stands under one is never louder than it. */
+  font-size: var(--mantine-h2-font-size);
+  line-height: var(--mantine-h2-line-height);
   overflow-wrap: anywhere;
 }
 
@@ -33,6 +33,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mantine-spacing-sm);
-  margin-block-start: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
+  margin-block-start: var(--as-space-control);
 }

@@ -68,8 +68,13 @@
   stroke: var(--as-danger);
 }
 
+/* Drawn over its own mark where there is room on neither side, so it carries the page behind it. */
 .markLabel {
   fill: var(--as-danger);
+  stroke: var(--as-surface);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  paint-order: stroke;
   font-size: var(--as-font-size-xs);
   font-weight: var(--as-font-weight-medium);
 }

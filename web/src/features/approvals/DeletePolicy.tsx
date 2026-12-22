@@ -7,10 +7,11 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { useChangePolicy, useDecider, usePolicyPreview, type Policy } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const DELETE: ActionVerb = { verb: 'Delete', past: 'Deleted', progressive: 'Deleting' };
 
-const requests = (count: number) => `${count.toLocaleString('en-US')} open ${count === 1 ? 'request' : 'requests'}`;
+const requests = (count: number) => `${formatNumber(count)} open ${count === 1 ? 'request' : 'requests'}`;
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 

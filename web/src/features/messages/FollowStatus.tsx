@@ -4,8 +4,9 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { MAX_FOLLOW_ROWS, type LogTail } from './useLogTail.ts';
+import { formatNumber } from '../../ui/number.ts';
 
-const count = (value: number) => value.toLocaleString('en-US');
+const count = formatNumber;
 const records = (value: number) => `${count(value)} record${value === 1 ? '' : 's'}`;
 
 /** The most gaps said one by one; the rest are counted. */

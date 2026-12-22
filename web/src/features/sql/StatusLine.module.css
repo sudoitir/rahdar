@@ -61,6 +61,11 @@
   margin-inline-start: auto;
 }
 
+/* The quiet button at the end: its words end where the row does. */
+.actions > :last-child {
+  margin-inline-end: calc(var(--button-padding-x) * -1);
+}
+
 /* The view filter: a dashed outline, visibly unlike the query echo's solid one. */
 .filter {
   display: inline-flex;

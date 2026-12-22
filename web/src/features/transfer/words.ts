@@ -6,10 +6,11 @@ import type {
   TransferRunView,
   TransferState,
 } from './api.ts';
+import { formatNumber, formatTenths } from '../../ui/number.ts';
 
 export type Tone = 'warning' | 'danger' | undefined;
 
-export const plural = (n: number, one: string, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+export const plural = (n: number, one: string, many = `${one}s`) => `${formatNumber(n)} ${n === 1 ? one : many}`;
 
 /** Where a re-driven record's target came from, as the qualifier of "To <topic> · …". A name is only a guess. */
 export const RESOLUTION_BASIS = {
@@ -35,9 +36,7 @@ export function bytes(n: number | null | undefined): string {
     value /= 1000;
     unit += 1;
   }
-  return unit === 0
-    ? plural(n, 'byte')
-    : `${value.toLocaleString(undefined, { maximumFractionDigits: 1 })} ${units[unit]}`;
+  return unit === 0 ? plural(n, 'byte') : `${formatTenths(value)} ${units[unit]}`;
 }
 
 /** The run's state in words; colour only where something went wrong or needs the operator. */

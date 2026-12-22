@@ -294,7 +294,7 @@ export function CreateDivertAction({ clusterId }: Readonly<{ clusterId: string }
     <>
       {gate ? (
         <PermissionGate verdict={gate} what="creating a divert">
-          <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => setOpen(true)}>
+          <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setOpen(true)}>
             Create divert
           </Button>
         </PermissionGate>

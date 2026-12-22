@@ -2,8 +2,11 @@ package io.github.sudoitir.rahdar.kernel.approval.policy;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.NoticeRoute;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policy;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Version;
+import io.github.sudoitir.rahdar.kernel.gate.HeldEvent;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -34,9 +37,16 @@ public record ApprovalPolicyFile(
         @Schema(
                 nullable = true,
                 description =
-                        "Reserved for which channels are told about requests. An import does not read it yet and says how many"
-                                + " entries it passed over.")
-        List<Map<String, Object>> notificationRoutes) {
+                        "Which notification channels are told about approval requests. Absent says nothing about them.")
+        List<FileRoute> notificationRoutes,
+
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        @Schema(
+                nullable = true,
+                description =
+                        "Written by an approval plugin: its permission whose holders manage its policies. An import uses it when"
+                                + " the request names none. An export of the policies here leaves it out.")
+        String managePermission) {
 
     public static final String FORMAT = "approval-policies";
     public static final int FORMAT_VERSION = 1;
@@ -70,7 +80,47 @@ public record ApprovalPolicyFile(
             @Schema(requiredMode = REQUIRED, description = "What it says; for a deletion, what it said until then.")
             ApprovalPolicyRequest policy) {}
 
-    static ApprovalPolicyFile of(List<PolicyVersion> versions, Instant now) {
+    /** How much a channel is told. */
+    public enum RouteContent {
+        SUMMARY,
+        MINIMAL
+    }
+
+    /** What a channel can be told about, under the names of {@link HeldEvent.Kind}. */
+    public enum RouteEvent {
+        REQUESTED,
+        APPROVED,
+        REJECTED,
+        CANCELLED,
+        EXPIRED,
+        SUCCEEDED,
+        FAILED,
+        REFUSED,
+        OUTCOME_UNKNOWN
+    }
+
+    @Schema(name = "ApprovalPolicyFileRoute")
+    public record FileRoute(
+            @Schema(requiredMode = REQUIRED, description = "The id of the notification channel.")
+            UUID channelId,
+
+            @Schema(requiredMode = REQUIRED, description = "What it is told about.")
+            List<RouteEvent> events,
+
+            @Schema(
+                    description =
+                            "SUMMARY says what is asked, by whom and where. MINIMAL says only that there is a request and what"
+                                    + " became of it. MINIMAL when absent.")
+            RouteContent content,
+
+            @Schema(description = "Only about clusters in these environments. Any when absent or empty.")
+            List<UUID> environmentIds,
+
+            @Schema(description = "Only about these clusters. Any when absent or empty.")
+            List<UUID> clusterIds) {}
+
+    /** @param routes {@code null} to say nothing about them */
+    static ApprovalPolicyFile of(List<PolicyVersion> versions, List<NoticeRoute> routes, Instant now) {
         Map<UUID, List<FileVersion>> byPolicy = new LinkedHashMap<>();
         versions.forEach(version -> byPolicy.computeIfAbsent(version.policyId(), _ -> new ArrayList<>())
                 .add(fileVersion(version)));
@@ -81,7 +131,21 @@ public record ApprovalPolicyFile(
                 byPolicy.entrySet().stream()
                         .map(policy -> new FilePolicy(policy.getKey(), List.copyOf(policy.getValue())))
                         .toList(),
+                routes == null
+                        ? null
+                        : routes.stream().map(ApprovalPolicyFile::fileRoute).toList(),
                 null);
+    }
+
+    private static FileRoute fileRoute(NoticeRoute route) {
+        return new FileRoute(
+                route.channelId(),
+                route.events().stream()
+                        .map(event -> RouteEvent.valueOf(event.name()))
+                        .toList(),
+                route.minimal() ? RouteContent.MINIMAL : RouteContent.SUMMARY,
+                route.environmentIds(),
+                route.clusterIds());
     }
 
     private static FileVersion fileVersion(PolicyVersion version) {
@@ -153,7 +217,28 @@ public record ApprovalPolicyFile(
                 says.mfaRequired());
     }
 
-    int routes() {
-        return notificationRoutes == null ? 0 : notificationRoutes.size();
+    private static List<HeldEvent.Kind> kinds(List<RouteEvent> events) {
+        return events == null
+                ? List.of()
+                : events.stream()
+                        .filter(Objects::nonNull)
+                        .map(event -> HeldEvent.Kind.valueOf(event.name()))
+                        .toList();
+    }
+
+    /** The routes in it, or {@code null} when it says nothing about them. */
+    List<NoticeRoute> readRoutes() {
+        return notificationRoutes == null
+                ? null
+                : notificationRoutes.stream()
+                        .map(route -> route == null
+                                ? new NoticeRoute(null, null, true, null, null)
+                                : new NoticeRoute(
+                                        route.channelId(),
+                                        kinds(route.events()),
+                                        route.content() != RouteContent.SUMMARY,
+                                        route.environmentIds(),
+                                        route.clusterIds()))
+                        .toList();
     }
 }

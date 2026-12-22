@@ -7,6 +7,7 @@ import type { ConsumerHealthView } from './api.ts';
 import { SubscriptionLink } from './cells.tsx';
 import { HealthVerdict } from './HealthVerdict.tsx';
 import { formatRate, trendWords, verdictText, waitedPhrase } from './verdict.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /**
  * The consumer-health grid's columns. The verdict and the subscription identify a row and are never
@@ -39,7 +40,8 @@ export function consumerHealthColumns(system?: string): Column<ConsumerHealthVie
       priority: 'essential',
       sortKey: 'subscription',
     },
-    kindColumn<ConsumerHealthView>(),
+    // Wide enough for its longest word, "Quorum queue".
+    { ...kindColumn<ConsumerHealthView>(), min: 12 },
     rabbit
       ? {
           id: 'vhost',
@@ -62,7 +64,7 @@ export function consumerHealthColumns(system?: string): Column<ConsumerHealthVie
     {
       id: 'depth',
       header: 'Depth',
-      accessor: (r) => r.depth ?? 'Unavailable',
+      accessor: (r) => (r.depth == null ? 'Unavailable' : formatNumber(r.depth)),
       kind: 'number',
       priority: 'high',
       sortKey: 'depth',

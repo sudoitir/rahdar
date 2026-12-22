@@ -8,6 +8,7 @@ import type {
   ConfigSecuritySettingView,
 } from './api.ts';
 import type { DescriptionItem } from '../../ui/DescriptionList.tsx';
+import { formatNumber } from '../../ui/number.ts';
 
 /**
  * Readable renderings of declared values. A declaration is JSON on the wire —
@@ -64,15 +65,15 @@ function prettyNumber(jsonName: string, value: number): string {
   }
   if (isBytes(jsonName)) {
     const b = bytes(value);
-    return b ? `${value.toLocaleString()} (${b})` : value.toLocaleString();
+    return b ? `${formatNumber(value)} (${b})` : formatNumber(value);
   }
   if (MILLIS.test(jsonName)) {
     const m = millis(value);
-    return m ? `${value.toLocaleString()} ms (${m})` : `${value.toLocaleString()} ms`;
+    return m ? `${formatNumber(value)} ms (${m})` : `${formatNumber(value)} ms`;
   }
   if (SECONDS.has(jsonName)) return `${value} s`;
   if (DAYS.has(jsonName)) return `${value} ${value === 1 ? 'day' : 'days'}`;
-  return value.toLocaleString();
+  return formatNumber(value);
 }
 
 /** A value with its reading: `104857600 (100 MiB)`, `2500 ms (2.5 s)`, `-1 (no limit)`. */
@@ -184,7 +185,7 @@ function queueFacts(q: ConfigAddressView['queues'][number]): string[] {
   if (q.purgeOnNoConsumers) facts.push('purge on no consumers');
   if (q.exclusive) facts.push('exclusive');
   if (q.nonDestructive) facts.push('non-destructive');
-  if (q.ringSize != null && q.ringSize !== -1) facts.push(`ring ${q.ringSize}`);
+  if (q.ringSize != null && q.ringSize !== -1) facts.push(`ring ${formatNumber(q.ringSize)}`);
   return facts;
 }
 

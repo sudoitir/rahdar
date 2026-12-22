@@ -26,3 +26,9 @@ export function routeState(r: RouteView): string {
   }
   return '';
 }
+
+/** The owner as the cell writes it, which sizes the column. */
+export function ownerWords(r: RouteView): string {
+  if (r.owner === 'MESSAGE_CAPTURE') return 'message capture';
+  return r.owner === 'OPERATOR' ? 'Rahdar — not in broker.xml' : 'not recorded';
+}

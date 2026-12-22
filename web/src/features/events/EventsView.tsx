@@ -26,6 +26,7 @@ import styles from './EventsView.module.css';
 import { eventColumns, occurredAt, subjectOf, summaryOf } from './columns.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const LIVE_BUFFER_MAX = 500;
 
@@ -97,7 +98,7 @@ function EventsEmpty({
       <EmptyState
         kind="filtered"
         title="No event matches these filters"
-        description="Events are recorded on this cluster, but none has this type or destination. Clear the filters to see them all."
+        description="Clear the filters to see every event."
         onClearFilters={onClearFilters}
       />
     );
@@ -111,7 +112,7 @@ function EventsEmpty({
             ? `${unreachable[0]} could not be reached`
             : `${unreachable.length} nodes could not be reached`
         }
-        description="Events from a node that does not answer are missing, so this is an incomplete view rather than a quiet cluster."
+        description="Events from a node that does not answer are missing here."
         nodes={unreachable}
       />
     );
@@ -120,7 +121,7 @@ function EventsEmpty({
     <EmptyState
       kind="empty"
       title="No broker events yet"
-      description="A broker event is a notification a broker raises when a consumer, channel, connection or binding is created or closed. Rahdar records them as they arrive and keeps them for a limited time, so the first appears here as soon as a client connects or consumes. Leave Live on to watch them as they happen."
+      description="The first appears as soon as a client connects or consumes."
     />
   );
 }
@@ -188,7 +189,6 @@ export function EventsView() {
   // Absolute timestamps here read the display zone from module state, so this
   // subscribes the view to a zone change (`app/timezone.ts`).
   const zone = useDisplayZone();
-  const columns = useMemo(() => eventColumns(zone), [zone]);
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };
   const search = useSearch({ strict: false }) as EventsSearch;
   const navigate = useNavigate();
@@ -239,6 +239,9 @@ export function EventsView() {
   const holdKey = `${page}|${search.type ?? ''}|${debouncedDestination}`;
   const [held, setHeld] = useState<{ key: string; rows: BrokerEventView[] } | null>(null);
   const shown = held?.key === holdKey ? held.rows : rows;
+  const remote = shown.some((e) => e.remoteAddress);
+  const summary = shown.some((e) => summaryOf(e) !== null);
+  const columns = useMemo(() => eventColumns(zone, { remote, summary }), [zone, remote, summary]);
   const onAtTopChange = (atTop: boolean) =>
     setHeld((prev) => {
       if (atTop) return null;
@@ -263,7 +266,7 @@ export function EventsView() {
     <Page fill>
       <PageHeader
         title="Events"
-        description="This cluster's broker notifications, newest first. Rahdar keeps them for a limited time."
+        description="Broker notifications, newest first, kept for a limited time."
         actions={<Switch label="Live" checked={live} onChange={(e) => setLive(e.currentTarget.checked)} />}
       />
 
@@ -285,7 +288,7 @@ export function EventsView() {
             <TextInput
               ref={filterRef}
               label="Filter by destination"
-              placeholder="Filter by destination"
+              placeholder="Destination name"
               value={destination}
               onChange={(e) => setDestination(e.currentTarget.value)}
               onBlur={() => setParam({ destination: debouncedDestination || undefined })}
@@ -316,8 +319,8 @@ export function EventsView() {
               <>
                 <StatusBadge tone="warning">Some events were dropped</StatusBadge>
                 <Text size="xs">
-                  {dropped} notification{dropped === 1 ? '' : 's'} arrived faster than the write buffer could be
-                  flushed. Raise <code>events.buffer-size</code> in settings if this persists.
+                  {formatNumber(dropped)} notification{dropped === 1 ? '' : 's'} arrived faster than the write buffer
+                  could be flushed. Raise <code>events.buffer-size</code> in settings if this persists.
                 </Text>
               </>
             ) : null,

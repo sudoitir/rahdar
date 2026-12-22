@@ -50,12 +50,11 @@ export function RegisterClusterPage() {
   } else {
     body = (
       <>
-        <Section title="System" description="The kind of broker the cluster runs.">
+        <Section title="Broker system">
           <Radio.Group
             value={selected?.id ?? ''}
             onChange={(id) => void navigate({ to: '.', search: { system: id }, replace: true })}
-            label="Broker system"
-            withAsterisk={false}
+            aria-label="Broker system"
           >
             <div className={classes.systems}>
               {list.map((s) => (
@@ -84,21 +83,13 @@ export function RegisterClusterPage() {
             <RegisterClusterForm system={selected} />
           </Section>
         ) : null}
-        {!chosen && !selected ? (
-          <Text size="sm" c="dimmed">
-            Choose the system to see what its connection needs.
-          </Text>
-        ) : null}
       </>
     );
   }
 
   return (
     <Page>
-      <PageHeader
-        title="Register a cluster"
-        description="A cluster is a set of brokers of one system that Rahdar watches and manages together. Rahdar finds the rest of the cluster from the addresses you give."
-      />
+      <PageHeader title="Register a cluster" description="Choose the system to see what its connection needs." />
       {body}
     </Page>
   );

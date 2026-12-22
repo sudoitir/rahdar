@@ -176,38 +176,36 @@ export function FreshnessBannerView({
         {message}
       </VisuallyHidden>
       <div className={styles.clip}>
-        <div className={styles.body}>
-          {shown && Icon ? (
-            <div className={styles.banner} data-shown={shown} inert={!open || undefined}>
-              <Icon size={ICON.lg} stroke={1.5} aria-hidden className={styles.icon} />
-              <Text size="sm" component="p" className={styles.text}>
-                <strong>{lead}</strong>
-                {restOf(shown, at, pending, cause)}
-              </Text>
-              {shown === 'paused' ? (
-                <Button size="xs" variant="default" onClick={onResume}>
-                  Resume
-                </Button>
-              ) : (
-                // Busy keeps its words: a spinner alone in an empty box says nothing of what is happening.
-                // While it works it stays at full contrast and ignores a second press, rather than fading to the
-                // disabled colour that would make its words hard to read.
-                <Button
-                  size="xs"
-                  variant="default"
-                  aria-disabled={busy || undefined}
-                  aria-busy={busy || undefined}
-                  leftSection={busy ? <LoadingState variant="inline" label="Retrying" /> : undefined}
-                  onClick={() => {
-                    if (!busy) onRetry();
-                  }}
-                >
-                  Retry now
-                </Button>
-              )}
-            </div>
-          ) : null}
-        </div>
+        {shown && Icon ? (
+          <div className={styles.banner} data-shown={shown} inert={!open || undefined}>
+            <Icon size={ICON.lg} stroke={1.5} aria-hidden className={styles.icon} />
+            <Text size="sm" component="p" className={styles.text}>
+              <strong>{lead}</strong>
+              {restOf(shown, at, pending, cause)}
+            </Text>
+            {shown === 'paused' ? (
+              <Button size="xs" variant="default" onClick={onResume}>
+                Resume
+              </Button>
+            ) : (
+              // Busy keeps its words: a spinner alone in an empty box says nothing of what is happening.
+              // While it works it stays at full contrast and ignores a second press, rather than fading to the
+              // disabled colour that would make its words hard to read.
+              <Button
+                size="xs"
+                variant="default"
+                aria-disabled={busy || undefined}
+                aria-busy={busy || undefined}
+                leftSection={busy ? <LoadingState variant="inline" label="Retrying" /> : undefined}
+                onClick={() => {
+                  if (!busy) onRetry();
+                }}
+              >
+                Retry now
+              </Button>
+            )}
+          </div>
+        ) : null}
       </div>
     </div>
   );

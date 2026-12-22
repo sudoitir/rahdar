@@ -6,6 +6,7 @@ import { DataTable, type Column } from '../../ui/table/index.ts';
 import { absoluteLabel } from '../time/time.ts';
 import type { Operation, OperationStep } from './api.ts';
 import { OUTCOME, actionWords } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const COLUMNS: Column<OperationStep>[] = [
   {
@@ -29,7 +30,7 @@ const COLUMNS: Column<OperationStep>[] = [
   {
     id: 'affected',
     header: 'Affected',
-    accessor: (s) => (s.affected == null ? '' : s.affected.toLocaleString('en-US')),
+    accessor: (s) => (s.affected == null ? '' : formatNumber(s.affected)),
     kind: 'number',
     priority: 'high',
   },
