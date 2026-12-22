@@ -22,11 +22,15 @@ import org.apache.kafka.clients.admin.AlterConfigsOptions;
 import org.apache.kafka.clients.admin.Config;
 import org.apache.kafka.clients.admin.ConfigEntry;
 import org.apache.kafka.clients.admin.ConfigEntry.ConfigSynonym;
+import org.apache.kafka.clients.admin.DescribeTransactionsOptions;
 import org.apache.kafka.clients.admin.MemberDescription;
 import org.apache.kafka.clients.admin.ShareMemberDescription;
+import org.apache.kafka.clients.admin.TransactionDescription;
 import org.apache.kafka.common.KafkaFuture;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.config.ConfigResource;
+import org.apache.kafka.common.errors.TransactionalIdAuthorizationException;
+import org.apache.kafka.common.errors.TransactionalIdNotFoundException;
 import org.springframework.stereotype.Component;
 
 /**
@@ -39,6 +43,11 @@ import org.springframework.stereotype.Component;
 class KafkaAdminReads implements SystemExtension {
 
     private static final Duration TIMEOUT = Duration.ofSeconds(30);
+
+    private static final Duration QUESTION_TIMEOUT = Duration.ofSeconds(10);
+
+    /** An id no application has: only a grant on every transactional id covers it. */
+    static final String UNUSED_TRANSACTIONAL_ID = "access-check-7f3c1e52-9b0d-4a86-b1f4-2d6e8c05a937";
 
     /** One setting as the broker describes it. */
     record Setting(
@@ -92,6 +101,35 @@ class KafkaAdminReads implements SystemExtension {
             return Optional.empty();
         } catch (IllegalArgumentException e) {
             return Optional.of(e.getMessage());
+        }
+    }
+
+    /**
+     * Whether the account may describe every transactional id. Kafka leaves the ones it may not describe out of its
+     * list of transactions without saying so, and refuses this question about an id nobody uses, which only a grant on
+     * all of them answers. Any other failure is thrown: it says nothing about the account. An allowed question makes
+     * the cluster create its transaction state topic, so ask only where a transaction has been seen.
+     */
+    boolean seesEveryTransactionalId(UUID clusterId) {
+        KafkaFuture<TransactionDescription> answer = admin(clusterId)
+                .describeTransactions(
+                        List.of(UNUSED_TRANSACTIONAL_ID),
+                        new DescribeTransactionsOptions().timeoutMs((int) QUESTION_TIMEOUT.toMillis()))
+                .description(UNUSED_TRANSACTIONAL_ID);
+        try {
+            answer.get(TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+            return true;
+        } catch (ExecutionException e) {
+            return switch (e.getCause()) {
+                case TransactionalIdNotFoundException _ -> true;
+                case TransactionalIdAuthorizationException _ -> false;
+                case Throwable other -> throw KafkaFailures.translate(KafkaErrors.of(other, null));
+            };
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Interrupted while waiting for the cluster.", e);
+        } catch (TimeoutException e) {
+            throw new IllegalStateException("The cluster did not answer in time.", e);
         }
     }
 

@@ -27,6 +27,7 @@ import io.github.sudoitir.openbroker.operation.PreconditionEnforcement;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
@@ -36,11 +37,13 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.KafkaHangingAborts.HangingAbortParams;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingAbortPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingTransaction;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingVerdict;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
 import org.junit.jupiter.api.Test;
 
 /** Hanging transactions are found on demand, aborted one partition at a time, and pinned to what was previewed. */
@@ -51,6 +54,7 @@ class KafkaHangingTransactionsTest {
     private final Resources resources = mock(Resources.class);
     private final Operations operations = mock(Operations.class);
     private final AuditService audit = mock(AuditService.class);
+    private final KafkaAdminReads admin = mock(KafkaAdminReads.class);
     private final KafkaHangingTransactions hanging;
     private final KafkaHangingAborts aborts;
 
@@ -62,7 +66,8 @@ class KafkaHangingTransactionsTest {
         when(connection.operations()).thenReturn(operations);
         when(audit.begin(any(), any(), any(), any(), any(), any(), any(), anyBoolean()))
                 .thenReturn(mock(AuditEvent.class));
-        hanging = new KafkaHangingTransactions(gateway, mock(ClusterAccessGuard.class));
+        hanging = new KafkaHangingTransactions(gateway, mock(ClusterAccessGuard.class), admin);
+        when(admin.seesEveryTransactionalId(CLUSTER)).thenReturn(true);
         aborts = new KafkaHangingAborts(hanging, gateway, mock(OperationGate.class), audit, mock(ActorResolver.class));
     }
 
@@ -89,6 +94,74 @@ class KafkaHangingTransactionsTest {
                         etag,
                         EtagBasis.CONFIGURATION,
                         PreconditionEnforcement.CHECKED_BEFORE));
+    }
+
+    private void found(Resource... rows) {
+        when(resources.read(any(ResourceQuery.class)))
+                .thenReturn(Partial.complete(new ResourcePage(List.of(rows), Optional.empty()), List.of()));
+    }
+
+    private void nothingWasAborted() {
+        verify(operations, never()).execute(any(), any(), any(), any());
+        verify(audit, never()).begin(any(), any(), any(), any(), any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void eachRowSaysWhetherItIsKnownToHang() {
+        found(resource("orders", 0, 4711));
+        when(admin.seesEveryTransactionalId(CLUSTER))
+                .thenReturn(true, false)
+                .thenThrow(new IllegalStateException("no answer"));
+
+        assertThat(hanging.find(CLUSTER, null, null, 10).data())
+                .extracting(HangingTransaction::verdict)
+                .containsExactly(HangingVerdict.HANGING);
+        assertThat(hanging.find(CLUSTER, null, null, 10).data())
+                .extracting(HangingTransaction::verdict)
+                .containsExactly(HangingVerdict.MAY_BE_RUNNING);
+        assertThat(hanging.find(CLUSTER, null, null, 10).data())
+                .extracting(HangingTransaction::verdict)
+                .containsExactly(HangingVerdict.NOT_CHECKED);
+    }
+
+    @Test
+    void nothingFoundAsksTheClusterNothingMore() {
+        found();
+
+        assertThat(hanging.find(CLUSTER, null, null, 10).data()).isEmpty();
+
+        verify(admin, never()).seesEveryTransactionalId(any());
+    }
+
+    @Test
+    void aTransactionThatMayBeRunningIsRefusedInThePreviewTheAbortAndAnApprovedReplay() {
+        previewIs(42, "e1");
+        when(admin.seesEveryTransactionalId(CLUSTER)).thenReturn(false);
+        HangingAbortParams params = new HangingAbortParams(CLUSTER, "orders", 0, 4711, "e1");
+
+        List<ThrowingCallable> paths = List.of(
+                () -> hanging.abortPreview(CLUSTER, "orders", 0, 4711),
+                () -> aborts.abort(CLUSTER, "orders", 0, 4711, "e1"),
+                () -> aborts.estimate(params),
+                () -> aborts.replay(params));
+        assertThat(paths)
+                .allSatisfy(path -> assertThatThrownBy(path)
+                        .isInstanceOfSatisfying(
+                                ConflictException.class,
+                                e -> assertThat(e.type()).isEqualTo(KafkaProblems.TRANSACTION_MAY_BE_RUNNING))
+                        .hasMessageContaining("Describe on every transactional id"));
+        nothingWasAborted();
+    }
+
+    @Test
+    void anAbortFailsWithTheCauseWhenTheClusterCannotSayWhatTheAccountSees() {
+        previewIs(42, "e1");
+        when(admin.seesEveryTransactionalId(CLUSTER)).thenThrow(new IllegalStateException("no answer"));
+
+        assertThatThrownBy(() -> aborts.replay(new HangingAbortParams(CLUSTER, "orders", 0, 4711, "e1")))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("no answer");
+        nothingWasAborted();
     }
 
     @Test

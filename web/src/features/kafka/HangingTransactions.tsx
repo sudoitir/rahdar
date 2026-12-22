@@ -144,6 +144,38 @@ function AbortHangingDialog({
   );
 }
 
+const GRANT = 'Describe on every transactional id (TransactionalId *)';
+
+/** Why a transaction that is not known to hang is not aborted: a running one would lose its records. */
+const NOT_KNOWN: Record<Exclude<HangingTransaction['verdict'], 'HANGING'>, string> = {
+  MAY_BE_RUNNING: `It may still be running. Grant the cluster's account ${GRANT}, then find again.`,
+  NOT_CHECKED: 'It may still be running: the cluster did not say what its account can see. Find again.',
+};
+
+/** The caller's own missing permission comes first: the grant on the cluster would not help them. */
+function rowGate(abortGate: GateVerdict, { verdict }: HangingTransaction): GateVerdict {
+  if (abortGate.kind === 'blocked' || verdict === 'HANGING') return abortGate;
+  return { kind: 'blocked', reason: NOT_KNOWN[verdict] };
+}
+
+function MayBeRunning({ items }: Readonly<{ items: HangingTransaction[] }>) {
+  if (items.some((t) => t.verdict === 'MAY_BE_RUNNING')) {
+    return (
+      <Notice tone="warning" title="Some of these may still be running">
+        Aborting a running transaction loses its records. To tell them apart, the cluster's account needs {GRANT}.
+      </Notice>
+    );
+  }
+  if (items.some((t) => t.verdict === 'NOT_CHECKED')) {
+    return (
+      <Notice tone="warning" title="Some of these may still be running">
+        The cluster did not say what its account can see. Find again before aborting.
+      </Notice>
+    );
+  }
+  return null;
+}
+
 function hangingColumns(
   abortGate: GateVerdict,
   onAbort: (transaction: HangingTransaction) => void,
@@ -185,7 +217,7 @@ function hangingColumns(
     {
       id: 'age',
       header: 'Last write',
-      description: 'How long ago the producer last wrote',
+      description: "By its last record's timestamp, which the application may set",
       accessor: (transaction) => orNotReported(transaction.ageMs, (age) => `${ageWords(age)} ago`),
       kind: 'number',
       priority: 'high',
@@ -194,21 +226,26 @@ function hangingColumns(
       id: 'abort',
       header: 'Change',
       accessor: () => '',
-      cell: (transaction) => (
-        <PermissionGate verdict={abortGate} what={`aborting the transaction on ${where(transaction)}`}>
-          <Button
-            size="compact-xs"
-            variant="danger"
-            disabled={abortGate.kind === 'blocked'}
-            aria-label={`Abort on ${where(transaction)}`}
-            onClick={() => onAbort(transaction)}
-          >
-            Abort…
-          </Button>
-        </PermissionGate>
-      ),
+      cell: (transaction) => {
+        const gate = rowGate(abortGate, transaction);
+        return (
+          <PermissionGate verdict={gate} what={`aborting the transaction on ${where(transaction)}`}>
+            <Button
+              size="compact-xs"
+              variant="danger"
+              disabled={gate.kind === 'blocked'}
+              aria-label={`Abort on ${where(transaction)}`}
+              onClick={() => onAbort(transaction)}
+            >
+              Abort…
+            </Button>
+          </PermissionGate>
+        );
+      },
       kind: 'status',
       priority: 'essential',
+      // Room for the button and the "Why?" beside it, which the column does not measure.
+      min: 18,
     },
   ];
 }
@@ -267,12 +304,13 @@ export function HangingTransactions({ clusterId }: Readonly<{ clusterId: string 
     );
   } else {
     body = (
-      <>
+      <Stack gap="sm">
         {find.isError ? (
           <Notice tone="warning" title="The search for more failed">
             <ErrorState variant="inline" error={find.error} />
           </Notice>
         ) : null}
+        <MayBeRunning items={items} />
         <DataTable
           label="Hanging transactions"
           storageKey="kafka.hanging"
@@ -300,7 +338,7 @@ export function HangingTransactions({ clusterId }: Readonly<{ clusterId: string 
             </Button>
           </div>
         ) : null}
-      </>
+      </Stack>
     );
   }
 

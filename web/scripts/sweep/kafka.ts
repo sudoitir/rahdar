@@ -432,6 +432,7 @@ const HANGING_FOUND = {
       startOffset: 120,
       recordsHeldBack: 842,
       ageMs: 540_000,
+      verdict: 'HANGING',
     },
     {
       id: 'kafka.hanging-transaction/payments/2/9',
@@ -442,6 +443,7 @@ const HANGING_FOUND = {
       startOffset: null,
       recordsHeldBack: null,
       ageMs: null,
+      verdict: 'MAY_BE_RUNNING',
     },
   ],
   pageSize: 100,

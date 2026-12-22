@@ -1123,6 +1123,12 @@
     "statuses" : [ 429 ],
     "title" : "Too many streams open"
   }, {
+    "description" : "The account may not describe every transactional id, so a transaction that is still running looks the same as a hanging one, and aborting it would lose its records. Nothing was aborted. Grant the account the Describe operation on every transactional id (resource TransactionalId, name *), then find the hanging transactions again.",
+    "module" : "system.kafka",
+    "slug" : "transaction-may-be-running",
+    "statuses" : [ 409 ],
+    "title" : "The transaction may still be running"
+  }, {
     "description" : "The transaction is not hanging, so it cannot be aborted. Only a transaction that has stopped making progress can be.",
     "module" : "system.kafka",
     "slug" : "transaction-not-hanging",

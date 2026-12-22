@@ -22,6 +22,7 @@ const ITEM = {
   startOffset: 120,
   recordsHeldBack: 842,
   ageMs: 540_000,
+  verdict: 'HANGING',
 };
 
 function serve(handlers: Parameters<typeof server.use> = []) {
@@ -72,6 +73,35 @@ describe('the hanging transactions', () => {
     expect(within(table).getByText('842')).toBeInTheDocument();
     expect(within(table).getByText('9 min ago')).toBeInTheDocument();
     expect(within(table).getAllByText('Not reported')).toHaveLength(2);
+  });
+
+  it.each([
+    ['MAY_BE_RUNNING', /needs Describe on every transactional id/, /Grant the cluster's account Describe/],
+    ['NOT_CHECKED', /Find again before aborting/, /did not say what its account can see. Find again/],
+  ])('keeps a row that may still be running (%s) and does not offer its abort', async (verdict, warning, reason) => {
+    serve([
+      http.post(FIND, () =>
+        HttpResponse.json(cursorPaged([ITEM, { ...ITEM, id: 'x', topic: 'payments', partition: 2, verdict }])),
+      ),
+    ]);
+    const user = userEvent.setup();
+    await find(user);
+    expect(await screen.findByText('Some of these may still be running')).toBeInTheDocument();
+    expect(screen.getByText(warning)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Abort on orders-0' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Abort on payments-2' })).toBeDisabled();
+
+    screen.getByRole('button', { name: 'Why aborting the transaction on payments-2 is unavailable' }).focus();
+    await user.keyboard('{Enter}');
+    expect(await screen.findByText(reason)).toBeInTheDocument();
+  });
+
+  it('warns of nothing when every transaction found is known to hang', async () => {
+    serve([http.post(FIND, () => HttpResponse.json(cursorPaged([ITEM])))]);
+    const user = userEvent.setup();
+    await find(user);
+    expect(await screen.findByRole('button', { name: 'Abort on orders-0' })).toBeEnabled();
+    expect(screen.queryByText('Some of these may still be running')).not.toBeInTheDocument();
   });
 
   it('says there are none, in words, when it looked and found none', async () => {

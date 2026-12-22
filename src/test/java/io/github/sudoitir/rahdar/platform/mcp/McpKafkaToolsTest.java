@@ -27,6 +27,7 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaOffsets;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTransactions;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingAbortPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingTransaction;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingVerdict;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetRow;
@@ -229,7 +230,8 @@ class McpKafkaToolsTest extends PostgresIntegrationTest {
                                 3L,
                                 100L,
                                 42L,
-                                3_600_000L)),
+                                3_600_000L,
+                                HangingVerdict.MAY_BE_RUNNING)),
                         50,
                         null));
 
@@ -243,7 +245,8 @@ class McpKafkaToolsTest extends PostgresIntegrationTest {
         assertThat(text(only))
                 .contains("payments-tx")
                 .doesNotContain("live-tx")
-                .contains("kafka.hanging-transaction/orders/0/4711");
+                .contains("kafka.hanging-transaction/orders/0/4711")
+                .contains("MAY_BE_RUNNING may still be running and is not aborted");
     }
 
     @Test

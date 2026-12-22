@@ -383,8 +383,25 @@ public final class KafkaViews {
                     description = "Records after its start that a read-committed consumer cannot reach.")
             Long recordsHeldBack,
 
-            @Schema(nullable = true, description = "Milliseconds since the producer last wrote.")
-            Long ageMs) {}
+            @Schema(
+                    nullable = true,
+                    description = "Milliseconds since the timestamp of the producer's last record, which its"
+                            + " application may have set.")
+            Long ageMs,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "HANGING: the coordinator does not know it. MAY_BE_RUNNING: the account may not"
+                            + " describe every transactional id, so it may still be running and is not aborted."
+                            + " NOT_CHECKED: whether the account may could not be read; find again.")
+            HangingVerdict verdict) {}
+
+    /** Whether a transaction found open on a partition is known to hang. */
+    public enum HangingVerdict {
+        HANGING,
+        MAY_BE_RUNNING,
+        NOT_CHECKED
+    }
 
     public record HangingAbortPreview(
             @Schema(requiredMode = REQUIRED) String topic,

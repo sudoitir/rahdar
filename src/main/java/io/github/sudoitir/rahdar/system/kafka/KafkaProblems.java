@@ -30,6 +30,12 @@ public final class KafkaProblems {
             "The transaction is not hanging, so it cannot be aborted. Only a transaction that has stopped making progress can be.",
             CONFLICT);
 
+    public static final ProblemType TRANSACTION_MAY_BE_RUNNING = ProblemType.define(
+            "transaction-may-be-running",
+            "The transaction may still be running",
+            "The account may not describe every transactional id, so a transaction that is still running looks the same as a hanging one, and aborting it would lose its records. Nothing was aborted. Grant the account the Describe operation on every transactional id (resource TransactionalId, name *), then find the hanging transactions again.",
+            CONFLICT);
+
     public static final ProblemType INVALID_CONFIG = ProblemType.define(
             "invalid-config",
             "Conflict",
