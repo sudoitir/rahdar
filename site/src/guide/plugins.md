@@ -702,9 +702,16 @@ named `<plugin id>:<name>`, and no two operations share a type or a parameters r
 - **The gate follows what is meant to be active, not what is running.** From the moment the provider is
   being installed, and while it is starting, has failed, needs a restart or is incompatible with this
   Rahdar, gated operations are not run and the caller is told approvals are unavailable. Only disabling
-  or uninstalling the provider disarms the gate. Updating or rolling back the provider keeps it armed.
+  or uninstalling the provider disarms the gate. Updating or rolling back the provider keeps it armed, and is refused
+  (`approval-provider-leaves`) when that version is not a provider.
 - **Removal is announced.** Disabling or uninstalling the provider publishes a `PluginStatusChanged`
   event inside the same transaction, so what depended on it is cancelled together with its removal.
+- **Its policies can move to Rahdar's own.** Inject `ApprovalHandOver` and call `stage` with every policy, all its versions,
+  and what your operation types are called in Rahdar; call it again after each change. They wait, and decide from the moment
+  the plugin is disabled. Roles that hold your approver permission get `approval:decide`. `preview` says what would happen,
+  and `withdraw` takes it back. Call it from a job or a request, never while the plugin starts.
+- **Disabling a provider that holds something** needs `acceptUnheld=true` when no policy of it was handed over, because
+  nothing is held afterwards. `GET /api/v1/admin/plugins/{id}/removal` says what follows.
 - Rahdar logs `approval-gate` at INFO when it boots and whenever the gate arms or disarms.
 
 **The approver's page.** Rahdar's own Approve and Reject sit on every request's page. A provider that

@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.feature.plugins;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
@@ -71,6 +73,7 @@ public class PluginAdministration {
     private final PluginTrust trust;
     private final PluginLicenseStore licenses;
     private final OperationGate gate;
+    private final ApprovalSwitch approvals;
 
     /** Why the caller cannot install right now, or empty when they can. */
     public Optional<PluginAccessDeniedException> installBlocker() {
@@ -202,26 +205,81 @@ public class PluginAdministration {
         });
     }
 
+    /**
+     * @param acceptUnheld whether changes may run without approval that the approval provider holds now, when it is among
+     *     the plugins that stop and its policies are not all taken over. Asked for before the request is held, and again
+     *     in the transaction that stops the plugin
+     */
     @Gated("plugin.disable")
-    public void disable(String id, boolean cascade) {
+    public void disable(String id, boolean cascade, boolean acceptUnheld) {
         requireInstaller();
+        approvals.requireReady(host.leaving(id, cascade), acceptUnheld);
         gate.run(
-                Operation.of(new PluginOperations.DisablePlugin(id, cascade)),
-                () -> audited("PLUGIN_DISABLE", id, Map.of("cascade", cascade), () -> {
-                    host.disable(id, cascade, actor().username());
+                Operation.of(new PluginOperations.DisablePlugin(id, cascade, acceptUnheld)),
+                () -> audited("PLUGIN_DISABLE", id, leaving(id, cascade), () -> {
+                    host.disable(
+                            id,
+                            cascade,
+                            actor().username(),
+                            plugin -> approvals.requireReadyNow(plugin, acceptUnheld));
                     return null;
                 }));
     }
 
+    /** @param acceptUnheld as for {@link #disable} */
     @Gated("plugin.uninstall")
-    public void uninstall(String id, boolean cascade) {
+    public void uninstall(String id, boolean cascade, boolean acceptUnheld) {
         requireInstaller();
+        approvals.requireReady(host.leaving(id, cascade), acceptUnheld);
         gate.run(
-                Operation.of(new PluginOperations.UninstallPlugin(id, cascade)),
-                () -> audited("PLUGIN_UNINSTALL", id, Map.of("cascade", cascade), () -> {
-                    host.uninstall(id, cascade, actor().username());
+                Operation.of(new PluginOperations.UninstallPlugin(id, cascade, acceptUnheld)),
+                () -> audited("PLUGIN_UNINSTALL", id, leaving(id, cascade), () -> {
+                    host.uninstall(
+                            id,
+                            cascade,
+                            actor().username(),
+                            plugin -> approvals.requireReadyNow(plugin, acceptUnheld));
                     return null;
                 }));
+    }
+
+    /** What follows for approvals when {@code id} is disabled or uninstalled; empty when it is not about them. */
+    public Optional<Outlook> approvalsWithout(String id, boolean cascade) {
+        requireInstaller();
+        if (host.status(id).isEmpty()) {
+            throw notFound("No installed plugin '" + id + "'.");
+        }
+        return approvals.outlook(host.leaving(id, cascade));
+    }
+
+    /** What the audit record says: for the approval provider, also who decides afterwards. */
+    private Map<String, Object> leaving(String id, boolean cascade) {
+        Map<String, Object> params = new HashMap<>();
+        params.put("cascade", cascade);
+        try {
+            approvals.outlook(host.leaving(id, cascade)).ifPresent(outlook -> {
+                params.put("approvalProvider", outlook.pluginId());
+                params.put(
+                        "policiesTakeOver",
+                        outlook.policies().stream()
+                                .map(policy -> policy.name() + " (" + policy.version() + ")")
+                                .toList());
+                params.put(
+                        "policiesNotTaken",
+                        outlook.notTaken().stream()
+                                .map(policy -> String.valueOf(policy.name()))
+                                .toList());
+                params.put(
+                        "granted",
+                        outlook.grants().stream()
+                                .map(grant -> grant.role() + ": " + grant.permission())
+                                .toList());
+            });
+        } catch (RuntimeException _) {
+            // Break-glass has to work also when this cannot be told.
+            params.put("approvalProvider", "could not be told");
+        }
+        return params;
     }
 
     /** A dry run is a read, is never gated and needs no step-up; the real purge does (the caller demands it). */

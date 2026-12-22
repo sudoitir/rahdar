@@ -1,6 +1,8 @@
 package io.github.sudoitir.rahdar.feature.plugins;
 
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
@@ -13,8 +15,10 @@ import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -33,15 +37,33 @@ class PluginOperations {
     private static final String LABEL_AUDIT = "Audit records";
     private static final String UNIT_PLUGIN = "plugin";
 
+    /** The most policies and requests a request to stop the approval provider lists one by one. */
+    private static final int SHOWN = 20;
+
     record ActivateUpload(String sha256, boolean acknowledge) {}
 
     record EnablePlugin(String id, boolean acknowledge) {}
 
     record RollbackPlugin(String id, boolean acknowledge) {}
 
-    record DisablePlugin(String id, boolean cascade) {}
+    /**
+     * @param acceptUnheld true or absent, never false, so that a request of a release that did not have it reads and
+     *     compares the same
+     */
+    record DisablePlugin(String id, boolean cascade, Boolean acceptUnheld) {
 
-    record UninstallPlugin(String id, boolean cascade) {}
+        DisablePlugin {
+            acceptUnheld = Boolean.TRUE.equals(acceptUnheld) ? Boolean.TRUE : null;
+        }
+    }
+
+    /** @param acceptUnheld as in {@link DisablePlugin} */
+    record UninstallPlugin(String id, boolean cascade, Boolean acceptUnheld) {
+
+        UninstallPlugin {
+            acceptUnheld = Boolean.TRUE.equals(acceptUnheld) ? Boolean.TRUE : null;
+        }
+    }
 
     record PurgePlugin(String id) {}
 
@@ -63,10 +85,15 @@ class PluginOperations {
     private final ObjectProvider<PluginHost> hosts;
 
     private final ApprovalProviderRegistry providers;
+    private final ObjectProvider<ApprovalSwitch> approvals;
 
-    PluginOperations(ObjectProvider<PluginHost> hosts, ApprovalProviderRegistry providers) {
+    PluginOperations(
+            ObjectProvider<PluginHost> hosts,
+            ApprovalProviderRegistry providers,
+            ObjectProvider<ApprovalSwitch> approvals) {
         this.hosts = hosts;
         this.providers = providers;
+        this.approvals = approvals;
     }
 
     @Bean
@@ -178,7 +205,7 @@ class PluginOperations {
 
             @Override
             public String summary(DisablePlugin p) {
-                return "Disable plugin " + p.id();
+                return "Disable plugin " + p.id() + whatFollows(outlook(p.id(), p.cascade()));
             }
 
             @Override
@@ -190,17 +217,18 @@ class PluginOperations {
                 if (mayHoldAudit(p.id())) {
                     rows.add(DisplayRow.of(LABEL_AUDIT, "none is deleted while the plugin is disabled"));
                 }
+                outlook(p.id(), p.cascade()).ifPresent(outlook -> rows.addAll(approvalRows(outlook)));
                 return List.copyOf(rows);
             }
 
             @Override
             public Effect estimate(DisablePlugin p) {
-                return new Effect(1, UNIT_PLUGIN, etag(p.id(), shaOf(p.id()), statusOf(p.id())), null);
+                return leavingEffect(p.id(), p.cascade());
             }
 
             @Override
             public void replay(DisablePlugin p) {
-                service.getObject().disable(p.id(), p.cascade());
+                service.getObject().disable(p.id(), p.cascade(), p.acceptUnheld() != null);
             }
         };
     }
@@ -215,7 +243,7 @@ class PluginOperations {
 
             @Override
             public String summary(UninstallPlugin p) {
-                return "Uninstall plugin " + p.id();
+                return "Uninstall plugin " + p.id() + whatFollows(outlook(p.id(), p.cascade()));
             }
 
             @Override
@@ -226,17 +254,18 @@ class PluginOperations {
                 if (mayHoldAudit(p.id())) {
                     rows.add(DisplayRow.of(LABEL_AUDIT, "the ones it holds back are no longer kept"));
                 }
+                outlook(p.id(), p.cascade()).ifPresent(outlook -> rows.addAll(approvalRows(outlook)));
                 return List.copyOf(rows);
             }
 
             @Override
             public Effect estimate(UninstallPlugin p) {
-                return new Effect(1, UNIT_PLUGIN, etag(p.id(), shaOf(p.id()), statusOf(p.id())), null);
+                return leavingEffect(p.id(), p.cascade());
             }
 
             @Override
             public void replay(UninstallPlugin p) {
-                service.getObject().uninstall(p.id(), p.cascade());
+                service.getObject().uninstall(p.id(), p.cascade(), p.acceptUnheld() != null);
             }
         };
     }
@@ -507,6 +536,86 @@ class PluginOperations {
         } catch (ApprovalUnavailableException _) {
             return true;
         }
+    }
+
+    // ---- when the approval provider stops -------------------------------------------------------------
+
+    private Optional<Outlook> outlook(String id, boolean cascade) {
+        return approvals.getObject().outlook(host().leaving(id, cascade));
+    }
+
+    private static String whatFollows(Optional<Outlook> outlook) {
+        return outlook.map(o -> {
+                    if (!o.policies().isEmpty()) {
+                        return ", after which the built-in approval policies decide";
+                    }
+                    return o.holdsNow() ? ", which turns approvals off" : "";
+                })
+                .orElse("");
+    }
+
+    /**
+     * Which policies take over is part of what is approved: when it changes before the request runs, it has to be asked for
+     * again. Which requests are open is not, because that changes all the time.
+     */
+    private Effect leavingEffect(String id, boolean cascade) {
+        Optional<Outlook> outlook = outlook(id, cascade);
+        if (outlook.isEmpty()) {
+            return new Effect(1, UNIT_PLUGIN, etag(id, shaOf(id), statusOf(id)), null);
+        }
+        Outlook follows = outlook.get();
+        String policies = follows.policies().stream()
+                .map(policy -> policy.id() + "@" + policy.version())
+                .collect(Collectors.joining(","));
+        String notTaken = follows.notTaken().stream()
+                .map(policy -> policy.id() + ":" + policy.reason())
+                .collect(Collectors.joining(","));
+        return new Effect(
+                1, UNIT_PLUGIN, etag(id, shaOf(id), statusOf(id), policies, notTaken), consequence(follows));
+    }
+
+    private static String consequence(Outlook follows) {
+        int count = follows.policies().size();
+        if (count == 0) {
+            return follows.holdsNow() ? "No change needs a second person afterwards." : null;
+        }
+        return count == 1 ? "1 approval policy takes over." : count + " approval policies take over.";
+    }
+
+    private static List<DisplayRow> approvalRows(Outlook follows) {
+        List<DisplayRow> rows = new ArrayList<>();
+        rows.add(new DisplayRow(
+                "Who decides about approvals",
+                "plugin " + follows.pluginId(),
+                follows.policies().isEmpty() ? "nobody: nothing is held" : "the built-in approval policies"));
+        shown(follows.policies())
+                .forEach(policy -> rows.add(DisplayRow.of(
+                        "Policy \"" + policy.name() + "\", version " + policy.version(), policy.says())));
+        more(follows.policies()).ifPresent(more -> rows.add(DisplayRow.of("More policies", more)));
+        shown(follows.notTaken())
+                .forEach(policy -> rows.add(DisplayRow.of("Not taken over: \"" + policy.name() + "\"", policy.reason())));
+        more(follows.notTaken()).ifPresent(more -> rows.add(DisplayRow.of("More that are not taken over", more)));
+        if (follows.handedOverAt() != null) {
+            rows.add(DisplayRow.of(
+                    "Policies handed over", follows.handedOverAt() + " by " + follows.handedOverBy()));
+        }
+        follows.grants()
+                .forEach(grant -> rows.add(DisplayRow.of("Role " + grant.role() + " gets", grant.permission())));
+        rows.add(DisplayRow.of(
+                "Open requests that are cancelled",
+                String.valueOf(follows.openRequests().size())));
+        shown(follows.openRequests())
+                .forEach(request -> rows.add(DisplayRow.of(
+                        "Cancelled, from " + request.requester().username(), request.summary())));
+        return rows;
+    }
+
+    private static <T> List<T> shown(List<T> all) {
+        return all.subList(0, Math.min(all.size(), SHOWN));
+    }
+
+    private static Optional<String> more(List<?> all) {
+        return all.size() > SHOWN ? Optional.of(String.valueOf(all.size() - SHOWN)) : Optional.empty();
     }
 
     private String pluginOf(ActivateUpload p) {

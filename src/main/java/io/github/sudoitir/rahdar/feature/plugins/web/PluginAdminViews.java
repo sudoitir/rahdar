@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.plugins.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginLicenseStore;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
@@ -9,6 +10,7 @@ import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 /** The plugin administration API's shapes (ADR-0099, ADR-0103). */
@@ -289,6 +291,89 @@ public final class PluginAdminViews {
                     requiredMode = REQUIRED,
                     allowableValues = {"ERROR", "WARNING"})
             String severity) {}
+
+    /** @param approvals what follows for approvals; null when the plugin does not decide about them */
+    public record PluginRemovalView(@Schema(nullable = true) PluginApprovalsView approvals) {
+
+        static PluginRemovalView of(Optional<Outlook> outlook) {
+            return new PluginRemovalView(outlook.map(PluginApprovalsView::of).orElse(null));
+        }
+    }
+
+    /**
+     * @param holdsNow whether the plugin holds anything now; true when it cannot say
+     * @param needsConfirmation something that is held now would run unheld, so {@code acceptUnheld=true} is needed
+     * @param obstacles why the plugin cannot be stopped now; break-glass passes them by
+     * @param handedOverAt when the plugin's policies were last handed over; absent when none wait
+     */
+    public record PluginApprovalsView(
+            @Schema(requiredMode = REQUIRED) String pluginId,
+            @Schema(requiredMode = REQUIRED) boolean holdsNow,
+            @Schema(requiredMode = REQUIRED) boolean needsConfirmation,
+            @Schema(requiredMode = REQUIRED) List<PolicyTakingOverView> policies,
+            @Schema(requiredMode = REQUIRED) List<PolicyNotTakenView> notTaken,
+            @Schema(requiredMode = REQUIRED) List<PluginRoleGrantView> grants,
+            @Schema(requiredMode = REQUIRED) List<CancelledRequestView> openRequests,
+            @Schema(requiredMode = REQUIRED) List<PluginProblemReasonView> obstacles,
+            @Schema(nullable = true) Instant handedOverAt,
+            @Schema(nullable = true) String handedOverBy) {
+
+        static PluginApprovalsView of(Outlook outlook) {
+            return new PluginApprovalsView(
+                    outlook.pluginId(),
+                    outlook.holdsNow(),
+                    outlook.needsConfirmation(),
+                    outlook.policies().stream()
+                            .map(p -> new PolicyTakingOverView(p.id(), p.name(), p.version(), p.says()))
+                            .toList(),
+                    outlook.notTaken().stream()
+                            .map(p -> new PolicyNotTakenView(p.id(), p.name(), p.reason()))
+                            .toList(),
+                    outlook.grants().stream()
+                            .map(g -> new PluginRoleGrantView(g.roleId(), g.role(), g.permission()))
+                            .toList(),
+                    outlook.openRequests().stream()
+                            .map(r -> new CancelledRequestView(
+                                    r.id(),
+                                    r.type(),
+                                    r.summary(),
+                                    r.requester().username(),
+                                    r.requestedAt()))
+                            .toList(),
+                    outlook.obstacles().stream()
+                            .map(o -> new PluginProblemReasonView(o.type().slug(), o.detail()))
+                            .toList(),
+                    outlook.handedOverAt(),
+                    outlook.handedOverBy());
+        }
+    }
+
+    /** A policy that decides afterwards, and what it says in one line. */
+    public record PolicyTakingOverView(
+            @Schema(requiredMode = REQUIRED) UUID id,
+            @Schema(requiredMode = REQUIRED) String name,
+            @Schema(requiredMode = REQUIRED) int version,
+            @Schema(requiredMode = REQUIRED) String says) {}
+
+    /** A policy of the plugin that could not be taken; what it holds runs without it. */
+    public record PolicyNotTakenView(
+            @Schema(nullable = true) UUID id,
+            @Schema(nullable = true) String name,
+            @Schema(requiredMode = REQUIRED) String reason) {}
+
+    /** A permission a role gets at that moment because it holds the plugin's. */
+    public record PluginRoleGrantView(
+            @Schema(requiredMode = REQUIRED) UUID roleId,
+            @Schema(requiredMode = REQUIRED) String role,
+            @Schema(requiredMode = REQUIRED) String permission) {}
+
+    /** A request that nobody finished and that is cancelled. */
+    public record CancelledRequestView(
+            @Schema(requiredMode = REQUIRED) UUID id,
+            @Schema(requiredMode = REQUIRED) String type,
+            @Schema(requiredMode = REQUIRED) String summary,
+            @Schema(requiredMode = REQUIRED) String requestedBy,
+            @Schema(requiredMode = REQUIRED) Instant requestedAt) {}
 
     /** A purge's reach, estimated from table statistics without counting rows. */
     public record PluginPurgePlanView(

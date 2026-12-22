@@ -167,6 +167,17 @@ public class ApprovalProviderRegistry implements PluginBridge {
                 .anyMatch(Boolean.TRUE::equals);
     }
 
+    /** Whether the installed plugin declares {@code permission} for the whole installation, running or not. */
+    public boolean declaresGlobalPermission(String pluginId, String permission) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM plugin_install i,"
+                        + " jsonb_array_elements(coalesce(i.descriptor->'permissions', '[]'::jsonb)) p"
+                        + " WHERE i.id = ? AND p->>'action' = ? AND p->>'scope' = 'global')",
+                Boolean.class,
+                pluginId,
+                permission));
+    }
+
     /** Whether a pending upload's descriptor declares {@code approvalProvider}; read from the stored descriptor, never by planning. */
     public boolean uploadDeclaresProvider(String sha256) {
         return jdbc

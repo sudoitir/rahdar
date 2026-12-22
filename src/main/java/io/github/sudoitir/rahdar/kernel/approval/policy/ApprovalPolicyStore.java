@@ -5,6 +5,7 @@ import java.sql.Array;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Timestamp;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
@@ -22,7 +23,7 @@ class ApprovalPolicyStore {
 
     static final int TIMEOUT_SECONDS = 2;
 
-    private static final String COLUMNS =
+    static final String COLUMNS =
             "policy_id, version, deleted, created_at, created_by, created_by_username, name,"
                     + " types, traits, environment_ids, cluster_ids, min_count, ttl_seconds, tolerance_pct, mfa_required";
 
@@ -40,6 +41,13 @@ class ApprovalPolicyStore {
     /** Whether there is any policy. It throws when that cannot be read. */
     boolean any() {
         return Objects.requireNonNull(jdbc.queryForObject("SELECT EXISTS (SELECT 1" + CURRENT + ")", Boolean.class));
+    }
+
+    /** Every version of every policy, oldest first, the deletions included. */
+    List<PolicyVersion> all() {
+        return jdbc.query(
+                "SELECT " + COLUMNS + " FROM approval_policy_version ORDER BY policy_id, version",
+                (rs, _) -> version(rs));
     }
 
     /** Every policy as it is now, by name. */
@@ -124,7 +132,43 @@ class ApprovalPolicyStore {
                 .getFirst();
     }
 
-    private static PolicyVersion version(ResultSet rs) throws SQLException {
+    /** Adds a version that was made elsewhere, with its own author and time, in the caller's transaction. */
+    void insert(PolicyVersion version) {
+        insert(jdbc, "approval_policy_version", version);
+    }
+
+    /** Writes a version as it is into a table that has the shape of {@code approval_policy_version}. */
+    static void insert(JdbcTemplate jdbc, String table, PolicyVersion version) {
+        PolicyDraft policy = version.policy();
+        jdbc.update(connection -> {
+            PreparedStatement insert = connection.prepareStatement("INSERT INTO " + table + " (" + COLUMNS
+                    + ") VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
+            insert.setObject(1, version.policyId());
+            insert.setInt(2, version.version());
+            insert.setBoolean(3, version.deleted());
+            insert.setTimestamp(4, Timestamp.from(version.createdAt()));
+            insert.setObject(5, version.createdBy());
+            insert.setString(6, version.createdByUsername());
+            insert.setString(7, policy.name());
+            insert.setArray(
+                    8, connection.createArrayOf("text", policy.types().toArray()));
+            insert.setArray(
+                    9,
+                    connection.createArrayOf(
+                            "text", policy.traits().stream().map(Trait::name).toArray()));
+            insert.setArray(
+                    10, connection.createArrayOf("uuid", policy.environmentIds().toArray()));
+            insert.setArray(
+                    11, connection.createArrayOf("uuid", policy.clusterIds().toArray()));
+            insert.setLong(12, policy.minCount());
+            insert.setInt(13, policy.ttlSeconds());
+            insert.setInt(14, policy.tolerancePct());
+            insert.setBoolean(15, policy.mfaRequired());
+            return insert;
+        });
+    }
+
+    static PolicyVersion version(ResultSet rs) throws SQLException {
         return new PolicyVersion(
                 rs.getObject("policy_id", UUID.class),
                 rs.getInt("version"),

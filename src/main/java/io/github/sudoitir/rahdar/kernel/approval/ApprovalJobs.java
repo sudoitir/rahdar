@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
+import io.github.sudoitir.rahdar.kernel.approval.policy.PolicySwitch;
 import io.github.sudoitir.rahdar.kernel.approval.policy.UngatedReplicas;
 import io.github.sudoitir.rahdar.kernel.jobs.ScheduledJob;
 import java.time.Duration;
@@ -37,15 +38,18 @@ class ApprovalJobs {
                 maintenance::sweep);
     }
 
-    /** Reports a replica of an older release, which runs changes the policies would hold. */
+    /** Reports a replica of an older release, which runs changes the policies would hold, and finishes what it left open. */
     @Bean
-    ScheduledJob ungatedReplicasJob(UngatedReplicas ungated) {
+    ScheduledJob ungatedReplicasJob(UngatedReplicas ungated, PolicySwitch policySwitch) {
         return ScheduledJob.fixedDelay(
                 "approval-ungated-replicas",
                 ApprovalModule.ID,
                 ScheduledJob.Scope.INSTALLATION,
                 () -> INTERVAL,
-                ungated::report);
+                () -> {
+                    policySwitch.settle();
+                    ungated.report();
+                });
     }
 
     /** Ends the operations of instances that are gone, and those of this one whose outcome was missed. */
