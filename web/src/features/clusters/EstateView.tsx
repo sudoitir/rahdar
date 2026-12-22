@@ -44,6 +44,7 @@ export function ClustersPage() {
           columns={columns}
           data={clusters.data}
           rowKey={(c) => c.id}
+          toolbar={{ primary: <RegisterCluster /> }}
           empty={<EmptyState kind="empty" title="No clusters yet" description="Register a cluster to see it here." />}
         />
       </>
@@ -52,11 +53,7 @@ export function ClustersPage() {
 
   return (
     <Page>
-      <PageHeader
-        title="Clusters"
-        description="Every cluster you may read, with its health."
-        actions={clusters.data && clusters.data.length > 0 ? <RegisterCluster /> : undefined}
-      />
+      <PageHeader title="Clusters" description="Every cluster you may read, with its health." />
       {body}
     </Page>
   );

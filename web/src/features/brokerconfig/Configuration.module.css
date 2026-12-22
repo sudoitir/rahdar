@@ -102,9 +102,9 @@
   margin-inline-start: 1.75rem;
 }
 
-/* Room for the counts an adoption would declare, held while the nodes are read. */
+/* Room for the line an adoption's counts take, held while the nodes are read. */
 .reading {
-  min-block-size: 7rem;
+  min-block-size: 1.25rem;
 }
 
 /* A drawer's title is a name that can be longer than the drawer: it shortens instead of widening it. */

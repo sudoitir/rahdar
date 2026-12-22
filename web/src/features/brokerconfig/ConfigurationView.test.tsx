@@ -46,7 +46,9 @@ describe('ConfigurationView', () => {
     );
     renderWithProviders(<ConfigurationView />);
 
-    expect(await screen.findByText(/Declare what this cluster should run/)).toBeInTheDocument();
+    // Said once, in the one card above the sections.
+    expect(await screen.findAllByText(/[Nn]othing is declared|None declared/)).toHaveLength(1);
+    expect(screen.getByText(/import a broker\.xml, or add an entry below/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Adopt from cluster' })).toBeEnabled();
     // The apply control is visible and explains itself — never hidden.
     expect(screen.getByRole('button', { name: 'Why review and apply is unavailable' })).toBeInTheDocument();
@@ -537,7 +539,7 @@ describe('ConfigurationView', () => {
     renderWithProviders(<ConfigurationView />);
 
     expect(await screen.findByText('2 entries would be declared')).toBeInTheDocument();
-    expect(screen.getByText(/Addresses: 1 recognised — 1 added/)).toBeInTheDocument();
+    expect(screen.getByText(/1 address, 1 address setting, 0 security settings, 0 diverts/)).toBeInTheDocument();
     // A disagreement is named on the card, not discovered after opening the drawer.
     expect(screen.getByText(/differs between broker-1 and broker-2/)).toBeInTheDocument();
     // The reason auto-adoption is refused is on the screen, keyboard-reachable.

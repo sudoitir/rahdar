@@ -115,8 +115,8 @@ function DeclaredSection<T>({
       {n === 0 ? (
         <EmptyState
           kind="empty"
-          title="None declared"
-          description="Nothing is declared in this section, so the live nodes are not compared on it."
+          title={`No ${label.toLowerCase()} yet`}
+          description="The live nodes are not compared on these until one is declared."
         />
       ) : (
         <DataTable

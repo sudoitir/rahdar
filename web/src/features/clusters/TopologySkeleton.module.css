@@ -1,6 +1,6 @@
 /* The shapes of the diagram that will arrive. They fade in after a short wait, as the loading frames do. */
 .skeleton {
-  --column-w: 16.5rem;
+  --column-w: 15.375rem;
 
   display: flex;
   flex-direction: column;
@@ -15,21 +15,21 @@
 .groups {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(var(--column-w), 1fr));
-  gap: var(--mantine-spacing-md);
+  gap: var(--as-space-controls);
 }
 
 .group {
   display: flex;
   flex-direction: column;
   gap: var(--as-space-control);
-  padding: 0.75rem;
+  padding: var(--as-space-card);
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--as-radius-surface);
   background: var(--as-surface-raised);
 }
 
 .tile {
-  block-size: 6rem;
+  block-size: 6.75rem;
   border-radius: var(--as-radius-control);
   background: var(--as-skeleton);
 }

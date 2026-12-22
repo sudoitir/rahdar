@@ -1,6 +1,6 @@
 .diagram {
-  --tile-w: 13rem;
-  --group-pad: 0.75rem;
+  --tile-w: 12.75rem;
+  --group-pad: var(--as-space-card);
   --column-w: calc(var(--tile-w) + 2 * var(--group-pad) + 2 * var(--as-border-w));
   --rack-w: calc(2 * var(--tile-w) + var(--as-space-control) + 2 * var(--group-pad) + 2 * var(--as-border-w));
 

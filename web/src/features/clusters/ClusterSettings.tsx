@@ -3,6 +3,7 @@ import { Text } from '@mantine/core';
 
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
+import { SectionDescription } from '../../ui/Section.tsx';
 import { useCluster } from './api.ts';
 import { ActiveMqConnectionForm } from './ActiveMqConnectionSettings.tsx';
 import { ConnectionWriteGate } from './ConnectionWriteGate.tsx';
@@ -10,7 +11,6 @@ import { ConnectionForm } from './ConnectionSettings.tsx';
 import { KafkaConnectionForm } from './KafkaConnectionSettings.tsx';
 import { storedKafka } from './kafkaConnection.ts';
 import { RabbitMqConnectionForm } from './RabbitMqConnectionSettings.tsx';
-import classes from './Clusters.module.css';
 
 /** A section's content once the cluster has loaded; until then a frame of its size, so nothing below moves. */
 function SectionBody({
@@ -40,9 +40,9 @@ export function ConnectionSection({ clusterId }: Readonly<{ clusterId: string }>
   const cluster = useCluster(clusterId);
   return (
     <>
-      <Text size="sm" c="dimmed" className={classes.intro}>
+      <SectionDescription>
         Check a change first; nothing is saved until you save it.{secretWords(cluster.data?.system.id)}
-      </Text>
+      </SectionDescription>
       <SectionBody cluster={cluster} blockSize="24rem">
         {(data) => {
           if (!data.connection) {

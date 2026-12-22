@@ -19,6 +19,7 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { RemedyBlock } from '../../ui/RemedyBlock.tsx';
+import { SectionDescription } from '../../ui/Section.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { permissionGate } from '../../ui/permissionGate.ts';
 import { useCheckFeatures, useCluster } from './api.ts';
@@ -90,7 +91,10 @@ function FeatureRow({
         </span>
         <span className={classes.status} data-tone={word.tone}>
           {word.text}
-          {more ? <IconChevronDown size="0.875rem" className={classes.chevron} aria-hidden /> : null}
+          {/* Its room is kept in every row, so the words end on one line down the list. */}
+          <span className={classes.more}>
+            {more ? <IconChevronDown className={classes.chevron} aria-hidden /> : null}
+          </span>
         </span>
       </button>
       {more ? (
@@ -270,9 +274,7 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
 
   return (
     <>
-      <Text size="sm" c="dimmed">
-        What this cluster offers, what it does not, and why.
-      </Text>
+      <SectionDescription>What this cluster offers, what it does not, and why.</SectionDescription>
       {mode ? <Text size="sm">{mode}</Text> : null}
       {features.pending ? (
         <Notice tone="info" title="Rahdar is checking this cluster">

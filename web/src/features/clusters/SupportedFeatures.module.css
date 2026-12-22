@@ -2,7 +2,8 @@
    eye scans a single vertical line and stops at the first thing that is not "Available". No boxes, no per-row icons: the
    alignment does the work. */
 
-.group + .group {
+/* The first group too: it is one of the groups the filters are for, not their continuation. */
+.group {
   margin-block-start: calc(var(--as-space-group) - var(--as-space-heading));
 }
 
@@ -94,10 +95,19 @@
   color: var(--as-warning);
 }
 
-.chevron {
+.more {
   display: inline-block;
-  margin-inline-start: 0.35rem;
-  transition: transform 200ms ease-out;
+  inline-size: var(--as-icon-sm);
+  block-size: var(--as-icon-sm);
+  margin-inline-start: 0.375rem;
+  vertical-align: -0.125rem;
+}
+
+.chevron {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  transition: transform var(--as-duration-base) var(--as-ease-out);
 }
 
 .row[aria-expanded='true'] .chevron {
@@ -130,7 +140,7 @@
 }
 
 .closing {
-  margin-block-start: 1.5rem;
+  margin-block-start: calc(var(--as-space-group) - var(--as-space-heading));
 }
 
 .meta {

@@ -261,7 +261,7 @@ describe.each(PAGES.flatMap((p) => WIDTHS.map((w) => ({ ...p, ...w, title: `${p.
         </QueryClientProvider>,
         'light',
       );
-      await screen.findByText('Declare what this cluster should run', undefined, { timeout: 5000 });
+      await screen.findByText('No addresses and queues yet', undefined, { timeout: 5000 });
       await screen.findByText('2 entries would be declared', undefined, { timeout: 5000 });
       await settle(() => `${container.scrollHeight}`);
       await new Promise((resolve) => setTimeout(resolve, 500));

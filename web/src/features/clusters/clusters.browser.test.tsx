@@ -1,9 +1,11 @@
+import { Button, Text } from '@mantine/core';
 import { describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
 
 import { axeViolations, contentWidth, Frame, renderThemed, SCHEMES, settle } from '../../test/browser.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import type { ConnectionCheck, EnvironmentView } from './api.ts';
+import classes from './Clusters.module.css';
 import { environmentColumns } from './environmentColumns.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { ConnectionCheckPanel } from './ConnectionCheckPanel.tsx';
@@ -99,6 +101,36 @@ describe.each([contentWidth(1280), 640])('the connection check table in a %i px 
     await settle(() => [...element.querySelectorAll('th')].map((th) => th.getBoundingClientRect().width).join(','));
     const frame = element.parentElement!;
     expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
+  });
+});
+
+describe('the bar of a connection form', () => {
+  // The column a section has at 200% zoom, and the one a form of one column takes.
+  it.each([328, 640])('holds its reason and its buttons inside itself at %i px', (width) => {
+    renderThemed(
+      <Frame width={width}>
+        <div className={`${classes.actions} ${classes.stickyActions}`} data-testid="bar">
+          <Text size="xs" className={classes.reason}>
+            Check again: the values changed since the last check.
+          </Text>
+          <Button variant="default">Check connection</Button>
+          <Button>Save connection</Button>
+        </div>
+      </Frame>,
+      'light',
+    );
+    const rect = (element: Element) => element.getBoundingClientRect();
+    const bar = rect(screen.getByTestId('bar'));
+    const reason = rect(screen.getByText(/^Check again/));
+    const buttons = screen.getAllByRole('button').map(rect);
+    for (const part of [reason, ...buttons]) {
+      expect(part.left).toBeGreaterThanOrEqual(bar.left + 20);
+      expect(part.right).toBeLessThanOrEqual(bar.right - 20);
+    }
+    expect(buttons[0].top).toBeCloseTo(buttons[1].top, 0);
+    // Beside the buttons where there is room, and over them where not.
+    if (width < 480) expect(reason.bottom).toBeLessThanOrEqual(buttons[0].top);
+    else expect(reason.right).toBeLessThanOrEqual(buttons[0].left);
   });
 });
 

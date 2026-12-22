@@ -1,8 +1,3 @@
-/* A section's opening paragraph keeps a reading measure while the section below it uses the page's width. */
-.intro {
-  max-inline-size: 70ch;
-}
-
 /* The registration form: one column at a readable width. */
 .register {
   max-inline-size: 40rem;
@@ -119,7 +114,6 @@
   position: sticky;
   inset-block-end: 0;
   z-index: var(--as-z-sticky);
-  flex-wrap: nowrap;
   align-items: center;
   padding: var(--as-space-controls) var(--as-space-card);
   background: var(--as-surface-raised);
@@ -129,14 +123,16 @@
 }
 
 /* The reason takes the spare width and wraps inside it. The buttons stay on this row, so a longer
-   reason does not drop them onto a new line and shift the bar. */
+   reason does not drop them onto a new line and shift the bar. A bar under 30rem has no room for the reason beside them:
+   the base below is then wider than any line, so the reason has the first one to itself, and otherwise less than nothing. */
 .stickyActions > :not(.reason) {
   flex: none;
 }
 
 .stickyActions .reason {
-  flex: 1 1 auto;
+  flex: 1 1 calc((30rem - 100%) * 999);
   min-inline-size: 8rem;
+  max-inline-size: 100%;
 }
 
 /* A field that takes focus scrolls clear of the sticky actions, so the bar never hides it (WCAG 2.4.11). */
@@ -150,8 +146,9 @@
   transition: transform var(--as-duration-fast) var(--as-ease);
 }
 
-/* A form that is one column of fields keeps a readable width, as registration does. */
+/* A form that is one column of fields keeps a readable width, as registration does, its report and its bar with it. */
 .formColumn {
+  grid-template-columns: minmax(0, 1fr);
   max-inline-size: 40rem;
 }
 
