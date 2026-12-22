@@ -43,6 +43,7 @@ import org.apache.kafka.common.errors.TimeoutException;
 import org.apache.kafka.common.errors.TopicAuthorizationException;
 import org.apache.kafka.common.errors.TransactionalIdAuthorizationException;
 import org.apache.kafka.common.errors.TransactionalIdNotFoundException;
+import org.apache.kafka.common.errors.UnknownServerException;
 import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 import org.apache.kafka.common.errors.UnsupportedVersionException;
 import org.apache.kafka.common.internals.KafkaFutureImpl;
@@ -175,6 +176,18 @@ class KafkaTransactionalIdAccessTest {
         acls(failed(new ClusterAuthorizationException("refused")));
 
         assertSight(HangingVerdict.NOT_CHECKED, "may not read the ACLs", "Describe on the cluster");
+    }
+
+    /** An authorizer that keeps its rules elsewhere fails to list them, for a super user too, however often one asks. */
+    @Test
+    void anAuthorizerThatListsNoRulesLeavesItUnknownForGood() {
+        acls(failed(new UnknownServerException("not implemented")));
+
+        assertSight(HangingVerdict.NOT_CHECKED, "does not list its rules", "kafka-transactions.sh as a super user");
+        assertThat(asked).singleElement().satisfies(ids -> assertThat(ids).hasSize(1));
+
+        ids(id -> REFUSED);
+        assertSight(HangingVerdict.MAY_BE_RUNNING, "Describe on every transactional id");
     }
 
     @Test

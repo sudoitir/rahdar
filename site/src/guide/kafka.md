@@ -128,7 +128,9 @@ coordinator does not know. No timeout ends that one, so it holds back every cons
 records. The page header says which of the two a sentence is about. The cluster's account needs `Describe` on every
 transactional id (`TransactionalId *`, with no rule that denies some), on the cluster and on the topic
 `__transaction_state`. Without them it is not known which transactions are running, so the ones found are marked as
-possibly running and cannot be aborted. The same holds while a partition of that topic has no leader.
+possibly running and cannot be aborted. The same holds while a partition of that topic has no leader,
+and on a cluster whose authorizer does not list its rules as ACLs, such as Ranger: check and abort there with Kafka's
+own `kafka-transactions.sh`, as a super user.
 
 ## Topology
 

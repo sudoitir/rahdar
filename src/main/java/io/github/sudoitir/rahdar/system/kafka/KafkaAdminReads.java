@@ -41,7 +41,9 @@ import org.apache.kafka.common.errors.SecurityDisabledException;
 import org.apache.kafka.common.errors.TopicAuthorizationException;
 import org.apache.kafka.common.errors.TransactionalIdAuthorizationException;
 import org.apache.kafka.common.errors.TransactionalIdNotFoundException;
+import org.apache.kafka.common.errors.UnknownServerException;
 import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
+import org.apache.kafka.common.errors.UnsupportedVersionException;
 import org.apache.kafka.common.resource.PatternType;
 import org.apache.kafka.common.resource.ResourcePatternFilter;
 import org.apache.kafka.common.resource.ResourceType;
@@ -74,6 +76,8 @@ class KafkaAdminReads implements SystemExtension {
             + " again.";
     private static final String ACLS_REFUSED = "The cluster's account may not read the ACLs, so it is unknown whether"
             + " it sees every transaction. Grant it Describe on the cluster, then find again.";
+    private static final String ACLS_NOT_LISTED = "The cluster's authorizer does not list its rules, so it is unknown"
+            + " whether its account sees every transaction. Check it with kafka-transactions.sh as a super user.";
     private static final String TOO_MANY_ACLS = "The cluster has too many ACLs on transactional ids to check whether"
             + " its account sees every transaction. Check it with kafka-transactions.sh as a super user.";
     private static final String NO_LEADER = "A partition of " + TRANSACTION_STATE + " has no leader, so the running"
@@ -158,19 +162,22 @@ class KafkaAdminReads implements SystemExtension {
         if (unled != null) {
             return new TransactionSight(HangingVerdict.NOT_CHECKED, unled);
         }
-        Optional<Set<String>> named = namedTransactionalIds(admin);
-        boolean tooMany = named.isPresent() && named.get().size() > MAX_QUESTIONS;
-        // The unused id is asked about alone where the others are not known: a refusal is the more exact answer.
-        Set<String> ids = named.isEmpty() || tooMany ? KafkaAclRegions.names(Set.of(), Set.of()) : named.get();
-        if (!mayDescribeAll(admin, List.copyOf(ids))) {
+        Questions questions = questions(admin);
+        // Asked also where they are not all known: a refusal is the more exact answer.
+        if (!mayDescribeAll(admin, List.copyOf(questions.ids()))) {
             return new TransactionSight(HangingVerdict.MAY_BE_RUNNING, IDS_REFUSED);
         }
-        if (named.isEmpty()) {
-            return new TransactionSight(HangingVerdict.NOT_CHECKED, ACLS_REFUSED);
+        return questions.gap() == null
+                ? new TransactionSight(HangingVerdict.HANGING, null)
+                : new TransactionSight(HangingVerdict.NOT_CHECKED, questions.gap());
+    }
+
+    /** The transactional ids to ask about, and why they are not all that matter, or null when they are. */
+    private record Questions(Set<String> ids, String gap) {
+        /** Only the id nobody uses. */
+        static Questions unusedOnly(String gap) {
+            return new Questions(KafkaAclRegions.names(Set.of(), Set.of()), gap);
         }
-        return tooMany
-                ? new TransactionSight(HangingVerdict.NOT_CHECKED, TOO_MANY_ACLS)
-                : new TransactionSight(HangingVerdict.HANGING, null);
     }
 
     /**
@@ -196,8 +203,11 @@ class KafkaAdminReads implements SystemExtension {
         }
     }
 
-    /** The ids to ask about, from the ACLs on transactional ids; empty when the account may not read the ACLs. */
-    private static Optional<Set<String>> namedTransactionalIds(Admin admin) {
+    /**
+     * The ids to ask about, from the ACLs on transactional ids. An authorizer that keeps its rules elsewhere cannot list
+     * them, which the broker answers with an error of its own.
+     */
+    private static Questions questions(Admin admin) {
         AclBindingFilter onTransactionalIds = new AclBindingFilter(
                 new ResourcePatternFilter(ResourceType.TRANSACTIONAL_ID, null, PatternType.ANY),
                 AccessControlEntryFilter.ANY);
@@ -208,12 +218,15 @@ class KafkaAdminReads implements SystemExtension {
                             .values())
                     .forEach(acl -> (acl.pattern().patternType() == PatternType.PREFIXED ? prefixes : literals)
                             .add(acl.pattern().name()));
-            return Optional.of(KafkaAclRegions.names(literals, prefixes));
+            Set<String> ids = KafkaAclRegions.names(literals, prefixes);
+            return ids.size() > MAX_QUESTIONS ? Questions.unusedOnly(TOO_MANY_ACLS) : new Questions(ids, null);
         } catch (ExecutionException e) {
             return switch (e.getCause()) {
                 // No authorizer: nobody is refused anything.
-                case SecurityDisabledException _ -> Optional.of(KafkaAclRegions.names(Set.of(), Set.of()));
-                case AuthorizationException _ -> Optional.empty();
+                case SecurityDisabledException _ -> Questions.unusedOnly(null);
+                case AuthorizationException _ -> Questions.unusedOnly(ACLS_REFUSED);
+                case UnknownServerException _ -> Questions.unusedOnly(ACLS_NOT_LISTED);
+                case UnsupportedVersionException _ -> Questions.unusedOnly(ACLS_NOT_LISTED);
                 case Throwable other -> throw translated(other);
             };
         }
