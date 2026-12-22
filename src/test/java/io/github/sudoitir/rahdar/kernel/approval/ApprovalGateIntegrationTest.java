@@ -77,6 +77,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.net.http.HttpResponse.BodyHandlers;
+import java.sql.Connection;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -102,8 +103,10 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.init.ScriptUtils;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -527,6 +530,62 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
                 .isEqualTo("SUCCESS");
         verify(signals).signal(UserSignals.HELD, alice.id());
         verify(signals).signal(UserSignals.HELD, bob.id());
+    }
+
+    /** Rows held before the redacted paths named every credential of a connection are masked by the upgrade. */
+    @Test
+    void theUpgradeMasksConnectionCredentialsHeldBefore() {
+        Person alice = requester();
+        approversAre(approver());
+        UUID registered = hold(alice, "registered");
+        UUID edited = hold(alice, "edited");
+        UUID other = hold(alice, "other");
+        String params = "UPDATE held_operation SET type = ?, params = ?::jsonb WHERE id = ?";
+        tamper(params, "cluster.register", """
+                {"name": "eu", "connection": {"system": "kafka", "registryUrl": "http://r:8081",
+                 "registryCredentials": "reg:s3cret", "connectCredentials": "con:s3cret"}}""", registered);
+        tamper(params, "cluster.update", """
+                {"connection": {"system": "kafka", "registryCredentials": null,
+                 "connectCredentials": "con:s3cret"}}""", edited);
+        tamper(params, "test.other", "{\"connection\": {\"registryCredentials\": \"kept\"}}", other);
+
+        tx.executeWithoutResult(status -> jdbc.execute((Connection connection) -> {
+            ScriptUtils.executeSqlScript(
+                    connection,
+                    new ClassPathResource(
+                            "db/changelog/kernel/approval/changes/0002-redact-connection-credentials.sql"));
+            return null;
+        }));
+
+        assertThat(paramsOf(registered))
+                .doesNotContain("s3cret")
+                .contains("http://r:8081", "\"registryCredentials\": \"[redacted]\"");
+        assertThat(paramsOf(edited)).doesNotContain("s3cret").contains("\"registryCredentials\": null");
+        assertThat(paramsOf(other)).contains("kept");
+        assertThatThrownBy(() -> jdbc.update("UPDATE held_operation SET summary = 'x' WHERE id = ?", registered))
+                .as("the guard is on again")
+                .isInstanceOf(DataAccessException.class);
+    }
+
+    /** A replica of an earlier release may write a row after the upgrade masked the others. */
+    @Test
+    void aSecretStoredReadableIsMaskedWhenReadAndTheRequestStillRuns() {
+        Person alice = requester();
+        Person bob = approver();
+        approversAre(bob);
+        UUID id = hold(alice, "orders");
+        tamper("UPDATE held_operation SET params = '{\"queue\": \"orders\", \"secret\": \"s3cret\"}' WHERE id = ?", id);
+
+        signIn(bob);
+        assertThat(approvals.get(id).view().params()).contains("orders").doesNotContain("s3cret");
+
+        decide(bob, id, Vote.APPROVE, "ok");
+        awaitState(id, HeldState.SUCCEEDED);
+        assertThat(service.purged).containsExactly("orders");
+    }
+
+    private String paramsOf(UUID id) {
+        return jdbc.queryForObject("SELECT params::text FROM held_operation WHERE id = ?", String.class, id);
     }
 
     @Test

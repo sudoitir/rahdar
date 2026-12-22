@@ -204,7 +204,9 @@ class ClusterGatedOperations {
                 return Set.of(
                         "/connection/credentials/password",
                         "/connection/credentials/token",
-                        "/connection/coreCredentials/password");
+                        "/connection/coreCredentials/password",
+                        "/connection/registryCredentials",
+                        "/connection/connectCredentials");
             }
 
             @Override
@@ -257,8 +259,12 @@ class ClusterGatedOperations {
                 return Set.of(
                         "/management/password",
                         "/core/password",
+                        "/connection/management/password",
+                        "/connection/core/password",
                         "/connection/credentials/password",
-                        "/connection/credentials/token");
+                        "/connection/credentials/token",
+                        "/connection/registryCredentials",
+                        "/connection/connectCredentials");
             }
 
             @Override

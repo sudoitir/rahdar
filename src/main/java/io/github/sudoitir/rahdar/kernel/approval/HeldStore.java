@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.EventCursor;
 import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
+import io.github.sudoitir.rahdar.kernel.gate.GatedOperationRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.HeldEvent;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.gate.PolicyRef;
@@ -61,8 +62,11 @@ class HeldStore {
     private final JdbcTemplate jdbc;
     private final RowMapper<HeldRow> rows = this::row;
 
-    HeldStore(JdbcTemplate jdbc) {
+    private final GatedOperationRegistry operations;
+
+    HeldStore(JdbcTemplate jdbc, GatedOperationRegistry operations) {
         this.jdbc = jdbc;
+        this.operations = operations;
     }
 
     /** What a new hold stores; the database adds its id's time, the request time and the expiry. */
@@ -367,7 +371,7 @@ class HeldStore {
                 rs.getString("decision_reason"),
                 rs.getString("outcome_detail"),
                 traits(rs.getArray("traits")),
-                CanonicalJson.write(JSON.readTree(rs.getString("params"))),
+                readable(rs.getString("type"), rs.getString("params")),
                 JSON.readValue(rs.getString("display"), DISPLAY),
                 JSON.readValue(rs.getString("effect"), Effect.class),
                 JSON.readValue(rs.getString("policy"), PolicyRef.class),
@@ -385,6 +389,18 @@ class HeldStore {
                 instant(rs, "finished_at"),
                 rs.getLong("request_audit_id"),
                 rs.getInt("version"));
+    }
+
+    /**
+     * The parameters as others may read them. They are stored redacted; the paths are applied again because a replica of
+     * an earlier release, which knew fewer of them, may have written the row.
+     */
+    private String readable(String type, String params) {
+        String canonical = CanonicalJson.write(JSON.readTree(params));
+        return operations
+                .forType(type)
+                .map(operation -> GateEngine.redact(canonical, operation.redactedPaths()))
+                .orElse(canonical);
     }
 
     private static Set<Trait> traits(Array array) throws SQLException {
