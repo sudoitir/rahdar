@@ -15,6 +15,7 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
 
 import io.github.sudoitir.rahdar.kernel.jobs.JobRunner;
 import io.github.sudoitir.rahdar.kernel.jobs.ScheduledJob;
+import io.github.sudoitir.rahdar.kernel.lifecycle.DataPermissions;
 import io.github.sudoitir.rahdar.kernel.lifecycle.DatabaseLimit.Size;
 import io.github.sudoitir.rahdar.kernel.lifecycle.StorageHealthService.TableHealth;
 import io.github.sudoitir.rahdar.kernel.lifecycle.web.DataViews.DatabaseView;
@@ -107,7 +108,9 @@ class JobEndpointsIntegrationTest extends PostgresIntegrationTest {
                 id,
                 "lifecycle",
                 ScheduledJob.Scope.INSTALLATION,
-                _ -> Instant.now().plus(Duration.ofHours(1)),
+                // Every hour from the last run, as a real one: a job that runs more often lists only what failed.
+                last -> (last.lastCompletion() == null ? Instant.now() : last.lastCompletion())
+                        .plus(Duration.ofHours(1)),
                 () -> Duration.ofMillis(100),
                 () -> Duration.ofMinutes(1),
                 () -> {
@@ -148,7 +151,7 @@ class JobEndpointsIntegrationTest extends PostgresIntegrationTest {
 
     @Test
     void theSizeOfTheDatabaseIsToldWithItsTables() throws Exception {
-        mvc.perform(get("/api/v1/data/health").with(authentication(callerWith(SettingsPermissions.SETTINGS_READ))))
+        mvc.perform(get("/api/v1/data/health").with(authentication(callerWith(DataPermissions.DATA_READ))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.database.bytes").value(greaterThan(0L), Long.class))
                 .andExpect(jsonPath("$.tables[0].name").isNotEmpty());
