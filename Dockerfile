@@ -26,6 +26,10 @@ COPY --from=web /web/dist/ ./src/main/resources/static/
 COPY --from=web /web/sourcemaps/ ./src/main/resources/console-sourcemaps/
 # Sources are formatted and checked in development and CI; the formatter is dozens of downloads of no use here.
 RUN scripts/ci/retry-resolution.sh mvn -q -B clean package -DskipTests -Dspotless.skip
+# Unpacked: app.jar beside its libraries in lib/. Run as one file, every class is read through one lock of Spring Boot's
+# nested jar, and on a busy machine the threads that wait for it can hold every carrier the one that has it needs:
+# Rahdar then hangs for good moments after its start.
+RUN cp target/rahdar-exec.jar app.jar && java -Djarmode=tools -jar app.jar extract --destination /unpacked
 
 # ── 3. Runtime (Ubuntu 26.04 LTS "resolute") ─────────────────────────────────
 # Distribution security updates are applied here: a fix reaches the archive days before a new
@@ -51,7 +55,9 @@ RUN groupadd -r rahdar && useradd -r -g rahdar rahdar \
     && rm -rf /var/lib/apt/lists/* \
     && rm -rf /usr/bin/pebble /var/lib/pebble
 WORKDIR /app
-COPY --from=app /src/target/rahdar-exec.jar app.jar
+# The libraries first, in a layer of their own: most releases change only app.jar, so an update downloads little.
+COPY --from=app /unpacked/lib/ lib/
+COPY --from=app /unpacked/app.jar app.jar
 USER rahdar
 EXPOSE 8080
 ENV JAVA_OPTS="-XX:MaxRAMPercentage=50"

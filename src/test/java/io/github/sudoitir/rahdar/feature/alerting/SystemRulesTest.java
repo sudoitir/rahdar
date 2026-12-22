@@ -33,15 +33,12 @@ class SystemRulesTest {
     @ValueSource(strings = {"kafka", "rabbitmq"})
     void anArtemisOnlyConditionIsRefusedOnAnotherSystemNamingIt(String system) {
         AlertRuleEntity splitBrain = state("SPLIT_BRAIN");
-        AlertRuleEntity slowConsumers = AlertRuleEntity.threshold(
-                null, "r", new Condition(SlowConsumerCondition.METRIC, "LT", 1), 0, "WARNING", "QUEUE");
 
         assertThatThrownBy(() -> SystemRules.requireOn(system, splitBrain))
                 .isInstanceOf(ConflictException.class)
                 .hasMessageContaining("SPLIT_BRAIN")
                 .hasMessageContaining(system.equals("kafka") ? "Kafka" : "RabbitMQ")
                 .hasMessageContaining("CLUSTER_DEGRADED");
-        assertThatThrownBy(() -> SystemRules.requireOn(system, slowConsumers)).isInstanceOf(ConflictException.class);
     }
 
     @ParameterizedTest
@@ -53,6 +50,17 @@ class SystemRulesTest {
 
         assertThatCode(() -> SystemRules.requireOn(system, degraded)).doesNotThrowAnyException();
         assertThatCode(() -> SystemRules.requireOn(system, backlog)).doesNotThrowAnyException();
+    }
+
+    @Test
+    void slowConsumersAreWatchedWhereEachMessageIsAcknowledgedOnItsOwn() {
+        AlertRuleEntity slowConsumers = AlertRuleEntity.threshold(
+                null, "r", new Condition(SlowConsumerCondition.METRIC, "LT", 1), 0, "WARNING", "QUEUE");
+
+        for (String system : new String[] {"artemis", "activemq", "rabbitmq"}) {
+            assertThatCode(() -> SystemRules.requireOn(system, slowConsumers)).doesNotThrowAnyException();
+        }
+        assertThatThrownBy(() -> SystemRules.requireOn("kafka", slowConsumers)).isInstanceOf(ConflictException.class);
     }
 
     @Test

@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.alerting;
 
 import io.github.sudoitir.openbroker.model.MetricKeys;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
@@ -50,6 +51,7 @@ public class SlowConsumerCondition implements AlertCondition {
 
     private final QueueSnapshots snapshots;
     private final CurrentRates rates;
+    private final ClusterKinds kinds;
     private final ObjectMapper mapper;
 
     @Override
@@ -59,7 +61,8 @@ public class SlowConsumerCondition implements AlertCondition {
 
     @Override
     public Evaluation evaluate(UUID clusterId, AlertRuleSpec rule) {
-        if (!supports(rule)) {
+        // Consumers of a log acknowledge in steps, so between two of them the healthiest one looks slow.
+        if (!supports(rule) || kinds.sharesLogs(clusterId)) {
             return Evaluation.EMPTY;
         }
         AlertScope scope = AlertScope.parse(rule.scope(), mapper);
