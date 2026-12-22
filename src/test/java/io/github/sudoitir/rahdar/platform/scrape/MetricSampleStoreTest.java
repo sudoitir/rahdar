@@ -39,6 +39,8 @@ class MetricSampleStoreTest extends PostgresIntegrationTest {
 
     @BeforeEach
     void emptyWhatIsExpired() {
+        // Everything is folded, so nothing waits for it.
+        jdbc.update("UPDATE metric_packing SET folded_until = now()");
         while (store.purgeBatch(cutoff, 1000) > 0) {
             // drain leftovers of other tests, so the counts below are exact
         }
@@ -46,6 +48,7 @@ class MetricSampleStoreTest extends PostgresIntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        jdbc.update("UPDATE metric_packing SET folded_until = NULL");
         jdbc.update("DELETE FROM metric_sample WHERE cluster_id = ?", clusterId);
     }
 

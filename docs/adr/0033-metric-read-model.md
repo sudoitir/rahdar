@@ -1,6 +1,6 @@
 # ADR-0033: Metric read model — server-side `date_bin` bucketing, gauge vs. counter
 
-- **Status**: accepted. The bucket-floor clause (the floor is the 15-second scrape) is superseded by [ADR-0220](0220-metric-samples-are-stored-at-a-heartbeat.md).
+- **Status**: accepted. The bucket-floor clause (the floor is the 15-second scrape) is superseded by [ADR-0220](0220-metric-samples-are-stored-at-a-heartbeat.md); amended by [ADR-0288](0288-each-hour-of-a-series-is-kept-for-thirteen-months.md)
 - **Date**: 2026-09-05
 - **Deciders**: Mahdi Amirabdollahi
 

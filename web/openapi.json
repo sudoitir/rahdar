@@ -30561,7 +30561,7 @@
           "schema" : {
             "type" : "string",
             "default" : "1h",
-            "enum" : [ "15m", "1h", "6h", "24h", "7d" ]
+            "enum" : [ "15m", "1h", "6h", "24h", "7d", "30d", "90d", "13mo" ]
           }
         } ],
         "responses" : {
@@ -55228,7 +55228,7 @@
         "properties" : {
           "range" : {
             "type" : "string",
-            "enum" : [ "15m", "1h", "6h", "24h", "7d" ]
+            "enum" : [ "15m", "1h", "6h", "24h", "7d", "30d", "90d", "13mo" ]
           },
           "from" : {
             "type" : "string",

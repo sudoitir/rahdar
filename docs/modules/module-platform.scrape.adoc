@@ -23,6 +23,7 @@ _Others_
 * `i.g.s.r.p.s.CurrentRates`
 * `i.g.s.r.p.s.DeadLetterCache`
 * `i.g.s.r.p.s.DestinationNames`
+* `i.g.s.r.p.s.MetricHistoryStore`
 * `i.g.s.r.p.s.MetricSampleStore`
 * `i.g.s.r.p.s.MetricSampleWriter`
 * `i.g.s.r.p.s.QueueLocator`
@@ -31,6 +32,7 @@ _Others_
 * `i.g.s.r.p.s.ScrapeCadence`
 * `i.g.s.r.p.s.ScrapeCycle`
 * `i.g.s.r.p.s.ScrapeSettings`
+* `i.g.s.r.p.s.SeriesHistory`
 * `i.g.s.r.p.s.StreamSignals`
 * `i.g.s.r.p.s.UnattendedQueues`
 |Bean references
