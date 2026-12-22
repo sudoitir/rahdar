@@ -1,0 +1,222 @@
+import { createHash } from 'node:crypto';
+import { mkdirSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { chromium, type Page } from '@playwright/test';
+import react from '@vitejs/plugin-react';
+import { createServer } from 'vite';
+
+import { NOW_ISO, type ScreenName } from '../src/test/captures/screens.ts';
+
+/**
+ * Photographs four screens of the real application, in light and dark, over the one dataset of
+ * `src/test/captures/data.ts`, with no backend:
+ *
+ *   npm run captures -- <outDir> [screen | screen-state | states ...]
+ *
+ * Writes `<screen>-<scheme>.png` as a 1440 by 900 window shows it and, when the screen holds more than that,
+ * `<screen>-<scheme>-full.png` with all of it. It fails on a request the dataset does not answer, on an uncaught error
+ * and on a console error.
+ *
+ * Besides the four screens it photographs their states (`STATES`): a healthy estate, narrow windows, 200% zoom, a
+ * paused page, and what the pointer and the keyboard bring up. A screen's name takes the screen, `<screen>-<state>` one
+ * state, `states` all.
+ */
+const WINDOW = { width: 1440, height: 900 };
+
+interface State {
+  screens: readonly ScreenName[];
+  /** The healthy estate. */
+  quiet?: boolean;
+  window?: { width: number; height: number };
+  /** The window is this many times smaller and each pixel as many times larger, which is what zoom does. */
+  zoom?: number;
+  /** Brings the state up, by role and name as a reader would. */
+  act?: (page: Page) => Promise<unknown>;
+}
+
+const EVERY = ['dashboard', 'overview', 'subscriptions', 'messages'] as const;
+const LISTS = ['subscriptions', 'messages'] as const;
+const rowNamed = (page: Page, n: number) => page.getByRole('grid').getByRole('row').nth(n);
+
+const STATES: Record<string, State> = {
+  quiet: { screens: ['dashboard', 'overview', 'subscriptions'], quiet: true },
+  '1280': { screens: EVERY, window: { width: 1280, height: 800 } },
+  // The 1280 by 800 window at 125% and at 150% zoom: the header shares what is left, and in the narrower one the
+  // sidebar is its rail.
+  '1024': { screens: ['dashboard', 'subscriptions'], window: { width: 1024, height: 640 } },
+  '853': { screens: ['dashboard', 'subscriptions'], window: { width: 853, height: 533 } },
+  zoom200: { screens: EVERY, zoom: 2 },
+  paused: {
+    screens: ['subscriptions', 'messages'],
+    act: (page) => page.getByRole('button', { name: 'Pause auto-refresh' }).click(),
+  },
+  hover: { screens: LISTS, act: (page) => rowNamed(page, 7).hover() },
+  focus: {
+    screens: EVERY,
+    act: async (page) => {
+      const first = page.getByRole('main').getByRole('link').first();
+      await first.focus();
+      // The ring is for the keyboard: a key pressed once makes the browser draw it.
+      await page.keyboard.press('Shift+Tab');
+      await page.keyboard.press('Tab');
+      for (let i = 0; i < 3; i += 1) await page.keyboard.press('Tab');
+    },
+  },
+  row: { screens: ['messages'], act: (page) => rowNamed(page, 8).getByRole('rowheader').click() },
+  selected: {
+    screens: LISTS,
+    act: async (page) => {
+      for (const n of [5, 6, 7]) {
+        await rowNamed(page, n).hover();
+        await rowNamed(page, n).getByRole('checkbox').click();
+      }
+    },
+  },
+  menu: {
+    screens: LISTS,
+    act: async (page) => {
+      await rowNamed(page, 6).hover();
+      await rowNamed(page, 6)
+        .getByRole('button', { name: /^Actions for/ })
+        .click();
+    },
+  },
+  dialog: {
+    screens: ['subscriptions'],
+    act: (page) => page.getByRole('button', { name: 'New subscription' }).click(),
+  },
+};
+
+/** Every picture there is, by the name of its file. */
+const SHOTS = new Map<string, { screen: ScreenName; state?: State }>([
+  ...EVERY.map((screen) => [screen, { screen }] as const),
+  ...Object.entries(STATES).flatMap(([name, state]) =>
+    state.screens.map((screen) => [`${screen}-${name}`, { screen, state }] as const),
+  ),
+]);
+const TALLEST = 8_000;
+
+const [outDir, ...only] = process.argv.slice(2);
+const chosen =
+  only.length === 0
+    ? [...SHOTS.keys()]
+    : only.flatMap((name) => (name === 'states' ? [...SHOTS.keys()].slice(EVERY.length) : name));
+const unknown = chosen.filter((name) => !SHOTS.has(name));
+if (!outDir || unknown.length > 0) {
+  console.error(`Usage: npm run captures -- <outDir> [states | ${[...SHOTS.keys()].join(' | ')}]`);
+  process.exit(2);
+}
+const out = resolve(outDir);
+mkdirSync(out, { recursive: true });
+
+const root = resolve(import.meta.dirname, '..');
+const server = await createServer({
+  root,
+  configFile: false,
+  logLevel: 'warn',
+  plugins: [react()],
+  // One per checkout: copies of this worktree may share node_modules.
+  cacheDir: resolve(root, 'node_modules/.vite-captures', createHash('sha1').update(root).digest('hex').slice(0, 8)),
+  optimizeDeps: {
+    entries: ['src/test/captures/index.html'],
+    exclude: ['elkjs/lib/elk-worker.min.js?url'],
+  },
+  server: { host: '127.0.0.1', port: 0, hmr: false, watch: null },
+});
+
+/** Waits until nothing is asked for, every declared font is loaded and the layout has held still for half a second. */
+async function settle(page: Page): Promise<void> {
+  let last = '';
+  let still = 0;
+  for (let i = 0; i < 200 && still < 5; i += 1) {
+    await page.evaluate('harness.loadFonts()');
+    await page.waitForTimeout(100);
+    const now = await page.evaluate<string>('harness.picture()');
+    still = now !== '' && now === last ? still + 1 : 0;
+    last = now;
+  }
+  if (still < 5) throw new Error('The screen did not settle within 20 s');
+}
+
+/** How many pixels of the screen are out of sight. */
+const hidden = (page: Page) => page.evaluate<number>('harness.hidden()');
+
+const problems: string[] = [];
+await server.listen();
+const base = server.resolvedUrls?.local[0];
+if (!base) throw new Error('The dev server gave no address');
+const browser = await chromium.launch();
+try {
+  for (const name of chosen) {
+    const { screen, state = undefined } = SHOTS.get(name)!;
+    const zoom = state?.zoom ?? 1;
+    const window = state?.window ?? { width: WINDOW.width / zoom, height: WINDOW.height / zoom };
+    for (const scheme of ['light', 'dark'] as const) {
+      const file = `${name}-${scheme}`;
+      const context = await browser.newContext({
+        viewport: window,
+        deviceScaleFactor: 2 * zoom,
+        colorScheme: scheme,
+        reducedMotion: 'reduce',
+        locale: 'en-GB',
+        timezoneId: 'UTC',
+      });
+      const page = await context.newPage();
+      // Node asks the dev server, not Chromium: containers starting on this machine change its network interfaces, and
+      // Chromium then aborts whatever it is loading (net::ERR_NETWORK_CHANGED).
+      await page.route('**/*', async (route) => {
+        const res = await fetch(route.request().url());
+        await route.fulfill({
+          status: res.status,
+          contentType: res.headers.get('content-type') ?? undefined,
+          body: Buffer.from(await res.arrayBuffer()),
+        });
+      });
+      // Only `Date` stands still: timers and frames run, so the application does too.
+      await page.routeWebSocket('**/*', () => {});
+      await page.clock.setFixedTime(new Date(NOW_ISO));
+      page.on('pageerror', (error) => problems.push(`${file}: ${error.message}`));
+      page.on('console', (message) => {
+        if (message.type() === 'error') problems.push(`${file}: ${message.text()}`);
+      });
+      await page.goto(
+        `${base}src/test/captures/index.html?screen=${screen}&scheme=${scheme}${state?.quiet ? '&quiet' : ''}`,
+      );
+      await page.waitForFunction('window.harness && document.body.innerText.trim()', undefined, { timeout: 180_000 });
+      await settle(page);
+      if (state?.act) {
+        await state.act(page);
+        await settle(page);
+      }
+      await page.screenshot({ path: resolve(out, `${file}.png`), animations: 'disabled', caret: 'hide' });
+      console.log(`wrote ${file}.png`);
+
+      // A state is a window as somebody sees it; only the screens themselves are photographed whole.
+      if (state) {
+        await context.close();
+        continue;
+      }
+      let height = WINDOW.height;
+      for (let more = await hidden(page); more > 1 && height < TALLEST; more = await hidden(page)) {
+        height = Math.min(TALLEST, height + more);
+        await page.setViewportSize({ width: WINDOW.width, height });
+        await settle(page);
+      }
+      if (height > WINDOW.height) {
+        await page.screenshot({ path: resolve(out, `${file}-full.png`), animations: 'disabled', caret: 'hide' });
+        console.log(`wrote ${file}-full.png`);
+      }
+      await context.close();
+    }
+  }
+} catch (error) {
+  problems.push(String(error));
+} finally {
+  await browser.close();
+  await server.close();
+}
+
+if (problems.length > 0) {
+  console.error(`${problems.length} problems:\n${[...new Set(problems)].join('\n')}`);
+  process.exit(1);
+}

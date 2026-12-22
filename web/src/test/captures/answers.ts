@@ -1,0 +1,172 @@
+import type { components } from '../../kernel/api/schema.d.ts';
+import { resourcePath } from '../../kernel/api/resourceId.ts';
+import { accessFor } from '../accessSummary.ts';
+import { manifestView } from '../manifest.ts';
+import {
+  clusterDetail,
+  clusterOf,
+  clusterSummaries,
+  consumerHealth,
+  environments,
+  estateOverview,
+  estateSeries,
+  estateSubscriptions,
+  firing,
+  firingCounts,
+  NOW,
+  orderRecord,
+  orders,
+  ORDERS_RESOURCE,
+  paymentsOverview,
+  subscriptionHour,
+  subscriptions,
+  topology,
+} from './data.ts';
+
+/**
+ * What the server would answer to each request the screens make, from `data.ts`; `undefined` when the dataset has
+ * nothing to say, which the page logs and the runner fails on.
+ */
+type S = components['schemas'];
+
+const GRANTS = [{ scopeType: 'GLOBAL', scopeId: null, permissions: ['*'] }];
+
+const ME: S['MeView'] = {
+  id: '0198c1a0-0000-7000-8000-0000000000a1',
+  username: 'nadia.rahimi',
+  mustChangePassword: false,
+  providerId: 'local',
+  secondFactorEnrolmentRequired: false,
+  grants: GRANTS,
+  reauthentication: { method: 'PASSWORD', startPath: null, authenticatedAt: null, windowSeconds: 900 },
+};
+
+const GATE: S['GateStatusView'] = {
+  armed: false,
+  providerId: null,
+  attached: false,
+  breakGlass: false,
+  enforcing: false,
+  approvers: 0,
+  quorate: false,
+};
+
+/** No topic of the estate is bound to a schema: the records are plain JSON. */
+const BINDINGS: S['PagedViewSchemaBinding'] = { data: [], page: 1, pageSize: 50, count: 0, hasNext: false };
+
+/** One page of a list, as the server pages it. */
+function pageOf<T>(rows: T[], url: URL) {
+  const page = Number(url.searchParams.get('page') ?? 1);
+  const pageSize = Number(url.searchParams.get('size') ?? 50);
+  const data = rows.slice((page - 1) * pageSize, page * pageSize);
+  return { data, page, pageSize, count: rows.length, hasNext: page * pageSize < rows.length };
+}
+
+const SORT: Record<string, (r: S['SubscriptionView']) => string | number> = {
+  name: (r) => r.name,
+  destination: (r) => r.destination ?? '',
+  depth: (r) => r.backlog.value ?? 0,
+  consumers: (r) => r.totalConsumerCount,
+  delivering: (r) => r.totalDeliveringCount,
+  scheduled: (r) => r.totalScheduledCount,
+};
+
+/** The filter and the sort of a subscription list: by name unless `sort` says otherwise, `-` for descending. */
+function listed<T>(rows: T[], url: URL, of: (row: T) => S['SubscriptionView']): T[] {
+  const q = url.searchParams.get('q')?.toLowerCase() ?? '';
+  const sort = url.searchParams.get('sort') ?? 'name';
+  const by = SORT[sort.replace(/^-/, '')] ?? SORT.name;
+  const sign = sort.startsWith('-') ? -1 : 1;
+  return rows
+    .filter((r) => `${of(r).name} ${of(r).destination ?? ''}`.toLowerCase().includes(q))
+    .sort((a, b) => {
+      const [x, y] = [by(of(a)), by(of(b))];
+      if (x === y) return of(a).name.localeCompare(of(b).name);
+      return (x < y ? -1 : 1) * sign;
+    });
+}
+
+function healthPage(rows: S['ConsumerHealthView'][], url: URL) {
+  const one = url.searchParams.get('subscription');
+  const q = url.searchParams.get('q')?.toLowerCase() ?? '';
+  return pageOf(
+    rows.filter((r) => (one ? r.subscription === one : r.name.toLowerCase().includes(q))),
+    url,
+  );
+}
+
+function clusterAnswer(id: string, path: string, url: URL): unknown {
+  const cluster = clusterOf(id);
+  if (!cluster) return undefined;
+  const records = `${resourcePath(ORDERS_RESOURCE)}/messages`;
+  if (cluster.name === 'events' && path.startsWith(`${records}/`)) {
+    return orderRecord(url.searchParams.get('partition'), path.slice(records.length + 1));
+  }
+  switch (path) {
+    case '':
+      return clusterDetail(cluster);
+    case '/topology':
+      return topology(cluster);
+    case '/overview':
+      return id === paymentsOverview.clusterId ? paymentsOverview : undefined;
+    case '/subscriptions':
+      return pageOf(
+        listed(subscriptions(cluster), url, (r) => r),
+        url,
+      );
+    case '/metrics':
+      return subscriptionHour(cluster, url.searchParams.get('resource') ?? '');
+    case '/consumer-health':
+      return healthPage(consumerHealth(cluster), url);
+    case '/alerts/firing':
+      return pageOf(
+        firing.filter((a) => a.clusterId === id),
+        url,
+      );
+    case '/kafka/schemas/bindings':
+      return cluster.name === 'events' ? BINDINGS : undefined;
+    case records:
+      return cluster.name === 'events' ? orders : undefined;
+    default:
+      return undefined;
+  }
+}
+
+export function answer(url: URL): unknown {
+  const path = url.pathname.replace('/api/v1', '');
+  const inCluster = /^\/clusters\/([^/]+)(.*)$/.exec(path);
+  if (inCluster) return clusterAnswer(inCluster[1], inCluster[2], url);
+  switch (path) {
+    case '/auth/me':
+      return ME;
+    case '/me/access':
+      return accessFor(GRANTS, url.searchParams.get('clusterId'));
+    case '/manifest':
+      return manifestView();
+    case '/gate/status':
+      return GATE;
+    case '/inbox/count':
+      return { unread: 2, capped: false } satisfies S['CountView'];
+    case '/time':
+      return { nowMs: NOW } satisfies S['TimeView'];
+    case '/environments':
+      return pageOf(environments, url);
+    case '/clusters':
+      return pageOf(clusterSummaries, url);
+    case '/subscriptions':
+      return pageOf(
+        listed(estateSubscriptions, url, (r) => r.subscription),
+        url,
+      );
+    case '/estate/overview':
+      return estateOverview;
+    case '/estate/series':
+      return url.searchParams.get('range') === estateSeries.range ? estateSeries : undefined;
+    case '/alerts/firing/counts':
+      return pageOf(firingCounts, url);
+    case '/alerts/firing':
+      return { ...pageOf(firing, url), next: null, mayLag: false } satisfies S['HistoryPageAlertFiringView'];
+    default:
+      return undefined;
+  }
+}
