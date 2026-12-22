@@ -218,8 +218,9 @@ class HaReplicasIntegrationTest {
     @Test
     @Order(1)
     void everyClusterHasOneOwnerAndBothReplicasOwnSome() {
+        // With a lease of a second, a stalled build machine makes a replica look gone for a while.
         await("both replicas are ready and the clusters are spread")
-                .atMost(Duration.ofSeconds(10))
+                .atMost(Duration.ofSeconds(30))
                 .untilAsserted(() -> {
                     assertThat(owned(a)).isNotEmpty();
                     assertThat(owned(b)).isNotEmpty();
