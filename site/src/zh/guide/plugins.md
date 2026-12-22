@@ -446,7 +446,7 @@ class CorporateDirectory implements PluginCredentialProvider {
 
 ### 审批提供方 {#approval-providers}
 
-插件可以决定 Rahdar 的受控操作能否运行，例如先挂起，等另一个人批准。在 `plugin.json` 中**声明**它，写明审批人所持有的权限，这个权限必须是插件在 `permissions` 下声明过的：
+Rahdar 自带[审批策略](./approvals.md)，所以要求第二个人批准并不需要插件。插件可以代替这些策略做决定，用于它们无法表达的规则：插件启用期间，Rahdar 自带的策略不会挂起任何变更。在 `plugin.json` 中**声明**它，写明审批人所持有的权限，这个权限必须是插件在 `permissions` 下声明过的：
 
 ```json
 "approvalProvider": { "approverPermission": "acme-notes:approve" }
@@ -455,8 +455,11 @@ class CorporateDirectory implements PluginCredentialProvider {
 然后暴露**一个** `ApprovalProvider` bean。声明了这个块却没有 bean 的插件，激活会失败。插件也可以为自己的操作贡献 `GatedOperation` bean，每个类型命名为 `<plugin id>:<name>`，任何两个操作都不能共用同一个类型或同一个参数 record。
 
 - **只能有一个提供方。** 当另一个插件已被设为活跃时，再激活第二个声明了 `approvalProvider` 的插件会被拒绝（`approval-provider-exists`），并指出第一个。请先停用或卸载它。
-- **审批门看的是应当处于活跃的状态，而不是正在运行的状态。** 从提供方开始安装起，以及它正在启动、已失败、需要重启或与当前 Rahdar 不兼容期间，受控操作都不会运行，调用者会被告知审批不可用。只有停用或卸载提供方才会解除审批门；更新或回滚提供方则让它保持生效。
+- **审批门看的是应当处于活跃的状态，而不是正在运行的状态。** 从提供方开始安装起，以及它正在启动、已失败、需要重启或与当前 Rahdar 不兼容期间，受控操作都不会运行，调用者会被告知审批不可用。只有停用或卸载提供方才会解除审批门；更新或回滚提供方则让它保持生效；如果目标版本不是提供方，更新或回滚会被拒绝（`approval-provider-leaves`）。
 - **移除会被通知出去。** 停用或卸载提供方时，会在同一个事务内发布 `PluginStatusChanged` 事件，因此依赖它的内容会随它的移除一起被取消。
+- **它的策略可以移交给 Rahdar。** 注入 `ApprovalHandOver`，调用 `stage`，传入所有策略及其全部版本，以及你的操作类型在 Rahdar 中对应的名称；每次修改后再调用一次。这些策略会先等待，插件一停用就开始生效。拥有你的审批权限的角色会得到 `approval:decide`。`preview` 说明会发生什么，`withdraw` 撤回移交。请在任务或请求中调用，绝不要在插件启动时调用。运维人员需要做的事见[从审批插件迁移过来](./approvals.md#move-from-a-plugin)。
+- **它的通知也可以移交。** 如果你的插件会把审批请求通知到渠道，请同时传入 `noticeRoutes`：插件停用后由 Rahdar 继续通知，插件在那之后再放入队列的内容会被丢弃。尚未发送的通知会丢失，所以不要积压。如果之后重新启用插件，请从最新的事件开始，否则会重复旧事件。
+- **停用正在挂起变更的提供方**时，如果它自启用以来没有移交过策略，就需要 `acceptUnheld=true`，因为 Rahdar 无法判断哪些变更会不经审批直接执行。`GET /api/v1/admin/plugins/{id}/removal` 会说明后果。
 - Rahdar 在启动时，以及审批门每次启用或解除时，都会以 INFO 级别记录 `approval-gate`。
 
 **审批人的页面。** Rahdar 自带的 Approve 和 Reject 位于每个请求的页面上。如果提供方需要审批人做得更多，例如自己的校验或第二个签名，可以向 `approval.decision` slot 贡献内容，它会连同请求（`heldOperation`）渲染在这两个按钮之上，并提供一个 `refresh`，在提供方改动了请求后调用。投票需要刚完成的登录，当插件的端点因此拒绝时，`StepUpPrompt` 会要求用户重新登录：

@@ -1,0 +1,166 @@
+---
+title: Approvals
+seoTitle: "Require a second person for broker changes | Rahdar"
+description: "Make a second person approve purges, offset resets, access changes and more: turn approvals on, choose what they hold, and recover when nobody can approve."
+---
+
+# Approvals
+
+Rahdar can hold a change until a second person approves it: a purge in production, an offset reset, a new
+administrator. You say which changes with **approval policies**. They are part of Rahdar and need no plugin. With no
+policy, nothing is held.
+
+A change is held wherever it comes from: the console, the REST API or an [assistant](/guide/mcp).
+
+## Turn it on {#turn-it-on}
+
+1. **Have two people who can approve.** Both need `approval:decide` for the whole installation. The **Administrator**
+   role has it. For anybody else, add it to a role under **Administration → Roles** and grant that role.
+2. Open **Administration → Approvals**. While something is missing, the page says what.
+3. **Start from a ready-made policy**, such as *Everything destructive in production*, or choose **Write your own**.
+4. Read **What this policy does** beside the form, then choose **Create policy**. The first one takes effect at once.
+
+Creating and changing policies needs `approval:manage`, which **Administrator** has too. From the second change on, a policy
+is itself held for a second person, and so is deleting one.
+
+## What happens to a held change {#what-happens}
+
+- Whoever asked sees that it was sent for approval, and follows it under **Operations → Mine**.
+- Approvers get it in their inbox and under **Operations → Waiting for me**. The request shows what will change, how much,
+  who asked and which policy holds it.
+- **Approve** runs it once, as the person who asked. A result only they may see, such as a new API key, they collect
+  themselves, within 15 minutes unless you change that.
+- **Reject** needs a reason, which the requester reads.
+- Before it runs, Rahdar checks again: the requester's permission, the state that was previewed, and how much it affects now.
+  If that no longer fits, it does not run and has to be asked for again.
+- A request nobody decides expires.
+
+## What a policy can say {#what-a-policy-can-say}
+
+| Field | Meaning |
+| --- | --- |
+| **What to hold** | **Kinds of change**, listed below, or **Single actions**, such as *Purge a queue or subscription* or *Reset the offsets of a group* |
+| **Environments**, **Clusters** | Where. Empty means everywhere. With both set, the cluster has to be in one of the environments |
+| **From this many messages** | Smaller changes run at once. It counts messages and records only |
+| **May grow by** | How much more than approved the change may affect when it runs. With 10%, a purge approved at 10,000 messages runs up to 11,000 |
+| **Waits at most** | When the request expires, from a minute to 30 days |
+| **Approving needs a second factor** | Only somebody who signed in to Rahdar with one can approve |
+| **Name** | Approvers see it on each request |
+
+The kinds:
+
+- **Destructive changes**: purging or deleting a queue or topic, moving messages, resetting offsets.
+- **Access changes**: users, roles, teams, API keys, plugins and cluster connections.
+- **Settings changes**: settings, alert rules, notification channels and broker configuration.
+- **Bulk changes**: bulk runs, and closing many connections at once.
+- **Changes to approvals**: held as soon as there is any policy, for a day at most. Choose it only to ask for more, such as a
+  second factor.
+
+Three examples:
+
+| You want | Policy |
+| --- | --- |
+| Nobody purges a production queue alone | *Destructive changes*, environment *production* |
+| Large purges and moves need a second look anywhere | *Purge a queue or subscription* and *Move messages*, from 1,000 messages |
+| Nobody makes an administrator alone | *Access changes*, everywhere |
+
+Rules worth knowing:
+
+- **Several policies can cover one change.** Then the shortest wait and the smallest growth apply, and a second factor if any
+  of them asks for one.
+- **An unknown size is held**, and so is anything not counted in messages. A bulk run over 50 queues is held whatever the
+  minimum says.
+- **A change on two clusters**, such as moving messages from one to another, is covered by a policy for either.
+- **A policy for a cluster or an environment does not cover users and roles.** They belong to the whole installation, so they
+  need a policy without a place.
+- **A policy keeps its history.** Each change adds a version, and a request keeps the version that held it.
+
+## Who may approve {#who-may-approve}
+
+Somebody who
+
+- holds `approval:decide` on **every** cluster the change acts on. It can be granted for the installation, an environment or a
+  cluster;
+- is not the person who asked;
+- had an account before the request was made;
+- decides in the console. An API key or an assistant cannot approve, and after a while you have to sign in again to do it.
+
+A request can no longer be approved once its requester has changed somebody else's access after asking.
+
+Rahdar refuses an access change that would leave fewer than two approvers while a policy is in force.
+
+## What is never held {#never-held}
+
+Reading and previewing are never held. Neither are the few actions that only take access away or lift a block, because
+waiting for them does harm:
+
+- ending somebody's sessions;
+- revoking somebody's API key;
+- **Check again**, which asks the broker once more what it allows.
+
+They need their permission and are recorded as always. Disabling a user can be held, because it can take an approver away: in
+an emergency end the sessions and revoke the keys first.
+
+## When something goes wrong {#when-something-goes-wrong}
+
+**"Approvals need a second approver".** Fewer than two people can approve, for example because an account was deleted.
+Granting `approval:decide` may itself be held. If nobody can approve it, use break-glass.
+
+**A request was refused at once.** Nobody may approve on all the clusters it acts on. Grant `approval:decide` there.
+
+**Break-glass.** It runs every change without approval. Only whoever runs the deployment can turn it on:
+
+1. Set `RAHDAR_GATE_BREAK_GLASS` to your reason in the environment of every Rahdar instance, and restart. With the compose files,
+   add it where the other `RAHDAR_` variables are, under `environment`: a line in `.env` is not passed on.
+2. Repair what was wrong: grant `approval:decide`, or change the policy.
+3. Remove it and restart.
+
+Every page shows a banner while it is on, and each change that passes by it is audited. Requests that were waiting go on waiting.
+
+**"1 instance runs changes without approval".** An instance of an older release does not know the policies: it runs what it is
+asked to and cancels open requests. Upgrade or stop it. The first policy cannot be created while one runs. See
+[Upgrading](./upgrading.md#approvals).
+
+**"The policies cannot be read now".** Changes that may need approval are refused until the database answers.
+
+## Tell a channel {#tell-a-channel}
+
+Approvers always get an inbox item. To tell Slack, Teams, email or a webhook too, see
+[Alert delivery](./alert-delivery.md#approval-requests).
+
+## Move from an approval plugin {#move-from-a-plugin}
+
+While a plugin decides about approvals, Rahdar's own policies hold nothing. The plugin's policies are handed over first and
+wait, and Rahdar decides from the moment the plugin is disabled. At no moment is nobody deciding.
+
+1. Upgrade every Rahdar instance.
+2. Get the policies across. A plugin that supports it hands them over itself: update it and follow its documentation. Otherwise
+   write them into a [policy file](https://github.com/sudoitir/rahdar/blob/main/docs/approval-policies-file.md) and import it, first with
+   `?dryRun=true`:
+
+   ```bash
+   curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+     -d @import.json "https://rahdar.example.com/api/v1/approval-policies/import?dryRun=true"
+   ```
+
+3. Decide the open requests. Those still open at the switch are cancelled, and their requesters are told.
+4. Open the plugin under **Administration → Plugins** and choose **Disable**. The dialog names the policies that decide afterwards,
+   those that were not taken over, and what is in the way. **Let changes run without approval** appears when something that is held
+   today would not be: read why before you tick it. Disabling the plugin can itself need a second person.
+5. Check **Administration → Approvals**.
+
+The import needs `approval:manage`, and `user:admin` because it changes roles: those that let people approve in the plugin get
+`approval:decide`. Policies keep their history. What you change in the plugin after the
+hand-over is not taken, unless it hands over again.
+
+To give up before the switch, send `DELETE /api/v1/approval-policies/hand-over`.
+
+## Go back {#go-back}
+
+**To the plugin:** enable it again. It decides at once, by the policies it had. Rahdar's own stay and wait. What you changed in Rahdar is
+not passed to the plugin.
+
+**To an older Rahdar release:** enable the plugin **before** you go back. An older release does not know the built-in policies, so without
+a plugin it runs every change without approval.
+
+**To no approvals:** delete the last policy. A second person approves that, and open requests are cancelled.

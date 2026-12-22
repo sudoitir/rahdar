@@ -37,7 +37,7 @@ tags:
 | 访问控制 | 由角色组成的组，按资源和集群模式匹配 | 角色按全局、环境和集群三级划分；缺少的权限会显示并说明原因 |
 | 登录 | Basic、LDAP、OIDC、GitHub、header、JWT、AWS MSK IAM | 本地用户加第二因素、OIDC SSO、API 密钥；LDAP 等目录服务可通过插件接入 |
 | 审计 | 针对列出的操作，把事件发到一个 Kafka topic（[审计](https://akhq.io/docs/configuration/audit/)） | 每个变更调用，存于 PostgreSQL，在调用 broker 前后都有记录 |
-| 审批 | 文档中未提及 | 审批关卡，由插件提供策略；需要两名审批人 |
+| 审批 | 文档中未提及 | 审批关卡，[策略由你设定](/zh/guide/approvals)；需要两名审批人 |
 | MCP | 只读工具，`akhq.mcp.enabled` | 读写工具，每个密钥可限定工具，有预览和审批（[MCP 指南](/zh/guide/mcp)） |
 
 ## AKHQ 的强项 {#where-akhq-shines}
