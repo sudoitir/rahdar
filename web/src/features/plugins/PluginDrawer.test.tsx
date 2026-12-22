@@ -394,7 +394,7 @@ describe('PluginDrawer: confirmations', () => {
     await user.click(screen.getByRole('button', { name: 'Disable…' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
-    expect(within(dialog).getByText(/Enable brings it back as it was/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Enable brings it back as it was/)).toBeInTheDocument();
     await user.click(await armed(dialog, 'Disable Notes'));
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Disable Notes' })).not.toBeInTheDocument());
@@ -460,8 +460,23 @@ describe('PluginDrawer: confirmations', () => {
     },
   );
 
-  it('says what is in the way before anything is pressed', async () => {
+  it.each([
+    ['cannot be confirmed', false],
+    ['can be confirmed under break-glass', true],
+  ])('says what is in the way before anything is pressed, and %s', async (_, breakGlass) => {
     server.use(
+      http.get('*/api/v1/gate/status', () =>
+        HttpResponse.json({
+          armed: true,
+          providerId: 'acme-notes',
+          attached: true,
+          breakGlass,
+          enforcing: true,
+          approvers: 1,
+          quorate: false,
+          ungatedReplicas: 0,
+        }),
+      ),
       removal(
         approvals({ obstacles: [{ code: 'approver-quorum', message: 'Two people have to be able to approve.' }] }),
       ),
@@ -471,8 +486,11 @@ describe('PluginDrawer: confirmations', () => {
     await user.click(screen.getByRole('button', { name: 'Disable…' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
-    const obstacles = await within(dialog).findByRole('list', { name: 'What is in the way' });
-    expect(obstacles).toHaveTextContent('Two people have to be able to approve.');
+    expect(await within(dialog).findByText('Two people have to be able to approve.')).toBeInTheDocument();
+    const title = breakGlass ? 'Break-glass passes this by' : 'It cannot be stopped yet';
+    expect(await within(dialog).findByText(title)).toBeInTheDocument();
+    const confirm = within(dialog).getByRole('button', { name: 'Disable Notes' });
+    await waitFor(() => (breakGlass ? expect(confirm).toBeEnabled() : expect(confirm).toBeDisabled()));
   });
 
   it('does not let an answer from before be confirmed while a new one is read', async () => {
@@ -518,7 +536,24 @@ describe('PluginDrawer: confirmations', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
     expect(await within(dialog).findByText(/It handed nothing over/)).toBeInTheDocument();
-    expect(within(dialog).getByRole('list', { name: 'Policies that are not taken over' })).toHaveTextContent('Old one');
+    const left = within(dialog).getByRole('list', { name: 'Policies that are not taken over' });
+    expect(left).toHaveTextContent('Old one');
+    expect(left).toHaveTextContent('Its type is gone.');
+  });
+
+  it('names the first of many policies, and all of them when asked', async () => {
+    const policies = Array.from({ length: 9 }, (_, i) => ({ id: `p${i}`, name: `Policy ${i}`, version: 1, says: '' }));
+    server.use(removal(approvals({ policies })));
+    const { user } = setup(plugin());
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    const list = await within(dialog).findByRole('list', { name: 'Policies that decide afterwards' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(5);
+    await user.click(within(dialog).getByRole('button', { name: 'Show all 9' }));
+    expect(within(list).getAllByRole('listitem')).toHaveLength(9);
+    expect(within(dialog).queryByRole('button', { name: /^Show all/ })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -591,7 +626,7 @@ describe('PluginDrawer: confirmations', () => {
     await user.click(screen.getByRole('button', { name: 'Uninstall…' }));
 
     const dialog = await screen.findByRole('dialog', { name: 'Uninstall Notes' });
-    expect(within(dialog).getByText(/Its data is kept/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Its data is kept/)).toBeInTheDocument();
     await holdButton(await armed(dialog, 'Uninstall Notes'));
 
     await waitFor(() => expect(called).toBe(true));

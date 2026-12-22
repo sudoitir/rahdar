@@ -28,7 +28,8 @@ public class GateController {
                 status.enforcing(),
                 status.approvers(),
                 status.quorate(),
-                status.ungatedReplicas());
+                status.ungatedReplicas(),
+                status.policyApprovers());
     }
 
     /** Every operation type the gate covers, Rahdar's and the plugins', so the console can name them. */
