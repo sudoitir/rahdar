@@ -49,6 +49,22 @@ class LogProgressTest {
         }
     }
 
+    /** Looked at a little later in each cycle than the time before, what waits seems to grow from sample to sample. */
+    @Test
+    void aGroupThatCommitsAboutAsOftenAsItIsSampledIsSteady() {
+        for (int drift = -2; drift <= 2; drift++) {
+            int perSample = drift;
+            moves.clear();
+            // 1000 a second arrive, and what waits is what arrived since the last commit, at most a minute before.
+            each(33, 0, "backlog", minute -> 1000.0 * Math.floorMod(10 + (33 - minute) * perSample, 60) + 50);
+            each(33, 0, "acknowledged", minute -> 60_000.0 * (33 - minute));
+
+            assertThat(progress().course())
+                    .as("%d seconds later each time", drift)
+                    .isEqualTo(Course.STEADY);
+        }
+    }
+
     @Test
     void aGroupThatAcknowledgesLessThanArrivesFallsBehindInEveryPhase() {
         for (int phase = 0; phase < 5; phase++) {

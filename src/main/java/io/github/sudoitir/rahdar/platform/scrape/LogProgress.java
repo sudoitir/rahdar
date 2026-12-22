@@ -147,16 +147,27 @@ public class LogProgress {
         }
         Range second = range(backlog, before, began);
         double lower = Math.min(last.lowest(), newest);
-        // What a sample misses of a step is noise. It is a course when the low point moved by half of what it swings.
-        if (second.above(last) && second.lowest() - last.lowest() >= last.width() / 2) {
+        Instant earliest = before.minus(STEP);
+        // A sample can miss a commit by the time to the next one, so a backlog of less than that comes and goes with
+        // when
+        // it was looked at. Beyond it, it is a course when the low point moved by half of what it swings.
+        double noise = counted
+                ? 2
+                        * perSecond(acknowledged, start.isAfter(earliest) ? start : earliest, now)
+                        * longestGap(backlog, began).toSeconds()
+                : 0;
+        if (second.above(last) && second.lowest() >= noise && second.lowest() - last.lowest() >= last.width() / 2) {
             return new Progress(Course.SHRINKS, second.lowest(), lower, STEP);
         }
-        Instant earliest = before.minus(STEP);
         if (start.isAfter(earliest)) {
             return new Progress(Course.UNKNOWN, second.lowest(), lower, STEP);
         }
         Range third = range(backlog, earliest, before);
-        if (last.above(second) && second.above(third) && last.lowest() - third.lowest() >= last.width() / 2) {
+        double risen = last.lowest() - third.lowest();
+        if (last.above(second)
+                && second.above(third)
+                && last.lowest() >= noise
+                && risen >= (counted ? last.width() / 2 : last.width())) {
             return new Progress(Course.GROWS, third.lowest(), last.lowest(), STEP.multipliedBy(STEPS - 1L));
         }
         return new Progress(counted ? Course.STEADY : Course.UNKNOWN, second.lowest(), lower, STEP);
@@ -181,6 +192,23 @@ public class LogProgress {
         }
         double then = at(moves, since);
         return moves.stream().anyMatch(m -> m.at().isAfter(since) && m.value() != then);
+    }
+
+    private static double perSecond(List<Move> acknowledged, Instant from, Instant now) {
+        double read = Math.max(0, acknowledged.getLast().value() - at(acknowledged, from));
+        return read / Math.max(1, Duration.between(from, now).toSeconds());
+    }
+
+    /** The longest time between two samples since then in which the value changed, and a heartbeat at least. */
+    private static Duration longestGap(List<Move> moves, Instant since) {
+        Duration longest = SampleGate.HEARTBEAT;
+        for (int i = 1; i < moves.size(); i++) {
+            Duration gap = Duration.between(moves.get(i - 1).at(), moves.get(i).at());
+            if (moves.get(i).at().isAfter(since) && gap.compareTo(longest) > 0) {
+                longest = gap;
+            }
+        }
+        return longest;
     }
 
     private static Range range(List<Move> moves, Instant from, Instant to) {
