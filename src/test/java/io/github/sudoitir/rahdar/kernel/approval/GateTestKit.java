@@ -67,6 +67,7 @@ class GateTestKit {
         volatile String etag = "state-1";
         volatile long count = 7;
         volatile int purgeVersion = 1;
+        volatile String verb = "Purge";
     }
 
     /** The gated service: authorizes, then passes the gate, then acts. */
@@ -297,7 +298,7 @@ class GateTestKit {
 
             @Override
             public String summary(PurgeParams params) {
-                return "Purge queue " + params.queue();
+                return state.verb + " queue " + params.queue();
             }
 
             @Override

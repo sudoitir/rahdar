@@ -21,6 +21,7 @@ import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
+import io.github.sudoitir.rahdar.platform.broker.InvalidResourceIdException;
 import io.github.sudoitir.rahdar.platform.broker.SendInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
@@ -47,6 +48,7 @@ class PluginSendInDoubtTest {
     private final AuditService audit = mock(AuditService.class);
     private final ActorResolver actors = mock(ActorResolver.class);
     private final AuditEvent event = mock(AuditEvent.class);
+    private final ClusterKinds kinds = mock(ClusterKinds.class);
     private final PluginMessagingService service = new PluginMessagingService(
             mock(RegistrationRepository.class),
             mock(RegistrationNodeRepository.class),
@@ -54,7 +56,7 @@ class PluginSendInDoubtTest {
             reconciler,
             mock(PluginDrains.class),
             clusters,
-            mock(ClusterKinds.class),
+            kinds,
             mock(SystemExtensions.class),
             messages,
             audit,
@@ -84,5 +86,24 @@ class PluginSendInDoubtTest {
         verify(audit).inDoubt(event, "no confirmation");
         verify(audit, never()).succeed(any(), anyLong());
         verify(audit, never()).fail(any(), anyString());
+    }
+
+    @Test
+    void aNameThatDoesNotSayWhichVirtualHostIsRefusedAndRecorded() {
+        UUID user = UUID.randomUUID();
+        when(kinds.readAsOne(clusterId)).thenReturn(true);
+        when(clusters.cluster(clusterId)).thenReturn(Optional.of(mock(RegisteredCluster.class)));
+        when(access.denial(any(), any(), any())).thenReturn(Optional.empty());
+        when(actors.resolve()).thenReturn(new Actor("ann", null, null, user, null));
+        when(audit.begin(any(), anyString(), anyString(), anyString(), any(), any(), any(), anyBoolean()))
+                .thenReturn(event);
+        when(messages.sendToCluster(any(), any(), any())).thenThrow(new InvalidResourceIdException("which one?"));
+        OutboundMessage message = new OutboundMessage(
+                clusterId, ResourceRef.destination("orders"), "x".getBytes(), true, Map.of(), Map.of(), true, user);
+
+        assertThatThrownBy(() -> service.send("acme-x", message))
+                .isInstanceOf(RegistrationRefusedException.class)
+                .hasMessage("which one?");
+        verify(audit).fail(event, "which one?");
     }
 }

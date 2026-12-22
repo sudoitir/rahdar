@@ -81,7 +81,7 @@ function titleOf(relativePath: string): string | undefined {
 
 /** The guide, grouped by what a reader is doing. Every language has every page (`scripts/check-locales.ts`). */
 const GUIDE = [
-  ['start', ['index', 'quickstart', 'supported-versions']],
+  ['start', ['index', 'quickstart', 'supported-versions', 'compare']],
   ['systems', ['kafka', 'rabbitmq', 'artemis', 'activemq']],
   [
     'use',
@@ -489,7 +489,7 @@ export default defineConfig({
       page.title = page.frontmatter.seoTitle;
       page.titleTemplate = false;
     }
-    if (page.frontmatter.layout === 'road') {
+    if (page.frontmatter.layout === 'product') {
       page.title = homeMeta.title;
       page.description = homeMeta.description;
       // `createTitle` reads the page's template, not its frontmatter: without this the home's title ends in "| Rahdar" twice.
@@ -502,9 +502,9 @@ export default defineConfig({
     if (pageData.isNotFound) return [['meta', { name: 'robots', content: 'noindex' }]];
     const seo = seoHead(pageData, title, description, siteConfig.srcDir);
     const head: HeadConfig[] = seo;
-    if (pageData.frontmatter.layout !== 'road') return head;
+    if (pageData.frontmatter.layout !== 'product') return head;
     const dir = join(siteConfig.outDir, 'assets');
-    const css = existsSync(dir) ? readdirSync(dir).find((f) => /^RoadHome\.[\w-]+\.css$/.test(f)) : undefined;
+    const css = existsSync(dir) ? readdirSync(dir).find((f) => /^Home\.[\w-]+\.css$/.test(f)) : undefined;
     return css ? [...head, ['link', { rel: 'stylesheet', href: `${BASE}assets/${css}` }]] : head;
   },
   // A blog page loads nothing from another origin whatever its Markdown says (ADR-0256). The policy goes right after
@@ -573,15 +573,9 @@ export default defineConfig({
     ['link', { rel: 'icon', href: `${BASE}favicon.ico`, sizes: '48x48' }],
     ['link', { rel: 'icon', type: 'image/svg+xml', href: `${BASE}favicon.svg` }],
     ['link', { rel: 'apple-touch-icon', href: `${BASE}apple-touch-icon.png` }],
-    ['meta', { name: 'theme-color', content: '#f1f6f7', media: '(prefers-color-scheme: light)' }],
+    ['meta', { name: 'theme-color', content: '#f7fafb', media: '(prefers-color-scheme: light)' }],
     ['meta', { name: 'theme-color', content: '#0b1418', media: '(prefers-color-scheme: dark)' }],
-    ['link', { rel: 'preload', href: `${BASE}fonts/atkinson-next.woff2`, as: 'font', type: 'font/woff2', crossorigin: '' }],
-    // The motion tier, chosen before the first frame so the home never flashes its still page (ADR-0246).
-    [
-      'script',
-      {},
-      "(function(){var d=document.documentElement;d.dataset.motion=matchMedia('(prefers-reduced-motion: reduce)').matches?'still':CSS.supports('animation-timeline: view()')?'timeline':'io'})()",
-    ],
+    ['link', { rel: 'preload', href: `${BASE}fonts/overpass.woff2`, as: 'font', type: 'font/woff2', crossorigin: '' }],
     ['meta', { property: 'og:site_name', content: NAME }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],

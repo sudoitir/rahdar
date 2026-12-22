@@ -9,7 +9,7 @@
 Every cluster you run in one estate, lag shown as the estimate it is, a preview before
 anything destructive, and an approval gate that holds people and assistants alike.
 
-**[Try it](#try-it)** · **[Quickstart](#quickstart)** · **[Follow one message, 2 min](https://rahdar.dev/)** · **[Docs](https://rahdar.dev/guide/)**
+**[Try it](#try-it)** · **[Quickstart](#quickstart)** · **[Website](https://rahdar.dev/)** · **[Docs](https://rahdar.dev/guide/)**
 
 **English** · [简体中文](README.zh.md) · [فارسی](README.fa.md)
 
@@ -23,9 +23,9 @@ anything destructive, and an approval gate that holds people and assistants alik
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="The Dashboard: a Needs attention table naming each cluster and its cause, tiles for clusters, nodes reachable, backlog marked as an estimate, messages in flight, consumers, dead letters and firing alerts, and the throughput and backlog charts below."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="The Dashboard: the node payments-b2 has not answered for 7 minutes, 61,218 messages wait in ledger.postings and grow by 143 a second, and four clusters on Artemis, Kafka, RabbitMQ and ActiveMQ Classic each show what arrives, waits and leaves."></picture>
 
-<sub>Every cluster in one estate: what needs someone first, then totals that say how sure they are.</sub>
+<sub>Every cluster in one estate: what is wrong first, then what waits where. The app is real, the clusters are sample data.</sub>
 
 ## Try it
 
@@ -89,7 +89,7 @@ first login are in the [configuration guide](https://rahdar.dev/guide/configurat
 
 | | |
 |---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-dark.webp"><img src="docs/img/readme/overview-light.webp" alt="The Overview of an Artemis cluster with one node down: the cluster's verdict and its open items as two markers, the alerts and setup-review findings that need attention, key figures read from 5 of 7 nodes and marked as floors, and the system's own figures."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-kafka-dark.webp"><img src="docs/img/readme/overview-kafka-light.webp" alt="The Overview of a healthy Kafka cluster in the same layout: nothing needs attention, the figures Kafka does not report named with the reason, the Kafka figures, recent changes and the three brokers."></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-dark.webp"><img src="docs/img/readme/overview-light.webp" alt="The Overview of an Artemis cluster with one node down: at least 79,896 messages waiting, read from 5 of 6 nodes, the backlog of each live node, the standby that gives no answer, and the three queues that need someone."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-kafka-dark.webp"><img src="docs/img/readme/overview-kafka-light.webp" alt="The Overview of a healthy Kafka cluster in the same layout: nothing needs attention, the figures Kafka does not report named with the reason, the Kafka figures, recent changes and the three brokers."></picture> |
 | Every cluster opens on its Overview: health, open items, key figures, recent activity and nodes. | The same layout on Kafka, RabbitMQ and ActiveMQ Classic, and what a system does not report says so. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-trends-dark.webp"><img src="docs/img/readme/dashboard-trends-light.webp" alt="The Over time panels: messages added and acknowledged per second and the backlog over the last 15 minutes, each stating how many clusters it covers and why the others are left out."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-clusters-dark.webp"><img src="docs/img/readme/dashboard-clusters-light.webp" alt="Clusters by system: an Artemis cluster that needs attention shown in full with its cause, nodes, backlog, messages in flight, consumers, dead letters and alerts, the healthy Kafka and RabbitMQ clusters compact, and below them the top backlogs and the stalled subscriptions with their causes."></picture> |
 | Throughput and backlog across every cluster, saying which clusters each covers. | Clusters by system, the ones that need attention first, then the top backlogs and stalled subscriptions. |
@@ -242,10 +242,6 @@ Artemis queue's depth is exact, a Kafka group's lag is an estimate with its per-
 breakdown, and a number Rahdar cannot read says so instead of showing zero. Nothing
 destructive runs before you have seen what it will do, and where the approval gate is on,
 a second person approves it.
-
-<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="1000" alt="The rahdar.dev home: one message followed across Kafka, RabbitMQ and Artemis. Play it in your browser."></a>
-
-**[▶ Follow one message](https://rahdar.dev/)**: ride one order across Kafka, RabbitMQ and Artemis, see where it stops and why, then hold a button to reopen the road. It runs in your browser in about two minutes; the names and numbers in it are made up.
 
 ## Hardware requirements
 

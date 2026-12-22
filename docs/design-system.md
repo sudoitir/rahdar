@@ -20,8 +20,8 @@ Decisions: [ADR-0249](adr/0249-one-documented-design-system-enforced-by-one-test
 1. **The operator is tired and about to do something they cannot undo.** Every rule exists to keep them from misreading.
 2. **Words first, colour second.** A state is always written ("Degraded", "Stopped"); colour only repeats it, and a
    healthy view is near-monochrome. Colour never carries meaning alone.
-3. **Unknown is not zero, and unavailable is not hidden.** An absent number says Unavailable and why. A control a
-   connection cannot use stays visible with its reason; a permission the user lacks stays visible and disabled.
+3. **Unknown is not zero, and a gap has a reason.** An absent number says Unavailable and why. What the cluster cannot do
+   is not shown, and Supported features lists it with the reason; a permission the user lacks stays visible and disabled.
 4. **Tokens, never literals.** A component names a token. A colour, length, weight, line height or icon size written in
    a component is a defect the guard reports.
 5. **Contrast is measured, in both schemes.** Text is 4.5:1 and non-text marks 3:1 against the surface they sit on, the
@@ -186,7 +186,8 @@ it honest.
 | `ConfirmDialog` | States the consequence first and names the action on its button; `danger` renders `HoldToConfirm`. |
 | `HoldToConfirm` | An irreversible action is armed by pressing and holding. |
 | `DataTable` | The one table, grid or static, with its states in place of its rows and columns from a kind and a priority. |
-| `CapabilityGate`, `CapabilityReason` | A control the connection cannot use stays visible and explains itself, with the change that enables it. |
+| `PermissionGate` | A control the user may not use stays visible, disabled and focusable, and names the missing permission. |
+| `RemedyBlock` | How to turn on what a cluster cannot do yet: a release, a snippet, a plugin or the account's rights. |
 | `Pager` | Previous and Next over a server page, with the position stated even on a single page. |
 | `NodeOutcomeSummary` | A cluster-wide result as one object, the verdict first, every node in words. |
 | `CodeEditor`, `DiagramView` | A labelled editor, and a named diagram whose node states are said in words. |

@@ -15,7 +15,7 @@ export const NO_COPY = /^(?:(?:fa|zh)\/)?(?:index|blog\/index)\.(?:md|html)$/;
  * `noindex` is the config's own rule for what stays out of search, so a copy never outlives the page's indexing.
  */
 export function hasMarkdownCopy(relativePath: string, noindex: RegExp, layout?: unknown): boolean {
-  return relativePath.endsWith('.md') && layout !== 'road' && !NO_COPY.test(relativePath) && !noindex.test(relativePath);
+  return relativePath.endsWith('.md') && layout !== 'product' && !NO_COPY.test(relativePath) && !noindex.test(relativePath);
 }
 
 /** `guide/index.md` is `/guide/`, `guide/kafka.md` is `/guide/kafka`: the address that answers 200 with clean URLs. */

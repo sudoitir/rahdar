@@ -1,6 +1,6 @@
 # ADR-0246: The site home follows one message down a road, built from VitePress components
 
-- **Status**: accepted
+- **Status**: superseded in part by [ADR-0289](0289-the-site-home-opens-on-the-product.md)
 - **Date**: 2026-12-05
 - **Deciders**: Mahdi Amirabdollahi
 - **Supersedes**: the story decision of [ADR-0217](0217-the-site-home-tells-a-mixed-estate-story-with-no-third-party-origins.md) (one on-call night across Kafka and Artemis) and the decision of [ADR-0121](0121-the-site-home-is-a-hand-written-story-page.md) that the English home is one hand-written static file; the rest of ADR-0217 stands

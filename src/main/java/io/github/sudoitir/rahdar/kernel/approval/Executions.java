@@ -181,7 +181,7 @@ class Executions {
             return;
         }
         try {
-            record(row, checked.type(), checked.params());
+            record(row, checked.type());
         } catch (RuntimeException e) {
             log.warn("approval-run id={} could not be recorded", row.id(), e);
             refuse(row, NOT_RECORDED);
@@ -262,7 +262,7 @@ class Executions {
             throw new OperationDeniedException(refusal.getMessage());
         }
         try {
-            record(row, checked.type(), checked.params());
+            record(row, checked.type());
         } catch (RuntimeException e) {
             refuse(row, NOT_RECORDED);
             throw e;
@@ -295,8 +295,8 @@ class Executions {
     }
 
     /** Records the approved request as an operation under its own id, so one address shows both. */
-    private void record(HeldRow row, GatedOperation<Record> type, Record params) {
-        runs.start(row.id(), type, params, row.requester(), row.tokenName(), approval(row));
+    private void record(HeldRow row, GatedOperation<Record> type) {
+        runs.start(row, type, approval(row));
     }
 
     // ---- the checks --------------------------------------------------------------------------------
