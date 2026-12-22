@@ -32,8 +32,7 @@ class SetupReviewSignalsTest {
     private final SetupReviewSignals signals = new SetupReviewSignals(reviews, features);
 
     private void ledger(FeatureState state) {
-        Entry entry = new Entry(
-                ClusterFeatureIds.ARTEMIS_SETUP_REVIEW, "Setup review", "g", null, state, "", null, List.of());
+        Entry entry = new Entry(ClusterFeatureIds.SETUP_REVIEW, "Setup review", "g", null, state, "", null, List.of());
         when(features.current(cluster)).thenReturn(new Ledger(1, NOW, false, false, List.of(entry)));
     }
 
@@ -75,7 +74,7 @@ class SetupReviewSignalsTest {
         assertThat(read.items().getFirst().severity()).isEqualTo(SignalSeverity.CRITICAL);
         assertThat(read.items().getFirst().words()).isEqualTo("Costs B");
         assertThat(read.items().getFirst().atExact()).isTrue();
-        assertThat(read.items().getFirst().path()).isEqualTo("artemis/setup-review");
+        assertThat(read.items().getFirst().path()).isEqualTo("setup-review");
     }
 
     @Test

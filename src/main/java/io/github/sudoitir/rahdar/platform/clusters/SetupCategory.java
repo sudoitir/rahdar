@@ -1,7 +1,7 @@
-package io.github.sudoitir.rahdar.feature.setupreview;
+package io.github.sudoitir.rahdar.platform.clusters;
 
 /** The area of configuration a finding is about, as the screen groups them. */
-public enum Category {
+public enum SetupCategory {
     HIGH_AVAILABILITY,
     CLUSTERING,
     DURABILITY,
