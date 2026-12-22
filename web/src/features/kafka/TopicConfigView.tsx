@@ -106,7 +106,8 @@ function topicColumns(
     columns.push({
       id: 'edit',
       header: 'Change',
-      accessor: () => '',
+      // What the cell shows, so the column is wide enough for it.
+      accessor: (entry) => (entry.readOnly ? 'Read-only' : 'Change'),
       cell: (entry) =>
         entry.readOnly ? (
           <Text size="xs" c="dimmed">
@@ -245,15 +246,14 @@ export function TopicConfigView() {
         description={
           gate === null ? (
             <>
-              Each setting with the value in force and where it comes from. Changing configuration is not available on
-              this cluster;{' '}
+              The value in force and where it comes from. This cluster does not allow changes;{' '}
               <Link to={supportedFeaturesLink(clusterId, FEATURE.kafkaConfigManage)} className={linkClasses.link}>
                 Supported features
               </Link>{' '}
               says why.
             </>
           ) : (
-            'Each setting with the value in force and where it comes from. Change as many as you need, then review them together.'
+            'The value in force, and where it comes from.'
           )
         }
       />
@@ -262,7 +262,7 @@ export function TopicConfigView() {
           {readOnlyReason}
         </Notice>
       ) : null}
-      {config.data?.internal ? (
+      {config.data?.internal && !readOnlyReason ? (
         <Notice tone="info" title="An internal topic">
           Kafka manages this topic itself; changing its settings can affect the whole cluster.
         </Notice>
@@ -270,11 +270,13 @@ export function TopicConfigView() {
       {gate ? (
         <Toolbar
           label="Pending changes"
-          end={
+          start={
+            <Text size="xs" c="dimmed" role="status">
+              {pendingWords(pending)}
+            </Text>
+          }
+          primary={
             <>
-              <Text size="xs" c="dimmed" role="status">
-                {pendingWords(pending)}
-              </Text>
               <Button size="xs" variant="subtle" disabled={pending === 0} onClick={() => setEdits({})}>
                 Discard
               </Button>
@@ -321,6 +323,7 @@ export function TopicConfigView() {
               <Button
                 size="xs"
                 variant="default"
+                style={{ alignSelf: 'flex-start' }}
                 onClick={() => {
                   if (editing) setEdits((s) => ({ ...s, [editing.name]: { kind: 'remove' } }));
                   setEditing(null);

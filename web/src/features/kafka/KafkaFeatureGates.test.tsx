@@ -84,8 +84,9 @@ describe.each(STATES)('a Kafka control whose feature is %s', (state, offered) =>
     expect(await within(grid).findByText('retention.ms')).toBeInTheDocument();
     await waitFor(() => check(() => within(grid).queryByRole('button', { name: 'Change retention.ms' })));
     check(() => screen.queryByRole('button', { name: 'Review changes' }));
-    check(() => screen.queryByText(/Change as many as you need/));
+    check(() => screen.queryByText('The value in force, and where it comes from.'));
     if (!offered) {
+      expect(screen.getByText(/This cluster does not allow changes/)).toBeInTheDocument();
       expect(screen.getByRole('link', { name: 'Supported features' })).toBeInTheDocument();
     }
   });

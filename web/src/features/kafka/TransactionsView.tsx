@@ -158,7 +158,8 @@ function transactionColumns(
     {
       id: 'abort',
       header: 'Change',
-      accessor: () => '',
+      accessor: () => 'Abort…',
+      min: 10,
       cell: (transaction) => (
         <PermissionGate verdict={gate} what={`aborting ${transaction.id}`}>
           <Button
@@ -197,7 +198,7 @@ export function TransactionsView() {
     <Page>
       <PageHeader
         title="Transactions"
-        description="Producers that write atomically. A transaction that never finishes holds back every consumer that reads committed records past it. The coordinator aborts one that outlives its timeout; the ones it does not know are found below."
+        description="One that never finishes holds back every consumer that reads committed records."
       />
       <DataTable
         label="Transactions"
@@ -216,7 +217,7 @@ export function TransactionsView() {
           <EmptyState
             kind="empty"
             title="No transactional producers"
-            description="A producer with a transactional id appears here once it has begun a transaction. None has, or the cluster keeps none."
+            description="A producer with a transactional id appears once it begins a transaction."
           />
         }
       />

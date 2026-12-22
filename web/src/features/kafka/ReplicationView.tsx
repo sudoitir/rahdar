@@ -151,7 +151,7 @@ export function ReplicationView() {
     <Page>
       <PageHeader
         title="Replication"
-        description="Partitions that are under-replicated, have an offline replica, or are not led by their first replica."
+        description="Partitions that are under-replicated, offline or off their preferred leader."
       />
       <Toolbar
         label="Replication filter"
@@ -167,8 +167,8 @@ export function ReplicationView() {
             }}
           />
         }
+        primary={<ReplicationActions clusterId={clusterId} chosen={chosen} />}
       />
-      <ReplicationActions clusterId={clusterId} chosen={chosen} />
       {rows.length > 0 ? <LogDirNotice clusterId={clusterId} pages={list.data.pages} rows={rows} /> : null}
       {body}
       <Reassignments clusterId={clusterId} />

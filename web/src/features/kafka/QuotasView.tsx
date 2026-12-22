@@ -149,18 +149,12 @@ function quotaEmpty(filtered: boolean, onClear: () => void) {
       <EmptyState
         kind="filtered"
         title="No quota matches this filter"
-        description="Quotas may still exist; none of them match the filter."
+        description="Clear it to see every quota."
         onClearFilters={onClear}
       />
     );
   }
-  return (
-    <EmptyState
-      kind="empty"
-      title="No client quotas"
-      description="A quota limits how fast a user, a client id or an address may produce, consume or open connections. With none, the cluster does not throttle them."
-    />
-  );
+  return <EmptyState kind="empty" title="No client quotas" description="With none, the cluster throttles nobody." />;
 }
 
 /**
@@ -257,7 +251,7 @@ export function QuotasView() {
     <Page fill>
       <PageHeader
         title="Client quotas"
-        description="How much each user, client id or address may produce, consume or request. Change a limit, review who it reaches, then apply it."
+        description="What each user, client id or address may produce, consume or request."
         actions={
           gate ? (
             <Group justify="flex-end" wrap="nowrap" miw="11rem">
@@ -275,6 +269,11 @@ export function QuotasView() {
           The change to {capital(label)} waits for a second person. Nothing is applied until it is approved.
         </Notice>
       ))}
+      {quotas.data?.truncated ? (
+        <Notice tone="warning" title="Not every quota is listed">
+          The cluster has more quotas than this list shows. Filter by kind or name to find the one you need.
+        </Notice>
+      ) : null}
       <Toolbar
         label="Quota filters"
         start={
@@ -316,12 +315,6 @@ export function QuotasView() {
           write({ type: undefined, name: undefined });
         })}
       />
-
-      {quotas.data?.truncated ? (
-        <Notice tone="warning" title="Not every quota is listed">
-          The cluster has more quotas than this list shows. Filter by kind or name to find the one you need.
-        </Notice>
-      ) : null}
 
       <QuotaEditDialog
         quota={editing?.quota ?? null}

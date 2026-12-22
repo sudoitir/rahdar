@@ -89,10 +89,10 @@ function topicsOf(c: { topics: string[]; config: { key: string; value?: string |
 function Trace({ label, text, truncated }: Readonly<{ label: string; text: string; truncated?: boolean }>) {
   const [open, setOpen] = useState(false);
   return (
-    <Stack gap="xxs">
+    <Stack gap="sm">
       <Button
-        size="compact-sm"
-        variant="subtle"
+        size="xs"
+        variant="default"
         style={{ alignSelf: 'flex-start' }}
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
@@ -149,7 +149,7 @@ export function ConnectorView() {
   const actions =
     current && gate ? (
       <PermissionGate verdict={gate} what={`changing ${name}`}>
-        <Group gap="xs">
+        <Group gap="sm">
           <Button
             size="xs"
             variant="default"
@@ -211,16 +211,11 @@ export function ConnectorView() {
   let body;
   if (detail.isPending) body = <LoadingState label="Loading the connector" blockSize="12rem" />;
   else if (detail.isError) {
-    // In a box of its own height, so the failure does not stretch over the page.
-    body = (
-      <div>
-        <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />
-      </div>
-    );
+    body = <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />;
   } else {
     const c = detail.data;
     body = (
-      <Stack gap="lg">
+      <>
         {c.error ? (
           <Notice
             tone="danger"
@@ -263,10 +258,7 @@ export function ConnectorView() {
               <Trace key={t.id} label={`Trace of task ${t.id}`} text={t.trace ?? ''} />
             ))}
         </Section>
-        <Section
-          title="Settings"
-          description="Secrets are never shown. A reference to a secret store is shown as written."
-        >
+        <Section title="Settings" description="Secrets are never shown.">
           <DataTable
             variant="static"
             columnsMenu={false}
@@ -279,12 +271,12 @@ export function ConnectorView() {
             empty={null}
           />
         </Section>
-      </Stack>
+      </>
     );
   }
 
   return (
-    <Page fill>
+    <Page>
       <PageHeader
         title={name}
         meta={

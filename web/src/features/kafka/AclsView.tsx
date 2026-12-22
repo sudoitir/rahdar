@@ -234,7 +234,7 @@ function aclEmpty(filtered: boolean, onClear: () => void) {
     <EmptyState
       kind="empty"
       title="No ACLs"
-      description="An ACL grants or denies one operation on one resource to one principal. With none, an authorising cluster refuses everything it does not allow by other means."
+      description="With none, an authorising cluster refuses everything it does not allow by other means."
     />
   );
 }
@@ -451,10 +451,7 @@ export function AclsView() {
 
   return (
     <Page fill>
-      <PageHeader
-        title="ACLs"
-        description="Who may do what to which topic, group or the cluster. Collect additions and removals, then review the access they change."
-      />
+      <PageHeader title="ACLs" description="Who may do what to which topic, group or the cluster." />
       <Toolbar
         label="ACL filters"
         start={
@@ -489,11 +486,25 @@ export function AclsView() {
             <Text size="xs" c="dimmed" role="status">
               {reviewWords(pending)}
             </Text>
+            {acls.hasNextPage ? (
+              <Button
+                size="xs"
+                variant="default"
+                loading={acls.isFetchingNextPage}
+                onClick={() => void acls.fetchNextPage()}
+              >
+                Load more ACLs
+              </Button>
+            ) : null}
             <PermissionGate verdict={gate} what="adding an ACL">
               <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => setAdding(true)}>
                 Add an ACL
               </Button>
             </PermissionGate>
+          </>
+        }
+        primary={
+          <>
             <Button
               size="xs"
               variant="subtle"
@@ -524,7 +535,7 @@ export function AclsView() {
       ) : null}
       {adds.length > 0 ? (
         <Notice tone="info" title={addsTitle(adds.length)}>
-          <Stack gap="xxs">
+          <Stack gap="xs">
             {adds.map((a) => (
               <Text key={key(a)} size="sm">
                 {words(a)}{' '}
@@ -563,11 +574,6 @@ export function AclsView() {
           })}
         />
       )}
-      {acls.hasNextPage ? (
-        <Button size="xs" variant="default" loading={acls.isFetchingNextPage} onClick={() => void acls.fetchNextPage()}>
-          Load more ACLs
-        </Button>
-      ) : null}
 
       <AddAclDialog
         opened={adding}

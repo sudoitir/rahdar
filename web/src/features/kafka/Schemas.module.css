@@ -37,3 +37,18 @@
   gap: var(--mantine-spacing-xs);
   color: var(--as-text);
 }
+
+/* The panel's parts in one block, so the table keeps its own height: the registry's default is a group of its own, and
+   the filters stand right above the table. */
+.subjects > * + * {
+  margin-block-start: var(--as-space-controls);
+}
+
+.subjects > [data-as-section] + * {
+  margin-block-start: var(--as-space-group);
+}
+
+/* A level is one word: its field is as wide as that needs. */
+.level {
+  max-inline-size: 18rem;
+}
