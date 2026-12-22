@@ -114,6 +114,7 @@ export const systems = {
     { text: 'Kafbat UI', href: '/blog/2026-12-kafka-ui-alternative-kafbat-ui-vs-rahdar' },
     { text: 'AKHQ', href: '/blog/2026-12-akhq-alternative-akhq-vs-rahdar' },
     { text: 'RabbitMQ Management', href: '/blog/2026-12-rabbitmq-management-ui-alternative' },
+    { text: 'All side by side', href: '/guide/compare' },
   ],
 };
 
