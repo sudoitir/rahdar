@@ -258,6 +258,28 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         assertThat(turnOn(purges()).version()).isEqualTo(1);
     }
 
+    /** Neither may approve what the other asks for, so with these two alone every held change would be stuck. */
+    @Test
+    void twoAccountsWithOneEmailAddressAreOneApprover() {
+        String email = "SELECT email FROM app_user WHERE username = ?";
+        String set = "UPDATE app_user SET email = ? WHERE username = ?";
+        String bobs = jdbc.queryForObject(email, String.class, bob.username());
+        String carols = jdbc.queryForObject(email, String.class, carol.username());
+        try {
+            jdbc.update(set, "ops@example.test", bob.username());
+            jdbc.update(set, " OPS@example.test", carol.username());
+            signIn(bob);
+
+            refused(() -> policies.create(purges()), ApprovalProblems.APPROVER_QUORUM, "1 person", "approval:decide");
+
+            jdbc.update(set, "carol@example.test", carol.username());
+            assertThat(turnOn(purges()).version()).isEqualTo(1);
+        } finally {
+            jdbc.update(set, bobs, bob.username());
+            jdbc.update(set, carols, carol.username());
+        }
+    }
+
     @Test
     void theFirstPolicyWaitsWhileAnOlderReleaseRunsAlsoWhenThatDrains() {
         signIn(bob);
