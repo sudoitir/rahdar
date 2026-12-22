@@ -31,6 +31,12 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "Only an alert that is firing can be acknowledged or released, and this one has ended. Read it again.",
+    "module" : "feature.alerting",
+    "slug" : "alert-ended",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
     "description" : "A partitioned log is append-only, so its records cannot be moved. Copy them instead.",
     "module" : "feature.transfer",
     "slug" : "append-only",
