@@ -1,0 +1,32 @@
+name: Java and the Maven cache
+description: >-
+  Java 25 and what a build downloads from Maven Central, restored and never saved: ci.yml's `caches` job on main is the
+  one writer, because a job that saves what it happened to download leaves the others a partial cache.
+inputs:
+  lookup-only:
+    description: Only say whether the cache exists, without restoring it
+    default: "false"
+outputs:
+  cache-hit:
+    description: Whether the cache of exactly these poms was found
+    value: ${{ steps.cache.outputs.cache-hit }}
+  key:
+    description: The key of the cache of these poms
+    value: ${{ steps.cache.outputs.cache-primary-key }}
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+      with:
+        distribution: temurin
+        java-version: "25"
+    # `caches` in ci.yml saves these paths, in this order: the paths are part of what a cache is found by.
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      id: cache
+      with:
+        path: |
+          ~/.m2/repository
+          ~/.m2/wrapper/dists
+        key: maven-v2-${{ hashFiles('pom.xml', 'clients/java/pom.xml', '.mvn/**') }}
+        restore-keys: maven-v2-
+        lookup-only: ${{ inputs.lookup-only }}

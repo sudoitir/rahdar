@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.platform.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
@@ -163,6 +165,16 @@ class McpSystemToolsTest {
                         "kafka_set_schema_compatibility",
                         "kafka_delete_subject",
                         "kafka_set_schema_binding");
+    }
+
+    @Test
+    void describingTheCatalogueReadsTheClustersOnceHoweverManySystemToolsItHas() {
+        world(true);
+        McpToolCatalog catalog = kafkaCatalog();
+
+        assertThat(catalog.toolNames()).hasSizeGreaterThan(1);
+
+        verify(clusters, times(1)).clusters();
     }
 
     @Test

@@ -1,0 +1,18 @@
+name: Chromium for Playwright
+description: >-
+  The Chromium that web/package-lock.json pins, restored from the cache that ci.yml's `caches` job saves on main, and
+  the system packages it needs. Run it after `npm ci` in web/.
+runs:
+  using: composite
+  steps:
+    - id: version
+      shell: bash
+      run: echo "version=$(jq -er '.packages["node_modules/playwright-core"].version' web/package-lock.json)" >> "$GITHUB_OUTPUT"
+    - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/ms-playwright
+        key: playwright-${{ steps.version.outputs.version }}
+    # Downloads the browser only when the cache did not hold it. The apt packages install on every run.
+    - shell: bash
+      working-directory: web
+      run: npx playwright install --with-deps chromium

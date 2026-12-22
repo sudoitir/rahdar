@@ -34,7 +34,7 @@ just fmt        # Palantir Java Format (Spotless) + oxlint --fix
 
 - One logical change per PR. Reference the issue if there is one.
 - `just verify` green locally. On the PR, CI runs only the checks your change
-  touches, in parallel: backend (three shards), frontend, the plugin template end to
+  touches, in parallel: backend (four shards), frontend, the web tests (three shards), the plugin template end to
   end, the image, the site, OSV for changed manifests and actionlint for changed
   workflows. The one required check is `ci-ok`, and the branch must be up to date
   with `main`. `main` is not re-tested after the merge: each night it changed the application, `:nightly` is built from it. A stable release is the Release workflow (ADR-0126, ADR-0229, ADR-0248).

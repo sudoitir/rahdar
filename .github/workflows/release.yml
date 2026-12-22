@@ -106,16 +106,12 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "→ releasing $VERSION"
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
+      - uses: ./.github/actions/maven
 
       - name: Set project version and build the jar
         run: |
-          ./mvnw -B versions:set -DnewVersion="${{ steps.ver.outputs.version }}" -DgenerateBackupPoms=false
-          ./mvnw -B -Pfrontend -DskipTests package
+          scripts/ci/retry-resolution.sh ./mvnw -B versions:set -DnewVersion="${{ steps.ver.outputs.version }}" -DgenerateBackupPoms=false
+          scripts/ci/retry-resolution.sh ./mvnw -B -Pfrontend -DskipTests package
 
       - name: Stage release assets
         run: |

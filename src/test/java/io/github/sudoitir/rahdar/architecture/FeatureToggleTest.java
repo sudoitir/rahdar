@@ -36,6 +36,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.boot.builder.SpringApplicationBuilder;
@@ -54,7 +55,8 @@ import org.springframework.web.context.WebApplicationContext;
  * absent; and a runbook prompt that names one of its tools says which setting restores it.
  *
  * <p>One application per feature, started and closed in turn, so their connection pools never
- * overlap with each other or with the cached test contexts.
+ * overlap with each other or with the cached test contexts. They share one database of their own, which the first
+ * one migrates: in the database the other classes share, each would read every cluster those registered.
  */
 class FeatureToggleTest {
 
@@ -70,7 +72,17 @@ class FeatureToggleTest {
             "metric_series",
             "rahdar_setting");
 
-    static List<FeatureDescriptor> descriptors() {
+    /** Read once: importing every class of the application takes seconds, and each feature asks. */
+    private static final List<FeatureDescriptor> DESCRIPTORS = descriptors();
+
+    private static List<String> database;
+
+    @BeforeAll
+    static void createDatabase() {
+        database = PostgresIntegrationTest.freshDatabaseProperties("feature_toggle");
+    }
+
+    private static List<FeatureDescriptor> descriptors() {
         return new ClassFileImporter()
                 .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS).importPackages(ROOT).stream()
                         .filter(type -> type.tryGetField("DESCRIPTOR").isPresent())
@@ -79,7 +91,7 @@ class FeatureToggleTest {
     }
 
     static Stream<String> optionalFeatures() {
-        return descriptors().stream()
+        return DESCRIPTORS.stream()
                 .filter(descriptor -> !descriptor.required())
                 .map(FeatureDescriptor::id)
                 .sorted();
@@ -103,12 +115,14 @@ class FeatureToggleTest {
     @ParameterizedTest
     @MethodSource("optionalFeatures")
     void aDisabledFeatureIsAbsent(String featureId) throws Exception {
-        List<FeatureDescriptor> all = descriptors();
-        FeatureDescriptor feature =
-                all.stream().filter(d -> d.id().equals(featureId)).findFirst().orElseThrow();
-        List<String> properties = new ArrayList<>(PostgresIntegrationTest.connectionProperties());
+        FeatureDescriptor feature = DESCRIPTORS.stream()
+                .filter(d -> d.id().equals(featureId))
+                .findFirst()
+                .orElseThrow();
+        List<String> properties = new ArrayList<>(database);
         properties.add("server.port=0");
-        withDependents(featureId, all).forEach(id -> properties.add("rahdar.features." + id + ".enabled=false"));
+        withDependents(featureId, DESCRIPTORS)
+                .forEach(id -> properties.add("rahdar.features." + id + ".enabled=false"));
 
         // Command-line arguments, not builder properties: those are defaults, which application.yml overrides.
         try (ConfigurableApplicationContext context = new SpringApplicationBuilder(RahdarApplication.class)
