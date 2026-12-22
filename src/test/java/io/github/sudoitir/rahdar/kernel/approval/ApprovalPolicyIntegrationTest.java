@@ -61,7 +61,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -107,7 +107,7 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
     @Autowired
     ClusterRepository clusters;
 
-    @MockitoBean
+    @MockitoSpyBean
     SecondFactors factors;
 
     private Person alice;
