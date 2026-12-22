@@ -5,7 +5,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 import io.swagger.v3.oas.annotations.media.Schema;
 
 /**
- * Why a list may be shorter than the truth (ADR-0301). An envelope carries these beside its rows; one that carries none
+ * Why a list may be shorter than the truth (ADR-0303). An envelope carries these beside its rows; one that carries none
  * is not known to leave anything out. A row the caller's own permissions hide is never a gap.
  *
  * @param certain whether something is known to be missing, such as the rows of a node that did not answer; false where

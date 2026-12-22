@@ -113,7 +113,7 @@ public final class McpViews {
             int returned,
             boolean truncated,
             String orderedBy,
-            /** Why there may be rows that the cluster did not list; left out when there are none (ADR-0301). */
+            /** Why there may be rows that the cluster did not list; left out when there are none (ADR-0303). */
             @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ListGap> gaps) {
 
         /** The same page, saying why its list may be shorter than the truth. */

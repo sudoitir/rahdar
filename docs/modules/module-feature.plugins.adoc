@@ -23,6 +23,7 @@ _Others_
 * `i.g.s.r.k.p.internal.trust.PluginTrust` (in Plugin contract)
 * `i.g.s.r.k.p.PluginLicenseStore` (in Plugin contract)
 * `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
+* `i.g.s.r.k.g.ApprovalSwitch` (in Approval gate contract)
 * `i.g.s.r.k.g.ApprovalProviderRegistry` (in Approval gate contract)
 * `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
 * `i.g.s.r.p.c.ClusterKinds` (in Clusters)

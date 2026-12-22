@@ -18,6 +18,7 @@ _Others_
 * `i.g.s.r.k.s.AccessLoader`
 * `i.g.s.r.k.s.AccountLockout`
 * `i.g.s.r.k.s.ActorResolver`
+* `i.g.s.r.k.s.ApproverHeadcount`
 * `i.g.s.r.k.s.ClusterAccessGuard`
 * `i.g.s.r.k.s.GrantLoader`
 * `i.g.s.r.k.s.IdentityProvisioner`
@@ -26,6 +27,7 @@ _Others_
 * `i.g.s.r.k.s.OperatorHandoff`
 * `i.g.s.r.k.s.PermissionResolver`
 * `i.g.s.r.k.s.PluginIdentityRevalidation`
+* `i.g.s.r.k.s.RolePermissionCopies`
 * `i.g.s.r.k.s.ScopedGrants`
 * `i.g.s.r.k.s.SecretKeyState`
 * `i.g.s.r.k.s.SecretRotations`

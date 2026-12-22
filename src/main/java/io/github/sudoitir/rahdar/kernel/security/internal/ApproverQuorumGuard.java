@@ -4,19 +4,11 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApproverPool;
 import io.github.sudoitir.rahdar.kernel.gate.ApproverQuorumException;
 import io.github.sudoitir.rahdar.kernel.security.AccessChangeGuard;
-import io.github.sudoitir.rahdar.kernel.security.Grant;
-import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RolePermissionEntity;
-import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RolePermissionRepository;
+import io.github.sudoitir.rahdar.kernel.security.ApproverHeadcount;
 import jakarta.persistence.EntityManager;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
@@ -29,12 +21,12 @@ import org.springframework.transaction.support.TransactionTemplate;
  * every request that is held can only be decided by the person who made it, so nothing could be approved, not even
  * the removal of the policy that holds it.
  *
- * <p>It counts the enabled users who hold a role granting the approver permission for the whole installation, read
- * straight from the tables inside the changing transaction (the access snapshots that decide requests are dropped only
- * after commit, so they cannot see the change). Approval held through a team or a directory group is not counted
- * here, which can only make the guard let a change through that it might have refused, never block one that is safe.
- * A change that does not lower the count is never refused, so a gate already below quorum can still be repaired.
- * Without an armed provider, or while the provider is not enforcing, nothing is checked.
+ * <p>It counts with {@link ApproverHeadcount}, inside the changing transaction. A change that does not lower the count is
+ * never refused, so a gate already below quorum can still be repaired. While nothing is held, and no policy waits behind
+ * the plugin that decides, nothing is checked.
+ *
+ * <p>The lock comes before the question whether anything is held. The first policy is created under the same lock, so
+ * either it sees that an approver is gone, or this sees the policy.
  */
 @Component
 @RequiredArgsConstructor
@@ -42,28 +34,31 @@ import org.springframework.transaction.support.TransactionTemplate;
 class ApproverQuorumGuard implements AccessChangeGuard {
 
     private final ApprovalProviderRegistry providers;
-    private final RolePermissionRepository rolePermissions;
-    private final JdbcClient jdbc;
+    private final ApproverHeadcount approvers;
     private final EntityManager entities;
     private final PlatformTransactionManager transactions;
-    private final AccessChangeLock lock;
 
     @Override
     public void beforeCommit() {
+        approvers.holdStill();
         // When nobody can tell which provider decides, this throws and the change is refused.
-        String permission = providers.enforcedApproverPermission().orElse(null);
-        if (permission == null) {
+        Set<String> permissions = providers.keptApproverPermissions();
+        if (permissions.isEmpty()) {
             return;
         }
         // The change's own writes must be in the tables this reads.
         entities.flush();
-        lock.take();
-        int after = holders(permission);
+        permissions.forEach(this::requireQuorum);
+    }
+
+    private void requireQuorum(String permission) {
+        int after = approvers.holding(permission);
         if (after >= ApproverPool.QUORUM) {
             return;
         }
         // What was committed before this change is what another transaction sees.
-        Integer before = new TransactionTemplate(transactions, requiresNew()).execute(status -> holders(permission));
+        Integer before =
+                new TransactionTemplate(transactions, requiresNew()).execute(status -> approvers.holding(permission));
         if (before != null && after < before) {
             log.warn(
                     "approval-gate access change refused: approvers {} -> {}, quorum {}",
@@ -82,27 +77,5 @@ class ApproverQuorumGuard implements AccessChangeGuard {
         definition.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         definition.setReadOnly(true);
         return definition;
-    }
-
-    /** Enabled users with a global role grant whose role's permissions cover {@code permission}. */
-    private int holders(String permission) {
-        Map<UUID, Set<String>> byRole = new HashMap<>();
-        for (RolePermissionEntity row : rolePermissions.findAll()) {
-            byRole.computeIfAbsent(row.getRoleId(), id -> new HashSet<>()).add(row.getAction());
-        }
-        List<UUID> covering = byRole.entrySet().stream()
-                .filter(entry -> Grant.covers(entry.getValue(), permission))
-                .map(Map.Entry::getKey)
-                .toList();
-        if (covering.isEmpty()) {
-            return 0;
-        }
-        return jdbc.sql("""
-                        SELECT count(DISTINCT u.id) FROM app_user u
-                        JOIN user_role r ON r.user_id = u.id
-                        WHERE NOT u.disabled AND r.scope_type = 'GLOBAL' AND r.role_id = ANY (?)""")
-                .param(covering.toArray(UUID[]::new))
-                .query(Integer.class)
-                .single();
     }
 }

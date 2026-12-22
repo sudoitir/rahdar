@@ -32,7 +32,7 @@ class ClusterFeatureStore {
     /** What was stored. */
     record Stored(long revision, Instant assessedAt, boolean stale, List<Entry> entries) {}
 
-    /** What the brokers leave out of the lists for an account, by the account's digest (ADR-0301). */
+    /** What the brokers leave out of the lists for an account, by the account's digest (ADR-0303). */
     record Look(String account, List<Hidden> hidden) {}
 
     private static final TypeReference<List<Entry>> ENTRIES = new TypeReference<>() {};

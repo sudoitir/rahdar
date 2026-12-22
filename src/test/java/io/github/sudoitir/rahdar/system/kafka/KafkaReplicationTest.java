@@ -346,6 +346,19 @@ class KafkaReplicationTest {
     }
 
     @Test
+    void aMoveWhoseSizeIsNotKnownIsEstimatedAsZeroBytes() {
+        when(operations.preview(any(), any(), any()))
+                .thenReturn(reassignPreview(
+                        "etag-1", Count.unavailable("The leader's replica size is not known."), "Not known"));
+
+        var effect =
+                replication.estimateReassign(new ReassignParams(CLUSTER, "orders", 0, List.of(1, 2, 3), 1_000L, null));
+
+        assertThat(effect.count()).isZero();
+        assertThat(effect.unit()).isEqualTo("bytes");
+    }
+
+    @Test
     void anApproverCanEstimateAndReplayEachMove() {
         when(operations.preview(any(), any(), any())).thenAnswer(invocation -> {
             Operation operation = invocation.getArgument(1);

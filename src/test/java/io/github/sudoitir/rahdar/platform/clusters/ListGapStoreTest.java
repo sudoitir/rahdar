@@ -18,7 +18,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** What the brokers leave out of the lists, kept beside the ledger that the previous release writes too (ADR-0301). */
+/** What the brokers leave out of the lists, kept beside the ledger that the previous release writes too (ADR-0303). */
 class ListGapStoreTest extends PostgresIntegrationTest {
 
     private static final Hidden TOPICS = new Hidden(

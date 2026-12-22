@@ -61,6 +61,11 @@ class SecondFactorService implements SecondFactors {
     }
 
     @Override
+    public boolean canProve(UUID userId) {
+        return passwordAccount(userId) && !methods(userId).isEmpty();
+    }
+
+    @Override
     public List<Method> methods(UUID userId) {
         List<Method> methods = new ArrayList<>();
         if (passkeys.available() && passkeys.count(userId) > 0) {

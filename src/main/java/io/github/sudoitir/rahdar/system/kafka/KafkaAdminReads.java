@@ -302,7 +302,7 @@ class KafkaAdminReads implements SystemExtension {
     }
 
     /**
-     * How much of the topics, groups and transactional ids the account sees (ADR-0301). Kafka leaves out what the
+     * How much of the topics, groups and transactional ids the account sees (ADR-0303). Kafka leaves out what the
      * account may not describe without saying so, but refuses it when asked by name, so a name nobody uses is asked
      * about, and where the account may read the ACLs, some of the names those are on. Nothing is created.
      *

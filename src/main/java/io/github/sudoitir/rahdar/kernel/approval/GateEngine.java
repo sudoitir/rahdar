@@ -9,6 +9,7 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.AttachedProvider;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.AuthKind;
+import io.github.sudoitir.rahdar.kernel.gate.BuiltInApprovalProvider;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
@@ -34,14 +35,18 @@ import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginScopedBeans;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
+import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
 import io.github.sudoitir.rahdar.kernel.security.TokenPrincipal;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -86,6 +91,13 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                     + " a second person, or have whoever runs this deployment set the break-glass switch to recover"
                     + " (see the guide on approvals).";
 
+    static final String NO_APPROVER_EVERYWHERE =
+            "This acts on more than one cluster, and no other user may approve requests on all of them, so it cannot be"
+                    + " held. Grant the approver permission on each of these clusters to a second person.";
+    static final String NOBODY_NOW =
+            "Nobody else may approve this now, so it waits until it expires. Ask for a second person to be given the"
+                    + " approver permission on every cluster it acts on, or cancel it.";
+
     /** The keyed digest an audit row carries; rows of older releases hold the hash itself as "paramsHash". */
     private static final String REQUEST_DIGEST = "requestDigest";
 
@@ -97,7 +109,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     private final ProviderCalls calls;
     private final HeldStore store;
     private final Seals seals;
-    private final ApproverRules rules;
+    private final RequestApprovers approvers;
     private final ApprovalNotices notices;
     private final GateBounds bounds;
     private final AuditService audit;
@@ -105,6 +117,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     private final BreakGlass breakGlass;
     private final Executions executions;
     private final OperationRuns runs;
+    private final ScopeHierarchy hierarchy;
     private final TransactionTemplate newTransaction;
 
     GateEngine(
@@ -114,7 +127,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
             ProviderCalls calls,
             HeldStore store,
             Seals seals,
-            ApproverRules rules,
+            RequestApprovers approvers,
             ApprovalNotices notices,
             GateBounds bounds,
             AuditService audit,
@@ -122,6 +135,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
             BreakGlass breakGlass,
             Executions executions,
             OperationRuns runs,
+            ScopeHierarchy hierarchy,
             PlatformTransactionManager transactions) {
         this.operations = operations;
         this.providers = providers;
@@ -129,7 +143,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         this.calls = calls;
         this.store = store;
         this.seals = seals;
-        this.rules = rules;
+        this.approvers = approvers;
         this.notices = notices;
         this.bounds = bounds;
         this.audit = audit;
@@ -137,6 +151,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         this.breakGlass = breakGlass;
         this.executions = executions;
         this.runs = runs;
+        this.hierarchy = hierarchy;
         this.newTransaction = new TransactionTemplate(transactions);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -182,8 +197,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 return executions.completeByRequester(approved.get(), requester, action);
             }
         }
-        GateDecision decision =
-                calls.call("decide", () -> provider.provider().decide(built.request(GateRequest.Mode.SUBMIT)));
+        GateDecision decision = calls.call("decide", () -> decide(provider, built, GateRequest.Mode.SUBMIT));
         return switch (decision) {
             case GateDecision.Allow(var policy) -> {
                 endOpenDuplicate(built);
@@ -209,8 +223,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                     GatePreview.Outcome.DENY, null, null, "Only a signed-in user may run this while approvals are on.");
         }
         Built built = build(type, operation.params(), requester);
-        GateDecision decision =
-                calls.call("decide", () -> provider.provider().decide(built.request(GateRequest.Mode.PREVIEW)));
+        GateDecision decision = calls.call("decide", () -> decide(provider, built, GateRequest.Mode.PREVIEW));
         return switch (decision) {
             case GateDecision.Allow(var policy) ->
                 new GatePreview(GatePreview.Outcome.RUN, policy, built.effect(), null);
@@ -224,18 +237,31 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                         built.effect(),
                         tooLarge(built).orElseThrow());
             case GateDecision.Hold hold ->
-                rules.eligible(
+                approvers
+                                .eligible(
                                         requester.userId(),
-                                        built.scope().clusterId(),
-                                        provider.approverPermission(),
+                                        RequestApprovers.clusters(provider, built.scope(), built.places()),
+                                        provider,
                                         store.now())
                                 .isEmpty()
-                        ? new GatePreview(GatePreview.Outcome.DENY, hold.policy(), built.effect(), NO_APPROVER)
+                        ? new GatePreview(
+                                GatePreview.Outcome.DENY,
+                                hold.policy(),
+                                built.effect(),
+                                noApprover(RequestApprovers.clusters(provider, built.scope(), built.places())))
                         : new GatePreview(GatePreview.Outcome.HOLD, hold.policy(), built.effect(), null);
         };
     }
 
     // ---- steps ---------------------------------------------------------------------------------------
+
+    /** Asks the provider. Only the built-in one is told of every place the request acts: a plugin's API has one scope. */
+    private static GateDecision decide(AttachedProvider provider, Built built, GateRequest.Mode mode) {
+        GateRequest request = built.request(mode);
+        return provider.provider() instanceof BuiltInApprovalProvider builtIn
+                ? builtIn.decide(request, built.places())
+                : provider.provider().decide(request);
+    }
 
     @SuppressWarnings("unchecked")
     private GatedOperation<Record> typeOf(Operation operation) {
@@ -346,6 +372,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
      *
      * @param hashHex the hash the request is stored and sealed under
      * @param shownHash what stands for it everywhere else ({@link Seals#shownHash})
+     * @param places {@code scope} first, then wherever else the request acts
      */
     record Built(
             GatedOperation<Record> type,
@@ -355,6 +382,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
             String redacted,
             Set<Trait> traits,
             OperationScope scope,
+            Collection<OperationScope> places,
             String summary,
             List<DisplayRow> display,
             Effect effect,
@@ -398,7 +426,10 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         if (effect == null) {
             throw new ApprovalUnavailableException("Rahdar could not estimate what this would do, so it was not run.");
         }
-        OperationScope scope = type.scope(params);
+        OperationScope declared = type.scope(params);
+        OperationScope scope = declared == null ? OperationScope.GLOBAL : declared;
+        Collection<OperationScope> places = new LinkedHashSet<>(List.of(scope));
+        places.addAll(type.alsoActsOn(params));
         return new Built(
                 type,
                 canonical,
@@ -406,7 +437,8 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 seals.shownHash(requester.userId(), hashHex),
                 redact(canonical, type.redactedPaths()),
                 Set.copyOf(type.traits(params)),
-                scope == null ? OperationScope.GLOBAL : scope,
+                scope,
+                places,
                 type.summary(params),
                 List.copyOf(type.display(params)),
                 effect,
@@ -439,10 +471,10 @@ class GateEngine implements OperationGate, PluginScopedBeans {
             return held(existing.get());
         }
         Instant now = store.now();
-        List<UUID> approvers =
-                rules.eligible(requester.userId(), built.scope().clusterId(), provider.approverPermission(), now);
-        if (approvers.isEmpty()) {
-            throw deny(built.type(), built, NO_APPROVER);
+        List<UUID> clusters = RequestApprovers.clusters(provider, built.scope(), built.places());
+        List<UUID> asked = approvers.eligible(requester.userId(), clusters, provider, now);
+        if (asked.isEmpty()) {
+            throw deny(built.type(), built, noApprover(clusters));
         }
         // The one this replaces is about to end.
         int open = store.openCount(requester.userId()) - (existing.isPresent() ? 1 : 0);
@@ -510,7 +542,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 }
                 HeldRow stored = store.get(id).orElseThrow();
                 store.event(id, HeldEvent.Kind.REQUESTED, requester.userId(), requester.username(), null);
-                notices.held(stored, approvers, now);
+                notices.held(stored, asked, alsoOn(clusters), now);
                 return stored;
             });
         } catch (RuntimeException e) {
@@ -531,6 +563,20 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 provider.id(),
                 requester.username());
         return held(row);
+    }
+
+    private static String noApprover(List<UUID> clusters) {
+        return clusters.size() > 1 ? NO_APPROVER_EVERYWHERE : NO_APPROVER;
+    }
+
+    /** The names of the clusters after the request's own. Whoever is told them may approve on each. */
+    private List<String> alsoOn(List<UUID> clusters) {
+        return clusters.stream()
+                .skip(1)
+                .filter(Objects::nonNull)
+                .map(hierarchy::clusterName)
+                .filter(Objects::nonNull)
+                .toList();
     }
 
     /**

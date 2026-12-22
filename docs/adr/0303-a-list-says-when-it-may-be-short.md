@@ -1,4 +1,4 @@
-# ADR-0301: A list says when it may be shorter than the truth
+# ADR-0303: A list says when it may be shorter than the truth
 
 - **Status**: accepted
 - **Date**: 2026-12-22

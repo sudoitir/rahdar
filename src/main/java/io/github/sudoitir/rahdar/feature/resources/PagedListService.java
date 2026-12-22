@@ -53,7 +53,7 @@ import org.springframework.stereotype.Service;
  *
  * <p>One list per serving node (the whole list, never a page), read side by side and shared ({@link SharedLists}), rows tagged
  * with their logical node, then merged / filtered / sorted / paged in memory. A
- * node that errors contributes nothing and the page says so (ADR-0301) —
+ * node that errors contributes nothing and the page says so (ADR-0303) —
  * it is not an error unless <em>every</em> node failed, in which case the first
  * classified failure is rethrown for the UI to render (capability ledger +
  * {@code broker.xml} advice, non-negotiable #5).

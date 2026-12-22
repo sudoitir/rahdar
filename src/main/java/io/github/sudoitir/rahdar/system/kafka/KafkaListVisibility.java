@@ -13,7 +13,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * What Kafka leaves out of its lists for the account, and the ACL that shows it (ADR-0301). None of it is certain: an
+ * What Kafka leaves out of its lists for the account, and the ACL that shows it (ADR-0303). None of it is certain: an
  * account may see only what it was granted on a cluster that has nothing else.
  */
 @Component

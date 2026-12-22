@@ -15,12 +15,12 @@ export interface SetupReviewSearch {
 
 const setupReviewRoute = createRoute({
   getParentRoute: () => clusterRoute,
-  path: 'artemis/setup-review',
+  path: 'setup-review',
   component: lazyFeatureView(
     'setupreview',
     () => import('./SetupReviewView.tsx'),
     'SetupReviewView',
-    FEATURE.artemisSetupReview,
+    FEATURE.setupReview,
   ),
   validateSearch: (raw: Record<string, unknown>): SetupReviewSearch => ({
     severity: (SEVERITY_FILTERS as readonly string[]).includes(String(raw.severity))
@@ -45,8 +45,8 @@ export const setupreviewFeature = defineFeature({
       order: 5,
       label: 'Setup review',
       icon: IconStethoscope,
-      feature: FEATURE.artemisSetupReview,
-      path: 'artemis/setup-review',
+      feature: FEATURE.setupReview,
+      path: 'setup-review',
       permission: 'cluster:read',
     },
   ],

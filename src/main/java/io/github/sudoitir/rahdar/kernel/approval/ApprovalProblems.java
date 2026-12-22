@@ -29,6 +29,30 @@ public final class ApprovalProblems {
             "Fewer than two people could approve this request, so holding it would lock the gate. Give another user the approval permission first.",
             CONFLICT);
 
+    public static final ProblemType APPROVAL_PROVIDER_DECIDES = ProblemType.define(
+            "approval-provider-decides",
+            "Another provider decides",
+            "A plugin decides which changes need approval, so a built-in approval policy would hold nothing and was not created. The detail names the plugin. Change its policies, or disable it first.",
+            CONFLICT);
+
+    public static final ProblemType APPROVAL_RELEASES_DIFFER = ProblemType.define(
+            "approval-releases-differ",
+            "An older release still runs",
+            "An instance of an older release does not know approval policies and would run changes without approval, so the first policy was not created, or the plugin that decides was not disabled. Finish the upgrade on every instance, then try again.",
+            CONFLICT);
+
+    public static final ProblemType APPROVAL_HAND_OVER_REFUSED = ProblemType.define(
+            "approval-hand-over-refused",
+            "Policies cannot be taken over",
+            "Approval policies from a plugin or a file cannot be stored, or cannot take effect as they are. The detail names each policy and what is wrong with it. Correct them, or leave out the ones that cannot be taken.",
+            CONFLICT);
+
+    public static final ProblemType APPROVAL_UNHELD_UNCONFIRMED = ProblemType.define(
+            "approval-unheld-unconfirmed",
+            "Changes would run without approval",
+            "Removing the plugin that decides about approvals would let changes run that are held now, because not all of its policies are taken over. Hand its policies over first, or send acceptUnheld=true to accept it.",
+            CONFLICT);
+
     public static final ProblemType TOO_MANY_HELD_OPERATIONS = ProblemType.define(
             "too-many-held-operations",
             "Too many open requests",

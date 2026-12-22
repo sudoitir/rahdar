@@ -62,7 +62,7 @@ public class ClusterFeatureService {
     static final Duration REREAD_AFTER = Duration.ofMinutes(10);
 
     /**
-     * How often a cluster is asked what its lists leave out for the account (ADR-0301). Not every minute, because a
+     * How often a cluster is asked what its lists leave out for the account (ADR-0303). Not every minute, because a
      * broker logs what it refuses.
      */
     static final Duration LOOK_EVERY = Duration.ofMinutes(10);

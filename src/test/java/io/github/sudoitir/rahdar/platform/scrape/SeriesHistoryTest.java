@@ -248,6 +248,11 @@ class SeriesHistoryTest extends PostgresIntegrationTest {
                  WHERE m.cluster_id = ?
                 """, cluster);
         jdbc.update("DELETE FROM metric_sample WHERE cluster_id = ?", cluster);
+        // What other tests left and an earlier run has packed would be packed twice, now that the mark is put back.
+        jdbc.update("""
+                DELETE FROM metric_recent r USING metric_chunk c
+                 WHERE c.series_id = r.series_id AND c.hour = date_trunc('hour', r.ts, 'UTC')
+                """);
         packer.pack();
     }
 

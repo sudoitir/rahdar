@@ -4,11 +4,18 @@ import io.github.sudoitir.rahdar.kernel.plugin.PluginBridge;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginHandle;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginInstallStatus;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginStatusChanged;
+import java.time.Duration;
+import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -46,6 +53,9 @@ public class ApprovalProviderRegistry implements PluginBridge {
     private static final String ARMED_SQL =
             "SELECT id, descriptor->'approvalProvider'->>'approverPermission' FROM plugin_install"
                     + " WHERE approval_provider AND status = ANY (?::text[]) ORDER BY id LIMIT 1";
+
+    /** As long as a provider has by default to decide. Fixed, because the settings are of a module that needs this one. */
+    static final Duration ENFORCING_TIMEOUT = Duration.ofSeconds(3);
 
     private record Attached(PluginHandle handle, ApprovalProvider provider) {}
 
@@ -113,18 +123,36 @@ public class ApprovalProviderRegistry implements PluginBridge {
     }
 
     /**
-     * The permission that enough people must keep: the armed provider's while it holds anything. Asked inside the
-     * transaction of an access change, which is refused when this throws.
+     * The permissions that enough people must keep: the armed provider's while it holds anything, and the built-in
+     * one's while it would hold something as soon as the plugin that decides now is gone. Asked inside the transaction
+     * of an access change, which is refused when this throws.
      *
      * @throws ApprovalUnavailableException as {@link #armed()} does
      */
-    public Optional<String> enforcedApproverPermission() {
-        return armed().filter(this::enforcing).map(Armed::approverPermission);
+    public Set<String> keptApproverPermissions() {
+        Set<String> kept = new LinkedHashSet<>();
+        Optional<Armed> armed = armed();
+        armed.filter(this::enforcing).map(Armed::approverPermission).ifPresent(kept::add);
+        if (armed.isPresent() && !armed.get().builtIn()) {
+            try {
+                Optional.ofNullable(builtIn.getIfAvailable())
+                        .filter(BuiltInApprovalProvider::enforcing)
+                        .map(BuiltInApprovalProvider::approverPermission)
+                        .ifPresent(kept::add);
+            } catch (RuntimeException e) {
+                throw new ApprovalUnavailableException(
+                        "Whether approval policies wait behind the plugin could not be told, so nothing was changed."
+                                + " Try again.",
+                        e);
+            }
+        }
+        return kept;
     }
 
     /**
      * Whether the armed provider holds anything now. The built-in one does, or it would not be armed; a plugin that
-     * cannot say, or is not here, is taken to.
+     * cannot say within {@link #ENFORCING_TIMEOUT}, or is not here, is taken to. The limit is there because an access
+     * change asks inside its transaction, under the lock that every other access change waits for.
      */
     public boolean enforcing(Armed armed) {
         if (armed.builtIn()) {
@@ -132,11 +160,30 @@ public class ApprovalProviderRegistry implements PluginBridge {
         }
         try {
             return attached(armed.id())
-                    .map(plugin -> plugin.provider().enforcing())
+                    .map(plugin -> inTime(plugin.provider()::enforcing))
                     .orElse(true);
         } catch (RuntimeException e) {
             log.warn("approval-gate provider could not say whether it enforces; treating it as enforcing", e);
             return true;
+        }
+    }
+
+    /** Runs the call on a thread of its own and stops waiting, and interrupts it, when it takes too long. */
+    private static <T> T inTime(Callable<T> call) {
+        FutureTask<T> answer = new FutureTask<>(call);
+        Thread.ofVirtual().name("approval-enforcing").start(answer);
+        try {
+            return answer.get(ENFORCING_TIMEOUT.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (TimeoutException e) {
+            answer.cancel(true);
+            throw new ApprovalUnavailableException(
+                    "The approval provider did not answer within " + ENFORCING_TIMEOUT.toSeconds() + " s", e);
+        } catch (InterruptedException e) {
+            answer.cancel(true);
+            Thread.currentThread().interrupt();
+            throw new ApprovalUnavailableException("Interrupted while waiting for the approval provider", e);
+        } catch (ExecutionException e) {
+            throw new ApprovalUnavailableException("The approval provider failed to answer", e.getCause());
         }
     }
 
@@ -146,6 +193,17 @@ public class ApprovalProviderRegistry implements PluginBridge {
                 .queryForList("SELECT approval_provider FROM plugin_install WHERE id = ?", Boolean.class, pluginId)
                 .stream()
                 .anyMatch(Boolean.TRUE::equals);
+    }
+
+    /** Whether the installed plugin declares {@code permission} for the whole installation, running or not. */
+    public boolean declaresGlobalPermission(String pluginId, String permission) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM plugin_install i,"
+                        + " jsonb_array_elements(coalesce(i.descriptor->'permissions', '[]'::jsonb)) p"
+                        + " WHERE i.id = ? AND p->>'action' = ? AND p->>'scope' = 'global')",
+                Boolean.class,
+                pluginId,
+                permission));
     }
 
     /** Whether a pending upload's descriptor declares {@code approvalProvider}; read from the stored descriptor, never by planning. */

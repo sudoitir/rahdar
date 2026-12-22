@@ -967,6 +967,7 @@ public class PluginHost implements SmartLifecycle {
         }
         checkConnectionBudget(plan.pluginId());
         checkSingleApprovalProvider(plan.pluginId(), plan.descriptor());
+        checkStaysApprovalProvider(plan.pluginId(), plan.descriptor());
 
         String id = plan.pluginId();
         String descriptorJson = json.writeValueAsString(ctx.descriptor());
@@ -1005,6 +1006,25 @@ public class PluginHost implements SmartLifecycle {
                             "Plugin '%s' is already the approval provider; only one may be active."
                                     .formatted(other.getId()),
                             "Disable or uninstall '%s' first.".formatted(other.getId()))));
+                });
+    }
+
+    /**
+     * The enabled approval provider does not stop being one by an update or a rollback: nobody would be told that changes
+     * run without approval, and its policies would not be taken over. Disabling it first says and does both.
+     */
+    private void checkStaysApprovalProvider(String pluginId, PluginDescriptor descriptor) {
+        if (descriptor.approvalProvider() != null) {
+            return;
+        }
+        installs.findById(pluginId)
+                .filter(e -> e.isApprovalProvider() && e.status().desiredActive())
+                .ifPresent(e -> {
+                    throw new PluginRefusedException(List.of(new Violation(
+                            "approval-provider-leaves",
+                            "Plugin '%s' decides about approvals, and version %s does not."
+                                    .formatted(pluginId, descriptor.version()),
+                            "Disable '%s' first, then install this version.".formatted(pluginId))));
                 });
     }
 
@@ -1209,19 +1229,41 @@ public class PluginHost implements SmartLifecycle {
     }
 
     /**
-     * Drains and closes the running plugin (if any — {@link PluginRuntime#close()} detaches every
-     * {@link io.github.sudoitir.rahdar.kernel.plugin.PluginBridge}, including {@link
-     * FeatureRegistry}, so the gateway answers 404 {@code feature-disabled} as soon as this
-     * returns), then marks the row {@code disabled}. Refuses, naming the dependants, unless {@code
-     * cascade} is set — which disables every dependant first, recursively.
+     * Marks the row {@code disabled}, then drains and closes the running plugin (if any — {@link
+     * PluginRuntime#close()} detaches every {@link io.github.sudoitir.rahdar.kernel.plugin.PluginBridge},
+     * including {@link FeatureRegistry}, so the gateway answers 404 {@code feature-disabled} as soon as
+     * this returns). Refuses, naming the dependants, unless {@code cascade} is set — which disables every
+     * dependant first, recursively.
      */
     public void disable(String id, boolean cascade, String actor) {
-        exclusively(() -> transitionOut(id, cascade, actor, PluginInstallStatus.DISABLED));
+        disable(id, cascade, actor, _ -> {});
+    }
+
+    /**
+     * {@link #disable(String, boolean, String)}, asking {@code mayLeave} about each plugin that would stop, inside the
+     * transaction that marks it and before its first write. When it throws, that plugin goes on running as before.
+     */
+    public void disable(String id, boolean cascade, String actor, Consumer<String> mayLeave) {
+        exclusively(() -> transitionOut(id, cascade, actor, PluginInstallStatus.DISABLED, mayLeave));
     }
 
     /** {@link #disable(String, boolean, String)} plus {@code uninstalled} instead of {@code disabled}; data is kept. */
     public void uninstall(String id, boolean cascade, String actor) {
-        exclusively(() -> transitionOut(id, cascade, actor, PluginInstallStatus.UNINSTALLED));
+        uninstall(id, cascade, actor, _ -> {});
+    }
+
+    /** {@link #uninstall(String, boolean, String)}, asking {@code mayLeave} as {@link #disable} does. */
+    public void uninstall(String id, boolean cascade, String actor, Consumer<String> mayLeave) {
+        exclusively(() -> transitionOut(id, cascade, actor, PluginInstallStatus.UNINSTALLED, mayLeave));
+    }
+
+    /** The plugins that disabling or uninstalling {@code id} stops: itself and, with {@code cascade}, all that depend on it. */
+    public Set<String> leaving(String id, boolean cascade) {
+        Set<String> leaving = new LinkedHashSet<>(List.of(id));
+        if (cascade) {
+            dependantsOf(id).forEach(dependant -> leaving.addAll(leaving(dependant, true)));
+        }
+        return leaving;
     }
 
     /**
@@ -1255,7 +1297,8 @@ public class PluginHost implements SmartLifecycle {
         }
     }
 
-    private void transitionOut(String id, boolean cascade, String actor, PluginInstallStatus finalStatus) {
+    private void transitionOut(
+            String id, boolean cascade, String actor, PluginInstallStatus finalStatus, Consumer<String> mayLeave) {
         requireInstall(id);
         List<String> dependants = dependantsOf(id);
         if (!dependants.isEmpty() && !cascade) {
@@ -1266,18 +1309,23 @@ public class PluginHost implements SmartLifecycle {
         }
         if (cascade) {
             for (String dependant : dependants) {
-                transitionOut(dependant, true, actor, PluginInstallStatus.DISABLED);
+                transitionOut(dependant, true, actor, PluginInstallStatus.DISABLED, mayLeave);
             }
         }
-        activeRuntime(id).ifPresent(this::closeRuntime);
-        registry.remove(id);
+        // The row first: a listener may still refuse, and until the commit the plugin goes on doing its part, such as
+        // deciding about approvals. The other replicas close theirs after it as well.
         PluginInstallStatus from = requireInstall(id).status();
         transactions.executeWithoutResult(status -> {
+            mayLeave.accept(id);
             store.update(id, e -> e.transitionTo(finalStatus));
+            // What asks who decides reads the table, also before this commits.
+            installs.flush();
             if (from.desiredActive()) {
                 events.publishEvent(new PluginStatusChanged(id, from, finalStatus, actor));
             }
         });
+        activeRuntime(id).ifPresent(this::closeRuntime);
+        registry.remove(id);
         PluginInstallEntity entity = requireInstall(id);
         log.info(
                 "plugin-lifecycle id={} from={} to={} sha256={} actor={} step={} outcome=succeeded",

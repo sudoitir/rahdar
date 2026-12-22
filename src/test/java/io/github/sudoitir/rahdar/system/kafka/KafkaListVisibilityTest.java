@@ -60,7 +60,7 @@ import org.apache.kafka.common.resource.ResourcePattern;
 import org.apache.kafka.common.resource.ResourceType;
 import org.junit.jupiter.api.Test;
 
-/** What is asked to find out what Kafka leaves out of its lists, and what is said of each answer (ADR-0301). */
+/** What is asked to find out what Kafka leaves out of its lists, and what is said of each answer (ADR-0303). */
 class KafkaListVisibilityTest {
 
     private static final UUID CLUSTER = UUID.randomUUID();

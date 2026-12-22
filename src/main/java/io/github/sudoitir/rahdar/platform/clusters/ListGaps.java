@@ -16,7 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Why a cluster's lists may be shorter than the truth (ADR-0301): what its brokers leave out for the account, as the
+ * Why a cluster's lists may be shorter than the truth (ADR-0303): what its brokers leave out for the account, as the
  * owning replica last found it, and the nodes that the list itself could not read. Reading it calls no broker.
  */
 @Component

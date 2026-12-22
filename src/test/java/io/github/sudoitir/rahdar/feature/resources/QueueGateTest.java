@@ -206,6 +206,37 @@ class QueueGateTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aQueueWithANodeWhoseCountIsMissingIsOfUnknownSizeAndNotOfTheOthersSize() {
+        BrokerNodeEntity silent = BrokerNodeEntity.fromSeed(
+                clusterId, "silent", "PRIMARY", UUID.randomUUID().toString());
+        silent.attachSeedUrl("http://silent:8161/console/jolokia");
+        silent.applyHaState(new HaObservation(true, "STARTED", "PRIMARY", null, "2.44.0", null), 1L, Instant.now());
+        upsert.upsertBatch(List.of(new QueueRow(
+                clusterId,
+                nodes.save(silent).getId(),
+                "orders.addr",
+                QUEUE,
+                "ANYCAST",
+                true,
+                null,
+                0,
+                0,
+                0,
+                0,
+                0,
+                0,
+                false,
+                "artemis.queue",
+                Map.of())));
+        when(messages.identity(clusterId, QUEUE)).thenReturn("etag-1");
+
+        Effect effect = queueDeleteOperation.estimate(new QueueDeleteParams(clusterId, QUEUE, null, false, false));
+
+        assertThat(effect.count()).isZero();
+        assertThat(effect.detail()).contains("not known");
+    }
+
+    @Test
     void aQueueRecreatedAfterTheRequestHasAnotherStateKey() {
         when(messages.identity(clusterId, QUEUE)).thenReturn("etag-1", "etag-2");
         String asked = queueDeleteOperation

@@ -19,7 +19,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
 
-/** What a list says about being short, to whom, and when it says nothing (ADR-0301). */
+/** What a list says about being short, to whom, and when it says nothing (ADR-0303). */
 class ListGapsTest {
 
     private static final UUID CLUSTER = UUID.randomUUID();

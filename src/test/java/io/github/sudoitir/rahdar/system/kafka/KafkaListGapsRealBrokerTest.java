@@ -55,7 +55,7 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Kafka leaves out of a list what the account may not describe, without saying so. The lists say it, with the grant, and
- * say nothing of the kind to an account that sees everything, on a cluster with nothing to list too (ADR-0301).
+ * say nothing of the kind to an account that sees everything, on a cluster with nothing to list too (ADR-0303).
  */
 @ExtendWith(AdminAuthenticationExtension.class)
 class KafkaListGapsRealBrokerTest extends PostgresIntegrationTest {

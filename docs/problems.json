@@ -49,11 +49,35 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "Approval policies from a plugin or a file cannot be stored, or cannot take effect as they are. The detail names each policy and what is wrong with it. Correct them, or leave out the ones that cannot be taken.",
+    "module" : "kernel.approval",
+    "slug" : "approval-hand-over-refused",
+    "statuses" : [ 409 ],
+    "title" : "Policies cannot be taken over"
+  }, {
+    "description" : "A plugin decides which changes need approval, so a built-in approval policy would hold nothing and was not created. The detail names the plugin. Change its policies, or disable it first.",
+    "module" : "kernel.approval",
+    "slug" : "approval-provider-decides",
+    "statuses" : [ 409 ],
+    "title" : "Another provider decides"
+  }, {
+    "description" : "An instance of an older release does not know approval policies and would run changes without approval, so the first policy was not created, or the plugin that decides was not disabled. Finish the upgrade on every instance, then try again.",
+    "module" : "kernel.approval",
+    "slug" : "approval-releases-differ",
+    "statuses" : [ 409 ],
+    "title" : "An older release still runs"
+  }, {
     "description" : "The operation needs approval and the approval provider cannot take requests now, so it was not held and not run. Retry later or ask an administrator to check the provider.",
     "module" : "kernel.approval",
     "slug" : "approval-unavailable",
     "statuses" : [ 503 ],
     "title" : "Approval unavailable"
+  }, {
+    "description" : "Removing the plugin that decides about approvals would let changes run that are held now, because not all of its policies are taken over. Hand its policies over first, or send acceptUnheld=true to accept it.",
+    "module" : "kernel.approval",
+    "slug" : "approval-unheld-unconfirmed",
+    "statuses" : [ 409 ],
+    "title" : "Changes would run without approval"
   }, {
     "description" : "Fewer than two people could approve this request, so holding it would lock the gate. Give another user the approval permission first.",
     "module" : "kernel.approval",

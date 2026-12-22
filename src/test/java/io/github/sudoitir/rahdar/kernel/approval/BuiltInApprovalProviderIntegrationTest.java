@@ -63,6 +63,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -129,7 +130,9 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
     @TestConfiguration(proxyBeanMethods = false)
     static class StandInConfig {
 
+        /** Before Rahdar's own policies, which are a bean of the same type. */
         @Bean
+        @Primary
         StandIn standInApprovalProvider() {
             return new StandIn();
         }
@@ -458,14 +461,12 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
     // ---- when the provider changes ---------------------------------------------------------------------
 
     @Test
-    void theSweepNeverCancelsWhatTheBuiltInProviderHeld() {
+    void theSweepKeepsWhatTheBuiltInProviderHeldWhileItOrAPluginDecides() {
         enforce();
         UUID held = holdPurge();
         UUID approved = holdToken();
         approve(bob, approved);
 
-        maintenance.sweep();
-        builtIn.enforcing = false;
         maintenance.sweep();
         arm();
         maintenance.sweep();
@@ -694,7 +695,7 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
         hold(admin, () -> administration.enable(PROVIDER, false));
         assertLastTraits("plugin.enable", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
 
-        hold(admin, () -> administration.disable(other, true));
+        hold(admin, () -> administration.disable(other, true, false));
         assertLastTraits("plugin.disable", Trait.ACCESS_CONTROL);
     }
 
@@ -718,6 +719,8 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
         String id = "gate-back-" + Long.toString(System.nanoTime(), 36);
         pluginIds.add(id);
         activate(id, ApprovalProviderPlugin.jar(id, "1.0.0"));
+        // An enabled provider cannot be updated to a version that is none.
+        host.disable(id, false, "tester");
         activate(id, new PluginJarBuilder(id).descriptorField("version", "1.1.0"));
         Person admin = requester();
         enforce();
@@ -753,7 +756,7 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
         assertThat(approvals.status().breakGlass()).isFalse();
         breakTheGlass();
 
-        assertThat(approvals.status()).isEqualTo(new Approvals.Status(true, null, false, true, true, 1, false));
+        assertThat(approvals.status()).isEqualTo(new Approvals.Status(true, null, false, true, true, 1, false, 0));
     }
 
     @Test

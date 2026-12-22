@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * What a system's brokers leave out of a list, without saying so, for the connection's account (ADR-0301). Asked in the
+ * What a system's brokers leave out of a list, without saying so, for the connection's account (ADR-0303). Asked in the
  * background by the replica that owns the cluster, every few minutes and after a change, and never by a page view.
  *
  * <p>A gap needs evidence: a refusal, or a named thing that is missing. An empty list is no evidence.

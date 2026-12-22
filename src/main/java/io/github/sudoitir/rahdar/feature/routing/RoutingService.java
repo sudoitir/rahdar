@@ -41,7 +41,7 @@ import org.springframework.stereotype.Service;
  * The cross-node routing views — diverts and bridges — read live through to the
  * brokers, on the same pattern as {@code PagedListService} (ADR-0017): one fan-out
  * per serving node, rows merged, filtered, sorted and paged in memory, a node that
- * errors contributing nothing but a gap (ADR-0301) rather than failing the view.
+ * errors contributing nothing but a gap (ADR-0303) rather than failing the view.
  *
  * <p>Reading costs two round trips per node rather than one, and cannot cost fewer.
  * A divert is a sub-component of its source address, so its object name carries an

@@ -17,6 +17,7 @@ const status = (over: Record<string, unknown>) =>
         enforcing: true,
         approvers: 1,
         quorate: false,
+        ungatedReplicas: 0,
         ...over,
       }),
     ),
