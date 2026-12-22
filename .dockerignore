@@ -5,6 +5,7 @@ web/dist/
 web/sourcemaps/
 .git/
 .github/
+!.github/ci/maven-mirror.xml
 .idea/
 docs/
 deploy/

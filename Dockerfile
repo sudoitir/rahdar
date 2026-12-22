@@ -16,12 +16,15 @@ RUN npm run build
 # The `frontend` profile is skipped: the stage above already built dist.
 FROM --platform=$BUILDPLATFORM maven:3.9-eclipse-temurin-26@sha256:b2c1ad85954592f9928e84327c65201f308ad9b5d8ed7d5b823717c97bf23fbb AS app
 WORKDIR /src
+# A download that Maven Central refuses is tried again from a mirror, as in CI.
+COPY scripts/ci/retry-resolution.sh ./scripts/ci/
+COPY .github/ci/maven-mirror.xml ./.github/ci/
 COPY pom.xml ./
-RUN mvn -q -e -B dependency:go-offline
+RUN scripts/ci/retry-resolution.sh mvn -q -e -B dependency:go-offline
 COPY src/ ./src/
 COPY --from=web /web/dist/ ./src/main/resources/static/
 COPY --from=web /web/sourcemaps/ ./src/main/resources/console-sourcemaps/
-RUN mvn -q -B clean package -DskipTests
+RUN scripts/ci/retry-resolution.sh mvn -q -B clean package -DskipTests
 
 # ── 3. Runtime (Ubuntu 26.04 LTS "resolute") ─────────────────────────────────
 # Distribution security updates are applied here: a fix reaches the archive days before a new
