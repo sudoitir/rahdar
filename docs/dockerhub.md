@@ -46,11 +46,11 @@ CycloneDX SBOM: [verify a release](https://rahdar.dev/guide/verify-releases).
 
 **Every cluster in one estate: what needs someone first, then totals that say how sure they are.**
 
-[![The Dashboard: a Needs attention table naming each cluster and its cause, tiles for clusters, nodes reachable, backlog marked as an estimate, messages in flight, consumers, dead letters and firing alerts, and the throughput and backlog charts below.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)
+[![The Dashboard: the node payments-b2 has not answered for 7 minutes, 61,218 messages wait in ledger.postings and grow by 143 a second, and four clusters on Artemis, Kafka, RabbitMQ and ActiveMQ Classic each show what arrives, waits and leaves.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)
 
 **Every cluster opens on its Overview: health, open items, key figures, recent activity and nodes.**
 
-[![The Overview of an Artemis cluster with one node down: the cluster's verdict and its open items as two markers, the alerts and setup-review findings that need attention, key figures read from 5 of 7 nodes and marked as floors, and the system's own figures.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-light.webp)
+[![The Overview of an Artemis cluster with one node down: at least 79,896 messages waiting, read from 5 of 6 nodes, the backlog of each live node, the standby that gives no answer, and the three queues that need someone.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-light.webp)
 
 **The same layout on Kafka, RabbitMQ and ActiveMQ Classic, and what a system does not report says so.**
 

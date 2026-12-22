@@ -8,7 +8,7 @@
 
 هر کلاستری که اجرا می‌کنید در یک estate است، lag به‌عنوان همان تخمینی که هست نشان داده می‌شود، پیش از هر کار مخرب پیش‌نمایش می‌بینید، و دروازهٔ تأییدی که هم انسان‌ها و هم دستیارها را نگه می‌دارد.
 
-**[امتحان کنید](#امتحان-کنید)** · **[شروع سریع](#شروع-سریع)** · **[یک پیام را دنبال کنید، ۲ دقیقه](https://rahdar.dev/)** · **[مستندات](https://rahdar.dev/fa/guide/)**
+**[امتحان کنید](#امتحان-کنید)** · **[شروع سریع](#شروع-سریع)** · **[وب‌سایت](https://rahdar.dev/fa/)** · **[مستندات](https://rahdar.dev/fa/guide/)**
 
 [English](README.md) · [简体中文](README.zh.md) · **فارسی**
 
@@ -20,7 +20,7 @@
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="داشبورد: جدول «نیاز به توجه» با نام هر کلاستر و علت، کاشی‌هایی برای کلاسترها، نودهای در دسترس، backlog که به‌عنوان تخمین علامت خورده، پیام‌های در جریان، مصرف‌کننده‌ها، dead letterها و هشدارهای فعال، و در زیر نمودارهای توان عملیاتی و backlog."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="داشبورد: نود payments-b2 هفت دقیقه است که پاسخ نداده، ۶۱٬۲۱۸ پیام در ledger.postings منتظر است و هر ثانیه ۱۴۳ پیام بیشتر می‌شود، و چهار کلاستر روی Artemis، Kafka، RabbitMQ و ActiveMQ Classic هرکدام نشان می‌دهند چه می‌رسد، چه منتظر است و چه می‌رود."></picture>
 
 <sub>همهٔ کلاسترها در یک estate: اول آنچه به کسی نیاز دارد، بعد مجموع‌هایی که می‌گویند چقدر مطمئن‌اند.</sub>
 
@@ -93,7 +93,7 @@ docker run -p 8080:8080 \
 
 | | |
 |---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-dark.webp"><img src="docs/img/readme/overview-light.webp" alt="نمای کلی یک کلاستر Artemis با یک نود از کار افتاده: حکم کلاستر و موارد باز آن به‌صورت دو نشانگر، هشدارها و یافته‌های بازبینی پیکربندی که نیاز به توجه دارند، عددهای کلیدی خوانده‌شده از ۵ نود از ۷ که به‌عنوان کف علامت خورده‌اند، و عددهای خود سیستم."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-kafka-dark.webp"><img src="docs/img/readme/overview-kafka-light.webp" alt="نمای کلی یک کلاستر Kafka سالم با همان چیدمان: چیزی نیاز به توجه ندارد، عددهایی که Kafka گزارش نمی‌دهد با دلیلشان نام برده شده‌اند، عددهای Kafka، تغییرات اخیر و سه broker."></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-dark.webp"><img src="docs/img/readme/overview-light.webp" alt="نمای کلی یک کلاستر Artemis با یک نود از کار افتاده: دست‌کم ۷۹٬۸۹۶ پیام منتظر، خوانده‌شده از ۵ نود از ۶، backlog هر نود live، نود standby که پاسخ نمی‌دهد، و سه صفی که به کسی نیاز دارند."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-kafka-dark.webp"><img src="docs/img/readme/overview-kafka-light.webp" alt="نمای کلی یک کلاستر Kafka سالم با همان چیدمان: چیزی نیاز به توجه ندارد، عددهایی که Kafka گزارش نمی‌دهد با دلیلشان نام برده شده‌اند، عددهای Kafka، تغییرات اخیر و سه broker."></picture> |
 | هر کلاستر با نمای کلی خودش باز می‌شود: سلامت، موارد باز، عددهای کلیدی، فعالیت اخیر و نودها. | همین چیدمان روی Kafka، RabbitMQ و ActiveMQ Classic؛ آنچه یک سیستم گزارش نمی‌دهد همین را می‌گوید. |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-trends-dark.webp"><img src="docs/img/readme/dashboard-trends-light.webp" alt="پنل‌های «در طول زمان»: پیام‌های افزوده و تأییدشده در ثانیه و backlog در ۱۵ دقیقهٔ اخیر، هر کدام با شمار کلاسترهایی که پوشش می‌دهد و دلیل کنار ماندن بقیه."></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-clusters-dark.webp"><img src="docs/img/readme/dashboard-clusters-light.webp" alt="کلاسترها به تفکیک سیستم: یک کلاستر Artemis که نیاز به توجه دارد به‌طور کامل با علت، نودها، backlog، پیام‌های در جریان، مصرف‌کننده‌ها، dead letterها و هشدارها، کلاسترهای سالم Kafka و RabbitMQ به‌صورت فشرده، و در زیر بیشترین backlogها و subscriptionهای متوقف با علتشان."></picture> |
 | توان عملیاتی و backlog در همهٔ کلاسترها، با این‌که هر نمودار کدام کلاسترها را پوشش می‌دهد. | کلاسترها به تفکیک سیستم، آن‌هایی که نیاز به توجه دارند اول، سپس بیشترین backlogها و subscriptionهای متوقف. |
@@ -175,10 +175,6 @@ LIMIT 50
 «راهدار» (*Rahdar*) از «راه» + «دار» (نگه‌دارنده) ساخته شده است: نگهبانی که همهٔ راه‌هایی را که پیام‌هایتان می‌پیمایند باز و امن نگه می‌دارد.
 
 Rahdar **هر کلاستری را که اجرا می‌کنید در یک estate** می‌گذارد، بروکرش هر چه باشد. سلامت روی یک مقیاس سنجیده می‌شود و همهٔ backlogها در یک جدول‌اند، بدترین اول: صف‌های Artemis و groupهای Kafka کنار هم، هر کدام با نام خودش. هر عدد می‌گوید چقدر مطمئن است: عمق یک صف Artemis دقیق است، lag یک group در Kafka تخمین است و تفکیک هر partition را همراه دارد، و عددی که Rahdar نتواند بخواند همین را می‌گوید، نه اینکه صفر نشان بدهد. هیچ کار مخربی پیش از آن‌که ببینید چه می‌کند اجرا نمی‌شود، و جایی که دروازهٔ تأیید روشن است، نفر دوم باید تأییدش کند.
-
-<a href="https://rahdar.dev/"><img src="docs/img/story.webp" width="1600" height="1000" alt="صفحهٔ اصلی rahdar.dev: دنبال کردن یک پیام در Kafka، RabbitMQ و Artemis. آن را در مرورگرتان بازی کنید."></a>
-
-**[▶ یک پیام را دنبال کنید](https://rahdar.dev/)** (انگلیسی): یک سفارش را از Kafka و RabbitMQ و Artemis عبور دهید، ببینید کجا می‌ایستد و چرا، و سپس با نگه‌داشتن یک دکمه راه را دوباره باز کنید. همه در مرورگر و در حدود دو دقیقه؛ نام‌ها و عددهای داستان ساختگی‌اند.
 
 ## چطور کار می‌کند
 
