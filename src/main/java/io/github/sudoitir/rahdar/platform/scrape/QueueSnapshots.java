@@ -43,7 +43,11 @@ public class QueueSnapshots {
             SELECT ts, backlog, consumer_count, in_flight, scheduled, enqueued, acknowledged, expired, destination,
                    subscription, kind, native_attributes, cluster_id, node_id, durable, paused
               FROM subscription_snapshot
-             WHERE\s""";
+            """;
+
+    private static final String OF_CLUSTER = ROWS + "WHERE cluster_id = ?";
+
+    private static final String OF_NODE = ROWS + "WHERE node_id = ?";
 
     private static final TypeReference<Map<String, String>> ATTRIBUTES = new TypeReference<>() {};
 
@@ -133,23 +137,23 @@ public class QueueSnapshots {
     /** Every queue on every node of a cluster. */
     @Transactional(readOnly = true)
     public List<QueueSnapshot> forCluster(UUID clusterId) {
-        return rows("cluster_id = ?", clusterId);
+        return rows(OF_CLUSTER, clusterId);
     }
 
     /** Every queue on one node. */
     @Transactional(readOnly = true)
     public List<QueueSnapshot> forNode(UUID nodeId) {
-        return rows("node_id = ?", nodeId);
+        return rows(OF_NODE, nodeId);
     }
 
     /**
      * Read as plain rows: a large cluster has tens of thousands, and as entities each costs a managed copy and a parse of
      * its attributes, which most of them share.
      */
-    private List<QueueSnapshot> rows(String where, UUID id) {
+    private List<QueueSnapshot> rows(String statement, UUID id) {
         Map<String, Map<String, String>> parsed = new HashMap<>();
         return jdbc.query(
-                ROWS + where,
+                statement,
                 (rs, _) -> {
                     Map<String, String> attributes = parsed.computeIfAbsent(
                             rs.getString("native_attributes"), json -> Map.copyOf(mapper.readValue(json, ATTRIBUTES)));
