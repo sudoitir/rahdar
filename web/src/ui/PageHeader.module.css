@@ -6,10 +6,9 @@
 .row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 0 var(--mantine-spacing-xl);
-  min-block-size: var(--as-title-h);
+  gap: var(--as-space-control) var(--mantine-spacing-xl);
 }
 
 /* The place, then what qualifies it and what is wrong with it: on one line while they fit, and on the next when not, so
@@ -28,6 +27,9 @@
   display: flex;
   align-items: baseline;
   min-inline-size: 0;
+  /* As tall as a control, so the title's text and an action's stand on one line, and the text on the same height on a
+     page that has no action. */
+  padding-block: calc((var(--as-control-h) - 1em * var(--mantine-h1-line-height)) / 2);
   font-size: var(--mantine-h1-font-size);
   line-height: var(--mantine-h1-line-height);
 }
@@ -95,13 +97,19 @@
 .description {
   color: var(--as-text-dimmed);
   max-inline-size: 80ch;
-  padding-block-end: var(--mantine-spacing-sm);
 }
 
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--as-space-control);
+  /* A switch or a link stands on the middle of the title's line too. */
+  min-block-size: var(--as-control-h);
   margin-inline-start: auto;
+}
+
+/* Nothing to do here: the row is the title's alone. */
+.actions:has(> [data-table-controls]:only-child:empty) {
+  display: none;
 }

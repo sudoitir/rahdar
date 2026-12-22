@@ -5,6 +5,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { paged } from '../../kernel/api/paging.ts';
+import { localZone } from '../../kernel/time/timezone.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { MaintenanceNotice, MaintenancePanel } from './MaintenancePanel.tsx';
@@ -74,6 +75,11 @@ describe('maintenance', () => {
       expect(sent).toMatchObject({ reason: 'Upgrade', subscriptionPattern: 'orders.*', minutes: 120 }),
     );
     expect(sent).not.toHaveProperty('startsAt');
+  });
+
+  it('names the time zone a start is read in, never the setting that chooses it', async () => {
+    show();
+    expect(await screen.findByText(/^Empty starts now\. In .+\.$/)).toHaveTextContent(localZone());
   });
 
   it('says above the alerts that nobody is told, and ends the window', async () => {

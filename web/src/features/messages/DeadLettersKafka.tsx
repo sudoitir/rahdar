@@ -30,6 +30,7 @@ import { MapDeadLetter, type MappingPreset } from './MapDeadLetter.tsx';
 import { ManageNoticeContext } from './manageNotice.ts';
 import { NamingRules } from './NamingRules.tsx';
 import { focusHeading, revealSection } from './revealSection.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const UNMAP = { verb: 'Remove', past: 'Removed', progressive: 'Removing' } as const;
 const EXCLUDE = { verb: 'Exclude', past: 'Excluded', progressive: 'Excluding' } as const;
@@ -62,7 +63,7 @@ function NoDeadLetters({
           name matches one of the {enabledRules ?? 'enabled'} enabled naming rules, such as orders.dlq or orders-dlt, or
           when you add it.
           {excluded > 0
-            ? ` ${excluded === 1 ? 'One topic a rule matches is' : `${excluded.toLocaleString()} topics rules match are`} excluded: see Excluded topics below.`
+            ? ` ${excluded === 1 ? 'One topic a rule matches is' : `${formatNumber(excluded)} topics rules match are`} excluded: see Excluded topics below.`
             : ''}
         </>
       }
@@ -224,7 +225,7 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
       <Page>
         <PageHeader
           title="Dead letters"
-          description="Topics that hold the records consumers could not handle: declared by the broker, added by an operator, or matched by a naming rule. Records are never removed from them: a re-drive and a copy only write."
+          description="Records consumers could not handle. A re-drive or a copy never removes them."
         />
 
         {notice}

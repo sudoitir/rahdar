@@ -139,18 +139,15 @@ export function SendMessage({
     >
       <form onSubmit={submit} noValidate>
         <Stack gap="sm">
-          <FieldRow>
-            <KindField
-              label="Body"
-              data={KINDS}
-              value={form.values.kind}
-              onChange={(next) => {
-                form.setFieldValue('kind', next);
-                form.clearFieldError('body');
-              }}
-            />
-            <Switch label="Durable" {...form.getInputProps('durable', { type: 'checkbox' })} />
-          </FieldRow>
+          <KindField
+            label="Body"
+            data={KINDS}
+            value={form.values.kind}
+            onChange={(next) => {
+              form.setFieldValue('kind', next);
+              form.clearFieldError('body');
+            }}
+          />
           <Textarea
             label="Content"
             description={
@@ -172,6 +169,7 @@ export function SendMessage({
               {`${subscriptionName} has no binding that matches routing key "${form.values.routingKey.trim()}". Nothing was stored.`}
             </Notice>
           ) : null}
+          <Switch label="Durable" {...form.getInputProps('durable', { type: 'checkbox' })} />
           <Fieldset legend="Properties">
             <Stack gap="xs">
               {form.values.props.length === 0 ? (

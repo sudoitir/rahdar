@@ -1,0 +1,19 @@
+/* The tabs at the start and the table's controls at the end, over the tabs' one rule: the list gives up its own position,
+   so its rule spans the row. */
+.row {
+  position: relative;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--as-space-control);
+  /* As tall with controls as without, so a change of tab moves nothing. */
+  min-block-size: calc(var(--as-control-h) + var(--as-space-control));
+}
+
+.row > [role='tablist'] {
+  position: static;
+}
+
+.row > [data-table-controls] > * {
+  padding-block-end: var(--as-space-control);
+}

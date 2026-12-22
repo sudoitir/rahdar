@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Group, Modal, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Modal, Select, Stack, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
 import { useAuthProviders } from '../../kernel/auth/api.ts';
@@ -7,6 +7,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { DialogActions, useDiscardGuard } from '../../ui/DialogActions.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { FieldRow } from '../../ui/FieldRow.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Section } from '../../ui/Section.tsx';
@@ -29,10 +30,7 @@ const rowKey = (m: GroupMappingView) => m.id;
 /** Group -> role mappings for each external identity provider, re-applied on every sign-in (ADR-0073). */
 export function GroupMappingPanel() {
   return (
-    <Section
-      title="Group mappings"
-      description="Which identity provider groups grant which role. Applied again every time a user signs in."
-    >
+    <Section title="Group mappings" description="Applied to a user's grants every time they sign in.">
       <Providers />
     </Section>
   );
@@ -113,10 +111,6 @@ function ProviderMappings({ providerId }: Readonly<{ providerId: string }>) {
         />
       ) : null}
 
-      <Text size="sm" c="dimmed">
-        Applied to a user&apos;s grants every time they sign in through this provider.
-      </Text>
-
       <DataTable
         variant="static"
         label="Group mappings"
@@ -128,12 +122,12 @@ function ProviderMappings({ providerId }: Readonly<{ providerId: string }>) {
         error={
           mappings.isError ? <ErrorState error={mappings.error} onRetry={() => void mappings.refetch()} /> : undefined
         }
-        toolbar={{ start: <Button onClick={() => setAdding(true)}>New mapping</Button> }}
+        toolbar={{ primary: <Button onClick={() => setAdding(true)}>New mapping</Button> }}
         empty={
           <EmptyState
             kind="empty"
             title="No group mappings"
-            description="A mapping grants a role to everyone in an identity provider group when they sign in. Users in no mapped group get the default role."
+            description="A mapping gives everyone in a group a role at sign-in; users in no mapped group get the default role."
           />
         }
       />
@@ -190,7 +184,7 @@ function DefaultRole({
   }
 
   return (
-    <Group align="flex-end" gap="sm">
+    <FieldRow>
       <Select
         label="Default role"
         description="Granted when a user's groups match no mapping. With none, that user is refused sign-in."
@@ -219,7 +213,7 @@ function DefaultRole({
         consequence={consequence}
         onConfirm={save}
       />
-    </Group>
+    </FieldRow>
   );
 }
 

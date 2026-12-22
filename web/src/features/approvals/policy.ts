@@ -1,6 +1,7 @@
 import { sentenceList, waitLabel } from '../../kernel/approvals/words.ts';
 import { actionLabel } from './actions.ts';
 import type { Draft, Places, Policy, Trait } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** Each kind of change, with examples of what the server counts as one. */
 export const KINDS: readonly { value: Trait; label: string; about: string }[] = [
@@ -87,7 +88,7 @@ export function whereText(
 }
 
 export const sizeText = ({ minCount }: Pick<Draft, 'minCount'>) =>
-  minCount > 0 ? `From ${minCount.toLocaleString('en-US')} messages` : 'Any size';
+  minCount > 0 ? `From ${formatNumber(minCount)} messages` : 'Any size';
 
 /** Ready-made policies, to start from. The one about production names the environment that is called so. */
 export interface Template {
@@ -125,7 +126,7 @@ export function templates(places: Pick<Places, 'environments'>, types: readonly 
     {
       id: 'large',
       title: 'Large purges and moves',
-      about: `From ${LARGE.toLocaleString('en-US')} messages, on every cluster.`,
+      about: `From ${formatNumber(LARGE)} messages, on every cluster.`,
       draft: { ...EMPTY, name: 'Large purges and moves', types: removing, minCount: LARGE },
     },
   ];

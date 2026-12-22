@@ -19,6 +19,7 @@ import { elapsedLabel, toServerMs, useServerNow } from '../../kernel/time/time.t
 import { focusBack } from '../../kernel/actions/focusBack.ts';
 import { useCloseDestinationGate, useCloseGate } from './closeGates.ts';
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const CLOSE: ActionVerb = { verb: 'Close', past: 'Closed', progressive: 'Closing' };
 
@@ -252,7 +253,7 @@ function TargetSummary({
   nodeName,
 }: Readonly<{ target: NonNullable<ConnectionCloseView['target']>; nodeName: string }>) {
   return (
-    <Stack gap="xs">
+    <Stack gap="var(--as-space-title)">
       <DescriptionList
         label="What this closes"
         items={[
@@ -261,8 +262,8 @@ function TargetSummary({
           { term: 'User', value: target.user || 'none' },
           { term: 'Protocol', value: target.protocol || 'unknown' },
           { term: 'Node', value: nodeName },
-          { term: 'Channels closed with it', value: target.sessionCount.toLocaleString() },
-          { term: 'Consumers closed with it', value: target.consumerCount.toLocaleString() },
+          { term: 'Channels closed with it', value: formatNumber(target.sessionCount) },
+          { term: 'Consumers closed with it', value: formatNumber(target.consumerCount) },
         ]}
       />
 
@@ -276,7 +277,7 @@ function TargetSummary({
           </>
         ) : (
           <>
-            {target.messagesInTransit.toLocaleString()} in-flight message
+            {formatNumber(target.messagesInTransit)} in-flight message
             {target.messagesInTransit === 1 ? '' : 's'} will return to their subscription with an increased delivery
             count. A message already near its maximum delivery attempts can be moved to the dead letters by that
             increase.
@@ -427,9 +428,9 @@ function DestinationConsequence({
 
       {preview?.outcome.overCap ? (
         <Notice tone="warning" title="Over the safety cap">
-          This would disconnect {preview.outcome.totalAffected.toLocaleString()} consumers, over the cap of{' '}
-          {preview.outcome.cap.toLocaleString()}. Confirming will override the cap for this operation, and the override
-          is recorded in the audit log.
+          This would disconnect {formatNumber(preview.outcome.totalAffected)} consumers, over the cap of{' '}
+          {formatNumber(preview.outcome.cap)}. Confirming will override the cap for this operation, and the override is
+          recorded in the audit log.
         </Notice>
       ) : null}
 

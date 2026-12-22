@@ -94,7 +94,7 @@ describe('TwoStepSection', () => {
     serve({ status: ON });
     renderWithProviders(<TwoStepSection />);
 
-    expect(await screen.findByText(/you can trust that browser so it asks for your password only/)).toBeInTheDocument();
+    expect(await screen.findByText(/A browser you trust at sign-in asks for your password only/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Revoke all' })).not.toBeInTheDocument();
   });
 

@@ -36,6 +36,7 @@ import {
   type ReassignmentRow,
   type ReplicaSuggestion,
 } from './placement.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const ELECT: ActionVerb = { verb: 'Elect', past: 'Elected', progressive: 'Electing' };
 const REASSIGN: ActionVerb = { verb: 'Reassign', past: 'Reassigned', progressive: 'Reassigning' };
@@ -72,7 +73,7 @@ function useReplicaGate(clusterId: string, feature: string): GateVerdict | null 
 
 function selectionReason(count: number, one: boolean): string | undefined {
   if (count === 0) return 'Select a partition.';
-  if (one && count !== 1) return 'Select one partition.';
+  if (one && count !== 1) return 'Select one partition to reassign.';
   return undefined;
 }
 
@@ -80,76 +81,68 @@ function ActionControl({
   label,
   what,
   gate,
-  reason,
+  disabled,
+  reasonId,
   onClick,
 }: Readonly<{
   label: string;
   what: string;
   gate: GateVerdict;
-  reason?: string;
+  disabled: boolean;
+  /** The element that says why it waits for a selection, when it does. */
+  reasonId?: string;
   onClick: () => void;
 }>) {
-  const reasonId = useId();
   return (
-    <Stack gap="xs" align="flex-start">
-      <PermissionGate verdict={gate} what={what}>
-        <Button
-          type="button"
-          variant="default"
-          disabled={Boolean(reason)}
-          aria-describedby={reason ? reasonId : undefined}
-          onClick={onClick}
-        >
-          {label}
-        </Button>
-      </PermissionGate>
-      {reason ? (
-        <Text id={reasonId} size="xs">
-          {reason}
-        </Text>
-      ) : null}
-    </Stack>
+    <PermissionGate verdict={gate} what={what}>
+      <Button type="button" variant="default" disabled={disabled} aria-describedby={reasonId} onClick={onClick}>
+        {label}
+      </Button>
+    </PermissionGate>
   );
 }
 
-/** Elect and reassign, both shown when they cannot be used, with the reason beside them. */
+/** Elect and reassign, both shown when they cannot be used. What they wait for is said once, before them. */
 export function ReplicationActions({ clusterId, chosen }: Readonly<{ clusterId: string; chosen: PartitionRow[] }>) {
   const electGate = useReplicaGate(clusterId, FEATURE.kafkaPreferredElection);
   const moveGate = useReplicaGate(clusterId, FEATURE.kafkaReassignment);
   const [electing, setElecting] = useState<PartitionRow[] | null>(null);
   const [moving, setMoving] = useState<PartitionRow | null>(null);
-  const electDenied = electGate?.kind === 'blocked' ? electGate.reason : undefined;
-  const moveDenied = moveGate?.kind === 'blocked' ? moveGate.reason : undefined;
-  const electReason = electDenied ?? selectionReason(chosen.length, false);
-  const reassignReason = moveDenied ?? selectionReason(chosen.length, true);
+  const reasonId = useId();
+  const electReason = electGate?.kind === 'allowed' ? selectionReason(chosen.length, false) : undefined;
+  const reassignReason = moveGate?.kind === 'allowed' ? selectionReason(chosen.length, true) : undefined;
+  const reason = electReason ?? reassignReason;
   if (!electGate && !moveGate) return null;
   return (
     <>
-      <Group align="flex-start" gap="lg">
-        {electGate ? (
-          <ActionControl
-            label="Elect preferred leaders"
-            what="electing preferred leaders"
-            gate={electGate}
-            reason={electReason}
-            onClick={() => {
-              if (!electReason) setElecting([...chosen]);
-            }}
-          />
-        ) : null}
-        {moveGate ? (
-          <ActionControl
-            label="Reassign partition"
-            what="reassigning a partition"
-            gate={moveGate}
-            reason={reassignReason}
-            onClick={() => {
-              const row = chosen[0];
-              if (!reassignReason && row) setMoving(row);
-            }}
-          />
-        ) : null}
-      </Group>
+      {reason ? (
+        <Text id={reasonId} size="xs" c="dimmed">
+          {reason}
+        </Text>
+      ) : null}
+      {electGate ? (
+        <ActionControl
+          label="Elect preferred leaders"
+          what="electing preferred leaders"
+          gate={electGate}
+          disabled={electGate.kind === 'blocked' || electReason !== undefined}
+          reasonId={electReason ? reasonId : undefined}
+          onClick={() => setElecting([...chosen])}
+        />
+      ) : null}
+      {moveGate ? (
+        <ActionControl
+          label="Reassign partition"
+          what="reassigning a partition"
+          gate={moveGate}
+          disabled={moveGate.kind === 'blocked' || reassignReason !== undefined}
+          reasonId={reassignReason ? reasonId : undefined}
+          onClick={() => {
+            const row = chosen[0];
+            if (row) setMoving(row);
+          }}
+        />
+      ) : null}
       {electing ? <ElectDialog clusterId={clusterId} rows={electing} onClose={() => setElecting(null)} /> : null}
       {moving ? <ReassignDialog clusterId={clusterId} row={moving} onClose={() => setMoving(null)} /> : null}
     </>
@@ -185,7 +178,7 @@ function ElectDialog({
   const only = rows.length === 1 ? rows[0] : undefined;
   const confirmLabel = only
     ? `Elect the preferred leader of ${only.topic} partition ${only.partition}`
-    : `Elect preferred leaders of ${rows.length} partitions`;
+    : `Elect preferred leaders of ${formatNumber(rows.length)} partitions`;
   return (
     <ConfirmDialog
       opened
@@ -231,7 +224,7 @@ function ElectDialog({
 }
 
 function bytesWords(bytes: number | null, unavailable: string | null): string {
-  if (bytes != null) return `${bytes.toLocaleString()} bytes`;
+  if (bytes != null) return `${formatNumber(bytes)} bytes`;
   return unavailable ?? 'Not reported';
 }
 
@@ -316,7 +309,7 @@ function ReassignDialog({
               clearPlan();
             }}
           />
-          <Group gap="xs">
+          <Group gap="sm">
             <Button
               type="button"
               variant="default"
@@ -427,7 +420,8 @@ function reassignmentColumns(gate: GateVerdict, onCancel: (row: ReassignmentRow)
     {
       id: 'cancel',
       header: 'Change',
-      accessor: () => '',
+      accessor: () => 'Cancel move',
+      min: 14,
       cell: (row) => (
         <PermissionGate verdict={gate} what={`cancelling the move of ${where(row)}`}>
           <Button
@@ -469,7 +463,7 @@ export function Reassignments({ clusterId }: Readonly<{ clusterId: string }>) {
       <EmptyState
         kind="empty"
         title="No replica moves"
-        description="No replica move is in progress. A move appears here while partitions are being reassigned."
+        description="A move appears here while partitions are being reassigned."
       />
     );
   } else {

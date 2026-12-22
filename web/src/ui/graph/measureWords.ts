@@ -1,4 +1,5 @@
 import type { components } from '../../kernel/api/schema.d.ts';
+import { formatNumber } from '../number.ts';
 
 /**
  * The words of a load figure, shared by every drawing that states one (the tile, the cell, the panel, the table): a number in
@@ -11,7 +12,6 @@ type Unit = Measure['unit'];
 export const NOT_REPORTED = 'Not reported';
 
 const IEC = ['B', 'KiB', 'MiB', 'GiB', 'TiB', 'PiB'] as const;
-const COUNT = new Intl.NumberFormat('en-US');
 
 function bytesWords(value: number): string {
   let scaled = Math.abs(value);
@@ -51,9 +51,9 @@ export function unitWords(unit: Unit, value: number): string {
     case 'seconds':
       return durationWords(value);
     case 'records':
-      return COUNT.format(value) + (value === 1 ? ' record' : ' records');
+      return formatNumber(value) + (value === 1 ? ' record' : ' records');
     case 'count':
-      return COUNT.format(value);
+      return formatNumber(value);
   }
 }
 

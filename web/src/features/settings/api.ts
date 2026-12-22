@@ -9,6 +9,7 @@ import {
 
 import { ApiError, request } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
+import { plainSetting } from './model.ts';
 
 type Schemas = components['schemas'];
 
@@ -30,10 +31,18 @@ export const SETTINGS_KEY = ['settings'] as const;
 const SECRETS_KEY = ['settings', 'secrets'] as const;
 const HEALTH_KEY = ['system', 'health'] as const;
 
+/** The settings as the page shows them, every duration written as its field asks for it. */
+export const plainSettings = (read: SettingsResponse): SettingsResponse => ({
+  ...read,
+  settings: Object.fromEntries(Object.entries(read.settings).map(([key, setting]) => [key, plainSetting(setting)])),
+});
+
 export function useSettings(): UseQueryResult<SettingsResponse, ApiError> {
   return useQuery({
     queryKey: SETTINGS_KEY,
     queryFn: () => request<SettingsResponse>('/settings'),
+    // Not in the read itself: the shell's update check keeps the same answer in the cache as the server gave it.
+    select: plainSettings,
   });
 }
 

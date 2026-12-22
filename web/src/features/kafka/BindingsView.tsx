@@ -12,6 +12,7 @@ import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
+import { Section } from '../../ui/Section.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import { SchemaReview } from './SchemaReview.tsx';
 import {
@@ -130,7 +131,7 @@ export function BindingsView({ clusterId }: Readonly<{ clusterId: string }>) {
   };
 
   return (
-    <Stack gap="md">
+    <Stack gap="lg">
       {unavailable ? (
         <Notice
           tone="warning"
@@ -158,25 +159,29 @@ export function BindingsView({ clusterId }: Readonly<{ clusterId: string }>) {
       </form>
       {preview.isError ? <ErrorState variant="inline" error={preview.error} /> : null}
       {unavailable ? null : (
-        <DataTable
-          label="Schema bindings"
-          storageKey="kafka.schema-bindings"
-          variant="static"
-          columns={bindingColumns()}
-          data={rows}
-          rowKey={(row) => `${row.topic ?? ''}:${row.side ?? ''}`}
-          loading={bindings.isPending}
-          error={
-            bindings.isError ? <ErrorState error={bindings.error} onRetry={() => void bindings.refetch()} /> : undefined
-          }
-          empty={
-            <EmptyState
-              kind="empty"
-              title="No bindings"
-              description="A binding overrides the serde for one topic's key or value. Decode reads the schema id and uses the schema's type; a binding only overrides that serde."
-            />
-          }
-        />
+        <Section title="Saved bindings">
+          <DataTable
+            label="Schema bindings"
+            storageKey="kafka.schema-bindings"
+            variant="static"
+            columns={bindingColumns()}
+            data={rows}
+            rowKey={(row) => `${row.topic ?? ''}:${row.side ?? ''}`}
+            loading={bindings.isPending}
+            error={
+              bindings.isError ? (
+                <ErrorState error={bindings.error} onRetry={() => void bindings.refetch()} />
+              ) : undefined
+            }
+            empty={
+              <EmptyState
+                kind="empty"
+                title="No bindings"
+                description="Records are decoded by the type of the schema they name. A binding overrides that for one topic."
+              />
+            }
+          />
+        </Section>
       )}
       <SchemaReview
         opened={shown !== null}

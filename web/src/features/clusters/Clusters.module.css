@@ -1,8 +1,3 @@
-/* A section's opening paragraph keeps a reading measure while the section below it uses the page's width. */
-.intro {
-  max-inline-size: 70ch;
-}
-
 /* The registration form: one column at a readable width. */
 .register {
   max-inline-size: 40rem;
@@ -11,8 +6,20 @@
 .form {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--as-space-control);
   min-inline-size: 0;
+}
+
+/* The name of a pair of fields, such as an account's: a step clear of the field before it. */
+.form > .fieldsTitle,
+.formGroup > * + .fieldsTitle {
+  margin-block-start: var(--as-space-controls);
+}
+
+/* One node's fields, in a frame on the form's own edges. */
+.node {
+  margin-inline: 0;
+  padding: var(--as-space-card);
 }
 
 .actions {
@@ -20,7 +27,7 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--as-space-control);
 }
 
 .reason {
@@ -38,9 +45,20 @@
   font-family: var(--mantine-font-family-monospace);
 }
 
-/* One row of parsed servers, present before any are typed, so the first entry does not push the form. */
-.serverPills {
-  min-block-size: 2rem;
+/* The parsed servers, under the field they are typed in. */
+.serverPills:empty {
+  display: none;
+}
+
+/* What belongs to the field above it stands nearer to it than to the next label. */
+.serverPills,
+.note {
+  margin-block-end: var(--as-space-control);
+}
+
+/* A choice that cannot be wrong needs no line for its error: its note takes that line. */
+.choiceNote {
+  margin-block: -1.125rem var(--as-space-control);
 }
 
 /* A form of a settings section: its groups of fields side by side across the panel, each a column of fields,
@@ -63,7 +81,7 @@
 .formGroup {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
   min-inline-size: 0;
 }
 
@@ -96,9 +114,8 @@
   position: sticky;
   inset-block-end: 0;
   z-index: var(--as-z-sticky);
-  flex-wrap: nowrap;
-  align-items: flex-start;
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  align-items: center;
+  padding: var(--as-space-controls) var(--as-space-card);
   background: var(--as-surface-raised);
   border: var(--as-border-w) solid var(--as-border-strong);
   border-radius: var(--mantine-radius-md);
@@ -106,14 +123,16 @@
 }
 
 /* The reason takes the spare width and wraps inside it. The buttons stay on this row, so a longer
-   reason does not drop them onto a new line and shift the bar. */
+   reason does not drop them onto a new line and shift the bar. A bar under 30rem has no room for the reason beside them:
+   the base below is then wider than any line, so the reason has the first one to itself, and otherwise less than nothing. */
 .stickyActions > :not(.reason) {
   flex: none;
 }
 
 .stickyActions .reason {
-  flex: 1 1 auto;
+  flex: 1 1 calc((30rem - 100%) * 999);
   min-inline-size: 8rem;
+  max-inline-size: 100%;
 }
 
 /* A field that takes focus scrolls clear of the sticky actions, so the bar never hides it (WCAG 2.4.11). */
@@ -125,6 +144,12 @@
 /* A disclosure's chevron turns to point at what it opened: one icon, rotated, rather than two swapped. */
 .chevron {
   transition: transform var(--as-duration-fast) var(--as-ease);
+}
+
+/* A form that is one column of fields keeps a readable width, as registration does, its report and its bar with it. */
+.formColumn {
+  grid-template-columns: minmax(0, 1fr);
+  max-inline-size: 40rem;
 }
 
 .chevron[data-open] {
@@ -141,12 +166,12 @@
 .systems {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: var(--mantine-spacing-sm);
+  gap: var(--as-space-control);
   max-inline-size: 40rem;
 }
 
 .systemCard {
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-md);
+  padding: var(--as-space-controls) 1rem;
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-md);
   background: var(--as-surface);

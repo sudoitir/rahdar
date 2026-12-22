@@ -161,6 +161,9 @@ describe.each(LAYOUTS)('Flow, $name', ({ tab, search }) => {
         const button = screen.getByRole('button', { name: /^(Show|Hide) overview$/ }).getBoundingClientRect();
         expect(button.width).toBeGreaterThanOrEqual(24);
         expect(button.height).toBeGreaterThanOrEqual(24);
+        // The canvas is the console's own surface; the library's grey is not painted over it.
+        const canvas = container.querySelector('.react-flow')!;
+        expect(getComputedStyle(canvas).backgroundColor).toBe('rgba(0, 0, 0, 0)');
       }
     });
   });

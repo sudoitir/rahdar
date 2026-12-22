@@ -126,6 +126,43 @@ Border widths: `--as-border-w` 1px (every hairline) and `--as-border-w-strong` 2
 the sidebar's open-row bar). Elevation: `--as-elevation-1` (a raised card), `-2` (a menu), `-3` (a dialog). The focus
 ring is `--as-focus-ring` (0.125rem solid accent) at `--as-focus-offset` (0.125rem), on every control.
 
+### The rhythm of a page
+
+One scale of space for every page. The parts own it (`Page`, `PageHeader`, `Section`, `Toolbar`, `DataTable`, `FieldRow`), so a
+page gets it by using them and sets no gap of its own between them. `rhythm.browser.test.tsx` measures it and the sweep fails
+a capture whose controls or blocks touch.
+
+| Token | Value | Between | Why |
+| --- | --- | --- | --- |
+| `--as-space-page-top` | 1rem | The application header and the title's line | A button on that line has the same air above it as below; touching the header it reads as part of it. |
+| `--as-space-title` | 1rem | The title block and the first content; one block of a group and the next | The title belongs to the page, not to the first thing on it. |
+| `--as-space-group` | 2rem | A group and the next group | Twice the largest space inside a group, so a group is seen before its heading is read. |
+| `--as-space-heading` | 0.75rem | A heading and what it heads | Always less than what is above the heading: it belongs to what follows. |
+| `--as-space-controls` | 0.75rem | A row of controls and what it controls | As a heading: the row speaks for the table under it. |
+| `--as-space-control` | 0.5rem | Controls beside each other | One set, and still two targets. |
+| `--as-space-label` | 0.25rem | A label and its field | One thing. |
+| `--as-space-card` | 1.25rem | A card's or a dialog's edge and its content, on every side | More than any space inside it, so the card holds its content together. |
+| `--as-space-page-end` | 2rem | The last content and the end of the page | The end is seen to be the end. A page that fills the window has none: its table runs to the edge. |
+
+- **One height.** `--as-control-h` (1.875rem) is the height of every button, field, select and segmented control, whatever
+  size a call site asks for, and `--as-radius-control` its one radius. A compact button is for a table's row; in a row of
+  controls or beside a heading it takes the one height.
+- **The title stands on one height on every page**, with or without actions, with one line of status or two. So does a
+  section's heading: a control beside it stands out over the heading's line and moves no words. The line under a heading is
+  `Section`'s `description`, or `SectionDescription` where the section is opened by another file.
+- **One start edge.** A heading, its text, its filters, the column's header and the first value share it, on a page, in a
+  section and in a card. The cells' padding and the selection boxes stand outside it. A first column of numbers starts there
+  too. An empty state starts where the rows would. The rules of a table end on the end edge of its heading's actions.
+- **One row of controls above a table.** Filters at the start (`toolbar.start`); a count and a pager (`end`), Columns, then the
+  page's action (`primary`) at the end. A table with no filters of its own puts the rest in the line right above it: a
+  `Toolbar`, a section's heading or the page's title. With anything between them, the controls stay with the table.
+- **One place for the action that adds to a table**: the end of that row, through `primary`, never `PageHeader`'s `actions`.
+  The title line takes an action of its own only on a page with no table.
+- **A row of a table is at least `--as-row-h` tall, and text of two lines has 0.25rem above and below.** Every row has its rule,
+  the header's and the last one too.
+- **A long name shortens in its middle, on whole characters** (`MiddleTruncate`), and never pushes out the place it is found
+  in: its cluster or its system stays whole beside it.
+
 ### Icons
 
 `ICON` in `ui/icons.ts`, mirrored by `--as-icon-*`: `xs` 0.75rem (12), `sm` 0.875rem (14), `md` 1rem (16) beside
@@ -168,11 +205,12 @@ it honest.
 
 | Part | Contract |
 | --- | --- |
-| `Page` | The frame of a page: parts in one column on the spacing scale. |
+| `Page` | The frame of a page: parts in one column, on the one rhythm. |
 | `PageHeader` | One line: the way back to the cluster, the page's one h1, what qualifies it, what is wrong with the cluster, and the actions at the end. A description only where the title does not say what the page is. |
 | `Split`, `DetailHead` | A list and, beside it, what its open row holds; each scrolls on its own. |
 | `Section` | A titled region named by its heading, h2 by default and h3 inside another; `card` is a raised bordered panel. |
-| `Toolbar` | The labelled row of controls above a view; `arrowNavigation` only for a row of several. |
+| `Toolbar` | The labelled row of controls above a view: `start`, `end`, and `primary` last. A table right under it adds its count and Columns to the row. `arrowNavigation` only for a row of several. |
+| `TabsRow` | A page's tabs, with the count and Columns of the table under them at the end of the same row. |
 | `EmptyState` | Says what the resource is, why there are none and what to do; `filtered` offers to clear, `unreachable` names the nodes. |
 | `ErrorState` | Names the cause and the next step, is announced as an alert, and offers Retry only where trying again can help. |
 | `LoadingState` | Names what loads and reserves its size, so nothing moves when it arrives; never a bare spinner. |
@@ -185,14 +223,14 @@ it honest.
 | `FieldRow` | Fields that belong on one line keep their input boxes aligned. |
 | `ConfirmDialog` | States the consequence first and names the action on its button; `danger` renders `HoldToConfirm`. |
 | `HoldToConfirm` | An irreversible action is armed by pressing and holding. |
-| `DataTable` | The one table, grid or static, with its states in place of its rows and columns from a kind and a priority. |
+| `DataTable` | The one table, grid or static, with its states in place of its rows and columns from a kind and a priority. Its `toolbar` holds the page's own filters, count and action, so one row is enough. |
 | `PermissionGate` | A control the user may not use stays visible, disabled and focusable, and names the missing permission. |
 | `RemedyBlock` | How to turn on what a cluster cannot do yet: a release, a snippet, a plugin or the account's rights. |
 | `Pager` | Previous and Next over a server page, with the position stated even on a single page. |
 | `NodeOutcomeSummary` | A cluster-wide result as one object, the verdict first, every node in words. |
 | `CodeEditor`, `DiagramView` | A labelled editor, and a named diagram whose node states are said in words. |
 | `NavItem`, `NavGroup`, `SectionNav` | The one navigation row, its group heading and the list of a page's sections; a blocked row stays focusable and says why. |
-| Buttons and inputs | One primary per view; the `danger` variant is the tone, never a solid fill; every field has a visible label and a reserved message line. |
+| Buttons and inputs | One primary per view; the `danger` variant is the tone, never a solid fill, and every button of a page that starts a removal wears it (in a table's row it is a quiet one); every field has a visible label and a reserved message line. |
 
 ## Do and don't
 
@@ -209,6 +247,7 @@ it honest.
 | Show an absent number as Unavailable with its reason | Show 0 |
 | Keep a blocked control visible with its reason | Hide it |
 | `<Page>`, `<PageHeader>`, `<Section>` | `<Title order={1}>` in a view |
+| `<DataTable toolbar={{ start: filters, end: pager, primary: action }} />` | A row of filters, and "Columns" on a row of its own under it |
 | Add the part to `ui/gallery/registry.ts` and a demo per state | Export a shared component the gallery does not show |
 
 ## What changed in 101 and why

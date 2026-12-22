@@ -1,5 +1,10 @@
 /* Administration → Diagnostics. Semantic tokens only (non-negotiable #6), logical properties (#8). */
 
+/* What the bundle promises: its marks start on the card's own edge. */
+.promises {
+  padding-inline-start: 0;
+}
+
 .layout {
   display: grid;
   grid-template-columns: minmax(18rem, 22rem) minmax(0, 1fr);
@@ -106,6 +111,7 @@
 .footer {
   position: sticky;
   inset-block-end: 0;
+  padding: var(--as-space-controls) var(--as-space-card);
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-md);
   background: var(--as-surface);

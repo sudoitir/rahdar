@@ -14,7 +14,6 @@ import { absoluteLabel, elapsedLabel, useServerNow } from '../../kernel/time/tim
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
-import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
@@ -42,12 +41,13 @@ import {
   type Section,
 } from './words.ts';
 import { ICON } from '../../ui/icons.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 type Drawer = 'adopt' | 'import' | 'export' | null;
 
 const EVALUATE: ActionVerb = { verb: 'Evaluate', past: 'Evaluated', progressive: 'Evaluating' };
 
-const LEAD = 'What this cluster should run, what each live node runs, and the apply that closes the difference.';
+const LEAD = 'What this cluster should run, and what each live node runs.';
 
 /**
  * A cluster's declared configuration on one screen (ADR-0087 D1): what it should
@@ -188,13 +188,13 @@ export function ConfigurationView() {
 
       <StatusBar
         declaration={d}
+        writeGate={writeGate}
         applyGate={applyGate}
         nothingDeclared={nothingDeclared}
         rahdarManaged={rahdarManaged}
         onReview={() => setScope({})}
+        onAdopt={() => setDrawer('adopt')}
       />
-
-      {d.declared ? null : <DeclarePrompt declaration={d} writeGate={writeGate} onAdopt={() => setDrawer('adopt')} />}
 
       <SectionNav label="Configuration sections" groups={groups} />
 
@@ -219,49 +219,19 @@ function declaredCount(declaration: ConfigDeclarationView, section: Section): nu
  */
 function SectionAside({ count, differing }: Readonly<{ count: number; differing: number }>) {
   return (
-    <span title={differing > 0 ? `${count} declared, ${differing} differ on a node` : `${count} declared`}>
+    <span
+      title={
+        differing > 0
+          ? `${formatNumber(count)} declared, ${formatNumber(differing)} differ on a node`
+          : `${formatNumber(count)} declared`
+      }
+    >
       {differing > 0 ? <IconAlertTriangle size={ICON.sm} aria-hidden style={{ verticalAlign: '-0.15em' }} /> : null}
-      <span aria-hidden> {differing > 0 ? differing : count}</span>
+      <span aria-hidden> {formatNumber(differing > 0 ? differing : count)}</span>
       <VisuallyHidden>
-        , {count} declared{differing > 0 ? `, ${differing} differ on a node` : ''}
+        , {formatNumber(count)} declared{differing > 0 ? `, ${formatNumber(differing)} differ on a node` : ''}
       </VisuallyHidden>
     </span>
-  );
-}
-
-/** Shown while nothing is declared: what a declaration is, and the ways to make the first one. */
-function DeclarePrompt({
-  declaration,
-  writeGate,
-  onAdopt,
-}: Readonly<{ declaration: ConfigDeclarationView; writeGate: GateVerdict; onAdopt: () => void }>) {
-  return (
-    <>
-      <AdoptionSuggestion
-        declaration={declaration}
-        onAdopt={onAdopt}
-        canWrite={writeGate.kind !== 'blocked'}
-        blockedReason={writeGate.kind === 'blocked' ? writeGate.reason : undefined}
-      />
-      <EmptyState
-        kind="empty"
-        title="Declare what this cluster should run"
-        description={
-          <Stack gap="xs">
-            <Text size="sm">
-              A declaration is the configuration Rahdar can apply over the management API and measure every live node
-              against: addresses and queues, address settings, security settings, diverts and bridges. Nothing is
-              declared for this cluster yet, so there is nothing to compare the nodes with.
-            </Text>
-            <Text size="sm">
-              Start with <b>Adopt from cluster</b> to take what the brokers run today, <b>Import XML</b> to paste a
-              broker.xml, or open a section below and add an entry. Static settings — the rest of broker.xml — cannot be
-              applied over management and are not part of a declaration.
-            </Text>
-          </Stack>
-        }
-      />
-    </>
   );
 }
 
@@ -286,20 +256,26 @@ function savedLabel(declaration: ConfigDeclarationView): string {
  *
  * <p>"Evaluate now" runs one read of every live node. It is busy while it runs, announces that it
  * finished, and when it fails says why and offers the same evaluation again.
+ *
+ * <p>While nothing is declared the same place offers the first declaration, in one card with the same two actions.
  */
 function StatusBar({
   declaration,
+  writeGate,
   applyGate,
   nothingDeclared,
   rahdarManaged,
   onReview,
+  onAdopt,
 }: Readonly<{
   declaration: ConfigDeclarationView;
+  writeGate: GateVerdict;
   /** `null` when the cluster cannot apply changes: the control is not offered. */
   applyGate: GateVerdict | null;
   nothingDeclared: GateVerdict;
   rahdarManaged: boolean;
   onReview: () => void;
+  onAdopt: () => void;
 }>) {
   const evaluate = useEvaluateBrokerConfigDrift(declaration.clusterId);
   const applied = appliedWords(declaration);
@@ -314,6 +290,54 @@ function StatusBar({
       onSuccess: () => notify.succeeded({ action: EVALUATE, subject: 'every live node against the declaration' }),
     });
 
+  // It opens the card of a cluster with nothing declared, and goes on after who saved the declaration otherwise.
+  const nodes = declaration.declared ? 'nodes' : 'Nodes';
+  const evaluated = latest ? (
+    <Tooltip label={absoluteLabel(latest)} withArrow>
+      <span tabIndex={0}>
+        {nodes} evaluated {elapsedLabel(Date.now() - Date.parse(latest))} ago, about every{' '}
+        {elapsedLabel(declaration.driftIntervalSeconds * 1_000)}
+      </span>
+    </Tooltip>
+  ) : (
+    `${nodes} not evaluated yet`
+  );
+  const actions = (
+    <>
+      <PermissionGate verdict={nothingDeclared} what="evaluating the nodes">
+        <Button variant="default" size="xs" loading={evaluate.isPending} onClick={run} disabled={!declaration.declared}>
+          Evaluate now
+        </Button>
+      </PermissionGate>
+      {applyGate ? (
+        <PermissionGate verdict={applyGate} what="review and apply">
+          <Button
+            size="xs"
+            variant={rahdarManaged ? 'filled' : 'default'}
+            onClick={onReview}
+            disabled={applyGate.kind === 'blocked'}
+          >
+            Review &amp; apply
+          </Button>
+        </PermissionGate>
+      ) : null}
+    </>
+  );
+
+  if (!declaration.declared) {
+    return (
+      <AdoptionSuggestion
+        title={applied.text}
+        status={evaluated}
+        actions={actions}
+        declaration={declaration}
+        onAdopt={onAdopt}
+        canWrite={writeGate.kind !== 'blocked'}
+        blockedReason={writeGate.kind === 'blocked' ? writeGate.reason : undefined}
+      />
+    );
+  }
+
   return (
     <Stack gap="xs">
       <div className={classes.summaryBar}>
@@ -322,44 +346,10 @@ function StatusBar({
             <StatusBadge tone={applied.tone ?? 'neutral'}>{applied.text}</StatusBadge>
           </div>
           <Text size="sm" c="dimmed">
-            {declaration.declared ? `${savedLabel(declaration)} · ` : ''}
-            {latest ? (
-              <Tooltip label={absoluteLabel(latest)} withArrow>
-                <span tabIndex={0}>
-                  nodes evaluated {elapsedLabel(Date.now() - Date.parse(latest))} ago, about every{' '}
-                  {elapsedLabel(declaration.driftIntervalSeconds * 1_000)}
-                </span>
-              </Tooltip>
-            ) : (
-              'nodes not evaluated yet'
-            )}
+            {savedLabel(declaration)} · {evaluated}
           </Text>
         </Stack>
-        <div className={classes.barActions}>
-          <PermissionGate verdict={nothingDeclared} what="evaluating the nodes">
-            <Button
-              variant="default"
-              size="xs"
-              loading={evaluate.isPending}
-              onClick={run}
-              disabled={!declaration.declared}
-            >
-              Evaluate now
-            </Button>
-          </PermissionGate>
-          {applyGate ? (
-            <PermissionGate verdict={applyGate} what="review and apply">
-              <Button
-                size="xs"
-                variant={rahdarManaged ? 'filled' : 'default'}
-                onClick={onReview}
-                disabled={applyGate.kind === 'blocked'}
-              >
-                Review &amp; apply
-              </Button>
-            </PermissionGate>
-          ) : null}
-        </div>
+        <div className={classes.barActions}>{actions}</div>
       </div>
       {evaluate.isError ? <ErrorState variant="inline" error={evaluate.error} onRetry={run} /> : null}
     </Stack>

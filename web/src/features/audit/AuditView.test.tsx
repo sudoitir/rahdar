@@ -272,7 +272,7 @@ describe('AuditView rows and states', () => {
     renderWithProviders(<AuditView />);
 
     expect(await screen.findByText('No audit events yet')).toBeInTheDocument();
-    expect(screen.getByText(/records every message operation, purge and cluster change/)).toBeInTheDocument();
+    expect(screen.getByText(/Every message operation, purge and cluster change is recorded here/)).toBeInTheDocument();
     // The empty state is beside the grid, never in it: the grid has only its header row.
     expect(screen.getByRole('grid', { name: 'Audit events' })).toHaveAttribute('aria-rowcount', '1');
   });

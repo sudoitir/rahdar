@@ -21,6 +21,7 @@ import { useSaveDocument } from './useSaveDocument.ts';
 import { WHY_NOT_AUTOMATIC } from './words.ts';
 import { XmlBlock } from './XmlBlock.tsx';
 import classes from './Configuration.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 const COPY: ActionVerb = { verb: 'Copy', past: 'Copied', progressive: 'Copying' };
 
@@ -53,7 +54,8 @@ export function CountsList({ current, next }: Readonly<{ current: ConfigDocument
     <List size="sm" spacing="xs">
       {sectionCounts(current, next).map((c) => (
         <List.Item key={c.label}>
-          {c.label}: {c.total} recognised — {c.added} added, {c.changed} changed, {c.unchanged} unchanged
+          {c.label}: {formatNumber(c.total)} recognised — {formatNumber(c.added)} added, {formatNumber(c.changed)}{' '}
+          changed, {formatNumber(c.unchanged)} unchanged
           {c.removed ? `, ${c.removed} no longer declared` : ''}
         </List.Item>
       ))}
@@ -178,7 +180,7 @@ export function ImportXmlDrawer({
   const next = importedDocument(declaration, result, merging);
 
   return (
-    <Drawer opened={opened} onClose={onClose} title="Import broker.xml" position="right" size="xl" padding="md">
+    <Drawer opened={opened} onClose={onClose} title="Import broker.xml" position="right" size="xl">
       <Stack gap="md">
         {initialNote ? (
           <Section
@@ -188,7 +190,7 @@ export function ImportXmlDrawer({
             description="This is the snippet the capability ledger shows. Preview it: the parts that are address or security settings become declared entries you can apply over the management API; anything static — a plugin, an acceptor — is listed under “Not applied” and still needs broker.xml."
           />
         ) : null}
-        <Group justify="space-between" align="center" gap="xs">
+        <Group justify="space-between" align="center" gap="sm">
           <Text size="sm" c="dimmed" aria-live="polite">
             {loaded ? `Loaded ${loaded}` : 'Paste below, or load a file.'}
           </Text>
@@ -243,7 +245,7 @@ export function ImportXmlDrawer({
 
         {error ? <ErrorState error={error} /> : null}
 
-        <Group justify="flex-end" gap="xs">
+        <Group justify="flex-end" gap="sm">
           <Button variant="default" size="xs" onClick={onClose}>
             Cancel
           </Button>
@@ -290,7 +292,7 @@ export function ExportXmlDrawer({
     enabled: opened && declaration.declared,
   });
   return (
-    <Drawer opened={opened} onClose={onClose} title="broker.xml fragment" position="right" size="xl" padding="md">
+    <Drawer opened={opened} onClose={onClose} title="broker.xml fragment" position="right" size="xl">
       <Stack gap="md">
         <Text size="sm" c="dimmed">
           Revision {declaration.revision} as the four sections of a <code>&lt;core&gt;</code> element. Deploy it through
@@ -359,7 +361,7 @@ export function AdoptDrawer({
   const saveAdoption = (confirm?: string) =>
     result && save(result.document, 'Adopted from the running cluster', { source: 'ADOPT', confirm });
   return (
-    <Drawer opened={opened} onClose={onClose} title="Adopt from cluster" position="right" size="xl" padding="md">
+    <Drawer opened={opened} onClose={onClose} title="Adopt from cluster" position="right" size="xl">
       <Stack gap="md">
         <Text size="sm" c="dimmed">
           Reads every live node and builds a declaration from what they run. Nothing is saved until you choose to.{' '}
@@ -424,7 +426,7 @@ export function AdoptDrawer({
             />
           </Stack>
         ) : (
-          <Group justify="flex-end" gap="xs">
+          <Group justify="flex-end" gap="sm">
             <Button variant="default" size="xs" onClick={onClose}>
               Cancel
             </Button>

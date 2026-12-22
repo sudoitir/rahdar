@@ -4,14 +4,15 @@ import { Link } from '@tanstack/react-router';
 import linkClasses from '../../ui/InlineLink.module.css';
 import type { Column } from '../../ui/table/index.ts';
 import type { PartitionRow, ReplicaOnBroker } from './placement.ts';
+import { formatNumber } from '../../ui/number.ts';
 
-const reported = (value: number | null): string => (value == null ? 'Not reported' : value.toLocaleString());
+const reported = (value: number | null): string => (value == null ? 'Not reported' : formatNumber(value));
 
 /** One replica, in place: broker, bytes on this broker, offset lag, and future when it is one. */
 function replicaLine(replica: ReplicaOnBroker, gap: Gap): string {
   const bytes =
-    replica.bytes == null ? `bytes on this broker ${gap}` : `${replica.bytes.toLocaleString()} bytes on this broker`;
-  const lag = replica.offsetLag == null ? `offset lag ${gap}` : `offset lag ${replica.offsetLag.toLocaleString()}`;
+    replica.bytes == null ? `bytes on this broker ${gap}` : `${formatNumber(replica.bytes)} bytes on this broker`;
+  const lag = replica.offsetLag == null ? `offset lag ${gap}` : `offset lag ${formatNumber(replica.offsetLag)}`;
   const future = replica.future ? ', future' : '';
   return `Broker ${replica.broker}, ${bytes}, ${lag}${future}`;
 }
@@ -22,8 +23,8 @@ const gapOf = (row: PartitionRow): Gap => (isLogDirRefusal(row.logDirsUnavailabl
 
 /** The same facts, short enough that two replicas fit on the grid's one line. The long form is the reveal. */
 function replicaCompact(replica: ReplicaOnBroker, gap: Gap): string {
-  const bytes = replica.bytes == null ? `size ${gap}` : `${replica.bytes.toLocaleString()} bytes`;
-  const lag = replica.offsetLag == null ? `lag ${gap}` : `lag ${replica.offsetLag.toLocaleString()}`;
+  const bytes = replica.bytes == null ? `size ${gap}` : `${formatNumber(replica.bytes)} bytes`;
+  const lag = replica.offsetLag == null ? `lag ${gap}` : `lag ${formatNumber(replica.offsetLag)}`;
   return `${replica.broker}: ${bytes}, ${lag}${replica.future ? ', future' : ''}`;
 }
 
@@ -41,7 +42,7 @@ export function replicaLines(row: PartitionRow): string[] {
 
 /** The tiered offset, or the reason it is absent. Never a blank and never a stand-in zero. */
 export function tieredWords(row: PartitionRow): string {
-  if (row.tieredOffset != null) return row.tieredOffset.toLocaleString();
+  if (row.tieredOffset != null) return formatNumber(row.tieredOffset);
   if (row.tieredOffsetReason) return row.tieredOffsetReason;
   return 'Not reported';
 }
@@ -122,7 +123,7 @@ export function partitionColumns(options: {
     {
       id: 'partition',
       header: 'Partition',
-      accessor: (row) => row.partition,
+      accessor: (row) => String(row.partition),
       kind: 'number',
       priority: 'essential',
     },
@@ -181,14 +182,14 @@ export function partitionColumns(options: {
       id: 'bytes',
       header: 'Leader bytes',
       description: 'Bytes of the leader replica on its broker, not a record count',
-      accessor: (row) => (row.sizeBytes == null ? unread(row) : `${row.sizeBytes.toLocaleString()} bytes`),
+      accessor: (row) => (row.sizeBytes == null ? unread(row) : `${formatNumber(row.sizeBytes)} bytes`),
       cell: (row) =>
         row.sizeBytes == null ? (
           <Text component="span" inherit c="dimmed">
             {unread(row)}
           </Text>
         ) : (
-          `${row.sizeBytes.toLocaleString()} bytes`
+          `${formatNumber(row.sizeBytes)} bytes`
         ),
       kind: 'number',
       priority: 'high',

@@ -108,7 +108,7 @@ function Timeline({ events }: Readonly<{ events: Flow['events'] }>) {
     <Stack gap="sm">
       {events.map((e) => (
         <Stack key={e.seq} gap="xs">
-          <Group gap="xs">
+          <Group gap="sm">
             <Text size="xs">{e.ts}</Text>
             <StatusBadge>{e.kind}</StatusBadge>
           </Group>
@@ -123,7 +123,7 @@ function Timeline({ events }: Readonly<{ events: Flow['events'] }>) {
 function FlowContent({ f }: Readonly<{ f: Flow }>) {
   return (
     <Stack gap="lg">
-      <Group gap="xs">
+      <Group gap="sm">
         <FlowStateBadge state={f.state} />
         <StatusBadge>
           {f.replyKind === 'TEMPORARY' ? 'temp reply subscription' : 'shared reply subscription'}

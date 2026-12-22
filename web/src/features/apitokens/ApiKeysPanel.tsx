@@ -50,11 +50,7 @@ export function ApiKeysPanel() {
   });
 
   return (
-    <Stack gap="md">
-      <Text size="sm" c="dimmed">
-        Keys authenticate as you, narrowed to no more than your own grants.
-      </Text>
-
+    <Stack gap="var(--as-space-controls)">
       <DataTable
         variant="static"
         // A long list scrolls in place, at the height its loading rows had, so the page below holds still.
@@ -66,15 +62,18 @@ export function ApiKeysPanel() {
         rowKey={rowKey}
         loading={tokens.isPending}
         error={tokens.isError ? <ErrorState error={tokens.error} onRetry={() => void tokens.refetch()} /> : undefined}
-        toolbar={{ start: <Button onClick={() => setCreating(true)}>New key</Button> }}
+        toolbar={{ primary: <Button onClick={() => setCreating(true)}>New key</Button> }}
         empty={
           <EmptyState
             kind="empty"
             title="You have no keys"
-            description="A key lets a script or an assistant act as you, with the permissions you choose, until it expires or you revoke it."
+            description="A key lets a script or an assistant act as you until it expires or you revoke it."
           />
         }
       />
+      <Text size="sm" c="dimmed">
+        A key acts as you, with no more than your own permissions.
+      </Text>
 
       <Modal
         opened={creating}

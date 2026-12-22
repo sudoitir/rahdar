@@ -22,10 +22,7 @@ export function BulkRunsView() {
 
   return (
     <Page fill>
-      <PageHeader
-        title="Bulk runs"
-        description="Pauses, resumes, purges and deletes applied to many subscriptions at once, newest first, each with its outcome."
-      />
+      <PageHeader title="Bulk runs" description="Actions applied to many subscriptions at once, and how each ended." />
       <DataTable
         label="Bulk runs"
         storageKey="bulk.runs"
@@ -39,7 +36,7 @@ export function BulkRunsView() {
           <EmptyState
             kind="empty"
             title="No bulk runs yet"
-            description="A bulk run pauses, resumes, purges or deletes many subscriptions at once, one subscription at a time, after a preview you confirm. Nothing has been run on this cluster yet. Select subscriptions on the Subscriptions screen to start one, and it is listed here with its outcome."
+            description="Select subscriptions to pause, resume, purge or delete them together, after a preview."
             action={
               <Link to={`/clusters/${clusterId}/subscriptions`} className={linkClasses.link}>
                 Go to Subscriptions

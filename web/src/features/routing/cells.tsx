@@ -40,15 +40,15 @@ function RahdarOwned({ route }: Readonly<{ route: RouteView }>) {
 function Direction({ from, to }: Readonly<{ from: string; to: string }>) {
   return (
     <div className={classes.direction} aria-label={`from ${from} to ${to}`}>
-      <Text size="xs" className={classes.endpoint} title={from}>
+      <span className={classes.endpoint} title={from}>
         <MiddleTruncate text={from} />
-      </Text>
-      <span className={classes.arrow} aria-hidden="true">
-        →
       </span>
-      <Text size="xs" className={classes.endpoint} title={to}>
+      <span className={classes.arrow} aria-hidden="true">
+        {' → '}
+      </span>
+      <span className={classes.endpoint} title={to}>
         <MiddleTruncate text={to} />
-      </Text>
+      </span>
     </div>
   );
 }
@@ -87,14 +87,14 @@ export function RouteState({ route: r }: Readonly<{ route: RouteView }>) {
     const halfUp = attribute(r, 'started') === 'true' && attribute(r, 'connected') !== 'true';
     return <StatusBadge tone={halfUp ? 'warning' : 'neutral'}>{words}</StatusBadge>;
   }
-  return <Text size="xs">{words}</Text>;
+  return <>{words}</>;
 }
 
 /** How many nodes carry the route, naming them on hover. */
 export function NodesPresent({ route: r }: Readonly<{ route: RouteView }>) {
   return (
-    <Text size="xs" title={r.perNode.map((n) => n.nodeName).join(', ')}>
+    <span title={r.perNode.map((n) => n.nodeName).join(', ')}>
       {r.nodesPresent}/{r.nodesTotal}
-    </Text>
+    </span>
   );
 }

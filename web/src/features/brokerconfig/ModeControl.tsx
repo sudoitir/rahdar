@@ -120,7 +120,7 @@ export function ModeControl({
                 Changing the mode needs the "Edit declared configuration" permission on this cluster.
               </Text>
             )}
-            <Group justify="flex-end" gap="xs">
+            <Group justify="flex-end" gap="sm">
               <Button variant="default" size="xs" onClick={() => setOpen(false)}>
                 Cancel
               </Button>

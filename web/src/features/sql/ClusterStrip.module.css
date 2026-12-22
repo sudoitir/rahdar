@@ -5,7 +5,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mantine-spacing-xs);
-  min-block-size: var(--as-control-h-xs);
+  min-block-size: var(--as-control-h);
 }
 
 .item {

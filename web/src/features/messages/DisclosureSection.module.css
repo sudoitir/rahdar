@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   min-inline-size: 0;
-  padding: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
+  padding: var(--as-space-controls) var(--as-space-card);
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--as-radius-surface);
   background: var(--as-surface-raised);
@@ -28,10 +28,15 @@
   outline-offset: var(--as-focus-offset);
 }
 
+/* The words stand on the summary's line, which the icon's box would move them off. */
+.toggle > .chevron {
+  align-self: center;
+}
+
 /* The whole heading is the control, so the target is the words and the chevron, not a small icon beside them. */
 .toggle {
   display: inline-flex;
-  align-items: center;
+  align-items: baseline;
   gap: var(--mantine-spacing-xs);
   margin-inline-start: calc(var(--mantine-spacing-xxs) * -1);
   padding: var(--mantine-spacing-xxs);
@@ -73,8 +78,8 @@
 .body {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-sm);
-  padding-block: var(--mantine-spacing-xs) var(--mantine-spacing-sm);
+  gap: var(--as-space-controls);
+  padding-block: var(--as-space-control);
 }
 
 .description {

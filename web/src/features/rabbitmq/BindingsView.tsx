@@ -65,7 +65,7 @@ function columns(gate: GateVerdict, onDelete: (b: Binding) => void): Column<Bind
     {
       id: 'delete',
       header: 'Change',
-      accessor: () => '',
+      accessor: () => 'Delete',
       cell: (b) => (
         <PermissionGate verdict={gate} what="deleting a binding">
           <Button
@@ -170,6 +170,18 @@ export function BindingsView() {
           { name: 'destination', label: 'Destination' },
         ]}
         end={
+          bindings.hasNextPage ? (
+            <Button
+              size="xs"
+              variant="default"
+              loading={bindings.isFetchingNextPage}
+              onClick={() => void bindings.fetchNextPage()}
+            >
+              Load more bindings
+            </Button>
+          ) : null
+        }
+        primary={
           <PermissionGate verdict={gate} what="creating a binding">
             <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setCreating(true)}>
               Create a binding
@@ -204,16 +216,6 @@ export function BindingsView() {
           )
         }
       />
-      {bindings.hasNextPage ? (
-        <Button
-          size="xs"
-          variant="default"
-          loading={bindings.isFetchingNextPage}
-          onClick={() => void bindings.fetchNextPage()}
-        >
-          Load more bindings
-        </Button>
-      ) : null}
       <CreateBindingDialog
         key={String(creating)}
         opened={creating}

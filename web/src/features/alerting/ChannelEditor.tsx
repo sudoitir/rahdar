@@ -146,13 +146,12 @@ function EmailFields({ form }: KindFieldsProps) {
       <div className={classes.form}>
         <TextInput label="SMTP server" {...form.getInputProps('host')} placeholder="smtp.example.com" required />
         <TextInput label="Port" inputMode="numeric" {...form.getInputProps('port')} required />
-        <Stack gap="xs">
+        <Stack gap="var(--as-space-label)">
           <Text size="sm" fw="medium" id="smtp-security-label">
             Transport security
           </Text>
           <SegmentedControl
             aria-labelledby="smtp-security-label"
-            size="xs"
             {...form.getInputProps('security')}
             onChange={(v) => {
               form.setFieldValue('security', securityOf(v));
@@ -178,6 +177,7 @@ function EmailFields({ form }: KindFieldsProps) {
         <TextInput
           label="Username"
           description="Blank when the server needs no authentication."
+          inputWrapperOrder={['label', 'input', 'description', 'error']}
           {...form.getInputProps('username')}
           autoComplete="off"
         />
@@ -353,7 +353,7 @@ function ChannelForm({
             allowDeselect={false}
           />
         )}
-        <Text size="sm" c="dimmed">
+        <Text size="sm" c="dimmed" className={classes.kindNote}>
           {info.description}
         </Text>
 
@@ -390,7 +390,7 @@ function ChannelForm({
         {kind === 'WEBHOOK' ? (
           <Button
             variant="subtle"
-            size="compact-xs"
+            size="compact-sm"
             type="button"
             onClick={() => form.setFieldValue('secret', generateSigningSecret())}
             className={classes.start}
@@ -415,8 +415,8 @@ function ChannelForm({
           <Button variant="default" onClick={runTest} loading={test.isPending} disabled={saving}>
             Send a test
           </Button>
-          <Group gap="xs">
-            <Button variant="subtle" onClick={onClose} disabled={saving}>
+          <Group gap="var(--as-space-control)">
+            <Button variant="default" onClick={onClose} disabled={saving}>
               Cancel
             </Button>
             <Button type="submit" loading={saving} disabled={test.isPending}>

@@ -6,6 +6,7 @@ import { clockLabel } from '../../kernel/time/time.ts';
 import { notesNotListed } from '../../ui/overview/attentionFact.ts';
 import type { ClusterOverviewView, OverviewAttentionItem, OverviewFigure, SubscriptionRow } from './api.ts';
 import { attentionRows, clusterLink, sourceNotes } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /**
  * A path of the server's as the router takes it: it writes the text "1" with quotes round it, and the number without,
@@ -145,7 +146,7 @@ export function uncovered(overview: ClusterOverviewView, named: readonly Trouble
     }));
 }
 
-const more = (n: number, what: string) => `${n.toLocaleString('en-US')} more ${what}.`;
+const more = (n: number, what: string) => `${formatNumber(n)} more ${what}.`;
 
 /** Why a figure is missing. A system that does not report one says so in the figure's own place. */
 const missing = (f: OverviewFigure) =>

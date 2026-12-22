@@ -96,7 +96,7 @@ export function ItemActions<T>({
   const key = spec.nameOf(item);
   const name = `${spec.noun} ${key}`;
   return (
-    <Group gap="xs" justify="flex-end" wrap="wrap">
+    <Group gap="sm" justify="flex-end" wrap="wrap">
       <Button
         variant="subtle"
         size="compact-sm"

@@ -20,7 +20,7 @@ export function DetailHead({
   onClose: () => void;
 }>) {
   return (
-    <header className={classes.head}>
+    <header className={classes.head} data-as-controls="pane">
       <div className={classes.row}>
         <h2 className={classes.title} title={title}>
           {title}

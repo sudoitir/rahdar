@@ -19,7 +19,7 @@ import { ICON } from '../../ui/icons.ts';
 import { useSettings } from './api.ts';
 import { ApplyBar } from './ApplyBar.tsx';
 import { useApplyFlow } from './useApplyFlow.ts';
-import { CategoryForm } from './CategoryForm.tsx';
+import { CategoryForm, WRITE_REASON } from './CategoryForm.tsx';
 import { SettingsDraftProvider } from './draft.tsx';
 import { useSettingsDraft } from './draftContext.ts';
 import { categoriesOf, matches, searchTerms } from './model.ts';
@@ -102,7 +102,7 @@ export function SettingsPage() {
     <Page>
       <PageHeader
         title="Settings"
-        description="What applies to the whole installation, across every cluster. A cluster's own connection is on that cluster's Settings."
+        description="Applies to every cluster. A cluster's own connection is in its Settings."
       />
       <Toolbar
         label="Find settings"
@@ -113,8 +113,6 @@ export function SettingsPage() {
               label="Modified only"
               checked={Boolean(search.modified)}
               onChange={(event) => setSearch({ modified: event.currentTarget.checked || undefined })}
-              size="xs"
-              className={classes.modifiedOnly}
             />
           </>
         }
@@ -126,7 +124,7 @@ export function SettingsPage() {
           ) : undefined
         }
       />
-      {body}
+      <div className={classes.sections}>{body}</div>
     </Page>
   );
 }
@@ -149,7 +147,6 @@ function SearchBox({ value, onChange }: Readonly<{ value: string; onChange: (val
         onChange(event.currentTarget.value);
       }}
       w="20rem"
-      size="xs"
       type="search"
     />
   );
@@ -205,7 +202,10 @@ function DraftedSettings({ search, onClearFilters }: Readonly<{ search: Settings
         />
       ),
       panel: (
-        <Section title={category.title}>
+        <Section
+          title={category.title}
+          description={canWrite ? 'Changes take effect without a restart.' : WRITE_REASON}
+        >
           <CategoryForm
             category={category}
             shown={shown}

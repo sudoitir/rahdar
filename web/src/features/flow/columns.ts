@@ -32,6 +32,8 @@ export function pathColumns(now: number): Column<PathRow>[] {
       cell: (r) => nodeCell(r.from),
       kind: 'identifier',
       priority: 'essential',
+      // Room for the kind and a readable name; where a rate came from is hidden before a name is cut to nothing.
+      min: 22,
       sortKey: 'from',
     },
     {
@@ -49,6 +51,7 @@ export function pathColumns(now: number): Column<PathRow>[] {
       cell: (r) => nodeCell(r.to),
       kind: 'identifier',
       priority: 'essential',
+      min: 22,
       sortKey: 'to',
     },
     {
@@ -82,6 +85,7 @@ export function pathColumns(now: number): Column<PathRow>[] {
       accessor: (r) => r.faults.join(', '),
       cell: (r) => faultsCell(r.faults),
       kind: 'status',
+      badge: true,
       priority: 'high',
       sortKey: 'faults',
     },

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Group, Button, Select, TextInput } from '@mantine/core';
+import { Button, Select, TextInput } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
@@ -44,18 +44,12 @@ function connectorsEmpty(filtered: boolean, onClear: () => void) {
       <EmptyState
         kind="filtered"
         title="No connector matches this filter"
-        description="Connectors may still exist; none of them match the filter."
+        description="Clear it to see every connector."
         onClearFilters={onClear}
       />
     );
   }
-  return (
-    <EmptyState
-      kind="empty"
-      title="No connectors"
-      description="A connector moves data between Kafka topics and another system, with tasks that do the work. The Connect cluster has none yet."
-    />
-  );
+  return <EmptyState kind="empty" title="No connectors" description="The Connect cluster has none yet." />;
 }
 
 /**
@@ -93,21 +87,7 @@ export function ConnectView() {
 
   return (
     <Page fill>
-      <PageHeader
-        title="Kafka Connect"
-        description="The Kafka Connect connectors of this cluster, failed ones first. Create one, change its settings, pause it or restart it, each after a review."
-        actions={
-          createGate ? (
-            <Group justify="flex-end" wrap="nowrap" miw="11rem">
-              <PermissionGate verdict={createGate} what="creating a connector">
-                <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreating(true)}>
-                  New connector
-                </Button>
-              </PermissionGate>
-            </Group>
-          ) : null
-        }
-      />
+      <PageHeader title="Kafka Connect" description="The connectors of this cluster, failed ones first." />
       <Toolbar
         label="Connector filters"
         start={
@@ -133,6 +113,15 @@ export function ConnectView() {
               }}
             />
           </>
+        }
+        primary={
+          createGate ? (
+            <PermissionGate verdict={createGate} what="creating a connector">
+              <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreating(true)}>
+                New connector
+              </Button>
+            </PermissionGate>
+          ) : null
         }
       />
       {unreachable ? (

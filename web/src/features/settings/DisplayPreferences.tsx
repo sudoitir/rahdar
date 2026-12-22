@@ -18,16 +18,14 @@ function ZoneNote({ preference, resolved }: Readonly<{ preference: string; resol
   if (preference === AUTO) {
     return (
       <Text size="xs" c="dimmed">
-        Detected from this browser, currently <strong>{localZone()}</strong>, and it follows the machine if that
-        changes. Choose a zone above to pin it instead &mdash; a pinned choice is kept and is never reset back to
-        automatic.
+        Follows this browser, now <strong>{localZone()}</strong>. A zone you choose is kept.
       </Text>
     );
   }
   if (resolved === 'UTC') {
     return (
       <Text size="xs" c="dimmed">
-        UTC, which is what Rahdar&rsquo;s container and the broker logs you are likely correlating against are in.
+        The zone Rahdar&rsquo;s container and most broker logs are in.
       </Text>
     );
   }
@@ -64,18 +62,13 @@ export function DisplayPreferences() {
     <Stack gap="xs" className={classes.display}>
       <Select
         label="Timezone"
-        description={
-          'The zone every timestamp on every screen is written in. Display only — nothing ' +
-          'Rahdar stores or sends to a broker changes, and no other operator’s screen is ' +
-          'affected.'
-        }
+        description="Applies to every timestamp on every screen, for you alone."
         data={groups}
         value={preference}
         onChange={(next) => next && setDisplayZone(next)}
         searchable
         nothingFoundMessage="No timezone matches that"
         allowDeselect={false}
-        size="xs"
         comboboxProps={{ withinPortal: true }}
       />
 
@@ -99,10 +92,10 @@ export function DisplayPreferences() {
         checked={shortcuts}
         onChange={(e) => setShortcuts(e.currentTarget.checked)}
         label="Single-key shortcuts"
-        description="g then a letter to go to a view, ? for the list of shortcuts, / to focus a filter. Turn them off if you use speech input, or if they get in your way. ⌘K and ⌘B stay on."
+        description="g then a letter opens a view, ? lists them, / focuses a filter. ⌘K and ⌘B stay on without them."
       />
       <div>
-        <Button variant="default" size="xs" onClick={() => setShortcutsHelpOpen(true)}>
+        <Button variant="default" onClick={() => setShortcutsHelpOpen(true)}>
           See every keyboard shortcut
         </Button>
       </div>

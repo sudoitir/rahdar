@@ -56,9 +56,69 @@ export const storeScheme = (scheme: 'light' | 'dark') =>
 export const BUSY = `[...document.querySelectorAll('#boot-status, .mantine-Skeleton-root, .mantine-Loader-root, [aria-busy="true"], [data-loading]')].some((el) => el.checkVisibility({ visibilityProperty: true }))`;
 
 /**
+ * What breaks the rhythm of space (docs/design-system.md), one line each:
+ *
+ * - TOP: a control under 8 px from the application header.
+ * - RIGHT: a control closer to the window's edge than the gutter.
+ * - VGAP, HGAP: two controls under 6 px apart, one above the other or side by side; OVERLAP: one over the other.
+ * - TIGHT: a block under 6 px from the one before it.
+ *
+ * A control inside a table's row, a picture or one composed control (a tab list, a segmented control, a field with its
+ * own buttons) is that part's own business. Controls of one size that touch are one control on purpose: a split button, the
+ * zoom buttons of a diagram, the rows of a list with a hairline between them. A bar that sticks to the window's edge covers
+ * what scrolls under it, by design.
+ */
+const GAPS = `(() => {
+  const main = document.querySelector('main');
+  const header = document.querySelector('header');
+  if (!main || !header) return [];
+  const box = (e) => e.getBoundingClientRect();
+  const seen = (e) => e.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && box(e).width > 0 && box(e).height > 0;
+  const name = (e) => (e.getAttribute('aria-label') || e.textContent || e.tagName).trim().slice(0, 30);
+  const px = (n) => Math.round(n * 10) / 10;
+  const found = new Set();
+  const under = box(header).bottom, area = box(main);
+  const controls = [...main.querySelectorAll('button, a[class*="Button"], input:not([type=checkbox], [type=radio], [type=hidden]), select, textarea, [role=tab]')]
+    .filter((e) => seen(e) && !e.closest('table, [role=grid], [role=row], svg'));
+  const ONE = '[role=tablist], [class*="SegmentedControl"], [class*="InputWrapper"], [class*="Input-wrapper"], [class*="ButtonGroup"]';
+  for (const e of controls) {
+    const at = box(e), top = at.top - under, end = area.right - at.right;
+    if (top > -2 && top < 8) found.add('TOP ' + px(top) + ' ' + name(e));
+    if (end > -200 && end < 20 && at.width < area.width - 60) found.add('RIGHT ' + px(end) + ' ' + name(e));
+  }
+  const stuck = (e) => {
+    for (let at = e; at && at !== main; at = at.parentElement) if (getComputedStyle(at).position === 'sticky') return at;
+    return null;
+  };
+  controls.forEach((e, i) => {
+    for (const other of controls.slice(i + 1, i + 12)) {
+      if (e.contains(other) || other.contains(e) || e.closest(ONE)?.contains(other)) continue;
+      const a = box(e), b = box(other);
+      const x = Math.max(a.left, b.left) - Math.min(a.right, b.right);
+      const y = Math.max(a.top, b.top) - Math.min(a.bottom, b.bottom);
+      if (stuck(e) !== stuck(other)) continue;
+      const near = (m, n) => Math.abs(m - n) <= 1;
+      if (y >= -1 && y <= 1.5 && near(a.left, b.left) && near(a.width, b.width)) continue;
+      if (x >= -1 && x <= 0.5 && near(a.top, b.top) && near(a.height, b.height)) continue;
+      const pair = ' ' + name(e) + ' | ' + name(other);
+      if (x < -1 && y < -1) found.add('OVERLAP' + pair);
+      else if (x < -8 && y < 6) found.add('VGAP ' + px(y) + pair);
+      else if (y < -8 && x >= 0 && x < 6) found.add('HGAP ' + px(x) + pair);
+    }
+  });
+  for (const e of main.querySelectorAll('section, table, [role=grid], [class*="Card-root"], [class*="Alert-root"], [data-as-controls=row], h2, h3')) {
+    const before = e.previousElementSibling;
+    if (!before || !seen(e) || !seen(before) || /^H[1-3]$/.test(before.tagName) || box(before).height <= 14) continue;
+    const gap = box(e).top - box(before).bottom;
+    if (gap >= -1 && gap < 6) found.add('TIGHT ' + px(gap) + ' ' + before.tagName + ' ' + name(before) + ' > ' + e.tagName + ' ' + name(e));
+  }
+  return [...found].slice(0, 24);
+})()`;
+
+/**
  * What the page looks like at the moment of capture: the layout shift total, policy violations, the
- * scheme Mantine actually applied, whether the page scrolls sideways, and every table or scroller
- * whose content is wider than its box.
+ * scheme Mantine actually applied, whether the page scrolls sideways, every table or scroller
+ * whose content is wider than its box, and what stands too close to something else.
  */
 export const MEASURE = `(() => {
   const root = document.documentElement;
@@ -84,6 +144,7 @@ export const MEASURE = `(() => {
     scheme: root.getAttribute('data-mantine-color-scheme'),
     pageOverflow: root.scrollWidth > root.clientWidth ? { scrollWidth: root.scrollWidth, clientWidth: root.clientWidth } : null,
     scrollers,
+    gaps: ${GAPS},
   };
 })()`;
 
@@ -96,4 +157,6 @@ export interface Measure {
   scheme: string | null;
   pageOverflow: { scrollWidth: number; clientWidth: number } | null;
   scrollers: { tag: string; role: string | null; className: string; scrollWidth: number; clientWidth: number }[];
+  /** What stands too close to the header, the window's edge or its neighbour, in words. */
+  gaps: string[];
 }

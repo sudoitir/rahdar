@@ -120,7 +120,7 @@ function columns(gate: GateVerdict, onEdit: (p: Policy) => void, onClear: (p: Po
             Set by an operator; Rahdar lists it and does not change it.
           </Text>
         ) : (
-          <Group gap="xs" wrap="nowrap">
+          <Group gap="sm" wrap="nowrap">
             <PermissionGate verdict={gate} what="changing a policy">
               <Button
                 size="compact-xs"
@@ -381,6 +381,18 @@ export function PoliciesView() {
         label="Policy filters"
         fields={[{ name: 'vhost', label: 'Virtual host' }]}
         end={
+          policies.hasNextPage ? (
+            <Button
+              size="xs"
+              variant="default"
+              loading={policies.isFetchingNextPage}
+              onClick={() => void policies.fetchNextPage()}
+            >
+              Load more policies
+            </Button>
+          ) : null
+        }
+        primary={
           <PermissionGate verdict={gate} what="setting a policy">
             <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => open(null)}>
               Set a policy
@@ -407,16 +419,6 @@ export function PoliciesView() {
           />
         }
       />
-      {policies.hasNextPage ? (
-        <Button
-          size="xs"
-          variant="default"
-          loading={policies.isFetchingNextPage}
-          onClick={() => void policies.fetchNextPage()}
-        >
-          Load more policies
-        </Button>
-      ) : null}
       <PolicyDialog
         key={`${existing}/${editing?.name ?? ''}`}
         initial={editing}

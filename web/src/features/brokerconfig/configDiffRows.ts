@@ -1,4 +1,5 @@
 import type { ConfigDiffView, ConfigKeyView } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** Which keys the comparison lists: the drift it is for, the differences set aside, or every key. */
 export type DiffFilter = 'drift' | 'expected' | 'all';
@@ -69,7 +70,7 @@ export function outlierWords(row: ConfigKeyView): string {
     .join('; ');
 }
 
-const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
+const plural = (n: number, one: string, many: string) => `${formatNumber(n)} ${n === 1 ? one : many}`;
 
 /**
  * The one sentence a comparison opens with. A clean cluster says so and counts the expected

@@ -33,6 +33,23 @@ function tailTextStart(tail: HTMLElement): number {
   return range.getBoundingClientRect().left;
 }
 
+/** Where the drawn part of the start ends: its box, less what its clip leaves out. */
+function drawnEnd(start: HTMLElement): number {
+  const [, cut = '0'] = /^inset\(0px ([\d.]+)px/.exec(getComputedStyle(start).clipPath) ?? [];
+  return start.getBoundingClientRect().right - Number(cut);
+}
+
+/** Where each character of the start ends. */
+function charEnds(start: HTMLElement): number[] {
+  const text = start.firstChild!;
+  return Array.from({ length: text.textContent!.length }, (_, i) => {
+    const range = document.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, i + 1);
+    return range.getBoundingClientRect().right;
+  });
+}
+
 describe('a middle-shortened identifier', () => {
   // Each width puts the last whole character of the start at a different distance from its box's edge,
   // which is the slack `text-overflow` left between the ellipsis and the tail.
@@ -42,8 +59,12 @@ describe('a middle-shortened identifier', () => {
     const { container, start, tail } = await draw(width);
     expect(tail).toHaveAttribute('data-ellipsis');
     expect(getComputedStyle(tail, '::before').content).toMatch(/^"…"/);
-    // No space between the start's box and the tail's, and the ellipsis fills the tail's own lead.
-    expect(tail.getBoundingClientRect().left - start.getBoundingClientRect().right).toBeCloseTo(0, 1);
+    // What is drawn of the start ends after a whole character, and the tail's box begins right there.
+    const drawn = drawnEnd(start);
+    expect(charEnds(start).some((end) => Math.abs(end - drawn) < 0.1)).toBe(true);
+    expect(tail.getBoundingClientRect().left - drawn).toBeCloseTo(0, 1);
+    // No more is left out than the character there was no room for.
+    expect(start.getBoundingClientRect().right - drawn).toBeLessThan(parseFloat(getComputedStyle(start).fontSize));
     const ellipsis = tailTextStart(tail) - tail.getBoundingClientRect().left;
     expect(ellipsis).toBeGreaterThan(0);
     expect(ellipsis).toBeLessThan(parseFloat(getComputedStyle(tail).fontSize));

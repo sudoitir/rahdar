@@ -35,6 +35,7 @@ import {
   type AclPreview,
   type AclResult,
 } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 type BindingResult = AclBindingResult;
 
@@ -215,7 +216,7 @@ function reviewWords(pending: number): string {
 
 function addsTitle(count: number): string {
   const noun = count === 1 ? 'ACL' : 'ACLs';
-  return `${count} ${noun} to add`;
+  return `${formatNumber(count)} ${noun} to add`;
 }
 
 /** The empty table: nothing matching the filter, or genuinely no ACLs. */
@@ -234,7 +235,7 @@ function aclEmpty(filtered: boolean, onClear: () => void) {
     <EmptyState
       kind="empty"
       title="No ACLs"
-      description="An ACL grants or denies one operation on one resource to one principal. With none, an authorising cluster refuses everything it does not allow by other means."
+      description="With none, an authorising cluster refuses everything it does not allow by other means."
     />
   );
 }
@@ -451,10 +452,7 @@ export function AclsView() {
 
   return (
     <Page fill>
-      <PageHeader
-        title="ACLs"
-        description="Who may do what to which topic, group or the cluster. Collect additions and removals, then review the access they change."
-      />
+      <PageHeader title="ACLs" description="Who may do what to which topic, group or the cluster." />
       <Toolbar
         label="ACL filters"
         start={
@@ -489,6 +487,20 @@ export function AclsView() {
             <Text size="xs" c="dimmed" role="status">
               {reviewWords(pending)}
             </Text>
+            {acls.hasNextPage ? (
+              <Button
+                size="xs"
+                variant="default"
+                loading={acls.isFetchingNextPage}
+                onClick={() => void acls.fetchNextPage()}
+              >
+                Load more ACLs
+              </Button>
+            ) : null}
+          </>
+        }
+        primary={
+          <>
             <PermissionGate verdict={gate} what="adding an ACL">
               <Button size="xs" variant="default" disabled={gate.kind === 'blocked'} onClick={() => setAdding(true)}>
                 Add an ACL
@@ -524,7 +536,7 @@ export function AclsView() {
       ) : null}
       {adds.length > 0 ? (
         <Notice tone="info" title={addsTitle(adds.length)}>
-          <Stack gap="xxs">
+          <Stack gap="xs">
             {adds.map((a) => (
               <Text key={key(a)} size="sm">
                 {words(a)}{' '}
@@ -563,11 +575,6 @@ export function AclsView() {
           })}
         />
       )}
-      {acls.hasNextPage ? (
-        <Button size="xs" variant="default" loading={acls.isFetchingNextPage} onClick={() => void acls.fetchNextPage()}>
-          Load more ACLs
-        </Button>
-      ) : null}
 
       <AddAclDialog
         opened={adding}

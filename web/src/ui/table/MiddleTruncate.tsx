@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
 import { Tooltip } from '@mantine/core';
 
 import classes from './DataTable.module.css';
@@ -20,8 +20,9 @@ const TAIL_CHARS = 12;
  *
  * The ellipsis is the tail's own leading mark, shown only while the start is clipped. `text-overflow`
  * would put it right after the last whole character of the start and leave the rest of the start's box
- * empty between it and the tail: a gap of up to one character. Here the start's box ends exactly where
- * the ellipsis begins, so the start, the ellipsis and the tail abut.
+ * empty between it and the tail: a gap of up to one character. Here the part of a character the start's
+ * box ends in is not drawn, and the ellipsis and the tail are drawn that much nearer, so the last whole
+ * character, the ellipsis and the tail abut.
  */
 export function MiddleTruncate({ text, tooltip = false }: Readonly<{ text: string; tooltip?: boolean }>) {
   const chars = Array.from(text);
@@ -36,6 +37,26 @@ export function MiddleTruncate({ text, tooltip = false }: Readonly<{ text: strin
   );
 }
 
+/** The px of `element`'s box, from its end, that a character without room for the whole of it takes. */
+function cutOf(element: HTMLElement): number {
+  const text = element.firstChild;
+  if (!text) return 0;
+  const box = element.getBoundingClientRect().width;
+  const range = document.createRange();
+  const widthOf = (count: number) => {
+    range.setStart(text, 0);
+    range.setEnd(text, count);
+    return range.getBoundingClientRect().width;
+  };
+  let [fits, over] = [0, text.textContent?.length ?? 0];
+  while (over - fits > 1) {
+    const middle = (fits + over) >> 1;
+    if (widthOf(middle) <= box) fits = middle;
+    else over = middle;
+  }
+  return Math.max(0, box - widthOf(fits));
+}
+
 function Shortened({
   text,
   start,
@@ -43,19 +64,25 @@ function Shortened({
   tooltip,
 }: Readonly<{ text: string; start: string; tail: string; tooltip: boolean }>) {
   const startRef = useRef<HTMLSpanElement>(null);
-  const [clipped, setClipped] = useState(false);
+  // What of the start's box is not drawn; null while the whole start fits.
+  const [cut, setCut] = useState<number | null>(null);
+  const clipped = cut !== null;
   // Before paint, then whenever the start's box changes size: the ellipsis never shows a frame late.
   useLayoutEffect(() => {
     const element = startRef.current;
     if (!element) return;
-    const measure = () => setClipped(element.scrollWidth > element.clientWidth);
+    const measure = () => setCut(element.scrollWidth > element.clientWidth ? cutOf(element) : null);
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
   }, [start]);
   const shown = (
-    <span className={classes.middle} tabIndex={tooltip && clipped ? 0 : undefined}>
+    <span
+      className={classes.middle}
+      tabIndex={tooltip && clipped ? 0 : undefined}
+      style={cut ? ({ '--middle-cut': `${cut}px` } as CSSProperties) : undefined}
+    >
       <span
         ref={startRef}
         aria-hidden="true"

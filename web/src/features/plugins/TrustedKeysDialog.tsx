@@ -78,7 +78,7 @@ export function TrustedKeysDialog({ opened, onClose }: Readonly<{ opened: boolea
       title="Trusted keys"
       size="xl"
     >
-      <Stack gap="md">
+      <Stack gap="var(--as-space-card)">
         <Text size="sm" c="dimmed">
           A plugin is verified when it is signed by one of these keys. Removing a key marks every plugin it signed as
           unverified at once, and blocks their updates unless a trusted key signs them.

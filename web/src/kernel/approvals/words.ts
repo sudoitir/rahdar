@@ -1,4 +1,5 @@
 import type { HeldEvent, HeldOperationSummary, HeldState } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 type Tone = 'neutral' | 'info' | 'warning' | 'danger';
 
@@ -74,7 +75,7 @@ const WAITS = [
 export function waitLabel(seconds: number): string {
   const [size, unit] = WAITS.find(([length]) => seconds % length === 0) ?? [1, 'second'];
   const count = seconds / size;
-  return `${count.toLocaleString('en-US')} ${unit}${count === 1 ? '' : 's'}`;
+  return `${formatNumber(count)} ${unit}${count === 1 ? '' : 's'}`;
 }
 
 /**
@@ -109,5 +110,5 @@ export function expiryMark(ms: number): string | undefined {
 
 /** "1,204 messages": the effect as a figure with its unit. */
 export function effectLabel(effect: { count: number; unit: string }): string {
-  return `${effect.count.toLocaleString('en-US')} ${effect.unit}`;
+  return `${formatNumber(effect.count)} ${effect.unit}`;
 }

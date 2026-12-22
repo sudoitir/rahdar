@@ -5,7 +5,7 @@
   --flow-canvas-block: clamp(35rem, calc(100dvh - 7.5rem), 68.75rem);
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-lg);
+  gap: var(--as-space-group);
   min-inline-size: 0;
 }
 
@@ -23,7 +23,7 @@
 .kpis {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
-  gap: var(--mantine-spacing-md);
+  gap: var(--as-space-title);
 }
 
 /* A figure that is out of date reads as stale; a fresh one needs no emphasis. */
@@ -39,8 +39,10 @@
 .footer {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mantine-spacing-xs);
-  padding-block-start: var(--mantine-spacing-xs);
+  gap: var(--mantine-spacing-xs) var(--as-space-control);
+  /* The foot of the paths, not a group of its own. */
+  margin-block-start: calc(var(--as-space-title) - var(--as-space-group));
+  padding-block-start: var(--as-space-control);
   border-block-start: var(--as-border-w) solid var(--as-border);
 }
 
@@ -83,4 +85,9 @@
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-xs);
+}
+
+/* The monitoring pane stands clear of the graph beside it. */
+.monitor {
+  padding-inline-start: var(--as-space-control);
 }

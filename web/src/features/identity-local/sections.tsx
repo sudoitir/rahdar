@@ -1,8 +1,7 @@
-import { Text } from '@mantine/core';
+import { Button, Text } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import { useAuthProviders, useMe } from '../../kernel/auth/api.ts';
-import linkClasses from '../../ui/InlineLink.module.css';
 import { TwoStepSection } from './TwoStepSection.tsx';
 
 /**
@@ -16,14 +15,11 @@ export function PasswordSection() {
   const providerId = me.data?.providerId ?? 'local';
   if (providerId === 'local') {
     return (
-      <>
-        <Text size="sm" c="dimmed" mb="sm">
-          Local accounts only; other accounts change their password where they sign in.
-        </Text>
-        <Link to="/change-password" className={linkClasses.link}>
+      <div>
+        <Button component={Link} to="/change-password" variant="default">
           Change password
-        </Link>
-      </>
+        </Button>
+      </div>
     );
   }
   const label = providers.data?.find((p) => p.id === providerId)?.label ?? providerId;
@@ -36,12 +32,5 @@ export function PasswordSection() {
 
 /** Account section: the second factors of an account that signs in with a password. */
 export function TwoStepVerificationSection() {
-  return (
-    <>
-      <Text size="sm" c="dimmed" mb="sm">
-        A second step at sign-in, so a stolen password alone opens nothing.
-      </Text>
-      <TwoStepSection />
-    </>
-  );
+  return <TwoStepSection />;
 }

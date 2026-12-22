@@ -12,7 +12,6 @@
   --as-actions-w: 2.75rem;
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xs);
   min-inline-size: 0;
 }
 
@@ -26,13 +25,14 @@
   /* Never squeezed by the grid under it: a second line of controls is drawn whole. */
   flex: none;
   flex-wrap: wrap;
-  align-items: center;
+  /* A labelled filter's field, a button and a line of count share one text line, as in a Toolbar. */
+  align-items: last baseline;
   justify-content: space-between;
-  gap: var(--mantine-spacing-sm) var(--mantine-spacing-xl);
+  gap: var(--as-space-control) var(--mantine-spacing-xl);
   min-inline-size: 0;
   /* The height of an extra-small control, such as the pager, held before it is drawn. */
-  min-block-size: var(--as-control-h-xs);
-  margin: 0;
+  min-block-size: var(--as-control-h);
+  margin: 0 0 var(--as-space-controls);
   padding: 0;
   border: 0;
 }
@@ -41,8 +41,19 @@
 .toolbarEnd {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: var(--mantine-spacing-sm);
+  align-items: last baseline;
+  gap: var(--as-space-control);
+}
+
+/* The same controls in the line above the table (useTableControlsHost). */
+.hosted {
+  display: flex;
+  align-items: baseline;
+  gap: var(--as-space-control);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
 }
 
 .toolbarStart {
@@ -67,7 +78,13 @@
 
 /* Beside an open pane the list keeps its controls on one line: the icon alone, whose name is still read. */
 @container list (inline-size < 42rem) {
+  .toolbarEnd {
+    align-self: flex-end;
+  }
+
   .columnsButton {
+    /* No words are drawn, so there is no baseline to share: it stands on the row's edge, as tall as the rest. */
+    align-self: flex-end;
     padding-inline: 0.5rem;
   }
 
@@ -104,11 +121,16 @@
   overflow: auto;
 }
 
-/* The slot for the refetch bar is always there, so the table does not move when a refetch starts. The bar
-   itself shows only once a refetch has run for 300ms, so a quick one never flashes. */
+/* The refetch bar lies over the table's first pixels and takes no room of its own, so the table does not move when a
+   refetch starts and stands as far from its heading as any other content. The bar itself shows only once a refetch has run for 300ms, so a quick one never flashes. */
 .progress {
+  position: relative;
+  z-index: calc(var(--as-z-sticky) + 2);
+  flex: none;
   block-size: 0.125rem;
+  margin-block-end: -0.125rem;
   overflow: hidden;
+  pointer-events: none;
 }
 
 .refetchBar {
@@ -140,7 +162,7 @@
 }
 
 .state {
-  padding-block: var(--mantine-spacing-xl);
+  padding-block-start: var(--as-space-title);
 }
 
 /* The grid's own viewport: it scrolls in both axes so the page never has to. The gutter is always
@@ -188,11 +210,12 @@
 }
 
 /* The hairline under a row starts where its data does, past the boxes that stand in the page's gutter. */
-.row::after {
+.row::after,
+.skeletonRow::after {
   content: '';
   position: absolute;
   inset-block-end: 0;
-  inset-inline: var(--line-start, var(--as-cell-pad)) 0;
+  inset-inline: var(--line-start, var(--edge-pad)) var(--edge-pad);
   block-size: var(--as-border-w);
   background: var(--as-border);
   pointer-events: none;
@@ -200,18 +223,34 @@
   z-index: calc(var(--as-z-sticky) + 2);
 }
 
-/* A grid's first value stands on the page's own start edge: the padding, and the boxes when it has them, go out into
-   the gutter, and the scroll bar into the other one. Only where there is a gutter: the shell sets --as-grid-bleed to 1
-   on the page, and a card or a section list back to 0. */
+/* A grid's first value and its rules stand on the edges of the heading above it, on a page and in a card alike. Where the
+   box around the grid has padding (--as-cell-bleed: the page, a card, a dialog), the cells' own padding goes out into it,
+   so a row's tint has air on both sides; where it has none, the first and the last cell give theirs up. Where there is a
+   gutter, the boxes and the scroll bar go out into it too: the shell sets --as-grid-bleed to 1 on the page, and a card
+   back to 0. */
 .scroll {
-  margin-inline: calc(var(--as-cell-pad) * -1 * var(--as-grid-bleed, 0))
-    calc(var(--as-scrollbar, 0rem) * -1 * var(--as-grid-bleed, 0));
+  --edge-pad: calc(var(--as-cell-pad) * var(--as-cell-bleed, 0));
+
+  margin-inline: calc(var(--edge-pad) * -1)
+    calc(var(--edge-pad) * -1 - var(--as-scrollbar, 0rem) * var(--as-grid-bleed, 0));
+}
+
+.scroll .row > :first-child:not(.selectCell) {
+  padding-inline-start: var(--edge-pad);
+}
+
+.scroll .skeletonRow > :first-child {
+  margin-inline-start: var(--edge-pad);
+}
+
+.scroll .row > :last-child:not(.actionsCell) {
+  padding-inline-end: var(--edge-pad);
 }
 
 .scroll:has(.selectCell) {
   --line-start: calc(var(--as-select-w) + var(--as-cell-pad));
 
-  margin-inline-start: calc((var(--as-select-w) + var(--as-cell-pad)) * -1 * var(--as-grid-bleed, 0));
+  margin-inline-start: calc(var(--edge-pad) * -1 - var(--as-select-w) * var(--as-grid-bleed, 0));
 }
 
 .headRow {
@@ -245,7 +284,7 @@
   content: attr(data-divider);
   position: absolute;
   inset-block-start: 0;
-  inset-inline: var(--line-start, var(--as-cell-pad)) 0;
+  inset-inline: var(--line-start, var(--edge-pad)) var(--edge-pad);
   border-block-end: var(--as-border-w) solid var(--as-border-strong);
   color: var(--as-text-dimmed);
   font-size: var(--as-font-size-xs);
@@ -314,6 +353,42 @@
 .cell:focus-visible {
   outline: var(--as-focus-ring);
   outline-offset: calc(-1 * var(--as-focus-offset));
+}
+
+/* A row's own button stands on the row's middle: as text it would sit on the line's x-height, a pixel into the rule. */
+.bodyRow > .cell > :global(:is(.mantine-Button-root, .mantine-ActionIcon-root)) {
+  margin-block: calc((var(--as-row-h) - 1.5rem) / 2);
+  vertical-align: top;
+}
+
+/* Its words are never shortened: the button's own edge is a hair wider than the header's word, and the cell's padding has
+   room for it. */
+.bodyRow > .cell:has(:global(:is(.mantine-Button-root, .mantine-ActionIcon-root))) {
+  text-overflow: clip;
+}
+
+/* A button without an edge that begins a cell starts its words where the column's header does, and one that ends it takes
+   no more room than its words. Only there: beside another control its padding is what keeps the two targets apart. */
+:is(.bodyRow > .cell, .staticCell > div) > :global(.mantine-Button-root[data-variant='subtle']:first-child),
+:is(.bodyRow > .cell, .staticCell > div)
+  > :first-child
+  > :global(.mantine-Button-root[data-variant='subtle']:first-child),
+:is(.bodyRow > .cell, .staticCell > div)
+  > :first-child
+  > :first-child
+  > :global(.mantine-Button-root[data-variant='subtle']:first-child) {
+  margin-inline-start: calc(var(--button-padding-x) * -1);
+}
+
+:is(.bodyRow > .cell, .staticCell > div) > :global(.mantine-Button-root[data-variant='subtle']:last-child),
+:is(.bodyRow > .cell, .staticCell > div)
+  > :last-child
+  > :global(.mantine-Button-root[data-variant='subtle']:last-child),
+:is(.bodyRow > .cell, .staticCell > div)
+  > :last-child
+  > :last-child
+  > :global(.mantine-Button-root[data-variant='subtle']:last-child) {
+  margin-inline-end: calc(var(--button-padding-x) * -1);
 }
 
 /* The header is a label: small, strong weight and dimmed, so it reads as a label for its column and never as
@@ -547,9 +622,10 @@
   outline-offset: var(--as-focus-offset);
 }
 
-/* An identifier shortened in the middle: the start shrinks and is clipped at its box, the tail stays. While
-   the start is clipped the tail leads with an ellipsis, and the start fades out over the last character, so
-   a half-drawn glyph never sits against it. */
+/* An identifier shortened in the middle: the start shrinks and is clipped at its box, the tail stays. While the start is
+   clipped the tail leads with an ellipsis. `--middle-cut` is what the box shows of a character it has no room for
+   (MiddleTruncate.tsx measures it): that sliver is not drawn, and the tail closes up to the last whole character. Both are
+   drawn only, so neither box changes its size and the measure cannot move what it measures. */
 .middle {
   display: flex;
   min-inline-size: 0;
@@ -563,16 +639,21 @@
 }
 
 .middleStart[data-clipped] {
-  mask-image: linear-gradient(to right, currentcolor calc(100% - 1ch), transparent);
+  clip-path: inset(0 var(--middle-cut, 0) 0 0);
 }
 
 .middleStart[data-clipped]:dir(rtl) {
-  mask-image: linear-gradient(to left, currentcolor calc(100% - 1ch), transparent);
+  clip-path: inset(0 0 0 var(--middle-cut, 0));
 }
 
 .middleTail {
   flex: none;
   white-space: pre;
+}
+
+.middleTail[data-ellipsis] {
+  position: relative;
+  inset-inline-end: var(--middle-cut, 0);
 }
 
 /* The whole value for assistive technology, out of sight and out of the layout; a selection or a copy takes
@@ -589,12 +670,12 @@
 
 /* Loading: placeholders in the grid's own tracks, at the density's row height. */
 .skeletonRow {
+  position: relative;
   display: grid;
   grid-template-columns: var(--as-cols);
   align-items: center;
   box-sizing: border-box;
   block-size: var(--as-row-h);
-  border-block-end: var(--as-border-w) solid var(--as-border);
 }
 
 .skeletonTableRow {
@@ -663,15 +744,39 @@
   vertical-align: middle;
 }
 
-/* On the page the first value stands on the page's start edge, as in a grid; in a card the cell keeps its padding. */
+/* The first value stands on the start edge of the heading above the table and the last one ends on its end edge, as in a
+   grid. */
 .staticTable :is(th, td):first-child {
-  padding-inline-start: calc(var(--as-cell-pad) * (1 - var(--as-grid-bleed, 0)));
+  padding-inline-start: 0;
+}
+
+.staticTable :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+
+.staticTable :is(th, td):first-child > .skeletonBar {
+  margin-inline-start: 0;
+}
+
+.staticTable .headCell {
+  padding-block: 0;
+}
+
+/* Every row has its rule, the header's and the last one too, as in a grid; Mantine leaves both out. */
+.staticTable tr {
+  border-block-end: var(--as-border-w) solid var(--as-border);
 }
 
 .staticClip {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Text of two lines, such as a name over its key, stands clear of the rules above and below it. A row's own controls
+   have their edges for that, and keep the row at the density's height. */
+.staticClip:not(:has(:global(:is(.mantine-Button-root, .mantine-ActionIcon-root, .mantine-Switch-root)))) {
+  padding-block: var(--mantine-spacing-xs);
 }
 
 .staticWrapText {
@@ -755,6 +860,7 @@
 /* The find bar of a virtualised grid sits above it; the row it stands on is tinted and ringed. */
 .find {
   min-inline-size: 0;
+  margin-block-end: var(--as-space-control);
 }
 
 .findCount {

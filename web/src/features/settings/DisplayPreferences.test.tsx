@@ -26,7 +26,7 @@ describe('DisplayPreferences', () => {
   it('says it is detected from the browser before anything is chosen', () => {
     renderWithProviders(<DisplayPreferences />);
 
-    expect(screen.getByText(/detected from this browser/i)).toBeInTheDocument();
+    expect(screen.getByText(/follows this browser/i)).toBeInTheDocument();
   });
 
   it('pins the chosen zone and keeps it', async () => {
@@ -40,7 +40,7 @@ describe('DisplayPreferences', () => {
     expect(displayZonePreference()).toBe('UTC');
     expect(window.localStorage.getItem(KEY)).toBe('UTC');
     // The copy stops claiming the zone is being detected once it is pinned.
-    expect(screen.queryByText(/detected from this browser/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/follows this browser/i)).not.toBeInTheDocument();
   });
 
   it('previews the current time in the selected zone', async () => {

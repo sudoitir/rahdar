@@ -41,20 +41,20 @@ export function TracingDiagnostics({ clusterId }: Readonly<{ clusterId: string }
   const skewed = d.clock.verdict === 'BROKER_SKEWED' || d.clock.verdict === 'RAHDAR_SUSPECT';
 
   return (
-    <Stack gap="md">
+    <Stack gap="lg">
       <Section
         variant="card"
         headingLevel={3}
-        title="No flows to show — here is what Rahdar did"
+        title="No flows to show"
         description={
           <>
             Tracing browses every {Math.round(d.sampleIntervalMs / 1000)}s over the Core client, on{' '}
             {d.nodesWithCoreEndpoint} of {d.nodesTotal} node
-            {d.nodesTotal === 1 ? '' : 's'}. Reasons you may be seeing nothing, most likely first:
+            {d.nodesTotal === 1 ? '' : 's'}. Why there may be none, most likely first:
           </>
         }
       >
-        <List size="sm" spacing={4}>
+        <List size="sm" spacing="xs">
           {d.reasons.map((r) => (
             <List.Item key={r.code}>
               {r.summary}{' '}
@@ -92,16 +92,15 @@ export function TracingDiagnostics({ clusterId }: Readonly<{ clusterId: string }
       ) : null}
 
       <Text size="xs" c="dimmed">
-        Sampling is the design, not a limitation being worked around —{' '}
+        Flows are a sample, never every request.{' '}
         <a
           className={linkClasses.link}
           href="https://github.com/sudoitir/rahdar/blob/main/docs/adr/0030-rr-correlation-notification-anchored-browse-sampled.md"
           target="_blank"
           rel="noopener noreferrer"
         >
-          ADR-0030
-        </a>{' '}
-        explains the coverage ceiling and why browsing every message would not be broker-friendly.
+          How much sampling covers
+        </a>
       </Text>
     </Stack>
   );

@@ -24,6 +24,7 @@ import { isLogRun, useTransferCommand, useTransferRun, type TransferRunView as R
 import classes from './TransferRunView.module.css';
 import { TransferRunLog } from './TransferRunLog.tsx';
 import { ACTIVE, MODE, plural, stages, stateWords, toneColor } from './words.ts';
+import { formatNumber, formatTenths } from '../../ui/number.ts';
 
 const STOP: ActionVerb = { verb: 'Stop', past: 'Stopped', progressive: 'Stopping' };
 const RESUME: ActionVerb = { verb: 'Resume', past: 'Resumed', progressive: 'Resuming' };
@@ -32,7 +33,7 @@ const RETURN: ActionVerb = { verb: 'Return', past: 'Returned', progressive: 'Ret
 /** What the page says before the run has loaded, so the header holds its lines when it arrives. */
 const ABOUT = 'One transfer: where its messages are, how far it has got and what you can do next.';
 
-const n = (v: number) => v.toLocaleString();
+const n = formatNumber;
 
 /** The state as a sentence that says where the messages are and what the operator can do next. */
 function sentence(run: Run): string {
@@ -75,7 +76,7 @@ function pace(run: Run, rate: number | null | undefined, left: string | null): s
   if (ACTIVE.has(run.state)) {
     if (!rate) return 'No rate yet.';
     const remaining = left ? `, ${left}` : '';
-    return `${rate.toLocaleString(undefined, { maximumFractionDigits: 1 })} messages a second${remaining}.`;
+    return `${formatTenths(rate)} messages a second${remaining}.`;
   }
   const seconds =
     run.startedAt && run.finishedAt ? (Date.parse(run.finishedAt) - Date.parse(run.startedAt)) / 1000 : null;
@@ -83,7 +84,7 @@ function pace(run: Run, rate: number | null | undefined, left: string | null): s
     return `${plural(run.delivered, 'message')} ${MODE[run.mode].past}.`;
   }
   const perSecond = run.delivered / seconds;
-  return `${plural(run.delivered, 'message')} ${MODE[run.mode].past} in ${plural(Math.max(1, Math.round(seconds)), 'second')}, ${perSecond.toLocaleString(undefined, { maximumFractionDigits: 1 })} a second.`;
+  return `${plural(run.delivered, 'message')} ${MODE[run.mode].past} in ${plural(Math.max(1, Math.round(seconds)), 'second')}, ${formatTenths(perSecond)} a second.`;
 }
 
 function eta(run: Run): string | null {

@@ -103,7 +103,7 @@ export function InboxView() {
       <EmptyState
         kind="empty"
         title="Your inbox is empty"
-        description="Rahdar and its plugins post notices here when something needs you, such as a request waiting for your approval. Read notices are kept for 30 days, others for 90."
+        description="A notice appears here when something needs you. Read ones are kept for 30 days, others for 90."
       />
     );
   } else {
@@ -121,7 +121,6 @@ export function InboxView() {
                 <Tooltip label="Dismiss">
                   <ActionIcon
                     variant="subtle"
-
                     aria-label={`Dismiss "${item.title}"`}
                     loading={dismiss.isPending && dismiss.variables === item.id}
                     onClick={() => remove(item)}
@@ -151,46 +150,42 @@ export function InboxView() {
 
   return (
     <div className={views.page}>
-      <div className={views.narrow}>
-        <Page>
-          <PageHeader
-            title="Inbox"
-            description="Notices for you from Rahdar and its plugins, newest first."
-            actions={
-              <Button component={Link} to="/operations" variant="default" size="xs">
-                Operations
-              </Button>
-            }
-          />
-          <Toolbar
-            label="Inbox"
-            start={
-              <SegmentedControl
-                size="xs"
-                aria-label="Show"
-                value={filter}
-                onChange={setFilter}
-                data={[
-                  { value: 'all', label: 'All' },
-                  { value: 'unread', label: count.data ? `Unread (${unreadLabel(count.data)})` : 'Unread' },
-                ]}
-              />
-            }
-            end={
-              <Button
-                size="xs"
-                variant="default"
-                disabled={unread === 0 || !newest}
-                loading={markRead.isPending && markRead.variables && 'upTo' in markRead.variables}
-                onClick={markAll}
-              >
-                Mark all read
-              </Button>
-            }
-          />
-          {body}
-        </Page>
-      </div>
+      <Page>
+        <PageHeader
+          title="Inbox"
+          description="Notices for you from Rahdar and its plugins, newest first."
+          actions={
+            <Button component={Link} to="/operations" variant="default">
+              Operations
+            </Button>
+          }
+        />
+        <Toolbar
+          label="Inbox"
+          start={
+            <SegmentedControl
+              aria-label="Show"
+              value={filter}
+              onChange={setFilter}
+              data={[
+                { value: 'all', label: 'All' },
+                { value: 'unread', label: count.data ? `Unread (${unreadLabel(count.data)})` : 'Unread' },
+              ]}
+            />
+          }
+          end={
+            <Button
+              variant="default"
+              disabled={unread === 0 || !newest}
+              loading={markRead.isPending && markRead.variables && 'upTo' in markRead.variables}
+              onClick={markAll}
+            >
+              Mark all read
+            </Button>
+          }
+        />
+        {body}
+      </Page>
     </div>
   );
 }

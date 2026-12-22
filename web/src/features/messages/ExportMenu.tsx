@@ -6,6 +6,7 @@ import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { download } from '../../ui/download.ts';
 import { MenuSection } from './ActionsMenu.tsx';
 import { exportName, toCsv, toJson, type ExportRecord } from './exportPage.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const NONE: GateVerdict = { kind: 'blocked', reason: 'No records are shown to export.' };
 
@@ -23,7 +24,7 @@ export function ExportItems({ records, topic }: Readonly<{ records: ExportRecord
       note={
         count === 0
           ? undefined
-          : `The ${count.toLocaleString('en-US')} ${count === 1 ? 'record' : 'records'} shown. Masked values stay masked in the file.`
+          : `The ${formatNumber(count)} ${count === 1 ? 'record' : 'records'} shown. Masked values stay masked in the file.`
       }
     >
       {formats.map(({ name, extension, type, write }) => (

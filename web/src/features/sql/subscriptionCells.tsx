@@ -8,6 +8,7 @@ import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { useDeleteIndexSubscription, useUpdateIndexSubscription, type SqlIndexSubscriptionView } from './api.ts';
 import classes from './IndexSubscriptions.module.css';
 import { bytes, when } from './subscriptionFormat.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 type CaptureNode = NonNullable<SqlIndexSubscriptionView['nodes']>[number];
 
@@ -26,7 +27,7 @@ function missedNote(node: CaptureNode, filterString: string | null | undefined):
   if (node.state === 'DEGRADED' && filterString) {
     return " · how many were missed is unavailable — a capture filter makes the broker's routed count incomparable with what was stored";
   }
-  return node.droppedEstimate ? ` · about ${node.droppedEstimate.toLocaleString()} missed` : '';
+  return node.droppedEstimate ? ` · about ${formatNumber(node.droppedEstimate)} missed` : '';
 }
 
 /** Capture state on one node, in words. Colour is redundant emphasis, never the carrier. */
@@ -103,7 +104,7 @@ export function HeldCell({ subscription }: Readonly<{ subscription: SqlIndexSubs
   return (
     <Stack gap="xxs">
       <Text size="sm" className={classes.numeric}>
-        {held == null ? 'Unavailable' : `${held.toLocaleString()} message${held === 1 ? '' : 's'}`}
+        {held == null ? 'Unavailable' : `${formatNumber(held)} message${held === 1 ? '' : 's'}`}
       </Text>
       <Text size="xs" c="dimmed" className={classes.numeric}>
         {size == null ? 'size unavailable' : bytes(size)}
@@ -167,7 +168,7 @@ export function DeleteCell({
   const heldWords =
     held == null
       ? 'an unavailable number of captured messages'
-      : `${held.toLocaleString()} captured message${held === 1 ? '' : 's'}`;
+      : `${formatNumber(held)} captured message${held === 1 ? '' : 's'}`;
 
   return (
     <>
@@ -201,7 +202,7 @@ export function DeleteCell({
             onSuccess: (result) => {
               notify.succeeded({
                 action: DELETE,
-                subject: `index subscription ${pattern} — ${result.messagesDestroyed.toLocaleString()} captured messages destroyed`,
+                subject: `index subscription ${pattern} — ${formatNumber(result.messagesDestroyed)} captured messages destroyed`,
               });
               setConfirming(false);
             },

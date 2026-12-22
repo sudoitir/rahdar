@@ -223,7 +223,7 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
             <EmptyState
               kind="empty"
               title="No rules yet"
-              description="A rule watches a metric or a cluster state and fires an alert when it holds. Add one with the form above, or edit the built-in split-brain, node-down and replication-behind rules seeded when this cluster was registered."
+              description="A rule fires an alert while a metric or a cluster state holds. Add one with the form above."
             />
           }
         />

@@ -8,6 +8,7 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { createPortal } from 'react-dom';
 import { useMantineTheme, VisuallyHidden } from '@mantine/core';
 
 import type { Column } from './columns.ts';
@@ -30,15 +31,24 @@ import {
   withVisibility,
   withWidth,
 } from './tableState.ts';
+import { useTableControlsHost } from './useTableControlsHost.ts';
 import classes from './DataTable.module.css';
 
 /** Above this many rows a static table is drawn as the grid, so a list that grows never falls off a cliff. */
 export const STATIC_ROW_LIMIT = 200;
 
-/** The controls a table's toolbar carries beside its Columns control. */
+/**
+ * The controls a table's one row carries beside its Columns control: the page's filters at the start; a count and a pager,
+ * then Columns, then the page's own action at the end. With no `start` the rest stands in the row or the heading right
+ * above the table, when there is one (`useTableControlsHost`).
+ */
 export interface TableToolbar {
+  /** What narrows the table: labelled filters, a search, a choice of view. */
   start?: ReactNode;
+  /** What it holds and where the reader is in it: a count, a pager. */
   end?: ReactNode;
+  /** The one action on the list, such as "New topic". */
+  primary?: ReactNode;
 }
 
 interface DataTableBaseProps<T> {
@@ -220,7 +230,7 @@ function useTableAnnouncer<T>({
  * Columns control), and only then does the table scroll sideways. Sorting is a round trip through
  * the URL: pass `sort` and `onSortChange`.
  *
- * The frame is the toolbar, then the table, then a state slot, as siblings: an empty, error or
+ * The frame is one row of controls, then the table, then a state slot, as siblings: an empty, error or
  * loading state is never inside `role="grid"`. Build `columns` once (in a `useMemo`) so rows are not
  * redrawn for nothing.
  */
@@ -393,8 +403,48 @@ export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
     idle: data.length === 0 && !loading,
   });
 
+  const frame = useRef<HTMLDivElement>(null);
+  const host = useTableControlsHost(frame);
+  const controls = (
+    <>
+      {toolbar?.end}
+      {columnsMenu ? (
+        <ColumnsMenu
+          columns={menuColumns}
+          hiddenCount={hiddenCount}
+          onToggle={(id, show) => update((s) => withVisibility(s, id, show))}
+          onMove={move}
+          density={density}
+          onDensity={setDensity}
+          canResetWidths={columns.some((c) => c.id in state.widths)}
+          onResetWidths={() => update(withoutWidths)}
+        />
+      ) : null}
+      {toolbar?.primary}
+    </>
+  );
+  let controlsRow: ReactNode = null;
+  if (columnsMenu || toolbar) {
+    // The title's line is for the page: it takes the Columns control, not a pager.
+    const hosted = host !== null && !toolbar?.start && !(host.place === 'title' && toolbar?.end);
+    controlsRow = hosted ? (
+      createPortal(
+        <fieldset className={classes.hosted} aria-label={`${label} controls`}>
+          {controls}
+        </fieldset>,
+        host.element,
+      )
+    ) : (
+      <fieldset className={classes.toolbar} data-as-toolbar="" aria-label={`${label} controls`}>
+        <div className={classes.toolbarStart}>{toolbar?.start}</div>
+        <div className={classes.toolbarEnd}>{controls}</div>
+      </fieldset>
+    );
+  }
+
   return (
     <div
+      ref={frame}
       className={classes.frame}
       data-fill={height === 'fill' || undefined}
       style={
@@ -404,26 +454,7 @@ export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
         } as CSSProperties
       }
     >
-      {columnsMenu || toolbar ? (
-        <fieldset className={classes.toolbar} aria-label={`${label} controls`}>
-          <div className={classes.toolbarStart}>{toolbar?.start}</div>
-          <div className={classes.toolbarEnd}>
-            {toolbar?.end}
-            {columnsMenu ? (
-              <ColumnsMenu
-                columns={menuColumns}
-                hiddenCount={hiddenCount}
-                onToggle={(id, show) => update((s) => withVisibility(s, id, show))}
-                onMove={move}
-                density={density}
-                onDensity={setDensity}
-                canResetWidths={columns.some((c) => c.id in state.widths)}
-                onResetWidths={() => update(withoutWidths)}
-              />
-            ) : null}
-          </div>
-        </fieldset>
-      ) : null}
+      {controlsRow}
       <RefetchBar active={loading && data.length > 0} />
       {renderStatic ? (
         <StaticTable model={model} caption={props.variant === 'static' ? props.caption : undefined} />

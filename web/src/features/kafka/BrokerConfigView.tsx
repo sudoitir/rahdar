@@ -30,7 +30,7 @@ import {
 
 const APPLY: ActionVerb = { verb: 'Apply', past: 'Applied', progressive: 'Applying' };
 const CLUSTER_DEFAULT = 'default';
-const RESTART_REASON = 'Set it in server.properties and restart the broker.';
+const RESTART_REASON = 'Set it in server.properties.';
 
 /** What a pending edit of one entry is: a new value, or going back to what the level above gives. */
 type Edit = { kind: 'set'; value: string } | { kind: 'remove' };
@@ -107,10 +107,10 @@ function brokerColumns(
     columns.push({
       id: 'edit',
       header: 'Change',
-      accessor: () => '',
+      accessor: (entry) => (entry.readOnly ? `Needs a restart. ${RESTART_REASON}` : 'Change'),
       cell: (entry) =>
         entry.readOnly ? (
-          <Text size="xs" c="dimmed">
+          <Text size="xs" c="dimmed" truncate title={`Needs a restart. ${RESTART_REASON}`}>
             Needs a restart. {RESTART_REASON}
           </Text>
         ) : (
@@ -230,15 +230,14 @@ export function BrokerConfigView() {
         description={
           gate === null ? (
             <>
-              Each setting with the value in force and where it comes from. Changing configuration is not available on
-              this cluster;{' '}
+              The value in force and where it comes from. This cluster does not allow changes;{' '}
               <Link to={supportedFeaturesLink(clusterId, FEATURE.kafkaConfigManage)} className={linkClasses.link}>
                 Supported features
               </Link>{' '}
               says why.
             </>
           ) : (
-            'Each setting with the value in force and where it comes from. Change as many as you need, then review them together.'
+            'The value in force, and where it comes from.'
           )
         }
       />
@@ -255,11 +254,13 @@ export function BrokerConfigView() {
       {gate ? (
         <Toolbar
           label="Pending changes"
-          end={
+          start={
+            <Text size="xs" c="dimmed" role="status">
+              {pendingWords(pending)}
+            </Text>
+          }
+          primary={
             <>
-              <Text size="xs" c="dimmed" role="status">
-                {pendingWords(pending)}
-              </Text>
               <PermissionGate verdict={gate} what="adding a setting">
                 <Button
                   size="xs"
@@ -320,6 +321,7 @@ export function BrokerConfigView() {
               <Button
                 size="xs"
                 variant="default"
+                style={{ alignSelf: 'flex-start' }}
                 onClick={() => {
                   setEdits((s) => ({ ...s, [editing.name]: { kind: 'remove' } }));
                   setEditing(null);

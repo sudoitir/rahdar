@@ -210,7 +210,7 @@ export function MetricsView() {
               These series cover <strong>{subject}</strong> only.
             </>
           ) : (
-            "Depth, throughput and consumers over time, from Rahdar's own samples of this cluster."
+            "Depth, throughput and consumers over time, from Rahdar's own samples."
           )
         }
         meta={subject ? <StatusBadge tone="info">{subject}</StatusBadge> : undefined}
@@ -222,7 +222,7 @@ export function MetricsView() {
         label="Metrics window"
         start={<RangePicker />}
         end={
-          <Text size="sm" role="status">
+          <Text size="xs" c="dimmed" role="status">
             {windowNote(isPending, metrics.data)}
           </Text>
         }
@@ -266,7 +266,7 @@ export function MetricsView() {
       {split && metrics.data && !error ? (
         <Section
           title="Per broker node"
-          description="One chart per node, on one scale, so a node's share is read by comparing heights. The nodes add up to the totals above."
+          description="One scale for every node. Together they add up to the totals above."
         >
           <NodeSplitCharts response={metrics.data} range={range} from={fromMs} to={toMs} syncId={syncId} />
         </Section>

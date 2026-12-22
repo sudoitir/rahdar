@@ -347,7 +347,7 @@ describe('RoutingTab', () => {
     );
 
     expect(await screen.findByText('Nothing to draw yet')).toBeInTheDocument();
-    expect(screen.getByText(/The builder draws this cluster's declared routing/)).toBeInTheDocument();
+    expect(screen.getByText(/Nothing is declared, and no node reports more/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Add queue' }));
     expect(await screen.findByRole('dialog', { name: 'New address' })).toBeInTheDocument();
   });

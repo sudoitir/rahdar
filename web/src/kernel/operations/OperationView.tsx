@@ -23,6 +23,7 @@ import { isOver, useOperation, type OperationDetail } from './api.ts';
 import { OperationOutcome, OperationSteps } from './OperationParts.tsx';
 import { PutBack } from './PutBack.tsx';
 import { STATE, tookLabel, whereFrom, who } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /**
  * One operation, from request to result: what it changes, who made it, how it ended and each step it took. One that was
@@ -99,7 +100,7 @@ function Operation({ detail }: Readonly<{ detail: OperationDetail }>) {
         {over ? (
           <Stat
             label="Affected"
-            value={operation.affected == null ? null : operation.affected.toLocaleString('en-US')}
+            value={operation.affected == null ? null : formatNumber(operation.affected)}
             unavailableLabel="Not reported"
           />
         ) : null}

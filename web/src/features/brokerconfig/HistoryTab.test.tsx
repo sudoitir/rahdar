@@ -86,7 +86,7 @@ describe('HistoryTab revisions', () => {
     serve([revision(3)], []);
     renderWithProviders(<HistoryTab declaration={declaration()} />);
 
-    expect(await screen.findByText('Nothing has been applied or previewed yet.')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing applied or previewed yet')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
   });
 
@@ -252,12 +252,14 @@ describe('HistoryTab states', () => {
     expect(screen.getByRole('table', { name: 'Applies' })).toBeInTheDocument();
   });
 
-  it('says what a revision is and how the first one is saved when there is none', async () => {
+  it('says how the first revision is saved when there is none', async () => {
     serve([], []);
     renderWithProviders(<HistoryTab declaration={declaration({ declared: false, revision: 0 })} />);
 
     expect(await screen.findByText('No revision has been saved yet')).toBeInTheDocument();
-    expect(screen.getByText(/A revision is one saved copy of the declaration/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Adopt what the cluster runs, import a broker.xml or add an entry to save the first one/),
+    ).toBeInTheDocument();
   });
 
   it('says what is loading, then draws both lists at once so the section below does not move', async () => {

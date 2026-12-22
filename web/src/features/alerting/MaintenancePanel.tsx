@@ -4,7 +4,7 @@ import { useForm } from '@mantine/form';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { absoluteLabel, clockLabel, serverNow, useServerNow } from '../../kernel/time/time.ts';
-import { instantOfWallClock, useDisplayZone } from '../../kernel/time/timezone.ts';
+import { AUTO, instantOfWallClock, localZone, useDisplayZone } from '../../kernel/time/timezone.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
@@ -30,6 +30,9 @@ const PHASE = { open: 'Open', planned: 'Planned', ended: 'Ended' } as const;
 const UNDER: ('label' | 'input' | 'description' | 'error')[] = ['label', 'input', 'description', 'error'];
 
 const rowKey = (w: MaintenanceView) => w.id;
+
+/** The zone the times are read in, by its name; the display zone may be "whatever this browser is in". */
+const zoneName = (zone: string) => (zone === AUTO ? localZone() : zone);
 
 /** Ends a window or drops a planned one: alerts are sent again, so nothing asks twice. */
 function useEnd(clusterId: string) {
@@ -116,7 +119,7 @@ function StartForm({
       <TextInput
         label="Starts"
         type="datetime-local"
-        description={`Empty starts now. In ${zone}.`}
+        description={`Empty starts now. In ${zoneName(zone)}.`}
         inputWrapperOrder={UNDER}
         disabled={blocked}
         {...form.getInputProps('startsAt')}
@@ -188,7 +191,7 @@ export function MaintenancePanel({ clusterId }: Readonly<{ clusterId: string }>)
         id: 'starts',
         header: 'Starts',
         accessor: (w) => absoluteLabel(w.startsAt),
-        description: `In ${zone}`,
+        description: `In ${zoneName(zone)}`,
         kind: 'time',
         priority: 'high',
       },

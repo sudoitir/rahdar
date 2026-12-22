@@ -83,7 +83,7 @@ describe('ConnectionSection of a RabbitMQ cluster', () => {
     expect(await screen.findByRole('textbox', { name: /Management URLs/ })).toHaveValue('http://r1:15672');
     expect(screen.getByLabelText('User name')).toHaveValue('guest');
     expect(screen.getByLabelText('Password')).toHaveValue('');
-    expect(screen.getByText(/the management URLs, the AMQP endpoints/)).toBeInTheDocument();
+    expect(screen.getByText(/A changed URL, endpoint or account needs its secret again/)).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /Bootstrap servers/ })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/Broker management URL/)).not.toBeInTheDocument();
   });

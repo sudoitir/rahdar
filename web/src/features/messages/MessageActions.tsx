@@ -18,6 +18,7 @@ import { BulkActionPreview } from './BulkActionPreview.tsx';
 import { useActionGate } from './gates.ts';
 import { announceFailure, announceResult, destroys, messageCount, VERBS } from './outcomes.ts';
 import { DestinationPicker, targetIdOf, type SubscriptionView } from '../resources/index.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const ACTIONS = ['move', 'retry', 'delete', 'expire'] as const;
 
@@ -194,7 +195,7 @@ export function MessageActions({
         start={
           <>
             <Text size="xs" fw="strong" role="status" className={classes.count}>
-              {selected.size} selected
+              {formatNumber(selected.size)} selected
             </Text>
             <Button size="xs" variant="subtle" onClick={onCleared}>
               Clear

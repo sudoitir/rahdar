@@ -28,7 +28,7 @@ describe('Page', () => {
     });
   });
 
-  it('stacks its parts in one column, one spacing step apart', () => {
+  it('stacks its parts in one column, a group clear of the next and the title close to the first', () => {
     const { container } = renderThemed(
       <Frame width={960}>
         <Page>{parts}</Page>
@@ -36,11 +36,10 @@ describe('Page', () => {
       'light',
     );
     const page = frameOf(container).firstElementChild!;
-    const gap = Number.parseFloat(getComputedStyle(page).rowGap);
-    expect(gap).toBeGreaterThan(0);
     const boxes = [...page.children].map((child) => child.getBoundingClientRect());
     expect(boxes).toHaveLength(3);
-    for (let i = 1; i < boxes.length; i++) expect(boxes[i].top - boxes[i - 1].bottom).toBeCloseTo(gap, 0);
+    expect(boxes[1].top - boxes[0].bottom).toBeCloseTo(16, 0);
+    expect(boxes[2].top - boxes[1].bottom).toBeCloseTo(32, 0);
     for (const box of boxes) expect(box.width).toBeLessThanOrEqual(960);
   });
 

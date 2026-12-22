@@ -124,7 +124,7 @@ describe('schema bindings', () => {
     renderAppAt('/clusters/k1/kafka/schemas?tab=bindings');
 
     expect(await screen.findByText('No bindings')).toBeInTheDocument();
-    expect(screen.getByText(/overrides the serde for one topic's key or value/)).toBeInTheDocument();
+    expect(screen.getByText(/A binding overrides that for one topic/)).toBeInTheDocument();
   });
 
   it('shows a failure to list bindings as an error, and a retry reads them again', async () => {

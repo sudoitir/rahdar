@@ -12,6 +12,7 @@ import { betweenTimePredicate } from './queryEdits.ts';
 import { formatAbsoluteRange, useSearchZone, type SearchZone } from './scopeLabels.ts';
 import { writeClause } from './scopeWrite.ts';
 import classes from './HistogramBand.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 const SERIES_COLORS = ['var(--as-series-1)', 'var(--as-series-2)', 'var(--as-series-3)', 'var(--as-series-4)'];
 const OTHER_COLOR = 'var(--as-series-5)';
@@ -169,7 +170,7 @@ export function HistogramBand({
     });
 
   return (
-    <div className={classes.band}>
+    <div className={classes.band} data-as-drawn-rows="">
       <div className={classes.bar}>
         <ul className={classes.legend} aria-label="Series">
           {shaped.series.map((s) => (
@@ -189,9 +190,7 @@ export function HistogramBand({
         {caption ? <span className={classes.untimed}>{caption}</span> : null}
         {untimed > 0 ? (
           <span className={caption ? classes.aside : classes.untimed}>
-            {untimed === 1
-              ? '1 row has no time'
-              : `${new Intl.NumberFormat('en-US').format(untimed)} rows have no time`}
+            {untimed === 1 ? '1 row has no time' : `${formatNumber(untimed)} rows have no time`}
           </span>
         ) : null}
         <Tooltip label={asTable ? 'Show as chart' : 'Show as table'}>

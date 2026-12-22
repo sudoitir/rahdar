@@ -86,27 +86,29 @@ function UsageBody({ usage }: Readonly<{ usage: ReturnType<typeof useTokenUsage>
     return <LoadingState label="Loading usage" blockSize="14rem" />;
   }
   return (
-    <Stack gap="md">
-      <div className={classes.figures} aria-live="polite">
-        <Stat label="Requests" value={usage.data.requests} />
-        <Stat label="Denied" value={usage.data.denied} />
-        <Stat label="Rate limited" value={usage.data.limited} />
-        <Stat label="Errors" value={usage.data.errors} />
-      </div>
-      <DataTable
-        variant="static"
-        label="Requests per day"
-        columns={usageColumns()}
-        data={usage.data.perDay}
-        rowKey={(d) => d.day}
-        empty={
-          <EmptyState
-            kind="empty"
-            title="No requests in this period"
-            description="Counts appear within a minute of a key being used."
-          />
-        }
-      />
-    </Stack>
+    <DataTable
+      variant="static"
+      toolbar={{
+        start: (
+          <div className={classes.figures} aria-live="polite">
+            <Stat label="Requests" value={usage.data.requests} />
+            <Stat label="Denied" value={usage.data.denied} />
+            <Stat label="Rate limited" value={usage.data.limited} />
+            <Stat label="Errors" value={usage.data.errors} />
+          </div>
+        ),
+      }}
+      label="Requests per day"
+      columns={usageColumns()}
+      data={usage.data.perDay}
+      rowKey={(d) => d.day}
+      empty={
+        <EmptyState
+          kind="empty"
+          title="No requests in this period"
+          description="Counts appear within a minute of a key being used."
+        />
+      }
+    />
   );
 }

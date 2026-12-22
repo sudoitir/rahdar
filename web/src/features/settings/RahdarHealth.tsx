@@ -11,6 +11,7 @@ import { useRahdarHealth, type RahdarHealth as Health } from './api.ts';
 import { Verdict } from './cells.tsx';
 import { jobColumns, nodeColumns, replicaColumns } from './columns.ts';
 import classes from './Settings.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 const jobKey = (j: Health['jobs'][number]) => j.name;
 const replicaKey = (r: Health['replicas'][number]) => r.id;
@@ -25,14 +26,14 @@ function Loaded({ health }: Readonly<{ health: Health }>) {
   const answeringNote = answering ? ` (${answering})` : '';
   const pool = health.dbPool;
   return (
-    <Stack gap="xl">
+    <Stack gap="var(--as-space-group)">
       <Section
         title="Overall"
         headingLevel={3}
         variant="card"
         description={
           health.degraded
-            ? 'A job has stalled, a broker node is failing, or a replica is gone or draining; the rows marked Degraded say which.'
+            ? 'A job, a broker node or a replica needs attention; its row below says Degraded.'
             : 'Every job is on schedule and every broker node answered its latest call.'
         }
       >
@@ -104,27 +105,27 @@ function Loaded({ health }: Readonly<{ health: Health }>) {
         <div className={classes.stats}>
           <Stat
             label="Database connections in use"
-            value={pool.active?.toLocaleString() ?? null}
+            value={pool.active == null ? null : formatNumber(pool.active)}
             unavailableReason={UNREAD}
           />
           <Stat
             label="Database connections idle"
-            value={pool.idle?.toLocaleString() ?? null}
+            value={pool.idle == null ? null : formatNumber(pool.idle)}
             unavailableReason={UNREAD}
           />
           <Stat
             label="Database pool size limit"
-            value={pool.max?.toLocaleString() ?? null}
+            value={pool.max == null ? null : formatNumber(pool.max)}
             unavailableReason={UNREAD}
           />
           <Stat
             label="Callers waiting for a connection"
-            value={pool.pending?.toLocaleString() ?? null}
+            value={pool.pending == null ? null : formatNumber(pool.pending)}
             unavailableReason={UNREAD}
           />
           <Stat
             label="Open event streams"
-            value={health.streamClients?.toLocaleString() ?? null}
+            value={health.streamClients == null ? null : formatNumber(health.streamClients)}
             unavailableReason={UNREAD}
           />
         </div>

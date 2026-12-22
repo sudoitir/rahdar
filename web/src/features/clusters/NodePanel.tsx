@@ -92,8 +92,7 @@ export function NodePanelPlaceholder() {
   return (
     <Section title="Node details" variant="card">
       <Text size="sm" c="dimmed">
-        Choose a node, in the diagram or in the table, to read its state, every load figure with its limit, its facts
-        and where to go next.
+        Choose a node to read its state, load and facts.
       </Text>
     </Section>
   );

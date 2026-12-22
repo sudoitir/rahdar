@@ -42,6 +42,7 @@ import barClasses from './laneCells.module.css';
 import { laneColumns, type LaneBook } from './laneColumns.ts';
 import { focusList, useUrlFilter } from './listState.ts';
 import { alertsOn, standingOf } from './standing.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const PAGE_SIZE = 200;
 
@@ -59,8 +60,8 @@ function selectionWords(
   one: string,
   many: string,
 ): string {
-  if (allMatching) return `All ${total.toLocaleString()} ${many}${matching} are selected.`;
-  return `${count.toLocaleString()} ${count === 1 ? one : many} selected`;
+  if (allMatching) return `All ${formatNumber(total)} ${many}${matching} are selected.`;
+  return `${formatNumber(count)} ${count === 1 ? one : many} selected`;
 }
 
 /** How many subscriptions are picked, and the actions that apply to them. */
@@ -90,20 +91,20 @@ function SelectionBar({
 }>) {
   return (
     <Group gap="sm" justify="space-between" role="region" aria-label={`Selected ${many}`}>
-      <Group gap="xs">
+      <Group gap="sm">
         <Text size="sm" fw="strong" role="status">
           {selectionWords(count, total, matching, allMatching, one, many)}
         </Text>
         {canSelectAll ? (
           <Button size="xs" variant="subtle" onClick={onSelectAll}>
-            {`Select all ${total.toLocaleString()} ${many}${matching}`}
+            {`Select all ${formatNumber(total)} ${many}${matching}`}
           </Button>
         ) : null}
         <Button size="xs" variant="subtle" onClick={onClear}>
           Clear selection
         </Button>
       </Group>
-      <Group gap="xs">{children}</Group>
+      <Group gap="sm">{children}</Group>
     </Group>
   );
 }
@@ -384,8 +385,8 @@ export function SubscriptionsView() {
   const unread = [
     lanes.isError && 'Rates could not be read',
     firing.isError && 'Alerts could not be read',
-    unjudged > 0 && `No rates for ${unjudged.toLocaleString('en-US')} of these`,
-    firing.data?.hasNext && `Only the first ${firing.data.data.length.toLocaleString('en-US')} alerts are shown`,
+    unjudged > 0 && `No rates for ${formatNumber(unjudged)} of these`,
+    firing.data?.hasNext && `Only the first ${formatNumber(firing.data.data.length)} alerts are shown`,
   ]
     .filter(Boolean)
     .join('. ');
@@ -428,21 +429,7 @@ export function SubscriptionsView() {
 
   return (
     <Page fill>
-      <PageHeader
-        title={title}
-        actions={
-          mayCreate && createGate ? (
-            <PermissionGate
-              verdict={createGate}
-              what={kafka ? 'creating a group on a topic' : 'creating a subscription'}
-            >
-              <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreateOpen(true)}>
-                {createLabel}
-              </Button>
-            </PermissionGate>
-          ) : undefined
-        }
-      />
+      <PageHeader title={title} />
       <Split
         detailLabel="The open subscription"
         offered={offered !== undefined}
@@ -473,7 +460,7 @@ export function SubscriptionsView() {
                 ? // Another page may hold more that are in trouble, so the others are counted only when all are here.
                   total > listed.length
                   ? 'Most waiting first'
-                  : `${(total - raised.length).toLocaleString('en-US')} others, most waiting first`
+                  : `${formatNumber(total - raised.length)} others, most waiting first`
                 : undefined
             }
             storageKey="subscriptions"
@@ -520,7 +507,7 @@ export function SubscriptionsView() {
                     <TextInput
                       ref={filterRef}
                       aria-label={`Filter ${many}`}
-                      placeholder={query.data ? `Filter ${total.toLocaleString('en-US')} ${many}` : `Filter ${many}`}
+                      placeholder={query.data ? `Filter ${formatNumber(total)} ${many}` : `Filter ${many}`}
                       value={filter.text}
                       onChange={(e) => filter.type(e.currentTarget.value)}
                       w="16rem"
@@ -540,11 +527,22 @@ export function SubscriptionsView() {
                     <Pager page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} label={many} />
                   ) : query.data && search.q ? (
                     <Text size="xs" c="dimmed" aria-live="polite">
-                      {`${total.toLocaleString('en-US')} found`}
+                      {`${formatNumber(total)} found`}
                     </Text>
                   ) : null}
                 </>
               ),
+              primary:
+                mayCreate && createGate ? (
+                  <PermissionGate
+                    verdict={createGate}
+                    what={kafka ? 'creating a group on a topic' : 'creating a subscription'}
+                  >
+                    <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreateOpen(true)}>
+                      {createLabel}
+                    </Button>
+                  </PermissionGate>
+                ) : undefined,
             }}
             rowMenu={{
               label: (r) => r.name,

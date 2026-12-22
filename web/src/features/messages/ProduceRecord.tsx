@@ -38,6 +38,7 @@ import {
 } from './api.ts';
 import { announceFailure, VERBS } from './outcomes.ts';
 import classes from './ProduceRecord.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 type Encoding = ProduceSide['encoding'];
 type HeaderEncoding = 'TEXT' | 'BASE64';
@@ -169,15 +170,15 @@ function requestOf(values: FormState): ProduceRequest {
 /** The partition the record would land in, in words. */
 function partitionWords(preview: ProducePreviewView): string {
   const { rule, partition } = preview.partition;
-  const of = `of ${preview.partitions}`;
+  const of = `of ${formatNumber(preview.partitions)}`;
   if (rule === 'EXPLICIT') return `Partition ${partition} ${of}, as chosen`;
-  if (rule === 'KEY_HASH') return `Chosen by the hash of the key, among ${preview.partitions} partitions`;
-  return `Chosen by the producer, among ${preview.partitions} partitions`;
+  if (rule === 'KEY_HASH') return `Chosen by the hash of the key, among ${formatNumber(preview.partitions)} partitions`;
+  return `Chosen by the producer, among ${formatNumber(preview.partitions)} partitions`;
 }
 
 /** One encoded side in words: how it is written, its size, and for a registry side the schema it was checked against. */
 function sideWords(side: ProducePreviewView['key'], noun: 'key' | 'value'): string {
-  const bytes = `${side.bytes.toLocaleString('en-US')} bytes`;
+  const bytes = `${formatNumber(side.bytes)} bytes`;
   switch (side.encoding) {
     case 'NONE':
       return noun === 'key' ? 'No key' : 'No value: a tombstone';
@@ -436,7 +437,7 @@ export function ProduceRecord({
             return;
           }
           const where = result.reported
-            ? `to partition ${result.partition} at offset ${result.offset}`
+            ? `to partition ${result.partition} at offset ${formatNumber(result.offset ?? 0)}`
             : `to ${shown}: accepted, offset not reported`;
           notify.succeeded({ action: VERBS.produce, subject: where });
           announce(`Produced ${where}`);
