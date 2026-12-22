@@ -65883,6 +65883,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "pageSize" ]
@@ -65911,6 +65918,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]

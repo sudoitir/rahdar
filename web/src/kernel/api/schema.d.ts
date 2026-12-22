@@ -14366,6 +14366,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PagedViewPendingPolicyChangeView: {
             data: components["schemas"]["PendingPolicyChangeView"][];
@@ -14379,6 +14381,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PendingPolicyChangeView: {
             /**

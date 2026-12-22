@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
 import io.github.sudoitir.rahdar.platform.broker.DataPlaneCheck;
 import io.github.sudoitir.rahdar.platform.broker.EndpointPolicy;
 import io.github.sudoitir.rahdar.platform.broker.NodeCallLimiter;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.support.ModuleIntegrationTest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisNodes;
@@ -49,6 +50,10 @@ class DiagnosticsModuleTest extends ModuleIntegrationTest {
 
     @MockitoBean
     BrokerGateway gateway;
+
+    /** The clusters module, a direct dependency, asks each system what its lists leave out. */
+    @MockitoBean
+    SystemExtensions systemExtensions;
 
     /** The clusters module, a direct dependency, names each cluster's kinds. */
     @MockitoBean
