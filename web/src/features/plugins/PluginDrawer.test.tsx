@@ -371,6 +371,18 @@ describe('PluginDrawer: confirmations', () => {
     expect(posted).toBe('');
   });
 
+  it.each([
+    ['Disable', 'No audit record is deleted while it is disabled.'],
+    ['Uninstall', 'Audit records it holds back can be deleted again.'],
+  ])('%s says what happens to the audit records the plugin holds back', async (verb, consequence) => {
+    const { user } = setup(plugin({}, { contributions: { ...INFO.contributions, auditRetentionHold: true } }));
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: `${verb}…` }));
+
+    const dialog = await screen.findByRole('dialog', { name: `${verb} Notes` });
+    expect(within(dialog).getByText(consequence)).toBeInTheDocument();
+  });
+
   it('cascades to what requires the plugin only when asked to', async () => {
     let posted = '';
     server.use(
