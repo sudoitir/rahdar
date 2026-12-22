@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.resources;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionView;
@@ -213,7 +214,7 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
         Map<String, SubscriptionView> whole =
                 aggregator.allQueues(clusterId).stream().collect(Collectors.toMap(SubscriptionView::name, v -> v));
 
-        for (String sort : List.of("name", "-backlog", "destination", "-consumers")) {
+        for (String sort : List.of("name", "-backlog", "-depth", "destination", "-consumers")) {
             List<SubscriptionView> paged = new ArrayList<>();
             for (int page = 1; page <= 4; page++) {
                 paged.addAll(aggregator
@@ -237,5 +238,24 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
                         .subscriptions(clusterId, new ResourceQuery("orders.3", 1, 50, null))
                         .count())
                 .isEqualTo(6);
+    }
+
+    /** The console asks for "depth". */
+    @Test
+    void theDeepestComeFirstAndAnUnknownOrderIsRefused() {
+        Fixture f = pairPlusStandalone();
+        upsert.upsertBatch(List.of(
+                row(f.nodeA(), "A", "shallow", 1),
+                row(f.nodeA(), "A", "deep", 900),
+                row(f.nodeA(), "A", "middle", 40)));
+
+        assertThat(aggregator
+                        .subscriptions(clusterId, new ResourceQuery(null, 1, 2, "-depth"))
+                        .data())
+                .extracting(SubscriptionView::name)
+                .containsExactly("deep", "middle");
+        assertThatThrownBy(() -> aggregator.subscriptions(clusterId, new ResourceQuery(null, 1, 2, "colour")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("colour");
     }
 }

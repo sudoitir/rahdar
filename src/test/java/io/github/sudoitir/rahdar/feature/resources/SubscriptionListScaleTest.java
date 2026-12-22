@@ -134,4 +134,13 @@ class SubscriptionListScaleTest extends PostgresIntegrationTest {
         assertThat(p95("estate, deepest first", () -> estate.list(query(null, 1, "-backlog"), null)))
                 .isLessThan(Duration.ofSeconds(4));
     }
+
+    @Test
+    void theEstateListsItsClustersByName() {
+        List<String> names = estate.list(ResourceQuery.of("scale-", 1, 500, null), null).data().stream()
+                .map(row -> row.cluster().name())
+                .toList();
+
+        assertThat(names).isSorted();
+    }
 }

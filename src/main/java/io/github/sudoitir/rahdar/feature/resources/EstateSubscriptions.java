@@ -43,9 +43,13 @@ public class EstateSubscriptions {
                         c -> new ClusterRef(c.getId(), c.getName(), kinds.systemId(c.getId())),
                         (a, _) -> a,
                         LinkedHashMap::new));
+        Map<UUID, Integer> order = new HashMap<>();
+        refs.keySet().forEach(id -> order.put(id, order.size()));
         List<Listed> rows = aggregator.listed(refs.keySet()).stream()
                 .filter(row -> row.matches(query)
                         || query.matches(refs.get(row.totals().clusterId()).name()))
+                // By cluster name first, which decides between equals in every other order.
+                .sorted(Comparator.comparingInt(row -> order.get(row.totals().clusterId())))
                 .toList();
         PagedView<Listed> page = query.paginate(rows, comparatorFor(query.sortField(), refs));
         Map<Listed, SubscriptionView> views = new HashMap<>();

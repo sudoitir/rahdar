@@ -218,7 +218,7 @@ public class CrossNodeAggregator {
         return n.getNativeNodeId() != null ? n.getNativeNodeId() : "id:" + n.getId();
     }
 
-    /** A subscription without a destination sorts first, as one without a name would. */
+    /** A subscription without a destination sorts first. */
     static Comparator<Listed> comparatorFor(String field) {
         if (field == null) {
             return null;
@@ -228,12 +228,14 @@ public class CrossNodeAggregator {
             case "destination", "address" ->
                 Comparator.comparing(
                         row -> row.totals().destination(), Comparator.nullsFirst(String.CASE_INSENSITIVE_ORDER));
-            case "backlog" -> Comparator.comparingLong(row -> row.totals().backlog());
+            case "backlog", "depth" ->
+                Comparator.comparingLong(row -> row.totals().backlog());
             case "consumers", "consumerCount" ->
                 Comparator.comparingLong(row -> row.totals().consumers());
             case "delivering" -> Comparator.comparingLong(row -> row.totals().inFlight());
             case "scheduled" -> Comparator.comparingLong(row -> row.totals().scheduled());
-            default -> null;
+            // Ignored, it would answer in some other order and look as if it had been asked for.
+            default -> throw new IllegalArgumentException("sort: subscriptions cannot be sorted by '" + field + "'.");
         };
     }
 }
