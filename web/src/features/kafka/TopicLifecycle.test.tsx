@@ -205,6 +205,16 @@ describe('topic delete and partition increase', () => {
     },
   );
 
+  it('says that groups the account cannot see may be affected', async () => {
+    const reason = 'This account may not see every group, so others may be affected';
+    api.planned = preview({ groups: [], gaps: [{ certain: false, reason, grant: 'Describe on every group' }] });
+    renderWithProviders(<TopicMenu action="delete" />);
+    await open(/Delete topic/);
+    expect(await screen.findByText('No group this account may see has offsets on this topic.')).toBeInTheDocument();
+    expect(screen.getByText(reason)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'What to grant' })).toBeInTheDocument();
+  });
+
   it.each(['light', 'dark'] as const)('keeps a missing permission visible in %s', (color) => {
     scheme(color);
     gate.kind = 'blocked';

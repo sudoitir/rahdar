@@ -16,6 +16,7 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
+import { ClusterListGaps, ShortListEmpty } from '../clusters/index.ts';
 import { HangingTransactions } from './HangingTransactions.tsx';
 import { useAbortTransaction, usePreviewAbort, useTransactions, type AbortPreview, type Transaction } from './api.ts';
 
@@ -193,12 +194,14 @@ export function TransactionsView() {
   const columns = useMemo(() => transactionColumns(now, gate, setAborting), [gate, now]);
 
   const hanging = transactions.data?.data.filter((t) => t.hanging) ?? [];
+  const gaps = transactions.data?.gaps ?? [];
   return (
     <Page>
       <PageHeader
         title="Transactions"
         description="Producers that write atomically. A transaction that never finishes holds back every consumer that reads committed records past it. The coordinator aborts one that outlives its timeout; the ones it does not know are found below."
       />
+      <ClusterListGaps clusterId={clusterId} gaps={gaps} empty={transactions.data?.data.length === 0} />
       <DataTable
         label="Transactions"
         storageKey="kafka.transactions"
@@ -213,11 +216,15 @@ export function TransactionsView() {
           ) : undefined
         }
         empty={
-          <EmptyState
-            kind="empty"
-            title="No transactional producers"
-            description="A producer with a transactional id appears here once it has begun a transaction. None has, or the cluster keeps none."
-          />
+          gaps.length > 0 ? (
+            <ShortListEmpty gaps={gaps} nouns="transactions" />
+          ) : (
+            <EmptyState
+              kind="empty"
+              title="No transactional producers"
+              description="A producer with a transactional id appears here once it has begun a transaction. None has, or the cluster keeps none."
+            />
+          )
         }
       />
       {hanging.length > 0 ? (

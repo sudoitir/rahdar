@@ -216,7 +216,8 @@ class KafkaReadAsOneTest {
                 null,
                 6,
                 1000,
-                false);
+                false,
+                List.of());
     }
 
     private static PreviewView emptyPreview() {
@@ -232,7 +233,8 @@ class KafkaReadAsOneTest {
                 null,
                 null,
                 1000,
-                false);
+                false,
+                List.of());
     }
 
     private static Target topic() {

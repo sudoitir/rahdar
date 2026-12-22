@@ -7,6 +7,7 @@ import { useResourceGate } from '../../kernel/auth/useResourceGate.ts';
 import { ApiError } from '../../kernel/api/request.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
+import { ListGapNotice } from '../../ui/ListGapNotice.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import {
   useDeleteTopic,
@@ -32,9 +33,10 @@ export function PreviewWords({ planned }: Readonly<{ planned: TopicPreview }>) {
       <Text size="sm">{planned.note}</Text>
       <Text size="sm">
         {planned.groups.length === 0
-          ? 'No group has offsets on this topic.'
+          ? `No group${planned.gaps?.length ? ' this account may see' : ''} has offsets on this topic.`
           : `Groups that still have offsets: ${planned.groups.join(', ')}. Kafka deletes their committed offsets with the topic: if it is created again, each group starts from its reset policy (auto.offset.reset).`}
       </Text>
+      <ListGapNotice gaps={planned.gaps} />
       <Text size="sm">{count}</Text>
       {planned.overCap ? (
         <Text size="sm">

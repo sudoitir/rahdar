@@ -10,6 +10,7 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { Notice } from '../../ui/Notice.tsx';
+import { ListGapNotice } from '../../ui/ListGapNotice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { useCluster } from '../clusters/index.ts';
 import { parseCut, useTruncateDestination, type TruncateEffect } from './truncate.ts';
@@ -214,9 +215,10 @@ function EffectSummary({ effect }: Readonly<{ effect: TruncateEffect }>) {
         />
       ) : (
         <Text size="sm" c="dimmed">
-          No group loses a record it has not read.
+          {`No group${effect.gaps?.length ? ' this account may see' : ''} loses a record it has not read.`}
         </Text>
       )}
+      <ListGapNotice gaps={effect.gaps} />
     </Stack>
   );
 }

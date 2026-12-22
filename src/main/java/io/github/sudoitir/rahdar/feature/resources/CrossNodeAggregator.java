@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.feature.resources.ResourceViewMapper.SubscriptionKey;
 import io.github.sudoitir.rahdar.feature.resources.ResourceViewMapper.SubscriptionKinds;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionView;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
@@ -19,6 +20,7 @@ import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Totals;
@@ -57,6 +59,7 @@ public class CrossNodeAggregator {
     private final TeamIndex teams;
     private final ClusterKinds clusterKinds;
     private final ObjectProvider<DeadLetterLookup> deadLetterLookup;
+    private final ListGaps gaps;
 
     /** One subscription the caller may read, with what a list is filtered and sorted by. */
     record Listed(String name, Totals totals) {
@@ -75,6 +78,8 @@ public class CrossNodeAggregator {
         ResourceFilter readable = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
         DeadLetterLookup deadLetterQueues = deadLetterLookup.getIfAvailable();
         DeadLetterLookup.Lookup deadLetters = deadLetterQueues == null ? null : deadLetterQueues.of(clusterId);
+        List<ListGap> unmanaged = ListGaps.unmanaged(
+                nodes.nodes(clusterId), ListGaps.words(clusterKinds.registered(clusterId), ResourceClass.SUBSCRIPTION));
         return new PagedView<>(
                 views.stream()
                         .map(v -> v.withAccess(
@@ -90,7 +95,8 @@ public class CrossNodeAggregator {
                 page.page(),
                 page.pageSize(),
                 page.count(),
-                page.hasNext());
+                page.hasNext(),
+                gaps.of(clusterId, ResourceClass.SUBSCRIPTION.name(), unmanaged));
     }
 
     /**

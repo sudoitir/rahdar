@@ -1,8 +1,10 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
+import io.github.sudoitir.rahdar.platform.broker.ListVisibility.Hidden;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -30,7 +32,13 @@ class ClusterFeatureStore {
     /** What was stored. */
     record Stored(long revision, Instant assessedAt, boolean stale, List<Entry> entries) {}
 
+    /** What the brokers leave out of the lists for an account, by the account's digest (ADR-0301). */
+    record Look(String account, List<Hidden> hidden) {}
+
     private static final TypeReference<List<Entry>> ENTRIES = new TypeReference<>() {};
+    private static final TypeReference<List<Hidden>> HIDDEN = new TypeReference<>() {};
+
+    private static final String CLUSTER = "cluster";
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ObjectMapper mapper;
@@ -82,27 +90,59 @@ class ClusterFeatureStore {
 
     /** The revision of entries: a hash, so it changes only when they do. */
     long revisionOf(List<Entry> entries) {
-        return mapper.writeValueAsString(entries).hashCode() & 0xffffffffL;
+        return revisionOf(entries, List.of());
+    }
+
+    /** With nothing hidden it is the hash the previous release computes, so the two do not take turns changing it. */
+    private long revisionOf(List<Entry> entries, List<Hidden> hidden) {
+        String json = mapper.writeValueAsString(entries);
+        return (hidden.isEmpty() ? json : json + mapper.writeValueAsString(hidden)).hashCode() & 0xffffffffL;
+    }
+
+    /** The digest of the connection's accounts as they are stored now. */
+    @Transactional(readOnly = true)
+    String account(UUID clusterId) {
+        return jdbc.queryForObject("SELECT " + WriteEvidence.ACCOUNT, Map.of(CLUSTER, clusterId), String.class);
     }
 
     /**
-     * Stores the entries. The row changes only when the revision does or the row was stale; the answer says whether the
-     * revision moved, which is when a viewer needs telling.
+     * What the brokers leave out of the cluster's lists, as last found. What was found for another account does not
+     * count: a replica of the previous release edits a connection without knowing the column.
+     */
+    @Transactional(readOnly = true)
+    List<Hidden> gaps(UUID clusterId) {
+        return jdbc
+                .queryForList(
+                        "SELECT (list_gaps -> 'hidden')::text FROM cluster_feature_ledger"
+                                + " WHERE cluster_id = :cluster AND list_gaps ->> 'account' = " + WriteEvidence.ACCOUNT,
+                        Map.of(CLUSTER, clusterId),
+                        String.class)
+                .stream()
+                .findFirst()
+                .map(json -> mapper.readValue(json, HIDDEN))
+                .orElse(List.of());
+    }
+
+    /**
+     * Stores the entries, and what the brokers leave out of the lists when they were asked; otherwise the last answer
+     * stays. The answer says whether the revision moved, which is when a viewer needs telling.
      */
     @Transactional
-    boolean save(UUID clusterId, List<Entry> entries, Instant at) {
-        long revision = revisionOf(entries);
+    boolean save(UUID clusterId, List<Entry> entries, Optional<Look> look, Instant at) {
+        long revision = revisionOf(entries, look.map(Look::hidden).orElseGet(() -> gaps(clusterId)));
         Optional<Stored> before = load(clusterId);
         String json = encoded(entries);
         jdbc.update(
-                "INSERT INTO cluster_feature_ledger (assessed_at, revision, entries, cluster_id, stale)"
-                        + " VALUES (:at, :revision, CAST(:entries AS jsonb), :id, false)"
+                "INSERT INTO cluster_feature_ledger (assessed_at, revision, entries, list_gaps, cluster_id, stale)"
+                        + " VALUES (:at, :revision, CAST(:entries AS jsonb), CAST(:look AS jsonb), :id, false)"
                         + " ON CONFLICT (cluster_id) DO UPDATE SET assessed_at = EXCLUDED.assessed_at,"
-                        + " revision = EXCLUDED.revision, entries = EXCLUDED.entries, stale = false",
+                        + " revision = EXCLUDED.revision, entries = EXCLUDED.entries,"
+                        + " list_gaps = COALESCE(EXCLUDED.list_gaps, cluster_feature_ledger.list_gaps), stale = false",
                 new MapSqlParameterSource()
                         .addValue("at", Timestamp.from(at))
                         .addValue("revision", revision)
                         .addValue("entries", json)
+                        .addValue("look", look.map(mapper::writeValueAsString).orElse(null), Types.VARCHAR)
                         .addValue("id", clusterId));
         return before.isEmpty()
                 || before.get().revision() != revision

@@ -9,6 +9,8 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
+import { gapsOf } from '../../kernel/api/paging.ts';
+import { ClusterListGaps, ShortListEmpty } from '../clusters/index.ts';
 import { useGroups } from './api.ts';
 import { groupColumns } from './groupColumns.tsx';
 import type { GroupsSearch } from './search.ts';
@@ -37,12 +39,10 @@ export function GroupsView() {
   };
 
   const rows = groups.data?.pages.flatMap((p) => p.data) ?? [];
+  const gaps = gapsOf(groups.data?.pages);
   return (
     <Page fill>
-      <PageHeader
-        title="Consumer groups"
-        description="Every group of the cluster with its state, members and lag. Open one to see its partitions and members, or to reset its offsets."
-      />
+      <PageHeader title="Consumer groups" description="State, members and lag. Open a group to reset its offsets." />
       <Toolbar
         label="Group filters"
         start={
@@ -88,13 +88,14 @@ export function GroupsView() {
             >
               Load more groups
             </Button>
-          ) : (
+          ) : rows.length === 0 && gaps.length > 0 ? undefined : (
             <Text size="xs" c="dimmed">
               {rows.length === 1 ? '1 group' : `${rows.length} groups`}
             </Text>
           )
         }
       />
+      <ClusterListGaps clusterId={clusterId} gaps={gaps} empty={rows.length === 0 && !filtered} />
       <DataTable
         label="Consumer groups"
         storageKey="kafka.groups"
@@ -112,6 +113,8 @@ export function GroupsView() {
               description="Groups may still exist; none of them match the filter."
               onClearFilters={clear}
             />
+          ) : gaps.length > 0 ? (
+            <ShortListEmpty gaps={gaps} nouns="groups" />
           ) : (
             <EmptyState
               kind="empty"

@@ -177,6 +177,7 @@ it honest.
 | `ErrorState` | Names the cause and the next step, is announced as an alert, and offers Retry only where trying again can help. |
 | `LoadingState` | Names what loads and reserves its size, so nothing moves when it arrives; never a bare spinner. |
 | `Notice` | A titled fact to read before going on; `danger` is an alert, the other tones a status. |
+| `ListGapNotice` | Why a list may be short, and what to grant: a quiet line when rows may be missing, a warning when they are known to be. |
 | `StatusBadge` | A state in words; the tone only emphasises it, and nothing has a box. |
 | `Lane`, `WideLane`, `LaneAxis` | What arrives, waits and leaves, on one scale. |
 | `NodeGlyph` | A node as a tile: full, an outline or crossed out, with its words beside it. |

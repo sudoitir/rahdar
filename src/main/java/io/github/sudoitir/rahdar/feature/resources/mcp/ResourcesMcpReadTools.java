@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.resources.mcp;
 
 import io.github.sudoitir.rahdar.feature.resources.CrossNodeAggregator;
 import io.github.sudoitir.rahdar.feature.resources.PagedListService;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.mcp.McpArgs;
@@ -79,10 +80,11 @@ public class ResourcesMcpReadTools {
         // to the rows, so the window it is applied to is the widest one.
         boolean ofKind = kind != null && !kind.isBlank();
         ResourceQuery query = ResourceQuery.of(filter, 1, ofKind ? ResourceQuery.MAX_SIZE : limit + 1, null);
-        List<McpViews.ResourceRow> rows = rowsOf(clusterId, role, query);
-        List<McpViews.ResourceRow> wanted =
-                ofKind ? rows.stream().filter(r -> kind.trim().equals(r.kind())).toList() : rows;
-        return McpViews.Page.of(wanted, limit, orderedBy(role));
+        PagedView<McpViews.ResourceRow> page = rowsOf(clusterId, role, query);
+        List<McpViews.ResourceRow> wanted = ofKind
+                ? page.data().stream().filter(r -> kind.trim().equals(r.kind())).toList()
+                : page.data();
+        return McpViews.Page.of(wanted, limit, orderedBy(role)).withGaps(page.gaps());
     }
 
     private static String orderedBy(ListRole role) {
@@ -97,12 +99,13 @@ public class ResourcesMcpReadTools {
         };
     }
 
-    private List<McpViews.ResourceRow> rowsOf(UUID clusterId, ListRole role, ResourceQuery query) {
+    private PagedView<McpViews.ResourceRow> rowsOf(UUID clusterId, ListRole role, ResourceQuery query) {
         return switch (role) {
             // Subscriptions keep their own snapshot-backed path — they are aggregated from
             // subscription_snapshot, not fanned out live, and that is the cheap read.
             case SUBSCRIPTION ->
-                subscriptions.subscriptions(clusterId, query).data().stream()
+                subscriptions
+                        .subscriptions(clusterId, query)
                         .map(q -> new McpViews.ResourceRow(
                                 q.id(),
                                 q.kind(),
@@ -111,10 +114,9 @@ public class ResourcesMcpReadTools {
                                 q.nodesPresent() + "/" + q.nodesTotal() + " nodes",
                                 null,
                                 "destination=" + q.destination() + " consumers=" + q.totalConsumerCount(),
-                                q.backlog().value()))
-                        .toList();
+                                q.backlog().value()));
             case DESTINATION ->
-                lists.destinations(clusterId, query).data().stream()
+                lists.destinations(clusterId, query)
                         .map(a -> new McpViews.ResourceRow(
                                 a.id(),
                                 a.kind(),
@@ -123,14 +125,13 @@ public class ResourcesMcpReadTools {
                                 a.nodeName(),
                                 a.nodeId(),
                                 "subscriptions=" + a.subscriptionCount(),
-                                a.messageCount()))
-                        .toList();
+                                a.messageCount()));
             case ROUTE -> {
                 McpRouteRows routes = routeRows.getIfAvailable();
-                yield routes == null ? List.of() : routes.rows(clusterId, query);
+                yield routes == null ? PagedView.whole(List.of()) : routes.rows(clusterId, query);
             }
             case CONSUMER ->
-                lists.consumers(clusterId, query).data().stream()
+                lists.consumers(clusterId, query)
                         .map(c -> new McpViews.ResourceRow(
                                 c.id(),
                                 c.kind(),
@@ -140,10 +141,9 @@ public class ResourcesMcpReadTools {
                                 c.nodeId(),
                                 "subscription=" + c.subscription() + " " + PROTOCOL_LABEL + c.protocol() + " acked="
                                         + c.messagesAcknowledged(),
-                                c.messagesDelivered()))
-                        .toList();
+                                c.messagesDelivered()));
             case CHANNEL ->
-                lists.channels(clusterId, query).data().stream()
+                lists.channels(clusterId, query)
                         .map(x -> new McpViews.ResourceRow(
                                 x.id(),
                                 x.kind(),
@@ -152,10 +152,9 @@ public class ResourcesMcpReadTools {
                                 x.nodeName(),
                                 x.nodeId(),
                                 "user=" + x.user() + " producers=" + x.producerCount(),
-                                x.consumerCount()))
-                        .toList();
+                                x.consumerCount()));
             case CONNECTION ->
-                lists.connections(clusterId, query).data().stream()
+                lists.connections(clusterId, query)
                         .map(x -> new McpViews.ResourceRow(
                                 x.id(),
                                 x.kind(),
@@ -165,10 +164,9 @@ public class ResourcesMcpReadTools {
                                 x.nodeId(),
                                 "remote=" + x.remoteAddress() + " " + PROTOCOL_LABEL + x.protocol() + " client="
                                         + x.clientId(),
-                                x.channelCount()))
-                        .toList();
+                                x.channelCount()));
             case PRODUCER ->
-                lists.producers(clusterId, query).data().stream()
+                lists.producers(clusterId, query)
                         .map(x -> new McpViews.ResourceRow(
                                 x.id(),
                                 x.kind(),
@@ -177,8 +175,7 @@ public class ResourcesMcpReadTools {
                                 x.nodeName(),
                                 x.nodeId(),
                                 "destination=" + x.destination() + " " + PROTOCOL_LABEL + x.protocol(),
-                                x.messagesSent()))
-                        .toList();
+                                x.messagesSent()));
             default -> throw McpErrors.invalidParams("unsupported role");
         };
     }

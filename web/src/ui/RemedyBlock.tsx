@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { ActionIcon, CopyButton, Stack, Text, Tooltip } from '@mantine/core';
 import { IconCheck, IconCopy } from '@tabler/icons-react';
 
@@ -15,7 +15,7 @@ const MODE_WORDS = "This depends on the cluster's mode, not on its release or se
  * The text to copy, in a block of its own. The text wraps after a separator and scrolls sideways when one name is longer
  * than the block; the block is a keyboard-reachable region, and the copy button has its own column outside the text.
  */
-function Snippet({ code }: Readonly<{ code: string }>) {
+export function Snippet({ code, label = 'Snippet' }: Readonly<{ code: string; label?: string }>) {
   return (
     <div className={classes.snippet}>
       <pre
@@ -24,9 +24,19 @@ function Snippet({ code }: Readonly<{ code: string }>) {
         aria-readonly="true"
         aria-multiline="true"
         tabIndex={0}
-        aria-label="Snippet"
+        aria-label={label}
       >
-        <code>{breakable(code)}</code>
+        <code>
+          {code.split(/(?<=\s)(--[\w-]+)/).map((part, i) =>
+            i % 2 === 1 ? (
+              <span key={`${i}-${part}`} className={classes.flag}>
+                {part}
+              </span>
+            ) : (
+              <Fragment key={`${i}-${part}`}>{breakable(part)}</Fragment>
+            ),
+          )}
+        </code>
       </pre>
       <CopyButton value={code}>
         {({ copied, copy }) => (

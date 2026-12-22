@@ -50124,9 +50124,38 @@
           },
           "overCap" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why other groups than those listed may be affected. Absent when none is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "cap", "overCap" ]
+      },
+      "ListGap" : {
+        "type" : "object",
+        "properties" : {
+          "certain" : {
+            "type" : "boolean",
+            "description" : "True when rows are known to be missing, false when they may be."
+          },
+          "reason" : {
+            "type" : "string",
+            "description" : "Why, as a sentence to show as it is."
+          },
+          "grant" : {
+            "type" : [ "string", "null" ],
+            "description" : "What to allow the cluster's account; null when no right would help."
+          },
+          "snippet" : {
+            "type" : [ "string", "null" ],
+            "description" : "The command or configuration that allows it, when there is one."
+          }
+        },
+        "required" : [ "certain", "reason" ]
       },
       "KafkaPartitionsRequest" : {
         "type" : "object",
@@ -50733,6 +50762,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "pageSize" ]
@@ -51541,6 +51577,13 @@
           },
           "etag" : {
             "type" : "string"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why other groups than those listed may lose records. Absent when none is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         }
       },
@@ -53570,6 +53613,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -53624,6 +53674,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -53687,6 +53744,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -53776,6 +53840,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -53804,6 +53875,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -53918,6 +53996,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -54049,6 +54134,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -54145,6 +54237,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -54268,6 +54367,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -54576,6 +54682,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -55456,6 +55569,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -55479,6 +55599,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "pageSize" ]
@@ -55768,6 +55895,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -55796,6 +55930,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -55870,6 +56011,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -56007,6 +56155,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -56166,6 +56321,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "pageSize" ]
@@ -56271,6 +56433,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -56317,6 +56486,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -57485,6 +57661,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -57779,6 +57962,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -57807,6 +57997,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -57844,6 +58041,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -57892,6 +58096,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -58358,6 +58569,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -58459,6 +58677,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -58637,6 +58862,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -58690,6 +58922,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -58867,6 +59106,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -59691,6 +59937,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "pageSize" ]
@@ -59790,6 +60043,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "pageSize" ]
@@ -59854,6 +60114,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "pageSize" ]
@@ -60008,6 +60275,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "pageSize" ]
@@ -60036,6 +60310,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -60649,6 +60930,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -60672,6 +60960,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "pageSize" ]
@@ -60729,6 +61024,13 @@
           "unanswered" : {
             "type" : [ "string", "null" ],
             "description" : "Why sizes and lag are missing: the log directories were refused or a broker did not answer them. Every partition is still listed. Absent when every broker's log directories answered."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "pageSize" ]
@@ -60949,6 +61251,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "pageSize" ]
@@ -61022,6 +61331,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -61050,6 +61366,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -61110,6 +61433,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "pageSize" ]
@@ -61172,6 +61502,13 @@
           "sampledAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why the topics may be more than are listed. Absent when none is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "id", "members", "sampledAt", "state", "topics", "type" ]
@@ -61286,6 +61623,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -61431,6 +61775,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "pageSize" ]
@@ -62014,6 +62365,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -62222,6 +62580,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -62290,6 +62655,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -62318,6 +62690,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -62406,6 +62785,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -62570,6 +62956,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -62646,6 +63039,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -62724,6 +63124,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -62752,6 +63159,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -62981,6 +63395,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -63134,6 +63555,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -63225,6 +63653,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -63297,6 +63732,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -63533,6 +63975,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -63561,6 +64010,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -63646,6 +64102,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -63674,6 +64137,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -63702,6 +64172,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -63751,6 +64228,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -63879,6 +64363,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -64079,6 +64570,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
@@ -64131,6 +64629,13 @@
           },
           "hasNext" : {
             "type" : "boolean"
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]

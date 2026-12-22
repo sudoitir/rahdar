@@ -29,6 +29,7 @@ import { HoldToConfirm } from '../HoldToConfirm.tsx';
 import { IdentityBasisNote } from '../IdentityBasisNote.tsx';
 import { KindField } from '../KindField.tsx';
 import { Row, Rows } from '../ListRows.tsx';
+import { ListGapNotice, type ListGap } from '../ListGapNotice.tsx';
 import { LoadingState } from '../LoadingState.tsx';
 import { NodeOutcomeSummary } from '../NodeOutcomeSummary.tsx';
 import { GroupHeader } from '../graph/GroupHeader.tsx';
@@ -333,6 +334,18 @@ const grid = (props: Partial<Parameters<typeof DataTable<Queue>>[0]> = {}) => (
     {...(props as object)}
   />
 );
+
+const TOPICS_HIDDEN: ListGap = {
+  certain: false,
+  reason: 'Shows only the topics this account may see',
+  grant: 'Describe on every topic',
+  snippet:
+    "kafka-acls.sh --bootstrap-server <host:port> --add --allow-principal User:<account> --operation Describe --topic '*'",
+};
+const silent = (node: string): ListGap => ({
+  certain: true,
+  reason: `${node} did not answer. Its consumers are missing.`,
+});
 
 const noQueues = (
   <EmptyState
@@ -1242,6 +1255,12 @@ export const UI_DEMOS = {
         This list was read two minutes ago.
       </Notice>
     ),
+  },
+  'list-gap-notice': {
+    info: () => <ListGapNotice gaps={[TOPICS_HIDDEN]} />,
+    grant: () => <ListGapNotice gaps={[TOPICS_HIDDEN]} open action={<Button size="xs">Check again</Button>} />,
+    warning: () => <ListGapNotice gaps={[silent('broker-2')]} />,
+    many: () => <ListGapNotice gaps={['broker-2', 'broker-3', 'broker-4', 'broker-5', 'broker-6'].map(silent)} />,
   },
   'identity-basis-note': { configuration: () => <IdentityBasisNote basis="CONFIGURATION" /> },
   'replica-lag-notice': { lagging: () => <ReplicaLagNotice mayLag /> },

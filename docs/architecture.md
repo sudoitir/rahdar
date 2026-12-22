@@ -368,6 +368,10 @@ a write applied on the node that refused ends its refusal (ADR-0294). The sideba
 actions and API all follow it: what the cluster cannot do is hidden and listed in Supported features, a request for it
 is refused with 409, and unknown leaves a control enabled with the uncertainty stated (ADR-0049 D5).
 
+The same assessment asks, through a system's `ListVisibility`, what its brokers leave out of a list for the account, and
+stores it in the same row (`list_gaps`). A list adds the nodes it could not read, and every list envelope carries both as
+`gaps` (ADR-0301).
+
 Rahdar reaches every broker through the OpenBroker SDK (ADR-0203). `platform.broker`'s
 `BrokerGateway` opens one `ClusterConnection` per cluster with the cluster's system
 (`cluster.system`), Rahdar's credentials and SSL bundles, and a `RahdarCallInterceptor`

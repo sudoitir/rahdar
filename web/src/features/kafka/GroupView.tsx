@@ -16,6 +16,7 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
+import { ClusterListGaps, ShortListEmpty } from '../clusters/index.ts';
 import { useGroup, type GroupMember } from './api.ts';
 import { GroupDelete } from './GroupDelete.tsx';
 import { useResetGate } from './resetGate.ts';
@@ -98,6 +99,8 @@ export function GroupView() {
   }
   const data = group.data;
   const state = stateWords(data.state);
+  const gaps = data.gaps ?? [];
+  const noTopics = data.topics.length === 0;
   return (
     <Page>
       {header}
@@ -118,7 +121,10 @@ export function GroupView() {
       />
 
       <Section title="Partitions" description="Where the group is in each partition it holds an offset for.">
-        {data.topics.length === 0 ? (
+        <ClusterListGaps clusterId={clusterId} gaps={gaps} empty={noTopics} />
+        {noTopics && gaps.length > 0 ? (
+          <ShortListEmpty gaps={gaps} nouns="offsets" />
+        ) : noTopics ? (
           <EmptyState
             kind="empty"
             title="This group holds no offsets"

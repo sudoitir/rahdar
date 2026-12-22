@@ -12,6 +12,8 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
+import { gapsOf } from '../../kernel/api/paging.ts';
+import { ClusterListGaps } from '../clusters/index.ts';
 import { isKafkaAclRefusal } from './aclRefusal.ts';
 import { KafkaAclNotice } from './KafkaAclNotice.tsx';
 import { LogDirNotice } from './LogDirNotice.tsx';
@@ -21,6 +23,7 @@ import { Reassignments, ReplicationActions } from './ReplicaMoves.tsx';
 import type { ReplicationSearch } from './search.ts';
 
 const IN_SYNC = 'Every partition is in sync and on its preferred leader.';
+const IN_SYNC_SEEN = 'Every partition this account may see is in sync and on its preferred leader.';
 const FILTERED = 'No partition of this topic is under-replicated, offline, or off its preferred leader.';
 
 const rowKey = (row: PartitionRow) => `${row.topic}-${row.partition}`;
@@ -97,9 +100,10 @@ export function ReplicationView() {
     );
   }
 
+  const gaps = gapsOf(list.data.pages);
   let body;
   if (!filtered && rows.length === 0) {
-    body = <EmptyState kind="empty" title="In sync" description={IN_SYNC} />;
+    body = <EmptyState kind="empty" title="In sync" description={gaps.length > 0 ? IN_SYNC_SEEN : IN_SYNC} />;
   } else if (rows.length === 0) {
     body = (
       <EmptyState
@@ -170,6 +174,7 @@ export function ReplicationView() {
       />
       <ReplicationActions clusterId={clusterId} chosen={chosen} />
       {rows.length > 0 ? <LogDirNotice clusterId={clusterId} pages={list.data.pages} rows={rows} /> : null}
+      <ClusterListGaps clusterId={clusterId} gaps={gaps} />
       {body}
       <Reassignments clusterId={clusterId} />
     </Page>

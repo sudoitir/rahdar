@@ -20,9 +20,11 @@ import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Resources;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog.Accuracy;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.GroupRow;
@@ -42,6 +44,7 @@ class KafkaGroupsTest {
 
     private final Resources resources = mock(Resources.class);
     private final QueueSnapshots snapshots = mock(QueueSnapshots.class);
+    private final ListGaps gaps = mock(ListGaps.class);
     private final KafkaGroups groups;
 
     KafkaGroupsTest() {
@@ -49,7 +52,7 @@ class KafkaGroupsTest {
         ClusterConnection connection = mock(ClusterConnection.class);
         when(gateway.cluster(CLUSTER)).thenReturn(connection);
         when(connection.resources()).thenReturn(resources);
-        groups = new KafkaGroups(gateway, mock(ClusterAccessGuard.class), mock(KafkaAdminReads.class), snapshots);
+        groups = new KafkaGroups(gateway, mock(ClusterAccessGuard.class), mock(KafkaAdminReads.class), snapshots, gaps);
     }
 
     private static Resource group(String id, long members) {
@@ -146,5 +149,26 @@ class KafkaGroupsTest {
         assertThat(byId.get("g1").lag().accuracy()).isEqualTo(Accuracy.ESTIMATE);
         assertThat(byId.get("g2").lag().value()).isEqualTo(5);
         assertThat(byId.get("g3").lag().accuracy()).isEqualTo(Accuracy.UNAVAILABLE);
+    }
+
+    @Test
+    void whereTopicsMayBeHiddenALagSaysThatItMayLeaveThemOut() {
+        List<Resource> page = List.of(group("g1", 0), group("g2", 0), group("g3", 0));
+        when(resources.read(any(ResourceQuery.class)))
+                .thenReturn(Partial.complete(new ResourcePage(page, Optional.empty()), List.of()));
+        when(snapshots.forCluster(CLUSTER)).thenReturn(List.of(noLag("g1", "orders"), lag("g2", "orders", 7)));
+        when(gaps.any(CLUSTER, "kafka.group-topic")).thenReturn(true);
+        ListGap some = new ListGap(false, "Some groups", null, null);
+        when(gaps.of(CLUSTER, "kafka.group")).thenReturn(List.of(some));
+
+        CursorPage<GroupRow> result = groups.list(CLUSTER, null, null, null, null, 10);
+
+        assertThat(result.gaps()).containsExactly(some);
+        assertThat(result.data())
+                .extracting(r -> r.lag().reason())
+                .satisfiesExactly(
+                        g1 -> assertThat(g1).contains("on a topic this account may see"),
+                        g2 -> assertThat(g2).contains("an estimate", "may leave out topics"),
+                        g3 -> assertThat(g3).contains("on a topic this account may see"));
     }
 }

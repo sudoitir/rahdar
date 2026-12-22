@@ -1,6 +1,10 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
 import { clusterKey, request, type ApiError } from './request.ts';
+import type { components } from './schema.d.ts';
+
+/** Why a list may be shorter than the truth, and what to allow so that it is whole. */
+export type ListGap = components['schemas']['ListGap'];
 
 /** Generic paged envelope (`PagedView<T>` on the backend). */
 export interface PagedView<T> {
@@ -10,6 +14,8 @@ export interface PagedView<T> {
   /** The total across all pages; null where the server cannot know it. */
   count: number | null;
   hasNext: boolean;
+  /** Absent when nothing is known to be left out. */
+  gaps?: ListGap[];
 }
 
 /**
@@ -33,6 +39,14 @@ export interface CursorPage<T> {
   hasNext: boolean;
   /** Passed as `cursor` for the page after this one; null on the last page. */
   next: string | null;
+  /** Absent when nothing is known to be left out. */
+  gaps?: ListGap[];
+}
+
+/** Why a list read in several pages may be short, each reason once. */
+export function gapsOf(pages: readonly { gaps?: ListGap[] }[] | undefined): ListGap[] {
+  const gaps = (pages ?? []).flatMap((page) => page.gaps ?? []);
+  return gaps.filter((gap, i) => gaps.findIndex((g) => g.reason === gap.reason) === i);
 }
 
 /** The largest page the server allows (`ResourceQuery.MAX_SIZE`). */
