@@ -1,5 +1,6 @@
 import { Group, Text } from '@mantine/core';
 
+import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { MiddleTruncate } from '../../ui/table/index.ts';
 import type { FlowEdgeView, FlowNodeView } from './api.ts';
 import { edgeText } from './flowFormat.ts';
@@ -56,11 +57,7 @@ export function sourceCell(text: string) {
 /** What is wrong with a path, in words: colour only emphasises it. */
 export function faultsCell(faults: string[]) {
   if (faults.length === 0) return null;
-  return (
-    <Text span fw="strong" className={classes.alarm}>
-      {faults.join(', ')}
-    </Text>
-  );
+  return <StatusBadge tone="danger">{faults.join(', ')}</StatusBadge>;
 }
 
 /** A figure of a broker node's, or the word that says it is unknown or not yet measured. */
@@ -68,14 +65,14 @@ export function figureCell(text: string, stale: boolean) {
   return <span className={stale ? classes.stale : undefined}>{text}</span>;
 }
 
-/** The node's name, shortened in the middle, with the words "did not answer" beside it when its figures are unknown. */
+/** The node's name, shortened in the middle, with the words "no answer" beside it when its figures are unknown. */
 export function nodeNameCell(node: string, stale: boolean) {
   return (
     <Group gap="xs" wrap="nowrap">
       <MiddleTruncate text={node} />
       {stale ? (
-        <Text span size="xs" className={classes.stale}>
-          did not answer
+        <Text span size="xs" className={classes.stale} style={{ flexShrink: 0, whiteSpace: 'nowrap' }}>
+          no answer
         </Text>
       ) : null}
     </Group>

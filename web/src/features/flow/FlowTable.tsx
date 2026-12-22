@@ -152,7 +152,7 @@ function NoPaths({
       <EmptyState
         kind="filtered"
         title="No path matches this focus and these layers"
-        description="Paths exist on this cluster, but none is left once the view is narrowed to the focus and the layers you chose. Clear them to see every shown path again."
+        description="Clear them to see every shown path."
         onClearFilters={onClearFilters}
       />
     );
@@ -162,7 +162,7 @@ function NoPaths({
       <EmptyState
         kind="unreachable"
         title="No paths to list, and some nodes did not answer"
-        description="There may be paths here that Rahdar cannot currently see. These nodes did not answer the last sweep, so this is an incomplete view rather than a cluster with no flow."
+        description="These nodes did not answer the last sweep, so paths may be missing here."
         nodes={unreachable}
       />
     );
@@ -171,7 +171,7 @@ function NoPaths({
     <EmptyState
       kind="empty"
       title="No paths to list"
-      description="A path is one hop of a message's journey: a client producing to a destination, a destination routing to a subscription, a subscription consumed by a client. Rahdar draws a path once it sees a producer, a consumer or a binding on this cluster, so an empty table means none has been seen yet."
+      description="One appears once Rahdar sees a producer, a consumer or a binding on this cluster."
     />
   );
 }
