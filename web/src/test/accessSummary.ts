@@ -8,6 +8,8 @@ const UNIVERSE = [
   'destination:read',
   'alert:read',
   'alert:write',
+  'approval:decide',
+  'approval:manage',
   'audit:export',
   'audit:read',
   'capture:write',

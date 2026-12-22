@@ -48104,6 +48104,11 @@
           "etag" : {
             "type" : "string",
             "description" : "Pins what this shows. Send it to run the operation."
+          },
+          "cancelsRequests" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "How many open requests it cancels, because it deletes the last approval policy. Null for every other change."
           }
         },
         "required" : [ "display", "effect", "etag", "outcome", "reversible", "summary", "traits", "type", "typeVersion" ]
@@ -58062,6 +58067,11 @@
             "type" : "integer",
             "format" : "int32",
             "description" : "How many live instances run an older release that ignores the built-in policies and runs changes without approval."
+          },
+          "policyApprovers" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "While there is no policy and no plugin decides, how many people hold approval:decide for the whole installation, so could approve what a first policy holds. Null otherwise: approvers says it then."
           }
         },
         "required" : [ "approvers", "armed", "attached", "breakGlass", "enforcing", "quorate", "ungatedReplicas" ]

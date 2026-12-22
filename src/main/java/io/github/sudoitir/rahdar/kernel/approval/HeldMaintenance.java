@@ -245,6 +245,14 @@ public class HeldMaintenance {
         return cancelOpen("provider_id = ?", BuiltInApprovalProvider.ID, detail);
     }
 
+    /** How many requests {@link #cancelBuiltIn} would cancel now. */
+    public int openBuiltIn() {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM held_operation WHERE provider_id = ? AND state IN ('HELD', 'APPROVED')",
+                Integer.class,
+                BuiltInApprovalProvider.ID);
+    }
+
     /** Cancels every open request that matches, in the caller's transaction; how many. */
     private int cancelOpen(String where, String arg, String detail) {
         int cancelled = 0;

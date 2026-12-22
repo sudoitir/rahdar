@@ -84,8 +84,8 @@ describe('PurgeSubscription on a subscription row', () => {
     teamHoldsPurge(false);
     purge({ allowedActions: ['subscription:read'] });
 
-    await new Promise((resolve) => setTimeout(resolve, 100));
-    expect(screen.queryByRole('menuitem', { name: /Purge messages/ })).not.toBeInTheDocument();
+    await screen.findByRole('menu');
+    await waitFor(() => expect(screen.queryByRole('menuitem', { name: /Purge messages/ })).not.toBeInTheDocument());
   });
 
   it('is left out on a kind its system cannot purge, whatever the permission (ADR-0258)', async () => {
