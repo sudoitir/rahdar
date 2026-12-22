@@ -13,13 +13,19 @@ import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ClusterRow;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.DeadLetterState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.DeadLetters;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateAccuracy;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FlowRate;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Freshness;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FreshnessState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Measure;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.NodeCount;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.NodePeer;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Rate;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RatePoint;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RateState;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNode;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNodeRole;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNodeState;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SinceKind;
 import io.github.sudoitir.rahdar.feature.overview.ClusterOverviewService.Budgets;
 import io.github.sudoitir.rahdar.feature.overview.web.OverviewViews.ClusterOverviewView;
 import io.github.sudoitir.rahdar.feature.overview.web.OverviewViews.OverviewAccuracy;
@@ -133,6 +139,16 @@ class ClusterOverviewServiceTest {
         return n;
     }
 
+    private static final SilentNode SILENT = new SilentNode(
+            UUID.randomUUID(),
+            "b2",
+            SilentNodeState.NO_ANSWER,
+            NOW,
+            SinceKind.EXACT,
+            null,
+            List.of(new NodePeer("b1", true)),
+            SilentNodeRole.BACKUP);
+
     private ClusterFigures figures(boolean inFlight, long backlog, int firing) {
         return figures(inFlight, backlog, firing, ReachState.REACHABLE);
     }
@@ -158,7 +174,10 @@ class ClusterOverviewServiceTest {
                 new DeadLetters(DeadLetterState.OK, 0L, null),
                 firing,
                 null,
-                false);
+                false,
+                new FlowRate(2.5, RateState.OK, null, false),
+                new FlowRate(null, RateState.NOT_REPORTED, "Not reported.", false),
+                List.of(SILENT));
         return new ClusterFigures(row, List.of(), 0, NOW, inFlight, true, true, true, true);
     }
 
@@ -446,6 +465,9 @@ class ClusterOverviewServiceTest {
         assertThat(v.activity().items().get(1).actor()).isEqualTo("maryam");
         assertThat(v.activity().items().get(1).path()).isEqualTo("audit?event=99121");
         assertThat(v.activity().items().get(1).words()).isEqualTo("Queue purge orders.dlq");
+        assertThat(v.activity().items().get(1).action()).isEqualTo("queue.purge");
+        assertThat(v.activity().items().get(1).target()).isEqualTo("orders.dlq");
+        assertThat(v.activity().items().get(0).action()).isNull();
         assertThat(v.activity().state()).isEqualTo(OverviewSectionState.OK);
     }
 
@@ -608,7 +630,10 @@ class ClusterOverviewServiceTest {
                 r.deadLetters(),
                 null,
                 null,
-                false);
+                false,
+                r.arriving(),
+                r.leaving(),
+                r.silentNodes());
         when(estate.cluster(id))
                 .thenReturn(new ClusterFigures(noAlerts, List.of(), 0, NOW, true, true, true, true, true));
 
@@ -618,6 +643,28 @@ class ClusterOverviewServiceTest {
         assertThat(firing.accuracy()).isEqualTo(OverviewAccuracy.WITHHELD);
         assertThat(firing.value()).isNull();
         assertThat(firing.reason()).isEqualTo("Needs alert:read on this cluster.");
+    }
+
+    @Test
+    void theClustersRatesAndSilentNodesAreTheDashboards() {
+        ClusterOverviewView v = service().overview(id);
+
+        assertThat(v.figures().arriving().perSecond()).isEqualTo(2.5);
+        assertThat(v.figures().leaving().perSecond()).isNull();
+        assertThat(v.figures().leaving().state()).isEqualTo(RateState.NOT_REPORTED);
+        assertThat(v.health().silentNodes()).containsExactly(SILENT);
+    }
+
+    @Test
+    void ratesThatCouldNotBeReadAreUnavailableNeverZero() {
+        when(estate.cluster(id)).thenThrow(new IllegalStateException("db"));
+
+        ClusterOverviewView v = service().overview(id);
+
+        assertThat(v.figures().arriving().perSecond()).isNull();
+        assertThat(v.figures().arriving().state()).isEqualTo(RateState.UNAVAILABLE);
+        assertThat(v.figures().arriving().reason()).isEqualTo("The figures could not be read.");
+        assertThat(v.health().silentNodes()).isEmpty();
     }
 
     @Test

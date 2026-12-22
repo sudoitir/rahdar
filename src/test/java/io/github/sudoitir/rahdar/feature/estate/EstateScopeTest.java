@@ -58,7 +58,10 @@ class EstateScopeTest {
                 true,
                 List.of(),
                 List.of(),
-                new DeadLetterCache.Entry(Map.of(), null, null, false));
+                new DeadLetterCache.Entry(Map.of(), null, null, false),
+                true,
+                List.of(),
+                List.of());
     }
 
     private static Digest healthy(String name) {
