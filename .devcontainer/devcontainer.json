@@ -15,7 +15,7 @@
       "installMaven": "true"
     },
     "ghcr.io/devcontainers/features/node:1": {
-      "version": "22"
+      "version": "26"
     },
     "ghcr.io/devcontainers/features/docker-in-docker:2": {},
     "ghcr.io/guiyomh/features/just:0": {}
