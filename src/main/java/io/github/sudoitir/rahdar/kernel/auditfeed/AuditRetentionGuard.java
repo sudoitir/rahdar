@@ -109,7 +109,8 @@ public class AuditRetentionGuard {
     private AuditPosition floor() {
         return jdbc
                 .query(
-                        "SELECT pos_txid::text, pos_seq FROM audit_receiver ORDER BY pos_txid, pos_seq LIMIT 1",
+                        // Named with its table: a bare pos_txid is the text in the select list, which puts 10 before 9.
+                        "SELECT pos_txid::text, pos_seq FROM audit_receiver r ORDER BY r.pos_txid, r.pos_seq LIMIT 1",
                         (rs, i) -> new AuditPosition(Long.parseLong(rs.getString(1)), rs.getLong(2)))
                 .stream()
                 .findFirst()

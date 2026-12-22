@@ -18,7 +18,12 @@ counter has caught up.
   stay below. The offset is in `commit_counter`, with the start time of the server it is for.
 - **The first write after any server start raises the offset** above every position given out before, by 2^32. The check is in
   the function the triggers call, so no boot order, replica or tool can write a record before it. A plain restart is not told
-  from a restore: a 64-bit number has room for two billion of them.
+  from a restore: a 64-bit number has room for two billion of them. The invariant: no position is above `reached` + 2^31,
+  because the function moves `reached` before it gives one out there, and the first position after a start is at or above
+  `reached` + 2^32, whatever the server's counter is.
+- **Readers order by the number.** They select `pos_txid::text`, and a bare `ORDER BY pos_txid` then means that text, in
+  which 10 comes before 9. The feed and the retention floor name the table's column. The first raise of the offset always adds
+  digits, so without this it would mix new records with waiting ones.
 - **The upgrade looks at what is stored, once.** When the server is behind it, the offset starts above it. Otherwise it stays
   0, and replicas of the previous release deliver as before.
 - **Records an earlier restore misplaced get a new position**, 500 to a transaction, before the new release starts. Read by
@@ -50,6 +55,8 @@ counter has caught up.
 - Records the purge removed unsent after an earlier restore are gone, and no gap is written for them. How many they were is
   not known: a sequence number is used for each change of a record, an id is also used up by an insert that failed, and
   where the ids stood at the restore is lost with the records from before it.
+- Releases before this one ordered positions as text. Records they skipped when positions gained a digit, with more than one
+  batch waiting, look delivered and are not sent.
 - A purge batch of the previous release that read the receivers just before the temporary one was added can still delete
   misplaced records. It is one batch, once, and only of records past the audit retention.
 - When neither a record nor a cursor from before a restore is left, the restore cannot be found.

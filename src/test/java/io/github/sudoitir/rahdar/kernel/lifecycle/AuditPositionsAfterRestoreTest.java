@@ -21,6 +21,7 @@ import java.sql.Statement;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ExecutorService;
@@ -38,6 +39,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 class AuditPositionsAfterRestoreTest {
 
     private static final String RECEIVER = "receiver";
+
+    /** How far above {@code commit_counter.reached} positions may be before it moves. */
+    private static final long GIVEN_OUT = 1L << 31;
 
     @Test
     void aRestoredTrailGoesOnWhereItsReceiverStopped() {
@@ -233,6 +237,89 @@ class AuditPositionsAfterRestoreTest {
         assertThat(actionsAfter(database, before)).containsExactly("first", "second");
     }
 
+    /** The invariant of ADR-0296, for a server that counts from below, from above and from the edge of what was given out. */
+    @Test
+    void everyPositionAfterAStartIsAboveEveryPositionBeforeIt() {
+        DataSource database = RestoredDatabase.source();
+        RestoredDatabase.migrate(database);
+        TestPartitions.ensureBack(new JdbcTemplate(database));
+        long counter = RestoredDatabase.counter(database);
+        for (long reached : List.of(0L, counter - 1, counter, counter + 1, GIVEN_OUT, 1_000_000_000_000L)) {
+            for (long offset : List.of(0L, 2 * GIVEN_OUT, 1_000_000_000_000L)) {
+                counter(database, "epoch", reached, offset);
+
+                assertThat(record(database, "after", "0 minutes").txid())
+                        .as("reached %d, offset %d", reached, offset)
+                        .isGreaterThan(reached + GIVEN_OUT);
+            }
+        }
+    }
+
+    @Test
+    void positionsGoOnWhereAsManyAsAreAllowedWereGivenOut() {
+        DataSource database = RestoredDatabase.source();
+        RestoredDatabase.migrate(database);
+        TestPartitions.ensureBack(new JdbcTemplate(database));
+        long reached = 1_000_000_000_000L;
+        counter(database, null, reached, reached + GIVEN_OUT - RestoredDatabase.counter(database) - 20);
+
+        AuditPosition last = AuditPosition.START;
+        for (int i = 0; i < 40; i++) {
+            AuditPosition next = record(database, "on-the-edge", "0 minutes");
+            assertThat(next).isGreaterThan(last);
+            last = next;
+        }
+
+        assertThat(last.txid()).isGreaterThan(reached + GIVEN_OUT);
+        assertThat(new JdbcTemplate(database).queryForObject("SELECT reached FROM commit_counter", Long.class))
+                .isGreaterThan(reached);
+        new JdbcTemplate(database).update("UPDATE commit_counter SET server_started = 'epoch'");
+        assertThat(record(database, "after", "0 minutes")).isGreaterThan(last);
+    }
+
+    /** As text, 10000000000 comes before 9999999999: a batch of the later records would leave the earlier ones behind. */
+    @Test
+    void aBatchHoldsTheEarliestRecordsWhenPositionsGainADigit() {
+        DataSource database = RestoredDatabase.source();
+        RestoredDatabase.migrate(database);
+        TestPartitions.ensureBack(new JdbcTemplate(database));
+        long digit = 10_000_000_000L;
+        counter(database, null, digit, digit - RestoredDatabase.counter(database) - 20);
+        AuditPosition first = record(database, "r1", "0 minutes");
+        List<String> rest = new ArrayList<>();
+        for (int i = 2; i <= 40; i++) {
+            rest.add("r" + i);
+            record(database, "r" + i, "0 minutes");
+        }
+        AuditPosition last = lastPosition(database);
+        assertThat(first.txid()).isLessThan(digit);
+        assertThat(last.txid()).isGreaterThan(digit);
+
+        assertThat(new AuditFeed(new JdbcTemplate(database)).after(AuditPosition.START, 2))
+                .extracting(AuditRecord::action)
+                .containsExactly("r1", "r2");
+        assertThat(actionsAfter(database, first)).isEqualTo(rest);
+
+        // Retention waits for the receiver that is behind, not for the one whose position reads first.
+        receiverAt(database, first);
+        new JdbcTemplate(database)
+                .update(
+                        "INSERT INTO audit_receiver (plugin_id, pos_txid, pos_seq) VALUES ('ahead', ?::text::xid8, ?)",
+                        Long.toString(last.txid()),
+                        last.seq());
+        assertThat(purgeable(database)).isEqualTo(1);
+    }
+
+    /** A null start time is this server's own. */
+    private static void counter(DataSource database, String serverStarted, long reached, long offset) {
+        new JdbcTemplate(database)
+                .update(
+                        "UPDATE commit_counter SET server_started = coalesce(?::timestamptz, pg_postmaster_start_time()), reached = ?, txid_offset = ?",
+                        serverStarted,
+                        reached,
+                        offset);
+    }
+
     private static AuditPosition record(DataSource database, String action, String age) {
         return new JdbcTemplate(database)
                 .queryForObject(
@@ -251,7 +338,7 @@ class AuditPositionsAfterRestoreTest {
     private static AuditPosition lastPosition(DataSource database) {
         return new JdbcTemplate(database)
                 .queryForObject(
-                        "SELECT pos_txid::text, pos_seq FROM audit_event ORDER BY pos_txid DESC, pos_seq DESC LIMIT 1",
+                        "SELECT pos_txid::text, pos_seq FROM audit_event e ORDER BY e.pos_txid DESC, e.pos_seq DESC LIMIT 1",
                         (rs, i) -> new AuditPosition(Long.parseLong(rs.getString(1)), rs.getLong(2)));
     }
 
