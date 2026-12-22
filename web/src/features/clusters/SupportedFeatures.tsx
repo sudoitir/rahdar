@@ -171,7 +171,7 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
     setHighlighted(target);
     const timer = window.setTimeout(() => setHighlighted(null), 1200);
     return () => window.clearTimeout(timer);
-  }, [target, features !== undefined]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [target, features !== undefined]); // oxlint-disable-line react-hooks/exhaustive-deps
 
   if (cluster.isError) return <ErrorState error={cluster.error} onRetry={() => void cluster.refetch()} />;
   if (!features || !cluster.data) return <LoadingState label="Loading what this cluster can do" blockSize="24rem" />;

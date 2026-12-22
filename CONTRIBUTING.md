@@ -14,7 +14,7 @@ Thanks for looking. Rahdar ships stable releases, and the API and plugin contrac
 just            # list tasks
 just up         # dev stack (Postgres + Artemis primary/backup + Rahdar)
 just verify     # what CI runs
-just fmt        # Palantir Java Format (Spotless) + eslint --fix
+just fmt        # Palantir Java Format (Spotless) + oxlint --fix
 ```
 
 - JDK 25, Node 24, Docker. Or open the dev container (`.devcontainer/`).

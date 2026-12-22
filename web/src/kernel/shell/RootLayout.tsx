@@ -159,7 +159,7 @@ export function RootLayout() {
       search: (location.search ?? {}) as Record<string, unknown>,
     });
     // The search is part of the place, but a filter typed into it is not worth a write per keystroke.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [placeCluster, placeName, placeLabel, location.pathname]);
 
   useHotkeys([['mod+B', toggle]]);
