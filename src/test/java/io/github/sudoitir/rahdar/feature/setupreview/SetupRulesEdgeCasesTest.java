@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.setupreview;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -90,10 +91,10 @@ class SetupRulesEdgeCasesTest {
     }
 
     private static List<String> codes(SetupRules.Result r) {
-        return r.findings().stream().map(Finding::code).toList();
+        return r.findings().stream().map(SetupFinding::code).toList();
     }
 
-    private static Finding only(SetupRules.Result r, String code) {
+    private static SetupFinding only(SetupRules.Result r, String code) {
         return r.findings().stream()
                 .filter(f -> f.code().equals(code))
                 .findFirst()
@@ -313,7 +314,7 @@ class SetupRulesEdgeCasesTest {
 
         N[] mixed = cluster();
         mixed[1].broker.put("Version", "2.43.0");
-        Finding f = only(evaluate(mixed), "CLUSTER_VERSION_SKEW");
+        SetupFinding f = only(evaluate(mixed), "CLUSTER_VERSION_SKEW");
         assertThat(f.title()).contains("2.44.0").contains("2.43.0");
         assertThat(f.evidence()).hasSize(2);
     }
@@ -449,7 +450,7 @@ class SetupRulesEdgeCasesTest {
                 + "{\"name\":\"invm\",\"factoryClassName\":\"InVMConnectorFactory\",\"params\":{\"host\":\"localhost\"}},"
                 + "{\"name\":\"fine\",\"factoryClassName\":\"Netty\",\"params\":{\"host\":\"broker-1.internal\"}}]");
 
-        Finding f = only(evaluate(n), "CLUSTER_LOOPBACK_CONNECTOR");
+        SetupFinding f = only(evaluate(n), "CLUSTER_LOOPBACK_CONNECTOR");
 
         assertThat(f.evidence()).singleElement().satisfies(e -> {
             assertThat(e.key()).isEqualTo("connector noHost / host");
@@ -484,7 +485,7 @@ class SetupRulesEdgeCasesTest {
                         + "{\"name\":\"off\",\"factoryClassName\":\"Netty\",\"params\":{\"sslEnabled\":\"false\"}},"
                         + "{\"name\":\"tls\",\"factoryClassName\":\"Netty\",\"params\":{\"sslEnabled\":\"TRUE\"}}]");
 
-        Finding f = only(evaluate(n), "SECURITY_PLAINTEXT_ACCEPTOR");
+        SetupFinding f = only(evaluate(n), "SECURITY_PLAINTEXT_ACCEPTOR");
 
         assertThat(f.evidence()).extracting(e -> e.value()).containsExactly("(not set)", "false");
 

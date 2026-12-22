@@ -36,6 +36,7 @@ exports[`the sidebar of each system > lists these views on a Kafka cluster 1`] =
   [
     "configuration",
     [
+      "Setup review",
       "Settings",
       "ACLs",
       "Client quotas",

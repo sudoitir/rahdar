@@ -3,6 +3,11 @@ package io.github.sudoitir.rahdar.platform.scrape;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
+import io.github.sudoitir.openbroker.model.KindId;
+import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.rahdar.kernel.core.KindName;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKindStore;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.TestPartitions;
 import java.sql.Timestamp;
@@ -34,6 +39,9 @@ class MetricSamplesTest extends PostgresIntegrationTest {
     @Autowired
     NamedParameterJdbcTemplate jdbc;
 
+    @Autowired
+    ClusterKindStore kinds;
+
     private final UUID clusterId = UUID.randomUUID();
     private final UUID nodeId = UUID.randomUUID();
 
@@ -48,6 +56,7 @@ class MetricSamplesTest extends PostgresIntegrationTest {
     @AfterEach
     void cleanUp() {
         jdbc.update("DELETE FROM metric_sample WHERE cluster_id = :c", Map.of("c", clusterId));
+        jdbc.update("DELETE FROM cluster WHERE id = :c", Map.of("c", clusterId));
     }
 
     private void sample(String metric, Instant ts, double value) {
@@ -98,6 +107,46 @@ class MetricSamplesTest extends PostgresIntegrationTest {
 
         assertThat(buckets).hasSize(1);
         assertThat(buckets.get(0).value()).isEqualTo(150.0 / 60.0); // (100 + 50) messages over the bucket
+    }
+
+    @Test
+    void whatArrivesOnATopicIsCountedOnceHoweverManyGroupsReadIt() {
+        jdbc.update(
+                "INSERT INTO cluster (id, name, system) VALUES (:id, :name, 'kafka')",
+                Map.of("id", clusterId, "name", "c-" + clusterId));
+        kinds.replace(
+                clusterId,
+                List.of(
+                        new KindInfo(
+                                KindId.of("kafka.group-topic"),
+                                new KindName("Group on topic", "Groups on topics"),
+                                ResourceClass.SUBSCRIPTION,
+                                null),
+                        new KindInfo(
+                                KindId.of("kafka.partition"),
+                                new KindName("Partition", "Partitions"),
+                                ResourceClass.PARTITION,
+                                null)));
+        Instant base = Instant.parse("2026-01-01T00:00:00Z");
+        for (String group : List.of("billing/orders", "search/orders", "billing/returns")) {
+            sample("openbroker.enqueued", group, base, 1000.0);
+            sample("openbroker.enqueued", group, base.plusSeconds(20), 1040.0);
+            sample("openbroker.enqueued", group, base.plusSeconds(40), 1060.0);
+            sample("openbroker.acknowledged", group, base, 0.0);
+            sample("openbroker.acknowledged", group, base.plusSeconds(40), 30.0);
+        }
+
+        List<MetricSamples.ClusterBucket> rates = repository.rateSeriesByCluster(
+                List.of(clusterId),
+                List.of("openbroker.enqueued", "openbroker.acknowledged"),
+                base,
+                base.plusSeconds(60),
+                Duration.ofSeconds(60));
+
+        // 60 on each of two topics came in; each of three groups has read 30 of what it reads.
+        assertThat(rates)
+                .extracting(MetricSamples.ClusterBucket::metric, MetricSamples.ClusterBucket::value)
+                .containsExactlyInAnyOrder(tuple("openbroker.enqueued", 2.0), tuple("openbroker.acknowledged", 1.5));
     }
 
     @Test

@@ -20,7 +20,7 @@ export const FEATURE = {
   resourcesProducers: 'resources.producers',
   artemisConfiguration: 'artemis.configuration',
   artemisConfigDiff: 'artemis.config-diff',
-  artemisSetupReview: 'artemis.setup-review',
+  setupReview: 'setup-review',
   routing: 'routing',
   requestReply: 'request-reply',
   eventsLive: 'events.live',

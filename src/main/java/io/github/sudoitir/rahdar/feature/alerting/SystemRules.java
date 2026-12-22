@@ -25,13 +25,21 @@ final class SystemRules {
             ARTEMIS,
             Set.of("SPLIT_BRAIN", "NODE_DOWN", "REPLICATION_BEHIND", "CLOCK_SKEW", "CONFIG_DRIFT", "SETUP_RISK"),
             ACTIVEMQ,
-            Set.of("SPLIT_BRAIN", "NODE_DOWN"));
+            Set.of("SPLIT_BRAIN", "NODE_DOWN"),
+            "kafka",
+            Set.of("SETUP_RISK"));
 
     private static final Map<String, Set<String>> METRICS = Map.of(
             ARTEMIS,
             Set.of(SlowConsumerCondition.METRIC),
+            "rabbitmq",
+            Set.of(SlowConsumerCondition.METRIC),
             ACTIVEMQ,
-            Set.of(NodeLoadCondition.MEMORY, NodeLoadCondition.STORE, NodeLoadCondition.TEMP_STORE));
+            Set.of(
+                    SlowConsumerCondition.METRIC,
+                    NodeLoadCondition.MEMORY,
+                    NodeLoadCondition.STORE,
+                    NodeLoadCondition.TEMP_STORE));
 
     private static final Map<String, String> NAMES =
             Map.of("kafka", "Kafka", "rabbitmq", "RabbitMQ", ARTEMIS, "Artemis", ACTIVEMQ, "ActiveMQ Classic");

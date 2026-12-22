@@ -55,7 +55,7 @@ public interface ClusterSignalSource {
      *     {@code broker-event}
      * @param words what it says, in a sentence for people
      * @param atExact true when {@code at} is a recorded time, false when it is when this server first saw it
-     * @param path relative to the cluster, such as {@code alerts} or {@code artemis/setup-review}; or null
+     * @param path relative to the cluster, such as {@code alerts} or {@code setup-review}; or null
      */
     record ClusterSignal(
             String id,

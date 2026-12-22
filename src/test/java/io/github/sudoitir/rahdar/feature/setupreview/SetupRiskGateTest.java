@@ -13,6 +13,9 @@ import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
+import io.github.sudoitir.rahdar.platform.clusters.SetupCategory;
+import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
+import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.GateProbe;
@@ -69,7 +72,7 @@ class SetupRiskGateTest extends PostgresIntegrationTest {
                 .getId();
         probe = new GateProbe(jdbc);
         probe.signIn("*");
-        found(Severity.WARNING);
+        found(SetupSeverity.WARNING);
     }
 
     @AfterEach
@@ -85,10 +88,10 @@ class SetupRiskGateTest extends PostgresIntegrationTest {
                 clusterId);
     }
 
-    private void found(Severity severity) {
-        Finding finding = new Finding(
+    private void found(SetupSeverity severity) {
+        SetupFinding finding = new SetupFinding(
                 CODE,
-                Category.DURABILITY,
+                SetupCategory.DURABILITY,
                 severity,
                 SetupRules.CLUSTER,
                 "A single pair",
@@ -99,7 +102,7 @@ class SetupRiskGateTest extends PostgresIntegrationTest {
                 List.of(),
                 false);
         SetupFindingEntity row = new SetupFindingEntity(clusterId, CODE, SetupRules.CLUSTER, Instant.now());
-        row.seen(severity.name(), Category.DURABILITY.name(), mapper.writeValueAsString(finding), Instant.now());
+        row.seen(severity.name(), SetupCategory.DURABILITY.name(), mapper.writeValueAsString(finding), Instant.now());
         findings.save(row);
     }
 
@@ -132,7 +135,7 @@ class SetupRiskGateTest extends PostgresIntegrationTest {
     void aFindingThatGotWorseIsAnotherDecision() {
         SetupRiskAcceptParams asked = reviews.planAccept(clusterId, ACCEPT);
         String before = reviews.stateNow(asked);
-        found(Severity.CRITICAL);
+        found(SetupSeverity.CRITICAL);
 
         assertThat(reviews.stateNow(asked)).isNotEqualTo(before);
         assertThatThrownBy(() -> reviews.replay(asked)).isInstanceOf(StalePreviewException.class);

@@ -64,6 +64,7 @@ import io.github.sudoitir.rahdar.platform.scrape.Arrivals;
 import io.github.sudoitir.rahdar.platform.scrape.Arrivals.Arrived;
 import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
+import io.github.sudoitir.rahdar.platform.scrape.LogProgress;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
@@ -181,6 +182,9 @@ class UnattendedAgreementTest {
                 events,
                 mock(CurrentRates.class),
                 mock(OldestWaiting.class),
+                mock(LogProgress.class),
+                snapshots,
+                extensions,
                 cadence,
                 new ConsumerHealthProperties(0.01, 1, Duration.ofMinutes(10)),
                 access,
@@ -284,6 +288,7 @@ class UnattendedAgreementTest {
                         access,
                         permissions,
                         extensions,
+                        kinds,
                         judge,
                         CLOCK)
                 .graph(CLUSTER, FlowQuery.of(null, 1, FlowQuery.Rank.BACKLOG, 40, FlowQuery.GroupBy.CLIENT_ID, "NONE"));

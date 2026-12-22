@@ -1,6 +1,10 @@
 package io.github.sudoitir.rahdar.feature.setupreview;
 
-import io.github.sudoitir.rahdar.feature.setupreview.Finding.Evidence;
+import io.github.sudoitir.rahdar.platform.clusters.SetupCategory;
+import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
+import io.github.sudoitir.rahdar.platform.clusters.SetupFinding.Evidence;
+import io.github.sudoitir.rahdar.platform.clusters.SetupNotAssessed;
+import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -80,7 +84,10 @@ public final class SetupRules {
     private SetupRules() {}
 
     public record Result(
-            List<Finding> findings, List<NotAssessed> notAssessed, boolean clusterEvaluated, Set<String> evaluated) {}
+            List<SetupFinding> findings,
+            List<SetupNotAssessed> notAssessed,
+            boolean clusterEvaluated,
+            Set<String> evaluated) {}
 
     /** The HA policy family a {@code HAPolicy} string names. */
     enum HaFamily {
@@ -153,7 +160,7 @@ public final class SetupRules {
         }
         for (NodeRead node : nodes) {
             if (!node.readable() && node.manageable()) {
-                ctx.notAssessed.add(new NotAssessed("*", node.subject(), node.unavailableReason()));
+                ctx.notAssessed.add(new SetupNotAssessed("*", node.subject(), node.unavailableReason()));
             }
         }
         boolean clusterEvaluated =
@@ -162,17 +169,17 @@ public final class SetupRules {
             ctx.evaluated.add(CLUSTER);
             clusterRules(ctx);
         } else {
-            ctx.notAssessed.add(new NotAssessed(
+            ctx.notAssessed.add(new SetupNotAssessed(
                     "*",
                     CLUSTER,
                     ctx.readable.isEmpty()
                             ? "No node could be read."
                             : "Not every live node answered, so cluster-wide rules were not evaluated."));
         }
-        ctx.findings.sort(Comparator.comparing(Finding::severity)
-                .thenComparing(Finding::category)
-                .thenComparing(Finding::code)
-                .thenComparing(Finding::subject));
+        ctx.findings.sort(Comparator.comparing(SetupFinding::severity)
+                .thenComparing(SetupFinding::category)
+                .thenComparing(SetupFinding::code)
+                .thenComparing(SetupFinding::subject));
         return new Result(
                 List.copyOf(ctx.findings), List.copyOf(ctx.notAssessed), clusterEvaluated, Set.copyOf(ctx.evaluated));
     }
@@ -234,10 +241,10 @@ public final class SetupRules {
                 <network-check-period>5000</network-check-period>
                 <network-check-timeout>1000</network-check-timeout>""";
         if (primaries <= 1 && backupSeen) {
-            ctx.findings.add(new Finding(
+            ctx.findings.add(new SetupFinding(
                     "HA_SINGLE_PAIR_QUORUM",
-                    Category.HIGH_AVAILABILITY,
-                    Severity.CRITICAL,
+                    SetupCategory.HIGH_AVAILABILITY,
+                    SetupSeverity.CRITICAL,
                     CLUSTER,
                     "A single replication pair cannot win a quorum vote, so a network partition splits the brain",
                     "With one primary there is nobody to vote: Artemis skips the vote and the backup promotes"
@@ -251,10 +258,10 @@ public final class SetupRules {
                     caveats,
                     false));
         } else if (primaries == 2) {
-            ctx.findings.add(new Finding(
+            ctx.findings.add(new SetupFinding(
                     "HA_TWO_PRIMARY_QUORUM",
-                    Category.HIGH_AVAILABILITY,
-                    Severity.WARNING,
+                    SetupCategory.HIGH_AVAILABILITY,
+                    SetupSeverity.WARNING,
                     CLUSTER,
                     "Two primaries: one surviving primary decides every failover vote",
                     "A backup that loses its primary asks the one other primary. If that primary is on the backup's"
@@ -282,10 +289,10 @@ public final class SetupRules {
         List<Evidence> evidence = new ArrayList<>();
         byVersion.forEach(
                 (version, names) -> names.forEach(name -> evidence.add(new Evidence(name, "Version", version))));
-        ctx.findings.add(new Finding(
+        ctx.findings.add(new SetupFinding(
                 "CLUSTER_VERSION_SKEW",
-                Category.CLUSTERING,
-                Severity.WARNING,
+                SetupCategory.CLUSTERING,
+                SetupSeverity.WARNING,
                 CLUSTER,
                 "Nodes run different broker versions (" + String.join(", ", byVersion.keySet()) + ")",
                 "Mixed versions are supported only during a rolling upgrade. Left in place, replication, the"
@@ -303,7 +310,7 @@ public final class SetupRules {
         JsonNode b = Objects.requireNonNull(n.broker(), "a readable node carries its broker attributes");
         HaPolicy policy = ctx.policy(n);
         if (policy.family() == HaFamily.UNKNOWN) {
-            ctx.notAssessed.add(new NotAssessed(
+            ctx.notAssessed.add(new SetupNotAssessed(
                     "HA_*",
                     n.subject(),
                     policy.raw() == null
@@ -315,8 +322,8 @@ public final class SetupRules {
         if (policy.family() == HaFamily.PRIMARY_ONLY && ctx.logicalNodes() >= 2) {
             ctx.findings.add(finding(
                     "HA_NONE",
-                    Category.HIGH_AVAILABILITY,
-                    Severity.INFO,
+                    SetupCategory.HIGH_AVAILABILITY,
+                    SetupSeverity.INFO,
                     n,
                     "No high availability on " + n.nodeName(),
                     "Messages stored on this node are unavailable while it is down; the cluster redistributes new"
@@ -336,8 +343,8 @@ public final class SetupRules {
         if (Boolean.FALSE.equals(persistence)) {
             ctx.findings.add(finding(
                     "DURABILITY_PERSISTENCE_OFF",
-                    Category.DURABILITY,
-                    Severity.CRITICAL,
+                    SetupCategory.DURABILITY,
+                    SetupSeverity.CRITICAL,
                     n,
                     "Persistence is disabled on " + n.nodeName(),
                     "Every message, including durable ones, is held only in memory and lost on a restart or"
@@ -352,8 +359,8 @@ public final class SetupRules {
         if (disk != null && disk.isNumber() && (disk.asInt() < 0 || disk.asInt() >= 100)) {
             ctx.findings.add(finding(
                     "DURABILITY_DISK_UNBOUNDED",
-                    Category.DURABILITY,
-                    Severity.WARNING,
+                    SetupCategory.DURABILITY,
+                    SetupSeverity.WARNING,
                     n,
                     "Disk usage is unbounded on " + n.nodeName(),
                     "The broker keeps paging until the disk is full. A full journal disk stops the broker, and can"
@@ -368,8 +375,8 @@ public final class SetupRules {
         if (Boolean.FALSE.equals(security)) {
             ctx.findings.add(finding(
                     "SECURITY_DISABLED",
-                    Category.SECURITY,
-                    Severity.WARNING,
+                    SetupCategory.SECURITY,
+                    SetupSeverity.WARNING,
                     n,
                     "Security is disabled on " + n.nodeName(),
                     "Any client that reaches an acceptor can send, consume and create or delete queues, with no"
@@ -396,8 +403,8 @@ public final class SetupRules {
         }
         ctx.findings.add(finding(
                 "HA_BACKUP_MISSING",
-                Category.HIGH_AVAILABILITY,
-                Severity.WARNING,
+                SetupCategory.HIGH_AVAILABILITY,
+                SetupSeverity.WARNING,
                 n,
                 n.nodeName() + " is configured for failover, but no backup is paired with it",
                 "Its HA policy expects a backup, and none shares its NodeID. If this node fails, nothing takes over"
@@ -443,8 +450,8 @@ public final class SetupRules {
         }
         ctx.findings.add(finding(
                 "HA_POLICY_MISMATCH",
-                Category.HIGH_AVAILABILITY,
-                Severity.CRITICAL,
+                SetupCategory.HIGH_AVAILABILITY,
+                SetupSeverity.CRITICAL,
                 n,
                 problem + " (NodeID " + n.artemisNodeId() + ")",
                 "A primary and its backup must agree on how they coordinate. Mismatched halves either never"
@@ -479,7 +486,7 @@ public final class SetupRules {
         }
         notClustered(ctx, n, b);
         if (n.clusterConnections() == null) {
-            ctx.notAssessed.add(new NotAssessed("CLUSTER_*", n.subject(), n.clusterConnectionsError()));
+            ctx.notAssessed.add(new SetupNotAssessed("CLUSTER_*", n.subject(), n.clusterConnectionsError()));
             return;
         }
         ClusterIssues issues = new ClusterIssues();
@@ -497,8 +504,8 @@ public final class SetupRules {
         if (Boolean.FALSE.equals(clustered) || noConnection) {
             ctx.findings.add(finding(
                     "CLUSTER_NOT_CLUSTERED",
-                    Category.CLUSTERING,
-                    Severity.WARNING,
+                    SetupCategory.CLUSTERING,
+                    SetupSeverity.WARNING,
                     n,
                     n.nodeName() + " is not part of a cluster connection",
                     "Rahdar sees " + ctx.logicalNodes() + " nodes in this cluster, but this one neither load-balances"
@@ -588,8 +595,8 @@ public final class SetupRules {
         if (!stopped.isEmpty()) {
             ctx.findings.add(finding(
                     "CLUSTER_CONNECTION_STOPPED",
-                    Category.CLUSTERING,
-                    Severity.WARNING,
+                    SetupCategory.CLUSTERING,
+                    SetupSeverity.WARNING,
                     n,
                     "A cluster connection on " + n.nodeName() + " is stopped",
                     "A stopped cluster connection forwards nothing: this node neither load-balances nor"
@@ -603,8 +610,8 @@ public final class SetupRules {
         if (!lbOff.isEmpty()) {
             ctx.findings.add(finding(
                     "CLUSTER_LOAD_BALANCING_OFF",
-                    Category.CLUSTERING,
-                    Severity.WARNING,
+                    SetupCategory.CLUSTERING,
+                    SetupSeverity.WARNING,
                     n,
                     "Message load balancing is off on " + n.nodeName(),
                     "Messages stay on the node they were sent to, even when only another node has consumers.",
@@ -617,8 +624,8 @@ public final class SetupRules {
         if (!hopsZero.isEmpty()) {
             ctx.findings.add(finding(
                     "CLUSTER_MAX_HOPS_ZERO",
-                    Category.CLUSTERING,
-                    Severity.WARNING,
+                    SetupCategory.CLUSTERING,
+                    SetupSeverity.WARNING,
                     n,
                     "The cluster connection on " + n.nodeName() + " forwards no hops",
                     "With max-hops 0 the node forms no bridges to its peers, so nothing is load-balanced or"
@@ -632,8 +639,8 @@ public final class SetupRules {
         if (!noDup.isEmpty()) {
             ctx.findings.add(finding(
                     "CLUSTER_NO_DUPLICATE_DETECTION",
-                    Category.CLUSTERING,
-                    Severity.INFO,
+                    SetupCategory.CLUSTERING,
+                    SetupSeverity.INFO,
                     n,
                     "Cluster bridges on " + n.nodeName() + " do not detect duplicates",
                     "A message a bridge resends after a reconnection can arrive twice on the other node.",
@@ -646,8 +653,8 @@ public final class SetupRules {
         if (!stranded.isEmpty()) {
             ctx.findings.add(finding(
                     "CLUSTER_STRANDED_MESSAGES",
-                    Category.CLUSTERING,
-                    Severity.WARNING,
+                    SetupCategory.CLUSTERING,
+                    SetupSeverity.WARNING,
                     n,
                     "Messages can be stranded on " + n.nodeName() + ": redistribution is disabled",
                     "The cluster balances on demand, but the default redistribution-delay of -1 turns"
@@ -663,8 +670,8 @@ public final class SetupRules {
         if (!unseen.isEmpty()) {
             ctx.findings.add(finding(
                     "CLUSTER_MEMBERSHIP_INCOMPLETE",
-                    Category.CLUSTERING,
-                    Severity.WARNING,
+                    SetupCategory.CLUSTERING,
+                    SetupSeverity.WARNING,
                     n,
                     n.nodeName() + "'s cluster connection does not see every live node",
                     "Rahdar sees these nodes live, but this node has not formed a cluster bridge to them. Messages"
@@ -713,8 +720,8 @@ public final class SetupRules {
         if (!loopback.isEmpty()) {
             ctx.findings.add(finding(
                     "CLUSTER_LOOPBACK_CONNECTOR",
-                    Category.CLUSTERING,
-                    Severity.WARNING,
+                    SetupCategory.CLUSTERING,
+                    SetupSeverity.WARNING,
                     n,
                     n.nodeName() + " advertises a connector its peers cannot reach",
                     "Connectors are what a node tells the cluster and its clients to connect to. A loopback or"
@@ -748,8 +755,8 @@ public final class SetupRules {
         if (!plain.isEmpty()) {
             ctx.findings.add(finding(
                     "SECURITY_PLAINTEXT_ACCEPTOR",
-                    Category.SECURITY,
-                    Severity.INFO,
+                    SetupCategory.SECURITY,
+                    SetupSeverity.INFO,
                     n,
                     n.nodeName() + " accepts connections without TLS",
                     "Credentials and message bodies cross the network in clear on these acceptors.",
@@ -766,7 +773,7 @@ public final class SetupRules {
     private static void addressSettings(Context ctx, NodeRead n) {
         JsonNode s = n.defaultAddressSettings();
         if (s == null) {
-            ctx.notAssessed.add(new NotAssessed("MESSAGES_*", n.subject(), n.addressSettingsError()));
+            ctx.notAssessed.add(new SetupNotAssessed("MESSAGES_*", n.subject(), n.addressSettingsError()));
             return;
         }
         String dla = text(s, "deadLetterAddress");
@@ -776,8 +783,8 @@ public final class SetupRules {
         if (dla == null && attempts != -1) {
             ctx.findings.add(finding(
                     "MESSAGES_NO_DLA",
-                    Category.MESSAGE_SAFETY,
-                    Severity.WARNING,
+                    SetupCategory.MESSAGE_SAFETY,
+                    SetupSeverity.WARNING,
                     n,
                     "No dead-letter address on " + n.nodeName() + ": undeliverable messages are dropped",
                     "A message that fails delivery " + attempts + " times is removed with only a log line, because"
@@ -800,8 +807,8 @@ public final class SetupRules {
         if (attempts == -1) {
             ctx.findings.add(finding(
                     "MESSAGES_INFINITE_REDELIVERY",
-                    Category.MESSAGE_SAFETY,
-                    Severity.WARNING,
+                    SetupCategory.MESSAGE_SAFETY,
+                    SetupSeverity.WARNING,
                     n,
                     "Redelivery is unlimited on " + n.nodeName(),
                     "A message that always fails is redelivered forever, blocking its queue for every consumer"
@@ -819,8 +826,8 @@ public final class SetupRules {
         if (expiry == null) {
             ctx.findings.add(finding(
                     "MESSAGES_NO_EXPIRY_ADDRESS",
-                    Category.MESSAGE_SAFETY,
-                    Severity.INFO,
+                    SetupCategory.MESSAGE_SAFETY,
+                    SetupSeverity.INFO,
                     n,
                     "No expiry address on " + n.nodeName() + ": expired messages are discarded",
                     "A message whose time-to-live passes is deleted without a trace.",
@@ -836,8 +843,8 @@ public final class SetupRules {
         if ("DROP".equalsIgnoreCase(full)) {
             ctx.findings.add(finding(
                     "MESSAGES_DROP_WHEN_FULL",
-                    Category.MESSAGE_SAFETY,
-                    Severity.WARNING,
+                    SetupCategory.MESSAGE_SAFETY,
+                    SetupSeverity.WARNING,
                     n,
                     "Full addresses silently drop messages on " + n.nodeName(),
                     "Once an address reaches its size limit, new messages are discarded and the producer is not"
@@ -855,10 +862,10 @@ public final class SetupRules {
 
     // ------------------------------------------------------------------ helpers
 
-    private static Finding finding(
+    private static SetupFinding finding(
             String code,
-            Category category,
-            Severity severity,
+            SetupCategory category,
+            SetupSeverity severity,
             NodeRead n,
             String title,
             String impact,
@@ -867,7 +874,7 @@ public final class SetupRules {
             String snippet,
             List<String> caveats,
             boolean appliable) {
-        return new Finding(
+        return new SetupFinding(
                 code,
                 category,
                 severity,
@@ -939,8 +946,8 @@ public final class SetupRules {
         final ObjectMapper mapper;
         final Set<String> rahdarNodeIds = new TreeSet<>();
         final Map<UUID, HaPolicy> policies = new LinkedHashMap<>();
-        final List<Finding> findings = new ArrayList<>();
-        final List<NotAssessed> notAssessed = new ArrayList<>();
+        final List<SetupFinding> findings = new ArrayList<>();
+        final List<SetupNotAssessed> notAssessed = new ArrayList<>();
         final Set<String> evaluated = new LinkedHashSet<>();
 
         Context(List<NodeRead> nodes, ObjectMapper mapper) {
