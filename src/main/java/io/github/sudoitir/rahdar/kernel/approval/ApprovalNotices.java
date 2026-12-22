@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
+import io.github.sudoitir.rahdar.kernel.gate.HeldEvent;
+import io.github.sudoitir.rahdar.kernel.gate.HeldRequestChanged;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.inbox.InboxService;
 import io.github.sudoitir.rahdar.kernel.inbox.Notice;
@@ -12,12 +14,14 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
 
 /**
  * Tells people about held requests, inside the transaction that changed them (ADR-0182): approvers get an inbox item
  * when a request is held, which is retitled and marked read once it is decided or ends; the requester gets one for
- * every outcome. Each change also nudges the requester's open streams with a {@code held} signal.
+ * every outcome. Each change also nudges the requester's open streams with a {@code held} signal, and is published as a
+ * {@link HeldRequestChanged} for whoever tells people elsewhere.
  */
 @Component
 class ApprovalNotices {
@@ -27,10 +31,12 @@ class ApprovalNotices {
 
     private final InboxService inbox;
     private final UserSignals signals;
+    private final ApplicationEventPublisher events;
 
-    ApprovalNotices(InboxService inbox, UserSignals signals) {
+    ApprovalNotices(InboxService inbox, UserSignals signals, ApplicationEventPublisher events) {
         this.inbox = inbox;
         this.signals = signals;
+        this.events = events;
     }
 
     /**
@@ -56,6 +62,7 @@ class ApprovalNotices {
                 approvers);
         approvers.forEach(id -> signals.signal(UserSignals.HELD, id));
         signals.signal(UserSignals.HELD, row.requesterId());
+        publish(row, HeldEvent.Kind.REQUESTED);
     }
 
     /** A request was approved or rejected. */
@@ -69,6 +76,7 @@ class ApprovalNotices {
                 ? "Approved by " + row.approverUsername() + "."
                 : "Rejected by " + row.approverUsername() + ": “" + row.decisionReason() + "”";
         toRequester(row, approved ? Severity.SUCCESS : Severity.DANGER, approved ? "Approved: " : "Rejected: ", body);
+        publish(row, Executions.kindOf(row.state()));
     }
 
     /** A request ended without running, or after running: cancelled, expired, refused, succeeded, failed or unknown. */
@@ -81,11 +89,26 @@ class ApprovalNotices {
                     default -> Severity.DANGER;
                 };
         toRequester(row, severity, endTitle(row.state()), row.outcomeDetail());
+        publish(row, Executions.kindOf(row.state()));
     }
 
     /** Several requests ended together, as by a job or a provider's removal. */
     void ended(List<HeldRow> rows) {
         rows.forEach(this::ended);
+    }
+
+    /** For the modules that tell somebody else, in the same transaction. */
+    private void publish(HeldRow row, HeldEvent.Kind kind) {
+        events.publishEvent(new HeldRequestChanged(
+                row.id(),
+                kind,
+                row.providerId(),
+                row.summary(),
+                row.requesterUsername(),
+                row.scope(),
+                row.alsoClusterIds(),
+                row.expiresAt(),
+                row.link()));
     }
 
     private void toRequester(HeldRow row, Severity severity, String prefix, String body) {

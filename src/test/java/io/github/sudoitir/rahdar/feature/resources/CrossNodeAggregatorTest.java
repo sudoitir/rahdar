@@ -115,7 +115,7 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
         upsert.upsertBatch(List.of(row(f.nodeA(), "ORDERS", "ORDERS", 10), row(f.nodeB(), "ORDERS", "ORDERS", 5)));
 
         List<SubscriptionView> rows = aggregator
-                .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, null))
+                .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, null), null)
                 .data();
 
         assertThat(rows).hasSize(1);
@@ -135,7 +135,7 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
         upsert.upsertBatch(List.of(row(f.nodeA(), "ORDERS", "ORDERS", 3)));
 
         SubscriptionView orders = aggregator
-                .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, null))
+                .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, null), null)
                 .data()
                 .get(0);
 
@@ -153,7 +153,7 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
                 Map.of("n", f.nodeA()));
 
         SubscriptionView orders = aggregator
-                .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, null))
+                .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, null), null)
                 .data()
                 .get(0);
 
@@ -169,17 +169,17 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
                 row(f.nodeA(), "A", "alpha", 1), row(f.nodeA(), "B", "beta", 99), row(f.nodeA(), "C", "gamma", 50)));
 
         List<SubscriptionView> byDepthDesc = aggregator
-                .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, "-backlog"))
+                .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, "-backlog"), null)
                 .data();
         assertThat(byDepthDesc).extracting(SubscriptionView::name).containsExactly("beta", "gamma", "alpha");
         assertThat(aggregator
-                        .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, "-depth"))
+                        .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, "-depth"), null)
                         .data())
                 .extracting(SubscriptionView::name)
                 .containsExactly("beta", "gamma", "alpha");
 
         List<SubscriptionView> filtered = aggregator
-                .subscriptions(clusterId, ResourceQuery.of("bet", 1, 50, null))
+                .subscriptions(clusterId, ResourceQuery.of("bet", 1, 50, null), null)
                 .data();
         assertThat(filtered).extracting(SubscriptionView::name).containsExactly("beta");
     }
@@ -194,7 +194,7 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
 
         try {
             List<SubscriptionView> rows = aggregator
-                    .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, "name"))
+                    .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, "name"), null)
                     .data();
 
             assertThat(rows).extracting(SubscriptionView::name).containsExactly("orders.in", "other");
@@ -225,7 +225,7 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
             List<SubscriptionView> paged = new ArrayList<>();
             for (int page = 1; page <= 4; page++) {
                 paged.addAll(aggregator
-                        .subscriptions(clusterId, new ResourceQuery("queue-", page, 10, sort))
+                        .subscriptions(clusterId, new ResourceQuery("queue-", page, 10, sort), null)
                         .data());
             }
             assertThat(paged).as(sort).hasSize(40).allSatisfy(v -> {
@@ -237,12 +237,12 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
             assertThat(paged).extracting(SubscriptionView::name).doesNotHaveDuplicates();
         }
         assertThat(aggregator
-                        .subscriptions(clusterId, new ResourceQuery(null, 1, 40, "-backlog"))
+                        .subscriptions(clusterId, new ResourceQuery(null, 1, 40, "-backlog"), null)
                         .data())
                 .extracting(v -> v.backlog().valueOrZero())
                 .isSortedAccordingTo(Comparator.reverseOrder());
         assertThat(aggregator
-                        .subscriptions(clusterId, new ResourceQuery("orders.3", 1, 50, null))
+                        .subscriptions(clusterId, new ResourceQuery("orders.3", 1, 50, null), null)
                         .count())
                 .isEqualTo(6);
     }
@@ -257,7 +257,7 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
                 row(f.nodeA(), "A", "middle", 40)));
 
         assertThat(aggregator
-                        .subscriptions(clusterId, new ResourceQuery(null, 1, 2, "-depth"))
+                        .subscriptions(clusterId, new ResourceQuery(null, 1, 2, "-depth"), null)
                         .data())
                 .extracting(SubscriptionView::name)
                 .containsExactly("deep", "middle");

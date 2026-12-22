@@ -36,7 +36,7 @@ Usually for one of three reasons: the estate is not only Kafka, the console has 
 | Consumer lag | Combined and per partition | Per partition, marked as an estimate where it is one |
 | Offset reset | Yes (RBAC action `RESET_OFFSETS`) | Yes, with a per-partition preview, an etag check and a held confirmation |
 | Topic delete | Yes | Preview naming groups with offsets and the record estimate, etag check, held confirmation |
-| Approval gate | Not described in its docs | Yes, with a plugin as the policy; two approvers required |
+| Approval gate | Not described in its docs | Yes, with [policies you set](/guide/approvals); two approvers required |
 | Audit log | Yes ([audit docs](https://ui.docs.kafbat.io/configuration/audit-log)) | Every mutating call, written before the broker is called and finished with the outcome |
 | Authentication | OAuth 2.0, LDAP, basic, cloud IAM | Local users with second factors, OIDC SSO, API keys; a directory such as LDAP through a plugin |
 | MCP server | Yes, `mcp.enabled`, SSE at `/mcp/sse` ([MCP docs](https://ui.docs.kafbat.io/faq/mcp)) | Yes, Streamable HTTP at `/mcp` with per-key tool lists ([MCP guide](/guide/mcp)) |

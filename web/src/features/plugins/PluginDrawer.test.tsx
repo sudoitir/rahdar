@@ -98,6 +98,7 @@ function approvals(over: Partial<PluginApprovalsView> = {}): PluginApprovalsView
     obstacles: [],
     handedOverAt: NOW,
     handedOverBy: 'ops',
+    noticeRoutes: [],
     ...over,
   };
 }
@@ -407,7 +408,12 @@ describe('PluginDrawer: confirmations', () => {
       let posted: string | undefined;
       const request = { id: 'r1', type: 't', summary: 's', requestedBy: 'ann', requestedAt: NOW };
       server.use(
-        removal(approvals({ openRequests: [request, { ...request, id: 'r2' }] })),
+        removal(
+          approvals({
+            openRequests: [request, { ...request, id: 'r2' }],
+            noticeRoutes: [{ channelId: 'c1', channel: 'on-call', says: 'when a request is requested' }],
+          }),
+        ),
         http.post(`*/api/v1/admin/plugins/acme-notes/${verb.toLowerCase()}`, ({ request: sent }) => {
           posted = new URL(sent.url).search;
           return new HttpResponse(null, { status: 204 });
@@ -420,6 +426,9 @@ describe('PluginDrawer: confirmations', () => {
       const dialog = await screen.findByRole('dialog', { name: `${verb} Notes` });
       const policies = await within(dialog).findByRole('list', { name: 'Policies that decide afterwards' });
       expect(within(policies).getByRole('listitem')).toHaveTextContent('Purges in production');
+      expect(within(dialog).getByRole('list', { name: 'Channels that hear about requests' })).toHaveTextContent(
+        'on-call',
+      );
       expect(within(dialog).getByText('2 open requests will be cancelled.')).toBeInTheDocument();
       expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
       const confirm = await armed(dialog, `${verb} Notes`);
@@ -428,6 +437,25 @@ describe('PluginDrawer: confirmations', () => {
       await waitFor(() => expect(posted).toBe(''));
     },
   );
+
+  it.each([
+    { given: ['a', 'b'], grants: ['b'], takenBack: [], says: '2 roles gain the right to approve.' },
+    { given: ['a', 'b'], grants: [], takenBack: ['b'], says: '1 role gains and 1 loses the right to approve.' },
+    { given: ['a', 'b'], grants: [], takenBack: ['a', 'b'], says: '2 roles lose the right to approve.' },
+  ])('says that $says', async ({ given, grants, takenBack, says }) => {
+    const roles = (ids: string[]) =>
+      ids.flatMap((id) => [
+        { roleId: id, role: id, permission: 'approval:decide' },
+        { roleId: `${id}-other`, role: id, permission: 'approval:manage' },
+      ]);
+    server.use(removal(approvals({ given: roles(given), grants: roles(grants), takenBack: roles(takenBack) })));
+    const { user } = setup(plugin());
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    expect(await within(dialog).findByText(says)).toBeInTheDocument();
+  });
 
   it.each(['Disable', 'Uninstall'])(
     '%s needs a tick, by keyboard too, when nothing is held afterwards',

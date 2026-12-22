@@ -21,6 +21,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyController;
 import io.github.sudoitir.rahdar.kernel.approval.web.GateProblemAdvice;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.NoticeRoute;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteOutcome;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteResult;
+import io.github.sudoitir.rahdar.kernel.gate.HeldEvent;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -84,14 +88,22 @@ class ApprovalPolicyControllerTest {
     @Test
     void anExportReadsBackAsAnImport() throws Exception {
         PolicyVersion policy = version(draft("Purges", "subscription.purge"));
-        when(files.export()).thenReturn(ApprovalPolicyFile.of(List.of(policy), Instant.EPOCH));
+        NoticeRoute route = new NoticeRoute(
+                UUID.randomUUID(), List.of(HeldEvent.Kind.REQUESTED), false, List.of(), List.of(UUID.randomUUID()));
+        when(files.export()).thenReturn(ApprovalPolicyFile.of(List.of(policy), List.of(route), Instant.EPOCH));
         when(files.importPolicies(any(), any(), any(), anyBoolean(), anyBoolean()))
-                .thenReturn(new PolicyFiles.Imported(true, true, List.of(), List.of(), 1));
+                .thenReturn(new PolicyFiles.Imported(
+                        true,
+                        true,
+                        List.of(),
+                        List.of(),
+                        List.of(new RouteResult(route.channelId(), "on-call", RouteOutcome.NEW, null))));
         String exported = mvc.perform(get("/approval-policies/export"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.format").value("approval-policies"))
                 .andExpect(jsonPath("$.formatVersion").value(1))
                 .andExpect(jsonPath("$.policies[0].versions[0].policy.name").value("Purges"))
+                .andExpect(jsonPath("$.managePermission").doesNotHaveJsonPath())
                 .andReturn()
                 .getResponse()
                 .getContentAsString();
@@ -101,15 +113,18 @@ class ApprovalPolicyControllerTest {
                         .content("{\"file\":" + exported + ",\"operationTypes\":{\"a:b\":\"c\"}}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.staged").value(true))
-                .andExpect(jsonPath("$.notificationRoutesPassedOver").value(1));
+                .andExpect(jsonPath("$.notificationRoutes[0].channel").value("on-call"))
+                .andExpect(jsonPath("$.notificationRoutes[0].outcome").value("NEW"));
 
         verify(files)
                 .importPolicies(
-                        assertArg(file -> assertThat(
-                                        PolicyTransfer.read(file.read(), Map.of(), Policies.validator(), Instant.now())
-                                                .getFirst()
-                                                .versions())
-                                .containsExactly(policy)),
+                        assertArg(file -> {
+                            assertThat(PolicyTransfer.read(file.read(), Map.of(), Policies.validator(), Instant.now())
+                                            .getFirst()
+                                            .versions())
+                                    .containsExactly(policy);
+                            assertThat(file.readRoutes()).containsExactly(route);
+                        }),
                         eq(Map.of("a:b", "c")),
                         isNull(),
                         eq(false),
@@ -118,9 +133,9 @@ class ApprovalPolicyControllerTest {
 
     @Test
     void aFileOfAnotherFormatIsRefused() {
-        assertThatThrownBy(() -> new ApprovalPolicyFile("approval-policies", 2, null, List.of(), null).read())
+        assertThatThrownBy(() -> new ApprovalPolicyFile("approval-policies", 2, null, List.of(), null, null).read())
                 .hasMessageContaining("formatVersion 1");
-        assertThatThrownBy(() -> new ApprovalPolicyFile("something", 1, null, List.of(), null).read())
+        assertThatThrownBy(() -> new ApprovalPolicyFile("something", 1, null, List.of(), null, null).read())
                 .hasMessageContaining("not a file of approval policies");
     }
 

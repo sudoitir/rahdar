@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -17,6 +18,7 @@ import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.Arrivals.Arrived;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks.Mark;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Judgement;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.OnNode;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Purpose;
@@ -47,7 +49,9 @@ class UnattendedQueuesTest {
     private final Arrivals arrivals = mock(Arrivals.class);
     private final MetricSamples samples = mock(MetricSamples.class);
     private final ClusterDirectory clusters = mock(ClusterDirectory.class);
+    private final QuietMarks marks = mock(QuietMarks.class);
     private final UnattendedQueues judge = new UnattendedQueues(
+            marks,
             cache,
             extensions,
             arrivals,
@@ -85,6 +89,10 @@ class UnattendedQueuesTest {
         when(node.getId()).thenReturn(id);
         when(node.getNativeNodeId()).thenReturn(nativeId);
         return node;
+    }
+
+    private void marked(String subject, long quietUpTo) {
+        when(marks.of(CLUSTER)).thenReturn(Map.of(subject, new Mark(quietUpTo, null, "alice", NOW)));
     }
 
     private Judgement judged(Queue queue) {
@@ -241,6 +249,126 @@ class UnattendedQueuesTest {
                                 new Queue("c", "DLQ", "DLQ", "DLQ", 0, true, List.of(on(NODE, Duration.ZERO, 9))))))
                 .isEmpty();
         verify(cache, never()).of(any());
+    }
+
+    @Test
+    void aMarkNeedsNobodyUpToItsLimitOnAnyQueueAndAboveItTheCauseNamesTheLimit() {
+        marked("orders.audit", 50_000);
+
+        assertThat(judged(queue("orders.audit", "orders", 50_000)))
+                .isEqualTo(new Judgement(
+                        null,
+                        Standing.EXPECTED,
+                        null,
+                        false,
+                        "Marked as needing no consumers while up to 50,000 messages wait."));
+        assertThat(judged(queue("orders.audit", "orders", 50_001)))
+                .isEqualTo(new Judgement(
+                        null,
+                        Standing.TOO_MANY,
+                        null,
+                        false,
+                        "50,001 messages wait, more than the 50,000 that may without consumers. Clear them or attach a"
+                                + " consumer."));
+    }
+
+    @Test
+    void underTheMarkDeadLettersMayArriveAndAreNotEvenCounted() {
+        marked("DLQ", 5_000);
+        arrived("DLQ", 12, Duration.ofMinutes(1), Arrivals.WINDOW);
+
+        Judgement judgement = judged(queue("DLQ", "DLQ", 4_210));
+
+        assertThat(judgement.standing()).isEqualTo(Standing.EXPECTED);
+        assertThat(judgement.purpose()).isEqualTo(Purpose.DEAD_LETTERS);
+        verify(arrivals, never()).lastDay(any(), anyMap());
+        assertThat(judged(queue("DLQ", "DLQ", 5_001)).standing()).isEqualTo(Standing.TOO_MANY);
+    }
+
+    @Test
+    void theMarkAlsoRaisesTheCeilingAndSpeaksForAnExpiryQueueThatWasConsumed() {
+        marked("ExpiryQueue", 500_000);
+        when(samples.everAboveZero(any(), any(), any())).thenReturn(Set.of("ExpiryQueue"));
+
+        assertThat(judged(queue("ExpiryQueue", "ExpiryQueue", 400_000)).standing())
+                .isEqualTo(Standing.EXPECTED);
+    }
+
+    @Test
+    void aMarkOfZeroMakesARecognisedQueueOrdinaryWork() {
+        arrived("DLQ", 0, null, Arrivals.WINDOW);
+        for (String name : List.of("DLQ", "ExpiryQueue")) {
+            marked(name, 0);
+
+            assertThat(judged(queue(name, name, 1))).isNull();
+        }
+    }
+
+    @Test
+    void withoutItsMarkAQueueIsWhatTheSettingsSayAgain() {
+        arrived("DLQ", 0, null, Arrivals.WINDOW);
+        marked("DLQ", 0);
+        assertThat(judged(queue("DLQ", "DLQ", 9))).isNull();
+
+        when(marks.of(CLUSTER)).thenReturn(Map.of());
+
+        assertThat(judged(queue("DLQ", "DLQ", 9)).cause()).startsWith("Holds dead letters");
+    }
+
+    /** Kafka and RabbitMQ keep no settings that name such a queue: only a mark speaks of one there. */
+    @Test
+    void onASystemWithoutSuchSettingsOnlyTheMarkedOneOfTwoQueuesWithOneNameIsQuiet() {
+        when(extensions.forCluster(CLUSTER, DeadLetterDestinations.class)).thenReturn(Optional.empty());
+        marked("%2F/audit", 100);
+        Queue here = new Queue(
+                "rabbitmq.quorum-queue/%2F/audit",
+                "%2F/audit", "audit", null, 0, false, List.of(on(NODE, Duration.ZERO, 7)));
+        Queue there = new Queue(
+                "rabbitmq.quorum-queue/staging/audit",
+                "staging/audit",
+                "audit",
+                null,
+                0,
+                false,
+                List.of(on(NODE, Duration.ZERO, 7)));
+
+        assertThat(judge.judge(CLUSTER, List.of(here, there))).containsOnlyKeys(here.id());
+    }
+
+    @Test
+    void aPairIsCountedOnceForAMarkToo() {
+        UUID right = UUID.randomUUID();
+        List<ClusterNode> pair = List.of(node(NODE, "pair"), node(right, "pair"));
+        doReturn(pair).when(clusters).nodes(CLUSTER);
+        marked("DLQ", 70_000);
+
+        assertThat(judged(onTwo(right, 60_000, 60_000)).standing()).isEqualTo(Standing.EXPECTED);
+    }
+
+    /** Two addresses on two nodes, each with a queue of one name: one id and one mark, so one answer in any order. */
+    @Test
+    void queuesThatShareAMarkAreJudgedByWhatWaitsInAllOfThem() {
+        UUID elsewhere = UUID.randomUUID();
+        List<ClusterNode> nodes = List.of(node(NODE, "one"), node(elsewhere, "two"));
+        doReturn(nodes).when(clusters).nodes(CLUSTER);
+        marked("audit", 50);
+        Queue here = queue("audit", "a", 40);
+        Queue there = new Queue("audit", "audit", "audit", "b", 0, false, List.of(on(elsewhere, Duration.ZERO, 45)));
+
+        for (List<Queue> order : List.of(List.of(here, there), List.of(there, here))) {
+            Judgement judgement = judge.judge(CLUSTER, order).get("audit");
+            assertThat(judgement.standing()).isEqualTo(Standing.TOO_MANY);
+            assertThat(judgement.cause()).startsWith("85 messages wait, more than the 50");
+        }
+    }
+
+    @Test
+    void theMarksAreReadOnceHoweverManyQueuesAndNotAtAllWhenNoneIsUnattended() {
+        judge.judge(CLUSTER, List.of(queue("empty", "empty", 0)));
+        verify(marks, never()).of(any());
+
+        judge.judge(CLUSTER, List.of(queue("a", "a", 1), queue("b", "b", 1), queue("c", "c", 1)));
+        verify(marks, times(1)).of(CLUSTER);
     }
 
     @Test

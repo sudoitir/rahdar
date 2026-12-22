@@ -31,6 +31,9 @@ class StoreCoverageTest extends PostgresIntegrationTest {
     private static final Map<String, String> BOUNDED_BY_DESIGN = Map.ofEntries(
             Map.entry("app_user", "configuration: one row per user"),
             Map.entry(
+                    "approval_notice_route",
+                    "configuration: at most one row per notification channel, removed with its channel"),
+            Map.entry(
                     "dead_letter_rule", "configuration: at most 50 custom rules and one row per built-in per cluster"),
             Map.entry("dead_letter_exclusion", "configuration: one row per topic an operator excluded"),
             Map.entry(
@@ -131,6 +134,9 @@ class StoreCoverageTest extends PostgresIntegrationTest {
             Map.entry("broker_tls", "configuration"),
             Map.entry("cluster", "configuration"),
             Map.entry("environment", "configuration"),
+            Map.entry(
+                    "subscription_quiet_mark",
+                    "configuration: one row per subscription an operator marked, removed with its cluster"),
             Map.entry("subscription_snapshot", "current state: stale rows are reaped on every scrape sweep"),
             Map.entry("api_token", "configuration"),
             Map.entry("api_token_grant", "configuration"),

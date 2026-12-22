@@ -40,5 +40,8 @@ _Others_
 * `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
 * `i.g.s.r.p.b.ClockOffsetService` (in Broker connectivity)
 * `i.g.s.r.p.m.McpResources` (in MCP server)
+* `i.g.s.r.p.s.QuietMarks` (in Scraping)
 * `i.g.s.r.k.s.ResourceIdTexts` (in Security)
+|Events listened to
+|* `i.g.s.r.p.s.QuietMarkChanges.QuietMarksChanged` 
 |===
