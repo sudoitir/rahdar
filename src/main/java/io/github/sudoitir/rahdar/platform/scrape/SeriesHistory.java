@@ -124,14 +124,27 @@ public class SeriesHistory {
         if (held.isEmpty() || !from.isBefore(held.get().minus(slack))) {
             return false;
         }
-        Instant folded = mark("folded_from");
+        Instant folded = folded().from();
         return folded != null && folded.isBefore(held.get());
     }
 
-    private Instant mark(String column) {
-        Timestamp mark =
-                jdbc.getJdbcTemplate().queryForObject("SELECT " + column + " FROM metric_packing", Timestamp.class);
-        return mark == null ? null : mark.toInstant();
+    /** The days that are folded: from the first one to the end of the last, both null while there is none. */
+    private record Folded(Instant from, Instant until) {}
+
+    private Folded folded() {
+        return jdbc
+                .getJdbcTemplate()
+                .query(
+                        "SELECT folded_from, folded_until FROM metric_packing",
+                        (rs, _) -> new Folded(instant(rs, "folded_from"), instant(rs, "folded_until")))
+                .stream()
+                .findFirst()
+                .orElse(new Folded(null, null));
+    }
+
+    private static Instant instant(ResultSet rs, String column) throws SQLException {
+        Timestamp at = rs.getTimestamp(column);
+        return at == null ? null : at.toInstant();
     }
 
     /** How far back a chart can reach: as long as the hourly values are kept, or the samples if that is longer. */
@@ -268,7 +281,7 @@ public class SeriesHistory {
         if (!dividesADay || !readsHours(from, Duration.ZERO, clock.instant())) {
             return from;
         }
-        Instant folded = mark("folded_until");
+        Instant folded = folded().until();
         if (folded == null || !folded.isAfter(from)) {
             return from;
         }
