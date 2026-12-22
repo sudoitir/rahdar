@@ -207,6 +207,8 @@ class ApprovalNoticesIntegrationTest extends GatedAccessTestBase {
     void theOtherEndsAreToldToo() {
         route(ApprovalNoticeContent.SUMMARY);
         arm();
+        // Arming cancels what earlier tests left open, and the channel hears of that too.
+        jdbc.update("DELETE FROM alert_delivery WHERE channel_id = ?", channel);
 
         UUID rejected = holdPurge();
         signIn(bob);
