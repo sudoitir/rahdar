@@ -89,15 +89,19 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.Callable;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -118,6 +122,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -1355,6 +1361,46 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
         disable(unrelated);
 
         assertThat(users.findById(unrelated.id()).orElseThrow().isDisabled()).isTrue();
+    }
+
+    @Test
+    void twoAccessChangesAtOnceCannotEachCountTheOthersApprover() {
+        startWithNoOneEnabled();
+        approver();
+        Person second = approver();
+        Person third = approver();
+        // Each change stops after the guard counted, until the other one is there too or cannot get there.
+        CyclicBarrier counted = new CyclicBarrier(2);
+
+        List<CompletableFuture<Throwable>> outcomes = Stream.of(second, third)
+                .map(person -> CompletableFuture.<Throwable>supplyAsync(() -> {
+                    try {
+                        tx.executeWithoutResult(status -> {
+                            disable(person);
+                            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                                @Override
+                                public void beforeCommit(boolean readOnly) {
+                                    try {
+                                        counted.await(3, TimeUnit.SECONDS);
+                                    } catch (Exception e) {
+                                        // The other one waits for this one to commit.
+                                    }
+                                }
+                            });
+                        });
+                        return null;
+                    } catch (RuntimeException e) {
+                        return e;
+                    }
+                }))
+                .toList();
+
+        assertThat(outcomes.stream()
+                        .map(outcome -> outcome.orTimeout(20, TimeUnit.SECONDS).join())
+                        .filter(Objects::nonNull)
+                        .toList())
+                .singleElement()
+                .isInstanceOf(ApproverQuorumException.class);
     }
 
     @Test

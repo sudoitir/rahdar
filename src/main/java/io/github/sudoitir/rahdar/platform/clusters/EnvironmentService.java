@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.security.AdministrationAudit;
 import io.github.sudoitir.rahdar.kernel.security.ScopedGrants;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
@@ -13,6 +14,7 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.Environm
 import io.github.sudoitir.rahdar.platform.clusters.web.EnvironmentViews.EnvironmentRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.EnvironmentViews.EnvironmentView;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -31,12 +33,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 public class EnvironmentService {
 
+    private static final String AUDIT_TARGET = "environment";
+
     private final EnvironmentRepository environments;
     private final ClusterRepository clusters;
     private final ScopedGrants grants;
     private final ClusterEnvironmentIndex environmentIndex;
     private final OperationGate gate;
     private final TransactionTemplate transactions;
+    private final AdministrationAudit audit;
 
     /** What the gate holds of an environment create. */
     record EnvironmentCreateParams(String name, String colour, int sortOrder) {}
@@ -70,7 +75,10 @@ public class EnvironmentService {
                 Operation.of(p),
                 () -> transactions.execute(status -> {
                     requireNameFree(p.name());
-                    return toView(environments.save(new EnvironmentEntity(p.name(), p.colour(), p.sortOrder())));
+                    EnvironmentEntity env =
+                            environments.save(new EnvironmentEntity(p.name(), p.colour(), p.sortOrder()));
+                    audit.changed("ENVIRONMENT_CREATE", AUDIT_TARGET, p.name(), null);
+                    return toView(env);
                 }));
     }
 
@@ -87,10 +95,13 @@ public class EnvironmentService {
                 Operation.of(p),
                 () -> transactions.execute(status -> {
                     EnvironmentEntity env = require(p.environmentId());
+                    String before = env.getName();
                     env.setName(p.name());
                     env.setColour(p.colour());
                     env.setSortOrder(p.sortOrder());
-                    return toView(environments.save(env));
+                    environments.save(env);
+                    audit.changed("ENVIRONMENT_UPDATE", AUDIT_TARGET, before, Map.of("name", p.name()));
+                    return toView(env);
                 }));
     }
 
@@ -104,10 +115,11 @@ public class EnvironmentService {
     private void gatedDelete(EnvironmentDeleteParams p) {
         gate.run(Operation.of(p), () -> {
             transactions.executeWithoutResult(status -> {
-                require(p.environmentId());
+                String name = require(p.environmentId()).getName();
                 environments.deleteById(
                         p.environmentId()); // cascades cluster.environment_id -> NULL (ON DELETE SET NULL)
                 grants.revoke("ENVIRONMENT", p.environmentId());
+                audit.changed("ENVIRONMENT_DELETE", AUDIT_TARGET, name, null);
                 environmentIndex.invalidate();
             });
             return null;
@@ -132,8 +144,14 @@ public class EnvironmentService {
                 if (p.environmentId() != null) {
                     require(p.environmentId());
                 }
+                String before = labelOf(cluster.getEnvironmentId());
                 cluster.setEnvironmentId(p.environmentId());
                 clusters.save(cluster);
+                audit.changed(
+                        "CLUSTER_ASSIGN_ENVIRONMENT",
+                        "cluster",
+                        cluster.getName(),
+                        Map.of("before", before, "environment", labelOf(p.environmentId())));
                 environmentIndex.invalidate();
             });
             return null;

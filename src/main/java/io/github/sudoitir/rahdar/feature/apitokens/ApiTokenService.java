@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.feature.apitokens.internal.persistence.ApiToken
 import io.github.sudoitir.rahdar.feature.apitokens.internal.persistence.ApiTokenRepository;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
@@ -71,6 +72,7 @@ public class ApiTokenService implements PersonalTokens {
     private final ApiTokenGrantRepository tokenGrants;
     private final UserAccounts accounts;
     private final AuditService audit;
+    private final AuditedChange changes;
     private final ActorResolver actorResolver;
     private final SettingsService settings;
     private final TokenUsage usage;
@@ -95,6 +97,7 @@ public class ApiTokenService implements PersonalTokens {
             ApiTokenGrantRepository tokenGrants,
             UserAccounts accounts,
             AuditService audit,
+            AuditedChange changes,
             ActorResolver actorResolver,
             SettingsService settings,
             TokenUsage usage,
@@ -106,6 +109,7 @@ public class ApiTokenService implements PersonalTokens {
         this.tokenGrants = tokenGrants;
         this.accounts = accounts;
         this.audit = audit;
+        this.changes = changes;
         this.actorResolver = actorResolver;
         this.settings = settings;
         this.usage = usage;
@@ -241,7 +245,6 @@ public class ApiTokenService implements PersonalTokens {
                 limited ? ResourcePattern.parse(row.getResourcePattern()) : null);
     }
 
-    @Transactional
     public void revoke(UUID userId, UUID tokenId) {
         revoke(owned(userId, tokenId), Map.of());
     }
@@ -254,7 +257,7 @@ public class ApiTokenService implements PersonalTokens {
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.feature.apitokens.TokenPermissions).TOKEN_ADMIN)")
     public void revokeAny(UUID tokenId) {
         ApiTokenEntity token = tokens.findById(tokenId).orElseThrow(() -> new NotFoundException(RESOURCE, tokenId));
-        Runnable revoke = () -> tx.executeWithoutResult(status -> revokeOf(tokenId));
+        Runnable revoke = () -> revokeOf(tokenId);
         if (token.getUserId().equals(actorResolver.resolve().userId())) {
             revoke.run();
             return;
@@ -273,15 +276,20 @@ public class ApiTokenService implements PersonalTokens {
         revoke(token, Map.of("owner", owner));
     }
 
-    private void revoke(ApiTokenEntity token, Map<String, Object> params) {
-        if (token.getRevokedAt() == null) {
-            token.setRevokedAt(Instant.now());
-            tokens.save(token);
-            streamsEnd(token);
-        }
+    /** The outcome is recorded once the revocation is committed: until then the token still works. */
+    private void revoke(ApiTokenEntity seen, Map<String, Object> params) {
         AuditEvent event = audit.begin(
-                actorResolver.resolve(), "TOKEN_REVOKE", RESOURCE, token.getName(), null, null, params, false);
-        audit.succeed(event, 1);
+                actorResolver.resolve(), "TOKEN_REVOKE", RESOURCE, seen.getName(), null, null, params, false);
+        changes.run(event, () -> {
+            ApiTokenEntity token =
+                    tokens.findById(seen.getId()).orElseThrow(() -> new NotFoundException(RESOURCE, seen.getId()));
+            if (token.getRevokedAt() == null) {
+                token.setRevokedAt(Instant.now());
+                tokens.save(token);
+                streamsEnd(token);
+            }
+            return token;
+        });
     }
 
     /**

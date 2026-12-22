@@ -202,6 +202,29 @@ class ApiTokenPolicyIntegrationTest extends PostgresIntegrationTest {
                 .andExpect(status().isForbidden());
     }
 
+    @Test
+    void aRevocationThatDoesNotCommitIsRecordedAsFailed() {
+        McpFixture.Key key = key(Set.of(Permissions.CLUSTER_READ));
+        UUID tokenId = tokens.listFor(key.userId()).getFirst().getId();
+        jdbc.sql("""
+                        CREATE FUNCTION refuse_token_change() RETURNS trigger LANGUAGE plpgsql
+                        AS $$ BEGIN RAISE EXCEPTION 'refused at commit'; END $$""").update();
+        jdbc.sql("""
+                        CREATE CONSTRAINT TRIGGER refuse_token_change AFTER UPDATE ON api_token
+                        DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION refuse_token_change()""").update();
+        try {
+            assertThatThrownBy(() -> tokens.revoke(key.userId(), tokenId)).isInstanceOf(RuntimeException.class);
+        } finally {
+            jdbc.sql("DROP FUNCTION refuse_token_change CASCADE").update();
+        }
+
+        assertThat(tokens.authenticate(key.plaintext())).isNotNull();
+        assertThat(auditEvents.findAll())
+                .filteredOn(e -> "TOKEN_REVOKE".equals(e.getAction()))
+                .extracting(AuditEventEntity::getOutcome)
+                .containsExactly("FAILURE");
+    }
+
     private McpFixture.Key key(Set<String> permissions) {
         return McpFixture.mintKey(
                 users, roles, rolePermissions, userRoles, tokens, Grant.ScopeType.GLOBAL, null, permissions);

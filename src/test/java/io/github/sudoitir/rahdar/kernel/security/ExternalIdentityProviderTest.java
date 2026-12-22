@@ -19,6 +19,7 @@ import io.github.sudoitir.rahdar.kernel.security.internal.persistence.GroupMappi
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserGroupRepository;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleRepository;
 import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.MemberRequest;
 import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.PrincipalType;
@@ -177,6 +178,25 @@ class ExternalIdentityProviderTest extends PostgresIntegrationTest {
 
         login("dir-a").andExpect(status().isOk());
         assertThat(rolesOf(dana("dir-a"))).containsExactly("OPERATOR");
+
+        GROUPS.set(Set.of("support"));
+        login("dir-a").andExpect(status().isOk());
+        assertThat(rolesOf(dana("dir-a"))).containsExactly("VIEWER");
+    }
+
+    @Test
+    void aGlobalGrantFromAMappingWithAnotherScopeIdGoesWithTheGroup() throws Exception {
+        UUID stray = UUID.randomUUID();
+        mappings.save(new GroupMappingEntity("dir-a", "eng", role("OPERATOR"), "GLOBAL", stray));
+        defaultRoles.save(new DefaultRoleEntity("dir-a", role("VIEWER")));
+        login("dir-a").andExpect(status().isOk());
+        // As an earlier release stored it.
+        userRoles.save(new UserRoleEntity(dana("dir-a").getId(), role("OPERATOR"), "GLOBAL", stray));
+
+        login("dir-a").andExpect(status().isOk());
+        assertThat(userRoles.findByIdUserId(dana("dir-a").getId()))
+                .extracting(UserRoleEntity::getScopeId)
+                .containsExactly(ScopeIds.GLOBAL);
 
         GROUPS.set(Set.of("support"));
         login("dir-a").andExpect(status().isOk());

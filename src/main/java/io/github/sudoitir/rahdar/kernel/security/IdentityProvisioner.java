@@ -94,7 +94,10 @@ public class IdentityProvisioner {
                     .ifPresent(fallback -> desired.add(key(userId, fallback, "GLOBAL", ScopeIds.GLOBAL)));
         }
         for (UserRoleEntity existing : userRoles.findByIdUserId(userId)) {
-            if (mapped.contains(existing.getId()) && !desired.contains(existing.getId())) {
+            UserRoleEntity.Key reached =
+                    key(userId, existing.getRoleId(), existing.getScopeType(), existing.getScopeId());
+            // One stored with another id for the same reach goes too; a wanted one is saved again below.
+            if (mapped.contains(reached) && !desired.contains(existing.getId())) {
                 userRoles.deleteById(existing.getId());
             }
         }
@@ -124,6 +127,6 @@ public class IdentityProvisioner {
     }
 
     private static UserRoleEntity.Key key(UUID userId, UUID roleId, String scopeType, UUID scopeId) {
-        return new UserRoleEntity(userId, roleId, scopeType, scopeId).getId();
+        return new UserRoleEntity(userId, roleId, scopeType, ScopeIds.of(scopeType, scopeId)).getId();
     }
 }

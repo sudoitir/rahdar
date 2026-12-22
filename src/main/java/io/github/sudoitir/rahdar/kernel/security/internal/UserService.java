@@ -67,6 +67,7 @@ public class UserService {
     private final AccessChanges accessChanges;
     private final OperationGate gate;
     private final TransactionTemplate tx;
+    private final AccessChangeLock oneAtATime;
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
     @Transactional(readOnly = true)
@@ -123,6 +124,9 @@ public class UserService {
     }
 
     private UserView setDisabled(UUID userId, boolean disabled) {
+        if (disabled) {
+            oneAtATime.take();
+        }
         AppUserEntity user = requireUser(userId);
         if (disabled) {
             guardNotLastAdmin(user, "disable");
@@ -160,7 +164,7 @@ public class UserService {
     public void addGrant(UUID userId, GrantRequest request) {
         requireUser(userId);
         roles.findById(request.roleId()).orElseThrow(() -> new NotFoundException("role", request.roleId()));
-        UUID scopeId = request.scopeId() != null ? request.scopeId() : ScopeIds.GLOBAL;
+        UUID scopeId = ScopeIds.of(request.scopeType(), request.scopeId());
         gate.run(
                 Operation.of(new UserOperations.GrantRole(userId, request.roleId(), request.scopeType(), scopeId)),
                 GatedWrites.inTxVoid(tx, () -> addGrantNow(userId, request)));
@@ -170,7 +174,7 @@ public class UserService {
         AppUserEntity user = requireUser(userId);
         RoleEntity role =
                 roles.findById(request.roleId()).orElseThrow(() -> new NotFoundException("role", request.roleId()));
-        UUID scopeId = request.scopeId() != null ? request.scopeId() : ScopeIds.GLOBAL;
+        UUID scopeId = ScopeIds.of(request.scopeType(), request.scopeId());
         userRoles.save(new UserRoleEntity(userId, role.getId(), request.scopeType(), scopeId));
         audit.changed(
                 "GRANT_ADD",
@@ -187,17 +191,23 @@ public class UserService {
     @Gated("user.revoke")
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
     public void removeGrant(UUID userId, UUID roleId, String scopeType, UUID scopeId) {
-        UUID resolvedScopeId = scopeId != null ? scopeId : ScopeIds.GLOBAL;
-        requireRevocable(userId, roleId, scopeType, resolvedScopeId);
+        UUID resolvedScopeId = ScopeIds.of(scopeType, scopeId);
+        requireRevocable(userId, roleId, scopeType);
         gate.run(
                 Operation.of(new UserOperations.RevokeRole(userId, roleId, scopeType, resolvedScopeId)),
                 GatedWrites.inTxVoid(tx, () -> removeGrantNow(userId, roleId, scopeType, resolvedScopeId)));
     }
 
     private void removeGrantNow(UUID userId, UUID roleId, String scopeType, UUID resolvedScopeId) {
-        AppUserEntity user = requireRevocable(userId, roleId, scopeType, resolvedScopeId);
+        oneAtATime.take();
+        AppUserEntity user = requireRevocable(userId, roleId, scopeType);
         RoleEntity role = roles.findById(roleId).orElseThrow(() -> new NotFoundException("role", roleId));
-        userRoles.deleteById(new UserRoleEntity(userId, roleId, scopeType, resolvedScopeId).getId());
+        // By what each reaches: a global grant stored with another id is as global as the others.
+        userRoles.deleteAll(userRoles.findByIdUserId(userId).stream()
+                .filter(held -> held.getRoleId().equals(roleId)
+                        && held.getScopeType().equals(scopeType)
+                        && ScopeIds.of(scopeType, held.getScopeId()).equals(resolvedScopeId))
+                .toList());
         audit.changed(
                 "GRANT_REMOVE", "user", user.getUsername(), Map.of("role", role.getName(), "scopeType", scopeType));
         accessChanges.changedFor(userId);
@@ -205,17 +215,16 @@ public class UserService {
     }
 
     /** The checks a revoke must pass; they read state, so they run before the gate and again when it runs. */
-    private AppUserEntity requireRevocable(UUID userId, UUID roleId, String scopeType, UUID resolvedScopeId) {
+    private AppUserEntity requireRevocable(UUID userId, UUID roleId, String scopeType) {
         AppUserEntity user = requireUser(userId);
         RoleEntity role = roles.findById(roleId).orElseThrow(() -> new NotFoundException("role", roleId));
 
-        boolean isGlobalAdminGrant = GLOBAL_SCOPE.equals(scopeType)
-                && role.getName().equals("ADMIN")
-                && ScopeIds.GLOBAL.equals(resolvedScopeId);
+        boolean isGlobalAdminGrant =
+                GLOBAL_SCOPE.equals(scopeType) && role.getName().equals("ADMIN");
         if (isGlobalAdminGrant) {
             guardNotLastAdmin(user, "strip the administrator role from");
             RahdarPrincipal principal = currentPrincipalOrNull();
-            if (principal != null && principal.userId().equals(userId)) {
+            if (principal != null && userId.equals(principal.userId())) {
                 throw new ConflictException(
                         SecurityProblems.SELF_REVOKE_ADMIN, "You cannot remove your own administrator grant.");
             }
@@ -313,7 +322,10 @@ public class UserService {
                         roles.findById(ur.getRoleId()).map(RoleEntity::getName).orElse("?"),
                         ur.getRoleId(),
                         ur.getScopeType(),
-                        ScopeIds.GLOBAL.equals(ur.getScopeId()) ? null : ur.getScopeId()))
+                        GLOBAL_SCOPE.equals(ur.getScopeType()) || ScopeIds.GLOBAL.equals(ur.getScopeId())
+                                ? null
+                                : ur.getScopeId()))
+                .distinct()
                 .toList();
         return new UserView(
                 user.getId(),
