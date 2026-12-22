@@ -55,6 +55,16 @@ public class ReplicaRegistry implements SmartLifecycle {
      */
     public record Seen(Replica replica, long heartbeatAgeMillis, boolean gone) {}
 
+    /** This release holds changes for the approval policies, and keeps what they held (ADR-0297). */
+    public static final String APPROVAL_POLICIES = "approval-policies";
+
+    /**
+     * What this release does that an installation may not start to rely on while a replica of an older one runs. Each
+     * replica records it, and a release that does not know the column records nothing, which says that it does none of
+     * it. Names are only added.
+     */
+    private static final List<String> CAPABILITIES = List.of(APPROVAL_POLICIES);
+
     private final UUID id = UUID.randomUUID();
     private final JdbcTemplate jdbc;
     private final HaProperties ha;
@@ -169,6 +179,19 @@ public class ReplicaRegistry implements SmartLifecycle {
                 """, UUID.class, seconds(ha.ttl())));
     }
 
+    /**
+     * The replicas whose release does not have {@code capability}, oldest first. They have not stopped and their
+     * heartbeat is younger than the ttl; draining ones count, because they still answer requests and run jobs.
+     */
+    public List<Replica> without(String capability) {
+        return jdbc.query("""
+                SELECT id, host, version, state, started_at, heartbeat_at FROM rahdar_replica
+                WHERE stopped_at IS NULL AND heartbeat_at > now() - make_interval(secs => ?)
+                  AND NOT (? = ANY (capabilities))
+                ORDER BY started_at, id
+                """, (rs, i) -> replica(rs), seconds(ha.ttl()), capability);
+    }
+
     /** Replicas that ended without recording a stop, whose last heartbeat fell within {@code window}. */
     public long crashesSince(Duration window) {
         Long crashes = jdbc.queryForObject("""
@@ -190,11 +213,11 @@ public class ReplicaRegistry implements SmartLifecycle {
         state = State.STARTING;
         lastBeatNanos = System.nanoTime();
         jdbc.update("""
-                INSERT INTO rahdar_replica (started_at, heartbeat_at, host, version, state, id)
-                VALUES (now(), now(), ?, ?, 'starting', ?)
+                INSERT INTO rahdar_replica (started_at, heartbeat_at, host, version, state, capabilities, id)
+                VALUES (now(), now(), ?, ?, 'starting', ?::text[], ?)
                 ON CONFLICT (id) DO UPDATE
                 SET started_at = now(), heartbeat_at = now(), stopped_at = NULL, state = 'starting'
-                """, host, version, id);
+                """, host, version, "{" + String.join(",", CAPABILITIES) + "}", id);
         Thread thread = new Thread(this::beat, "rahdar-replica-heartbeat");
         thread.setDaemon(true);
         heartbeat.set(thread);
