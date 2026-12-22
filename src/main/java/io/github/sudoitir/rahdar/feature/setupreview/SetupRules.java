@@ -1,10 +1,10 @@
 package io.github.sudoitir.rahdar.feature.setupreview;
 
-import io.github.sudoitir.rahdar.platform.clusters.SetupNotAssessed;
-import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import io.github.sudoitir.rahdar.platform.clusters.SetupCategory;
 import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
 import io.github.sudoitir.rahdar.platform.clusters.SetupFinding.Evidence;
+import io.github.sudoitir.rahdar.platform.clusters.SetupNotAssessed;
+import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -84,7 +84,10 @@ public final class SetupRules {
     private SetupRules() {}
 
     public record Result(
-            List<SetupFinding> findings, List<SetupNotAssessed> notAssessed, boolean clusterEvaluated, Set<String> evaluated) {}
+            List<SetupFinding> findings,
+            List<SetupNotAssessed> notAssessed,
+            boolean clusterEvaluated,
+            Set<String> evaluated) {}
 
     /** The HA policy family a {@code HAPolicy} string names. */
     enum HaFamily {

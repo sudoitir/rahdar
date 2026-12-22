@@ -40,7 +40,8 @@ public interface SetupChecks extends SystemExtension {
             Set<String> skipped) {}
 
     /** @param unread why the node was not reviewed, or null when it was */
-    record Node(UUID id, String name, boolean live, @Nullable String unread) {
+    record Node(
+            UUID id, String name, boolean live, @Nullable String unread) {
 
         public String subject() {
             return "node:" + id;

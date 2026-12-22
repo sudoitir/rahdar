@@ -13,10 +13,6 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
-import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
-import io.github.sudoitir.rahdar.platform.clusters.SetupCategory;
-import io.github.sudoitir.rahdar.platform.clusters.SetupChecks;
-import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
 import io.github.sudoitir.rahdar.feature.alerting.AlertPermissions;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.FindingKey;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupFindingAcceptanceEntity;
@@ -43,6 +39,10 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
+import io.github.sudoitir.rahdar.platform.clusters.SetupCategory;
+import io.github.sudoitir.rahdar.platform.clusters.SetupChecks;
+import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
+import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import io.github.sudoitir.rahdar.support.NoApprovalGate;
 import java.time.Duration;
 import java.time.Instant;
@@ -54,6 +54,7 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -180,9 +181,12 @@ class SetupReviewServiceTest {
 
     private SetupReviewView mixedView() {
         SetupFinding critical = finding("A_CRITICAL", SetupCategory.DURABILITY, SetupSeverity.CRITICAL, "node:" + NODE);
-        SetupFinding warning = finding("B_WARNING", SetupCategory.CLUSTERING, SetupSeverity.WARNING, SetupRules.CLUSTER);
-        SetupFinding acceptedWarning = finding("C_WARNING", SetupCategory.SECURITY, SetupSeverity.WARNING, "node:" + NODE);
-        SetupFinding expiredAcceptance = finding("D_INFO", SetupCategory.SECURITY, SetupSeverity.INFO, "node:" + staleNode);
+        SetupFinding warning =
+                finding("B_WARNING", SetupCategory.CLUSTERING, SetupSeverity.WARNING, SetupRules.CLUSTER);
+        SetupFinding acceptedWarning =
+                finding("C_WARNING", SetupCategory.SECURITY, SetupSeverity.WARNING, "node:" + NODE);
+        SetupFinding expiredAcceptance =
+                finding("D_INFO", SetupCategory.SECURITY, SetupSeverity.INFO, "node:" + staleNode);
         ClusterNode nodeA = node(NODE, "node-a", "http://a", true);
         when(clusters.nodes(CLUSTER)).thenReturn(List.of(nodeA));
         when(reviews.findById(CLUSTER))

@@ -94,8 +94,7 @@ class KafkaSetupRulesTest {
         List<Topic> many =
                 IntStream.range(0, 12).mapToObj(i -> topic("t" + i, 1, 1)).toList();
 
-        SetupFinding finding =
-                read(3, many, List.of(), SOUND_BROKER).findings().getFirst();
+        SetupFinding finding = read(3, many, List.of(), SOUND_BROKER).findings().getFirst();
 
         assertThat(finding.title()).isEqualTo("12 topics have one replica");
         assertThat(finding.evidence()).hasSize(11).last().isEqualTo(new Evidence(null, "and more", "2"));
@@ -108,8 +107,7 @@ class KafkaSetupRulesTest {
 
         assertThat(codes(read(3, List.of(), List.of(), open)))
                 .containsExactly(KafkaSetupRules.NO_AUTHORIZER, KafkaSetupRules.PLAINTEXT);
-        assertThat(codes(read(
-                        3, List.of(), List.of(), with(SOUND_BROKER, "allow.everyone.if.no.acl.found", "true"))))
+        assertThat(codes(read(3, List.of(), List.of(), with(SOUND_BROKER, "allow.everyone.if.no.acl.found", "true"))))
                 .containsExactly(KafkaSetupRules.OPEN_WITHOUT_ACL);
     }
 
@@ -134,11 +132,10 @@ class KafkaSetupRulesTest {
 
     @Test
     void brokersThatDisagreeAreShownSideBySide() {
-        Map<String, Map<String, String>> settings = new TreeMap<>(
-                Map.of("one", SOUND_BROKER, "two", with(SOUND_BROKER, "min.insync.replicas", "1")));
+        Map<String, Map<String, String>> settings =
+                new TreeMap<>(Map.of("one", SOUND_BROKER, "two", with(SOUND_BROKER, "min.insync.replicas", "1")));
 
-        KafkaSetupRules.Result result =
-                KafkaSetupRules.evaluate(new Read(3, List.of(), List.of(), settings, Map.of()));
+        KafkaSetupRules.Result result = KafkaSetupRules.evaluate(new Read(3, List.of(), List.of(), settings, Map.of()));
 
         assertThat(codes(result)).containsExactly(KafkaSetupRules.BROKERS_DIFFER);
         assertThat(result.findings().getFirst().evidence())

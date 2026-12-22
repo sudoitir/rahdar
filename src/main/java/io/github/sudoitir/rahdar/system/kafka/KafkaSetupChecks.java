@@ -72,15 +72,9 @@ class KafkaSetupChecks implements SetupChecks {
                             : unread.getOrDefault(Read.SETTINGS, "The cluster does not list it as a running broker.")));
         }
         int brokers = byBroker == null ? nodes.size() : byBroker.size();
-        KafkaSetupRules.Result result =
-                KafkaSetupRules.evaluate(new Read(brokers, topics, partitions, byName, unread));
+        KafkaSetupRules.Result result = KafkaSetupRules.evaluate(new Read(brokers, topics, partitions, byName, unread));
         return new Reviewed(
-                reviewed,
-                result.findings(),
-                result.notAssessed(),
-                unread.isEmpty(),
-                Set.of(CLUSTER),
-                result.skipped());
+                reviewed, result.findings(), result.notAssessed(), unread.isEmpty(), Set.of(CLUSTER), result.skipped());
     }
 
     /** One part of the read, or null with the reason kept. */
@@ -168,6 +162,9 @@ class KafkaSetupChecks implements SetupChecks {
     }
 
     private static int size(Resource resource, String key) {
-        return resource.attributes().raw(key).map(ids -> ((Collection<?>) ids).size()).orElse(0);
+        return resource.attributes()
+                .raw(key)
+                .map(ids -> ((Collection<?>) ids).size())
+                .orElse(0);
     }
 }

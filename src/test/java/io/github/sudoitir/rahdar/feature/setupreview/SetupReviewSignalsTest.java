@@ -32,8 +32,7 @@ class SetupReviewSignalsTest {
     private final SetupReviewSignals signals = new SetupReviewSignals(reviews, features);
 
     private void ledger(FeatureState state) {
-        Entry entry = new Entry(
-                ClusterFeatureIds.SETUP_REVIEW, "Setup review", "g", null, state, "", null, List.of());
+        Entry entry = new Entry(ClusterFeatureIds.SETUP_REVIEW, "Setup review", "g", null, state, "", null, List.of());
         when(features.current(cluster)).thenReturn(new Ledger(1, NOW, false, false, List.of(entry)));
     }
 

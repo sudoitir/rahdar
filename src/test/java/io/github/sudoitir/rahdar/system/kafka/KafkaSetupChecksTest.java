@@ -49,14 +49,15 @@ class KafkaSetupChecksTest {
         Resources resources = mock(Resources.class);
         when(gateway.cluster(CLUSTER)).thenReturn(connection);
         when(connection.resources()).thenReturn(resources);
-        when(resources.read(any())).thenAnswer(call -> {
+        when(resources.read(any(ResourceQuery.class))).thenAnswer(call -> {
             KindId kind = call.<ResourceQuery>getArgument(0).kind().orElseThrow();
             if (refused.containsKey(kind)) {
                 throw refused.get(kind);
             }
             return Partial.complete(new ResourcePage(held.get(kind), Optional.empty()), List.of());
         });
-        Map<String, Object> broker = Map.of("kafka.config.authorizer.class.name", "A", "kafka.config.listeners", "SSL://:9");
+        Map<String, Object> broker =
+                Map.of("kafka.config.authorizer.class.name", "A", "kafka.config.listeners", "SSL://:9");
         held.put(
                 KafkaKinds.BROKER_CONFIG,
                 List.of(

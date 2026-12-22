@@ -190,7 +190,8 @@ export function unavailableOn(system: string | undefined, conditionOrMetric: str
 export function artemisOnlyNote(system: string): string {
   const name = systemName(system);
   const slow = system === 'kafka' ? ' For slow consumers, watch consumer health.' : '';
-  const setup = system === 'kafka' ? 'clock skew and configuration drift' : 'clock skew, configuration drift and setup risk';
+  const setup =
+    system === 'kafka' ? 'clock skew and configuration drift' : 'clock skew, configuration drift and setup risk';
   return `Split-brain, node down, replication behind, ${setup} read what only Artemis reports, so they are unavailable on ${name}. Watch cluster degraded, which ${name}'s own health answers, or a backlog metric.${slow}`;
 }
 

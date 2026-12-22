@@ -1,12 +1,12 @@
 package io.github.sudoitir.rahdar.feature.setupreview;
 
-import io.github.sudoitir.rahdar.platform.clusters.SetupChecks;
-import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.FindingKey;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupFindingEntity;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupFindingRepository;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupReviewEntity;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupReviewRepository;
+import io.github.sudoitir.rahdar.platform.clusters.SetupChecks;
+import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -84,5 +84,4 @@ class SetupReviewStore {
                 result.clusterEvaluated());
         reviews.save(review);
     }
-
 }

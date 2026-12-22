@@ -100,7 +100,11 @@ final class KafkaSetupRules {
     /**
      * @param settings the topic's settings, or null when the account may not read them
      */
-    record Topic(String name, long replicas, boolean internal, @Nullable Map<String, String> settings) {
+    record Topic(
+            String name,
+            long replicas,
+            boolean internal,
+            @Nullable Map<String, String> settings) {
 
         @Nullable Long minIsr() {
             return settings == null ? null : number(settings.get(MIN_ISR));
@@ -328,28 +332,36 @@ final class KafkaSetupRules {
             return;
         }
         if (read.brokers() >= ENOUGH_BROKERS) {
-            onSome(brokers, DEFAULT_REPLICAS, "1"::equals, evidence -> found.add(finding(
-                    DEFAULT_ONE_REPLICA,
-                    SetupCategory.DURABILITY,
-                    SetupSeverity.WARNING,
-                    "New topics get one replica unless someone asks for more",
-                    "A topic made without a number of replicas loses its records with one disk.",
-                    evidence,
-                    "Set " + DEFAULT_REPLICAS + " to 3 on every broker.",
-                    DEFAULT_REPLICAS + "=3",
-                    List.of())));
+            onSome(
+                    brokers,
+                    DEFAULT_REPLICAS,
+                    "1"::equals,
+                    evidence -> found.add(finding(
+                            DEFAULT_ONE_REPLICA,
+                            SetupCategory.DURABILITY,
+                            SetupSeverity.WARNING,
+                            "New topics get one replica unless someone asks for more",
+                            "A topic made without a number of replicas loses its records with one disk.",
+                            evidence,
+                            "Set " + DEFAULT_REPLICAS + " to 3 on every broker.",
+                            DEFAULT_REPLICAS + "=3",
+                            List.of())));
             racks(brokers, found);
         }
-        onSome(brokers, CREATES_TOPICS, "true"::equals, evidence -> found.add(finding(
-                AUTO_CREATE,
-                SetupCategory.MESSAGE_SAFETY,
-                SetupSeverity.INFO,
-                "A mistyped name creates a topic",
-                "A producer with a wrong topic name gets no error. Its records go to a new topic that nobody reads.",
-                evidence,
-                "Turn it off and create topics on purpose.",
-                CREATES_TOPICS + "=false",
-                List.of("Kafka Streams and Connect create their own topics and do not need this."))));
+        onSome(
+                brokers,
+                CREATES_TOPICS,
+                "true"::equals,
+                evidence -> found.add(finding(
+                        AUTO_CREATE,
+                        SetupCategory.MESSAGE_SAFETY,
+                        SetupSeverity.INFO,
+                        "A mistyped name creates a topic",
+                        "A producer with a wrong topic name gets no error. Its records go to a new topic that nobody reads.",
+                        evidence,
+                        "Turn it off and create topics on purpose.",
+                        CREATES_TOPICS + "=false",
+                        List.of("Kafka Streams and Connect create their own topics and do not need this."))));
         differing(brokers, found);
         security(brokers, found, not);
     }
@@ -364,7 +376,8 @@ final class KafkaSetupRules {
                     "Kafka does not know which brokers fail together",
                     "It can put every replica of a partition in one rack or zone, and one outage then takes them all.",
                     List.of(new Evidence(null, RACK, "(not set on any broker)")),
-                    "Set " + RACK + " on each broker to its rack or availability zone. Replicas that exist stay where they"
+                    "Set " + RACK
+                            + " on each broker to its rack or availability zone. Replicas that exist stay where they"
                             + " are until you move them.",
                     RACK + "=<zone>",
                     List.of("In one rack or zone this changes nothing.")));
@@ -375,7 +388,8 @@ final class KafkaSetupRules {
         List<Evidence> evidence = new ArrayList<>();
         for (String setting : SAME_EVERYWHERE) {
             Map<String, String> values = new TreeMap<>();
-            brokers.forEach((broker, settings) -> values.put(broker, Objects.toString(settings.get(setting), "(not set)")));
+            brokers.forEach(
+                    (broker, settings) -> values.put(broker, Objects.toString(settings.get(setting), "(not set)")));
             if (values.values().stream().distinct().count() > 1) {
                 values.forEach((broker, value) -> evidence.add(new Evidence(broker, setting, value)));
             }
@@ -447,7 +461,8 @@ final class KafkaSetupRules {
                     List.of("A listener on a private network may be plaintext by design.")));
         }
         if (brokers.values().stream().allMatch(s -> blank(s.get(LISTENERS)))) {
-            not.add(new SetupNotAssessed(PLAINTEXT, SetupChecks.CLUSTER, "The brokers did not report their listeners."));
+            not.add(new SetupNotAssessed(
+                    PLAINTEXT, SetupChecks.CLUSTER, "The brokers did not report their listeners."));
         }
     }
 
@@ -468,7 +483,10 @@ final class KafkaSetupRules {
                 .filter(listener -> {
                     String name = listener.split("://", 2)[0];
                     // Without an entry in the map a listener is named after its protocol.
-                    return protocols.getOrDefault(name, name).toUpperCase(Locale.ROOT).endsWith("PLAINTEXT");
+                    return protocols
+                            .getOrDefault(name, name)
+                            .toUpperCase(Locale.ROOT)
+                            .endsWith("PLAINTEXT");
                 })
                 .toList();
     }

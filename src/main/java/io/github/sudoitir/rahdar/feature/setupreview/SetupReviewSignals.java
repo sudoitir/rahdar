@@ -1,12 +1,12 @@
 package io.github.sudoitir.rahdar.feature.setupreview;
 
-import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import io.github.sudoitir.rahdar.feature.setupreview.web.SetupReviewViews.SetupFindingView;
 import io.github.sudoitir.rahdar.feature.setupreview.web.SetupReviewViews.SetupReviewView;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterSignalSource;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger;
+import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import java.util.Comparator;
 import java.util.List;
 import java.util.UUID;

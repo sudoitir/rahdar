@@ -2,8 +2,8 @@ package io.github.sudoitir.rahdar.feature.setupreview;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
+import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;

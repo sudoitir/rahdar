@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.feature.setupreview;
 
-import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import io.github.sudoitir.rahdar.feature.alerting.AlertCondition.Evaluation;
 import io.github.sudoitir.rahdar.feature.alerting.AlertSignalSource;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.FindingKey;
@@ -8,6 +7,7 @@ import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupF
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupFindingAcceptanceRepository;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupFindingEntity;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupFindingRepository;
+import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.HashSet;
