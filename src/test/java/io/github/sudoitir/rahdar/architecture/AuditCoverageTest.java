@@ -47,6 +47,10 @@ class AuditCoverageTest {
                     "feature.messages.DeadLetterProbes",
                     "caches what the header probe read from rule-matched dead-letter topics; no operator acts"),
             Map.entry(
+                    "feature.alerting.AlertEvaluator",
+                    "records what the rules find; it ends a rule's alerts only inside the change of the rule, which"
+                            + " AlertRuleService audits"),
+            Map.entry(
                     "feature.alerting.OutboundNoticeService",
                     "queues a plugin's notice in its caller's transaction; the operation that sends it is what is"
                             + " audited"),
