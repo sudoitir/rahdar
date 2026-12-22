@@ -193,6 +193,11 @@ class SystemRegistration {
         return registrarOf(clusterId).detail(clusterId);
     }
 
+    /** What names the secrets the system stores itself, beside the cluster's account. */
+    List<String> secretFingerprints(UUID clusterId) {
+        return registrarOf(clusterId).secretFingerprints(clusterId);
+    }
+
     /**
      * The driver's findings for the cluster, from probing it now, or empty when it cannot be reached. What the feature
      * ledger is assessed from; never called for a page view (ADR-0258).

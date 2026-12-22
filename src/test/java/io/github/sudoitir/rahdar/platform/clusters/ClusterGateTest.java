@@ -61,6 +61,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -116,6 +117,9 @@ class ClusterGateTest extends PostgresIntegrationTest {
 
     @Autowired
     BrokerCredentialRepository credentials;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     private String name;
     private UUID clusterId;
@@ -382,6 +386,27 @@ class ClusterGateTest extends PostgresIntegrationTest {
 
         assertThat(withAccount).isNotEqualTo(first);
         assertThat(clusterUpdateOperation.estimate(rename).etag()).isNotEqualTo(withAccount);
+    }
+
+    @Test
+    void anEditIsPinnedToTheRegistryAndConnectCredentialsOfAKafkaCluster() {
+        UUID kafka = clusters.save(new ClusterEntity("kafka", "k-" + UUID.randomUUID(), null, null))
+                .getId();
+        jdbc.update("""
+                INSERT INTO kafka_connection (bootstrap_servers, security_protocol, registry_kind, registry_url,
+                                              registry_secret, connect_url, connect_secret, cluster_id)
+                VALUES ('k:9092', 'PLAINTEXT', 'confluent', 'https://registry', ?, 'https://connect', ?, ?)""", sealed(1), sealed(1), kafka);
+        try {
+            String first = clusterService.connectionState(kafka);
+            jdbc.update("UPDATE kafka_connection SET registry_secret = ? WHERE cluster_id = ?", sealed(2), kafka);
+            String otherRegistry = clusterService.connectionState(kafka);
+            jdbc.update("UPDATE kafka_connection SET connect_secret = ? WHERE cluster_id = ?", sealed(2), kafka);
+
+            assertThat(otherRegistry).isNotEqualTo(first);
+            assertThat(clusterService.connectionState(kafka)).isNotIn(first, otherRegistry);
+        } finally {
+            clusters.deleteById(kafka);
+        }
     }
 
     private static byte[] sealed(int fill) {
