@@ -54888,9 +54888,24 @@
           "needsAttention" : {
             "type" : "boolean",
             "description" : "True when the cluster is unreachable, degraded or critical, has an alert firing or has a stalled subscription. A card never calls such a cluster healthy."
+          },
+          "arriving" : {
+            "$ref" : "#/components/schemas/FlowRate",
+            "description" : "What the cluster takes in now."
+          },
+          "leaving" : {
+            "$ref" : "#/components/schemas/FlowRate",
+            "description" : "What its consumers acknowledge now."
+          },
+          "silentNodes" : {
+            "type" : "array",
+            "description" : "The nodes that do not answer, at most twenty.",
+            "items" : {
+              "$ref" : "#/components/schemas/SilentNode"
+            }
           }
         },
-        "required" : [ "backlog", "deadLetters", "freshness", "health", "healthNotes", "healthNotesTruncated", "id", "inFlight", "name", "needsAttention", "nodes", "rate", "reachability", "subscriptions" ]
+        "required" : [ "arriving", "backlog", "deadLetters", "freshness", "health", "healthNotes", "healthNotesTruncated", "id", "inFlight", "leaving", "name", "needsAttention", "nodes", "rate", "reachability", "silentNodes", "subscriptions" ]
       },
       "DeadLetters" : {
         "type" : "object",
@@ -54944,6 +54959,29 @@
           }
         },
         "required" : [ "state" ]
+      },
+      "FlowRate" : {
+        "type" : "object",
+        "properties" : {
+          "perSecond" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "description" : "Null unless the state is OK; never zero for a rate nobody read."
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "OK", "INSUFFICIENT", "RESTRICTED", "UNAVAILABLE", "NOT_REPORTED" ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why there is no rate."
+          },
+          "atLeast" : {
+            "type" : "boolean",
+            "description" : "True when some nodes did not answer: the rate leaves them out and is a floor."
+          }
+        },
+        "required" : [ "atLeast", "state" ]
       },
       "Freshness" : {
         "type" : "object",
@@ -55026,6 +55064,19 @@
         },
         "required" : [ "reachable", "total" ]
       },
+      "NodePeer" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "serving" : {
+            "type" : "boolean",
+            "description" : "True when it answers and serves."
+          }
+        },
+        "required" : [ "name", "serving" ]
+      },
       "NodeTotals" : {
         "type" : "object",
         "properties" : {
@@ -55105,9 +55156,12 @@
           "consumerHealthEnabled" : {
             "type" : "boolean",
             "description" : "False when consumer health is turned off: no stalled subscription is listed."
+          },
+          "troubled" : {
+            "$ref" : "#/components/schemas/TroubledSubscriptions"
           }
         },
-        "required" : [ "alertingEnabled", "asOf", "attention", "clustersTruncated", "consumerHealthEnabled", "environments", "partial", "partialReasons", "recentChanges", "stalled", "systems", "topBacklogs", "totals" ]
+        "required" : [ "alertingEnabled", "asOf", "attention", "clustersTruncated", "consumerHealthEnabled", "environments", "partial", "partialReasons", "recentChanges", "stalled", "systems", "topBacklogs", "totals", "troubled" ]
       },
       "Rate" : {
         "type" : "object",
@@ -55203,6 +55257,49 @@
         },
         "required" : [ "items", "state" ]
       },
+      "SilentNode" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "enum" : [ "NO_ANSWER", "NEVER_ANSWERED", "REFUSED" ]
+          },
+          "since" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "When it stopped answering; null when it never answered."
+          },
+          "sinceKind" : {
+            "type" : [ "string", "null" ],
+            "description" : "EXACT when this server had looked at it within a minute before; else FIRST_SEEN, a lower bound. Null when `since` is.",
+            "enum" : [ "EXACT", "FIRST_SEEN", null ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "description" : "What the state does not say, such as a failed TLS handshake."
+          },
+          "peers" : {
+            "type" : "array",
+            "description" : "The other nodes of its pair; empty when it has none.",
+            "items" : {
+              "$ref" : "#/components/schemas/NodePeer"
+            }
+          },
+          "role" : {
+            "type" : [ "string", "null" ],
+            "description" : "What it is configured to be in its pair; null when the system names no such role.",
+            "enum" : [ "PRIMARY", "BACKUP", null ]
+          }
+        },
+        "required" : [ "id", "name", "peers", "state" ]
+      },
       "Stalled" : {
         "type" : "object",
         "properties" : {
@@ -55247,6 +55344,43 @@
           }
         },
         "required" : [ "cause", "cluster", "name", "subscriptionId", "verdict" ]
+      },
+      "SubscriptionStanding" : {
+        "type" : "object",
+        "properties" : {
+          "verdict" : {
+            "type" : "string",
+            "description" : "The consumer-health verdict, such as NO_CONSUMERS."
+          },
+          "cause" : {
+            "type" : "string",
+            "description" : "The likely cause and the next action, in words."
+          },
+          "paused" : {
+            "type" : "boolean"
+          },
+          "arriving" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "description" : "Messages added a second."
+          },
+          "leaving" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "description" : "Messages acknowledged a second."
+          },
+          "net" : {
+            "type" : [ "number", "null" ],
+            "format" : "double",
+            "description" : "How fast the backlog changes, a second; positive is growing. From the rates, or from the backlog's own history where the system reports none."
+          },
+          "drainEtaSeconds" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Seconds until the backlog clears, while it is clearing."
+          }
+        },
+        "required" : [ "cause", "paused", "verdict" ]
       },
       "SystemGroup" : {
         "type" : "object",
@@ -55294,9 +55428,25 @@
           },
           "backlog" : {
             "$ref" : "#/components/schemas/Measure"
+          },
+          "kind" : {
+            "type" : "string",
+            "description" : "The id of the subscription's kind, such as artemis.queue."
+          },
+          "consumers" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "standing" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/SubscriptionStanding"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Null when consumer health is off or could not be judged."
           }
         },
-        "required" : [ "backlog", "cluster", "name", "subscriptionId" ]
+        "required" : [ "backlog", "cluster", "consumers", "kind", "name", "subscriptionId" ]
       },
       "TopBacklogs" : {
         "type" : "object",
@@ -55346,6 +55496,69 @@
           }
         },
         "required" : [ "backlog", "clusters", "consumers", "deadLetters", "firingAlerts", "health", "inFlight", "nodes" ]
+      },
+      "TroubledSubscription" : {
+        "type" : "object",
+        "properties" : {
+          "cluster" : {
+            "$ref" : "#/components/schemas/EstateClusterRef"
+          },
+          "subscriptionId" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string",
+            "description" : "The id of the subscription's kind, such as artemis.queue."
+          },
+          "destination" : {
+            "type" : [ "string", "null" ]
+          },
+          "backlog" : {
+            "$ref" : "#/components/schemas/Measure"
+          },
+          "consumers" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "standing" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/SubscriptionStanding"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Null when consumer health is off or could not be judged."
+          },
+          "alerts" : {
+            "type" : "array",
+            "description" : "The `seq` of each alert firing on it that the caller may read.",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "alerts", "backlog", "cluster", "consumers", "kind", "name", "subscriptionId" ]
+      },
+      "TroubledSubscriptions" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "description" : "Largest backlog first; at most twenty.",
+            "items" : {
+              "$ref" : "#/components/schemas/TroubledSubscription"
+            }
+          },
+          "truncated" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many more there were than the list holds."
+          }
+        },
+        "required" : [ "items", "truncated" ]
       },
       "FindItem" : {
         "type" : "object",
@@ -58114,6 +58327,14 @@
           },
           "path" : {
             "type" : [ "string", "null" ]
+          },
+          "action" : {
+            "type" : [ "string", "null" ],
+            "description" : "A change's action as the audit names it, such as MOVE_MESSAGES."
+          },
+          "target" : {
+            "type" : [ "string", "null" ],
+            "description" : "What the change was made to."
           }
         },
         "required" : [ "at", "id", "kind", "source", "words" ]
@@ -58250,9 +58471,17 @@
           },
           "rate" : {
             "$ref" : "#/components/schemas/Rate"
+          },
+          "arriving" : {
+            "$ref" : "#/components/schemas/FlowRate",
+            "description" : "What the cluster takes in now."
+          },
+          "leaving" : {
+            "$ref" : "#/components/schemas/FlowRate",
+            "description" : "What its consumers acknowledge now."
           }
         },
-        "required" : [ "rate", "shared", "state", "system" ]
+        "required" : [ "arriving", "leaving", "rate", "shared", "state", "system" ]
       },
       "OverviewHealth" : {
         "type" : "object",
@@ -58317,9 +58546,16 @@
             "items" : {
               "$ref" : "#/components/schemas/CredentialRejectionView"
             }
+          },
+          "silentNodes" : {
+            "type" : "array",
+            "description" : "The nodes that do not answer, at most twenty.",
+            "items" : {
+              "$ref" : "#/components/schemas/SilentNode"
+            }
           }
         },
-        "required" : [ "credentialRejections", "level", "nodes", "notes", "notesTruncated", "reachability", "verdict" ]
+        "required" : [ "credentialRejections", "level", "nodes", "notes", "notesTruncated", "reachability", "silentNodes", "verdict" ]
       },
       "OverviewNode" : {
         "type" : "object",

@@ -76,6 +76,22 @@ public final class EstateViews {
         UNAVAILABLE
     }
 
+    /** How a node that gives no figures stands. */
+    public enum SilentNodeState {
+        /** It answered before and does not answer now. */
+        NO_ANSWER,
+        /** It has not answered since it was registered. */
+        NEVER_ANSWERED,
+        /** It answers, and refuses the account the cluster is read with. */
+        REFUSED
+    }
+
+    /** What a node is configured to be in its pair, whichever of the two serves now. */
+    public enum SilentNodeRole {
+        PRIMARY,
+        BACKUP
+    }
+
     /** What an attention item is about. */
     public enum AttentionKind {
         ALERT,
@@ -175,6 +191,54 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED, description = "Buckets with data; a missing bucket is a gap, never zero.")
             List<RatePoint> points) {}
 
+    /** Messages a second now: the newest complete bucket of the cluster's history. */
+    public record FlowRate(
+            @Schema(nullable = true, description = "Null unless the state is OK; never zero for a rate nobody read.")
+            Double perSecond,
+
+            @Schema(requiredMode = REQUIRED) RateState state,
+
+            @Schema(nullable = true, description = "Why there is no rate.")
+            String reason,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "True when some nodes did not answer: the rate leaves them out and is a floor.")
+            boolean atLeast) {}
+
+    /** Another node of a silent node's pair. */
+    public record NodePeer(
+            @Schema(requiredMode = REQUIRED) String name,
+
+            @Schema(requiredMode = REQUIRED, description = "True when it answers and serves.")
+            boolean serving) {}
+
+    /** A node that gives no figures now. */
+    public record SilentNode(
+            @Schema(requiredMode = REQUIRED) UUID id,
+            @Schema(requiredMode = REQUIRED) String name,
+            @Schema(requiredMode = REQUIRED) SilentNodeState state,
+
+            @Schema(nullable = true, description = "When it stopped answering; null when it never answered.")
+            Instant since,
+
+            @Schema(
+                    nullable = true,
+                    description = "EXACT when this server had looked at it within a minute before; else FIRST_SEEN, a"
+                            + " lower bound. Null when `since` is.")
+            SinceKind sinceKind,
+
+            @Schema(nullable = true, description = "What the state does not say, such as a failed TLS handshake.")
+            String reason,
+
+            @Schema(requiredMode = REQUIRED, description = "The other nodes of its pair; empty when it has none.")
+            List<NodePeer> peers,
+
+            @Schema(
+                    nullable = true,
+                    description = "What it is configured to be in its pair; null when the system names no such role.")
+            SilentNodeRole role) {}
+
     public record DeadLetters(
             @Schema(requiredMode = REQUIRED) DeadLetterState state,
             @Schema(nullable = true) Long count,
@@ -230,7 +294,16 @@ public final class EstateViews {
                     requiredMode = REQUIRED,
                     description = "True when the cluster is unreachable, degraded or critical, has an alert firing or"
                             + " has a stalled subscription. A card never calls such a cluster healthy.")
-            boolean needsAttention) {}
+            boolean needsAttention,
+
+            @Schema(requiredMode = REQUIRED, description = "What the cluster takes in now.")
+            FlowRate arriving,
+
+            @Schema(requiredMode = REQUIRED, description = "What its consumers acknowledge now.")
+            FlowRate leaving,
+
+            @Schema(requiredMode = REQUIRED, description = "The nodes that do not answer, at most twenty.")
+            List<SilentNode> silentNodes) {}
 
     /** The same row without its rate points, for a reader that has no use for a series. */
     public static ClusterRow withoutPoints(ClusterRow r) {
@@ -255,7 +328,10 @@ public final class EstateViews {
                 r.deadLetters(),
                 r.firingAlerts(),
                 r.stalledSubscriptions(),
-                r.needsAttention());
+                r.needsAttention(),
+                r.arriving(),
+                r.leaving(),
+                r.silentNodes());
     }
 
     public record SystemGroup(
@@ -307,12 +383,73 @@ public final class EstateViews {
             @Schema(requiredMode = REQUIRED, description = "The name of the system the cluster runs.")
             String system) {}
 
+    /** How a subscription stands, and what moves through it. A rate nobody could measure is null, never zero. */
+    public record SubscriptionStanding(
+            @Schema(requiredMode = REQUIRED, description = "The consumer-health verdict, such as NO_CONSUMERS.")
+            String verdict,
+
+            @Schema(requiredMode = REQUIRED, description = "The likely cause and the next action, in words.")
+            String cause,
+
+            @Schema(requiredMode = REQUIRED) boolean paused,
+
+            @Schema(nullable = true, description = "Messages added a second.")
+            Double arriving,
+
+            @Schema(nullable = true, description = "Messages acknowledged a second.")
+            Double leaving,
+
+            @Schema(
+                    nullable = true,
+                    description = "How fast the backlog changes, a second; positive is growing. From the rates, or from"
+                            + " the backlog's own history where the system reports none.")
+            Double net,
+
+            @Schema(nullable = true, description = "Seconds until the backlog clears, while it is clearing.")
+            Long drainEtaSeconds) {}
+
     public record TopBacklog(
             @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
             @Schema(requiredMode = REQUIRED) String subscriptionId,
             @Schema(requiredMode = REQUIRED) String name,
             @Schema(nullable = true) String destination,
-            @Schema(requiredMode = REQUIRED) Measure backlog) {}
+            @Schema(requiredMode = REQUIRED) Measure backlog,
+
+            @Schema(requiredMode = REQUIRED, description = "The id of the subscription's kind, such as artemis.queue.")
+            String kind,
+
+            @Schema(requiredMode = REQUIRED) long consumers,
+
+            @Schema(nullable = true, description = "Null when consumer health is off or could not be judged.")
+            SubscriptionStanding standing) {}
+
+    /** A subscription that needs the operator: an alert fires on it, or messages wait and nobody takes them. */
+    public record TroubledSubscription(
+            @Schema(requiredMode = REQUIRED) EstateClusterRef cluster,
+            @Schema(requiredMode = REQUIRED) String subscriptionId,
+            @Schema(requiredMode = REQUIRED) String name,
+
+            @Schema(requiredMode = REQUIRED, description = "The id of the subscription's kind, such as artemis.queue.")
+            String kind,
+
+            @Schema(nullable = true) String destination,
+            @Schema(requiredMode = REQUIRED) Measure backlog,
+            @Schema(requiredMode = REQUIRED) long consumers,
+
+            @Schema(nullable = true, description = "Null when consumer health is off or could not be judged.")
+            SubscriptionStanding standing,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The `seq` of each alert firing on it that the caller may read.")
+            List<Long> alerts) {}
+
+    public record TroubledSubscriptions(
+            @Schema(requiredMode = REQUIRED, description = "Largest backlog first; at most twenty.")
+            List<TroubledSubscription> items,
+
+            @Schema(requiredMode = REQUIRED, description = "How many more there were than the list holds.")
+            int truncated) {}
 
     public record TopBacklogs(
             @Schema(requiredMode = REQUIRED) List<TopBacklog> items,
@@ -382,7 +519,9 @@ public final class EstateViews {
             @Schema(
                     requiredMode = REQUIRED,
                     description = "False when consumer health is turned off: no stalled subscription is listed.")
-            boolean consumerHealthEnabled) {}
+            boolean consumerHealthEnabled,
+
+            @Schema(requiredMode = REQUIRED) TroubledSubscriptions troubled) {}
 
     /** Whether a series is a rate or a gauge. */
     public enum SeriesKind {

@@ -46,11 +46,29 @@ const STATES: Record<string, State> = {
   '1024': { screens: ['dashboard', 'subscriptions'], window: { width: 1024, height: 640 } },
   '853': { screens: ['dashboard', 'subscriptions'], window: { width: 853, height: 533 } },
   zoom200: { screens: EVERY, zoom: 2 },
+  // The same further down, where the lists are.
+  lists200: {
+    screens: ['dashboard', 'overview'],
+    zoom: 2,
+    act: (page) =>
+      page
+        .getByRole('heading', { name: /^(Clusters|Also waiting)$/ })
+        .first()
+        .evaluate((el) => el.scrollIntoView({ block: 'center' })),
+  },
+  foot200: {
+    screens: ['dashboard'],
+    zoom: 2,
+    act: (page) =>
+      page.getByRole('heading', { name: 'Also waiting' }).evaluate((el) => el.scrollIntoView({ block: 'center' })),
+  },
   paused: {
     screens: ['subscriptions', 'messages'],
     act: (page) => page.getByRole('button', { name: 'Pause auto-refresh' }).click(),
   },
   hover: { screens: LISTS, act: (page) => rowNamed(page, 7).hover() },
+  // What one node holds, by subscription.
+  load: { screens: ['overview'], act: (page) => page.getByRole('img', { name: /^payments-b1: / }).hover() },
   focus: {
     screens: EVERY,
     act: async (page) => {

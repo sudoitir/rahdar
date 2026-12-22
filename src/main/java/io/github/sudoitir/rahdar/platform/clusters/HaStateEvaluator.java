@@ -116,9 +116,11 @@ public class HaStateEvaluator {
                         .filter(e -> coreRejectedNodeIds.contains(e.id()))
                         .toList(),
                 rejections);
-        boolean stoppedManageable = endpoints.stream()
-                .anyMatch(e ->
-                        e.manageable() && ("STOPPED".equals(e.state()) || e.unreachable()) && !e.credentialsRejected());
+        List<NodeEndpoint> stopped = endpoints.stream()
+                .filter(e ->
+                        e.manageable() && ("STOPPED".equals(e.state()) || e.unreachable()) && !e.credentialsRejected())
+                .toList();
+        boolean stoppedManageable = !stopped.isEmpty();
 
         ClusterHealth.Notes notes = new ClusterHealth.Notes();
         if (worst == SplitBrainStatus.CRITICAL) {
@@ -132,9 +134,7 @@ public class HaStateEvaluator {
             notes.degraded("The backup is not caught up. A failover right now would lose whatever has not"
                     + " replicated yet.");
         }
-        if (stoppedManageable) {
-            notes.degraded("A managed endpoint is stopped or unreachable.");
-        }
+        stopped.forEach(e -> notes.degraded(e.name() + (e.unreachable() ? " is unreachable." : " is stopped.")));
         rejections.forEach(r -> notes.degraded(rejectionNote(r, endpoints.size())));
 
         ClusterHealth.Level level;

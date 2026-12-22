@@ -157,7 +157,7 @@ class HaStateEvaluatorTest {
         assertThat(nodes.get(0).splitBrain()).isEqualTo(SplitBrainStatus.NONE);
         assertThat(health.liveEndpointNames()).containsExactly("backup");
         assertThat(health.level()).isEqualTo(Level.DEGRADED);
-        assertThat(health.notes()).anyMatch(n -> n.contains("unreachable"));
+        assertThat(health.notes()).containsExactly("primary is unreachable.");
     }
 
     @Test

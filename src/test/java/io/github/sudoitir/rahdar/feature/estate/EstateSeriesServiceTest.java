@@ -97,7 +97,7 @@ class EstateSeriesServiceTest {
                 0,
                 Instant.now(),
                 new ClusterReach(ReachState.REACHABLE, Instant.now(), 1, 1),
-                List.of(new SubscriptionRow("s", "s", null, null, "queue", backlog, 1, 0)),
+                List.of(new SubscriptionRow("s", "s", null, null, "queue", backlog, 1, 0, "artemis.queue", null)),
                 Instant.now(),
                 false,
                 true,
@@ -105,7 +105,10 @@ class EstateSeriesServiceTest {
                 true,
                 List.of(),
                 List.of(),
-                new DeadLetterCache.Entry(Map.of(), null, null, false));
+                new DeadLetterCache.Entry(Map.of(), null, null, false),
+                true,
+                List.of(),
+                List.of());
     }
 
     private Digest cluster(String name, String metric, double... perBucket) {

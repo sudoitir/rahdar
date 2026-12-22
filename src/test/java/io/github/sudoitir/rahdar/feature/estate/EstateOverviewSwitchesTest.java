@@ -89,7 +89,10 @@ class EstateOverviewSwitchesTest {
                         true,
                         List.of(),
                         List.of(new StalledRow("q/1", "orders", Verdict.STALLED, "No consumer takes it.", 5, 1)),
-                        new DeadLetterCache.Entry(Map.of(), now, null, true)));
+                        new DeadLetterCache.Entry(Map.of(), now, null, true),
+                        true,
+                        List.of(),
+                        List.of()));
         when(approvals.list(any(), any(), any(), anyInt())).thenReturn(new Approvals.Page(List.of(), null));
         when(audit.recent(any(), anyInt())).thenReturn(new AuditQueryService.Recent(List.of(), false));
         when(alertService.firingCounts()).thenReturn(List.of(new ClusterFiringCountView(id, 3, null)));

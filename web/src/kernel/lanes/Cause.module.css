@@ -1,0 +1,74 @@
+.cause {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  margin: 0;
+  min-block-size: 2rem;
+  color: var(--as-text);
+  font-size: var(--as-font-size-xl);
+  line-height: var(--as-list-row-h);
+}
+
+.cause[data-tone='warning'] {
+  color: var(--as-warning);
+}
+
+.cause[data-tone='danger'] {
+  color: var(--as-danger);
+}
+
+.cause > svg {
+  align-self: center;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin-inline-end: -0.25rem;
+}
+
+.sentence {
+  color: inherit;
+  font-family: var(--as-font-name);
+  font-weight: var(--as-font-weight-strong);
+  font-variant-numeric: slashed-zero;
+  letter-spacing: var(--as-tracking-tight);
+  text-decoration: none;
+}
+
+.sentence:hover {
+  text-decoration: underline;
+  text-decoration-thickness: var(--as-border-w);
+  text-underline-offset: 0.2em;
+}
+
+.sentence:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+/* Health is the absence of news: the line is there to be read, not to be noticed. */
+.quiet {
+  min-block-size: 0;
+  font-size: var(--as-font-size-md);
+  line-height: var(--mantine-line-height-lg);
+}
+
+.calm {
+  font-weight: var(--as-font-weight-medium);
+}
+
+.beside {
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-md);
+}
+
+.gaps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
+  line-height: var(--mantine-line-height-lg);
+}
