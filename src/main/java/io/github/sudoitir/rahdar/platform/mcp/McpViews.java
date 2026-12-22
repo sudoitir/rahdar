@@ -256,7 +256,8 @@ public final class McpViews {
             int forSeconds,
             String severity,
             String scope,
-            boolean enabled) {}
+            boolean enabled,
+            String runbookUrl) {}
 
     /** One operator-tunable setting: its effective value and whether it is an override. */
     public record SettingEntry(String key, String value, boolean overridden) {}

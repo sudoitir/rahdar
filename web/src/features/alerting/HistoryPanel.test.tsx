@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -8,6 +9,12 @@ import { server } from '../../test/setup.ts';
 import type { AlertFiringView } from './api.ts';
 import { HistoryPanel } from './HistoryPanel.tsx';
 import type { PagedView } from '../../kernel/api/paging.ts';
+
+// The names lead to an alert's page; where they lead is all these tests need of the router.
+vi.mock('@tanstack/react-router', async (original) => ({
+  ...(await original<object>()),
+  Link: ({ to, children }: { to: string; children: ReactNode }) => <a href={to}>{children}</a>,
+}));
 
 const firing = (seq: number, over: Partial<AlertFiringView> = {}): AlertFiringView => ({
   seq,

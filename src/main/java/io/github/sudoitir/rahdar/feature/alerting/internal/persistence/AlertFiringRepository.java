@@ -30,6 +30,12 @@ public interface AlertFiringRepository extends JpaRepository<AlertFiringEntity, 
 
     Optional<AlertFiringEntity> findFirstByRuleIdAndSubjectKeyAndResolvedAtIsNull(UUID ruleId, String subjectKey);
 
+    List<AlertFiringEntity> findByRuleIdAndResolvedAtIsNull(UUID ruleId);
+
+    /** The last times the rule fired for the same subject before this one, newest first. */
+    List<AlertFiringEntity> findFirst5ByRuleIdAndSubjectKeyAndSeqLessThanOrderBySeqDesc(
+            UUID ruleId, String subjectKey, Long seq);
+
     long countByClusterIdAndResolvedAtIsNull(UUID clusterId);
 
     @Query("SELECT f.clusterId AS clusterId, COUNT(f) AS firing, MIN(f.startedAt) AS since FROM AlertFiringEntity f "

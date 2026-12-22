@@ -42,6 +42,7 @@ export const triageFeature = defineFeature({
   slots: {
     // Above the metrics history panel (order 10): the verdict first, its charts after.
     'subscription.detail.panels': [{ id: 'triage-subscription-health', order: 5, Component: SubscriptionHealthPanel }],
+    'alert.subject.panels': [{ id: 'triage-alert-health', order: 5, Component: SubscriptionHealthPanel }],
   },
   streamTopics: {
     // A verdict is derived from the sweep, so it changes when the sweep lands.

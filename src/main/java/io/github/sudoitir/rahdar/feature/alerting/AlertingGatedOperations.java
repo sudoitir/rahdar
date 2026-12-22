@@ -126,7 +126,11 @@ class AlertingGatedOperations {
                 p -> scope(p.clusterId(), p.installation()),
                 p -> "Delete alert rule " + p.before().name() + where(p.clusterId(), p.installation()),
                 p -> ruleRows(p.clusterId(), p.installation(), p.before(), null),
-                p -> new Effect(1, "alert rules", rules.stateNow(p), "The history of its alerts is deleted with it."),
+                p -> new Effect(
+                        1,
+                        "alert rules",
+                        rules.stateNow(p),
+                        "What it has firing ends. The history of its alerts stays."),
                 rules::replay);
     }
 
@@ -252,8 +256,22 @@ class AlertingGatedOperations {
         addChange(rows, "Severity", of(before, r -> words(r.severity())), of(after, r -> words(r.severity())));
         List<UUID> kept = before == null ? List.of() : before.channelIds();
         addChange(rows, "Notifies", of(before, r -> notified(kept)), of(after, r -> notified(r.channelsOr(kept))));
+        String runbook = before == null ? null : runbook(before.runbookUrl(), "none");
+        addChange(
+                rows,
+                "Runbook",
+                runbook,
+                of(
+                        after,
+                        r -> r.runbookUrl() == null
+                                ? runbook
+                                : runbook(r.runbookUrl(), before == null ? null : "none")));
         addChange(rows, "State", of(before, r -> onOff(r.enabled())), of(after, r -> onOff(r.enabled())));
         return rows;
+    }
+
+    private static String runbook(String url, String none) {
+        return url == null || url.isBlank() ? none : url;
     }
 
     private static String of(AlertRuleFacts rule, Function<AlertRuleFacts, String> words) {

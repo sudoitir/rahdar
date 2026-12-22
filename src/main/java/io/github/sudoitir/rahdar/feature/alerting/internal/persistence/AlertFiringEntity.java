@@ -13,6 +13,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * Maps {@code alert_firing} (changeset 013): the append-only start/resolve
@@ -20,6 +21,8 @@ import lombok.Setter;
  * in place on every transition (ADR-0035).
  */
 @Entity
+// Only what changed is written: an alert that ends must not undo an acknowledgement made while it was being judged.
+@DynamicUpdate
 @Table(name = "alert_firing")
 @Getter
 @Setter
@@ -54,6 +57,20 @@ public class AlertFiringEntity {
     @Column(name = "resolved_at")
     private Instant resolvedAt;
 
+    @Column(name = "acknowledged_at")
+    private Instant acknowledgedAt;
+
+    @Column(name = "acknowledged_by")
+    private String acknowledgedBy;
+
+    /** The rule's name, for when the rule is gone; null for one that fired before it was kept. */
+    @Column(name = "rule_name")
+    private String ruleName;
+
+    /** Why it ended without its condition ending, or null: {@code RULE_DISABLED} or {@code RULE_DELETED}. */
+    @Column(name = "closed_because")
+    private String closedBecause;
+
     public AlertFiringEntity(
             UUID clusterId, UUID ruleId, String subjectKey, String severity, Double value, Instant startedAt) {
         this.clusterId = clusterId;
@@ -62,6 +79,11 @@ public class AlertFiringEntity {
         this.severity = severity;
         this.value = value;
         this.startedAt = startedAt;
+    }
+
+    public void close(Instant at, String because) {
+        this.resolvedAt = at;
+        this.closedBecause = because;
     }
 
     public void resolve(Instant resolvedAt) {

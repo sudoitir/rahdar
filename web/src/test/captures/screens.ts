@@ -1,5 +1,5 @@
 /**
- * The five screens that are captured, and the instant they are all seen at. Imported by the page
+ * The screens that are captured, and the instant they are all seen at. Imported by the page
  * (`main.tsx`) and by the runner (`scripts/captures.ts`), so it imports nothing itself.
  */
 
@@ -25,6 +25,7 @@ export const SCREENS = {
   subscriptions: `/clusters/${CLUSTER_IDS.payments}/subscriptions?sort=-depth`,
   messages: `/clusters/${CLUSTER_IDS.events}/subscriptions/${encodeURIComponent(BROWSED)}/messages?from=latest`,
   queue: `/clusters/${CLUSTER_IDS.payments}/subscriptions/DLQ/messages`,
+  alert: '/alerts/9041',
 } as const;
 
 export type ScreenName = keyof typeof SCREENS;

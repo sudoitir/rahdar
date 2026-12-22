@@ -68,6 +68,10 @@ public class AlertRuleEntity {
     @Column(name = "scope")
     private String scope;
 
+    /** Where the people it pages find what to do. */
+    @Column(name = "runbook_url")
+    private String runbookUrl;
+
     @Column(name = "enabled", nullable = false)
     private boolean enabled = true;
 

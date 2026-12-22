@@ -5,12 +5,14 @@
 |Spring components
 |_Controllers_
 
+* `i.g.s.r.f.a.web.AlertAnswersController`
 * `i.g.s.r.f.a.web.AlertSummaryController`
 * `i.g.s.r.f.a.web.AlertsController`
 * `i.g.s.r.f.a.web.NotificationChannelsController`
 
 _Services_
 
+* `i.g.s.r.f.a.AlertAnswers`
 * `i.g.s.r.f.a.AlertEvaluator`
 * `i.g.s.r.f.a.AlertRuleService`
 * `i.g.s.r.f.a.AlertService`
@@ -48,17 +50,18 @@ _Others_
 * `i.g.s.r.f.a.NotificationSender` (via `i.g.s.r.f.a.WebhookSender`)
 |Bean references
 |* `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
+* `i.g.s.r.k.s.PermissionResolver` (in Security)
+* `i.g.s.r.k.s.TeamIndex` (in Security)
+* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
+* `i.g.s.r.k.s.ActorResolver` (in Security)
+* `i.g.s.r.k.a.AuditService` (in Audit log)
+* `i.g.s.r.k.a.AuditedChange` (in Audit log)
+* `i.g.s.r.k.s.SseHub` (in Event stream)
 * `i.g.s.r.k.s.SecretVault` (in Security)
 * `i.g.s.r.k.s.SettingsService` (in Settings)
-* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
-* `i.g.s.r.k.s.SseHub` (in Event stream)
 * `i.g.s.r.k.c.RahdarProperties` (in Core)
-* `i.g.s.r.k.a.AuditService` (in Audit log)
-* `i.g.s.r.k.s.ActorResolver` (in Security)
-* `i.g.s.r.k.s.PermissionResolver` (in Security)
 * `i.g.s.r.p.c.ClusterKinds` (in Clusters)
 * `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
-* `i.g.s.r.k.a.AuditedChange` (in Audit log)
 * `i.g.s.r.k.c.HeavyRequests` (in Core)
 * `i.g.s.r.k.c.ReadRouting` (in Core)
 * `i.g.s.r.p.c.RahdarInfo` (in Clusters)
@@ -77,7 +80,8 @@ _Others_
 * `i.g.s.r.k.l.LifecycleService` (in Data lifecycle)
 * `i.g.s.r.k.l.DatabaseLimit` (in Data lifecycle)
 |Events listened to
-|* `i.g.s.r.p.s.ScrapeTierCompleted` 
+|* `i.g.s.r.k.r.ReplicaSignal` 
+* `i.g.s.r.p.s.ScrapeTierCompleted` 
 * `i.g.s.r.p.c.ClusterRegistered` 
 * `i.g.s.r.k.l.StorageSampled` 
 * `i.g.s.r.p.c.ClusterRegistered` 
