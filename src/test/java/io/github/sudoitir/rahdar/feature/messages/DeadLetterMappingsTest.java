@@ -15,6 +15,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.model.ResourceId;
+import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings.DeadLetterMappingParams;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings.Mapped;
 import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterExclusionEntity.Key;
 import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLetterExclusionRepository;
@@ -25,7 +26,12 @@ import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterMap
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterWatermark;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -33,13 +39,18 @@ import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds.Bounds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import io.github.sudoitir.rahdar.support.NoApprovalGate;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** An operator's mapping of a dead-letter topic to its origins: audited, per topic, origins optional (ADR-0242, ADR-0273). */
 class DeadLetterMappingsTest {
@@ -57,8 +68,17 @@ class DeadLetterMappingsTest {
     private final SystemExtensions extensions = mock(SystemExtensions.class);
     private final LogBounds bounds = mock(LogBounds.class);
     private final AuditEvent event = mock(AuditEvent.class);
-    private final DeadLetterMappings mappings =
-            new DeadLetterMappings(repository, exclusions, access, actors, audit, kinds, extensions);
+    private final OperationGate gate = NoApprovalGate.operationGate();
+    private final DeadLetterMappings mappings = new DeadLetterMappings(
+            repository,
+            exclusions,
+            access,
+            actors,
+            audit,
+            kinds,
+            extensions,
+            gate,
+            new AuditedChange(audit, new TransactionTemplate(mock(PlatformTransactionManager.class))));
 
     private DeadLetterMappingEntity stored;
 
@@ -209,6 +229,7 @@ class DeadLetterMappingsTest {
         DeadLetterMappingEntity mapping = new DeadLetterMappingEntity(cluster, DLT, List.of(ORDERS), "bob");
         UUID id = UUID.randomUUID();
         when(repository.findById(id)).thenReturn(Optional.of(mapping));
+        when(repository.findByClusterIdAndDeadLetter(cluster, DLT)).thenReturn(Optional.of(mapping));
 
         mappings.delete(cluster, id);
 
@@ -281,5 +302,57 @@ class DeadLetterMappingsTest {
 
         assertThat(a.getRedrivenThrough()).containsEntry("0", 30L).containsEntry("1", 4L);
         verify(repository, times(2)).save(a);
+    }
+
+    @Test
+    void aMappingPassesTheGateOnceWithWhatItReplacesAndTheOriginsItSets() {
+        when(repository.findByClusterIdAndDeadLetter(cluster, DLT))
+                .thenReturn(Optional.of(new DeadLetterMappingEntity(cluster, DLT, List.of(ORDERS), "bob")));
+
+        mappings.put(cluster, request(DLT, "kafka.topic/payments"));
+
+        ArgumentCaptor<Operation> operation = ArgumentCaptor.forClass(Operation.class);
+        verify(gate).run(operation.capture(), any());
+        DeadLetterMappingParams params =
+                (DeadLetterMappingParams) operation.getValue().params();
+        assertThat(params.before().origins()).containsExactly(ORDERS);
+        assertThat(params.origins()).containsExactly("kafka.topic/payments");
+        assertThat(params.removes()).isFalse();
+    }
+
+    @Test
+    void aHeldMappingWritesNothing() {
+        doThrow(new OperationHeldException(UUID.randomUUID(), "held", Instant.now()))
+                .when(gate)
+                .run(any(), any());
+
+        assertThatThrownBy(() -> mappings.put(cluster, request(DLT, ORDERS)))
+                .isInstanceOf(OperationHeldException.class);
+
+        verify(repository, never()).save(any());
+        verify(audit, never()).begin(any(), any(), any(), any(), any(), any(), any(), anyBoolean());
+    }
+
+    @Test
+    void aRequestAgainstAMappingThatChangedSinceIsADifferentStateAndIsRefusedWhenItRuns() {
+        DeadLetterMappingParams asked = mappings.planPut(cluster, request(DLT, ORDERS));
+        String before = mappings.stateNow(asked);
+        when(repository.findByClusterIdAndDeadLetter(cluster, DLT))
+                .thenReturn(Optional.of(new DeadLetterMappingEntity(cluster, DLT, List.of(), "bob")));
+
+        assertThat(mappings.stateNow(asked)).isNotEqualTo(before);
+        assertThatThrownBy(() -> mappings.replay(asked)).isInstanceOf(StalePreviewException.class);
+        verify(repository, never()).save(any());
+        verify(audit, never()).succeed(any(), anyLong());
+    }
+
+    @Test
+    void theStateAndTheReplayAreForWhoManagesTheTopic() {
+        DeadLetterMappingParams asked = mappings.planPut(cluster, request(DLT, ORDERS));
+        doThrow(new AccessDeniedException("no")).when(access).requireResource(eq(cluster), any(), any());
+
+        assertThatThrownBy(() -> mappings.stateNow(asked)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> mappings.replay(asked)).isInstanceOf(AccessDeniedException.class);
+        verify(gate, never()).run(any(), any());
     }
 }

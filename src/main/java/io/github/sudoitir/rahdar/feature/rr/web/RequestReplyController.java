@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.feature.rr.web.RrViews.StatsResponse;
 import io.github.sudoitir.rahdar.feature.rr.web.RrViews.UpdateExpectationRequest;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import jakarta.validation.Valid;
 import java.time.Duration;
 import java.time.Instant;
@@ -52,6 +53,7 @@ public class RequestReplyController {
         return ResourceQuery.ofPage(page, size).paginate(requestReply.list(clusterId), null);
     }
 
+    @HeldResponse
     @PostMapping("/expectations")
     @ResponseStatus(HttpStatus.CREATED)
     public ExpectationView createExpectation(
@@ -59,6 +61,7 @@ public class RequestReplyController {
         return requestReply.create(clusterId, request);
     }
 
+    @HeldResponse
     @PutMapping("/expectations/{expectationId}")
     public ExpectationView updateExpectation(
             @PathVariable UUID clusterId,
@@ -67,6 +70,7 @@ public class RequestReplyController {
         return requestReply.update(clusterId, expectationId, request);
     }
 
+    @HeldResponse
     @DeleteMapping("/expectations/{expectationId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteExpectation(@PathVariable UUID clusterId, @PathVariable UUID expectationId) {

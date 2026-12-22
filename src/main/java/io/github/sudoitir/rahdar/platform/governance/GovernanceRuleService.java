@@ -2,8 +2,13 @@ package io.github.sudoitir.rahdar.platform.governance;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -14,7 +19,6 @@ import io.github.sudoitir.rahdar.platform.governance.web.GovernanceRuleViews.Rul
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -23,8 +27,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Masking-rule administration (data-governance spec). Every write is audited in its own transaction
- * and bumps the policy version there too, so a stored row can tell it was masked under an older policy.
+ * Masking-rule administration (data-governance spec). Every write passes the approval gate, is audited
+ * and bumps the policy version in the transaction that changes the rule, so a stored row can tell it was masked under an older policy.
  */
 @Service
 @RequiredArgsConstructor
@@ -37,6 +41,8 @@ public class GovernanceRuleService {
     private final ActorResolver actors;
     private final ApplicationEventPublisher events;
     private final RahdarBus bus;
+    private final OperationGate gate;
+    private final AuditedChange changes;
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_READ)")
     @Transactional(readOnly = true)
@@ -46,49 +52,158 @@ public class GovernanceRuleService {
                 .toList();
     }
 
+    /**
+     * What the gate holds of adding a masking rule.
+     *
+     * @param exposes whether a value masked today could be shown afterwards, which approval policies select on
+     */
+    record MaskingRuleCreateParams(RuleFacts rule, boolean exposes) {}
+
+    /** What the gate holds of changing a masking rule. */
+    record MaskingRuleUpdateParams(UUID ruleId, boolean builtin, RuleFacts before, RuleFacts after, boolean exposes) {}
+
+    /** What the gate holds of deleting a masking rule. */
+    record MaskingRuleDeleteParams(UUID ruleId, RuleFacts before, boolean exposes) {}
+
+    /** The state a change is pinned to: the rule itself, and whether changing it would expose data now. */
+    private record Pinned(RuleFacts rule, boolean exposes) {}
+
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
-    @Transactional
     public RuleView create(RuleRequest request) {
-        AuditEvent event = begin("CREATE_GOVERNANCE_RULE", request.selector(), describe(request));
-        GovernanceRuleEntity entity = new GovernanceRuleEntity(
-                blankToNull(request.destinationPattern()),
-                request.target(),
-                request.selector().trim(),
-                request.dataClass(),
-                request.action(),
-                false);
-        entity.setEnabled(request.enabled());
-        GovernanceRuleEntity saved = rules.saveAndFlush(entity);
-        changed();
-        audit.succeed(event, 1);
-        return toView(saved);
+        return gatedCreate(planCreate(request));
     }
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
-    @Transactional
     public RuleView update(UUID id, RuleRequest request) {
+        return gatedUpdate(planUpdate(id, request));
+    }
+
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
+    public void delete(UUID id) {
+        gatedDelete(planDelete(id));
+    }
+
+    /** What {@link #create} would change. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
+    public MaskingRuleCreateParams planCreate(RuleRequest request) {
+        RuleFacts rule = RuleFacts.of(request, false);
+        return new MaskingRuleCreateParams(rule, exposes(null, null, rule));
+    }
+
+    /** What {@link #update} would change. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
+    public MaskingRuleUpdateParams planUpdate(UUID id, RuleRequest request) {
         GovernanceRuleEntity entity = require(id);
         if (entity.isBuiltin() && !sameFacts(entity, request)) {
             throw new ConflictException(
                     GovernanceProblems.BUILTIN_RULE_IMMUTABLE,
                     "Built-in rule '" + entity.getSelector() + "' can only be enabled or disabled.");
         }
-        Map<String, Object> params = describe(request);
-        params.put("wasEnabled", entity.isEnabled());
-        String action = updateAction(entity.isEnabled(), request.enabled());
-        AuditEvent event = begin(action, entity.getSelector(), params);
-        if (!entity.isBuiltin()) {
-            entity.setDestinationPattern(blankToNull(request.destinationPattern()));
-            entity.setTarget(request.target());
-            entity.setSelector(request.selector().trim());
-            entity.setDataClass(request.dataClass());
-            entity.setAction(request.action());
+        RuleFacts before = RuleFacts.of(entity);
+        RuleFacts after = entity.isBuiltin()
+                ? before.withEnabled(request.enabled())
+                : RuleFacts.of(request, entity.isException());
+        return new MaskingRuleUpdateParams(id, entity.isBuiltin(), before, after, exposes(id, before, after));
+    }
+
+    /** What {@link #delete} would change. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
+    public MaskingRuleDeleteParams planDelete(UUID id) {
+        GovernanceRuleEntity entity = require(id);
+        if (entity.isBuiltin()) {
+            throw new ConflictException(
+                    GovernanceProblems.BUILTIN_RULE_NOT_DELETABLE,
+                    "Built-in rule '" + entity.getSelector() + "' cannot be deleted. Disable it instead.");
         }
-        entity.setEnabled(request.enabled());
-        GovernanceRuleEntity saved = rules.saveAndFlush(entity);
-        changed();
-        audit.succeed(event, 1);
-        return toView(saved);
+        RuleFacts before = RuleFacts.of(entity);
+        return new MaskingRuleDeleteParams(id, before, exposes(id, before, null));
+    }
+
+    // ---- for the gate --------------------------------------------------------------------------------
+
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
+    public String stateNow(MaskingRuleCreateParams p) {
+        return SeenState.key(new Pinned(null, exposes(null, null, p.rule())));
+    }
+
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
+    public String stateNow(MaskingRuleUpdateParams p) {
+        RuleFacts now = factsNow(p.ruleId());
+        return SeenState.key(new Pinned(now, exposes(p.ruleId(), now, p.after())));
+    }
+
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
+    public String stateNow(MaskingRuleDeleteParams p) {
+        RuleFacts now = factsNow(p.ruleId());
+        return SeenState.key(new Pinned(now, exposes(p.ruleId(), now, null)));
+    }
+
+    /** Runs an approved change as its requester. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
+    public void replay(MaskingRuleCreateParams p) {
+        gatedCreate(p);
+    }
+
+    /** Runs an approved change as its requester. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
+    public void replay(MaskingRuleUpdateParams p) {
+        gatedUpdate(p);
+    }
+
+    /** Runs an approved change as its requester. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
+    public void replay(MaskingRuleDeleteParams p) {
+        gatedDelete(p);
+    }
+
+    // ---- the changes ---------------------------------------------------------------------------------
+
+    @Gated("masking-rule.create")
+    private RuleView gatedCreate(MaskingRuleCreateParams p) {
+        return gate.run(Operation.of(p), () -> {
+            AuditEvent event = begin("CREATE_GOVERNANCE_RULE", p.rule().selector(), describe(p.rule()));
+            return changes.run(event, () -> {
+                requireSameExposure(p.exposes(), exposes(null, null, p.rule()));
+                RuleFacts rule = p.rule();
+                GovernanceRuleEntity entity = new GovernanceRuleEntity(
+                        rule.destinationPattern(),
+                        rule.target(),
+                        rule.selector(),
+                        rule.dataClass(),
+                        rule.action(),
+                        false);
+                entity.setEnabled(rule.enabled());
+                GovernanceRuleEntity saved = rules.saveAndFlush(entity);
+                changed();
+                return toView(saved);
+            });
+        });
+    }
+
+    @Gated("masking-rule.update")
+    private RuleView gatedUpdate(MaskingRuleUpdateParams p) {
+        return gate.run(Operation.of(p), () -> {
+            Map<String, Object> params = describe(p.after());
+            params.put("wasEnabled", p.before().enabled());
+            AuditEvent event = begin(
+                    updateAction(p.before().enabled(), p.after().enabled()),
+                    p.before().selector(),
+                    params);
+            return changes.run(event, () -> {
+                GovernanceRuleEntity entity = require(p.ruleId());
+                SeenState.requireSame(p.before(), RuleFacts.of(entity));
+                requireSameExposure(p.exposes(), exposes(p.ruleId(), p.before(), p.after()));
+                entity.setDestinationPattern(p.after().destinationPattern());
+                entity.setTarget(p.after().target());
+                entity.setSelector(p.after().selector());
+                entity.setDataClass(p.after().dataClass());
+                entity.setAction(p.after().action());
+                entity.setEnabled(p.after().enabled());
+                GovernanceRuleEntity saved = rules.saveAndFlush(entity);
+                changed();
+                return toView(saved);
+            });
+        });
     }
 
     private static String updateAction(boolean wasEnabled, boolean enabled) {
@@ -98,30 +213,54 @@ public class GovernanceRuleService {
         return !wasEnabled && enabled ? "ENABLE_GOVERNANCE_RULE" : "UPDATE_GOVERNANCE_RULE";
     }
 
-    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.platform.governance.GovernancePermissions).GOVERNANCE_WRITE)")
-    @Transactional
-    public void delete(UUID id) {
-        GovernanceRuleEntity entity = require(id);
-        if (entity.isBuiltin()) {
-            throw new ConflictException(
-                    GovernanceProblems.BUILTIN_RULE_NOT_DELETABLE,
-                    "Built-in rule '" + entity.getSelector() + "' cannot be deleted. Disable it instead.");
-        }
-        AuditEvent event = begin(
-                "DELETE_GOVERNANCE_RULE",
-                entity.getSelector(),
-                Map.of("target", entity.getTarget(), "dataClass", entity.getDataClass()));
-        rules.delete(entity);
-        rules.flush();
-        changed();
-        audit.succeed(event, 1);
+    @Gated("masking-rule.delete")
+    private void gatedDelete(MaskingRuleDeleteParams p) {
+        gate.run(Operation.of(p), () -> {
+            AuditEvent event = begin(
+                    "DELETE_GOVERNANCE_RULE",
+                    p.before().selector(),
+                    Map.of(
+                            "target",
+                            p.before().target(),
+                            "dataClass",
+                            p.before().dataClass()));
+            return changes.run(event, () -> {
+                GovernanceRuleEntity entity = require(p.ruleId());
+                SeenState.requireSame(p.before(), RuleFacts.of(entity));
+                requireSameExposure(p.exposes(), exposes(p.ruleId(), p.before(), null));
+                rules.delete(entity);
+                rules.flush();
+                changed();
+                return p.ruleId();
+            });
+        });
     }
 
-    /** Create a rule on behalf of another governance action (confirming a finding), already audited by it. */
+    /** Create a rule on behalf of another governance action (deciding a finding), already audited by it. */
     GovernanceRuleEntity createUnaudited(GovernanceRuleEntity entity) {
         GovernanceRuleEntity saved = rules.saveAndFlush(entity);
         changed();
         return saved;
+    }
+
+    /** Whether going from {@code before} to {@code after} can show a value the rules mask now. */
+    boolean exposes(UUID ruleId, RuleFacts before, RuleFacts after) {
+        return MaskingExposure.exposes(
+                before,
+                after,
+                rules.findAll().stream()
+                        .filter(e -> !e.getId().equals(ruleId))
+                        .map(RuleFacts::of)
+                        .toList());
+    }
+
+    /** What was approved as harmless must not run once it exposes data. */
+    private static void requireSameExposure(boolean seen, boolean now) {
+        SeenState.requireSame(seen, now);
+    }
+
+    private RuleFacts factsNow(UUID id) {
+        return rules.findById(id).map(RuleFacts::of).orElse(null);
     }
 
     private void changed() {
@@ -139,14 +278,11 @@ public class GovernanceRuleService {
     }
 
     private static boolean sameFacts(GovernanceRuleEntity e, RuleRequest r) {
-        return Objects.equals(e.getDestinationPattern(), blankToNull(r.destinationPattern()))
-                && e.getTarget().equals(r.target())
-                && e.getSelector().equals(r.selector().trim())
-                && e.getDataClass().equals(r.dataClass())
-                && Objects.equals(e.getAction(), r.action());
+        RuleFacts now = RuleFacts.of(e);
+        return RuleFacts.of(r, e.isException()).withEnabled(now.enabled()).equals(now);
     }
 
-    private static Map<String, Object> describe(RuleRequest r) {
+    private static Map<String, Object> describe(RuleFacts r) {
         Map<String, Object> params = new HashMap<>();
         params.put("target", r.target());
         params.put("dataClass", r.dataClass());
@@ -177,9 +313,5 @@ public class GovernanceRuleService {
                 e.isEnabled(),
                 e.isException(),
                 e.getUpdatedAt());
-    }
-
-    private static String blankToNull(String value) {
-        return value == null || value.isBlank() ? null : value.trim();
     }
 }

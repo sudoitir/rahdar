@@ -11,6 +11,7 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
 import { focusFirstInvalid, serverFieldErrors } from '../../ui/formErrors.ts';
 import { useRevalidatePairs } from '../../ui/formPairs.ts';
+import { heldOf } from '../../ui/held.ts';
 import { notify } from '../../ui/notify.ts';
 import { useDestinationOptions } from '../resources/index.ts';
 import { useMapDeadLetter } from './api.ts';
@@ -126,20 +127,27 @@ export function MapDeadLetter({ clusterId, preset }: Readonly<{ clusterId: strin
 
   const submit = form.onSubmit((values) => {
     const action = mode === 'edit' ? SAVE : ADD;
+    const subject = `dead-letter topic ${nameOf(values.deadLetter)}`;
+    const clear = () => {
+      form.reset();
+      // A searchable picker shows its search text, not its value: left as it was, it would show the topic just added.
+      setDeadLetterSearch('');
+      setOriginSearch('');
+      setMode('add');
+    };
     map.mutate(values, {
       onSuccess: () => {
-        notify.succeeded({ action, subject: `dead-letter topic ${nameOf(values.deadLetter)}` });
-        form.reset();
-        // A searchable picker shows its search text, not its value: left as it was, it would show the topic just added.
-        setDeadLetterSearch('');
-        setOriginSearch('');
-        setMode('add');
+        notify.succeeded({ action, subject });
+        clear();
       },
-      onError: (error) => form.setErrors(serverErrors(error)),
+      onError: (error) => {
+        if (heldOf(error)) notify.settle(error, { action, subject, cause: error.message, next: '', onHeld: clear });
+        else form.setErrors(serverErrors(error));
+      },
     });
   }, focusFirstInvalid(form.getInputNode));
 
-  const unplaced = map.isError && Object.keys(serverErrors(map.error)).length === 0;
+  const unplaced = map.isError && !heldOf(map.error) && Object.keys(serverErrors(map.error)).length === 0;
 
   return (
     <form noValidate onSubmit={submit} aria-label="Add a dead-letter topic">

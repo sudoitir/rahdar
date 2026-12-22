@@ -13,8 +13,12 @@ import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterRul
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterRulePreview;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -133,6 +137,8 @@ public class DeadLetterConventions {
     private final DestinationNames names;
     private final PermissionResolver permissions;
     private final DeadLetterCache deadLetters;
+    private final OperationGate gate;
+    private final AuditedChange changes;
 
     // ---- the grammar -------------------------------------------------------
 
@@ -393,12 +399,161 @@ public class DeadLetterConventions {
         return counts;
     }
 
+    /** What happens to a naming rule. */
+    enum RuleChange {
+        ADD("add"),
+        ENABLE("enable"),
+        DISABLE("disable"),
+        REMOVE("remove");
+
+        /** What the audit row calls it. */
+        private final String word;
+
+        RuleChange(String word) {
+            this.word = word;
+        }
+    }
+
+    /**
+     * What the gate holds of a change to one naming rule.
+     *
+     * @param ruleId null for a rule that is added
+     */
+    record DeadLetterRuleParams(UUID clusterId, RuleChange change, String ruleId, String pattern) {}
+
     /** Adds the cluster's own rule, switched on. */
-    @Transactional
     public DeadLetterRule add(UUID clusterId, String pattern) {
-        access.requireClusterOrForbid(clusterId, MessagePermissions.DEAD_LETTER_MANAGE);
-        requireApplicable(clusterId);
+        return gated(planAdd(clusterId, pattern));
+    }
+
+    /** Switches a rule on or off; a rule already in that state is left as it is and nothing is audited. */
+    public DeadLetterRule switchRule(UUID clusterId, String ruleId, boolean enabled) {
+        requireManage(clusterId);
+        Rule rule = find(clusterId, ruleId);
+        return rule.enabled() == enabled ? view(rule, null) : gated(planSwitch(clusterId, ruleId, enabled));
+    }
+
+    /** Removes one of the cluster's own rules. A built-in can only be switched off. */
+    public void remove(UUID clusterId, String ruleId) {
+        gated(planRemove(clusterId, ruleId));
+    }
+
+    /** What {@link #add} would change, once the caller is known to manage the rules. */
+    DeadLetterRuleParams planAdd(UUID clusterId, String pattern) {
+        requireManage(clusterId);
         validate(pattern);
+        requireRoomFor(clusterId, pattern);
+        return new DeadLetterRuleParams(clusterId, RuleChange.ADD, null, pattern);
+    }
+
+    /** What {@link #switchRule} would change, once the caller is known to manage the rules. */
+    DeadLetterRuleParams planSwitch(UUID clusterId, String ruleId, boolean enabled) {
+        requireManage(clusterId);
+        Rule rule = find(clusterId, ruleId);
+        if (rule.enabled() == enabled) {
+            throw new IllegalArgumentException("That rule is already " + (enabled ? "on." : "off."));
+        }
+        return new DeadLetterRuleParams(
+                clusterId, enabled ? RuleChange.ENABLE : RuleChange.DISABLE, ruleId, rule.pattern());
+    }
+
+    /** What {@link #remove} would change, once the caller is known to manage the rules. */
+    DeadLetterRuleParams planRemove(UUID clusterId, String ruleId) {
+        requireManage(clusterId);
+        Rule rule = find(clusterId, ruleId);
+        if (rule.builtin()) {
+            throw new ConflictException(
+                    MessagesProblems.INVALID_DEAD_LETTER_RULE, "A built-in rule can be switched off, not removed.");
+        }
+        return new DeadLetterRuleParams(clusterId, RuleChange.REMOVE, ruleId, rule.pattern());
+    }
+
+    /** Whether the rule is on, off or not there now, for the gate, as the caller who must manage the rules. */
+    String stateNow(DeadLetterRuleParams p) {
+        requireManage(p.clusterId());
+        return effective(p.clusterId()).stream()
+                .filter(r -> p.change() == RuleChange.ADD
+                        ? r.pattern().equalsIgnoreCase(p.pattern())
+                        : r.id().equals(p.ruleId()))
+                .findFirst()
+                .map(r -> r.enabled() ? "on" : "off")
+                .orElse("absent");
+    }
+
+    /** What the rule's pattern matches among the topics the caller may read, for the approver. */
+    String matchesNow(DeadLetterRuleParams p) {
+        if (!names.status(p.clusterId()).listed()) {
+            return "The cluster's topics have not been listed yet, so what it matches is not known.";
+        }
+        return "Its pattern matches " + preview(p.clusterId(), p.pattern()).total() + " topics the requester may read.";
+    }
+
+    /** Runs an approved change as its requester. */
+    void replay(DeadLetterRuleParams p) {
+        requireManage(p.clusterId());
+        gated(p);
+    }
+
+    @Gated("dead-letter-rule.change")
+    private DeadLetterRule gated(DeadLetterRuleParams p) {
+        return gate.run(Operation.of(p), () -> {
+            Map<String, String> params = new HashMap<>();
+            params.put("change", p.change().word);
+            params.put("pattern", p.pattern());
+            if (p.ruleId() != null) {
+                params.put("ruleId", p.ruleId());
+            }
+            AuditEvent event = begin(p.clusterId(), p.pattern(), params);
+            String author = actors.resolve().displayName();
+            return changes.run(event, () -> switch (p.change()) {
+                case ADD -> insert(p, author);
+                case ENABLE -> switched(p, true, author);
+                case DISABLE -> switched(p, false, author);
+                case REMOVE -> deleted(p);
+            });
+        });
+    }
+
+    private DeadLetterRule insert(DeadLetterRuleParams p, String author) {
+        requireRoomFor(p.clusterId(), p.pattern());
+        DeadLetterRuleEntity saved = rules.save(DeadLetterRuleEntity.custom(p.clusterId(), p.pattern(), author));
+        return view(
+                compile(
+                        saved.getId().toString(),
+                        p.pattern(),
+                        false,
+                        true,
+                        null,
+                        saved.getCreatedBy(),
+                        saved.getCreatedAt()),
+                null);
+    }
+
+    private DeadLetterRule switched(DeadLetterRuleParams p, boolean enabled, String author) {
+        Rule rule = find(p.clusterId(), p.ruleId());
+        DeadLetterRuleEntity row;
+        if (rule.builtin()) {
+            String key = p.ruleId().substring(BUILTIN.length());
+            row = rules.findByClusterIdOrderByCreatedAtAsc(p.clusterId()).stream()
+                    .filter(r -> key.equals(r.getBuiltinKey()))
+                    .findFirst()
+                    .orElseGet(() -> DeadLetterRuleEntity.override(p.clusterId(), key, enabled, author));
+        } else {
+            row = rules.findById(UUID.fromString(p.ruleId())).orElseThrow();
+        }
+        row.enabled(enabled);
+        rules.save(row);
+        return view(rule.withEnabled(enabled), null);
+    }
+
+    private DeadLetterRule deleted(DeadLetterRuleParams p) {
+        Rule rule = find(p.clusterId(), p.ruleId());
+        rules.deleteById(UUID.fromString(p.ruleId()));
+        return view(rule, null);
+    }
+
+    /** Refuses a rule there already is, and one more than a cluster keeps. */
+    private void requireRoomFor(UUID clusterId, String pattern) {
         List<DeadLetterRuleEntity> rows = rules.findByClusterIdOrderByCreatedAtAsc(clusterId);
         String folded = pattern.toLowerCase(Locale.ROOT);
         boolean taken = BUILT_INS.stream()
@@ -414,83 +569,11 @@ public class DeadLetterConventions {
                     MessagesProblems.INVALID_DEAD_LETTER_RULE,
                     "A cluster keeps at most 50 rules of its own. Remove one first.");
         }
-        AuditEvent event = begin(clusterId, pattern, Map.of("change", "add", "pattern", pattern));
-        try {
-            DeadLetterRuleEntity saved = rules.save(DeadLetterRuleEntity.custom(
-                    clusterId, pattern, actors.resolve().displayName()));
-            audit.succeed(event, 1);
-            return view(
-                    compile(
-                            saved.getId().toString(),
-                            pattern,
-                            false,
-                            true,
-                            null,
-                            saved.getCreatedBy(),
-                            saved.getCreatedAt()),
-                    null);
-        } catch (RuntimeException e) {
-            audit.fail(event, e.getClass().getSimpleName());
-            throw e;
-        }
     }
 
-    /** Switches a rule on or off; a rule already in that state is left as it is and nothing is audited. */
-    @Transactional
-    public DeadLetterRule switchRule(UUID clusterId, String ruleId, boolean enabled) {
+    private void requireManage(UUID clusterId) {
         access.requireClusterOrForbid(clusterId, MessagePermissions.DEAD_LETTER_MANAGE);
         requireApplicable(clusterId);
-        Rule rule = find(clusterId, ruleId);
-        if (rule.enabled() == enabled) {
-            return view(rule, null);
-        }
-        AuditEvent event = begin(
-                clusterId,
-                rule.pattern(),
-                Map.of("change", enabled ? "enable" : "disable", "ruleId", ruleId, "pattern", rule.pattern()));
-        try {
-            if (rule.builtin()) {
-                String key = ruleId.substring(BUILTIN.length());
-                DeadLetterRuleEntity row = rules.findByClusterIdOrderByCreatedAtAsc(clusterId).stream()
-                        .filter(r -> key.equals(r.getBuiltinKey()))
-                        .findFirst()
-                        .orElseGet(() -> DeadLetterRuleEntity.override(
-                                clusterId, key, enabled, actors.resolve().displayName()));
-                row.enabled(enabled);
-                rules.save(row);
-            } else {
-                DeadLetterRuleEntity row =
-                        rules.findById(UUID.fromString(ruleId)).orElseThrow();
-                row.enabled(enabled);
-                rules.save(row);
-            }
-            audit.succeed(event, 1);
-            return view(rule.withEnabled(enabled), null);
-        } catch (RuntimeException e) {
-            audit.fail(event, e.getClass().getSimpleName());
-            throw e;
-        }
-    }
-
-    /** Removes one of the cluster's own rules. A built-in can only be switched off. */
-    @Transactional
-    public void remove(UUID clusterId, String ruleId) {
-        access.requireClusterOrForbid(clusterId, MessagePermissions.DEAD_LETTER_MANAGE);
-        requireApplicable(clusterId);
-        Rule rule = find(clusterId, ruleId);
-        if (rule.builtin()) {
-            throw new ConflictException(
-                    MessagesProblems.INVALID_DEAD_LETTER_RULE, "A built-in rule can be switched off, not removed.");
-        }
-        AuditEvent event = begin(
-                clusterId, rule.pattern(), Map.of("change", "remove", "ruleId", ruleId, "pattern", rule.pattern()));
-        try {
-            rules.deleteById(UUID.fromString(ruleId));
-            audit.succeed(event, 1);
-        } catch (RuntimeException e) {
-            audit.fail(event, e.getClass().getSimpleName());
-            throw e;
-        }
     }
 
     /** The topics a pattern would match on the cluster now, among those the caller may read. */

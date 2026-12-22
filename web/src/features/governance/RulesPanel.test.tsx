@@ -219,4 +219,35 @@ describe('RulesPanel', () => {
     await holdButton(within(dialog).getByRole('button', { name: 'Delete rule' }));
     expect(await screen.findByText('Deleted the rule for customerEmail')).toBeInTheDocument();
   });
+
+  it('says a save and a delete wait for approval, and closes each dialog', async () => {
+    mockApis(['governance:write']);
+    server.use(
+      http.post('*/api/v1/governance/rules', () =>
+        HttpResponse.json(
+          { heldOperation: { id: 'h-1', summary: 'Add a masking rule' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+      http.delete('*/api/v1/governance/rules/c1', () =>
+        HttpResponse.json(
+          { heldOperation: { id: 'h-1', summary: 'Delete the masking rule' } },
+          { status: 202, headers: { 'X-Rahdar-Held-Operation': 'h-1' } },
+        ),
+      ),
+    );
+    const user = userEvent.setup();
+    renderRules();
+
+    await user.click(await screen.findByRole('button', { name: 'New rule' }));
+    await user.type(await screen.findByRole('textbox', { name: /Name/ }), 'customerName');
+    await user.click(screen.getByRole('button', { name: 'Save rule' }));
+    expect(await screen.findByText(/Add a masking rule waits for a second person/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Delete the rule for customerEmail' }));
+    await holdButton(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Delete rule' }));
+    expect(await screen.findByText(/Delete the masking rule waits for a second person/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+  });
 });

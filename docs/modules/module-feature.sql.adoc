@@ -67,6 +67,8 @@ _Others_
 * `i.g.s.r.p.g.ContentSealer` (in Data governance)
 * `i.g.s.r.k.l.LifecycleRegistry` (in Data lifecycle)
 * `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
+* `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
+* `i.g.s.r.k.a.AuditedChange` (in Audit log)
 * `i.g.s.r.k.l.partition.PartitionDrops` (in Data lifecycle)
 * `i.g.s.r.k.c.PartitionProvisioner` (in Core)
 * `i.g.s.r.p.s.QueueLocator` (in Scraping)

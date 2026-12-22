@@ -46,6 +46,7 @@ Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplic
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Scraping, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Scraping, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Approvalgatecontract, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Approvalgatecontract, RahdarApplication.RahdarApplication.Plugincontract, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Approvalgatecontract, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Approvals, RahdarApplication.RahdarApplication.Auditlog, "listens to", $techn="", $tags="", $link="")
