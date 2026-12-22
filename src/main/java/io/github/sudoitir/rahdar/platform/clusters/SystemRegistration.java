@@ -193,6 +193,11 @@ class SystemRegistration {
         return registrarOf(clusterId).detail(clusterId);
     }
 
+    /** What names the secrets the system stores itself, beside the cluster's account. */
+    List<String> secretFingerprints(UUID clusterId) {
+        return registrarOf(clusterId).secretFingerprints(clusterId);
+    }
+
     /**
      * The driver's findings for the cluster, from probing it now, or empty when it cannot be reached. What the feature
      * ledger is assessed from; never called for a page view (ADR-0258).
@@ -220,8 +225,19 @@ class SystemRegistration {
         return withHolder(checkedOf(registrar, resolved.connection()).view(), clusterId);
     }
 
-    /** Saves an edit of the connection once the edited connection has been reached. */
-    void update(UUID clusterId, UpdateClusterRequest request) {
+    /** Refuses an edit that could only fail, before anything is contacted or asked of anyone. */
+    void requireEditable(UUID clusterId, UpdateClusterRequest request) {
+        ClusterRegistrar registrar = registrarOf(clusterId);
+        requireAllowed(
+                registrar, registrar.edited(clusterId, request.connection()).connection());
+    }
+
+    /**
+     * Saves an edit of the connection once the edited connection has been reached.
+     *
+     * @param requireUnchanged called in the transaction that saves, which reaching the brokers can put off for seconds
+     */
+    void update(UUID clusterId, UpdateClusterRequest request, Runnable requireUnchanged) {
         ClusterEntity cluster =
                 clusters.findById(clusterId).orElseThrow(() -> new NotFoundException("cluster", clusterId));
         ClusterRegistrar registrar = registrarOf(clusterId);
@@ -239,7 +255,10 @@ class SystemRegistration {
             throw new ConflictException(ClustersProblems.CLUSTER_IDENTITY_UNKNOWN, IDENTITY_UNKNOWN);
         }
         try {
-            transactions.executeWithoutResult(status -> saveUpdate(clusterId, request, registrar, resolved, checked));
+            transactions.executeWithoutResult(status -> {
+                requireUnchanged.run();
+                saveUpdate(clusterId, request, registrar, resolved, checked);
+            });
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;

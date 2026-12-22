@@ -1,21 +1,28 @@
 package io.github.sudoitir.rahdar.kernel.security;
 
+import io.github.sudoitir.rahdar.kernel.security.internal.AccessChangeLock;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.DefaultRoleEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.DefaultRoleRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.GroupMappingEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.GroupMappingRepository;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleEntity;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.TeamMemberRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserGroupEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserGroupRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleRepository;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -29,7 +36,11 @@ import org.springframework.transaction.annotation.Transactional;
  */
 @Component
 @RequiredArgsConstructor
+@Slf4j
 public class IdentityProvisioner {
+
+    private static final String GLOBAL = "GLOBAL";
+    private static final String ADMIN = "ADMIN";
 
     private final AppUserRepository users;
     private final GroupMappingRepository mappings;
@@ -38,6 +49,9 @@ public class IdentityProvisioner {
     private final UserGroupRepository userGroups;
     private final TeamMemberRepository teamMembers;
     private final AccessChanges accessChanges;
+    private final RoleRepository roles;
+    private final AccessChangeLock oneAtATime;
+    private final AdministrationAudit audit;
 
     /**
      * The signed-in principal, or empty when the user is disabled, or no mapping or default role applies and
@@ -51,9 +65,20 @@ public class IdentityProvisioner {
         if (user.isDisabled()) {
             return Optional.empty();
         }
+        Grants grants = grantsOf(user.getId(), identity);
+        boolean losesAny = !grants.lost().isEmpty();
+        if (losesAny) {
+            // Only a sign-in that takes something away waits for other access changes, and before it writes a row.
+            oneAtATime.take();
+            grants = grantsOf(user.getId(), identity);
+        }
         replaceGroups(user.getId(), identity);
-        boolean holdsRole = applyMappings(user.getId(), identity);
-        accessChanges.changedFor(user.getId());
+        boolean holdsRole = apply(user, grants);
+        if (losesAny) {
+            accessChanges.changedFor(user.getId());
+        } else {
+            accessChanges.gainedFor(user.getId());
+        }
         if (!holdsRole && !teamMembers.isMemberOfAny(user.getId())) {
             return Optional.empty();
         }
@@ -71,13 +96,20 @@ public class IdentityProvisioner {
     }
 
     /**
+     * What a sign-in makes of the user's grants.
+     *
+     * @param desired what the mappings, or the default role, give them now
+     * @param lost grants a mapping gave that none gives any more
+     * @param respelled grants that stay, stored under another scope id than the one that is used now
+     */
+    private record Grants(Set<UserRoleEntity.Key> desired, List<UserRoleEntity> lost, List<UserRoleEntity> respelled) {}
+
+    /**
      * ponytail: a grant counts as mapping-derived when its (role, scope) matches one of the
      * provider's mappings; there is no "derived" flag on {@code user_role}. A hand-made grant
      * identical to a mapping's is removed with it. Add a column if that ever matters.
-     *
-     * @return false when no mapping matched and the provider has no default role, so the user holds no role
      */
-    private boolean applyMappings(UUID userId, ExternalIdentity identity) {
+    private Grants grantsOf(UUID userId, ExternalIdentity identity) {
         Set<UserRoleEntity.Key> mapped = new HashSet<>();
         Set<UserRoleEntity.Key> desired = new HashSet<>();
         for (GroupMappingEntity m : mappings.findByProviderId(identity.providerId())) {
@@ -91,20 +123,82 @@ public class IdentityProvisioner {
             defaultRoles
                     .findById(identity.providerId())
                     .map(DefaultRoleEntity::getRoleId)
-                    .ifPresent(fallback -> desired.add(key(userId, fallback, "GLOBAL", ScopeIds.GLOBAL)));
+                    .ifPresent(fallback -> desired.add(key(userId, fallback, GLOBAL, ScopeIds.GLOBAL)));
         }
+        List<UserRoleEntity> lost = new ArrayList<>();
+        List<UserRoleEntity> respelled = new ArrayList<>();
         for (UserRoleEntity existing : userRoles.findByIdUserId(userId)) {
-            if (mapped.contains(existing.getId()) && !desired.contains(existing.getId())) {
-                userRoles.deleteById(existing.getId());
+            UserRoleEntity.Key reached =
+                    key(userId, existing.getRoleId(), existing.getScopeType(), existing.getScopeId());
+            if (mapped.contains(reached) && !desired.contains(reached)) {
+                lost.add(existing);
+            } else if (mapped.contains(reached) && !reached.equals(existing.getId())) {
+                respelled.add(existing);
             }
         }
-        for (UserRoleEntity.Key key : desired) {
+        return new Grants(desired, lost, respelled);
+    }
+
+    /**
+     * Gives and takes the grants. What only this user can do for everyone stays: the last administrator keeps ADMIN,
+     * and no sign-in leaves too few people to approve. The sign-in itself is never refused for it.
+     *
+     * @return false when the user holds no role from this provider
+     */
+    private boolean apply(AppUserEntity user, Grants grants) {
+        List<UserRoleEntity> removed = new ArrayList<>();
+        boolean kept = false;
+        for (UserRoleEntity grant : grants.lost()) {
+            if (isLastAdministrator(user.getId(), grant)) {
+                keep(user, grant, "They are the last administrator.");
+                kept = true;
+            } else {
+                userRoles.delete(grant);
+                removed.add(grant);
+            }
+        }
+        userRoles.deleteAll(grants.respelled());
+        for (UserRoleEntity.Key key : grants.desired()) {
             if (userRoles.findById(key).isEmpty()) {
                 userRoles.save(
                         new UserRoleEntity(key.getUserId(), key.getRoleId(), key.getScopeType(), key.getScopeId()));
             }
         }
-        return !desired.isEmpty();
+        List<UserRoleEntity> global = removed.stream()
+                .filter(grant -> GLOBAL.equals(grant.getScopeType()))
+                .toList();
+        if (!global.isEmpty()) {
+            userRoles.flush();
+            Optional<String> refusal = accessChanges.refusal();
+            if (refusal.isPresent()) {
+                for (UserRoleEntity grant : global) {
+                    userRoles.save(new UserRoleEntity(user.getId(), grant.getRoleId(), GLOBAL, ScopeIds.GLOBAL));
+                    keep(user, grant, "Without it too few people could approve requests.");
+                }
+                kept = true;
+            }
+        }
+        return kept || !grants.desired().isEmpty();
+    }
+
+    private boolean isLastAdministrator(UUID userId, UserRoleEntity grant) {
+        return GLOBAL.equals(grant.getScopeType())
+                && ADMIN.equals(roleName(grant))
+                && userRoles.countAdministratorsBeside(userId) == 0;
+    }
+
+    private void keep(AppUserEntity user, UserRoleEntity grant, String reason) {
+        String role = roleName(grant);
+        log.warn(
+                "Sign-in kept the role {} of user {}, which their directory groups no longer give: {}",
+                role,
+                user.getId(),
+                reason);
+        audit.changed("GRANT_KEPT", "user", user.getUsername(), Map.of("role", role, "reason", reason));
+    }
+
+    private String roleName(UserRoleEntity grant) {
+        return roles.findById(grant.getRoleId()).map(RoleEntity::getName).orElse("?");
     }
 
     /** The user's groups become exactly the ones the provider reported now. */
@@ -124,6 +218,6 @@ public class IdentityProvisioner {
     }
 
     private static UserRoleEntity.Key key(UUID userId, UUID roleId, String scopeType, UUID scopeId) {
-        return new UserRoleEntity(userId, roleId, scopeType, scopeId).getId();
+        return new UserRoleEntity(userId, roleId, scopeType, ScopeIds.of(scopeType, scopeId)).getId();
     }
 }

@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.alerting;
 import io.github.sudoitir.rahdar.feature.alerting.AlertStateMachine.TransitionKind;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertDeliveryEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertDeliveryRepository;
+import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleChannelEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleChannelRepository;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.NotificationChannelEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.NotificationChannelRepository;
@@ -14,10 +15,16 @@ import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.NotificationCha
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.NotificationChannelView;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.PackedText;
+import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.SecretVault;
 import java.time.Duration;
@@ -44,6 +51,8 @@ import tools.jackson.databind.ObjectMapper;
 public class NotificationChannelService {
 
     private static final String AUDIT_TARGET = "NOTIFICATION_CHANNEL";
+    private static final String ALERT_WRITE =
+            "@perm.can(T(io.github.sudoitir.rahdar.feature.alerting.AlertPermissions).ALERT_WRITE)";
 
     /** The delivery log's page size ceiling. */
     static final int LOG_MAX = 100;
@@ -59,6 +68,8 @@ public class NotificationChannelService {
     private final ChannelConfigValidator validator;
     private final AlertPayloads payloads;
     private final ObjectMapper json;
+    private final OperationGate gate;
+    private final AuditedChange changes;
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.feature.alerting.AlertPermissions).ALERT_READ)")
     @Transactional(readOnly = true)
@@ -76,77 +87,253 @@ public class NotificationChannelService {
                 .toList();
     }
 
-    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.feature.alerting.AlertPermissions).ALERT_WRITE)")
-    @Transactional
-    public NotificationChannelView create(NotificationChannelRequest request) {
-        validator.validate(request.kind(), request.config(), request.secret(), false);
-        NotificationChannelEntity channel = new NotificationChannelEntity(
-                request.name(), request.kind(), request.config() != null ? request.config() : "{}", null);
-        channel.setEnabled(request.enabled());
-        channels.save(channel); // need the generated id before sealing the AAD
-        if (request.secret() != null && !request.secret().isBlank()) {
-            seal(channel, request.secret().trim());
+    /**
+     * What the gate holds of adding a channel. The secret is sealed to the channel's id once there is one.
+     *
+     * @param secret packed, because the gate normalises the text it holds and a secret must stay as it was sent
+     */
+    record ChannelCreateParams(String name, String kind, String config, String secret, boolean enabled) {
+
+        String plainSecret() {
+            return unpacked(secret);
         }
 
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(),
-                "CREATE_NOTIFICATION_CHANNEL",
-                AUDIT_TARGET,
-                channel.getName(),
-                null,
-                null,
-                Map.of("kind", channel.getKind()),
-                false);
-        audit.succeed(event, 1);
-        return view(channel);
+        /** The secret and the addresses are never printed. */
+        @Override
+        public String toString() {
+            return "ChannelCreateParams[name=" + name + ", kind=" + kind + ", enabled=" + enabled + "]";
+        }
     }
 
-    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.feature.alerting.AlertPermissions).ALERT_WRITE)")
-    @Transactional
+    /** What the gate holds of changing a channel; {@code secret}, packed, is {@code null} when the stored one stays. */
+    record ChannelUpdateParams(
+            UUID channelId,
+            NotificationChannelFacts before,
+            String name,
+            String config,
+            String secret,
+            boolean enabled) {
+
+        String plainSecret() {
+            return unpacked(secret);
+        }
+
+        /** The secret and the addresses are never printed. */
+        @Override
+        public String toString() {
+            return "ChannelUpdateParams[channelId=" + channelId + ", name=" + name + ", enabled=" + enabled + "]";
+        }
+    }
+
+    /**
+     * What the gate holds of deleting a channel.
+     *
+     * @param rulesKey names exactly the rules that notify it; there can be too many to hold their ids
+     */
+    record ChannelDeleteParams(UUID channelId, NotificationChannelFacts before, long boundRules, String rulesKey) {}
+
+    /** The rules that notify a channel, by id. */
+    private record Notifying(List<UUID> ruleIds) {}
+
+    @PreAuthorize(ALERT_WRITE)
+    public NotificationChannelView create(NotificationChannelRequest request) {
+        return gatedCreate(planCreate(request));
+    }
+
+    @PreAuthorize(ALERT_WRITE)
     public NotificationChannelView update(UUID channelId, NotificationChannelRequest request) {
+        return gatedUpdate(planUpdate(channelId, request));
+    }
+
+    @PreAuthorize(ALERT_WRITE)
+    public void delete(UUID channelId) {
+        gatedDelete(planDelete(channelId));
+    }
+
+    // ---- for the gate --------------------------------------------------------------------------
+
+    @PreAuthorize(ALERT_WRITE)
+    public ChannelCreateParams planCreate(NotificationChannelRequest request) {
+        validator.validate(request.kind(), request.config(), request.secret(), false);
+        requireNameFree(request.name(), null);
+        return new ChannelCreateParams(
+                request.name(),
+                request.kind(),
+                configOf(request),
+                packed(secretOf(request.kind(), request.secret())),
+                request.enabled());
+    }
+
+    @PreAuthorize(ALERT_WRITE)
+    public ChannelUpdateParams planUpdate(UUID channelId, NotificationChannelRequest request) {
         NotificationChannelEntity channel = requireChannel(channelId);
         if (!channel.getKind().equals(request.kind())) {
             throw new IllegalArgumentException("kind: a channel's kind cannot be changed; create a new channel");
         }
         validator.validate(request.kind(), request.config(), request.secret(), channel.getSealed() != null);
-
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(),
-                "UPDATE_NOTIFICATION_CHANNEL",
-                AUDIT_TARGET,
-                channel.getName(),
-                null,
-                null,
-                Map.of("kind", request.kind(), "enabled", request.enabled()),
-                false);
-
-        channel.setName(request.name());
-        channel.setConfig(request.config() != null ? request.config() : "{}");
-        channel.setEnabled(request.enabled());
-        if (request.secret() != null && !request.secret().isBlank()) {
-            seal(channel, request.secret().trim());
-        }
-        channels.save(channel);
-
-        audit.succeed(event, 1);
-        return view(channel);
+        requireNameFree(request.name(), channelId);
+        return new ChannelUpdateParams(
+                channelId,
+                NotificationChannelFacts.of(channel),
+                request.name(),
+                configOf(request),
+                packed(secretOf(request.kind(), request.secret())),
+                request.enabled());
     }
 
-    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.feature.alerting.AlertPermissions).ALERT_WRITE)")
-    @Transactional
-    public void delete(UUID channelId) {
+    @PreAuthorize(ALERT_WRITE)
+    public ChannelDeleteParams planDelete(UUID channelId) {
         NotificationChannelEntity channel = requireChannel(channelId);
-        AuditEvent event = audit.begin(
-                actorResolver.resolve(),
-                "DELETE_NOTIFICATION_CHANNEL",
-                AUDIT_TARGET,
-                channel.getName(),
-                null,
-                null,
-                Map.of("boundRules", ruleChannels.countByChannelId(channelId)),
-                false);
-        channels.delete(channel); // cascades alert_rule_channel
-        audit.succeed(event, 1);
+        Notifying rules = rulesNotifying(channelId);
+        return new ChannelDeleteParams(
+                channelId, NotificationChannelFacts.of(channel), rules.ruleIds().size(), SeenState.key(rules));
+    }
+
+    /** The key of the channel as it is now, for a request that is held: another key refuses it. */
+    @PreAuthorize(ALERT_WRITE)
+    public String stateNow(ChannelUpdateParams p) {
+        requireNameFree(p.name(), p.channelId());
+        return SeenState.key(NotificationChannelFacts.of(requireChannel(p.channelId())));
+    }
+
+    /** As for a change, and which rules lose the channel is part of what is asked. */
+    @PreAuthorize(ALERT_WRITE)
+    public String stateNow(ChannelDeleteParams p) {
+        return SeenState.key(planDelete(p.channelId()));
+    }
+
+    /** A new channel has no state yet; this checks that the request may still be made. */
+    @PreAuthorize(ALERT_WRITE)
+    public String stateNow(ChannelCreateParams p) {
+        validator.validate(p.kind(), p.config(), p.plainSecret(), false);
+        requireNameFree(p.name(), null);
+        return "absent";
+    }
+
+    /** Runs an approved change as its requester, against the channel it was asked for. */
+    @PreAuthorize(ALERT_WRITE)
+    public void replay(ChannelCreateParams p) {
+        validator.validate(p.kind(), p.config(), p.plainSecret(), false);
+        requireNameFree(p.name(), null);
+        gatedCreate(p);
+    }
+
+    @PreAuthorize(ALERT_WRITE)
+    public void replay(ChannelUpdateParams p) {
+        validator.validate(
+                p.before().kind(), p.config(), p.plainSecret(), p.before().sealedAs() != null);
+        requireNameFree(p.name(), p.channelId());
+        gatedUpdate(p);
+    }
+
+    @PreAuthorize(ALERT_WRITE)
+    public void replay(ChannelDeleteParams p) {
+        gatedDelete(p);
+    }
+
+    // ---- the changes ---------------------------------------------------------------------------
+
+    @Gated("notification-channel.create")
+    private NotificationChannelView gatedCreate(ChannelCreateParams p) {
+        return gate.run(Operation.of(p), () -> {
+            AuditEvent event = begin("CREATE_NOTIFICATION_CHANNEL", p.name(), Map.of("kind", p.kind()));
+            return changes.run(event, () -> {
+                NotificationChannelEntity channel = new NotificationChannelEntity(p.name(), p.kind(), p.config(), null);
+                channel.setEnabled(p.enabled());
+                channels.save(channel); // need the generated id before sealing the AAD
+                if (p.secret() != null) {
+                    seal(channel, p.plainSecret());
+                }
+                return view(channel);
+            });
+        });
+    }
+
+    @Gated("notification-channel.update")
+    private NotificationChannelView gatedUpdate(ChannelUpdateParams p) {
+        return gate.run(Operation.of(p), () -> {
+            AuditEvent event = begin(
+                    "UPDATE_NOTIFICATION_CHANNEL",
+                    p.before().name(),
+                    Map.of("kind", p.before().kind(), "enabled", p.enabled()));
+            return changes.run(event, () -> {
+                NotificationChannelEntity channel = requireUnchanged(p.channelId(), p.before());
+                channel.setName(Spelling.keep(p.name(), channel.getName()));
+                channel.setConfig(Spelling.keepJson(p.config(), channel.getConfig(), json));
+                channel.setEnabled(p.enabled());
+                if (p.secret() != null) {
+                    seal(channel, p.plainSecret());
+                }
+                channels.save(channel);
+                return view(channel);
+            });
+        });
+    }
+
+    @Gated("notification-channel.delete")
+    private void gatedDelete(ChannelDeleteParams p) {
+        gate.run(Operation.of(p), () -> {
+            AuditEvent event =
+                    begin("DELETE_NOTIFICATION_CHANNEL", p.before().name(), Map.of("boundRules", p.boundRules()));
+            return changes.run(event, () -> {
+                channels.lockForDelete(p.channelId());
+                NotificationChannelEntity channel = requireUnchanged(p.channelId(), p.before());
+                SeenState.requireSame(p, planDelete(p.channelId()));
+                channels.delete(channel); // cascades alert_rule_channel
+                return p.channelId();
+            });
+        });
+    }
+
+    private AuditEvent begin(String action, String name, Map<String, ?> params) {
+        return audit.begin(actorResolver.resolve(), action, AUDIT_TARGET, name, null, null, params, false);
+    }
+
+    /** The channel, locked until the change commits, so nobody changes it after this looked. */
+    private NotificationChannelEntity requireUnchanged(UUID channelId, NotificationChannelFacts seen) {
+        NotificationChannelEntity channel = channels.findWithLockById(channelId)
+                .orElseThrow(() -> new NotFoundException("NotificationChannel", channelId));
+        SeenState.requireSame(seen, NotificationChannelFacts.of(channel));
+        return channel;
+    }
+
+    private Notifying rulesNotifying(UUID channelId) {
+        return new Notifying(ruleChannels.findByChannelId(channelId).stream()
+                .map(AlertRuleChannelEntity::getRuleId)
+                .sorted()
+                .toList());
+    }
+
+    /** @param channelId the channel that may keep the name, or {@code null} for a new one */
+    private void requireNameFree(String name, UUID channelId) {
+        if (channels.findByName(name).filter(c -> !c.getId().equals(channelId)).isPresent()) {
+            throw new ConflictException(
+                    AlertingProblems.DUPLICATE_CHANNEL_NAME,
+                    "A notification channel named '" + name + "' already exists.");
+        }
+    }
+
+    private static String configOf(NotificationChannelRequest request) {
+        return request.config() != null ? request.config() : "{}";
+    }
+
+    /**
+     * The secret as it is stored, or {@code null} when none was sent. An address or a key has no space around it, so one
+     * that was pasted is dropped; a mail password can, and is stored as it is.
+     */
+    private static String secretOf(String kind, String sent) {
+        if (sent == null || sent.isBlank()) {
+            return null;
+        }
+        return "EMAIL".equals(kind) ? sent : sent.trim();
+    }
+
+    private static String packed(String secret) {
+        return secret == null ? null : PackedText.pack(secret);
+    }
+
+    private static String unpacked(String secret) {
+        return secret == null ? null : PackedText.unpack(secret);
     }
 
     /**
@@ -172,7 +359,7 @@ public class NotificationChannelService {
         }
         validator.validate(
                 request.kind(), request.config(), request.secret(), stored != null && stored.getSealed() != null);
-        String secret = hasSecret ? request.secret().trim() : storedSecretOrEmpty(stored);
+        String secret = hasSecret ? secretOf(request.kind(), request.secret()) : storedSecretOrEmpty(stored);
         String name =
                 stored != null ? stored.getName() : "(unsaved " + request.kind().toLowerCase() + " channel)";
         return send(name, request.kind(), request.config() != null ? request.config() : "{}", secret);

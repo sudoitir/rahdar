@@ -1,16 +1,17 @@
 package io.github.sudoitir.rahdar.kernel.security.internal;
 
+import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
+
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
+import io.github.sudoitir.rahdar.kernel.gate.PublishedDeclaration;
+import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.security.AccessOperation;
 import io.github.sudoitir.rahdar.kernel.security.PatternKind;
 import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
-import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
-import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
-import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.TeamEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.TeamMemberEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.TeamMemberRepository;
@@ -20,9 +21,13 @@ import io.github.sudoitir.rahdar.kernel.security.internal.persistence.TeamReposi
 import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.MemberRequest;
 import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.PatternRequest;
 import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.PrincipalType;
+import io.swagger.v3.oas.annotations.media.Schema;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -32,29 +37,38 @@ class TeamOperations {
 
     private static final String LABEL_PATTERN = "Pattern";
     private static final String UNIT_MEMBER = "member";
+    private static final String TEAM_ID = "The id of the team.";
+    private static final String MEMBER_ID = "The id of the membership, as the team lists it.";
+    private static final String ROLE_ID = "The id of the team role.";
 
     record CreateTeam(String name) {}
 
-    record RenameTeam(UUID teamId, String name) {}
+    record RenameTeam(UUID teamId, String name, String seen) {}
 
-    record DeleteTeam(UUID teamId) {}
+    record DeleteTeam(UUID teamId, String seen) {}
 
     record AddPattern(UUID teamId, UUID clusterId, PatternKind kind, String pattern) {}
 
     record RemovePattern(UUID teamId, UUID patternId) {}
 
     record AddMember(
-            UUID teamId, PrincipalType principalType, UUID userId, String providerId, String groupName, UUID roleId) {}
+            UUID teamId,
+            PrincipalType principalType,
+            UUID userId,
+            String providerId,
+            String groupName,
+            UUID roleId,
+            String seen) {}
 
-    record ChangeMemberRole(UUID teamId, UUID memberId, UUID roleId) {}
+    record ChangeMemberRole(UUID teamId, UUID memberId, UUID roleId, String seen) {}
 
-    record RemoveMember(UUID teamId, UUID memberId) {}
+    record RemoveMember(UUID teamId, UUID memberId, String seen) {}
 
     private final TeamRepository teams;
     private final TeamPatternRepository patterns;
     private final TeamMemberRepository members;
-    private final RoleRepository roles;
-    private final AppUserRepository users;
+    private final AccessWords words;
+    private final AccessStates states;
     private final ApproverAccess approvers;
     private final ScopeHierarchy clusters;
 
@@ -62,15 +76,15 @@ class TeamOperations {
             TeamRepository teams,
             TeamPatternRepository patterns,
             TeamMemberRepository members,
-            RoleRepository roles,
-            AppUserRepository users,
+            AccessWords words,
+            AccessStates states,
             ApproverAccess approvers,
             ScopeHierarchy clusters) {
         this.teams = teams;
         this.patterns = patterns;
         this.members = members;
-        this.roles = roles;
-        this.users = users;
+        this.words = words;
+        this.states = states;
         this.approvers = approvers;
         this.clusters = clusters;
     }
@@ -115,12 +129,12 @@ class TeamOperations {
 
             @Override
             public Effect estimate(RenameTeam p) {
-                return new Effect(1, "team", etag(p.teamId(), team(p.teamId()).getName()), null);
+                return new Effect(1, "team", states.teamName(p.teamId()), null);
             }
 
             @Override
             public void replay(RenameTeam p) {
-                service.rename(p.teamId(), p.name());
+                service.replay(p);
             }
         };
     }
@@ -141,30 +155,34 @@ class TeamOperations {
             @Override
             public List<DisplayRow> display(DeleteTeam p) {
                 return List.of(
-                        DisplayRow.of("Team", team(p.teamId()).getName()),
-                        DisplayRow.of("Members", String.valueOf(members.countByTeamId(p.teamId()))),
-                        DisplayRow.of(
+                        new DisplayRow("Team", team(p.teamId()).getName(), null),
+                        new DisplayRow(
+                                "Members",
+                                joined(members.findByTeamId(p.teamId()).stream().map(words::member)),
+                                null),
+                        new DisplayRow(
                                 "Patterns",
-                                String.valueOf(patterns.findByTeamId(p.teamId()).size())));
+                                joined(patterns.findByTeamId(p.teamId()).stream()
+                                        .map(TeamPatternEntity::getPattern)),
+                                null),
+                        new DisplayRow(
+                                "Shares",
+                                String.valueOf(states.sharesOf(p.teamId()).size()),
+                                null));
             }
 
             @Override
             public Effect estimate(DeleteTeam p) {
-                long count = members.countByTeamId(p.teamId());
                 return new Effect(
-                        count,
+                        members.countByTeamId(p.teamId()),
                         "members",
-                        etag(
-                                p.teamId(),
-                                team(p.teamId()).getName(),
-                                count,
-                                patterns.findByTeamId(p.teamId()).size()),
+                        states.team(p.teamId()),
                         "Removes the team's patterns, memberships and shares.");
             }
 
             @Override
             public void replay(DeleteTeam p) {
-                service.delete(p.teamId());
+                service.replay(p);
             }
         };
     }
@@ -256,10 +274,12 @@ class TeamOperations {
 
             @Override
             public List<DisplayRow> display(AddMember p) {
-                return List.of(
-                        DisplayRow.of("Team", team(p.teamId()).getName()),
-                        DisplayRow.of("Member", principal(p)),
-                        DisplayRow.of("Role", role(p.roleId())));
+                List<DisplayRow> rows = new ArrayList<>();
+                rows.add(DisplayRow.of("Team", team(p.teamId()).getName()));
+                rows.add(DisplayRow.of("Member", principal(p)));
+                rows.add(DisplayRow.of("Role", role(p.roleId())));
+                rows.addAll(words.permissionRows(List.of(), words.permissions(p.roleId())));
+                return rows;
             }
 
             @Override
@@ -267,15 +287,20 @@ class TeamOperations {
                 return new Effect(
                         1,
                         UNIT_MEMBER,
-                        etag(p.teamId(), p.principalType(), p.userId(), p.providerId(), p.groupName(), p.roleId()),
-                        null);
+                        etag(
+                                p.teamId(),
+                                p.principalType(),
+                                p.userId(),
+                                p.providerId(),
+                                p.groupName(),
+                                p.roleId(),
+                                states.role(p.roleId())),
+                        endsSessions(p.roleId(), p.principalType() == PrincipalType.USER ? "their" : "the group's"));
             }
 
             @Override
             public void replay(AddMember p) {
-                service.addMember(
-                        p.teamId(),
-                        new MemberRequest(p.principalType(), p.userId(), p.providerId(), p.groupName(), p.roleId()));
+                service.replay(p);
             }
         };
     }
@@ -290,15 +315,19 @@ class TeamOperations {
 
             @Override
             public String summary(ChangeMemberRole p) {
-                return "Make a member of team " + team(p.teamId()).getName() + " " + role(p.roleId());
+                return "Make " + words.member(member(p.teamId(), p.memberId())) + " " + role(p.roleId()) + " in team "
+                        + team(p.teamId()).getName();
             }
 
             @Override
             public List<DisplayRow> display(ChangeMemberRole p) {
-                return List.of(
-                        DisplayRow.of("Team", team(p.teamId()).getName()),
-                        new DisplayRow(
-                                "Role", role(member(p.teamId(), p.memberId()).getRoleId()), role(p.roleId())));
+                TeamMemberEntity member = member(p.teamId(), p.memberId());
+                List<DisplayRow> rows = new ArrayList<>();
+                rows.add(DisplayRow.of("Team", team(p.teamId()).getName()));
+                rows.add(DisplayRow.of("Member", words.member(member)));
+                rows.add(new DisplayRow("Role", role(member.getRoleId()), role(p.roleId())));
+                rows.addAll(words.permissionRows(words.permissions(member.getRoleId()), words.permissions(p.roleId())));
+                return rows;
             }
 
             @Override
@@ -306,16 +335,15 @@ class TeamOperations {
                 return new Effect(
                         1,
                         UNIT_MEMBER,
-                        etag(
-                                p.teamId(),
-                                p.memberId(),
-                                member(p.teamId(), p.memberId()).getRoleId()),
-                        null);
+                        states.member(p.teamId(), p.memberId(), p.roleId()),
+                        endsSessions(
+                                p.roleId(),
+                                member(p.teamId(), p.memberId()).getUserId() != null ? "their" : "the group's"));
             }
 
             @Override
             public void replay(ChangeMemberRole p) {
-                service.changeMemberRole(p.teamId(), p.memberId(), p.roleId());
+                service.replay(p);
             }
         };
     }
@@ -330,32 +358,29 @@ class TeamOperations {
 
             @Override
             public String summary(RemoveMember p) {
-                return "Remove a member from team " + team(p.teamId()).getName();
+                return "Remove " + words.member(member(p.teamId(), p.memberId())) + " from team "
+                        + team(p.teamId()).getName();
             }
 
             @Override
             public List<DisplayRow> display(RemoveMember p) {
-                return List.of(
-                        DisplayRow.of("Team", team(p.teamId()).getName()),
-                        new DisplayRow(
-                                "Role", role(member(p.teamId(), p.memberId()).getRoleId()), null));
+                TeamMemberEntity member = member(p.teamId(), p.memberId());
+                List<DisplayRow> rows = new ArrayList<>();
+                rows.add(DisplayRow.of("Team", team(p.teamId()).getName()));
+                rows.add(new DisplayRow("Member", words.member(member), null));
+                rows.add(new DisplayRow("Role", role(member.getRoleId()), null));
+                rows.addAll(words.permissionRows(words.permissions(member.getRoleId()), List.of()));
+                return rows;
             }
 
             @Override
             public Effect estimate(RemoveMember p) {
-                return new Effect(
-                        1,
-                        UNIT_MEMBER,
-                        etag(
-                                p.teamId(),
-                                p.memberId(),
-                                member(p.teamId(), p.memberId()).getRoleId()),
-                        null);
+                return new Effect(1, UNIT_MEMBER, states.member(p.teamId(), p.memberId(), null), null);
             }
 
             @Override
             public void replay(RemoveMember p) {
-                service.removeMember(p.teamId(), p.memberId());
+                service.replay(p);
             }
         };
     }
@@ -375,18 +400,85 @@ class TeamOperations {
     }
 
     private String role(UUID roleId) {
-        return roles.findById(roleId)
-                .orElseThrow(() -> new NotFoundException("role", roleId))
-                .getName();
+        return words.roleName(roleId);
     }
 
     private String principal(AddMember p) {
         return p.principalType() == PrincipalType.USER
-                ? "user "
-                        + users.findById(p.userId())
-                                .map(AppUserEntity::getUsername)
-                                .orElse(String.valueOf(p.userId()))
-                : "group " + p.groupName() + " of " + p.providerId();
+                ? words.user(p.userId())
+                : AccessWords.group(p.providerId(), p.groupName());
+    }
+
+    /** What a role that needs a second factor does to whoever gets it, or {@code null}. */
+    private String endsSessions(UUID roleId, String whose) {
+        return words.role(roleId).isRequiresMfa()
+                ? "The role needs a second factor, so " + whose + " sessions end and they sign in again."
+                : null;
+    }
+
+    private static String joined(Stream<String> names) {
+        String all = names.sorted().collect(Collectors.joining(", "));
+        return all.isEmpty() ? "none" : all;
+    }
+
+    record MemberAddInput(
+            @Schema(requiredMode = REQUIRED, description = TEAM_ID)
+            UUID teamId,
+
+            @Schema(requiredMode = REQUIRED, description = "USER needs userId. GROUP needs providerId and groupName.")
+            PrincipalType principalType,
+
+            UUID userId,
+            String providerId,
+            String groupName,
+
+            @Schema(requiredMode = REQUIRED, description = ROLE_ID)
+            UUID roleId) {}
+
+    record MemberRoleInput(
+            @Schema(requiredMode = REQUIRED, description = TEAM_ID)
+            UUID teamId,
+
+            @Schema(requiredMode = REQUIRED, description = MEMBER_ID)
+            UUID memberId,
+
+            @Schema(requiredMode = REQUIRED, description = ROLE_ID)
+            UUID roleId) {}
+
+    record MemberRemoveInput(
+            @Schema(requiredMode = REQUIRED, description = TEAM_ID)
+            UUID teamId,
+
+            @Schema(requiredMode = REQUIRED, description = MEMBER_ID)
+            UUID memberId) {}
+
+    @Bean
+    PublishedOperation<MemberAddInput, AddMember> publishedTeamMemberAdd(TeamService service) {
+        return new PublishedDeclaration<>(
+                AddMember.class,
+                MemberAddInput.class,
+                "Adds a user or a directory group to a team, with a role in it.",
+                i -> service.planAddMember(
+                        i.teamId(),
+                        new MemberRequest(i.principalType(), i.userId(), i.providerId(), i.groupName(), i.roleId())));
+    }
+
+    @Bean
+    PublishedOperation<MemberRoleInput, ChangeMemberRole> publishedTeamMemberRole(TeamService service) {
+        return new PublishedDeclaration<>(
+                ChangeMemberRole.class,
+                MemberRoleInput.class,
+                "Changes the role a member has in a team.",
+                i -> service.planChangeMemberRole(i.teamId(), i.memberId(), i.roleId()));
+    }
+
+    @Bean
+    PublishedOperation<MemberRemoveInput, RemoveMember> publishedTeamMemberRemove(TeamService service) {
+        return new PublishedDeclaration<>(
+                RemoveMember.class,
+                MemberRemoveInput.class,
+                "Removes a member from a team.",
+                i -> service.planRemoveMember(i.teamId(), i.memberId()));
     }
 
     /** The cluster's name for an approver to read, or its id when it no longer exists. */

@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.access.Assessment;
 import io.github.sudoitir.openbroker.access.Capability;
 import io.github.sudoitir.openbroker.access.Remedy;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import io.github.sudoitir.rahdar.kernel.security.SecretVault;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtension;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.Connection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ConnectionUpdate;
@@ -126,6 +127,15 @@ public interface ClusterRegistrar extends SystemExtension {
 
     /** How the registered cluster is reached, for the connection settings: never a secret. */
     SystemConnectionDetail detail(UUID clusterId);
+
+    /**
+     * A name for each secret the system stores in its own rows, such as a schema registry's credential, that changes
+     * when the secret is replaced and says nothing about it ({@link SecretVault#fingerprint}). An edit is refused when
+     * one was replaced since it was asked for.
+     */
+    default List<String> secretFingerprints(UUID clusterId) {
+        return List.of();
+    }
 
     /**
      * The registered cluster's connection with the edit laid over it.

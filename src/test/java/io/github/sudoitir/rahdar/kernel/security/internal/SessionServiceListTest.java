@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.AdministrationAudit;
 import io.github.sudoitir.rahdar.kernel.security.SessionAuthentication;
 import io.github.sudoitir.rahdar.kernel.security.SessionFacts;
@@ -32,7 +33,8 @@ class SessionServiceListTest {
             mock(SessionTerminator.class),
             mock(LoginService.class),
             mock(AppUserRepository.class),
-            mock(AdministrationAudit.class));
+            mock(AdministrationAudit.class),
+            mock(OperationGate.class));
 
     @Test
     void aSessionTheUserLookupReturnsWithoutItsFactsIsStillListed() {

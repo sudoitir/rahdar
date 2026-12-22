@@ -5,7 +5,6 @@ import io.github.sudoitir.rahdar.feature.apitokens.web.TokenViews.TokenView;
 import io.github.sudoitir.rahdar.feature.apitokens.web.TokenViews.UsageView;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
-import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -42,7 +41,6 @@ public class AdminTokensController {
         return TokenViewAssembler.usage(tokens.usageAny(tokenId, TokenViewAssembler.period(days)));
     }
 
-    @HeldResponse
     @DeleteMapping("/{tokenId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void revoke(@PathVariable UUID tokenId) {

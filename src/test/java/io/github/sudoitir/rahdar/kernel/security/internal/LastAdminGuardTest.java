@@ -91,7 +91,9 @@ class LastAdminGuardTest {
                 List::of,
                 accessChanges,
                 runsAtOnce(),
-                new TransactionTemplate(mock(PlatformTransactionManager.class)));
+                new GatedWrites(
+                        new TransactionTemplate(mock(PlatformTransactionManager.class)), mock(AccessChangeLock.class)),
+                mock(AccessStates.class));
         adminRole = role(adminRoleId, "ADMIN");
     }
 
@@ -182,6 +184,26 @@ class LastAdminGuardTest {
         authenticateAs(adminUserId); // the admin trying to self-revoke
 
         assertThatThrownBy(() -> service.removeGrant(adminUserId, adminRoleId, "GLOBAL", null))
+                .isInstanceOf(ConflictException.class)
+                .extracting(e -> ((ConflictException) e).type().slug())
+                .isEqualTo("self-revoke-admin");
+    }
+
+    @Test
+    void aScopeIdSentWithAGlobalGrantDoesNotGetPastTheGuards() {
+        UUID adminUserId = UUID.randomUUID();
+        UUID otherAdminId = UUID.randomUUID();
+        when(users.findById(adminUserId)).thenReturn(Optional.of(user(adminUserId, "admin", false)));
+        when(users.findById(otherAdminId)).thenReturn(Optional.of(user(otherAdminId, "admin2", false)));
+        when(roles.findById(adminRoleId)).thenReturn(Optional.of(adminRole));
+        when(roles.findByName("ADMIN")).thenReturn(Optional.of(adminRole));
+        UserRoleEntity stored = new UserRoleEntity(adminUserId, adminRoleId, "GLOBAL", UUID.randomUUID());
+        when(userRoles.findByIdRoleId(adminRoleId))
+                .thenReturn(List.of(stored, new UserRoleEntity(otherAdminId, adminRoleId, "GLOBAL", ScopeIds.GLOBAL)));
+        when(userRoles.findByIdUserId(adminUserId)).thenReturn(List.of(stored));
+        authenticateAs(adminUserId);
+
+        assertThatThrownBy(() -> service.removeGrant(adminUserId, adminRoleId, "GLOBAL", stored.getScopeId()))
                 .isInstanceOf(ConflictException.class)
                 .extracting(e -> ((ConflictException) e).type().slug())
                 .isEqualTo("self-revoke-admin");

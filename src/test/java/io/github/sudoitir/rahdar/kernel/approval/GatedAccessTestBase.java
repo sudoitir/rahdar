@@ -42,6 +42,7 @@ import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -153,6 +154,19 @@ abstract class GatedAccessTestBase extends PostgresIntegrationTest {
         jdbc.update("UPDATE plugin_install SET status = 'active' WHERE id = ?", PROVIDER);
         handle = new FakeHandle(PROVIDER, provider);
         providers.attach(handle);
+    }
+
+    /** The provider stays installed and stops running here, so whatever asks it is refused. */
+    void stopProvider() {
+        providers.detach(handle);
+    }
+
+    /** Each operation this person made, oldest first, as {@code type STATE}. */
+    List<String> recorded(Person person) {
+        return jdbc.queryForList(
+                "SELECT type || ' ' || state FROM operation_run WHERE user_id = ? ORDER BY id",
+                String.class,
+                person.id());
     }
 
     /** A readable stored {@code plugin.json} for {@code id}, with {@code fields} on top of the defaults. */

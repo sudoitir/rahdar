@@ -19,6 +19,7 @@ import io.github.sudoitir.rahdar.kernel.security.internal.persistence.GroupMappi
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserGroupRepository;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleRepository;
 import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.MemberRequest;
 import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.PrincipalType;
@@ -38,6 +39,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.web.servlet.MockMvc;
@@ -102,6 +104,9 @@ class ExternalIdentityProviderTest extends PostgresIntegrationTest {
 
     @Autowired
     UserGroupRepository userGroups;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     @Autowired
     AccessLoader access;
@@ -181,6 +186,57 @@ class ExternalIdentityProviderTest extends PostgresIntegrationTest {
         GROUPS.set(Set.of("support"));
         login("dir-a").andExpect(status().isOk());
         assertThat(rolesOf(dana("dir-a"))).containsExactly("VIEWER");
+    }
+
+    @Test
+    void aGlobalGrantFromAMappingWithAnotherScopeIdGoesWithTheGroup() throws Exception {
+        UUID stray = UUID.randomUUID();
+        mappings.save(new GroupMappingEntity("dir-a", "eng", role("OPERATOR"), "GLOBAL", stray));
+        defaultRoles.save(new DefaultRoleEntity("dir-a", role("VIEWER")));
+        login("dir-a").andExpect(status().isOk());
+        // As an earlier release stored it.
+        userRoles.save(new UserRoleEntity(dana("dir-a").getId(), role("OPERATOR"), "GLOBAL", stray));
+
+        login("dir-a").andExpect(status().isOk());
+        assertThat(userRoles.findByIdUserId(dana("dir-a").getId()))
+                .extracting(UserRoleEntity::getScopeId)
+                .containsExactly(ScopeIds.GLOBAL);
+
+        GROUPS.set(Set.of("support"));
+        login("dir-a").andExpect(status().isOk());
+        assertThat(rolesOf(dana("dir-a"))).containsExactly("VIEWER");
+    }
+
+    @Test
+    void aSignInNeverTakesAdminFromTheLastAdministratorAndSaysSo() throws Exception {
+        mappings.save(new GroupMappingEntity("dir-a", "eng", role("ADMIN"), "GLOBAL", ScopeIds.GLOBAL));
+        defaultRoles.save(new DefaultRoleEntity("dir-a", role("VIEWER")));
+        login("dir-a").andExpect(status().isOk());
+        assertThat(rolesOf(dana("dir-a"))).containsExactly("ADMIN");
+        List<UUID> others = jdbc.queryForList(
+                "UPDATE app_user SET disabled = true WHERE NOT disabled AND id <> ? RETURNING id",
+                UUID.class,
+                dana("dir-a").getId());
+        AppUserEntity second = users.save(AppUserEntity.local("second-" + UUID.randomUUID(), null, "{noop}x"));
+        try {
+            GROUPS.set(Set.of("support"));
+            login("dir-a").andExpect(status().isOk());
+
+            assertThat(rolesOf(dana("dir-a"))).containsExactlyInAnyOrder("ADMIN", "VIEWER");
+            assertThat(jdbc.queryForObject(
+                            "SELECT params::text FROM audit_event WHERE action = 'GRANT_KEPT' AND target_name = ?"
+                                    + " ORDER BY id DESC LIMIT 1",
+                            String.class,
+                            dana("dir-a").getUsername()))
+                    .contains("ADMIN", "last administrator");
+
+            userRoles.save(new UserRoleEntity(second.getId(), role("ADMIN"), "GLOBAL", ScopeIds.GLOBAL));
+            login("dir-a").andExpect(status().isOk());
+            assertThat(rolesOf(dana("dir-a"))).as("someone else is one now").containsExactly("VIEWER");
+        } finally {
+            users.delete(second);
+            others.forEach(id -> jdbc.update("UPDATE app_user SET disabled = false WHERE id = ?", id));
+        }
     }
 
     @Test

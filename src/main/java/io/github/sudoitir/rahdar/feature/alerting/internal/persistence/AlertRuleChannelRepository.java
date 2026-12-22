@@ -9,6 +9,8 @@ public interface AlertRuleChannelRepository extends JpaRepository<AlertRuleChann
 
     List<AlertRuleChannelEntity> findByRuleId(UUID ruleId);
 
+    List<AlertRuleChannelEntity> findByChannelId(UUID channelId);
+
     void deleteByRuleId(UUID ruleId);
 
     /** How many rules route to each channel — what deleting one would silence. */

@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -73,7 +74,7 @@ class ClusterServiceConnectionEditTest {
         service.updateConnection(CLUSTER, request);
 
         InOrder order = inOrder(systemRegistration, writeEvidence, capabilityAssessments);
-        order.verify(systemRegistration).update(CLUSTER, request);
+        order.verify(systemRegistration).update(eq(CLUSTER), eq(request), any());
         order.verify(writeEvidence).reset(CLUSTER);
         order.verify(capabilityAssessments).invalidate(CLUSTER);
     }

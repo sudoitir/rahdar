@@ -20,6 +20,7 @@ import io.github.sudoitir.openbroker.kafka.KafkaOptions;
 import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.openbroker.model.NodeFunction;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.security.SecretVault;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.platform.broker.ConnectionOptions.TlsBundle;
@@ -261,6 +262,21 @@ class KafkaRegistrar implements ClusterRegistrar {
             return new byte[0];
         }
         return registrySecrets.seal(clusterId, kafka.registryCredentials());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<String> secretFingerprints(UUID clusterId) {
+        KafkaConnectionEntity stored =
+                connections.findById(clusterId).orElseThrow(() -> new NotFoundException("cluster", clusterId));
+        List<String> names = new ArrayList<>();
+        if (stored.getRegistrySecret() != null) {
+            names.add("registry " + SecretVault.fingerprint(stored.getRegistrySecret()));
+        }
+        if (stored.getConnectSecret() != null) {
+            names.add("connect " + SecretVault.fingerprint(stored.getConnectSecret()));
+        }
+        return names;
     }
 
     @Override
