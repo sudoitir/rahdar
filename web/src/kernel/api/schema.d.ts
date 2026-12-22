@@ -2116,7 +2116,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/clusters/{clusterId}/features/write-evidence/reset": {
+    "/api/v1/clusters/{clusterId}/features/check": {
         parameters: {
             query?: never;
             header?: never;
@@ -2125,7 +2125,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        post: operations["clusterResetWriteEvidence"];
+        post: operations["clusterCheckFeatures"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6966,7 +6966,7 @@ export interface components {
             remedy?: components["schemas"]["AccessRemedy"] | null;
             /** @description False when the feature cannot exist on this system, so it is shown as not applicable with its reason and never as unavailable. */
             applicable: boolean;
-            /** @description Why it is unavailable, when the driver says: version, mode or configuration. */
+            /** @description Why it is unavailable, when it is known: version, mode, configuration or account. */
             cause?: string | null;
         };
         AccessRemedy: {
@@ -7058,8 +7058,11 @@ export interface components {
             group: string;
             /** @enum {string} */
             access: "READ" | "WRITE";
-            /** @enum {string} */
-            state: "AVAILABLE" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
+            /**
+             * @description REFUSED means the cluster can do it and the broker refuses it to the connection's account; a request through it is still sent to the broker, which has the last word.
+             * @enum {string}
+             */
+            state: "AVAILABLE" | "UNAVAILABLE" | "REFUSED" | "UNKNOWN" | "NOT_APPLICABLE";
             /** @description Why; empty when the feature is available and has no note. */
             reason: string;
             /** @description What to do to turn it on, when something can be done. */
@@ -7085,7 +7088,7 @@ export interface components {
             /** @description Such as application/xml or text/plain. */
             mediaType?: string | null;
             targetVersion?: string | null;
-            /** @description Why the feature is missing, when the driver says: version, mode or configuration. */
+            /** @description Why the feature is missing, when it is known: version, mode, configuration or account. */
             cause?: string | null;
         };
         NodeReach: {
@@ -8618,6 +8621,11 @@ export interface components {
             /** @enum {string} */
             outcome: "applied" | "partial";
             bindings: components["schemas"]["AclBindingResult"][];
+        };
+        ClusterFeatureCheckView: {
+            /** @description The brokers answered this check, or one made in the ten seconds before it. When false, nothing was checked and the features are as they were. */
+            answered: boolean;
+            features: components["schemas"]["ClusterFeaturesView"];
         };
         CreateDestinationRequest: {
             /** @description The destination's kind, such as artemis.address. */
@@ -11237,7 +11245,7 @@ export interface components {
             kinds: components["schemas"]["KindView"][];
             /** @description Each feature's state, by id, so a list of clusters offers an action only where it can run. */
             features: {
-                [key: string]: "AVAILABLE" | "UNAVAILABLE" | "UNKNOWN" | "NOT_APPLICABLE";
+                [key: string]: "AVAILABLE" | "UNAVAILABLE" | "REFUSED" | "UNKNOWN" | "NOT_APPLICABLE";
             };
         };
         PagedViewClusterSummary: {
@@ -25769,7 +25777,7 @@ export interface operations {
             };
         };
     };
-    clusterResetWriteEvidence: {
+    clusterCheckFeatures: {
         parameters: {
             query?: never;
             header?: {
@@ -25789,7 +25797,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ClusterFeaturesView"];
+                    "*/*": components["schemas"]["ClusterFeatureCheckView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

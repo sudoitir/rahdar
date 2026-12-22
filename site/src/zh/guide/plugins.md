@@ -601,6 +601,7 @@ React、Mantine 和 SDK 的组件可以直接使用。需要检查的是你自�
 
 - **导航和插槽声明的是功能，而不是系统。** 导航项或插槽贡献上的 `system`、`view`、`resourceClass` 已移除；`feature` 指明该项所需的集群功能。没有 `feature` 的项始终显示。内置 id（如 `sql`、`system.kafka`）按 Rahdar 已知的情况判断。
 - **能力门变成权限门。** `CapabilityGate` 改为 `PermissionGate`，`gateFor` 改为 `permissionGate`，`CapabilityReason` 已移除。集群不能用的控件不再显示；当前用户无权使用的控件仍然可见但禁用，并说明原因。用 `useClusterFeature(clusterId, id)` 判断前者，用 `RemedyBlock` 展示如何启用某项功能。
+- **broker 拒绝连接账号使用的功能**，状态为 `REFUSED`。它仍会显示：`visible` 为 true，`refusal` 是一个 blocked 结果，带有原因和所需授权的链接，`featureGate` 会返回这个结果。自行读取 `entry.state` 的插件必须处理这个值。
 - **集群 API。** 集群上的 `capabilities`、`views`、`versionGates` 已移除；`features` 列出每一项的状态、原因和补救办法，`GET /api/v1/clusters/{id}/features` 返回相同内容。`GET /api/v1/clusters/{id}/capabilities` 已移除。
 
 ### 从契约 19 迁移到 20 {#moving-a-plugin-from-contract-19-to-20}

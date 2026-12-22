@@ -26,6 +26,7 @@ import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -76,9 +77,7 @@ public class ResourceViewMapper {
         // A subscription is of the kind its rows were scraped as, and its id has as many segments as the system gives
         // it.
         QueueSnapshot first = rows.getFirst();
-        KindId kind = first.kind() == null || first.kind().isBlank()
-                ? Objects.requireNonNullElse(kinds.subscription(), KindId.of("subscription"))
-                : KindId.of(first.kind());
+        KindId kind = kindOf(first.kind(), kinds.subscription());
         String path = first.attributes().get(QueueRow.PATH);
         ResourceId id =
                 path == null ? ResourceId.of(kind.value(), key.name()) : ResourceId.parse(kind.value() + "/" + path);
@@ -121,6 +120,25 @@ public class ResourceViewMapper {
      * The group or queue is what a team owns, so it is the name; the destination says which topic. A queue in a
      * namespace is named by the queue, not the namespace.
      */
+    static String nameOf(List<KindInfo> catalogue, KindId subscriptionKind, QueueSnapshots.Totals row) {
+        if (row.path() == null) {
+            return row.subscription();
+        }
+        ResourceId id = ResourceId.parse(kindOf(row.kind(), subscriptionKind).value() + "/" + row.path());
+        return ownerName(
+                catalogue,
+                id,
+                new SubscriptionKey(row.destination(), row.subscription(), row.routingType()),
+                row.path());
+    }
+
+    /** The kind a row was scraped as, or the system's own when it says none. */
+    private static KindId kindOf(String scraped, KindId subscriptionKind) {
+        return scraped == null || scraped.isBlank()
+                ? Objects.requireNonNullElse(subscriptionKind, KindId.of("subscription"))
+                : KindId.of(scraped);
+    }
+
     private static String ownerName(List<KindInfo> catalogue, ResourceId id, SubscriptionKey key, String path) {
         if (path == null) {
             return key.name();

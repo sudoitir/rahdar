@@ -20107,10 +20107,10 @@
         }
       }
     },
-    "/api/v1/clusters/{clusterId}/features/write-evidence/reset" : {
+    "/api/v1/clusters/{clusterId}/features/check" : {
       "post" : {
         "tags" : [ "Cluster" ],
-        "operationId" : "clusterResetWriteEvidence",
+        "operationId" : "clusterCheckFeatures",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -20136,7 +20136,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ClusterFeaturesView"
+                  "$ref" : "#/components/schemas/ClusterFeatureCheckView"
                 }
               }
             }
@@ -47478,7 +47478,7 @@
           },
           "cause" : {
             "type" : [ "string", "null" ],
-            "description" : "Why it is unavailable, when the driver says: version, mode or configuration."
+            "description" : "Why it is unavailable, when it is known: version, mode, configuration or account."
           }
         },
         "required" : [ "applicable", "capability", "reason", "status" ]
@@ -47725,7 +47725,8 @@
           },
           "state" : {
             "type" : "string",
-            "enum" : [ "AVAILABLE", "UNAVAILABLE", "UNKNOWN", "NOT_APPLICABLE" ]
+            "description" : "REFUSED means the cluster can do it and the broker refuses it to the connection's account; a request through it is still sent to the broker, which has the last word.",
+            "enum" : [ "AVAILABLE", "UNAVAILABLE", "REFUSED", "UNKNOWN", "NOT_APPLICABLE" ]
           },
           "reason" : {
             "type" : "string",
@@ -47795,7 +47796,7 @@
           },
           "cause" : {
             "type" : [ "string", "null" ],
-            "description" : "Why the feature is missing, when the driver says: version, mode or configuration."
+            "description" : "Why the feature is missing, when it is known: version, mode, configuration or account."
           }
         },
         "required" : [ "kind", "text" ]
@@ -51439,6 +51440,19 @@
           }
         },
         "required" : [ "added", "bindings", "outcome", "removed" ]
+      },
+      "ClusterFeatureCheckView" : {
+        "type" : "object",
+        "properties" : {
+          "answered" : {
+            "type" : "boolean",
+            "description" : "The brokers answered this check, or one made in the ten seconds before it. When false, nothing was checked and the features are as they were."
+          },
+          "features" : {
+            "$ref" : "#/components/schemas/ClusterFeaturesView"
+          }
+        },
+        "required" : [ "answered", "features" ]
       },
       "CreateDestinationRequest" : {
         "type" : "object",
@@ -57702,7 +57716,7 @@
             "type" : "object",
             "additionalProperties" : {
               "type" : "string",
-              "enum" : [ "AVAILABLE", "UNAVAILABLE", "UNKNOWN", "NOT_APPLICABLE" ]
+              "enum" : [ "AVAILABLE", "UNAVAILABLE", "REFUSED", "UNKNOWN", "NOT_APPLICABLE" ]
             },
             "description" : "Each feature's state, by id, so a list of clusters offers an action only where it can run."
           }

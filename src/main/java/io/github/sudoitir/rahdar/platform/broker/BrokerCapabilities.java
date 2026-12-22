@@ -47,8 +47,14 @@ public record BrokerCapabilities(
      * @param reason human-readable, always present
      * @param brokerXmlSnippet the {@code broker.xml} fragment that would close the
      *     gap, or {@code null} when there is nothing to paste
+     * @param refused whether it is unavailable because the broker refuses the connection's account
      */
-    public record CapabilityAssessment(CapabilityStatus status, String reason, String brokerXmlSnippet) {
+    public record CapabilityAssessment(
+            CapabilityStatus status, String reason, String brokerXmlSnippet, boolean refused) {
+
+        private CapabilityAssessment(CapabilityStatus status, String reason, String brokerXmlSnippet) {
+            this(status, reason, brokerXmlSnippet, false);
+        }
 
         public static CapabilityAssessment available(String reason) {
             return new CapabilityAssessment(CapabilityStatus.AVAILABLE, reason, null);
@@ -64,6 +70,11 @@ public record BrokerCapabilities(
 
         public static CapabilityAssessment unavailable(String reason, String brokerXmlSnippet) {
             return new CapabilityAssessment(CapabilityStatus.UNAVAILABLE, reason, brokerXmlSnippet);
+        }
+
+        /** Unavailable because the broker refuses the connection's account. */
+        public static CapabilityAssessment refused(String reason, String brokerXmlSnippet) {
+            return new CapabilityAssessment(CapabilityStatus.UNAVAILABLE, reason, brokerXmlSnippet, true);
         }
 
         public static CapabilityAssessment unknown(String reason, String brokerXmlSnippet) {

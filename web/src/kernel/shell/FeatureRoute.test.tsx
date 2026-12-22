@@ -83,6 +83,19 @@ describe('a view the cluster cannot do', () => {
     expect(screen.queryByRole('link', { name: 'Schemas' })).not.toBeInTheDocument();
   });
 
+  it('keeps a view the broker refuses the account, listed and with the reason over it', async () => {
+    kafka({ 'kafka.schemas': { label: 'Schemas', state: 'REFUSED', reason: 'The account may not read them.' } });
+    renderAppAt('/clusters/k1/kafka/schemas');
+
+    expect(await screen.findByText('The account may not read them.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Schemas' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See what to grant' })).toHaveAttribute(
+      'href',
+      expect.stringContaining('feature=kafka.schemas'),
+    );
+    expect(screen.queryByText('Not on this cluster')).not.toBeInTheDocument();
+  });
+
   it('shows the view when the cluster has not established it yet', async () => {
     kafka({ 'kafka.schemas': { label: 'Schemas', state: 'UNKNOWN' } });
     renderAppAt('/clusters/k1/kafka/schemas');

@@ -3,7 +3,7 @@ import { Button } from '@mantine/core';
 
 import { featureGate } from '../../kernel/auth/featureGate.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
-import { useClusterFeature, type FeatureStatus } from '../../kernel/shell/useClusterFeature.ts';
+import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import type { SlotProps } from '../../kernel/slots.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
@@ -18,13 +18,6 @@ const NOTHING_SELECTED: GateVerdict = {
   kind: 'blocked',
   reason: 'No subscriptions are selected. Select subscriptions in the grid, or select all matching the filter.',
 };
-
-/** The status that decides a control needing two features: the one that hides it, else the one that is not established. */
-function firstStatus(a: FeatureStatus, b: FeatureStatus): FeatureStatus {
-  if (a.known && !a.visible) return a;
-  if (b.known && !b.visible) return b;
-  return { known: a.known && b.known, visible: a.visible && b.visible, uncertain: a.uncertain || b.uncertain };
-}
 
 /**
  * The bulk actions over the subscriptions screen's selection (`subscriptions.selection`). Each is gated on the
@@ -46,9 +39,9 @@ export function BulkActionBar({ clusterId, selection, count, clear }: Readonly<S
   const empty = count === 0;
   const verdicts = ORDER.map((each) => {
     const op = OPERATIONS[each];
-    // What the cluster cannot do is not offered; a purge also needs the purge feature.
+    // What the cluster cannot do is not offered. A purge changes messages, not the subscription, so it has a feature of its own.
     const permitted = featureGate(
-      each === 'PURGE' ? firstStatus(manage, purge) : manage,
+      each === 'PURGE' ? purge : manage,
       canAnywhere(op.permission, clusterId),
       op.permissionLabel,
       { loading },

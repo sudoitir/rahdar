@@ -934,6 +934,9 @@ connected cluster can do. Rahdar refuses a plugin built for contract 20, so rebu
   `permissionGate`, and `CapabilityReason` is gone. A control the cluster cannot use is not shown; one the
   person may not use stays visible and disabled with its reason. Use `useClusterFeature(clusterId, id)` for the
   first and `RemedyBlock` to show how to turn a feature on.
+- **A feature the broker refuses the connection's account** has the state `REFUSED`. It is offered: `visible` is
+  true, `refusal` holds a blocked verdict with the reason and a link to the grant, and `featureGate` returns that
+  verdict. A plugin that reads `entry.state` itself must handle the value.
 - **The cluster API.** `capabilities`, `views` and `versionGates` are gone from a cluster; `features` holds
   every entry with its state, reason and remedy, and `GET /api/v1/clusters/{id}/features` returns the same.
   `GET /api/v1/clusters/{id}/capabilities` is removed.

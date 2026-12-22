@@ -9,6 +9,7 @@ import static org.springframework.test.web.servlet.setup.MockMvcBuilders.webAppC
 import com.jayway.jsonpath.JsonPath;
 import com.sun.net.httpserver.HttpServer;
 import io.github.sudoitir.openbroker.Plane;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
@@ -47,6 +48,9 @@ class RabbitMqRegisterRealBrokerTest extends PostgresIntegrationTest {
 
     @Autowired
     BrokerNodeRepository nodes;
+
+    @Autowired
+    ClusterFeatureService features;
 
     private MockMvc mvc;
     private final String run = "rmq-register-" + UUID.randomUUID().toString().substring(0, 8);
@@ -182,6 +186,37 @@ class RabbitMqRegisterRealBrokerTest extends PostgresIntegrationTest {
         String check = check(body("down", List.of("http://127.0.0.1:1"), List.of()));
 
         assertThat((String) JsonPath.read(check, "$.failure.cause")).isEqualTo("REFUSED");
+    }
+
+    /** An account that may only look: what it may not change stays offered, with the tag to give it (ADR-0294). */
+    @Test
+    void anAccountWithTheMonitoringTagIsRefusedTheChangesUntilItIsGivenTheRight() throws Exception {
+        rabbit.tags("watcher", "monitoring");
+        rabbit.permit("/", "watcher", ".*", ".*", ".*");
+        MockHttpServletResponse created = send(
+                "/api/v1/clusters",
+                body("watched", List.of(rabbit.managementUrl()), List.of(rabbit.amqpEndpoint()), "watcher", "x"));
+        assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
+        String id = JsonPath.read(created.getContentAsString(), "$.id");
+
+        // The scrape, which starts the first assessment, does not run in a test.
+        features.assess(UUID.fromString(id), ClusterFeatureService.Cause.EVENT);
+        String watched = mvc.perform(get("/api/v1/clusters/{id}/features", id))
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        assertThat(first(watched, "$.entries[?(@.id=='subscriptions.manage')].state"))
+                .isEqualTo("REFUSED");
+        assertThat(first(watched, "$.entries[?(@.id=='subscriptions.manage')].remedy.snippet"))
+                .contains("set_user_tags watcher");
+        assertThat(first(watched, "$.entries[?(@.id=='rabbitmq.bindings')].state"))
+                .isEqualTo("AVAILABLE");
+
+        rabbit.tags("watcher", "administrator");
+        String checked = send("/api/v1/clusters/" + id + "/features/check", "").getContentAsString();
+
+        assertThat(first(checked, "$.features.entries[?(@.id=='subscriptions.manage')].state"))
+                .isEqualTo("AVAILABLE");
     }
 
     @Test

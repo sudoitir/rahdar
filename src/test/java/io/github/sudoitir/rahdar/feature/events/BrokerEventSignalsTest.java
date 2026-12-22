@@ -48,6 +48,16 @@ class BrokerEventSignalsTest {
     }
 
     @Test
+    void eventsTheBrokerRefusesTheAccountAreSaidToBeUnavailableNotAbsent() {
+        ledger(FeatureState.REFUSED);
+
+        SignalRead read = signals.activity(cluster, 5);
+
+        assertThat(read.state()).isEqualTo(SignalState.UNAVAILABLE);
+        assertThat(read.reason()).contains("refuses");
+    }
+
+    @Test
     void theNewestEventsComeBackAsTheStoreOrdersThemAndAreBounded() {
         ledger(FeatureState.AVAILABLE);
         BrokerEventPageView page = mock(BrokerEventPageView.class);
