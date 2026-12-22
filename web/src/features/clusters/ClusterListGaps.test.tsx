@@ -1,3 +1,5 @@
+import { useState } from 'react';
+import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -5,8 +7,9 @@ import { describe, expect, it } from 'vitest';
 
 import { cursorPaged, type ListGap } from '../../kernel/api/paging.ts';
 import { mockKafkaCluster } from '../../test/kafkaCluster.ts';
-import { renderAppAt } from '../../test/render.tsx';
+import { renderAppAt, renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import { ClusterListGaps } from './ClusterListGaps.tsx';
 
 const HIDDEN: ListGap = {
   certain: false,
@@ -64,6 +67,37 @@ describe('a list that may be short', () => {
     await userEvent.click(again);
     expect(await screen.findByText('The brokers did not answer.')).toBeInTheDocument();
     expect(state.checks).toBe(2);
+  });
+
+  it('says nothing of a check of the cluster that was left', async () => {
+    mockKafkaCluster();
+    server.use(
+      http.post('*/api/v1/clusters/k1/features/check', () => HttpResponse.json({ answered: true, features: {} })),
+    );
+    // As a page does: it stays mounted when the cluster is switched.
+    function Page() {
+      const [shown, show] = useState({ clusterId: 'k1', gaps: [HIDDEN] });
+      return (
+        <>
+          <button onClick={() => show({ clusterId: 'k1', gaps: [] })}>grant</button>
+          <button onClick={() => show({ clusterId: 'k2', gaps: [] })}>switch</button>
+          <button onClick={() => show({ clusterId: 'k2', gaps: [HIDDEN] })}>lose</button>
+          <ClusterListGaps {...shown} empty />
+        </>
+      );
+    }
+    const router = createRouter({ routeTree: createRootRoute({ component: Page }), history: createMemoryHistory() });
+    renderWithProviders(<RouterProvider router={router} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Check again' }));
+    expect(await screen.findByText('Checked. Nothing has changed.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'grant' }));
+    expect(screen.getByText('Checked. Nothing is known to be missing.')).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'switch' }));
+    await waitFor(() => expect(screen.queryByText(/^Checked/)).not.toBeInTheDocument());
+    await userEvent.click(screen.getByRole('button', { name: 'lose' }));
+    expect(screen.getByText(HIDDEN.reason)).toBeInTheDocument();
+    expect(screen.queryByText(/^Checked/)).not.toBeInTheDocument();
   });
 
   it('does not say the account sees none when a node was not read', async () => {

@@ -54,14 +54,26 @@ class KafkaListVisibility implements ListVisibility {
             ListGap groups = sight.groups() == Sight.UNSURE
                     ? unsure("groups", KafkaAdminReads.GROUP_STATE)
                     : gap(sight.groups(), "groups", "group", "--group '*'");
-            out.add(new Hidden(List.of(KafkaKinds.GROUP.value(), SUBSCRIPTIONS), groups));
-            out.add(new Hidden(
-                    List.of(READERS),
-                    new ListGap(
-                            false,
-                            "This account may not see every group, so others may be affected",
-                            groups.grant(),
-                            groups.snippet())));
+            if (sight.everyGroupListed()) {
+                // One group it may not read fails the read of them all, and the list keeps what was read before. The
+                // pages and previews that read the groups themselves fail, so they need no gap.
+                out.add(new Hidden(
+                        List.of(SUBSCRIPTIONS),
+                        new ListGap(
+                                false,
+                                "May be empty or out of date, because this account may not read every group",
+                                groups.grant(),
+                                groups.snippet())));
+            } else {
+                out.add(new Hidden(List.of(KafkaKinds.GROUP.value(), SUBSCRIPTIONS), groups));
+                out.add(new Hidden(
+                        List.of(READERS),
+                        new ListGap(
+                                false,
+                                "This account may not see every group, so others may be affected",
+                                groups.grant(),
+                                groups.snippet())));
+            }
         }
         if (sight.transactions() != Sight.ALL) {
             out.add(new Hidden(

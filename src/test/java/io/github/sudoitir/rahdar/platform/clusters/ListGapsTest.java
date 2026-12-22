@@ -116,6 +116,60 @@ class ListGapsTest {
         assertThat(ListGaps.unmanaged(nodes, "queues")).hasSize(1);
     }
 
+    private static ClusterNode failed(ClusterNode node, Kind kind) {
+        when(node.getLastError()).thenReturn("failed");
+        when(node.getLastErrorKind()).thenReturn(kind);
+        return node;
+    }
+
+    @Test
+    void aNodeThatNeverAnsweredIsMissingAndOneThatDidMayBeShort() {
+        List<ClusterNode> nodes = List.of(
+                node("a", "1", "http://a", true, "PRIMARY"),
+                failed(node("b", "2", "http://b", null, "PRIMARY"), Kind.UNREACHABLE),
+                failed(node("c", null, "http://c", null, "NONE"), Kind.CREDENTIALS_REJECTED),
+                failed(node("d", "4", "http://d", true, "PRIMARY"), Kind.UNREACHABLE),
+                failed(node("e", "5", "http://e", true, "BACKUP"), null));
+
+        assertThat(ListGaps.unanswered(nodes, "queues"))
+                .containsExactly(
+                        ListGap.missing("b did not answer. Its queues are missing."),
+                        new ListGap(
+                                true,
+                                "c refused this account. Its queues are missing.",
+                                "The same rights on c as on the other nodes",
+                                null),
+                        new ListGap(
+                                false, "d did not answer. Its queues created since then may be missing.", null, null),
+                        new ListGap(
+                                false,
+                                "e could not be read. Its queues created since then may be missing.",
+                                null,
+                                null));
+    }
+
+    @Test
+    void aFailedNodeThatNothingIsReadFromLeavesNothingOut() {
+        List<ClusterNode> nodes = List.of(
+                node("a", "1", "http://a", true, "PRIMARY"),
+                failed(node("a-backup", "1", "http://a2", null, "BACKUP"), Kind.UNREACHABLE),
+                failed(node("b", "2", "http://b", true, "PRIMARY"), Kind.UNREACHABLE),
+                node("b-backup", "2", "http://b2", true, "BACKUP"),
+                failed(node("c", "3", "http://c", false, "PRIMARY"), Kind.UNREACHABLE),
+                failed(node("lone-backup", "4", "http://d", null, "BACKUP"), Kind.UNREACHABLE));
+
+        assertThat(ListGaps.unanswered(nodes, "queues")).isEmpty();
+    }
+
+    @Test
+    void aPartnerThatFailedTooDoesNotServeInItsPlace() {
+        List<ClusterNode> nodes = List.of(
+                failed(node("b", "2", "http://b", null, "PRIMARY"), Kind.UNREACHABLE),
+                failed(node("b-backup", "2", "http://b2", true, "BACKUP"), Kind.UNREACHABLE));
+
+        assertThat(ListGaps.unanswered(nodes, "queues")).hasSize(2);
+    }
+
     @Test
     void aSystemReadAsOneHasNoNodeToMiss() {
         List<ClusterNode> nodes = List.of(node("a", "1", null, true, "NONE"), node("b", "2", null, true, "NONE"));

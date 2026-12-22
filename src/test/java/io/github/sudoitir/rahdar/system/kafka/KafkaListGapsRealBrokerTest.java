@@ -29,10 +29,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.ListTopicsOptions;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
+import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.acl.AccessControlEntry;
 import org.apache.kafka.common.acl.AclBinding;
@@ -41,6 +43,7 @@ import org.apache.kafka.common.acl.AclPermissionType;
 import org.apache.kafka.common.resource.PatternType;
 import org.apache.kafka.common.resource.ResourcePattern;
 import org.apache.kafka.common.resource.ResourceType;
+import org.apache.kafka.common.serialization.StringSerializer;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -64,6 +67,9 @@ class KafkaListGapsRealBrokerTest extends PostgresIntegrationTest {
     private static final String PLAIN_LOGIN = "org.apache.kafka.common.security.plain.PlainLoginModule";
     private static final String SUPER = "admin";
 
+    /** One each for the ACLs, a topic nobody uses, the two coordinators' topics and a group nobody uses. */
+    private static final int MOST_LINES = 5;
+
     private static KafkaContainer shared;
 
     @Autowired
@@ -74,6 +80,9 @@ class KafkaListGapsRealBrokerTest extends PostgresIntegrationTest {
 
     @Autowired
     ClusterFeatureService features;
+
+    @Autowired
+    KafkaListVisibility visibility;
 
     @Autowired
     ClusterRepository clusters;
@@ -102,7 +111,10 @@ class KafkaListGapsRealBrokerTest extends PostgresIntegrationTest {
                         "KAFKA_LISTENER_NAME_PLAINTEXT_PLAIN_SASL_JAAS_CONFIG",
                         PLAIN_LOGIN + " required user_admin=\"admin-secret\" user_limited=\"limited-secret\""
                                 + " user_reader=\"reader-secret\" user_denied=\"denied-secret\""
-                                + " user_nobody=\"nobody-secret\";")
+                                + " user_nobody=\"nobody-secret\" user_unread=\"unread-secret\""
+                                + " user_quiet=\"quiet-secret\";")
+                // One line for each refusal, as a broker that keeps an authorizer log has it.
+                .withEnv("KAFKA_LOG4J_LOGGERS", "kafka.authorizer.logger=INFO")
                 .withEnv("KAFKA_AUTHORIZER_CLASS_NAME", "org.apache.kafka.metadata.authorizer.StandardAuthorizer")
                 .withEnv("KAFKA_SUPER_USERS", "User:ANONYMOUS;User:admin")
                 .withEnv("KAFKA_HEAP_OPTS", "-Xms128m -Xmx384m");
@@ -132,7 +144,11 @@ class KafkaListGapsRealBrokerTest extends PostgresIntegrationTest {
     }
 
     private Admin admin(String user) {
-        return Admin.create(new HashMap<>(Map.of(
+        return Admin.create(client(user, Map.of()));
+    }
+
+    private Map<String, Object> client(String user, Map<String, Object> more) {
+        Map<String, Object> settings = new HashMap<>(Map.of(
                 "bootstrap.servers",
                 kafka.getBootstrapServers(),
                 "security.protocol",
@@ -140,7 +156,9 @@ class KafkaListGapsRealBrokerTest extends PostgresIntegrationTest {
                 "sasl.mechanism",
                 "PLAIN",
                 "sasl.jaas.config",
-                PLAIN_LOGIN + " required username=\"" + user + "\" password=\"" + user + "-secret\";")));
+                PLAIN_LOGIN + " required username=\"" + user + "\" password=\"" + user + "-secret\";"));
+        settings.putAll(more);
+        return settings;
     }
 
     /** Two topics, each with a group that has read it. */
@@ -277,6 +295,81 @@ class KafkaListGapsRealBrokerTest extends PostgresIntegrationTest {
         });
         assertThat(list(cluster, "kafka/groups")).contains("g-" + other).doesNotContain("\"gaps\"");
         assertThat(deletePreview(cluster)).doesNotContain("\"gaps\"");
+    }
+
+    /** Kafka lists every group to this account and refuses it one, which fails the read of the groups on topics. */
+    @Test
+    void anAccountThatIsListedAGroupItMayNotReadIsToldOnTheGroupsOnTopics() throws Exception {
+        twoTopicsWithAGroupEach();
+        grant(
+                allow("unread", ResourceType.TOPIC, "*", AclOperation.DESCRIBE),
+                allow("unread", ResourceType.CLUSTER, "kafka-cluster", AclOperation.DESCRIBE),
+                allow("unread", ResourceType.GROUP, "g-" + mine, AclOperation.DESCRIBE));
+        UUID cluster = register("unread");
+
+        assessedUntil(cluster, "subscriptions", groups -> {
+            assertThat(JsonPath.<List<?>>read(groups, "$.data")).isEmpty();
+            assertThat(reasons(groups))
+                    .containsExactly("May be empty or out of date, because this account may not read every group");
+            assertThat(JsonPath.<String>read(groups, "$.gaps[0].grant")).isEqualTo("Describe on every group");
+        });
+
+        grant(allow("unread", ResourceType.GROUP, "*", AclOperation.DESCRIBE));
+        assessedUntil(cluster, "subscriptions", groups -> assertThat(groups).doesNotContain("\"gaps\""));
+    }
+
+    /** A broker logs a line for each transactional id it leaves out of a list, so finding out must not list them. */
+    @Test
+    void findingOutCostsTheBrokersLogAFewLinesHoweverMuchIsHidden() throws Exception {
+        twoTopicsWithAGroupEach();
+        // A group it is listed has it asked about one nobody uses too, which is the most that is asked.
+        grant(allow("quiet", ResourceType.GROUP, "g-" + mine, AclOperation.DESCRIBE));
+        List<String> ids =
+                IntStream.range(0, 20).mapToObj(i -> "tx-" + run + "-" + i).toList();
+        for (String id : ids) {
+            try (KafkaProducer<String, String> producer = new KafkaProducer<>(
+                    client(SUPER, Map.of("transactional.id", id)), new StringSerializer(), new StringSerializer())) {
+                producer.initTransactions();
+            }
+        }
+        UUID cluster = register("quiet");
+        assessedUntil(
+                cluster,
+                "kafka/transactions",
+                list -> assertThat(reasons(list)).containsExactly("There may be transactions this account cannot see"));
+        assertThat(refusals("quiet")).as("the page itself lists them").anyMatch(line -> line.contains(ids.getFirst()));
+
+        // The replica may look by itself meanwhile, which is why this is the least of several.
+        int least = Integer.MAX_VALUE;
+        for (int i = 0; i < 3; i++) {
+            int before = settled("quiet").size();
+            visibility.find(cluster);
+            List<String> lines = settled("quiet");
+            List<String> own = lines.subList(before, lines.size());
+            assertThat(own).noneMatch(line -> line.contains("tx-" + run));
+            least = Math.min(least, own.size());
+        }
+        assertThat(least).isBetween(1, MOST_LINES);
+    }
+
+    /** The lines of the authorizer's log that refuse the user something. */
+    private List<String> refusals(String user) {
+        return kafka.getLogs()
+                .lines()
+                .filter(line -> line.contains("User:" + user + " is Denied"))
+                .toList();
+    }
+
+    /** As above, once no more arrive: the container's output is behind the broker. */
+    private List<String> settled(String user) throws InterruptedException {
+        List<String> before;
+        List<String> now = refusals(user);
+        do {
+            before = now;
+            Thread.sleep(500);
+            now = refusals(user);
+        } while (now.size() != before.size());
+        return now;
     }
 
     private String deletePreview(UUID cluster) throws Exception {

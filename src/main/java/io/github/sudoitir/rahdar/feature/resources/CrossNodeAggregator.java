@@ -26,6 +26,7 @@ import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Totals;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -78,8 +79,10 @@ public class CrossNodeAggregator {
         ResourceFilter readable = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
         DeadLetterLookup deadLetterQueues = deadLetterLookup.getIfAvailable();
         DeadLetterLookup.Lookup deadLetters = deadLetterQueues == null ? null : deadLetterQueues.of(clusterId);
-        List<ListGap> unmanaged = ListGaps.unmanaged(
-                nodes.nodes(clusterId), ListGaps.words(clusterKinds.registered(clusterId), ResourceClass.SUBSCRIPTION));
+        List<ClusterNode> stored = nodes.nodes(clusterId);
+        String words = ListGaps.words(clusterKinds.registered(clusterId), ResourceClass.SUBSCRIPTION);
+        List<ListGap> missing = new ArrayList<>(ListGaps.unmanaged(stored, words));
+        missing.addAll(ListGaps.unanswered(stored, words));
         return new PagedView<>(
                 views.stream()
                         .map(v -> v.withAccess(
@@ -96,7 +99,7 @@ public class CrossNodeAggregator {
                 page.pageSize(),
                 page.count(),
                 page.hasNext(),
-                gaps.of(clusterId, ResourceClass.SUBSCRIPTION.name(), unmanaged));
+                gaps.of(clusterId, ResourceClass.SUBSCRIPTION.name(), missing));
     }
 
     /**

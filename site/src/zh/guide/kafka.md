@@ -154,7 +154,8 @@ Kafka 的记录是不可变且共享的，所以无法移动、复制、重试�
 
 | 列表 | 账号需要的权限 |
 | --- | --- |
-| topic、group on topic、分区，以及组的 lag | 对所有 topic 的 `Describe` |
+| topic、分区，以及组的 lag | 对所有 topic 的 `Describe` |
+| group on topic | 对所有 topic 和所有组的 `Describe` |
 | 消费者组，以及删除或截断 topic 之前列出的组 | 对所有组的 `Describe` |
 | 事务 | 对所有 transactional id 的 `Describe` |
 
@@ -164,9 +165,9 @@ kafka-acls.sh --bootstrap-server <host:port> --add --allow-principal User:<accou
 kafka-acls.sh --bootstrap-server <host:port> --add --allow-principal User:<account> --operation Describe --transactional-id '*'
 ```
 
-`READ` 已包含 `Describe`。对于组，仅有集群上的 `Describe` 并不够：Kafka 会列出这些组，但拒绝提供它们的详情。如果 Rahdar 无法判断是否还有未显示的组或事务，授予 topic `__consumer_offsets` 或 `__transaction_state` 上的 `Describe` 即可确定。授权后点击 **Check again**；否则提示会在十分钟内消失。在 API 和 MCP 的返回中，同样的信息在 `gaps` 字段里；没有已知的遗漏时，该字段不存在。
+`READ` 已包含 `Describe`。对于组，仅有集群上的 `Describe` 并不够：Kafka 会列出这些组，但拒绝提供它们的详情；只要有一个组被拒绝，group on topic 列表就会为空或停留在旧数据。如果 Rahdar 无法判断是否还有未显示的组或事务，授予 topic `__consumer_offsets` 或 `__transaction_state` 上的 `Describe` 即可确定。授权后点击 **Check again**；否则提示会在十分钟内消失。在 API 和 MCP 的返回中，同样的信息在 `gaps` 字段里；没有已知的遗漏时，该字段不存在。
 
-Rahdar 的做法是询问一个没有人使用的随机名称，这不会创建任何东西。如果账号被拒绝，broker 的日志每十分钟会多出几行。如果账号可以读取 ACL，Rahdar 还会询问最多 20 个规则涉及的名称，先问拒绝规则涉及的。**在设置了 `allow.everyone.if.no.acl.found=true` 的集群上，不要为所有 topic 添加第一条规则**：原本因为没有规则涉及自己的 topic 而拥有访问权的所有账号，都会因此失去访问权。请只在规则遗漏了该账号的那些 topic 上授权。
+Rahdar 的做法是询问一个没有人使用的随机名称，这不会创建任何东西。如果账号被拒绝，broker 的 authorizer 日志会为每次询问记录一行：每次最多五行，与隐藏内容的多少无关。询问在每十分钟、每次变更之后以及点击 **Check again** 时进行。Transactions 页面则不同：页面打开期间，Kafka 会为它隐藏的每个 transactional id 记录一行。如果账号可以读取 ACL，Rahdar 还会对每类名称询问最多 20 个规则涉及的名称，先问拒绝规则涉及的，一旦被拒绝就停止。**在设置了 `allow.everyone.if.no.acl.found=true` 的集群上，不要为所有 topic 添加第一条规则**：原本因为没有规则涉及自己的 topic 而拥有访问权的所有账号，都会因此失去访问权。请只在规则遗漏了该账号的那些 topic 上授权。
 
 有两种情况 Rahdar 无法发现：账号无权读取 ACL 时，某条规则隐藏了部分 topic；以及自定义 authorizer 在没有规则的情况下隐藏的名称。
 

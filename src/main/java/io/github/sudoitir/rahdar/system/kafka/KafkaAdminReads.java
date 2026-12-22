@@ -39,7 +39,6 @@ import org.apache.kafka.clients.admin.DescribeTopicsOptions;
 import org.apache.kafka.clients.admin.DescribeTransactionsOptions;
 import org.apache.kafka.clients.admin.DescribeTransactionsResult;
 import org.apache.kafka.clients.admin.ListGroupsOptions;
-import org.apache.kafka.clients.admin.ListTransactionsOptions;
 import org.apache.kafka.clients.admin.MemberDescription;
 import org.apache.kafka.clients.admin.ShareMemberDescription;
 import org.apache.kafka.common.KafkaFuture;
@@ -128,7 +127,13 @@ class KafkaAdminReads implements SystemExtension {
         UNSURE
     }
 
-    record ListSight(Sight topics, Sight groups, Sight transactions) {}
+    /**
+     * What the account sees of each kind of list.
+     *
+     * @param groups the groups it may read
+     * @param everyGroupListed whether the cluster lists every group to it, those it may not read too
+     */
+    record ListSight(Sight topics, Sight groups, boolean everyGroupListed, Sight transactions) {}
 
     /** One setting as the broker describes it. */
     record Setting(
@@ -312,23 +317,27 @@ class KafkaAdminReads implements SystemExtension {
         Admin admin = admin(clusterId);
         Rules rules = rules(admin);
         if (rules.access() == RuleAccess.NO_AUTHORIZER) {
-            return new ListSight(Sight.ALL, Sight.ALL, Sight.ALL);
+            return new ListSight(Sight.ALL, Sight.ALL, true, Sight.ALL);
         }
         Sight topics = sight(rules, ResourceType.TOPIC, name -> topic(admin, name));
-        // Kafka lists every group to an account that may describe the cluster, which reading the ACLs needs too.
-        Sight groups = rules.access() == RuleAccess.REFUSED
-                ? coordinated(
-                        topic(admin, GROUP_STATE),
-                        () -> any(admin.listGroups(new ListGroupsOptions().timeoutMs(QUESTION_MS))
-                                .all()),
-                        () -> sight(rules, ResourceType.GROUP, name -> group(admin, name)))
-                : Sight.ALL;
+        // Kafka lists every group to an account that may describe the cluster, which reading the ACLs needs too. It
+        // still refuses it the members and offsets of a group it may not describe.
+        boolean everyGroupListed = rules.access() == RuleAccess.ALLOWED;
+        Sight groups = coordinated(
+                topic(admin, GROUP_STATE),
+                () -> any(admin.listGroups(new ListGroupsOptions().timeoutMs(QUESTION_MS))
+                        .all()),
+                () -> sight(rules, ResourceType.GROUP, name -> group(admin, name)));
+        if (everyGroupListed && groups == Sight.UNSURE) {
+            // Every group is listed, and there is none.
+            groups = Sight.ALL;
+        }
+        // The transactions are not listed to find out: the broker logs a line for each id it leaves out of that list.
         Sight transactions = coordinated(
                 topic(admin, TRANSACTION_STATE),
-                () -> any(admin.listTransactions(new ListTransactionsOptions().timeoutMs(QUESTION_MS))
-                        .all()),
+                () -> false,
                 () -> sight(rules, ResourceType.TRANSACTIONAL_ID, name -> transaction(admin, name)));
-        return new ListSight(topics, groups, transactions);
+        return new ListSight(topics, groups, everyGroupListed, transactions);
     }
 
     private enum RuleAccess {

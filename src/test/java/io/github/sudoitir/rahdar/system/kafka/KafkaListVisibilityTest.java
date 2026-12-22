@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.ClusterConnection;
@@ -36,7 +38,6 @@ import org.apache.kafka.clients.admin.GroupListing;
 import org.apache.kafka.clients.admin.ListGroupsOptions;
 import org.apache.kafka.clients.admin.ListGroupsResult;
 import org.apache.kafka.clients.admin.ListTransactionsOptions;
-import org.apache.kafka.clients.admin.ListTransactionsResult;
 import org.apache.kafka.clients.admin.TopicDescription;
 import org.apache.kafka.common.KafkaFuture;
 import org.apache.kafka.common.acl.AccessControlEntry;
@@ -92,7 +93,6 @@ class KafkaListVisibilityTest {
         existing.addAll(List.of("__consumer_offsets", "__transaction_state"));
         acls(failed(new ClusterAuthorizationException("refused")));
         groupsListed(0);
-        transactionsListed(0);
         when(admin.describeTopics(anyCollection(), any(DescribeTopicsOptions.class)))
                 .thenAnswer(call -> {
                     String name =
@@ -165,15 +165,6 @@ class KafkaListVisibilityTest {
         when(admin.listGroups(any(ListGroupsOptions.class))).thenReturn(result);
     }
 
-    private void transactionsListed(int count) {
-        ListTransactionsResult result = mock(ListTransactionsResult.class);
-        when(result.all())
-                .thenReturn(KafkaFuture.completedFuture(IntStream.range(0, count)
-                        .mapToObj(i -> mock(org.apache.kafka.clients.admin.TransactionListing.class))
-                        .toList()));
-        when(admin.listTransactions(any(ListTransactionsOptions.class))).thenReturn(result);
-    }
-
     private List<String> reasonsFor(String list) {
         return visibility.find(CLUSTER).stream()
                 .filter(h -> h.lists().contains(list))
@@ -219,15 +210,39 @@ class KafkaListVisibilityTest {
         assertThat(coordinatorQuestions).isZero();
     }
 
-    /** Kafka lists every group to an account that may describe the cluster, whatever the ACLs on groups say. */
+    /**
+     * Kafka lists every group to an account that may describe the cluster, and refuses it those it may not describe, which
+     * fails the read of the groups on topics. The groups page fails by itself.
+     */
     @Test
-    void anAccountThatMayReadTheRulesSeesEveryGroup() {
+    void anAccountThatIsListedEveryGroupButMayNotReadThemIsToldWhereTheyAreRead() {
+        refusedGroups = true;
+        for (KafkaFuture<Collection<AclBinding>> rules : List.<KafkaFuture<Collection<AclBinding>>>of(
+                KafkaFuture.completedFuture(List.of()), failed(new UnknownServerException("not implemented")))) {
+            acls(rules);
+
+            assertThat(visibility.find(CLUSTER)).singleElement().satisfies(h -> {
+                assertThat(h.lists()).containsExactly("SUBSCRIPTION");
+                assertThat(h.gap().certain()).isFalse();
+                assertThat(h.gap().reason()).contains("may not read every group");
+                assertThat(h.gap().grant()).isEqualTo("Describe on every group");
+                assertThat(h.gap().snippet()).endsWith("--group '*'");
+            });
+        }
+
+        refusedGroups = false;
+        assertThat(visibility.find(CLUSTER)).isEmpty();
+    }
+
+    /** Every group is listed to it, so an empty listing says that there is none, though the topic is hidden. */
+    @Test
+    void anAccountThatIsListedEveryGroupIsNotWarnedWhereThereIsNone() {
+        refusedTopics.add("__consumer_offsets");
         refusedGroups = true;
         acls(KafkaFuture.completedFuture(List.of()));
-        assertThat(reasonsFor("kafka.group")).isEmpty();
 
-        acls(failed(new UnknownServerException("not implemented")));
-        assertThat(reasonsFor("kafka.group")).isEmpty();
+        assertThat(visibility.find(CLUSTER)).isEmpty();
+        verify(admin, never()).describeConsumerGroups(anyCollection(), any(DescribeConsumerGroupsOptions.class));
     }
 
     /** A coordinator asked about a name it may describe creates its topic, so a cluster without one is not asked. */
@@ -254,8 +269,11 @@ class KafkaListVisibilityTest {
         assertThat(coordinatorQuestions).isZero();
 
         groupsListed(1);
-        transactionsListed(1);
-        assertThat(visibility.find(CLUSTER)).isEmpty();
+        assertThat(reasonsFor("kafka.group")).isEmpty();
+        assertThat(reasonsFor("kafka.transactional-id"))
+                .containsExactly("There may be transactions this account cannot see");
+        // The broker would log a line for each id it leaves out.
+        verify(admin, never()).listTransactions(any(ListTransactionsOptions.class));
 
         refusedGroups = true;
         assertThat(reasonsFor("kafka.group")).containsExactly(GROUPS);

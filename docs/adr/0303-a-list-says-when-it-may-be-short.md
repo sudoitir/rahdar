@@ -25,20 +25,24 @@ looked complete, or empty, and an operator who deletes a topic because "no group
    group without it. When the brokers do not answer, the last answer stands.
 4. **On Kafka the evidence is a refusal.** Kafka hides a name in a list but refuses it when it is asked about, so it is asked
    about a random name nobody uses. Refused: the account sees only what it was granted. An account that may read the ACLs
-   may describe the cluster, and Kafka then lists every group to it; for topics and transactional ids it is also asked
-   about names the rules are on, those that deny first, at most twenty and none after a refusal, since each refusal is a
-   line in the broker's log.
-5. **Asking creates nothing.** A coordinator asked about a name the account may describe creates its internal topic where
-   there is none. So it is asked only when that topic, or a group or transaction, is visible. A cluster without the topic has
+   is also asked about names the rules are on, those that deny first, at most twenty for each kind of name and none after a
+   refusal, since each refusal is a line in the broker's log. Such an account may describe the cluster, and Kafka then lists
+   every group to it but refuses the members and offsets of those it may not describe. One refusal fails the read of all
+   groups on topics, so that list says that it may be empty or out of date. The groups page fails and says why itself.
+5. **Asking creates nothing and logs little.** A coordinator asked about a name the account may describe creates its internal
+   topic where there is none. So it is asked only when that topic, or a group, is visible. A cluster without the topic has
    nothing to hide. Where neither is known, the list says that there may be more, and to grant `Describe` on that topic,
-   which settles it.
+   which settles it. The transactions are not listed to find out: the broker logs a line for each transactional id it leaves
+   out of that list, which it does not do for groups.
 6. **The grant is the one that makes the list work.** `Describe` on the cluster also lists every group, but Kafka then refuses
    their members and offsets and the page fails, so the grant for groups is on the groups.
 7. **No command where it could do harm.** With `allow.everyone.if.no.acl.found`, a first ACL on every topic takes access from
    everybody who had it because no ACL named theirs. Where only some names are refused the gap says so and offers no
    command.
 8. **A node that failed is a gap of its own**, and so is one that no management address was found for, unless it is a backup
-   or its partner answers in its place. The list fails only when no node answered.
+   or its partner answers in its place. The list fails only when no node answered. The subscriptions are read from what was
+   last stored, so there it is the node's last probe that counts: one that never answered has its rows missing, and one that
+   did may be short of what was created since.
 9. **This is not `REFUSED`** (ADR-0294). That says the broker refuses a feature; here the feature works and its answer is short.
 10. **The preview of deleting or truncating a topic carries the gap too**, and so does the note its approver reads: a group
    that the account cannot see loses its offsets or records like the others. It informs and does not block.
@@ -47,6 +51,8 @@ looked complete, or empty, and an operator who deletes a topic because "no group
 
 - An account that is meant to see little gets one quiet line on each list, for good.
 - A right that is granted or withdrawn without **Check again** shows within ten minutes.
+- Asking costs an authorizer log at most five lines for an account that may not read the ACLs, however much is hidden. The
+  Transactions page itself lists the transactions, so while it is open the broker logs a line for each hidden id.
 - Not noticed on Kafka: a rule beyond the twenty names, a rule that denies some topics where the account may not read the
   ACLs, and a custom authorizer that hides names its rules do not mention.
 - Alerts, health and overview totals still count what is listed.

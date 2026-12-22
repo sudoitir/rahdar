@@ -1,13 +1,17 @@
 package io.github.sudoitir.rahdar.feature.resources;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionView;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
+import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.TeamIndex;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
@@ -40,7 +44,6 @@ class CrossNodeAggregatorWholeClusterTest {
         return n;
     }
 
-    @SuppressWarnings("unchecked")
     private SubscriptionView rolledUp(List<ClusterNode> nodes) {
         UUID member = nodes.getFirst().getId();
         QueueSnapshot row = new QueueSnapshot(
@@ -63,21 +66,42 @@ class CrossNodeAggregatorWholeClusterTest {
                 Map.of());
         when(directory.nodes(CLUSTER)).thenReturn(nodes);
         when(snapshots.forCluster(CLUSTER)).thenReturn(List.of(row));
+        return aggregator().rollUp(CLUSTER).getFirst();
+    }
+
+    @SuppressWarnings("unchecked")
+    private CrossNodeAggregator aggregator() {
         ScrapeCadence cadence = mock(ScrapeCadence.class);
         when(cadence.staleAfter()).thenReturn(Duration.ofMinutes(5));
+        ListGaps gaps = mock(ListGaps.class);
+        when(gaps.of(any(), any(), any())).thenAnswer(call -> call.getArgument(2));
         return new CrossNodeAggregator(
-                        snapshots,
-                        directory,
-                        new ResourceViewMapper(),
-                        cadence,
-                        mock(ClusterAccessGuard.class),
-                        mock(PermissionResolver.class),
-                        mock(TeamIndex.class),
-                        mock(ClusterKinds.class),
-                        mock(ObjectProvider.class),
-                        mock(ListGaps.class))
-                .rollUp(CLUSTER)
-                .getFirst();
+                snapshots,
+                directory,
+                new ResourceViewMapper(),
+                cadence,
+                mock(ClusterAccessGuard.class),
+                mock(PermissionResolver.class),
+                mock(TeamIndex.class),
+                mock(ClusterKinds.class),
+                mock(ObjectProvider.class),
+                gaps);
+    }
+
+    /** The rows come from what was stored, so nothing in the read itself fails for a node that is down. */
+    @Test
+    void theListNamesANodeThatNeverAnswered() {
+        ClusterNode silent = node("b", "http://b:8161");
+        when(silent.getActive()).thenReturn(null);
+        when(silent.getLastError()).thenReturn("Connection refused");
+        when(silent.getLastErrorKind()).thenReturn(BrokerConnectionException.Kind.UNREACHABLE);
+        List<ClusterNode> nodes = List.of(node("a", "http://a:8161"), silent);
+        when(directory.nodes(CLUSTER)).thenReturn(nodes);
+
+        assertThat(aggregator()
+                        .subscriptions(CLUSTER, ResourceQuery.of(null, 1, 50, null))
+                        .gaps())
+                .containsExactly(ListGap.missing("b did not answer. Its subscriptions are missing."));
     }
 
     @Test

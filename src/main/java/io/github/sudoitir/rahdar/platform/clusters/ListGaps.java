@@ -27,6 +27,8 @@ public class ListGaps {
     public static final String READERS_NOTE =
             "The cluster's account may not see every group, so others than those named may be affected.";
 
+    private static final String BACKUP = "BACKUP";
+
     private static final String REDACTED =
             "This list may be incomplete. Someone who may read this cluster's settings can see why.";
 
@@ -62,18 +64,55 @@ public class ListGaps {
 
     /** The gap of a node that failed while others answered; {@code rows} is what it would have listed. */
     public static ListGap unread(String node, BrokerConnectionException failure, String rows) {
-        String missing = " Its " + rows + " are missing.";
-        return switch (failure.kind()) {
+        return unread(node, failure.kind(), true, " Its " + rows + " are missing.");
+    }
+
+    private static ListGap unread(String node, BrokerConnectionException.Kind kind, boolean certain, String missing) {
+        return switch (kind) {
             case CREDENTIALS_REJECTED, NOT_AUTHORIZED ->
                 new ListGap(
-                        true,
+                        certain,
                         node + " refused this account." + missing,
                         "The same rights on " + node + " as on the other nodes",
                         null);
-            case UNREACHABLE -> ListGap.missing(node + " did not answer." + missing);
-            case THROTTLED -> ListGap.missing(node + " was not asked, because its call limit is used up." + missing);
-            default -> ListGap.missing(node + " could not be read." + missing);
+            case UNREACHABLE -> new ListGap(certain, node + " did not answer." + missing, null, null);
+            case THROTTLED ->
+                new ListGap(certain, node + " was not asked, because its call limit is used up." + missing, null, null);
+            case null, default -> new ListGap(certain, node + " could not be read." + missing, null, null);
         };
+    }
+
+    /**
+     * The gaps of the nodes whose last probe failed, for a list that shows what was last read of each. One that never
+     * answered has no rows in it; one that did keeps its old rows, without what was created since. A backup that stands
+     * by, a node known not to serve and one whose partner serves in its place leave nothing out.
+     */
+    public static List<ListGap> unanswered(List<ClusterNode> nodes, String rows) {
+        List<ListGap> gaps = new ArrayList<>();
+        for (ClusterNode node : nodes) {
+            boolean read = node.getActive() != null;
+            if (node.getManagementUrl() != null
+                    && node.getLastError() != null
+                    && !Boolean.FALSE.equals(node.getActive())
+                    && (read || !BACKUP.equals(node.getHaDesignation()))
+                    && !partnerServes(node, nodes)) {
+                String missing = read
+                        ? " Its " + rows + " created since then may be missing."
+                        : " Its " + rows + " are missing.";
+                gaps.add(unread(node.getName(), node.getLastErrorKind(), !read, missing));
+            }
+        }
+        return gaps;
+    }
+
+    private static boolean partnerServes(ClusterNode node, List<ClusterNode> nodes) {
+        return node.getNativeNodeId() != null
+                && nodes.stream()
+                        .anyMatch(n -> n != node
+                                && n.getManagementUrl() != null
+                                && n.getLastError() == null
+                                && Boolean.TRUE.equals(n.getActive())
+                                && node.getNativeNodeId().equals(n.getNativeNodeId()));
     }
 
     /**
@@ -89,7 +128,7 @@ public class ListGaps {
         for (ClusterNode node : nodes) {
             if (node.getManagementUrl() == null
                     && node.getUrlProblem() != null
-                    && !"BACKUP".equals(node.getHaDesignation())
+                    && !BACKUP.equals(node.getHaDesignation())
                     && !Boolean.FALSE.equals(node.getActive())
                     && !partnerAnswers(node, nodes)) {
                 gaps.add(ListGap.missing(node.getName() + " has no management address. Its " + rows + " are missing."));
