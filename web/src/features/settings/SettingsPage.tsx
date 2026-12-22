@@ -19,7 +19,7 @@ import { ICON } from '../../ui/icons.ts';
 import { useSettings } from './api.ts';
 import { ApplyBar } from './ApplyBar.tsx';
 import { useApplyFlow } from './useApplyFlow.ts';
-import { CategoryForm } from './CategoryForm.tsx';
+import { CategoryForm, WRITE_REASON } from './CategoryForm.tsx';
 import { SettingsDraftProvider } from './draft.tsx';
 import { useSettingsDraft } from './draftContext.ts';
 import { categoriesOf, matches, searchTerms } from './model.ts';
@@ -124,7 +124,7 @@ export function SettingsPage() {
           ) : undefined
         }
       />
-      {body}
+      <div className={classes.sections}>{body}</div>
     </Page>
   );
 }
@@ -202,7 +202,10 @@ function DraftedSettings({ search, onClearFilters }: Readonly<{ search: Settings
         />
       ),
       panel: (
-        <Section title={category.title}>
+        <Section
+          title={category.title}
+          description={canWrite ? 'Changes take effect without a restart.' : WRITE_REASON}
+        >
           <CategoryForm
             category={category}
             shown={shown}

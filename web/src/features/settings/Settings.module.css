@@ -3,6 +3,11 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The heading's buttons stand over its line, so the sections keep that much more room from the search above them. */
+.sections {
+  padding-block-start: var(--as-space-control);
+}
+
 /* The pool and stream figures wrap by their own width. */
 .stats {
   display: grid;
@@ -67,7 +72,7 @@
   font-weight: var(--as-font-weight-medium);
 }
 
-.fieldHint {
+.setting .field .fieldHint {
   grid-area: hint;
   max-inline-size: 70ch;
   margin: 0;

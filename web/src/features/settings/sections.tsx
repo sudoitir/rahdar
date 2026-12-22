@@ -1,6 +1,4 @@
-import { Text } from '@mantine/core';
-
-import { Section } from '../../ui/Section.tsx';
+import { Section, SectionDescription } from '../../ui/Section.tsx';
 import { DisplayPreferences } from './DisplayPreferences.tsx';
 import { SecuritySettings } from './SecuritySettings.tsx';
 import { RahdarHealth } from './RahdarHealth.tsx';
@@ -9,9 +7,7 @@ import { RahdarHealth } from './RahdarHealth.tsx';
 export function DisplaySection() {
   return (
     <>
-      <Text size="sm" c="dimmed">
-        Yours alone, kept in this browser.
-      </Text>
+      <SectionDescription>Yours alone, kept in this browser.</SectionDescription>
       <DisplayPreferences />
     </>
   );
