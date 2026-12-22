@@ -175,7 +175,8 @@ class ManyClustersIntegrationTest {
                 .count();
         log.info("oldest node reading {} s, oldest queue reading {} s, refused {}", worstNode, worstQueues, refused);
 
-        // Not the ages, which a busy test machine stretches: a pass that waits for a slow cluster is what makes them grow.
+        // Not the ages, which a busy test machine stretches: a pass that waits for a slow cluster is what makes them
+        // grow.
         for (String tier : List.of("A", "B")) {
             assertThat(rahdar.getBean(MeterRegistry.class)
                             .get("rahdar.scrape.cycle")
