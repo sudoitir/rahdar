@@ -60,7 +60,7 @@ public class OperationTypes {
     OperationTypes(
             PublishedOperationRegistry published,
             GatedOperationRegistry operations,
-            GateEngine gate,
+            OperationGate gate,
             Operations records) {
         this.published = published;
         this.operations = operations;
