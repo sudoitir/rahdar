@@ -241,6 +241,7 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
         state.etag = "state-1";
         state.count = 7;
         state.purgeVersion = 1;
+        state.verb = "Purge";
         service.purged.clear();
         service.duringPurge = () -> {};
         jdbc.update("UPDATE plugin_install SET approval_provider = false");
@@ -775,6 +776,23 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
         executions.runApproved(id);
         executions.runDue(Duration.ZERO);
         assertThat(service.purged).containsExactly("orders");
+    }
+
+    @Test
+    void anApprovedRunIsRecordedInTheWordsItsApproverRead() {
+        Person alice = requester();
+        Person bob = approver();
+        approversAre(bob);
+        UUID id = hold(alice, "orders");
+        state.verb = "Empty";
+
+        decide(bob, id, Vote.APPROVE, null);
+        awaitState(id, HeldState.SUCCEEDED);
+
+        assertThat(jdbc.queryForMap("SELECT summary, display::text FROM operation_run WHERE id = ?", id))
+                .containsEntry("summary", "Purge queue orders")
+                .hasEntrySatisfying(
+                        "display", rows -> assertThat(rows.toString()).contains("orders"));
     }
 
     @Test
