@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
 import io.github.sudoitir.rahdar.kernel.gate.PolicyRef;
+import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.RunCheck;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.gate.Vote;
@@ -21,6 +22,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.PluginHandle;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.descriptor.PluginDescriptor;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
@@ -104,7 +106,7 @@ class GateTestKit {
             });
         }
 
-        private void authorize() {
+        void authorize() {
             if (!permissions.can(SERVICE_PERMISSION)) {
                 throw new AccessDeniedException("Needs " + SERVICE_PERMISSION);
             }
@@ -227,6 +229,37 @@ class GateTestKit {
     @Bean
     TestService testGatedService(OperationGate gate, PermissionResolver permissions) {
         return new TestService(gate, permissions);
+    }
+
+    /** What a caller sends to purge by type: less than the parameters hold. */
+    record PurgeInput(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "The queue to empty.")
+            String queue) {}
+
+    @Bean
+    PublishedOperation<PurgeInput, PurgeParams> testPublishedPurge(TestService service) {
+        return new PublishedOperation<>() {
+            @Override
+            public Class<PurgeParams> paramsType() {
+                return PurgeParams.class;
+            }
+
+            @Override
+            public Class<PurgeInput> inputType() {
+                return PurgeInput.class;
+            }
+
+            @Override
+            public String description() {
+                return "Empties a test queue.";
+            }
+
+            @Override
+            public PurgeParams resolve(PurgeInput input) {
+                service.authorize();
+                return new PurgeParams(input.queue(), null);
+            }
+        };
     }
 
     @Bean

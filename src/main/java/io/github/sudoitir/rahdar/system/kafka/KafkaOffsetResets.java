@@ -170,7 +170,7 @@ public class KafkaOffsetResets {
                 .count();
     }
 
-    private static void refuseIfBlocked(Plan plan) {
+    static void refuseIfBlocked(Plan plan) {
         if (plan.view().blocked() != null) {
             throw new ConflictException(BrokerProblems.NOT_EMPTY, plan.view().blocked());
         }

@@ -101,7 +101,7 @@ public class KafkaTopicConfigChanges {
         }
     }
 
-    private static void refuseIfInvalid(ConfigPreview preview) {
+    static void refuseIfInvalid(ConfigPreview preview) {
         if (!preview.valid()) {
             throw new ConflictException(
                     KafkaProblems.INVALID_CONFIG, "The broker refused a setting; nothing was applied.");

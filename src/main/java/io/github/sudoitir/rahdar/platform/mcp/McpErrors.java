@@ -91,7 +91,7 @@ public final class McpErrors {
         } catch (OperationHeldException e) {
             // Not a failure: the operation waits for a second person, and the agent must not retry it.
             return error("Held for approval: " + e.summary() + " (request " + e.heldId()
-                    + "). A second person must approve it in Rahdar: /approvals/" + e.heldId());
+                    + "). A second person must approve it in Rahdar: /operations/" + e.heldId());
         } catch (ConflictException | OperationDeniedException | ApprovalUnavailableException e) {
             return error(e.getMessage());
         } catch (EndpointRefusedException e) {

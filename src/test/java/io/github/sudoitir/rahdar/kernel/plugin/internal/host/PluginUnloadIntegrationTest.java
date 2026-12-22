@@ -2,9 +2,14 @@ package io.github.sudoitir.rahdar.kernel.plugin.internal.host;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.jayway.jsonpath.JsonPath;
 import io.github.sudoitir.rahdar.feature.apitokens.ApiTokenService;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginInstallStatus;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.runtime.PluginRuntimeRegistry;
@@ -32,6 +37,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers;
 import org.springframework.test.web.servlet.MockMvc;
@@ -154,6 +160,41 @@ class PluginUnloadIntegrationTest extends PostgresIntegrationTest {
                             }
                         }
                         """)
+                .source(PKG + ".Purge", """
+                        package com.acme.unload;
+                        import io.github.sudoitir.rahdar.kernel.gate.*;
+                        import java.util.List;
+                        import java.util.Set;
+                        import org.springframework.stereotype.Component;
+                        @Component
+                        public class Purge implements GatedOperation<Purge.Params> {
+                            public record Params(String name, String seen) {}
+                            public String type() { return "acme-unload:purge"; }
+                            public int version() { return 1; }
+                            public Class<Params> paramsType() { return Params.class; }
+                            public Set<Trait> traits(Params p) { return Set.of(); }
+                            public ExecutionMode mode() { return ExecutionMode.ON_APPROVAL; }
+                            public OperationScope scope(Params p) { return OperationScope.GLOBAL; }
+                            public String summary(Params p) { return "Purge " + p.name(); }
+                            public List<DisplayRow> display(Params p) { return List.of(); }
+                            public Set<String> redactedPaths() { return Set.of(); }
+                            public Effect estimate(Params p) { return new Effect(1, "items", "e", null); }
+                            public void replay(Params p) {}
+                        }
+                        """)
+                .source(PKG + ".PublishedPurge", """
+                        package com.acme.unload;
+                        import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
+                        import org.springframework.stereotype.Component;
+                        @Component
+                        public class PublishedPurge implements PublishedOperation<PublishedPurge.Input, Purge.Params> {
+                            public record Input(String name) {}
+                            public Class<Purge.Params> paramsType() { return Purge.Params.class; }
+                            public Class<Input> inputType() { return Input.class; }
+                            public String description() { return "Purges."; }
+                            public Purge.Params resolve(Input input) { return new Purge.Params(input.name(), "now"); }
+                        }
+                        """)
                 .source(PKG + ".Settings", """
                         package com.acme.unload;
                         import io.github.sudoitir.rahdar.kernel.settings.*;
@@ -222,7 +263,25 @@ class PluginUnloadIntegrationTest extends PostgresIntegrationTest {
                 .contains("\"isError\":false")
                 .contains("tags");
 
+        String byType = "/api/v1/operations/types/acme-unload:purge/";
+        String plan = mvc.perform(post(byType + "preview")
+                        .header("Authorization", key.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"input\":{\"name\":\"x\"}}"))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse()
+                .getContentAsString();
+        mvc.perform(post(byType + "run")
+                        .header("Authorization", key.bearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"input\":{\"name\":\"x\"},\"etag\":\"%s\"}"
+                                .formatted(JsonPath.<String>read(plan, "$.etag"))))
+                .andExpect(status().isOk());
+
         host.uninstall(ID, false, "test");
+        mvc.perform(get("/api/v1/operations/types").header("Authorization", key.bearer()))
+                .andExpect(content().string(not(containsString("acme-unload"))));
         return loader;
     }
 }

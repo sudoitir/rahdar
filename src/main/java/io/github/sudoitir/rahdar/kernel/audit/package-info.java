@@ -3,7 +3,7 @@
  */
 @ApplicationModule(
         displayName = "Audit log",
-        allowedDependencies = {"kernel.plugin", "kernel.security"})
+        allowedDependencies = {"kernel.gate", "kernel.plugin", "kernel.security"})
 package io.github.sudoitir.rahdar.kernel.audit;
 
 import org.springframework.modulith.ApplicationModule;

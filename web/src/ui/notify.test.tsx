@@ -113,7 +113,7 @@ describe('notify', () => {
       const status = await screen.findByRole('status');
       expect(status).toHaveTextContent('Sent for approval');
       expect(status).toHaveTextContent('Purge queue "orders" waits for a second person.');
-      expect(screen.getByRole('link', { name: 'View request' })).toHaveAttribute('href', '/approvals/h-1');
+      expect(screen.getByRole('link', { name: 'View request' })).toHaveAttribute('href', '/operations/h-1');
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     });
 
@@ -125,7 +125,7 @@ describe('notify', () => {
         notify.held({ id: 'h-1', summary: 'Purge queue "orders"' });
       });
       act(() => (screen.getByRole('link', { name: 'View request' }) as HTMLAnchorElement).click());
-      expect(navigate).toHaveBeenCalledWith('/approvals/h-1');
+      expect(navigate).toHaveBeenCalledWith('/operations/h-1');
       unregister();
     });
 

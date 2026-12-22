@@ -252,7 +252,7 @@ describe('ErrorState', () => {
     const status = screen.getByRole('status');
     expect(status).toHaveTextContent('Sent for approval');
     expect(status).toHaveTextContent('Delete queue "orders" waits for a second person.');
-    expect(within(status).getByRole('link', { name: 'View request' })).toHaveAttribute('href', '/approvals/h-9');
+    expect(within(status).getByRole('link', { name: 'View request' })).toHaveAttribute('href', '/operations/h-9');
   });
 
   it.each([

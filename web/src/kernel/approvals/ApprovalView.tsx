@@ -1,89 +1,88 @@
-import { Anchor, Button, Code, Group, Text } from '@mantine/core';
+import { Button, Code, Group, Text } from '@mantine/core';
 import { useQuery } from '@tanstack/react-query';
-import { Link, useParams } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 
 import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
-import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { Stat } from '../../ui/Stat.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
-import { DataTable } from '../../ui/table/index.ts';
-import { clusterKey, request } from '../api/request.ts';
 import { requestAll } from '../api/paging.ts';
 import type { components } from '../api/schema.d.ts';
 import { useCan } from '../auth/useCan.ts';
+import type { OperationDetail } from '../operations/api.ts';
+import { OperationOutcome, OperationSteps } from '../operations/OperationParts.tsx';
+import { STATE as RUN_STATE } from '../operations/words.ts';
 import { useSlot } from '../slots.ts';
 import { Ago } from '../time/Ago.tsx';
 import { absoluteLabel, useServerNow } from '../time/time.ts';
 import { useDisplayZone } from '../time/timezone.ts';
-import views from '../shell/Views.module.css';
 import { isClosed, useHeldOperation, type HeldOperationDetail } from './api.ts';
 import classes from './Approvals.module.css';
 import { CancelRequest } from './CancelRequest.tsx';
-import { changeColumns, namesTargets, targetText } from './columns.tsx';
+import { ChangeRows } from './ChangeRows.tsx';
+import { ClusterName } from './ClusterName.tsx';
 import { DecisionPanel } from './DecisionPanel.tsx';
 import { ExpiresIn } from './ExpiresIn.tsx';
 import { STATE, TRAIT, eventWord, signedInWith } from './words.ts';
 
-type ClusterDetail = components['schemas']['ClusterDetail'];
 type EnvironmentView = components['schemas']['EnvironmentView'];
 
 /**
- * One approval request: what it will do, who asked and why, what happened to it, and — for an approver while it
- * waits — the decision. Generic: every gated operation, Rahdar's or a plugin's, reads the same way, and an
- * installed approval provider adds its own controls through the `approval.decision` slot.
+ * One approval request: what it will do, who asked, what happened to it and, for an approver while it waits, the
+ * decision. Every gated operation, Rahdar's or a plugin's, reads the same way, and an installed approval provider adds
+ * its own controls through the `approval.decision` slot. Once it ran, `run` says how that went.
  */
-export function ApprovalView() {
-  const { id } = useParams({ strict: false }) as { id: string };
+export function ApprovalRequest({ id, run }: Readonly<{ id: string; run?: OperationDetail }>) {
   const held = useHeldOperation(id);
 
-  let body;
-  if (held.isPending) {
-    body = <LoadingState label="Loading the request" blockSize="24rem" />;
-  } else if (held.isError && held.error.status === 404) {
-    body = (
+  if (held.isPending) return <LoadingState label="Loading the request" blockSize="24rem" />;
+  if (held.isError && held.error.status === 404) {
+    return (
       <>
         <PageHeader title="Request not found" />
         <EmptyState
           kind="empty"
           title="This request does not exist or you cannot see it"
-          description="A request is shown only to the person who made it and to those who may decide it. Check the link, or find the request in your list."
+          description="Only the person who made it and those who may decide it can see it."
           action={
-            <Button component={Link} to="/approvals" variant="default" size="xs">
-              Go to approval requests
+            <Button component={Link} to="/operations" variant="default" size="xs">
+              Go to operations
             </Button>
           }
         />
       </>
     );
-  } else if (held.isError) {
-    body = (
+  }
+  if (held.isError) {
+    return (
       <>
         <PageHeader title="Approval request" />
         <ErrorState error={held.error} onRetry={() => void held.refetch()} />
       </>
     );
-  } else {
-    body = <Request detail={held.data} refresh={() => void held.refetch()} />;
   }
-
-  return (
-    <div className={views.page}>
-      <div className={classes.column}>
-        <Page>{body}</Page>
-      </div>
-    </div>
-  );
+  return <Request detail={held.data} run={run} refresh={() => void held.refetch()} />;
 }
 
-function Request({ detail, refresh }: Readonly<{ detail: HeldOperationDetail; refresh: () => void }>) {
+/** How the run stands when that differs from the request, which ends as soon as the run has started its work. */
+function runBeyond(detail: HeldOperationDetail, run?: OperationDetail) {
+  const beyond = detail.operation.state === 'SUCCEEDED' && run && run.operation.state !== 'SUCCEEDED';
+  return beyond ? run.operation : undefined;
+}
+
+function Request({
+  detail,
+  run,
+  refresh,
+}: Readonly<{ detail: HeldOperationDetail; run?: OperationDetail; refresh: () => void }>) {
   const { operation } = detail;
-  const state = STATE[operation.state];
+  const beyond = runBeyond(detail, run);
+  const state = beyond ? RUN_STATE[beyond.state] : STATE[operation.state];
   const now = useServerNow(30_000);
   useDisplayZone();
   const decision = useSlot('approval.decision');
@@ -92,7 +91,6 @@ function Request({ detail, refresh }: Readonly<{ detail: HeldOperationDetail; re
     <>
       <PageHeader
         title={operation.summary}
-        description="An operation that runs only once a second person approves it."
         meta={
           <Group gap="xs" wrap="wrap">
             <StatusBadge tone={state.tone}>{state.word}</StatusBadge>
@@ -106,7 +104,7 @@ function Request({ detail, refresh }: Readonly<{ detail: HeldOperationDetail; re
         }
       />
 
-      <Outcome detail={detail} />
+      {beyond ? <OperationOutcome operation={beyond} /> : <Outcome detail={detail} />}
 
       <Section title={whatHeading(operation.state)}>
         <WhatHappens detail={detail} />
@@ -135,6 +133,11 @@ function Request({ detail, refresh }: Readonly<{ detail: HeldOperationDetail; re
       <Section title="Timeline">
         <Timeline detail={detail} now={now} />
       </Section>
+      {run && run.steps.length > 0 ? (
+        <Section title="Steps">
+          <OperationSteps steps={run.steps} />
+        </Section>
+      ) : null}
     </>
   );
 }
@@ -242,28 +245,9 @@ function ApprovedNotice({ detail, approver }: Readonly<{ detail: HeldOperationDe
 /** The changes, the estimated effect and where it acts. */
 function WhatHappens({ detail }: Readonly<{ detail: HeldOperationDetail }>) {
   const { effect } = detail;
-  const display = withoutScopeRows(detail);
-  const targets = namesTargets(display);
-  let changes = null;
-  if (display.length > 0 && targets) {
-    changes = <DescriptionList items={display.map((row) => ({ term: row.label, value: targetText(row) }))} />;
-  } else if (display.length > 0) {
-    changes = (
-      <DataTable
-        variant="static"
-        columnsMenu={false}
-        label="Changes"
-        columns={changeColumns()}
-        data={display}
-        rowKey={(r) => r.label}
-        height={{ maxRows: display.length }}
-        empty={null}
-      />
-    );
-  }
   return (
     <>
-      {changes}
+      <ChangeRows display={detail.display} clusterId={detail.operation.clusterId} />
       <Stat
         label="Affects"
         value={effect ? effect.count.toLocaleString('en-US') : null}
@@ -274,15 +258,6 @@ function WhatHappens({ detail }: Readonly<{ detail: HeldOperationDetail }>) {
       <DescriptionList items={scopeItems(detail)} />
     </>
   );
-}
-
-/**
- * The operation's own rows, less a plain "Cluster" row when the facts below already name the request's cluster.
- * A row that changes the cluster (one with a `from`) says more than where it acts, and stays.
- */
-function withoutScopeRows({ display, operation }: HeldOperationDetail) {
-  if (!operation.clusterId) return display;
-  return display.filter((row) => row.label !== 'Cluster' || row.from != null);
 }
 
 /** Where the request acts: its cluster and environment by name where they can be read, and its kind. */
@@ -304,20 +279,6 @@ function scopeItems(detail: HeldOperationDetail): DescriptionItem[] {
     items.push({ term: 'Kind of change', value: detail.traits.map((t) => TRAIT[t] ?? t).join(', ') });
   }
   return items;
-}
-
-/** A cluster's name, linked to it; its id when the name cannot be read. */
-function ClusterName({ id }: Readonly<{ id: string }>) {
-  const cluster = useQuery({
-    queryKey: clusterKey(id),
-    queryFn: () => request<ClusterDetail>(`/clusters/${id}`),
-    retry: false,
-  });
-  return (
-    <Anchor component={Link} to={`/clusters/${id}`} size="sm">
-      {cluster.data?.name ?? id}
-    </Anchor>
-  );
 }
 
 /** An environment's name, for someone who may read environments; its id otherwise. */

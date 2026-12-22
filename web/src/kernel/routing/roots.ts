@@ -1,8 +1,9 @@
 import { createElement, type ComponentType, type ReactElement } from 'react';
-import { createRootRoute, createRoute, lazyRouteComponent } from '@tanstack/react-router';
+import { createRootRoute, createRoute, lazyRouteComponent, redirect } from '@tanstack/react-router';
 
 import { LoginView } from '../auth/LoginView.tsx';
 import type { ModuleId } from '../feature.ts';
+import { operationsSearch } from '../operations/search.ts';
 import { PluginUnavailable } from '../plugins/PluginUnavailable.tsx';
 import { ClusterLayout } from '../shell/ClusterLayout.tsx';
 import { FeatureGate } from '../shell/FeatureGate.tsx';
@@ -92,18 +93,36 @@ const inboxRoute = createRoute({
 });
 
 /** Approval requests: those waiting for the user's decision, or with `tab=mine` the user's own. */
+const operationsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'operations',
+  component: lazyRouteComponent(() => import('../operations/OperationsView.tsx'), 'OperationsView'),
+  validateSearch: operationsSearch,
+});
+
+/** One operation's page, which every held outcome links to (`ui/held.ts`). */
+const operationRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'operations/$id',
+  component: lazyRouteComponent(() => import('../operations/OperationView.tsx'), 'OperationView'),
+});
+
+/** Where approval requests were before they were operations: notices already sent and plugins still link here. */
 const approvalsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'approvals',
-  component: lazyRouteComponent(() => import('../approvals/ApprovalsView.tsx'), 'ApprovalsView'),
   validateSearch: (raw: Record<string, unknown>): { tab?: 'mine' } => (raw.tab === 'mine' ? { tab: 'mine' } : {}),
+  beforeLoad: ({ search }) => {
+    throw redirect({ to: '/operations', search: { tab: search.tab ?? 'waiting' }, replace: true } as never);
+  },
 });
 
-/** One approval request's page, which every held outcome and approval notice links to (`ui/held.ts`). */
 const approvalRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'approvals/$id',
-  component: lazyRouteComponent(() => import('../approvals/ApprovalView.tsx'), 'ApprovalView'),
+  beforeLoad: ({ params }) => {
+    throw redirect({ to: '/operations/$id', params: { id: params.id }, replace: true } as never);
+  },
 });
 
 /**
@@ -131,6 +150,8 @@ export const shellRoutes = [
   accountRoute,
   designSystemRoute,
   inboxRoute,
+  operationsRoute,
+  operationRoute,
   approvalsRoute,
   approvalRoute,
   pluginRootFallback,

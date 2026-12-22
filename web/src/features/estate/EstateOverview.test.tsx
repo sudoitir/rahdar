@@ -232,7 +232,7 @@ describe('the Dashboard', () => {
 
     expect(await screen.findByText('2 alerts firing')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Open prod-emea' })).toHaveAttribute('href', '/alerts?cluster=c1');
-    expect(screen.getByRole('link', { name: 'Open Purge orders' })).toHaveAttribute('href', '/approvals/a1');
+    expect(screen.getByRole('link', { name: 'Open Purge orders' })).toHaveAttribute('href', '/operations/a1');
     expect(screen.queryByText(/Nothing needs attention/)).not.toBeInTheDocument();
   });
 

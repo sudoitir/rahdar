@@ -2,7 +2,7 @@ import { Anchor, Group, Text } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import { EmptyState } from '../../ui/EmptyState.tsx';
-import { approvalPath } from '../../ui/held.ts';
+import { operationPath } from '../../ui/held.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
@@ -44,7 +44,7 @@ export function MyRequests() {
           return (
             <li key={item.id} className={classes.request}>
               <div className={classes.requestWords}>
-                <Anchor component={Link} to={approvalPath(item.id)} size="sm">
+                <Anchor component={Link} to={operationPath(item.id)} size="sm">
                   {item.summary}
                 </Anchor>
                 <Group gap="xs" mt="xs" wrap="wrap">
@@ -60,7 +60,7 @@ export function MyRequests() {
         })}
       </ul>
       {list.data.pages[0]?.next ? (
-        <Anchor component={Link} to="/approvals" search={{ tab: 'mine' } as never} size="sm">
+        <Anchor component={Link} to="/operations" search={{ tab: 'mine' } as never} size="sm">
           All your requests
         </Anchor>
       ) : null}

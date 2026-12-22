@@ -36,6 +36,17 @@ class ApprovalJobs {
                 maintenance::sweep);
     }
 
+    /** Ends the operations of instances that are gone, and those of this one whose outcome was missed. */
+    @Bean
+    ScheduledJob operationRecoveryJob(OperationRuns runs) {
+        return ScheduledJob.fixedDelay(
+                "operation-recovery",
+                ApprovalModule.ID,
+                ScheduledJob.Scope.INSTANCE,
+                () -> Duration.ofMinutes(1),
+                runs::recover);
+    }
+
     /** While break-glass is on, the hourly WARN on every instance. */
     @Bean
     ScheduledJob breakGlassReminderJob(BreakGlass breakGlass) {

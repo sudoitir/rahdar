@@ -27,6 +27,7 @@ _Others_
 * `i.g.s.r.p.c.BrokerCommands`
 * `i.g.s.r.p.c.BrokerNodeMapper` (via `i.g.s.r.p.c.BrokerNodeMapperImpl`)
 * `i.g.s.r.p.c.ClusterDirectory`
+* `i.g.s.r.p.c.ClusterFeatureGuard`
 * `i.g.s.r.p.c.ClusterKindStore`
 * `i.g.s.r.p.c.ClusterKinds`
 * `i.g.s.r.p.c.ClusterLock`
@@ -51,9 +52,9 @@ _Others_
 * `i.g.s.r.p.b.BrokerNotifications` (in Broker connectivity)
 * `i.g.s.r.k.r.RahdarBus` (in Replicas)
 * `i.g.s.r.k.s.SecretVault` (in Security)
+* `i.g.s.r.p.b.BrokerSystems` (in Broker connectivity)
 * `i.g.s.r.k.p.FeatureRegistry` (in Plugin contract)
 * `i.g.s.r.k.s.SseHub` (in Event stream)
-* `i.g.s.r.p.b.BrokerSystems` (in Broker connectivity)
 * `i.g.s.r.p.b.SystemExtensions` (in Broker connectivity)
 * `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)
 * `i.g.s.r.k.r.HaProperties` (in Replicas)
