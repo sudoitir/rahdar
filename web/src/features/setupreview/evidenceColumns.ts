@@ -4,14 +4,14 @@ import type { SetupFindingView } from './api.ts';
 type Evidence = SetupFindingView['evidence'][number];
 
 /**
- * What each node reported for a finding, key by key. The node and the key identify a row and are shortened
+ * What was read for a finding, by the node, the topic or the partition it was read of. That and the key identify a row and are shortened
  * in the middle; the value wraps, so a long setting never widens the card.
  */
 export function evidenceColumns(): Column<Evidence>[] {
   return [
     {
       id: 'node',
-      header: 'Node',
+      header: 'Where',
       accessor: (e) => e.node ?? 'cluster',
       kind: 'identifier',
       priority: 'essential',

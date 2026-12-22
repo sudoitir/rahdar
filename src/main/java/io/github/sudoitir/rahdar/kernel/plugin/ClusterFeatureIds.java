@@ -26,7 +26,7 @@ public final class ClusterFeatureIds {
     public static final String RESOURCES_PRODUCERS = "resources.producers";
     public static final String ARTEMIS_CONFIGURATION = "artemis.configuration";
     public static final String ARTEMIS_CONFIG_DIFF = "artemis.config-diff";
-    public static final String ARTEMIS_SETUP_REVIEW = "artemis.setup-review";
+    public static final String SETUP_REVIEW = "setup-review";
     public static final String ROUTING = "routing";
     public static final String REQUEST_REPLY = "request-reply";
     public static final String EVENTS_LIVE = "events.live";
