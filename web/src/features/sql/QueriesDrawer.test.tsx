@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
-import { paged } from '../../kernel/api/paging.ts';
+import { cursorPaged, paged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -89,7 +89,7 @@ describe('QueriesDrawer', () => {
   });
 
   it('teaches when nothing ran in 30 days, and keeps the history on the server', async () => {
-    const page: SearchHistoryPage = { items: [], next: null };
+    const page: SearchHistoryPage = cursorPaged([]);
     server.use(
       http.get('/api/v1/sql/saved', () => HttpResponse.json(paged([]))),
       http.get('/api/v1/sql/history', () => HttpResponse.json(page)),
@@ -102,7 +102,7 @@ describe('QueriesDrawer', () => {
   it('loads a history entry without running it and clears the history only when held', async () => {
     let cleared = 0;
     const page: SearchHistoryPage = {
-      items: [
+      data: [
         {
           id: 'h1',
           ranAt: new Date().toISOString(),
@@ -113,6 +113,8 @@ describe('QueriesDrawer', () => {
           durationMs: 40,
         },
       ],
+      pageSize: 50,
+      hasNext: false,
       next: null,
     };
     server.use(

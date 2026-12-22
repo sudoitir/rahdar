@@ -174,10 +174,10 @@ class KafkaNamespaceRealBrokerTest extends PostgresIntegrationTest {
 
         mvc.perform(post("/api/v1/clusters/{c}/kafka/hanging-transactions:find?topic=" + topic, cluster))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(0));
+                .andExpect(jsonPath("$.data.length()").value(0));
         mvc.perform(post("/api/v1/clusters/{c}/kafka/hanging-transactions:find", cluster))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items.length()").value(0));
+                .andExpect(jsonPath("$.data.length()").value(0));
     }
 
     @Test
@@ -213,9 +213,9 @@ class KafkaNamespaceRealBrokerTest extends PostgresIntegrationTest {
         snapshotUpsert.upsertBatch(scrape.subscriptions(cluster).rows());
         mvc.perform(get("/api/v1/clusters/{c}/kafka/groups?q=" + group, cluster))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items[0].id").value(group))
-                .andExpect(jsonPath("$.items[0].lag.value").value(5))
-                .andExpect(jsonPath("$.items[0].lag.accuracy").value("ESTIMATE"));
+                .andExpect(jsonPath("$.data[0].id").value(group))
+                .andExpect(jsonPath("$.data[0].lag.value").value(5))
+                .andExpect(jsonPath("$.data[0].lag.accuracy").value("ESTIMATE"));
 
         mvc.perform(get("/api/v1/clusters/{c}/kafka/groups/{g}", cluster, group))
                 .andExpect(status().isOk())
@@ -337,7 +337,7 @@ class KafkaNamespaceRealBrokerTest extends PostgresIntegrationTest {
     void transactionsAndBrokersAreListed() throws Exception {
         mvc.perform(get("/api/v1/clusters/{c}/kafka/transactions", cluster))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.items").isArray());
+                .andExpect(jsonPath("$.data").isArray());
         mvc.perform(get("/api/v1/clusters/{c}/topology/graph", cluster))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.system").value("kafka"))

@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -32,7 +33,7 @@ public class RoutingController {
     private final RoutingService routing;
 
     @GetMapping("/routes")
-    public PagedView<RouteView> routes(@PathVariable UUID clusterId, ResourceQuery query) {
+    public PagedView<RouteView> routes(@PathVariable UUID clusterId, @ParameterObject ResourceQuery query) {
         return routing.routes(clusterId, query);
     }
 

@@ -31,7 +31,7 @@ public final class KafkaQuotaViews {
             Map<String, Double> limits) {}
 
     public record QuotaPage(
-            @Schema(requiredMode = REQUIRED) List<QuotaView> items,
+            @Schema(requiredMode = REQUIRED) List<QuotaView> data,
 
             @Schema(requiredMode = REQUIRED, description = "True when more quotas exist than are listed.")
             boolean truncated) {}

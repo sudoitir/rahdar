@@ -210,7 +210,7 @@ export function VhostsView() {
   const [existing, setExisting] = useState(false);
   const save = useChange<VhostChange>(clusterId, callOf(clusterId));
   const remove = useChange<Vhost>(clusterId, (v) => op(clusterId, 'DELETE', `vhosts/${seg(v.name)}`));
-  const rows = vhosts.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = vhosts.data?.pages.flatMap((p) => p.data) ?? [];
   const complete = vhosts.data?.pages.every((p) => p.countsComplete) ?? true;
   const { start: startRemove } = remove;
   const open = useCallback((v: Vhost | null) => {

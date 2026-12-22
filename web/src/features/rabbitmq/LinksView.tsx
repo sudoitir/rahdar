@@ -76,7 +76,7 @@ type LinksQuery = ReturnType<typeof useFederationLinks>;
 
 /** The shovels table, or what to enable when their plugin is missing. */
 function ShovelsSection({ shovels, columns }: Readonly<{ shovels: ShovelsQuery; columns: Column<Shovel>[] }>) {
-  const rows = shovels.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = shovels.data?.pages.flatMap((p) => p.data) ?? [];
   return (
     <Section title="Shovels">
       <Stack gap="sm">
@@ -112,7 +112,7 @@ function ShovelsSection({ shovels, columns }: Readonly<{ shovels: ShovelsQuery; 
 
 /** The body of the federation section: the remedy, the loading frame, or the table. */
 function FederationBody({ links }: Readonly<{ links: LinksQuery }>) {
-  const rows = links.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = links.data?.pages.flatMap((p) => p.data) ?? [];
   if (links.isPending) return <LoadingState label="Loading the federation links" blockSize="6rem" />;
   return (
     <DataTable

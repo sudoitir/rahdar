@@ -92,12 +92,19 @@ class EventControllerTest extends PostgresIntegrationTest {
 
         mvc.perform(get("/api/v1/clusters/{c}/events", clusterId)
                         .param("size", "2")
-                        .param("after", next))
+                        .param("cursor", next))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.count").doesNotExist())
                 .andExpect(jsonPath("$.data.length()").value(1))
                 .andExpect(jsonPath("$.data[0].type").value("openbroker.consumer.attached"))
                 .andExpect(jsonPath("$.hasNext").value(false));
+    }
+
+    @Test
+    void theOldNameOfTheCursorIsRefusedAndNotIgnored() throws Exception {
+        mvc.perform(get("/api/v1/clusters/{c}/events", clusterId).param("after", "x"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.detail").value("'after' is now called 'cursor'."));
     }
 
     @Test

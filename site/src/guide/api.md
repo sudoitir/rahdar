@@ -52,6 +52,18 @@ A list endpoint answers with an envelope, never a bare array:
 `hasNext` to find out whether another page follows. Filters (`q`, `sort` and the endpoint's own) sit beside
 `page` and `size`.
 
+A list that is read by cursor, such as a Kafka cluster's groups or your inbox, has a `next` and no total:
+
+```json
+{ "data": [], "pageSize": 50, "hasNext": true, "next": "MTc2OjQy" }
+```
+
+Pass `next` as `cursor` for the page that follows, with the same filters and `size`. It is `null` on the last page. A
+cursor is opaque: do not build or change one. The audit log, the events and the alert history answer both ways: `page`
+reaches the first 10,000 rows, and `cursor` reads on from there. Some lists add fields of their own, such as
+`truncated`; the rows are always in `data`. `/gate/operations` and `/held-operations` still answer `items`, because
+installed plugins read them, and `/held-operations` takes `before` and `limit`.
+
 ## Operations {#operations}
 
 Every change is recorded as one operation. The response to a change names it in `X-Rahdar-Operation`, and

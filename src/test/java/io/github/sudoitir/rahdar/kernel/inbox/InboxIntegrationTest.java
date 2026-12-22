@@ -152,9 +152,9 @@ class InboxIntegrationTest extends PostgresIntegrationTest {
         }
 
         List<Long> ids(boolean unread) throws Exception {
-            String body = send("GET", "/api/v1/inbox?limit=100" + (unread ? "&unread=true" : ""), null)
+            String body = send("GET", "/api/v1/inbox?size=100" + (unread ? "&unread=true" : ""), null)
                     .body();
-            return JsonPath.<List<Number>>read(body, "$.items[*].id").stream()
+            return JsonPath.<List<Number>>read(body, "$.data[*].id").stream()
                     .map(Number::longValue)
                     .toList();
         }
@@ -174,10 +174,10 @@ class InboxIntegrationTest extends PostgresIntegrationTest {
 
         Browser a = new Browser().signIn(alice);
         var body = a.send("GET", "/api/v1/inbox", null).body();
-        assertThat(JsonPath.<String>read(body, "$.items[0].title")).isEqualTo("Needs you");
-        assertThat(JsonPath.<String>read(body, "$.items[0].source")).isEqualTo("approval");
-        assertThat(JsonPath.<String>read(body, "$.items[0].severity")).isEqualTo("info");
-        assertThat(JsonPath.<String>read(body, "$.items[0].data.k")).isEqualTo("v");
+        assertThat(JsonPath.<String>read(body, "$.data[0].title")).isEqualTo("Needs you");
+        assertThat(JsonPath.<String>read(body, "$.data[0].source")).isEqualTo("approval");
+        assertThat(JsonPath.<String>read(body, "$.data[0].severity")).isEqualTo("info");
+        assertThat(JsonPath.<String>read(body, "$.data[0].data.k")).isEqualTo("v");
         assertThat(new Browser().signIn(bob).ids(false)).isEmpty();
     }
 
@@ -210,18 +210,18 @@ class InboxIntegrationTest extends PostgresIntegrationTest {
         assertThat(all).isSortedAccordingTo(Comparator.reverseOrder()).hasSize(5);
         a.send("POST", "/api/v1/inbox/read", "{\"ids\":[" + all.get(0) + "]}");
 
-        var first = a.send("GET", "/api/v1/inbox?limit=2", null).body();
-        long next = JsonPath.<Number>read(first, "$.next").longValue();
-        var second = a.send("GET", "/api/v1/inbox?limit=2&before=" + next, null).body();
+        var first = a.send("GET", "/api/v1/inbox?size=2", null).body();
+        String next = JsonPath.read(first, "$.next");
+        var second = a.send("GET", "/api/v1/inbox?size=2&cursor=" + next, null).body();
 
-        assertThat(JsonPath.<List<Number>>read(first, "$.items[*].id"))
+        assertThat(JsonPath.<List<Number>>read(first, "$.data[*].id"))
                 .extracting(Number::longValue)
                 .containsExactly(all.get(0), all.get(1));
-        assertThat(JsonPath.<List<Number>>read(second, "$.items[*].id"))
+        assertThat(JsonPath.<List<Number>>read(second, "$.data[*].id"))
                 .extracting(Number::longValue)
                 .containsExactly(all.get(2), all.get(3));
         assertThat(a.ids(true)).containsExactlyElementsOf(all.subList(1, 5));
-        assertThat(a.send("GET", "/api/v1/inbox?limit=101", null).statusCode()).isEqualTo(400);
+        assertThat(a.send("GET", "/api/v1/inbox?size=501", null).statusCode()).isEqualTo(400);
     }
 
     @Test

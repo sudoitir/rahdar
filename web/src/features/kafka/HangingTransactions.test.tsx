@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { cursorPaged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -26,7 +27,7 @@ const ITEM = {
 function serve(handlers: Parameters<typeof server.use> = []) {
   mockKafkaCluster();
   server.use(
-    http.get('*/api/v1/clusters/k1/kafka/transactions', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/v1/clusters/k1/kafka/transactions', () => HttpResponse.json(cursorPaged([]))),
     ...handlers,
   );
 }
@@ -39,7 +40,7 @@ async function find(user: ReturnType<typeof userEvent.setup>) {
 describe('the hanging transactions', () => {
   it('teaches what they are and looks for none until asked', async () => {
     let asked = 0;
-    serve([http.post(FIND, () => (asked++, HttpResponse.json({ items: [] })))]);
+    serve([http.post(FIND, () => (asked++, HttpResponse.json(cursorPaged([]))))]);
     renderAppAt('/clusters/k1/kafka/transactions');
     expect(await screen.findByText('Nothing has been looked for yet')).toBeInTheDocument();
     expect(asked).toBe(0);
@@ -49,7 +50,7 @@ describe('the hanging transactions', () => {
     serve([
       http.post(FIND, () =>
         HttpResponse.json({
-          items: [
+          data: [
             ITEM,
             {
               ...ITEM,
@@ -74,7 +75,7 @@ describe('the hanging transactions', () => {
   });
 
   it('says there are none, in words, when it looked and found none', async () => {
-    serve([http.post(FIND, () => HttpResponse.json({ items: [] }))]);
+    serve([http.post(FIND, () => HttpResponse.json(cursorPaged([])))]);
     const user = userEvent.setup();
     await find(user);
     expect(await screen.findByText('No hanging transactions')).toBeInTheDocument();
@@ -96,7 +97,7 @@ describe('the hanging transactions', () => {
 
   it('scopes the search to one topic', async () => {
     const urls: string[] = [];
-    serve([http.post(FIND, ({ request }) => (urls.push(request.url), HttpResponse.json({ items: [] })))]);
+    serve([http.post(FIND, ({ request }) => (urls.push(request.url), HttpResponse.json(cursorPaged([]))))]);
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/transactions');
     await user.type(await screen.findByRole('textbox', { name: /Topic/ }), 'orders');
@@ -109,7 +110,7 @@ describe('the hanging transactions', () => {
     const calls: { path: string; body: unknown }[] = [];
     let aborted = false;
     serve([
-      http.post(FIND, () => HttpResponse.json({ items: aborted ? [] : [ITEM] })),
+      http.post(FIND, () => HttpResponse.json(cursorPaged(aborted ? [] : [ITEM]))),
       http.post(PREVIEW, async ({ request }) => {
         calls.push({ path: 'preview', body: await request.json() });
         return HttpResponse.json({
@@ -142,7 +143,7 @@ describe('the hanging transactions', () => {
   it('asks for a fresh preview and keeps the dialog open when the transaction changed', async () => {
     let previews = 0;
     serve([
-      http.post(FIND, () => HttpResponse.json({ items: [ITEM] })),
+      http.post(FIND, () => HttpResponse.json(cursorPaged([ITEM]))),
       http.post(PREVIEW, () => {
         previews += 1;
         return HttpResponse.json({
@@ -175,8 +176,8 @@ describe('the hanging transactions', () => {
   it('keeps Find and Abort visible but disabled, with the reason, without the permissions', async () => {
     mockKafkaCluster(['cluster:read']);
     server.use(
-      http.get('*/api/v1/clusters/k1/kafka/transactions', () => HttpResponse.json({ items: [] })),
-      http.post(FIND, () => HttpResponse.json({ items: [ITEM] })),
+      http.get('*/api/v1/clusters/k1/kafka/transactions', () => HttpResponse.json(cursorPaged([]))),
+      http.post(FIND, () => HttpResponse.json(cursorPaged([ITEM]))),
     );
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/transactions');

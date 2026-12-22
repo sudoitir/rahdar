@@ -346,7 +346,7 @@ export function AclsView() {
   const writePrincipal = useDebouncedCallback((v: string) => write({ principal: v || undefined }), 250);
   const writeResource = useDebouncedCallback((v: string) => write({ resource: v || undefined }), 250);
 
-  const rows = acls.data?.pages.flatMap((p) => p.items) ?? [];
+  const rows = acls.data?.pages.flatMap((p) => p.data) ?? [];
   const removing = useMemo(() => new Set(removes.map(key)), [removes]);
   const pending = adds.length + removes.length;
   const destructive = (reviewed?.losses.length ?? 0) > 0 || removes.length > 0;

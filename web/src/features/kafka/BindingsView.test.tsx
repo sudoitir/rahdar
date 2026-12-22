@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { paged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -26,7 +27,7 @@ const PREVIEW = {
 function serve(items: object[] = [], permissions: string[] = ['*']) {
   mockKafkaCluster(permissions);
   server.use(
-    http.get('http://localhost:3000/api/v1/clusters/k1/kafka/schemas/bindings', () => HttpResponse.json({ items })),
+    http.get('http://localhost:3000/api/v1/clusters/k1/kafka/schemas/bindings', () => HttpResponse.json(paged(items))),
   );
 }
 
@@ -133,7 +134,7 @@ describe('schema bindings', () => {
       http.get('http://localhost:3000/api/v1/clusters/k1/kafka/schemas/bindings', () =>
         fail
           ? HttpResponse.json({ title: 'Failed', detail: 'The registry did not answer.' }, { status: 500 })
-          : HttpResponse.json({ items: [] }),
+          : HttpResponse.json(paged([])),
       ),
     );
     const user = userEvent.setup();

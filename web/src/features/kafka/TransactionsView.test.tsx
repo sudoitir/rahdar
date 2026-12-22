@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { cursorPaged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -20,7 +21,7 @@ const TXN = {
 function serve(items: object[], handlers: Parameters<typeof server.use> = []) {
   mockKafkaCluster();
   server.use(
-    http.get('*/api/v1/clusters/k1/kafka/transactions', () => HttpResponse.json({ items })),
+    http.get('*/api/v1/clusters/k1/kafka/transactions', () => HttpResponse.json(cursorPaged(items))),
     ...handlers,
   );
 }
@@ -157,7 +158,7 @@ describe('the transactions', () => {
 
   it('keeps Abort visible but disabled, with the reason, for someone without the permission', async () => {
     mockKafkaCluster(['cluster:read', 'transaction:read']);
-    server.use(http.get('*/api/v1/clusters/k1/kafka/transactions', () => HttpResponse.json({ items: [TXN] })));
+    server.use(http.get('*/api/v1/clusters/k1/kafka/transactions', () => HttpResponse.json(cursorPaged([TXN]))));
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/transactions');
     await user.click(await screen.findByRole('button', { name: 'Why aborting payments-1 is unavailable' }));

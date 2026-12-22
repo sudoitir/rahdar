@@ -37,7 +37,7 @@ final class RabbitMqMcpViews {
     }
 
     static ShovelPage shovels(ShovelPage page) {
-        List<Shovel> items = page.items().stream()
+        List<Shovel> items = page.data().stream()
                 .map(s -> new Shovel(
                         s.id(),
                         s.vhost(),
@@ -47,14 +47,14 @@ final class RabbitMqMcpViews {
                         address(s.destination()),
                         s.managedBy()))
                 .toList();
-        return new ShovelPage(page.available(), page.remedy(), items, page.next());
+        return new ShovelPage(page.available(), page.remedy(), items, page.pageSize(), page.hasNext(), page.next());
     }
 
     static FederationPage federation(FederationPage page) {
-        List<FederationLink> items = page.items().stream()
+        List<FederationLink> items = page.data().stream()
                 .map(l -> new FederationLink(
                         l.vhost(), l.upstream(), l.type(), l.name(), l.status(), address(l.source())))
                 .toList();
-        return new FederationPage(page.available(), page.remedy(), items, page.next());
+        return new FederationPage(page.available(), page.remedy(), items, page.pageSize(), page.hasNext(), page.next());
     }
 }

@@ -10,11 +10,13 @@ import io.github.sudoitir.openbroker.kafka.schema.Subject;
 import io.github.sudoitir.openbroker.kafka.schema.Subjects;
 import io.github.sudoitir.openbroker.messaging.Cursor;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionEntity;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionRepository;
+import java.util.List;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -34,19 +36,51 @@ public class KafkaSchemaRegistry {
     private final KafkaConnectionRepository connections;
     private final ClusterAccessGuard access;
 
-    /** A page of subjects. The filter applies to this page; the cursor is the registry's. */
-    public Subjects subjects(UUID clusterId, String cursor, String filter) {
+    /** The most subjects one page holds: what the driver reads from the registry at a time, each with its versions. */
+    public static final int PAGE = 100;
+
+    /**
+     * A page of subjects, at most {@value #PAGE} of them. {@code q} filters what one read of the registry returned, so
+     * a page can hold fewer than asked, or none, and still have a next one. The cursor is the registry's own and how
+     * many matches of that read were already given.
+     */
+    public CursorPage<Subject> subjects(UUID clusterId, String cursor, String q, Integer size) {
+        int pageSize = Math.min(PAGE, CursorPage.size(size == null ? PAGE : size));
         access.requireCluster(clusterId, KafkaModule.SCHEMA_READ);
-        Subjects page = call(clusterId, catalog -> catalog.subjects(new Cursor(cursor == null ? "" : cursor)));
-        if (filter == null || filter.isBlank()) {
-            return page;
+        Position from = Position.decode(cursor);
+        Subjects read = call(clusterId, catalog -> catalog.subjects(new Cursor(from.token())));
+        List<Subject> matching = read.items().stream()
+                .filter(subject -> q == null || q.isBlank() || subject.name().contains(q))
+                .toList();
+        int start = Math.min(from.given(), matching.size());
+        int end = Math.min(matching.size(), start + pageSize);
+        String next = end < matching.size()
+                ? new Position(end, from.token()).encode()
+                : read.next()
+                        .map(token -> new Position(0, token.token()).encode())
+                        .orElse(null);
+        return CursorPage.of(matching.subList(start, end), pageSize, next);
+    }
+
+    /** Where a list of subjects resumes: in the read that starts at the registry's token, after those already given. */
+    private record Position(int given, String token) {
+
+        String encode() {
+            return given + ":" + token;
         }
-        String needle = filter;
-        return new Subjects(
-                page.items().stream()
-                        .filter(subject -> subject.name().contains(needle))
-                        .toList(),
-                page.next());
+
+        static Position decode(String cursor) {
+            if (cursor == null || cursor.isBlank()) {
+                return new Position(0, "");
+            }
+            int colon = cursor.indexOf(':');
+            try {
+                return new Position(Math.max(0, Integer.parseInt(cursor, 0, colon, 10)), cursor.substring(colon + 1));
+            } catch (NumberFormatException | IndexOutOfBoundsException _) {
+                throw new IllegalArgumentException(
+                        "cursor is not one this endpoint gave; use the next of a previous page.");
+            }
+        }
     }
 
     public Subject subject(UUID clusterId, String name) {

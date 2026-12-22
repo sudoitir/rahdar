@@ -236,7 +236,7 @@ export function HangingTransactions({ clusterId }: Readonly<{ clusterId: string 
       {
         onSuccess: (page) => {
           setSearched({ topic: scope });
-          setItems((previous) => (cursor ? [...previous, ...page.items] : page.items));
+          setItems((previous) => (cursor ? [...previous, ...page.data] : page.data));
           setNext(page.next ?? null);
         },
       },

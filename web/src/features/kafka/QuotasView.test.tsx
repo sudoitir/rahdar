@@ -58,7 +58,7 @@ async function openChange(user: ReturnType<typeof userEvent.setup>, limit: strin
 
 describe('the client quotas', () => {
   it('lists each quota with its limits in words', async () => {
-    serve({ items: [APP, DEFAULT_USERS], truncated: false });
+    serve({ data: [APP, DEFAULT_USERS], truncated: false });
     renderAppAt('/clusters/k1/kafka/quotas');
     const grid = await screen.findByRole('grid', { name: 'Client quotas' });
     expect(await within(grid).findByText('User app')).toBeInTheDocument();
@@ -68,13 +68,13 @@ describe('the client quotas', () => {
   });
 
   it('teaches when there are none, and says a filter excludes all of them', async () => {
-    serve({ items: [], truncated: false });
+    serve({ data: [], truncated: false });
     renderAppAt('/clusters/k1/kafka/quotas');
     expect(await screen.findByText('No client quotas')).toBeInTheDocument();
   });
 
   it('says so when the filter matches nothing', async () => {
-    serve({ items: [], truncated: false });
+    serve({ data: [], truncated: false });
     renderAppAt('/clusters/k1/kafka/quotas?name=nobody');
     expect(await screen.findByText('No quota matches this filter')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
@@ -97,13 +97,13 @@ describe('the client quotas', () => {
   });
 
   it('says the list is cut when the cluster has more', async () => {
-    serve({ items: [APP], truncated: true });
+    serve({ data: [APP], truncated: true });
     renderAppAt('/clusters/k1/kafka/quotas');
     expect(await screen.findByText('Not every quota is listed')).toBeInTheDocument();
   });
 
   it('keeps the controls visible and disabled for a reader, with the reason', async () => {
-    serve({ items: [APP], truncated: false }, ['quota:read']);
+    serve({ data: [APP], truncated: false }, ['quota:read']);
     renderAppAt('/clusters/k1/kafka/quotas');
     const change = await screen.findByRole('button', { name: 'Change the quota of User app' });
     expect(change).toBeDisabled();
@@ -112,7 +112,7 @@ describe('the client quotas', () => {
 
   it('reviews a lowered limit, then applies it after a hold with the etag', async () => {
     const calls: { path: string; body: Record<string, unknown> }[] = [];
-    serve({ items: [APP], truncated: false }, undefined, [
+    serve({ data: [APP], truncated: false }, undefined, [
       http.post(`${URL_BASE}\\:preview`, async ({ request }) => {
         calls.push({ path: 'preview', body: (await request.json()) as never });
         return HttpResponse.json(PREVIEW);
@@ -144,7 +144,7 @@ describe('the client quotas', () => {
   });
 
   it('states that a default has no count, and why, instead of showing none', async () => {
-    serve({ items: [DEFAULT_USERS], truncated: false }, undefined, [
+    serve({ data: [DEFAULT_USERS], truncated: false }, undefined, [
       http.post(`${URL_BASE}\\:preview`, () =>
         HttpResponse.json({
           ...PREVIEW,
@@ -170,7 +170,7 @@ describe('the client quotas', () => {
 
   it('removes a limit by emptying it', async () => {
     const bodies: Record<string, unknown>[] = [];
-    serve({ items: [APP], truncated: false }, undefined, [
+    serve({ data: [APP], truncated: false }, undefined, [
       http.post(`${URL_BASE}\\:preview`, async ({ request }) => {
         bodies.push((await request.json()) as never);
         return HttpResponse.json({
@@ -188,7 +188,7 @@ describe('the client quotas', () => {
   });
 
   it('checks a number beside its field and sends nothing', async () => {
-    serve({ items: [APP], truncated: false });
+    serve({ data: [APP], truncated: false });
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/quotas');
     const edit = await openChange(user, 'fast');
@@ -197,7 +197,7 @@ describe('the client quotas', () => {
   });
 
   it('asks for the change to be reviewed again when the quotas changed since the review', async () => {
-    serve({ items: [APP], truncated: false }, undefined, [
+    serve({ data: [APP], truncated: false }, undefined, [
       http.post(`${URL_BASE}\\:preview`, () => HttpResponse.json(PREVIEW)),
       http.post(`${URL_BASE}\\:apply`, () =>
         HttpResponse.json({ type: 'about:blank', title: 'Stale', status: 412 }, { status: 412 }),
@@ -214,7 +214,7 @@ describe('the client quotas', () => {
 
   it('says a quota change was sent for approval when the cluster holds it', async () => {
     const held = vi.spyOn(notify, 'held');
-    serve({ items: [APP], truncated: false }, undefined, [
+    serve({ data: [APP], truncated: false }, undefined, [
       http.post(`${URL_BASE}\\:preview`, () => HttpResponse.json(PREVIEW)),
       http.post(`${URL_BASE}\\:apply`, () =>
         HttpResponse.json(
@@ -237,7 +237,7 @@ describe('the client quotas', () => {
   });
 
   it('offers no way to change quotas on a cluster that cannot alter them', async () => {
-    serve({ items: [APP], truncated: false });
+    serve({ data: [APP], truncated: false });
     server.use(
       http.get('*/api/v1/clusters/k1', () =>
         HttpResponse.json({
@@ -268,7 +268,7 @@ describe('the client quotas', () => {
 
   it('takes a limit in the unit chosen beside it and sends bytes', async () => {
     const bodies: Record<string, unknown>[] = [];
-    serve({ items: [APP], truncated: false }, undefined, [
+    serve({ data: [APP], truncated: false }, undefined, [
       http.post(`${URL_BASE}\\:preview`, async ({ request }) => {
         bodies.push((await request.json()) as never);
         return HttpResponse.json(PREVIEW);

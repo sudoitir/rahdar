@@ -395,7 +395,10 @@ export const REGISTRATION_ROUTES: RouteSpec[] = [
 
 // ── Kafka screens ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-const GROUPS_EMPTY: DataCall = { path: kafka('kafka/groups'), empty: { items: [], next: null } };
+/** A list read by cursor with nothing in it. */
+const EMPTY_PAGE = { data: [], pageSize: 100, hasNext: false, next: null };
+
+const GROUPS_EMPTY: DataCall = { path: kafka('kafka/groups'), empty: EMPTY_PAGE };
 
 async function openReset(page: Page) {
   await press(page, 'Reset offsets…');
@@ -411,7 +414,7 @@ async function previewReset(page: Page) {
 }
 
 const HANGING_FOUND = {
-  items: [
+  data: [
     {
       id: 'kafka.hanging-transaction/orders/0/4711',
       topic: 'orders',
@@ -433,6 +436,8 @@ const HANGING_FOUND = {
       ageMs: null,
     },
   ],
+  pageSize: 100,
+  hasNext: false,
   next: null,
 };
 
@@ -642,7 +647,7 @@ export const KAFKA_ROUTES: RouteSpec[] = [
     area: 'kafka',
     id: 'acls',
     path: kafka('kafka/acls'),
-    data: [{ path: kafka('kafka/acls'), empty: { items: [], next: null } }],
+    data: [{ path: kafka('kafka/acls'), empty: EMPTY_PAGE }],
     filter: '?principal=' + NO_MATCH,
     forbidden: true,
     scenes: [
@@ -673,7 +678,7 @@ export const KAFKA_ROUTES: RouteSpec[] = [
     area: 'kafka',
     id: 'transactions',
     path: kafka('kafka/transactions'),
-    data: [{ path: kafka('kafka/transactions'), empty: { items: [] } }],
+    data: [{ path: kafka('kafka/transactions'), empty: EMPTY_PAGE }],
     forbidden: true,
     scenes: [
       {
@@ -699,7 +704,7 @@ export const KAFKA_ROUTES: RouteSpec[] = [
       {
         id: 'hanging-none-stub',
         act: async (page) => {
-          await stubCall(page, 'POST', /hanging-transactions:find$/, 200, { items: [], next: null });
+          await stubCall(page, 'POST', /hanging-transactions:find$/, 200, EMPTY_PAGE);
           await press(page, 'Find hanging transactions');
           await page.waitForTimeout(1200);
         },
@@ -1172,7 +1177,7 @@ export const KAFKA_ROUTES: RouteSpec[] = [
     area: 'schemas',
     id: 'subjects',
     path: kafka('kafka/schemas'),
-    data: [{ path: kafka('kafka/schemas'), empty: { items: [] } }],
+    data: [{ path: kafka('kafka/schemas'), empty: EMPTY_PAGE }],
     filter: '?q=' + NO_MATCH,
     forbidden: true,
     scenes: [
@@ -1236,7 +1241,9 @@ export const KAFKA_ROUTES: RouteSpec[] = [
     area: 'schemas',
     id: 'bindings',
     path: kafka('kafka/schemas?tab=bindings'),
-    data: [{ path: kafka('kafka/schemas/bindings'), empty: { items: [] } }],
+    data: [
+      { path: kafka('kafka/schemas/bindings'), empty: { data: [], page: 1, pageSize: 0, count: 0, hasNext: false } },
+    ],
   },
 ];
 

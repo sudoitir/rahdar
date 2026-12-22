@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.platform.broker.BacklogBreakdown.Breakdown;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -38,7 +39,8 @@ public class ClusterResourceController {
     private final BacklogService backlogs;
 
     @GetMapping("/subscriptions")
-    public PagedView<SubscriptionView> subscriptions(@PathVariable UUID clusterId, ResourceQuery query) {
+    public PagedView<SubscriptionView> subscriptions(
+            @PathVariable UUID clusterId, @ParameterObject ResourceQuery query) {
         return aggregator.subscriptions(clusterId, query);
     }
 
@@ -49,27 +51,27 @@ public class ClusterResourceController {
     }
 
     @GetMapping("/destinations")
-    public PagedView<DestinationView> destinations(@PathVariable UUID clusterId, ResourceQuery query) {
+    public PagedView<DestinationView> destinations(@PathVariable UUID clusterId, @ParameterObject ResourceQuery query) {
         return pagedList.destinations(clusterId, query);
     }
 
     @GetMapping("/consumers")
-    public PagedView<ConsumerView> consumers(@PathVariable UUID clusterId, ResourceQuery query) {
+    public PagedView<ConsumerView> consumers(@PathVariable UUID clusterId, @ParameterObject ResourceQuery query) {
         return pagedList.consumers(clusterId, query);
     }
 
     @GetMapping("/channels")
-    public PagedView<ChannelView> channels(@PathVariable UUID clusterId, ResourceQuery query) {
+    public PagedView<ChannelView> channels(@PathVariable UUID clusterId, @ParameterObject ResourceQuery query) {
         return pagedList.channels(clusterId, query);
     }
 
     @GetMapping("/connections")
-    public PagedView<ConnectionView> connections(@PathVariable UUID clusterId, ResourceQuery query) {
+    public PagedView<ConnectionView> connections(@PathVariable UUID clusterId, @ParameterObject ResourceQuery query) {
         return pagedList.connections(clusterId, query);
     }
 
     @GetMapping("/producers")
-    public PagedView<ProducerView> producers(@PathVariable UUID clusterId, ResourceQuery query) {
+    public PagedView<ProducerView> producers(@PathVariable UUID clusterId, @ParameterObject ResourceQuery query) {
         return pagedList.producers(clusterId, query);
     }
 

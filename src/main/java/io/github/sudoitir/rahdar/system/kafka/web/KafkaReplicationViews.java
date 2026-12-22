@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.system.kafka.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -85,9 +86,11 @@ public final class KafkaReplicationViews {
     }
 
     public record PartitionPage(
-            @Schema(requiredMode = REQUIRED) List<PartitionRow> items,
+            @Schema(requiredMode = REQUIRED) List<PartitionRow> data,
+            @Schema(requiredMode = REQUIRED) int pageSize,
+            @Schema(requiredMode = REQUIRED) boolean hasNext,
 
-            @Schema(nullable = true, description = "The cursor of the next page; absent on the last.")
+            @Schema(nullable = true, description = CursorPage.NEXT)
             String next,
 
             @Schema(
@@ -196,7 +199,4 @@ public final class KafkaReplicationViews {
                     requiredMode = REQUIRED,
                     description = "This product started the move and stored its throttle baseline.")
             boolean startedHere) {}
-
-    public record ReassignmentList(
-            @Schema(requiredMode = REQUIRED) List<ReassignmentRow> items) {}
 }

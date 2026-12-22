@@ -54,7 +54,7 @@ export function ReplicationView() {
     write('');
   };
 
-  const rows = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const rows = list.data?.pages.flatMap((page) => page.data) ?? [];
   const showEligible = rows.some((row) => row.eligibleLeaderReplicas != null);
   const columns = useMemo(
     () => partitionColumns({ clusterId, showTopic: true, showEligible }),

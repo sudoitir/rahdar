@@ -371,7 +371,7 @@ export function ProduceRecord({
   const hintId = useId();
   const bindings = useTopicBindings(clusterId);
   const serdeOf = (side: 'key' | 'value') =>
-    topic === undefined ? undefined : bindings.data?.items.find((b) => b.topic === topic && b.side === side)?.serde;
+    topic === undefined ? undefined : bindings.data?.data.find((b) => b.topic === topic && b.side === side)?.serde;
   const [preview, setPreview] = useState<ProducePreviewView | null>(null);
   const [stale, setStale] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);

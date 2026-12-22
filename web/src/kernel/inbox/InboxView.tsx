@@ -42,7 +42,7 @@ export function InboxView() {
   const dismiss = useDismissNotice();
   const now = useServerNow(30_000);
 
-  const items = list.data?.pages.flatMap((page) => page.items) ?? [];
+  const items = list.data?.pages.flatMap((page) => page.data) ?? [];
   const newest = items[0];
   const unread = count.data?.unread ?? 0;
 

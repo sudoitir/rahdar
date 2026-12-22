@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.kernel.audit.web.AuditViews.AuditEventView;
 import io.github.sudoitir.rahdar.kernel.core.Cursor;
 import io.github.sudoitir.rahdar.kernel.core.HistoryPage;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.swagger.v3.oas.annotations.Parameter;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
@@ -52,12 +53,22 @@ public class AuditController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
-            @RequestParam(required = false) String after) {
+            @RequestParam(required = false) String cursor,
+            @Parameter(hidden = true) @RequestParam(required = false) String after) {
+        ResourceQuery.refuseRenamed("after", "cursor", after);
         ResourceQuery paging = ResourceQuery.ofPage(page, size);
         return audit.page(
                 clusterId,
                 new AuditQuery(
-                        user, action, outcome, parentId, from, to, paging.page(), paging.size(), Cursor.decode(after)));
+                        user,
+                        action,
+                        outcome,
+                        parentId,
+                        from,
+                        to,
+                        paging.page(),
+                        paging.size(),
+                        Cursor.decode(cursor)));
     }
 
     /**

@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { type PagedView, requestAll } from '../../kernel/api/paging.ts';
+import { type CursorPage, type PagedView, requestAll } from '../../kernel/api/paging.ts';
 import { ApiError, BASE, clusterKey, request } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 
@@ -114,7 +114,7 @@ export type SearchHistoryEntry = With<
   Settled<Schemas['HistoryItemView']>,
   { outcome: 'COMPLETE' | 'PARTIAL' | 'STOPPED' | 'FAILED' | 'REFUSED' }
 >;
-export type SearchHistoryPage = With<Settled<Schemas['HistoryView']>, { items: SearchHistoryEntry[] }>;
+export type SearchHistoryPage = CursorPage<SearchHistoryEntry>;
 export type SearchVerifyRequest = Schemas['VerifyRequest'];
 export type SearchVerifyView = Schemas['VerifyView'];
 
@@ -277,13 +277,13 @@ export function useDeleteSavedSearch() {
   });
 }
 
-/** The caller's own history, newest first, 50 at a time; `before` is the previous page's `next`. */
-export function useSearchHistory(before?: string): UseQueryResult<SearchHistoryPage, ApiError> {
+/** The caller's own history, newest first, 50 at a time; `cursor` is the previous page's `next`. */
+export function useSearchHistory(cursor?: string): UseQueryResult<SearchHistoryPage, ApiError> {
   return useQuery({
-    queryKey: [...keys.searchHistory, before ?? null],
+    queryKey: [...keys.searchHistory, cursor ?? null],
     queryFn: () => {
-      const params = new URLSearchParams({ limit: '50' });
-      if (before) params.set('before', before);
+      const params = new URLSearchParams({ size: '50' });
+      if (cursor) params.set('cursor', cursor);
       return request<SearchHistoryPage>(`/sql/history?${params}`);
     },
   });

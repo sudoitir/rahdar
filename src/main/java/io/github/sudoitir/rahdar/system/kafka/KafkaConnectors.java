@@ -14,6 +14,7 @@ import io.github.sudoitir.openbroker.kafka.connect.ConnectorTask;
 import io.github.sudoitir.openbroker.kafka.connect.Connectors;
 import io.github.sudoitir.openbroker.kafka.connect.Trace;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -30,7 +31,6 @@ import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorErr
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorList;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorPreviewView;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorRow;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.PluginList;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.TaskView;
 import java.time.Clock;
 import java.time.Instant;
@@ -56,9 +56,8 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class KafkaConnectors {
 
-    static final int DEFAULT_LIMIT = 200;
-
-    static final int MAX_LIMIT = 500;
+    /** How many connectors a list holds unless asked for another number: it has no next page, so more than a page. */
+    static final int DEFAULT_SIZE = 200;
 
     private static final String REBALANCING = "connect.rebalancing";
 
@@ -71,9 +70,9 @@ public class KafkaConnectors {
     /** When each cluster's Connect endpoint last answered this replica. */
     private final Map<UUID, Instant> lastSeen = new ConcurrentHashMap<>();
 
-    public ConnectorList list(UUID clusterId, String state, String q, Integer limit) {
+    public ConnectorList list(UUID clusterId, String state, String q, Integer size) {
+        int cap = CursorPage.size(size == null ? DEFAULT_SIZE : size);
         access.requireClusterOrForbid(clusterId, KafkaModule.CONNECTOR_READ);
-        int cap = limit == null ? DEFAULT_LIMIT : Math.clamp(limit, 1, MAX_LIMIT);
         try {
             ConnectCatalog catalog = open(clusterId);
             Assessment assessment = catalog.capability();
@@ -109,11 +108,11 @@ public class KafkaConnectors {
         return detail(connector);
     }
 
-    public PluginList plugins(UUID clusterId) {
+    public List<ConnectPluginView> plugins(UUID clusterId) {
         access.requireClusterOrForbid(clusterId, KafkaModule.CONNECTOR_READ);
-        return new PluginList(call(clusterId, ConnectCatalog::plugins).stream()
+        return call(clusterId, ConnectCatalog::plugins).stream()
                 .map(p -> new ConnectPluginView(p.className(), p.type().name().toLowerCase(Locale.ROOT), p.version()))
-                .toList());
+                .toList();
     }
 
     private ConnectorList unreachable(UUID clusterId, String reason) {

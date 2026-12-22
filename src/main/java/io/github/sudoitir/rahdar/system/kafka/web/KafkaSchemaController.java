@@ -1,7 +1,8 @@
 package io.github.sudoitir.rahdar.system.kafka.web;
 
 import io.github.sudoitir.openbroker.kafka.schema.CompatibilityLevel;
-import io.github.sudoitir.openbroker.messaging.Cursor;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaBindings;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaBindings.BindingView;
@@ -12,10 +13,10 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaReviews.VersionView;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaSchemaViews.CompatibilityRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaSchemaViews.DeleteRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaSchemaViews.RegisterRequest;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaSchemaViews.SchemaBindingPage;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaSchemaViews.SchemaBindingRequest;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaSchemaViews.SubjectPage;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaSchemaViews.SubjectRow;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaSchemaViews.SubjectView;
+import io.swagger.v3.oas.annotations.Parameter;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -42,20 +43,26 @@ public class KafkaSchemaController {
     private final KafkaSchemaReviews reviews;
     private final KafkaSchemaBindings bindings;
 
+    /**
+     * A page of subjects. {@code size} is at most 100 here, the most the registry is asked for at once, and that is
+     * the default: a larger one answers 100. {@code q} filters each read, so a page may be short and have a next one.
+     */
     @GetMapping("/schemas")
-    public SubjectPage subjects(
+    public CursorPage<SubjectRow> subjects(
             @PathVariable UUID clusterId,
+            @RequestParam(required = false) String q,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) String filter) {
-        var page = registry.subjects(clusterId, cursor, filter);
-        return new SubjectPage(
-                page.items().stream().map(KafkaSchemaViews::row).toList(),
-                page.next().map(Cursor::token).orElse(null));
+            @Parameter(
+                            description = "1 to 500, 100 when absent. A page holds at most 100 subjects, the most the"
+                                    + " registry is asked for at once.")
+                    @RequestParam(required = false)
+                    Integer size) {
+        return registry.subjects(clusterId, cursor, q, size).map(KafkaSchemaViews::row);
     }
 
     @GetMapping("/schemas/bindings")
-    public SchemaBindingPage bindings(@PathVariable UUID clusterId) {
-        return new SchemaBindingPage(bindings.list(clusterId));
+    public PagedView<BindingView> bindings(@PathVariable UUID clusterId) {
+        return PagedView.whole(bindings.list(clusterId));
     }
 
     @PostMapping("/schemas/bindings:preview")

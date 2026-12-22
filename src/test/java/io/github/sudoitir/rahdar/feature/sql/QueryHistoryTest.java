@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.sudoitir.rahdar.feature.sql.QueryHistory.Entry;
 import io.github.sudoitir.rahdar.feature.sql.QueryHistory.Outcome;
+import io.github.sudoitir.rahdar.kernel.core.Cursor;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.TestPartitions;
 import java.sql.Timestamp;
@@ -54,12 +56,12 @@ class QueryHistoryTest extends PostgresIntegrationTest {
         write(bob, "SELECT * FROM 'b.*'");
         write(alice, "SELECT * FROM 'c.*'");
 
-        QueryHistory.Page page = history.list(alice, null, 50);
+        CursorPage<QueryHistory.Item> page = history.list(alice, null, 50);
 
-        assertThat(page.items())
+        assertThat(page.data())
                 .extracting(QueryHistory.Item::query)
                 .containsExactly("SELECT * FROM 'c.*'", "SELECT * FROM 'a.*'");
-        assertThat(page.items().getFirst().outcome()).isEqualTo(Outcome.COMPLETE);
+        assertThat(page.data().getFirst().outcome()).isEqualTo(Outcome.COMPLETE);
         assertThat(page.next()).isNull();
     }
 
@@ -68,11 +70,11 @@ class QueryHistoryTest extends PostgresIntegrationTest {
         write(alice, "one");
         write(alice, "two");
 
-        QueryHistory.Page first = history.list(alice, null, 1);
+        CursorPage<QueryHistory.Item> first = history.list(alice, null, 1);
 
-        assertThat(first.items()).hasSize(1);
+        assertThat(first.data()).hasSize(1);
         assertThat(first.next()).isNotNull();
-        assertThat(history.list(alice, first.next(), 1).items())
+        assertThat(history.list(alice, Cursor.decode(first.next()), 1).data())
                 .extracting(QueryHistory.Item::query)
                 .containsExactly("one");
     }
@@ -81,15 +83,15 @@ class QueryHistoryTest extends PostgresIntegrationTest {
     void deletingOneOrAllTouchesOnlyTheCallersEntries() {
         write(alice, "mine");
         write(bob, "theirs");
-        UUID mine = history.list(alice, null, 50).items().getFirst().id();
+        UUID mine = history.list(alice, null, 50).data().getFirst().id();
 
         assertThat(history.delete(bob, mine)).isFalse();
         assertThat(history.delete(alice, mine)).isTrue();
         write(alice, "again");
         assertThat(history.deleteAll(alice)).isEqualTo(1);
 
-        assertThat(history.list(alice, null, 50).items()).isEmpty();
-        assertThat(history.list(bob, null, 50).items()).hasSize(1);
+        assertThat(history.list(alice, null, 50).data()).isEmpty();
+        assertThat(history.list(bob, null, 50).data()).hasSize(1);
     }
 
     @Test
@@ -102,7 +104,7 @@ class QueryHistoryTest extends PostgresIntegrationTest {
 
         history.expire();
 
-        assertThat(history.list(alice, null, 50).items())
+        assertThat(history.list(alice, null, 50).data())
                 .extracting(QueryHistory.Item::query)
                 .contains("recent")
                 .doesNotContain("old");

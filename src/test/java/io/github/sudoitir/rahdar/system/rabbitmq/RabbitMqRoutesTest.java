@@ -35,6 +35,7 @@ import io.github.sudoitir.openbroker.model.RouteEndpoint;
 import io.github.sudoitir.openbroker.model.Serving;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -42,7 +43,7 @@ import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.Change;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.RouteCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.RouteDelete;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.BindingPage;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Binding;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.BindingRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.FederationPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.NodeView;
@@ -112,21 +113,21 @@ class RabbitMqRoutesTest {
 
     @Test
     void bindingsOfBothKindsAreListedAndFiltered() {
-        BindingPage all = bindings.list(CLUSTER, "/", null, null, null, null);
-        BindingPage bySource = bindings.list(CLUSTER, null, "events", "orders", null, null);
-        BindingPage paged = bindings.list(CLUSTER, null, null, null, null, 2);
+        CursorPage<Binding> all = bindings.list(CLUSTER, "/", null, null, null, null);
+        CursorPage<Binding> bySource = bindings.list(CLUSTER, null, "events", "orders", null, null);
+        CursorPage<Binding> paged = bindings.list(CLUSTER, null, null, null, null, 2);
 
         verify(access, times(3)).requireCluster(CLUSTER, Permissions.DESTINATION_READ);
-        assertThat(all.items()).hasSize(3);
-        assertThat(bySource.items()).hasSize(1);
-        assertThat(bySource.items().getFirst().routingKey()).isEqualTo("created");
-        assertThat(bySource.items().getFirst().destinationType()).isEqualTo("queue");
-        assertThat(bySource.items().getFirst().arguments()).containsEntry("x-a", "1");
-        assertThat(bySource.items().getFirst().id()).isEqualTo(BINDING);
-        assertThat(all.items())
+        assertThat(all.data()).hasSize(3);
+        assertThat(bySource.data()).hasSize(1);
+        assertThat(bySource.data().getFirst().routingKey()).isEqualTo("created");
+        assertThat(bySource.data().getFirst().destinationType()).isEqualTo("queue");
+        assertThat(bySource.data().getFirst().arguments()).containsEntry("x-a", "1");
+        assertThat(bySource.data().getFirst().id()).isEqualTo(BINDING);
+        assertThat(all.data())
                 .filteredOn(b -> b.destinationType().equals("exchange"))
                 .hasSize(1);
-        assertThat(paged.items()).hasSize(2);
+        assertThat(paged.data()).hasSize(2);
         assertThat(paged.next()).isEqualTo("2");
     }
 
@@ -189,11 +190,11 @@ class RabbitMqRoutesTest {
 
         verify(access).requireCluster(CLUSTER, Permissions.DESTINATION_READ);
         assertThat(page.available()).isTrue();
-        assertThat(page.items()).hasSize(1);
-        assertThat(page.items().getFirst().source()).isEqualTo("amqps://far.example:5671/v q");
-        assertThat(page.items().getFirst().destination()).isEqualTo("/ / near");
-        assertThat(page.items().getFirst().state()).isEqualTo("starting");
-        assertThat(page.items().getFirst().managedBy()).isEqualTo("configuration");
+        assertThat(page.data()).hasSize(1);
+        assertThat(page.data().getFirst().source()).isEqualTo("amqps://far.example:5671/v q");
+        assertThat(page.data().getFirst().destination()).isEqualTo("/ / near");
+        assertThat(page.data().getFirst().state()).isEqualTo("starting");
+        assertThat(page.data().getFirst().managedBy()).isEqualTo("configuration");
         assertThat(page.toString()).doesNotContain("secret").doesNotContain("user");
         assertThat(RabbitMqShovels.withoutCredentials(URI.create("amqp://u:p@h/%2F?q=1")))
                 .isEqualTo("amqp://h/%2F");
@@ -246,12 +247,12 @@ class RabbitMqRoutesTest {
         FederationPage page = new RabbitMqFederation(gateway, access).list(CLUSTER, null, null, null);
 
         assertThat(page.available()).isTrue();
-        assertThat(page.items()).hasSize(1);
-        assertThat(page.items().getFirst().upstream()).isEqualTo("up");
-        assertThat(page.items().getFirst().type()).isEqualTo("exchange");
-        assertThat(page.items().getFirst().name()).isEqualTo("events");
-        assertThat(page.items().getFirst().status()).isEqualTo("running");
-        assertThat(page.items().getFirst().source()).isEqualTo("amqp://up:5672 events");
+        assertThat(page.data()).hasSize(1);
+        assertThat(page.data().getFirst().upstream()).isEqualTo("up");
+        assertThat(page.data().getFirst().type()).isEqualTo("exchange");
+        assertThat(page.data().getFirst().name()).isEqualTo("events");
+        assertThat(page.data().getFirst().status()).isEqualTo("running");
+        assertThat(page.data().getFirst().source()).isEqualTo("amqp://up:5672 events");
     }
 
     @Test

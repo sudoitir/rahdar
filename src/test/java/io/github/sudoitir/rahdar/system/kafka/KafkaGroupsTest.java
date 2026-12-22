@@ -19,12 +19,13 @@ import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Resources;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog.Accuracy;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.GroupPage;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.GroupRow;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -115,9 +116,9 @@ class KafkaGroupsTest {
         when(snapshots.forCluster(CLUSTER))
                 .thenReturn(List.of(noLag("g1", "orders"), lag("g2", "orders", 7), noLag("g2", "payments")));
 
-        GroupPage result = groups.list(CLUSTER, null, null, null, null, 10);
+        CursorPage<GroupRow> result = groups.list(CLUSTER, null, null, null, null, 10);
 
-        var byId = result.items().stream().collect(Collectors.toMap(r -> r.id(), r -> r));
+        var byId = result.data().stream().collect(Collectors.toMap(r -> r.id(), r -> r));
         assertThat(byId.get("g1").lag().accuracy()).isEqualTo(Accuracy.UNAVAILABLE);
         assertThat(byId.get("g1").lag().value()).isNull();
         assertThat(byId.get("g2").lag().value()).isEqualTo(7);
@@ -134,13 +135,13 @@ class KafkaGroupsTest {
         when(snapshots.forCluster(CLUSTER))
                 .thenReturn(List.of(lag("g1", "orders", 10), lag("g1", "payments", 20), lag("g2", "orders", 5)));
 
-        GroupPage result = groups.list(CLUSTER, null, null, null, null, 300);
+        CursorPage<GroupRow> result = groups.list(CLUSTER, null, null, null, null, 300);
 
         verify(resources, times(1)).read(any(ResourceQuery.class));
         verify(resources, never()).read(anyList());
-        assertThat(result.items()).hasSize(300);
+        assertThat(result.data()).hasSize(300);
         assertThat(result.next()).isEqualTo("next");
-        var byId = result.items().stream().collect(Collectors.toMap(r -> r.id(), r -> r));
+        var byId = result.data().stream().collect(Collectors.toMap(r -> r.id(), r -> r));
         assertThat(byId.get("g1").lag().value()).isEqualTo(30);
         assertThat(byId.get("g1").lag().accuracy()).isEqualTo(Accuracy.ESTIMATE);
         assertThat(byId.get("g2").lag().value()).isEqualTo(5);

@@ -483,7 +483,7 @@ class KafkaConnectorChangesTest {
 
         assertThat(list.reachable()).isFalse();
         assertThat(list.reason()).contains("endpoint policy");
-        assertThat(list.items()).isEmpty();
+        assertThat(list.data()).isEmpty();
         verifyNoInteractions(catalog);
     }
 
@@ -513,10 +513,10 @@ class KafkaConnectorChangesTest {
 
         assertThat(all.reachable()).isTrue();
         assertThat(all.lastSeenAt()).isEqualTo(Instant.parse("2026-12-17T10:00:00Z"));
-        assertThat(all.items()).extracting(r -> r.name()).containsExactly(NAME, "alpha");
-        assertThat(all.items().getFirst().tasksFailed()).isEqualTo(1);
-        assertThat(failed.items()).extracting(r -> r.name()).containsExactly(NAME);
-        assertThat(named.items()).extracting(r -> r.name()).containsExactly("alpha");
+        assertThat(all.data()).extracting(r -> r.name()).containsExactly(NAME, "alpha");
+        assertThat(all.data().getFirst().tasksFailed()).isEqualTo(1);
+        assertThat(failed.data()).extracting(r -> r.name()).containsExactly(NAME);
+        assertThat(named.data()).extracting(r -> r.name()).containsExactly("alpha");
         assertThat(named.shown()).isEqualTo(1);
     }
 

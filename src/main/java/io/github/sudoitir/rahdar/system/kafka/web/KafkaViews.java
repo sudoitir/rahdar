@@ -30,12 +30,6 @@ public final class KafkaViews {
             @Schema(nullable = true, description = "Why the group's offsets cannot be changed; absent when they can.")
             String readOnly) {}
 
-    public record GroupPage(
-            @Schema(requiredMode = REQUIRED) List<GroupRow> items,
-
-            @Schema(nullable = true, description = "The cursor of the next page; absent on the last.")
-            String next) {}
-
     public record GroupPartitionLag(
             @Schema(requiredMode = REQUIRED) int partition,
 
@@ -265,10 +259,6 @@ public final class KafkaViews {
 
             @Schema(requiredMode = REQUIRED) String name) {}
 
-    public record AclPage(
-            @Schema(requiredMode = REQUIRED) List<Acl> items,
-            @Schema(nullable = true) String next) {}
-
     public record AclChangeRequest(
             @Schema(description = "ACLs to add.") List<Acl> add,
             @Schema(description = "ACLs to remove.") List<Acl> remove,
@@ -349,10 +339,6 @@ public final class KafkaViews {
 
             @Schema(requiredMode = REQUIRED) List<BlockedPartition> blocked) {}
 
-    public record TransactionPage(
-            @Schema(requiredMode = REQUIRED) List<TransactionRow> items,
-            @Schema(nullable = true) String next) {}
-
     public record AbortPreview(
             @Schema(requiredMode = REQUIRED) String id,
             @Schema(requiredMode = REQUIRED) String state,
@@ -390,10 +376,6 @@ public final class KafkaViews {
 
             @Schema(nullable = true, description = "Milliseconds since the producer last wrote.")
             Long ageMs) {}
-
-    public record HangingPage(
-            @Schema(requiredMode = REQUIRED) List<HangingTransaction> items,
-            @Schema(nullable = true) String next) {}
 
     public record HangingAbortPreview(
             @Schema(requiredMode = REQUIRED) String topic,

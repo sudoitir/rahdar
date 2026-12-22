@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { paged } from '../../kernel/api/paging.ts';
 import { holding } from '../../test/access.ts';
 import { holdButton } from '../../test/hold.ts';
 import { mockKafkaCluster } from '../../test/kafkaCluster.ts';
@@ -35,7 +36,7 @@ const list = (over: object = {}) => ({
   reachable: true,
   reason: null,
   lastSeenAt: null,
-  items: [FAILED, OK],
+  data: [FAILED, OK],
   truncated: false,
   shown: 2,
   ...over,
@@ -68,7 +69,7 @@ describe('the connectors', () => {
         reachable: false,
         reason: 'Connection refused.',
         lastSeenAt: '2026-12-01T10:00:00Z',
-        items: [],
+        data: [],
         shown: 0,
       }),
     );
@@ -80,19 +81,19 @@ describe('the connectors', () => {
   });
 
   it('says so when it has never been reached, never leaving the time blank', async () => {
-    serve(list({ reachable: false, reason: null, lastSeenAt: null, items: [], shown: 0 }));
+    serve(list({ reachable: false, reason: null, lastSeenAt: null, data: [], shown: 0 }));
     renderAppAt('/clusters/k1/kafka/connect');
     expect(await screen.findByText(/has not had an answer from it yet/)).toBeInTheDocument();
   });
 
   it('teaches when there are none', async () => {
-    serve(list({ items: [], shown: 0 }));
+    serve(list({ data: [], shown: 0 }));
     renderAppAt('/clusters/k1/kafka/connect');
     expect(await screen.findByText('No connectors')).toBeInTheDocument();
   });
 
   it('says so when the filter matches nothing', async () => {
-    serve(list({ items: [], shown: 0 }));
+    serve(list({ data: [], shown: 0 }));
     renderAppAt('/clusters/k1/kafka/connect?state=FAILED');
     expect(await screen.findByText('No connector matches this filter')).toBeInTheDocument();
   });
@@ -129,7 +130,7 @@ describe('the connectors', () => {
     const calls: { path: string; body: Record<string, unknown> }[] = [];
     serve(list(), undefined, [
       http.get(`${BASE}/plugins`, () =>
-        HttpResponse.json({ items: [{ class: 'io.example.JdbcSink', type: 'sink', version: '1.0' }] }),
+        HttpResponse.json(paged([{ class: 'io.example.JdbcSink', type: 'sink', version: '1.0' }])),
       ),
       http.post(`${BASE}/connectors\\:preview`, async ({ request }) => {
         calls.push({ path: 'preview', body: (await request.json()) as never });
@@ -180,7 +181,7 @@ describe('the connectors', () => {
   });
 
   it('keeps New connector visible and disabled with the reason when the Connect cluster does not answer', async () => {
-    serve(list({ reachable: false, reason: 'Connection refused.', items: [], shown: 0 }));
+    serve(list({ reachable: false, reason: 'Connection refused.', data: [], shown: 0 }));
     renderAppAt('/clusters/k1/kafka/connect');
     await screen.findByText('The Connect cluster is not reachable');
     await waitFor(() => expect(screen.getByRole('button', { name: 'New connector' })).toBeDisabled());

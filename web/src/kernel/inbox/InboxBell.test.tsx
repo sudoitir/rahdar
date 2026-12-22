@@ -11,6 +11,7 @@ import {
   RouterProvider,
 } from '@tanstack/react-router';
 
+import { cursorPaged } from '../api/paging.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { EventSourceStub, server } from '../../test/setup.ts';
 import type { InboxItem } from './api.ts';
@@ -59,7 +60,7 @@ function mockInbox(count: { unread: number; capped: boolean }, items: InboxItem[
   const read: unknown[] = [];
   server.use(
     http.get('*/api/v1/inbox/count', () => HttpResponse.json(count)),
-    http.get('*/api/v1/inbox', () => HttpResponse.json({ items, next: null })),
+    http.get('*/api/v1/inbox', () => HttpResponse.json(cursorPaged(items))),
     http.post('*/api/v1/inbox/read', async ({ request }) => {
       read.push(await request.json());
       return HttpResponse.json({ updated: 1 });

@@ -17,7 +17,7 @@ beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockImplementation(() =>
     Promise.resolve(
-      new Response(JSON.stringify({ items: [], next: null, sampled: 0, clusters: 0 }), {
+      new Response(JSON.stringify({ items: [], data: [], next: null, sampled: 0, clusters: 0 }), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
       }),

@@ -190,7 +190,7 @@ export function QuotasView() {
   const writeName = useDebouncedCallback((v: string) => write({ name: v || undefined }), 250);
 
   const needle = (search.name ?? '').trim().toLowerCase();
-  const rows = (quotas.data?.items ?? []).filter((q) => !needle || q.label.toLowerCase().includes(needle));
+  const rows = (quotas.data?.data ?? []).filter((q) => !needle || q.label.toLowerCase().includes(needle));
   const filtered = Boolean(search.type || search.name);
   const manyLimits = new Set(reviewed?.affected.map((a) => a.key)).size > 1;
   const reviewAffectedColumns = useMemo(() => affectedColumns(manyLimits), [manyLimits]);

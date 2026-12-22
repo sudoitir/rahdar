@@ -42,7 +42,7 @@ public final class KafkaConnectViews {
             Instant lastSeenAt,
 
             @Schema(requiredMode = REQUIRED, description = "Failed connectors first, then by name.")
-            List<ConnectorRow> items,
+            List<ConnectorRow> data,
 
             @Schema(requiredMode = REQUIRED, description = "True when the Connect cluster has more than are listed.")
             boolean truncated,
@@ -105,9 +105,6 @@ public final class KafkaConnectViews {
             String type,
 
             @Schema(requiredMode = REQUIRED) String version) {}
-
-    public record PluginList(
-            @Schema(requiredMode = REQUIRED) List<ConnectPluginView> items) {}
 
     public record ConnectorCreateRequest(
             @Schema(requiredMode = REQUIRED) String name,

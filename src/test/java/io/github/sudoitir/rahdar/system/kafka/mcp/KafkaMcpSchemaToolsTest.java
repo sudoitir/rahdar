@@ -15,8 +15,7 @@ import io.github.sudoitir.openbroker.kafka.schema.CompatibilityLevel;
 import io.github.sudoitir.openbroker.kafka.schema.SchemaType;
 import io.github.sudoitir.openbroker.kafka.schema.Subject;
 import io.github.sudoitir.openbroker.kafka.schema.SubjectVersion;
-import io.github.sudoitir.openbroker.kafka.schema.Subjects;
-import io.github.sudoitir.openbroker.messaging.Cursor;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.plugin.McpToolDef;
 import io.github.sudoitir.rahdar.system.kafka.KafkaModule;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaBindings;
@@ -67,7 +66,7 @@ class KafkaMcpSchemaToolsTest {
 
     @Test
     void aReadDoesNotNeedAWrite() {
-        when(registry.subjects(eq(CLUSTER), any(), any())).thenReturn(new Subjects(List.of(), Optional.empty()));
+        when(registry.subjects(eq(CLUSTER), any(), any(), any())).thenReturn(CursorPage.of(List.of(), 100, null));
 
         assertThat(tools.kafkaSchemaSubjects(clusterId, null, null).isError()).isFalse();
         verify(reviews, never()).previewRegister(any(), any(), any(), any());
@@ -104,14 +103,13 @@ class KafkaMcpSchemaToolsTest {
 
     @Test
     void aPageCarriesTheRegistrysCursor() {
-        when(registry.subjects(CLUSTER, "c1", "orders"))
-                .thenReturn(new Subjects(List.of(), Optional.of(new Cursor("next-page"))));
+        when(registry.subjects(CLUSTER, "c1", "orders", null)).thenReturn(CursorPage.of(List.of(), 100, "next-page"));
 
         var page = tools.kafkaSchemaSubjects(clusterId, "c1", "orders");
 
         assertThat(page.isError()).isFalse();
         assertThat(page.content().toString()).contains("next-page");
-        verify(registry).subjects(CLUSTER, "c1", "orders");
+        verify(registry).subjects(CLUSTER, "c1", "orders", null);
     }
 
     @Test

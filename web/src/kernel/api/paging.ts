@@ -14,13 +14,25 @@ export interface PagedView<T> {
 
 /**
  * A page of a history that can be very long (`HistoryPage<T>` on the backend): by page number for the first
- * rows, then by the `next` cursor passed as `after`, which has no total.
+ * rows, then by the `next` cursor passed as `cursor`, which has no total.
  */
 export interface HistoryPage<T> extends PagedView<T> {
   /** The cursor of the page after this one; null on the last page. */
   next: string | null;
   /** Read from a replica that may be a little behind the primary. */
   mayLag: boolean;
+}
+
+/**
+ * A page of a list read by cursor alone (`CursorPage<T>` on the backend): no page number and no total. A list that says
+ * more than its rows extends it.
+ */
+export interface CursorPage<T> {
+  data: T[];
+  pageSize: number;
+  hasNext: boolean;
+  /** Passed as `cursor` for the page after this one; null on the last page. */
+  next: string | null;
 }
 
 /** The largest page the server allows (`ResourceQuery.MAX_SIZE`). */
@@ -76,6 +88,11 @@ export function useResource<T>(
     refetchInterval: 5_000,
     placeholderData: (prev) => prev,
   });
+}
+
+/** Rows in the envelope a list read by cursor answers with, for the fixtures that stand in for one. */
+export function cursorPaged<T>(data: T[], next: string | null = null): CursorPage<T> {
+  return { data, pageSize: 50, hasNext: next !== null, next };
 }
 
 /** Rows in the envelope every list endpoint answers with, for the fixtures that stand in for one. */

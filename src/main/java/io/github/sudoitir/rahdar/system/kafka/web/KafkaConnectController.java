@@ -1,8 +1,10 @@
 package io.github.sudoitir.rahdar.system.kafka.web;
 
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges;
 import io.github.sudoitir.rahdar.system.kafka.KafkaConnectors;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectPluginView;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorActionRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorActionResult;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorConfigRequest;
@@ -10,7 +12,6 @@ import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorCre
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorDetail;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorList;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.ConnectorPreviewView;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaConnectViews.PluginList;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,13 +34,17 @@ public class KafkaConnectController {
     private final KafkaConnectors connectors;
     private final KafkaConnectorChanges changes;
 
+    /**
+     * The connectors, failed ones first. They are not paged: {@code size} is how many the list holds (default 200, at
+     * most 500), and {@code truncated} says the Connect cluster has more.
+     */
     @GetMapping("/connectors")
     public ConnectorList list(
             @PathVariable UUID clusterId,
             @RequestParam(required = false) String state,
             @RequestParam(required = false) String q,
-            @RequestParam(required = false) Integer limit) {
-        return connectors.list(clusterId, state, q, limit);
+            @RequestParam(required = false) Integer size) {
+        return connectors.list(clusterId, state, q, size);
     }
 
     @GetMapping("/connectors/{name}")
@@ -48,8 +53,8 @@ public class KafkaConnectController {
     }
 
     @GetMapping("/plugins")
-    public PluginList plugins(@PathVariable UUID clusterId) {
-        return connectors.plugins(clusterId);
+    public PagedView<ConnectPluginView> plugins(@PathVariable UUID clusterId) {
+        return PagedView.whole(connectors.plugins(clusterId));
     }
 
     @PostMapping("/connectors:preview")

@@ -9,11 +9,16 @@
     "url" : "http://localhost",
     "description" : "Generated server url"
   } ],
+  "security" : [ {
+    "token" : [ ]
+  }, {
+    "session" : [ ]
+  } ],
   "paths" : {
     "/api/v1/users/{userId}/unlock" : {
       "put" : {
-        "tags" : [ "users-controller" ],
-        "operationId" : "unlock",
+        "tags" : [ "Users" ],
+        "operationId" : "usersUnlock",
         "parameters" : [ {
           "name" : "userId",
           "in" : "path",
@@ -128,8 +133,8 @@
     },
     "/api/v1/users/{userId}/disabled" : {
       "put" : {
-        "tags" : [ "users-controller" ],
-        "operationId" : "setDisabled",
+        "tags" : [ "Users" ],
+        "operationId" : "usersSetDisabled",
         "parameters" : [ {
           "name" : "userId",
           "in" : "path",
@@ -254,8 +259,8 @@
     },
     "/api/v1/teams/{teamId}" : {
       "get" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "get",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsGet",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -339,8 +344,8 @@
         }
       },
       "put" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "rename",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsRename",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -463,8 +468,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "delete",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsDelete",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -572,8 +577,8 @@
     },
     "/api/v1/teams/{teamId}/members/{memberId}" : {
       "put" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "changeMemberRole",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsChangeMemberRole",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -704,8 +709,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "removeMember",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsRemoveMember",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -821,8 +826,8 @@
     },
     "/api/v1/sql/saved/{id}" : {
       "put" : {
-        "tags" : [ "saved-query-controller" ],
-        "operationId" : "update",
+        "tags" : [ "Saved query" ],
+        "operationId" : "savedQueryUpdate",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -926,8 +931,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "saved-query-controller" ],
-        "operationId" : "delete_1",
+        "tags" : [ "Saved query" ],
+        "operationId" : "savedQueryDelete",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1016,8 +1021,8 @@
     },
     "/api/v1/roles/{roleId}" : {
       "put" : {
-        "tags" : [ "roles-controller" ],
-        "operationId" : "update_1",
+        "tags" : [ "Roles" ],
+        "operationId" : "rolesUpdate",
         "parameters" : [ {
           "name" : "roleId",
           "in" : "path",
@@ -1140,8 +1145,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "roles-controller" ],
-        "operationId" : "delete_2",
+        "tags" : [ "Roles" ],
+        "operationId" : "rolesDelete",
         "parameters" : [ {
           "name" : "roleId",
           "in" : "path",
@@ -1249,8 +1254,8 @@
     },
     "/api/v1/identity/providers/{providerId}/group-mappings/default-role" : {
       "put" : {
-        "tags" : [ "group-mapping-controller" ],
-        "operationId" : "setDefaultRole",
+        "tags" : [ "Group mapping" ],
+        "operationId" : "groupMappingSetDefaultRole",
         "parameters" : [ {
           "name" : "providerId",
           "in" : "path",
@@ -1374,8 +1379,8 @@
     },
     "/api/v1/governance/rules/{ruleId}" : {
       "put" : {
-        "tags" : [ "governance-controller" ],
-        "operationId" : "update_2",
+        "tags" : [ "Governance" ],
+        "operationId" : "governanceUpdate",
         "parameters" : [ {
           "name" : "ruleId",
           "in" : "path",
@@ -1479,8 +1484,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "governance-controller" ],
-        "operationId" : "delete_3",
+        "tags" : [ "Governance" ],
+        "operationId" : "governanceDelete",
         "parameters" : [ {
           "name" : "ruleId",
           "in" : "path",
@@ -1569,8 +1574,8 @@
     },
     "/api/v1/environments/{environmentId}" : {
       "put" : {
-        "tags" : [ "environments-controller" ],
-        "operationId" : "update_3",
+        "tags" : [ "Environments" ],
+        "operationId" : "environmentsUpdate",
         "parameters" : [ {
           "name" : "environmentId",
           "in" : "path",
@@ -1693,8 +1698,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "environments-controller" ],
-        "operationId" : "delete_4",
+        "tags" : [ "Environments" ],
+        "operationId" : "environmentsDelete",
         "parameters" : [ {
           "name" : "environmentId",
           "in" : "path",
@@ -1802,8 +1807,8 @@
     },
     "/api/v1/data/stores/{id}" : {
       "put" : {
-        "tags" : [ "data-controller" ],
-        "operationId" : "update_4",
+        "tags" : [ "Data" ],
+        "operationId" : "dataUpdate",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -1920,8 +1925,8 @@
     },
     "/api/v1/clusters/{clusterId}/rr/expectations/{expectationId}" : {
       "put" : {
-        "tags" : [ "request-reply-controller" ],
-        "operationId" : "updateExpectation",
+        "tags" : [ "Request reply" ],
+        "operationId" : "requestReplyUpdateExpectation",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -2033,8 +2038,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "request-reply-controller" ],
-        "operationId" : "deleteExpectation",
+        "tags" : [ "Request reply" ],
+        "operationId" : "requestReplyDeleteExpectation",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -2131,8 +2136,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/topic-permissions/{vhost}/{user}/{exchange}" : {
       "put" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "setTopicPermission",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqSetTopicPermission",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -2276,8 +2281,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "clearTopicPermission",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqClearTopicPermission",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -2420,8 +2425,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/topic-permissions/{vhost}/{user}/{exchange}:preview" : {
       "put" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewSetTopicPermission",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewSetTopicPermission",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -2546,8 +2551,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewClearTopicPermission",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewClearTopicPermission",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -2664,8 +2669,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/policies/{vhost}/{name}" : {
       "put" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "setPolicy",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqSetPolicy",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -2802,8 +2807,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "clearPolicy",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqClearPolicy",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -2939,8 +2944,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/policies/{vhost}/{name}:preview" : {
       "put" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewSetPolicy",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewSetPolicy",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -3058,8 +3063,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewClearPolicy",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewClearPolicy",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -3169,8 +3174,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/permissions/{vhost}/{user}" : {
       "put" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "setPermission",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqSetPermission",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -3307,8 +3312,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "clearPermission",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqClearPermission",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -3444,8 +3449,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/permissions/{vhost}/{user}:preview" : {
       "put" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewSetPermission",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewSetPermission",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -3563,8 +3568,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewClearPermission",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewClearPermission",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -3674,8 +3679,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/schemas/bindings" : {
       "get" : {
-        "tags" : [ "kafka-schema-controller" ],
-        "operationId" : "bindings",
+        "tags" : [ "Kafka schema" ],
+        "operationId" : "kafkaSchemaBindings",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -3691,7 +3696,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/SchemaBindingPage"
+                  "$ref" : "#/components/schemas/PagedViewSchemaBinding"
                 }
               }
             }
@@ -3759,8 +3764,8 @@
         }
       },
       "put" : {
-        "tags" : [ "kafka-schema-controller" ],
-        "operationId" : "bind",
+        "tags" : [ "Kafka schema" ],
+        "operationId" : "kafkaSchemaBind",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -3885,8 +3890,8 @@
     },
     "/api/v1/clusters/{clusterId}/environment" : {
       "put" : {
-        "tags" : [ "environments-controller" ],
-        "operationId" : "assign",
+        "tags" : [ "Environments" ],
+        "operationId" : "environmentsAssign",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -4004,8 +4009,8 @@
     },
     "/api/v1/clusters/{clusterId}/dead-letters/rules/{ruleId}" : {
       "put" : {
-        "tags" : [ "dead-letter-controller" ],
-        "operationId" : "switchRule",
+        "tags" : [ "Dead letter" ],
+        "operationId" : "deadLetterSwitchRule",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -4116,8 +4121,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "dead-letter-controller" ],
-        "operationId" : "removeRule",
+        "tags" : [ "Dead letter" ],
+        "operationId" : "deadLetterRemoveRule",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -4213,8 +4218,8 @@
     },
     "/api/v1/clusters/{clusterId}/dead-letters/mappings" : {
       "get" : {
-        "tags" : [ "dead-letter-controller" ],
-        "operationId" : "mappings",
+        "tags" : [ "Dead letter" ],
+        "operationId" : "deadLetterMappings",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -4314,8 +4319,8 @@
         }
       },
       "put" : {
-        "tags" : [ "dead-letter-controller" ],
-        "operationId" : "map",
+        "tags" : [ "Dead letter" ],
+        "operationId" : "deadLetterMap",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -4421,8 +4426,8 @@
     },
     "/api/v1/clusters/{clusterId}/dead-letters/exclusions" : {
       "get" : {
-        "tags" : [ "dead-letter-controller" ],
-        "operationId" : "exclusions",
+        "tags" : [ "Dead letter" ],
+        "operationId" : "deadLetterExclusions",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -4522,8 +4527,8 @@
         }
       },
       "put" : {
-        "tags" : [ "dead-letter-controller" ],
-        "operationId" : "exclude",
+        "tags" : [ "Dead letter" ],
+        "operationId" : "deadLetterExclude",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -4627,8 +4632,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "dead-letter-controller" ],
-        "operationId" : "include",
+        "tags" : [ "Dead letter" ],
+        "operationId" : "deadLetterInclude",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -4724,8 +4729,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config" : {
       "get" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "get_1",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigGet",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -4809,8 +4814,8 @@
         }
       },
       "put" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "save",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigSave",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -4916,8 +4921,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/bridge-credentials/{ref}" : {
       "put" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "setBridgeCredential",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigSetBridgeCredential",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -5021,8 +5026,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "forgetBridgeCredential",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigForgetBridgeCredential",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -5118,8 +5123,8 @@
     },
     "/api/v1/clusters/{clusterId}/alerts/rules/{ruleId}" : {
       "put" : {
-        "tags" : [ "alerts-controller" ],
-        "operationId" : "updateRule",
+        "tags" : [ "Alerts" ],
+        "operationId" : "alertsUpdateRule",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -5231,8 +5236,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "alerts-controller" ],
-        "operationId" : "deleteRule",
+        "tags" : [ "Alerts" ],
+        "operationId" : "alertsDeleteRule",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -5329,8 +5334,8 @@
     },
     "/api/v1/channels/{channelId}" : {
       "put" : {
-        "tags" : [ "notification-channels-controller" ],
-        "operationId" : "update_5",
+        "tags" : [ "Notification channels" ],
+        "operationId" : "notificationChannelsUpdate",
         "parameters" : [ {
           "name" : "channelId",
           "in" : "path",
@@ -5434,8 +5439,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "notification-channels-controller" ],
-        "operationId" : "delete_5",
+        "tags" : [ "Notification channels" ],
+        "operationId" : "notificationChannelsDelete",
         "parameters" : [ {
           "name" : "channelId",
           "in" : "path",
@@ -5524,8 +5529,8 @@
     },
     "/api/v1/admin/plugins/{id}/license" : {
       "put" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "uploadLicense",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminUploadLicense",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -5637,8 +5642,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "removeLicense",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminRemoveLicense",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -5745,8 +5750,8 @@
     },
     "/api/v1/admin/plugins/upload" : {
       "put" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "upload",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminUpload",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -5834,8 +5839,8 @@
     },
     "/api/v1/admin/plugins/trust-policy" : {
       "put" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "trustPolicy",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminTrustPolicy",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -5945,8 +5950,8 @@
     },
     "/api/v1/users" : {
       "get" : {
-        "tags" : [ "users-controller" ],
-        "operationId" : "list",
+        "tags" : [ "Users" ],
+        "operationId" : "usersList",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -6038,8 +6043,8 @@
         }
       },
       "post" : {
-        "tags" : [ "users-controller" ],
-        "operationId" : "create",
+        "tags" : [ "Users" ],
+        "operationId" : "usersCreate",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -6156,8 +6161,8 @@
     },
     "/api/v1/users/{userId}/grants" : {
       "post" : {
-        "tags" : [ "users-controller" ],
-        "operationId" : "addGrant",
+        "tags" : [ "Users" ],
+        "operationId" : "usersAddGrant",
         "parameters" : [ {
           "name" : "userId",
           "in" : "path",
@@ -6275,8 +6280,8 @@
     },
     "/api/v1/tokens" : {
       "get" : {
-        "tags" : [ "tokens-controller" ],
-        "operationId" : "list_1",
+        "tags" : [ "Tokens" ],
+        "operationId" : "tokensList",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -6368,8 +6373,8 @@
         }
       },
       "post" : {
-        "tags" : [ "tokens-controller" ],
-        "operationId" : "create_1",
+        "tags" : [ "Tokens" ],
+        "operationId" : "tokensCreate",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -6486,8 +6491,8 @@
     },
     "/api/v1/tokens/{tokenId}/rotate" : {
       "post" : {
-        "tags" : [ "tokens-controller" ],
-        "operationId" : "rotate",
+        "tags" : [ "Tokens" ],
+        "operationId" : "tokensRotate",
         "parameters" : [ {
           "name" : "tokenId",
           "in" : "path",
@@ -6583,8 +6588,8 @@
     },
     "/api/v1/teams" : {
       "get" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "list_2",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsList",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -6676,8 +6681,8 @@
         }
       },
       "post" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "create_2",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsCreate",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -6794,8 +6799,8 @@
     },
     "/api/v1/teams/{teamId}/shares" : {
       "post" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "addShare",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsAddShare",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -6920,8 +6925,8 @@
     },
     "/api/v1/teams/{teamId}/patterns" : {
       "post" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "addPattern",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsAddPattern",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -7046,8 +7051,8 @@
     },
     "/api/v1/teams/{teamId}/members" : {
       "post" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "addMember",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsAddMember",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -7172,8 +7177,8 @@
     },
     "/api/v1/sql/verify" : {
       "post" : {
-        "tags" : [ "sql-controller" ],
-        "operationId" : "verify",
+        "tags" : [ "SQL" ],
+        "operationId" : "sqlVerify",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -7271,8 +7276,8 @@
     },
     "/api/v1/sql/saved" : {
       "get" : {
-        "tags" : [ "saved-query-controller" ],
-        "operationId" : "list_3",
+        "tags" : [ "Saved query" ],
+        "operationId" : "savedQueryList",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -7347,8 +7352,8 @@
         }
       },
       "post" : {
-        "tags" : [ "saved-query-controller" ],
-        "operationId" : "create_3",
+        "tags" : [ "Saved query" ],
+        "operationId" : "savedQueryCreate",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -7446,8 +7451,8 @@
     },
     "/api/v1/sql/query" : {
       "post" : {
-        "tags" : [ "sql-controller" ],
-        "operationId" : "query",
+        "tags" : [ "SQL" ],
+        "operationId" : "sqlQuery",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -7545,8 +7550,8 @@
     },
     "/api/v1/sql/queries/{queryId}/stop" : {
       "post" : {
-        "tags" : [ "sql-controller" ],
-        "operationId" : "stop",
+        "tags" : [ "SQL" ],
+        "operationId" : "sqlStop",
         "parameters" : [ {
           "name" : "queryId",
           "in" : "path",
@@ -7635,8 +7640,8 @@
     },
     "/api/v1/sql/plan" : {
       "post" : {
-        "tags" : [ "sql-controller" ],
-        "operationId" : "plan",
+        "tags" : [ "SQL" ],
+        "operationId" : "sqlPlan",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -7734,8 +7739,8 @@
     },
     "/api/v1/sql/fields" : {
       "post" : {
-        "tags" : [ "sql-controller" ],
-        "operationId" : "fields",
+        "tags" : [ "SQL" ],
+        "operationId" : "sqlFields",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -7833,8 +7838,8 @@
     },
     "/api/v1/settings/secrets/rotations" : {
       "post" : {
-        "tags" : [ "secrets-controller" ],
-        "operationId" : "rotate_1",
+        "tags" : [ "Secrets" ],
+        "operationId" : "secretsRotate",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -7935,8 +7940,8 @@
     },
     "/api/v1/settings/changes" : {
       "post" : {
-        "tags" : [ "settings-controller" ],
-        "operationId" : "apply",
+        "tags" : [ "Settings" ],
+        "operationId" : "settingsApply",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -8046,8 +8051,8 @@
     },
     "/api/v1/settings/changes/preview" : {
       "post" : {
-        "tags" : [ "settings-controller" ],
-        "operationId" : "preview",
+        "tags" : [ "Settings" ],
+        "operationId" : "settingsPreview",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -8145,8 +8150,8 @@
     },
     "/api/v1/roles" : {
       "get" : {
-        "tags" : [ "roles-controller" ],
-        "operationId" : "list_4",
+        "tags" : [ "Roles" ],
+        "operationId" : "rolesList",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -8238,8 +8243,8 @@
         }
       },
       "post" : {
-        "tags" : [ "roles-controller" ],
-        "operationId" : "create_4",
+        "tags" : [ "Roles" ],
+        "operationId" : "rolesCreate",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -8356,8 +8361,8 @@
     },
     "/api/v1/operations/types/{type}/run" : {
       "post" : {
-        "tags" : [ "operation-controller" ],
-        "operationId" : "run",
+        "tags" : [ "Operation" ],
+        "operationId" : "operationRun",
         "parameters" : [ {
           "name" : "type",
           "in" : "path",
@@ -8481,8 +8486,8 @@
     },
     "/api/v1/operations/types/{type}/preview" : {
       "post" : {
-        "tags" : [ "operation-controller" ],
-        "operationId" : "preview_1",
+        "tags" : [ "Operation" ],
+        "operationId" : "operationPreview",
         "parameters" : [ {
           "name" : "type",
           "in" : "path",
@@ -8587,8 +8592,8 @@
     },
     "/api/v1/inbox/read" : {
       "post" : {
-        "tags" : [ "inbox-controller" ],
-        "operationId" : "read",
+        "tags" : [ "Inbox" ],
+        "operationId" : "inboxRead",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -8686,8 +8691,8 @@
     },
     "/api/v1/identity/providers/{providerId}/group-mappings" : {
       "get" : {
-        "tags" : [ "group-mapping-controller" ],
-        "operationId" : "list_5",
+        "tags" : [ "Group mapping" ],
+        "operationId" : "groupMappingList",
         "parameters" : [ {
           "name" : "providerId",
           "in" : "path",
@@ -8770,8 +8775,8 @@
         }
       },
       "post" : {
-        "tags" : [ "group-mapping-controller" ],
-        "operationId" : "create_5",
+        "tags" : [ "Group mapping" ],
+        "operationId" : "groupMappingCreate",
         "parameters" : [ {
           "name" : "providerId",
           "in" : "path",
@@ -8895,8 +8900,8 @@
     },
     "/api/v1/held-operations/{id}/decision" : {
       "post" : {
-        "tags" : [ "held-operation-controller" ],
-        "operationId" : "decide",
+        "tags" : [ "Held operation" ],
+        "operationId" : "heldOperationDecide",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -9002,8 +9007,8 @@
     },
     "/api/v1/held-operations/{id}/cancel" : {
       "post" : {
-        "tags" : [ "held-operation-controller" ],
-        "operationId" : "cancel",
+        "tags" : [ "Held operation" ],
+        "operationId" : "heldOperationCancel",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -9099,8 +9104,8 @@
     },
     "/api/v1/governance/rules" : {
       "get" : {
-        "tags" : [ "governance-controller" ],
-        "operationId" : "rules",
+        "tags" : [ "Governance" ],
+        "operationId" : "governanceRules",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -9192,8 +9197,8 @@
         }
       },
       "post" : {
-        "tags" : [ "governance-controller" ],
-        "operationId" : "create_6",
+        "tags" : [ "Governance" ],
+        "operationId" : "governanceCreate",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -9291,8 +9296,8 @@
     },
     "/api/v1/governance/findings/{findingId}/dismiss" : {
       "post" : {
-        "tags" : [ "governance-controller" ],
-        "operationId" : "dismiss",
+        "tags" : [ "Governance" ],
+        "operationId" : "governanceDismiss",
         "parameters" : [ {
           "name" : "findingId",
           "in" : "path",
@@ -9388,8 +9393,8 @@
     },
     "/api/v1/governance/findings/{findingId}/confirm" : {
       "post" : {
-        "tags" : [ "governance-controller" ],
-        "operationId" : "confirm",
+        "tags" : [ "Governance" ],
+        "operationId" : "governanceConfirm",
         "parameters" : [ {
           "name" : "findingId",
           "in" : "path",
@@ -9485,8 +9490,8 @@
     },
     "/api/v1/environments" : {
       "get" : {
-        "tags" : [ "environments-controller" ],
-        "operationId" : "list_6",
+        "tags" : [ "Environments" ],
+        "operationId" : "environmentsList",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -9578,8 +9583,8 @@
         }
       },
       "post" : {
-        "tags" : [ "environments-controller" ],
-        "operationId" : "create_7",
+        "tags" : [ "Environments" ],
+        "operationId" : "environmentsCreate",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -9696,8 +9701,8 @@
     },
     "/api/v1/diagnostics/console-errors" : {
       "post" : {
-        "tags" : [ "diagnostics-controller" ],
-        "operationId" : "consoleError",
+        "tags" : [ "Diagnostics" ],
+        "operationId" : "diagnosticsConsoleError",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -9785,8 +9790,8 @@
     },
     "/api/v1/data/stores/{id}/preview" : {
       "post" : {
-        "tags" : [ "data-controller" ],
-        "operationId" : "preview_2",
+        "tags" : [ "Data" ],
+        "operationId" : "dataPreview",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -9891,8 +9896,8 @@
     },
     "/api/v1/clusters" : {
       "get" : {
-        "tags" : [ "cluster-controller" ],
-        "operationId" : "list_7",
+        "tags" : [ "Cluster" ],
+        "operationId" : "clusterList",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -9984,8 +9989,8 @@
         }
       },
       "post" : {
-        "tags" : [ "cluster-controller" ],
-        "operationId" : "register",
+        "tags" : [ "Cluster" ],
+        "operationId" : "clusterRegister",
         "parameters" : [ {
           "name" : "dryRun",
           "in" : "query",
@@ -10120,8 +10125,8 @@
     },
     "/api/v1/clusters/{clusterId}/transfers/runs/{runId}/stop" : {
       "post" : {
-        "tags" : [ "transfer-controller" ],
-        "operationId" : "stop_1",
+        "tags" : [ "Transfer" ],
+        "operationId" : "transferStop",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -10225,8 +10230,8 @@
     },
     "/api/v1/clusters/{clusterId}/transfers/runs/{runId}/return" : {
       "post" : {
-        "tags" : [ "transfer-controller" ],
-        "operationId" : "returnToSource",
+        "tags" : [ "Transfer" ],
+        "operationId" : "transferReturnToSource",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -10330,8 +10335,8 @@
     },
     "/api/v1/clusters/{clusterId}/transfers/runs/{runId}/resume" : {
       "post" : {
-        "tags" : [ "transfer-controller" ],
-        "operationId" : "resume",
+        "tags" : [ "Transfer" ],
+        "operationId" : "transferResume",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -10435,8 +10440,8 @@
     },
     "/api/v1/clusters/{clusterId}/transfers/runs/{runId}/execute" : {
       "post" : {
-        "tags" : [ "transfer-controller" ],
-        "operationId" : "execute",
+        "tags" : [ "Transfer" ],
+        "operationId" : "transferExecute",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -10563,8 +10568,8 @@
     },
     "/api/v1/clusters/{clusterId}/transfers/preview" : {
       "post" : {
-        "tags" : [ "transfer-controller" ],
-        "operationId" : "preview_3",
+        "tags" : [ "Transfer" ],
+        "operationId" : "transferPreview",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -10670,8 +10675,8 @@
     },
     "/api/v1/clusters/{clusterId}/transfers/orphans/return" : {
       "post" : {
-        "tags" : [ "transfer-controller" ],
-        "operationId" : "returnOrphan",
+        "tags" : [ "Transfer" ],
+        "operationId" : "transferReturnOrphan",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -10777,8 +10782,8 @@
     },
     "/api/v1/clusters/{clusterId}/subscriptions" : {
       "get" : {
-        "tags" : [ "cluster-resource-controller" ],
-        "operationId" : "subscriptions",
+        "tags" : [ "Cluster resource" ],
+        "operationId" : "clusterResourceSubscriptions",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -10788,11 +10793,34 @@
             "format" : "uuid"
           }
         }, {
-          "name" : "query",
+          "name" : "q",
           "in" : "query",
-          "required" : true,
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/ResourceQuery"
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -10869,8 +10897,8 @@
         }
       },
       "post" : {
-        "tags" : [ "resource-lifecycle-controller" ],
-        "operationId" : "createSubscription",
+        "tags" : [ "Resource lifecycle" ],
+        "operationId" : "resourceLifecycleCreateSubscription",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -10984,8 +11012,8 @@
     },
     "/api/v1/clusters/{clusterId}/sql/index" : {
       "get" : {
-        "tags" : [ "sql-index-controller" ],
-        "operationId" : "list_8",
+        "tags" : [ "SQL index" ],
+        "operationId" : "sqlIndexList",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -11085,8 +11113,8 @@
         }
       },
       "post" : {
-        "tags" : [ "sql-index-controller" ],
-        "operationId" : "create_8",
+        "tags" : [ "SQL index" ],
+        "operationId" : "sqlIndexPreview",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -11196,8 +11224,8 @@
     },
     "/api/v1/clusters/{clusterId}/rr/expectations" : {
       "get" : {
-        "tags" : [ "request-reply-controller" ],
-        "operationId" : "listExpectations",
+        "tags" : [ "Request reply" ],
+        "operationId" : "requestReplyListExpectations",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -11297,8 +11325,8 @@
         }
       },
       "post" : {
-        "tags" : [ "request-reply-controller" ],
-        "operationId" : "createExpectation",
+        "tags" : [ "Request reply" ],
+        "operationId" : "requestReplyCreateExpectation",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -11404,8 +11432,8 @@
     },
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}:resume" : {
       "post" : {
-        "tags" : [ "resource-lifecycle-controller" ],
-        "operationId" : "resume_1",
+        "tags" : [ "Resource lifecycle" ],
+        "operationId" : "resourceLifecycleResume",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -11523,8 +11551,8 @@
     },
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}:reset-counters" : {
       "post" : {
-        "tags" : [ "resource-lifecycle-controller" ],
-        "operationId" : "resetCounters",
+        "tags" : [ "Resource lifecycle" ],
+        "operationId" : "resourceLifecycleResetCounters",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -11642,8 +11670,8 @@
     },
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}:purge" : {
       "post" : {
-        "tags" : [ "message-controller" ],
-        "operationId" : "purge",
+        "tags" : [ "Message" ],
+        "operationId" : "messagePurge",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -11802,8 +11830,8 @@
     },
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}:pause" : {
       "post" : {
-        "tags" : [ "resource-lifecycle-controller" ],
-        "operationId" : "pause",
+        "tags" : [ "Resource lifecycle" ],
+        "operationId" : "resourceLifecyclePause",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -11921,8 +11949,8 @@
     },
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}:close" : {
       "post" : {
-        "tags" : [ "connection-control-controller" ],
-        "operationId" : "close",
+        "tags" : [ "Connection control" ],
+        "operationId" : "connectionControlClose",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -12056,8 +12084,8 @@
     },
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/messages" : {
       "get" : {
-        "tags" : [ "message-controller" ],
-        "operationId" : "browse",
+        "tags" : [ "Message" ],
+        "operationId" : "messageBrowse",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -12215,8 +12243,8 @@
         }
       },
       "post" : {
-        "tags" : [ "message-controller" ],
-        "operationId" : "send",
+        "tags" : [ "Message" ],
+        "operationId" : "messageSend",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -12368,8 +12396,8 @@
     },
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/messages:{action}" : {
       "post" : {
-        "tags" : [ "message-controller" ],
-        "operationId" : "action",
+        "tags" : [ "Message" ],
+        "operationId" : "messageAction",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -12545,8 +12573,8 @@
     },
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/messages/tail" : {
       "post" : {
-        "tags" : [ "log-tail-controller" ],
-        "operationId" : "tail",
+        "tags" : [ "Log tail" ],
+        "operationId" : "logTailTail",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -12666,7 +12694,7 @@
     },
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/messages/produce" : {
       "post" : {
-        "tags" : [ "produce-controller" ],
+        "tags" : [ "Produce" ],
         "operationId" : "produce",
         "parameters" : [ {
           "name" : "clusterId",
@@ -12810,8 +12838,8 @@
     },
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/messages/produce/preview" : {
       "post" : {
-        "tags" : [ "produce-controller" ],
-        "operationId" : "preview_4",
+        "tags" : [ "Produce" ],
+        "operationId" : "producePreview",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -12931,8 +12959,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/vhosts" : {
       "get" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "vhosts",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqVhosts",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -12949,7 +12977,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -13031,8 +13059,8 @@
         }
       },
       "post" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "createVhost",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqCreateVhost",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -13157,8 +13185,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/vhosts:preview" : {
       "post" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewCreateVhost",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewCreateVhost",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -13264,8 +13292,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/queues" : {
       "post" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "createQueue",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqCreateQueue",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -13371,8 +13399,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/queues:preview" : {
       "post" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewCreateQueue",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewCreateQueue",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -13478,8 +13506,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/exchanges" : {
       "post" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "createExchange",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqCreateExchange",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -13585,8 +13613,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/exchanges:preview" : {
       "post" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewCreateExchange",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewCreateExchange",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -13692,8 +13720,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/bindings" : {
       "get" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "bindings_1",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqBindings",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -13731,7 +13759,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -13745,7 +13773,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/BindingPage"
+                  "$ref" : "#/components/schemas/CursorPageBinding"
                 }
               }
             }
@@ -13813,8 +13841,8 @@
         }
       },
       "post" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "createBinding",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqCreateBinding",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -13939,8 +13967,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/bindings:preview" : {
       "post" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewCreateBinding",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewCreateBinding",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -14046,8 +14074,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/transactions/{id}:abort" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "abort",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaAbort",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -14179,8 +14207,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/transactions/{id}:abort-preview" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "previewAbort",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaPreviewAbort",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -14283,8 +14311,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/topics:create" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "create_9",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaCreate",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -14409,8 +14437,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/topics:create-preview" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "previewCreate",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaPreviewCreate",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -14516,8 +14544,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/topics/{topic}:partitions" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "increasePartitions",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaIncreasePartitions",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -14649,8 +14677,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/topics/{topic}:partitions-preview" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "previewPartitions",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaPreviewPartitions",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -14763,8 +14791,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/topics/{topic}:delete" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "deleteTopic",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaDeleteTopic",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -14896,8 +14924,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/topics/{topic}:delete-preview" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "previewDelete",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaPreviewDelete",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -15000,8 +15028,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/topics/{topic}/partitions/{partition}:reassign" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "reassign",
+        "tags" : [ "Kafka replication" ],
+        "operationId" : "kafkaReplicationReassign",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -15141,8 +15169,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/topics/{topic}/partitions/{partition}:reassign-preview" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "previewReassign",
+        "tags" : [ "Kafka replication" ],
+        "operationId" : "kafkaReplicationPreviewReassign",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -15263,8 +15291,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/topics/{topic}/config:preview" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "previewConfig",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaPreviewConfig",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -15377,8 +15405,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/topics/{topic}/config:apply" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "applyConfig",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaApplyConfig",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -15510,8 +15538,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/schemas:register" : {
       "post" : {
-        "tags" : [ "kafka-schema-controller" ],
-        "operationId" : "register_1",
+        "tags" : [ "Kafka schema" ],
+        "operationId" : "kafkaSchemaRegister",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -15636,8 +15664,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/schemas:register-preview" : {
       "post" : {
-        "tags" : [ "kafka-schema-controller" ],
-        "operationId" : "previewRegister",
+        "tags" : [ "Kafka schema" ],
+        "operationId" : "kafkaSchemaPreviewRegister",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -15743,8 +15771,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/schemas:default-compatibility" : {
       "post" : {
-        "tags" : [ "kafka-schema-controller" ],
-        "operationId" : "setDefault",
+        "tags" : [ "Kafka schema" ],
+        "operationId" : "kafkaSchemaSetDefault",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -15870,8 +15898,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/schemas:default-compatibility-preview" : {
       "post" : {
-        "tags" : [ "kafka-schema-controller" ],
-        "operationId" : "previewDefault",
+        "tags" : [ "Kafka schema" ],
+        "operationId" : "kafkaSchemaPreviewDefault",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -15977,8 +16005,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/schemas/{subject}:delete-preview" : {
       "post" : {
-        "tags" : [ "kafka-schema-controller" ],
-        "operationId" : "previewDelete_1",
+        "tags" : [ "Kafka schema" ],
+        "operationId" : "kafkaSchemaPreviewDelete",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -16091,8 +16119,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/schemas/{subject}:compatibility" : {
       "post" : {
-        "tags" : [ "kafka-schema-controller" ],
-        "operationId" : "setCompatibility",
+        "tags" : [ "Kafka schema" ],
+        "operationId" : "kafkaSchemaSetCompatibility",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -16225,8 +16253,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/schemas/{subject}:compatibility-preview" : {
       "post" : {
-        "tags" : [ "kafka-schema-controller" ],
-        "operationId" : "previewCompatibility",
+        "tags" : [ "Kafka schema" ],
+        "operationId" : "kafkaSchemaPreviewCompatibility",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -16339,8 +16367,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/schemas/bindings:preview" : {
       "post" : {
-        "tags" : [ "kafka-schema-controller" ],
-        "operationId" : "previewBinding",
+        "tags" : [ "Kafka schema" ],
+        "operationId" : "kafkaSchemaPreviewBinding",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -16446,8 +16474,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/replication:elect" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "elect",
+        "tags" : [ "Kafka replication" ],
+        "operationId" : "kafkaReplicationElect",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -16572,8 +16600,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/replication:elect-preview" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "previewElection",
+        "tags" : [ "Kafka replication" ],
+        "operationId" : "kafkaReplicationPreviewElection",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -16679,8 +16707,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/reassignments:cancel" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "cancel_1",
+        "tags" : [ "Kafka replication" ],
+        "operationId" : "kafkaReplicationCancel",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -16805,8 +16833,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/reassignments:cancel-preview" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "previewCancel",
+        "tags" : [ "Kafka replication" ],
+        "operationId" : "kafkaReplicationPreviewCancel",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -16912,8 +16940,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/quotas:preview" : {
       "post" : {
-        "tags" : [ "kafka-quota-controller" ],
-        "operationId" : "preview_5",
+        "tags" : [ "Kafka quota" ],
+        "operationId" : "kafkaQuotaPreview",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -17019,8 +17047,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/quotas:apply" : {
       "post" : {
-        "tags" : [ "kafka-quota-controller" ],
-        "operationId" : "apply_1",
+        "tags" : [ "Kafka quota" ],
+        "operationId" : "kafkaQuotaApply",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -17145,8 +17173,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/hanging-transactions:find" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "findHanging",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaFindHanging",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -17170,7 +17198,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -17194,7 +17222,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/HangingPage"
+                  "$ref" : "#/components/schemas/CursorPageHangingTransaction"
                 }
               }
             }
@@ -17264,8 +17292,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/hanging-transactions:abort" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "abortHanging",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaAbortHanging",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -17390,8 +17418,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/hanging-transactions:abort-preview" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "previewHangingAbort",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaPreviewHangingAbort",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -17497,8 +17525,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/groups/{group}:delete" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "deleteGroup",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaDeleteGroup",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -17630,8 +17658,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/groups/{group}:delete-preview" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "previewDeleteGroup",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaPreviewDeleteGroup",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -17734,8 +17762,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/groups/{group}/offsets:reset" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "resetOffsets",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaResetOffsets",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -17867,8 +17895,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/groups/{group}/offsets:preview" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "previewOffsets",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaPreviewOffsets",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -17981,8 +18009,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/connect/connectors:preview" : {
       "post" : {
-        "tags" : [ "kafka-connect-controller" ],
-        "operationId" : "previewCreate_1",
+        "tags" : [ "Kafka connect" ],
+        "operationId" : "kafkaConnectPreviewCreate",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -18088,8 +18116,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/connect/connectors:apply" : {
       "post" : {
-        "tags" : [ "kafka-connect-controller" ],
-        "operationId" : "applyCreate",
+        "tags" : [ "Kafka connect" ],
+        "operationId" : "kafkaConnectApplyCreate",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -18214,8 +18242,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/connect/connectors/{name}:preview" : {
       "post" : {
-        "tags" : [ "kafka-connect-controller" ],
-        "operationId" : "previewAction",
+        "tags" : [ "Kafka connect" ],
+        "operationId" : "kafkaConnectPreviewAction",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -18328,8 +18356,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/connect/connectors/{name}:apply" : {
       "post" : {
-        "tags" : [ "kafka-connect-controller" ],
-        "operationId" : "applyAction",
+        "tags" : [ "Kafka connect" ],
+        "operationId" : "kafkaConnectApplyAction",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -18461,8 +18489,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/connect/connectors/{name}/config:preview" : {
       "post" : {
-        "tags" : [ "kafka-connect-controller" ],
-        "operationId" : "previewUpdate",
+        "tags" : [ "Kafka connect" ],
+        "operationId" : "kafkaConnectPreviewUpdate",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -18575,8 +18603,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/connect/connectors/{name}/config:apply" : {
       "post" : {
-        "tags" : [ "kafka-connect-controller" ],
-        "operationId" : "applyUpdate",
+        "tags" : [ "Kafka connect" ],
+        "operationId" : "kafkaConnectApplyUpdate",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -18708,8 +18736,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/brokers/{broker}/config:preview" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "previewConfig_1",
+        "tags" : [ "Kafka broker" ],
+        "operationId" : "kafkaBrokerPreviewConfig",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -18822,8 +18850,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/brokers/{broker}/config:apply" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "applyConfig_1",
+        "tags" : [ "Kafka broker" ],
+        "operationId" : "kafkaBrokerApplyConfig",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -18955,8 +18983,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/acls:preview" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "previewAcls",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaPreviewAcls",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -19062,8 +19090,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/acls:apply" : {
       "post" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "applyAcls",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaApplyAcls",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -19188,8 +19216,8 @@
     },
     "/api/v1/clusters/{clusterId}/features/write-evidence/reset" : {
       "post" : {
-        "tags" : [ "cluster-controller" ],
-        "operationId" : "resetWriteEvidence",
+        "tags" : [ "Cluster" ],
+        "operationId" : "clusterResetWriteEvidence",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -19285,8 +19313,8 @@
     },
     "/api/v1/clusters/{clusterId}/destinations" : {
       "get" : {
-        "tags" : [ "cluster-resource-controller" ],
-        "operationId" : "destinations",
+        "tags" : [ "Cluster resource" ],
+        "operationId" : "clusterResourceDestinations",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -19296,11 +19324,34 @@
             "format" : "uuid"
           }
         }, {
-          "name" : "query",
+          "name" : "q",
           "in" : "query",
-          "required" : true,
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/ResourceQuery"
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -19377,8 +19428,8 @@
         }
       },
       "post" : {
-        "tags" : [ "resource-lifecycle-controller" ],
-        "operationId" : "createDestination",
+        "tags" : [ "Resource lifecycle" ],
+        "operationId" : "resourceLifecycleCreateDestination",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -19511,8 +19562,8 @@
     },
     "/api/v1/clusters/{clusterId}/destinations/{kind}/{path}:truncate" : {
       "post" : {
-        "tags" : [ "resource-lifecycle-controller" ],
-        "operationId" : "truncate",
+        "tags" : [ "Resource lifecycle" ],
+        "operationId" : "resourceLifecycleTruncate",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -19659,8 +19710,8 @@
     },
     "/api/v1/clusters/{clusterId}/dead-letters/rules" : {
       "get" : {
-        "tags" : [ "dead-letter-controller" ],
-        "operationId" : "rules_1",
+        "tags" : [ "Dead letter" ],
+        "operationId" : "deadLetterRules",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -19760,8 +19811,8 @@
         }
       },
       "post" : {
-        "tags" : [ "dead-letter-controller" ],
-        "operationId" : "addRule",
+        "tags" : [ "Dead letter" ],
+        "operationId" : "deadLetterAddRule",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -19867,8 +19918,8 @@
     },
     "/api/v1/clusters/{clusterId}/bulk/runs/{runId}/stop" : {
       "post" : {
-        "tags" : [ "bulk-controller" ],
-        "operationId" : "stop_2",
+        "tags" : [ "Bulk" ],
+        "operationId" : "bulkStop",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -19972,8 +20023,8 @@
     },
     "/api/v1/clusters/{clusterId}/bulk/runs/{runId}/execute" : {
       "post" : {
-        "tags" : [ "bulk-controller" ],
-        "operationId" : "execute_1",
+        "tags" : [ "Bulk" ],
+        "operationId" : "bulkExecute",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -20100,8 +20151,8 @@
     },
     "/api/v1/clusters/{clusterId}/bulk/preview" : {
       "post" : {
-        "tags" : [ "bulk-controller" ],
-        "operationId" : "preview_6",
+        "tags" : [ "Bulk" ],
+        "operationId" : "bulkPreview",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -20207,8 +20258,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/setup-review/run" : {
       "post" : {
-        "tags" : [ "setup-review-controller" ],
-        "operationId" : "runSetupReview",
+        "tags" : [ "Setup review" ],
+        "operationId" : "setupReviewRunSetupReview",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -20304,8 +20355,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/setup-review/acceptances" : {
       "post" : {
-        "tags" : [ "setup-review-controller" ],
-        "operationId" : "acceptSetupRisk",
+        "tags" : [ "Setup review" ],
+        "operationId" : "setupReviewAcceptSetupRisk",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -20409,8 +20460,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "setup-review-controller" ],
-        "operationId" : "revokeSetupRisk",
+        "tags" : [ "Setup review" ],
+        "operationId" : "setupReviewRevokeSetupRisk",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -20520,8 +20571,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/diverts" : {
       "post" : {
-        "tags" : [ "divert-controller" ],
-        "operationId" : "createDivert",
+        "tags" : [ "Divert" ],
+        "operationId" : "divertCreateDivert",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -20635,8 +20686,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/recommendations/declare" : {
       "post" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "declareRecommended",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigDeclareRecommended",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -20741,8 +20792,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/import-xml" : {
       "post" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "importXml",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigImportXml",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -20853,8 +20904,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/drift/evaluate" : {
       "post" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "evaluate",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigEvaluate",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -20950,8 +21001,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/apply" : {
       "post" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "apply_2",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigApply",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -21072,8 +21123,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/adopt" : {
       "post" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "adopt",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigAdopt",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -21169,8 +21220,8 @@
     },
     "/api/v1/clusters/{clusterId}/alerts/rules" : {
       "get" : {
-        "tags" : [ "alerts-controller" ],
-        "operationId" : "rules_2",
+        "tags" : [ "Alerts" ],
+        "operationId" : "alertsRules",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -21270,8 +21321,8 @@
         }
       },
       "post" : {
-        "tags" : [ "alerts-controller" ],
-        "operationId" : "createRule",
+        "tags" : [ "Alerts" ],
+        "operationId" : "alertsCreateRule",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -21377,8 +21428,8 @@
     },
     "/api/v1/channels" : {
       "get" : {
-        "tags" : [ "notification-channels-controller" ],
-        "operationId" : "list_9",
+        "tags" : [ "Notification channels" ],
+        "operationId" : "notificationChannelsList",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -21470,8 +21521,8 @@
         }
       },
       "post" : {
-        "tags" : [ "notification-channels-controller" ],
-        "operationId" : "create_10",
+        "tags" : [ "Notification channels" ],
+        "operationId" : "notificationChannelsCreate",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -21569,8 +21620,8 @@
     },
     "/api/v1/channels/{channelId}/test" : {
       "post" : {
-        "tags" : [ "notification-channels-controller" ],
-        "operationId" : "test",
+        "tags" : [ "Notification channels" ],
+        "operationId" : "notificationChannelsTest",
         "parameters" : [ {
           "name" : "channelId",
           "in" : "path",
@@ -21666,8 +21717,8 @@
     },
     "/api/v1/channels/{channelId}/deliveries/{seq}/retry" : {
       "post" : {
-        "tags" : [ "notification-channels-controller" ],
-        "operationId" : "retry",
+        "tags" : [ "Notification channels" ],
+        "operationId" : "notificationChannelsRetry",
         "parameters" : [ {
           "name" : "channelId",
           "in" : "path",
@@ -21771,8 +21822,8 @@
     },
     "/api/v1/channels/test" : {
       "post" : {
-        "tags" : [ "notification-channels-controller" ],
-        "operationId" : "testConfiguration",
+        "tags" : [ "Notification channels" ],
+        "operationId" : "notificationChannelsTestConfiguration",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -21870,8 +21921,8 @@
     },
     "/api/v1/auth/second-factor" : {
       "post" : {
-        "tags" : [ "auth-session-controller" ],
-        "operationId" : "secondFactor",
+        "tags" : [ "Auth session" ],
+        "operationId" : "authSessionSecondFactor",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -21964,13 +22015,14 @@
               }
             }
           }
-        }
+        },
+        "security" : [ ]
       }
     },
     "/api/v1/auth/second-factor/options" : {
       "post" : {
-        "tags" : [ "auth-session-controller" ],
-        "operationId" : "secondFactorOptions",
+        "tags" : [ "Auth session" ],
+        "operationId" : "authSessionSecondFactorOptions",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -22054,13 +22106,14 @@
               }
             }
           }
-        }
+        },
+        "security" : [ ]
       }
     },
     "/api/v1/auth/reauthenticate" : {
       "post" : {
-        "tags" : [ "auth-session-controller" ],
-        "operationId" : "reauthenticate",
+        "tags" : [ "Auth session" ],
+        "operationId" : "authSessionReauthenticate",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -22158,8 +22211,8 @@
     },
     "/api/v1/auth/password" : {
       "post" : {
-        "tags" : [ "auth-controller" ],
-        "operationId" : "changePassword",
+        "tags" : [ "Auth" ],
+        "operationId" : "authChangePassword",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -22250,8 +22303,8 @@
     },
     "/api/v1/auth/mfa/webauthn" : {
       "post" : {
-        "tags" : [ "mfa-controller" ],
-        "operationId" : "registerPasskey",
+        "tags" : [ "MFA" ],
+        "operationId" : "mfaRegisterPasskey",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -22349,8 +22402,8 @@
     },
     "/api/v1/auth/mfa/webauthn/options" : {
       "post" : {
-        "tags" : [ "mfa-controller" ],
-        "operationId" : "passkeyOptions",
+        "tags" : [ "MFA" ],
+        "operationId" : "mfaPasskeyOptions",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -22439,8 +22492,8 @@
     },
     "/api/v1/auth/mfa/totp" : {
       "post" : {
-        "tags" : [ "mfa-controller" ],
-        "operationId" : "startTotp",
+        "tags" : [ "MFA" ],
+        "operationId" : "mfaStartTotp",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -22526,8 +22579,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "mfa-controller" ],
-        "operationId" : "removeTotp",
+        "tags" : [ "MFA" ],
+        "operationId" : "mfaRemoveTotp",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -22608,8 +22661,8 @@
     },
     "/api/v1/auth/mfa/totp/confirm" : {
       "post" : {
-        "tags" : [ "mfa-controller" ],
-        "operationId" : "confirmTotp",
+        "tags" : [ "MFA" ],
+        "operationId" : "mfaConfirmTotp",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -22707,8 +22760,8 @@
     },
     "/api/v1/auth/mfa/recovery-codes" : {
       "post" : {
-        "tags" : [ "mfa-controller" ],
-        "operationId" : "regenerateRecoveryCodes",
+        "tags" : [ "MFA" ],
+        "operationId" : "mfaRegenerateRecoveryCodes",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -22796,8 +22849,8 @@
     },
     "/api/v1/auth/logout" : {
       "post" : {
-        "tags" : [ "auth-session-controller" ],
-        "operationId" : "logout",
+        "tags" : [ "Auth session" ],
+        "operationId" : "authSessionLogout",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -22878,8 +22931,8 @@
     },
     "/api/v1/auth/login" : {
       "post" : {
-        "tags" : [ "auth-session-controller" ],
-        "operationId" : "login",
+        "tags" : [ "Auth session" ],
+        "operationId" : "authSessionLogin",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -22972,13 +23025,14 @@
               }
             }
           }
-        }
+        },
+        "security" : [ ]
       }
     },
     "/api/v1/admin/plugins/{id}/uninstall" : {
       "post" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "uninstall",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminUninstall",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -23093,8 +23147,8 @@
     },
     "/api/v1/admin/plugins/{id}/rollback" : {
       "post" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "rollback",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminRollback",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -23210,8 +23264,8 @@
     },
     "/api/v1/admin/plugins/{id}/purge" : {
       "post" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "purge_1",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminPurge",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -23333,8 +23387,8 @@
     },
     "/api/v1/admin/plugins/{id}/enable" : {
       "post" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "enable",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminEnable",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -23450,8 +23504,8 @@
     },
     "/api/v1/admin/plugins/{id}/download-update" : {
       "post" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "downloadUpdate",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminDownloadUpdate",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -23546,8 +23600,8 @@
     },
     "/api/v1/admin/plugins/{id}/disable" : {
       "post" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "disable",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminDisable",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -23662,8 +23716,8 @@
     },
     "/api/v1/admin/plugins/uploads/{sha256}/activate" : {
       "post" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "activate",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminActivate",
         "parameters" : [ {
           "name" : "sha256",
           "in" : "path",
@@ -23779,8 +23833,8 @@
     },
     "/api/v1/admin/plugins/restart" : {
       "post" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "restart",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminRestart",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -23861,8 +23915,8 @@
     },
     "/api/v1/admin/plugins/keys" : {
       "get" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "keys",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminKeys",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -23937,8 +23991,8 @@
         }
       },
       "post" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "addKey",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminAddKey",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -24055,8 +24109,8 @@
     },
     "/api/v1/admin/plugins/installers" : {
       "get" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "installers",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminInstallers",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -24148,8 +24202,8 @@
         }
       },
       "post" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "grantInstaller",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminGrantInstaller",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -24259,8 +24313,8 @@
     },
     "/api/v1/admin/plugins/check-updates" : {
       "post" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "checkUpdates",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminCheckUpdates",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -24351,8 +24405,8 @@
     },
     "/api/v1/admin/diagnostics/bundles" : {
       "post" : {
-        "tags" : [ "diagnostics-controller" ],
-        "operationId" : "prepare",
+        "tags" : [ "Diagnostics" ],
+        "operationId" : "diagnosticsPrepare",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -24440,8 +24494,8 @@
     },
     "/api/v1/admin/diagnostics/bundles/{id}/download" : {
       "post" : {
-        "tags" : [ "diagnostics-controller" ],
-        "operationId" : "download",
+        "tags" : [ "Diagnostics" ],
+        "operationId" : "diagnosticsDownload",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -24547,8 +24601,8 @@
     },
     "/api/v1/clusters/{clusterId}" : {
       "get" : {
-        "tags" : [ "cluster-controller" ],
-        "operationId" : "get_2",
+        "tags" : [ "Cluster" ],
+        "operationId" : "clusterGet",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -24632,8 +24686,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "cluster-controller" ],
-        "operationId" : "delete_6",
+        "tags" : [ "Cluster" ],
+        "operationId" : "clusterDelete",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -24739,8 +24793,8 @@
         }
       },
       "patch" : {
-        "tags" : [ "cluster-controller" ],
-        "operationId" : "update_6",
+        "tags" : [ "Cluster" ],
+        "operationId" : "clusterUpdate",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -24877,8 +24931,8 @@
     },
     "/api/v1/clusters/{clusterId}/sql/index/{id}" : {
       "delete" : {
-        "tags" : [ "sql-index-controller" ],
-        "operationId" : "delete_7",
+        "tags" : [ "SQL index" ],
+        "operationId" : "sqlIndexDelete",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -24980,8 +25034,8 @@
         }
       },
       "patch" : {
-        "tags" : [ "sql-index-controller" ],
-        "operationId" : "update_7",
+        "tags" : [ "SQL index" ],
+        "operationId" : "sqlIndexUpdate",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -25095,8 +25149,8 @@
     },
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}" : {
       "get" : {
-        "tags" : [ "resource-lifecycle-controller" ],
-        "operationId" : "configuration",
+        "tags" : [ "Resource lifecycle" ],
+        "operationId" : "resourceLifecycleConfiguration",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -25194,8 +25248,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "resource-lifecycle-controller" ],
-        "operationId" : "delete_8",
+        "tags" : [ "Resource lifecycle" ],
+        "operationId" : "resourceLifecycleDelete",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -25360,8 +25414,8 @@
         }
       },
       "patch" : {
-        "tags" : [ "resource-lifecycle-controller" ],
-        "operationId" : "update_8",
+        "tags" : [ "Resource lifecycle" ],
+        "operationId" : "resourceLifecycleUpdate",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -25489,8 +25543,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/vhosts/{vhost}" : {
       "delete" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "deleteVhost",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqDeleteVhost",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -25617,8 +25671,8 @@
         }
       },
       "patch" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "updateVhost",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqUpdateVhost",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -25750,8 +25804,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/vhosts/{vhost}:preview" : {
       "delete" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewDeleteVhost",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewDeleteVhost",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -25852,8 +25906,8 @@
         }
       },
       "patch" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewUpdateVhost",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewUpdateVhost",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -25966,8 +26020,8 @@
     },
     "/api/v1/clusters/{clusterId}/nodes/{nodeId}" : {
       "patch" : {
-        "tags" : [ "cluster-controller" ],
-        "operationId" : "overrideNode",
+        "tags" : [ "Cluster" ],
+        "operationId" : "clusterOverrideNode",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -26100,8 +26154,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/mode" : {
       "patch" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "configure",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigConfigure",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -26207,8 +26261,8 @@
     },
     "/api/v1/users/{userId}/sessions" : {
       "get" : {
-        "tags" : [ "users-controller" ],
-        "operationId" : "sessionsOf",
+        "tags" : [ "Users" ],
+        "operationId" : "usersSessionsOf",
         "parameters" : [ {
           "name" : "userId",
           "in" : "path",
@@ -26308,8 +26362,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "users-controller" ],
-        "operationId" : "endSessionsOf",
+        "tags" : [ "Users" ],
+        "operationId" : "usersEndSessionsOf",
         "parameters" : [ {
           "name" : "userId",
           "in" : "path",
@@ -26405,8 +26459,8 @@
     },
     "/api/v1/users/{userId}/effective-permissions" : {
       "get" : {
-        "tags" : [ "users-controller" ],
-        "operationId" : "effectivePermissions",
+        "tags" : [ "Users" ],
+        "operationId" : "usersEffectivePermissions",
         "parameters" : [ {
           "name" : "userId",
           "in" : "path",
@@ -26508,8 +26562,8 @@
     },
     "/api/v1/users/{userId}/access-check" : {
       "get" : {
-        "tags" : [ "users-controller" ],
-        "operationId" : "accessCheck",
+        "tags" : [ "Users" ],
+        "operationId" : "usersAccessCheck",
         "parameters" : [ {
           "name" : "userId",
           "in" : "path",
@@ -26634,8 +26688,8 @@
     },
     "/api/v1/tokens/{tokenId}/usage" : {
       "get" : {
-        "tags" : [ "tokens-controller" ],
-        "operationId" : "usage",
+        "tags" : [ "Tokens" ],
+        "operationId" : "tokensUsage",
         "parameters" : [ {
           "name" : "tokenId",
           "in" : "path",
@@ -26730,8 +26784,8 @@
     },
     "/api/v1/tokens/policy" : {
       "get" : {
-        "tags" : [ "tokens-controller" ],
-        "operationId" : "policy",
+        "tags" : [ "Tokens" ],
+        "operationId" : "tokensPolicy",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -26808,8 +26862,8 @@
     },
     "/api/v1/time" : {
       "get" : {
-        "tags" : [ "time-controller" ],
-        "operationId" : "now",
+        "tags" : [ "Time" ],
+        "operationId" : "timeNow",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -26886,8 +26940,8 @@
     },
     "/api/v1/teams/{teamId}/patterns/preview" : {
       "get" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "preview_7",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsPreview",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -26996,8 +27050,8 @@
     },
     "/api/v1/teams/lookups/users" : {
       "get" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "findUsers",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsFindUsers",
         "parameters" : [ {
           "name" : "q",
           "in" : "query",
@@ -27083,8 +27137,8 @@
     },
     "/api/v1/teams/lookups/roles" : {
       "get" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "teamRoles",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsTeamRoles",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -27161,8 +27215,8 @@
     },
     "/api/v1/systems" : {
       "get" : {
-        "tags" : [ "systems-controller" ],
-        "operationId" : "list_10",
+        "tags" : [ "Systems" ],
+        "operationId" : "systemsList",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -27256,7 +27310,7 @@
     },
     "/api/v1/system/jobs" : {
       "get" : {
-        "tags" : [ "jobs-controller" ],
+        "tags" : [ "Jobs" ],
         "operationId" : "jobs",
         "parameters" : [ {
           "name" : "page",
@@ -27351,7 +27405,7 @@
     },
     "/api/v1/system/health" : {
       "get" : {
-        "tags" : [ "rahdar-health-controller" ],
+        "tags" : [ "Rahdar health" ],
         "operationId" : "rahdarHealth",
         "responses" : {
           "200" : {
@@ -27429,8 +27483,8 @@
     },
     "/api/v1/subscriptions" : {
       "get" : {
-        "tags" : [ "estate-subscription-controller" ],
-        "operationId" : "list_11",
+        "tags" : [ "Estate subscription" ],
+        "operationId" : "estateSubscriptionList",
         "parameters" : [ {
           "name" : "q",
           "in" : "query",
@@ -27546,7 +27600,7 @@
     },
     "/api/v1/stream" : {
       "get" : {
-        "tags" : [ "stream-controller" ],
+        "tags" : [ "Stream" ],
         "operationId" : "stream",
         "parameters" : [ {
           "name" : "clusterId",
@@ -27657,8 +27711,8 @@
     },
     "/api/v1/sql/stream" : {
       "get" : {
-        "tags" : [ "sql-stream-controller" ],
-        "operationId" : "stream_1",
+        "tags" : [ "SQL stream" ],
+        "operationId" : "sqlStreamStream",
         "parameters" : [ {
           "name" : "ticket",
           "in" : "query",
@@ -27744,23 +27798,22 @@
     },
     "/api/v1/sql/history" : {
       "get" : {
-        "tags" : [ "query-history-controller" ],
-        "operationId" : "list_12",
+        "tags" : [ "Query history" ],
+        "operationId" : "queryHistoryList",
         "parameters" : [ {
-          "name" : "before",
+          "name" : "cursor",
           "in" : "query",
           "required" : false,
           "schema" : {
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
             "type" : "integer",
-            "format" : "int32",
-            "default" : 50
+            "format" : "int32"
           }
         } ],
         "responses" : {
@@ -27769,7 +27822,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/HistoryView"
+                  "$ref" : "#/components/schemas/CursorPageHistoryItemView"
                 }
               }
             }
@@ -27837,8 +27890,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "query-history-controller" ],
-        "operationId" : "deleteAll",
+        "tags" : [ "Query history" ],
+        "operationId" : "queryHistoryDeleteAll",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -27919,8 +27972,8 @@
     },
     "/api/v1/sql/catalogue" : {
       "get" : {
-        "tags" : [ "sql-controller" ],
-        "operationId" : "catalogue",
+        "tags" : [ "SQL" ],
+        "operationId" : "sqlCatalogue",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -27997,8 +28050,8 @@
     },
     "/api/v1/settings" : {
       "get" : {
-        "tags" : [ "settings-controller" ],
-        "operationId" : "list_13",
+        "tags" : [ "Settings" ],
+        "operationId" : "settingsList",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -28075,8 +28128,8 @@
     },
     "/api/v1/settings/secrets" : {
       "get" : {
-        "tags" : [ "secrets-controller" ],
-        "operationId" : "status",
+        "tags" : [ "Secrets" ],
+        "operationId" : "secretsStatus",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -28153,8 +28206,8 @@
     },
     "/api/v1/permissions" : {
       "get" : {
-        "tags" : [ "roles-controller" ],
-        "operationId" : "permissions",
+        "tags" : [ "Roles" ],
+        "operationId" : "rolesPermissions",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -28248,8 +28301,8 @@
     },
     "/api/v1/operations" : {
       "get" : {
-        "tags" : [ "operation-controller" ],
-        "operationId" : "list_14",
+        "tags" : [ "Operation" ],
+        "operationId" : "operationList",
         "parameters" : [ {
           "name" : "scope",
           "in" : "query",
@@ -28380,8 +28433,8 @@
     },
     "/api/v1/operations/{id}" : {
       "get" : {
-        "tags" : [ "operation-controller" ],
-        "operationId" : "get_3",
+        "tags" : [ "Operation" ],
+        "operationId" : "operationGet",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -28467,8 +28520,8 @@
     },
     "/api/v1/operations/types" : {
       "get" : {
-        "tags" : [ "operation-controller" ],
-        "operationId" : "types",
+        "tags" : [ "Operation" ],
+        "operationId" : "operationTypes",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -28545,8 +28598,8 @@
     },
     "/api/v1/me/stream" : {
       "get" : {
-        "tags" : [ "user-stream-controller" ],
-        "operationId" : "stream_2",
+        "tags" : [ "User stream" ],
+        "operationId" : "userStreamStream",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -28623,8 +28676,8 @@
     },
     "/api/v1/me/access" : {
       "get" : {
-        "tags" : [ "access-controller" ],
-        "operationId" : "mine",
+        "tags" : [ "Access" ],
+        "operationId" : "accessMine",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "query",
@@ -28710,8 +28763,8 @@
     },
     "/api/v1/me/access/resource" : {
       "get" : {
-        "tags" : [ "access-controller" ],
-        "operationId" : "resource",
+        "tags" : [ "Access" ],
+        "operationId" : "accessResource",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "query",
@@ -28812,8 +28865,8 @@
     },
     "/api/v1/mcp/tools" : {
       "get" : {
-        "tags" : [ "mcp-tools-controller" ],
-        "operationId" : "list_15",
+        "tags" : [ "MCP tools" ],
+        "operationId" : "mcpToolsList",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -28907,7 +28960,7 @@
     },
     "/api/v1/manifest" : {
       "get" : {
-        "tags" : [ "manifest-controller" ],
+        "tags" : [ "Manifest" ],
         "operationId" : "manifest",
         "responses" : {
           "200" : {
@@ -28985,8 +29038,8 @@
     },
     "/api/v1/inbox" : {
       "get" : {
-        "tags" : [ "inbox-controller" ],
-        "operationId" : "list_16",
+        "tags" : [ "Inbox" ],
+        "operationId" : "inboxList",
         "parameters" : [ {
           "name" : "unread",
           "in" : "query",
@@ -28996,21 +29049,19 @@
             "default" : false
           }
         }, {
-          "name" : "before",
+          "name" : "cursor",
           "in" : "query",
           "required" : false,
           "schema" : {
-            "type" : "integer",
-            "format" : "int64"
+            "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
             "type" : "integer",
-            "format" : "int32",
-            "default" : 20
+            "format" : "int32"
           }
         } ],
         "responses" : {
@@ -29019,7 +29070,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageView"
+                  "$ref" : "#/components/schemas/CursorPageItemView"
                 }
               }
             }
@@ -29089,8 +29140,8 @@
     },
     "/api/v1/inbox/count" : {
       "get" : {
-        "tags" : [ "inbox-controller" ],
-        "operationId" : "count",
+        "tags" : [ "Inbox" ],
+        "operationId" : "inboxCount",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -29167,8 +29218,8 @@
     },
     "/api/v1/held-operations" : {
       "get" : {
-        "tags" : [ "held-operation-controller" ],
-        "operationId" : "list_17",
+        "tags" : [ "Held operation" ],
+        "operationId" : "heldOperationList",
         "parameters" : [ {
           "name" : "scope",
           "in" : "query",
@@ -29284,8 +29335,8 @@
     },
     "/api/v1/held-operations/{id}" : {
       "get" : {
-        "tags" : [ "held-operation-controller" ],
-        "operationId" : "get_4",
+        "tags" : [ "Held operation" ],
+        "operationId" : "heldOperationGet",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -29371,8 +29422,8 @@
     },
     "/api/v1/governance/remask" : {
       "get" : {
-        "tags" : [ "governance-controller" ],
-        "operationId" : "remask",
+        "tags" : [ "Governance" ],
+        "operationId" : "governanceRemask",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -29449,8 +29500,8 @@
     },
     "/api/v1/governance/findings" : {
       "get" : {
-        "tags" : [ "governance-controller" ],
-        "operationId" : "findings",
+        "tags" : [ "Governance" ],
+        "operationId" : "governanceFindings",
         "parameters" : [ {
           "name" : "status",
           "in" : "query",
@@ -29552,8 +29603,8 @@
     },
     "/api/v1/gate/status" : {
       "get" : {
-        "tags" : [ "gate-controller" ],
-        "operationId" : "status_1",
+        "tags" : [ "Gate" ],
+        "operationId" : "gateStatus",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -29630,8 +29681,8 @@
     },
     "/api/v1/gate/operations" : {
       "get" : {
-        "tags" : [ "gate-controller" ],
-        "operationId" : "operations",
+        "tags" : [ "Gate" ],
+        "operationId" : "gateOperations",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -29708,8 +29759,8 @@
     },
     "/api/v1/estate/stream" : {
       "get" : {
-        "tags" : [ "estate-stream-controller" ],
-        "operationId" : "stream_3",
+        "tags" : [ "Estate stream" ],
+        "operationId" : "estateStreamStream",
         "parameters" : [ {
           "name" : "topics",
           "in" : "query",
@@ -29810,8 +29861,8 @@
     },
     "/api/v1/estate/series" : {
       "get" : {
-        "tags" : [ "estate-controller" ],
-        "operationId" : "series",
+        "tags" : [ "Estate" ],
+        "operationId" : "estateSeries",
         "parameters" : [ {
           "name" : "range",
           "in" : "query",
@@ -29898,8 +29949,8 @@
     },
     "/api/v1/estate/overview" : {
       "get" : {
-        "tags" : [ "estate-controller" ],
-        "operationId" : "overview",
+        "tags" : [ "Estate" ],
+        "operationId" : "estateOverview",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -29976,8 +30027,8 @@
     },
     "/api/v1/estate/find" : {
       "get" : {
-        "tags" : [ "estate-controller" ],
-        "operationId" : "find",
+        "tags" : [ "Estate" ],
+        "operationId" : "estateFind",
         "parameters" : [ {
           "name" : "q",
           "in" : "query",
@@ -30080,8 +30131,8 @@
     },
     "/api/v1/diagnostics/summary" : {
       "get" : {
-        "tags" : [ "diagnostics-controller" ],
-        "operationId" : "summary",
+        "tags" : [ "Diagnostics" ],
+        "operationId" : "diagnosticsSummary",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -30158,8 +30209,8 @@
     },
     "/api/v1/data/stores" : {
       "get" : {
-        "tags" : [ "data-controller" ],
-        "operationId" : "stores",
+        "tags" : [ "Data" ],
+        "operationId" : "dataStores",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -30236,8 +30287,8 @@
     },
     "/api/v1/data/health" : {
       "get" : {
-        "tags" : [ "data-controller" ],
-        "operationId" : "health",
+        "tags" : [ "Data" ],
+        "operationId" : "dataHealth",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -30314,8 +30365,8 @@
     },
     "/api/v1/clusters/{clusterId}/unowned" : {
       "get" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "unowned",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsUnowned",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -30425,8 +30476,8 @@
     },
     "/api/v1/clusters/{clusterId}/transfers/runs" : {
       "get" : {
-        "tags" : [ "transfer-controller" ],
-        "operationId" : "history",
+        "tags" : [ "Transfer" ],
+        "operationId" : "transferHistory",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -30528,8 +30579,8 @@
     },
     "/api/v1/clusters/{clusterId}/transfers/runs/{runId}" : {
       "get" : {
-        "tags" : [ "transfer-controller" ],
-        "operationId" : "get_5",
+        "tags" : [ "Transfer" ],
+        "operationId" : "transferGet",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -30623,8 +30674,8 @@
     },
     "/api/v1/clusters/{clusterId}/transfers/orphans" : {
       "get" : {
-        "tags" : [ "transfer-controller" ],
-        "operationId" : "orphans",
+        "tags" : [ "Transfer" ],
+        "operationId" : "transferOrphans",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -30726,8 +30777,8 @@
     },
     "/api/v1/clusters/{clusterId}/topology" : {
       "get" : {
-        "tags" : [ "cluster-controller" ],
-        "operationId" : "topology",
+        "tags" : [ "Cluster" ],
+        "operationId" : "clusterTopology",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -30813,8 +30864,8 @@
     },
     "/api/v1/clusters/{clusterId}/topology/graph" : {
       "get" : {
-        "tags" : [ "cluster-controller" ],
-        "operationId" : "topologyGraph",
+        "tags" : [ "Cluster" ],
+        "operationId" : "clusterTopologyGraph",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -30900,8 +30951,8 @@
     },
     "/api/v1/clusters/{clusterId}/subscriptions/{kind}/{path}/backlog" : {
       "get" : {
-        "tags" : [ "cluster-resource-controller" ],
-        "operationId" : "backlog",
+        "tags" : [ "Cluster resource" ],
+        "operationId" : "clusterResourceBacklog",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -31001,8 +31052,8 @@
     },
     "/api/v1/clusters/{clusterId}/rr/stats" : {
       "get" : {
-        "tags" : [ "request-reply-controller" ],
-        "operationId" : "stats",
+        "tags" : [ "Request reply" ],
+        "operationId" : "requestReplyStats",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -31096,8 +31147,8 @@
     },
     "/api/v1/clusters/{clusterId}/rr/flows" : {
       "get" : {
-        "tags" : [ "request-reply-controller" ],
-        "operationId" : "flows",
+        "tags" : [ "Request reply" ],
+        "operationId" : "requestReplyFlows",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -31236,8 +31287,8 @@
     },
     "/api/v1/clusters/{clusterId}/rr/flows/{flowId}" : {
       "get" : {
-        "tags" : [ "request-reply-controller" ],
-        "operationId" : "flow",
+        "tags" : [ "Request reply" ],
+        "operationId" : "requestReplyFlow",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -31331,8 +31382,8 @@
     },
     "/api/v1/clusters/{clusterId}/rr/diagnostics" : {
       "get" : {
-        "tags" : [ "request-reply-controller" ],
-        "operationId" : "diagnostics",
+        "tags" : [ "Request reply" ],
+        "operationId" : "requestReplyDiagnostics",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -31418,8 +31469,8 @@
     },
     "/api/v1/clusters/{clusterId}/routes" : {
       "get" : {
-        "tags" : [ "routing-controller" ],
-        "operationId" : "routes",
+        "tags" : [ "Routing" ],
+        "operationId" : "routingRoutes",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -31429,11 +31480,34 @@
             "format" : "uuid"
           }
         }, {
-          "name" : "query",
+          "name" : "q",
           "in" : "query",
-          "required" : true,
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/ResourceQuery"
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -31512,8 +31586,8 @@
     },
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/messages/{position}" : {
       "get" : {
-        "tags" : [ "message-controller" ],
-        "operationId" : "detail",
+        "tags" : [ "Message" ],
+        "operationId" : "messageDetail",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -31643,8 +31717,8 @@
     },
     "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/messages/tail/stream" : {
       "get" : {
-        "tags" : [ "log-tail-controller" ],
-        "operationId" : "stream_4",
+        "tags" : [ "Log tail" ],
+        "operationId" : "logTailStream",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -31752,8 +31826,8 @@
     },
     "/api/v1/clusters/{clusterId}/resource-access" : {
       "get" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "resourceAccess",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsResourceAccess",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -31854,8 +31928,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/users" : {
       "get" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "users",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqUsers",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -31872,7 +31946,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -31886,7 +31960,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/UserPage"
+                  "$ref" : "#/components/schemas/CursorPageUser"
                 }
               }
             }
@@ -31956,8 +32030,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/shovels" : {
       "get" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "shovels",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqShovels",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -31981,7 +32055,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -32065,8 +32139,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/policies" : {
       "get" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "policies",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPolicies",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -32090,7 +32164,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -32104,7 +32178,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PolicyPage"
+                  "$ref" : "#/components/schemas/CursorPagePolicy"
                 }
               }
             }
@@ -32174,8 +32248,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/permissions" : {
       "get" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "permissions_1",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPermissions",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -32206,7 +32280,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -32220,7 +32294,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PermissionPage"
+                  "$ref" : "#/components/schemas/CursorPagePermission"
                 }
               }
             }
@@ -32290,8 +32364,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/federation-links" : {
       "get" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "federationLinks",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqFederationLinks",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -32315,7 +32389,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -32399,8 +32473,8 @@
     },
     "/api/v1/clusters/{clusterId}/producers" : {
       "get" : {
-        "tags" : [ "cluster-resource-controller" ],
-        "operationId" : "producers",
+        "tags" : [ "Cluster resource" ],
+        "operationId" : "clusterResourceProducers",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -32410,11 +32484,34 @@
             "format" : "uuid"
           }
         }, {
-          "name" : "query",
+          "name" : "q",
           "in" : "query",
-          "required" : true,
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/ResourceQuery"
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -32493,8 +32590,8 @@
     },
     "/api/v1/clusters/{clusterId}/overview" : {
       "get" : {
-        "tags" : [ "cluster-overview-controller" ],
-        "operationId" : "overview_1",
+        "tags" : [ "Cluster overview" ],
+        "operationId" : "clusterOverviewOverview",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -32580,7 +32677,7 @@
     },
     "/api/v1/clusters/{clusterId}/metrics" : {
       "get" : {
-        "tags" : [ "metrics-controller" ],
+        "tags" : [ "Metrics" ],
         "operationId" : "metrics",
         "parameters" : [ {
           "name" : "clusterId",
@@ -32714,8 +32811,8 @@
     },
     "/api/v1/clusters/{clusterId}/metrics/plugin" : {
       "get" : {
-        "tags" : [ "metrics-controller" ],
-        "operationId" : "plugin",
+        "tags" : [ "Metrics" ],
+        "operationId" : "metricsPlugin",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -32838,8 +32935,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/transactions" : {
       "get" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "transactions",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaTransactions",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -32856,7 +32953,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -32870,7 +32967,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransactionPage"
+                  "$ref" : "#/components/schemas/CursorPageTransactionRow"
                 }
               }
             }
@@ -32940,8 +33037,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/topics/{topic}/partitions" : {
       "get" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "partitions",
+        "tags" : [ "Kafka replication" ],
+        "operationId" : "kafkaReplicationPartitions",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -32965,7 +33062,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -33049,8 +33146,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/topics/{topic}/partitions/{partition}:suggestion" : {
       "get" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "suggest",
+        "tags" : [ "Kafka replication" ],
+        "operationId" : "kafkaReplicationSuggest",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -33151,8 +33248,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/topics/{topic}/config" : {
       "get" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "topicConfig",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaTopicConfig",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -33245,8 +33342,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/schemas" : {
       "get" : {
-        "tags" : [ "kafka-schema-controller" ],
-        "operationId" : "subjects",
+        "tags" : [ "Kafka schema" ],
+        "operationId" : "kafkaSchemaSubjects",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -33256,6 +33353,13 @@
             "format" : "uuid"
           }
         }, {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "cursor",
           "in" : "query",
           "required" : false,
@@ -33263,11 +33367,13 @@
             "type" : "string"
           }
         }, {
-          "name" : "filter",
+          "name" : "size",
           "in" : "query",
+          "description" : "1 to 500, 100 when absent. A page holds at most 100 subjects, the most the registry is asked for at once.",
           "required" : false,
           "schema" : {
-            "type" : "string"
+            "type" : "integer",
+            "format" : "int32"
           }
         } ],
         "responses" : {
@@ -33276,7 +33382,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/SchemaSubjectPage"
+                  "$ref" : "#/components/schemas/CursorPageSchemaSubjectRow"
                 }
               }
             }
@@ -33346,8 +33452,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/schemas/{subject}" : {
       "get" : {
-        "tags" : [ "kafka-schema-controller" ],
-        "operationId" : "subject",
+        "tags" : [ "Kafka schema" ],
+        "operationId" : "kafkaSchemaSubject",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -33438,8 +33544,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "kafka-schema-controller" ],
-        "operationId" : "delete_9",
+        "tags" : [ "Kafka schema" ],
+        "operationId" : "kafkaSchemaDelete",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -33568,8 +33674,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/replication" : {
       "get" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "replication",
+        "tags" : [ "Kafka replication" ],
+        "operationId" : "kafkaReplicationReplication",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -33593,7 +33699,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -33677,8 +33783,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/reassignments" : {
       "get" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "reassignments",
+        "tags" : [ "Kafka replication" ],
+        "operationId" : "kafkaReplicationReassignments",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -33694,7 +33800,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ReassignmentList"
+                  "$ref" : "#/components/schemas/PagedViewReassignmentRow"
                 }
               }
             }
@@ -33764,8 +33870,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/quotas" : {
       "get" : {
-        "tags" : [ "kafka-quota-controller" ],
-        "operationId" : "quotas",
+        "tags" : [ "Kafka quota" ],
+        "operationId" : "kafkaQuotaQuotas",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -33865,8 +33971,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/groups" : {
       "get" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "groups",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaGroups",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -33904,7 +34010,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -33918,7 +34024,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GroupPage"
+                  "$ref" : "#/components/schemas/CursorPageGroupRow"
                 }
               }
             }
@@ -33988,8 +34094,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/groups/{group}" : {
       "get" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "group",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaGroup",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -34082,8 +34188,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/connect/plugins" : {
       "get" : {
-        "tags" : [ "kafka-connect-controller" ],
-        "operationId" : "plugins",
+        "tags" : [ "Kafka connect" ],
+        "operationId" : "kafkaConnectPlugins",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -34099,7 +34205,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PluginList"
+                  "$ref" : "#/components/schemas/PagedViewConnectPluginView"
                 }
               }
             }
@@ -34169,8 +34275,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/connect/connectors" : {
       "get" : {
-        "tags" : [ "kafka-connect-controller" ],
-        "operationId" : "list_18",
+        "tags" : [ "Kafka connect" ],
+        "operationId" : "kafkaConnectList",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -34194,7 +34300,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -34278,8 +34384,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/connect/connectors/{name}" : {
       "get" : {
-        "tags" : [ "kafka-connect-controller" ],
-        "operationId" : "connector",
+        "tags" : [ "Kafka connect" ],
+        "operationId" : "kafkaConnectConnector",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -34372,8 +34478,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/brokers/{broker}/config" : {
       "get" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "brokerConfig",
+        "tags" : [ "Kafka broker" ],
+        "operationId" : "kafkaBrokerBrokerConfig",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -34466,8 +34572,8 @@
     },
     "/api/v1/clusters/{clusterId}/kafka/acls" : {
       "get" : {
-        "tags" : [ "kafka-controller" ],
-        "operationId" : "acls",
+        "tags" : [ "Kafka" ],
+        "operationId" : "kafkaAcls",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -34498,7 +34604,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -34512,7 +34618,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/AclPage"
+                  "$ref" : "#/components/schemas/CursorPageAcl"
                 }
               }
             }
@@ -34582,8 +34688,8 @@
     },
     "/api/v1/clusters/{clusterId}/health" : {
       "get" : {
-        "tags" : [ "cluster-controller" ],
-        "operationId" : "health_1",
+        "tags" : [ "Cluster" ],
+        "operationId" : "clusterHealth",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -34669,8 +34775,8 @@
     },
     "/api/v1/clusters/{clusterId}/flow" : {
       "get" : {
-        "tags" : [ "flow-controller" ],
-        "operationId" : "graph",
+        "tags" : [ "Flow" ],
+        "operationId" : "flowGraph",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -34814,8 +34920,8 @@
     },
     "/api/v1/clusters/{clusterId}/features" : {
       "get" : {
-        "tags" : [ "cluster-controller" ],
-        "operationId" : "features",
+        "tags" : [ "Cluster" ],
+        "operationId" : "clusterFeatures",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -34901,8 +35007,8 @@
     },
     "/api/v1/clusters/{clusterId}/events" : {
       "get" : {
-        "tags" : [ "event-controller" ],
-        "operationId" : "list_19",
+        "tags" : [ "Event" ],
+        "operationId" : "eventList",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -34966,7 +35072,7 @@
             "format" : "int32"
           }
         }, {
-          "name" : "after",
+          "name" : "cursor",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -35049,8 +35155,8 @@
     },
     "/api/v1/clusters/{clusterId}/events/{seq}" : {
       "get" : {
-        "tags" : [ "event-controller" ],
-        "operationId" : "get_6",
+        "tags" : [ "Event" ],
+        "operationId" : "eventGet",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -35144,8 +35250,8 @@
     },
     "/api/v1/clusters/{clusterId}/dead-letters" : {
       "get" : {
-        "tags" : [ "dead-letter-controller" ],
-        "operationId" : "view",
+        "tags" : [ "Dead letter" ],
+        "operationId" : "deadLetterView",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -35231,8 +35337,8 @@
     },
     "/api/v1/clusters/{clusterId}/dead-letters/rules/preview" : {
       "get" : {
-        "tags" : [ "dead-letter-controller" ],
-        "operationId" : "preview_8",
+        "tags" : [ "Dead letter" ],
+        "operationId" : "deadLetterPreview",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -35325,8 +35431,8 @@
     },
     "/api/v1/clusters/{clusterId}/consumers" : {
       "get" : {
-        "tags" : [ "cluster-resource-controller" ],
-        "operationId" : "consumers",
+        "tags" : [ "Cluster resource" ],
+        "operationId" : "clusterResourceConsumers",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -35336,11 +35442,34 @@
             "format" : "uuid"
           }
         }, {
-          "name" : "query",
+          "name" : "q",
           "in" : "query",
-          "required" : true,
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/ResourceQuery"
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -35419,8 +35548,8 @@
     },
     "/api/v1/clusters/{clusterId}/consumer-health" : {
       "get" : {
-        "tags" : [ "triage-controller" ],
-        "operationId" : "consumerHealth",
+        "tags" : [ "Triage" ],
+        "operationId" : "triageConsumerHealth",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -35543,8 +35672,8 @@
     },
     "/api/v1/clusters/{clusterId}/connections" : {
       "get" : {
-        "tags" : [ "cluster-resource-controller" ],
-        "operationId" : "connections",
+        "tags" : [ "Cluster resource" ],
+        "operationId" : "clusterResourceConnections",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -35554,11 +35683,34 @@
             "format" : "uuid"
           }
         }, {
-          "name" : "query",
+          "name" : "q",
           "in" : "query",
-          "required" : true,
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/ResourceQuery"
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -35637,8 +35789,8 @@
     },
     "/api/v1/clusters/{clusterId}/channels" : {
       "get" : {
-        "tags" : [ "cluster-resource-controller" ],
-        "operationId" : "channels",
+        "tags" : [ "Cluster resource" ],
+        "operationId" : "clusterResourceChannels",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -35648,11 +35800,34 @@
             "format" : "uuid"
           }
         }, {
-          "name" : "query",
+          "name" : "q",
           "in" : "query",
-          "required" : true,
+          "required" : false,
           "schema" : {
-            "$ref" : "#/components/schemas/ResourceQuery"
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "sort",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -35731,8 +35906,8 @@
     },
     "/api/v1/clusters/{clusterId}/bulk/runs" : {
       "get" : {
-        "tags" : [ "bulk-controller" ],
-        "operationId" : "history_1",
+        "tags" : [ "Bulk" ],
+        "operationId" : "bulkHistory",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -35834,8 +36009,8 @@
     },
     "/api/v1/clusters/{clusterId}/bulk/runs/{runId}" : {
       "get" : {
-        "tags" : [ "bulk-controller" ],
-        "operationId" : "get_7",
+        "tags" : [ "Bulk" ],
+        "operationId" : "bulkGet",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -35929,8 +36104,8 @@
     },
     "/api/v1/clusters/{clusterId}/audit" : {
       "get" : {
-        "tags" : [ "audit-controller" ],
-        "operationId" : "list_20",
+        "tags" : [ "Audit" ],
+        "operationId" : "auditList",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -36001,7 +36176,7 @@
             "format" : "int32"
           }
         }, {
-          "name" : "after",
+          "name" : "cursor",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -36084,8 +36259,8 @@
     },
     "/api/v1/clusters/{clusterId}/audit/{id}" : {
       "get" : {
-        "tags" : [ "audit-controller" ],
-        "operationId" : "get_8",
+        "tags" : [ "Audit" ],
+        "operationId" : "auditGet",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -36179,8 +36354,8 @@
     },
     "/api/v1/clusters/{clusterId}/audit/export" : {
       "get" : {
-        "tags" : [ "audit-controller" ],
-        "operationId" : "exportAudit",
+        "tags" : [ "Audit" ],
+        "operationId" : "auditExportAudit",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -36318,7 +36493,7 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/setup-review" : {
       "get" : {
-        "tags" : [ "setup-review-controller" ],
+        "tags" : [ "Setup review" ],
         "operationId" : "setupReview",
         "parameters" : [ {
           "name" : "clusterId",
@@ -36405,7 +36580,7 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/nodes/{nodeId}/config" : {
       "get" : {
-        "tags" : [ "node-config-controller" ],
+        "tags" : [ "Node config" ],
         "operationId" : "nodeConfig",
         "parameters" : [ {
           "name" : "clusterId",
@@ -36500,8 +36675,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/revisions" : {
       "get" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "revisions",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigRevisions",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -36603,8 +36778,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/revisions/{number}" : {
       "get" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "revision",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigRevision",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -36698,8 +36873,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/recommendations" : {
       "get" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "recommendations",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigRecommendations",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -36785,8 +36960,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/export-xml" : {
       "get" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "exportXml",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigExportXml",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -36880,8 +37055,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/drift" : {
       "get" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "drift",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigDrift",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -36967,8 +37142,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/connectors" : {
       "get" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "connectors",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigConnectors",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -37070,8 +37245,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/catalogue" : {
       "get" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "catalogue_1",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigCatalogue",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -37157,8 +37332,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/bridge-credentials" : {
       "get" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "bridgeCredentials",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigBridgeCredentials",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -37260,8 +37435,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/applies" : {
       "get" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "applies",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigApplies",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -37363,8 +37538,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config/applies/{id}" : {
       "get" : {
-        "tags" : [ "broker-config-controller" ],
-        "operationId" : "applyDetail",
+        "tags" : [ "Broker config" ],
+        "operationId" : "brokerConfigApplyDetail",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -37458,8 +37633,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/config-diff" : {
       "get" : {
-        "tags" : [ "config-diff-controller" ],
-        "operationId" : "compare",
+        "tags" : [ "Config diff" ],
+        "operationId" : "configDiffCompare",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -37557,8 +37732,8 @@
     },
     "/api/v1/clusters/{clusterId}/alerts/plugin-metrics" : {
       "get" : {
-        "tags" : [ "alerts-controller" ],
-        "operationId" : "pluginMetrics",
+        "tags" : [ "Alerts" ],
+        "operationId" : "alertsPluginMetrics",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -37660,8 +37835,8 @@
     },
     "/api/v1/clusters/{clusterId}/alerts/history" : {
       "get" : {
-        "tags" : [ "alerts-controller" ],
-        "operationId" : "history_2",
+        "tags" : [ "Alerts" ],
+        "operationId" : "alertsHistory",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -37687,7 +37862,7 @@
             "format" : "int32"
           }
         }, {
-          "name" : "after",
+          "name" : "cursor",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -37770,8 +37945,8 @@
     },
     "/api/v1/clusters/{clusterId}/alerts/firing" : {
       "get" : {
-        "tags" : [ "alerts-controller" ],
-        "operationId" : "firing",
+        "tags" : [ "Alerts" ],
+        "operationId" : "alertsFiring",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -37873,8 +38048,8 @@
     },
     "/api/v1/channels/{channelId}/deliveries" : {
       "get" : {
-        "tags" : [ "notification-channels-controller" ],
-        "operationId" : "deliveries",
+        "tags" : [ "Notification channels" ],
+        "operationId" : "notificationChannelsDeliveries",
         "parameters" : [ {
           "name" : "channelId",
           "in" : "path",
@@ -37976,8 +38151,8 @@
     },
     "/api/v1/auth/sessions" : {
       "get" : {
-        "tags" : [ "auth-session-controller" ],
-        "operationId" : "ownSessions",
+        "tags" : [ "Auth session" ],
+        "operationId" : "authSessionOwnSessions",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -38069,8 +38244,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "auth-session-controller" ],
-        "operationId" : "endOtherOwnSessions",
+        "tags" : [ "Auth session" ],
+        "operationId" : "authSessionEndOtherOwnSessions",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -38158,8 +38333,8 @@
     },
     "/api/v1/auth/providers" : {
       "get" : {
-        "tags" : [ "auth-session-controller" ],
-        "operationId" : "providers",
+        "tags" : [ "Auth session" ],
+        "operationId" : "authSessionProviders",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -38248,13 +38423,14 @@
               }
             }
           }
-        }
+        },
+        "security" : [ ]
       }
     },
     "/api/v1/auth/mfa" : {
       "get" : {
-        "tags" : [ "mfa-controller" ],
-        "operationId" : "status_2",
+        "tags" : [ "MFA" ],
+        "operationId" : "mfaStatus",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -38331,8 +38507,8 @@
     },
     "/api/v1/auth/me" : {
       "get" : {
-        "tags" : [ "auth-session-controller" ],
-        "operationId" : "me",
+        "tags" : [ "Auth session" ],
+        "operationId" : "authSessionMe",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -38409,8 +38585,8 @@
     },
     "/api/v1/alerts/firing" : {
       "get" : {
-        "tags" : [ "alert-summary-controller" ],
-        "operationId" : "firing_1",
+        "tags" : [ "Alert summary" ],
+        "operationId" : "alertSummaryFiring",
         "parameters" : [ {
           "name" : "cluster",
           "in" : "query",
@@ -38512,8 +38688,8 @@
     },
     "/api/v1/alerts/firing/counts" : {
       "get" : {
-        "tags" : [ "alert-summary-controller" ],
-        "operationId" : "counts",
+        "tags" : [ "Alert summary" ],
+        "operationId" : "alertSummaryCounts",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -38607,8 +38783,8 @@
     },
     "/api/v1/admin/tokens" : {
       "get" : {
-        "tags" : [ "admin-tokens-controller" ],
-        "operationId" : "list_21",
+        "tags" : [ "Admin tokens" ],
+        "operationId" : "adminTokensList",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -38702,8 +38878,8 @@
     },
     "/api/v1/admin/tokens/{tokenId}/usage" : {
       "get" : {
-        "tags" : [ "admin-tokens-controller" ],
-        "operationId" : "usage_1",
+        "tags" : [ "Admin tokens" ],
+        "operationId" : "adminTokensUsage",
         "parameters" : [ {
           "name" : "tokenId",
           "in" : "path",
@@ -38798,8 +38974,8 @@
     },
     "/api/v1/admin/plugins" : {
       "get" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "list_22",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminList",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -38876,8 +39052,8 @@
     },
     "/api/v1/admin/plugins/{id}" : {
       "get" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "get_9",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminGet",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -38962,8 +39138,8 @@
     },
     "/api/v1/admin/plugins/{id}/history" : {
       "get" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "history_3",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminHistory",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -39064,8 +39240,8 @@
     },
     "/api/v1/admin/plugins/uploads/{sha256}" : {
       "get" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "upload_1",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminPlan",
         "parameters" : [ {
           "name" : "sha256",
           "in" : "path",
@@ -39148,8 +39324,8 @@
         }
       },
       "delete" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "discard",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminDiscard",
         "parameters" : [ {
           "name" : "sha256",
           "in" : "path",
@@ -39237,8 +39413,8 @@
     },
     "/api/v1/users/{userId}/sessions/{handle}" : {
       "delete" : {
-        "tags" : [ "users-controller" ],
-        "operationId" : "endSessionOf",
+        "tags" : [ "Users" ],
+        "operationId" : "usersEndSessionOf",
         "parameters" : [ {
           "name" : "userId",
           "in" : "path",
@@ -39334,8 +39510,8 @@
     },
     "/api/v1/users/{userId}/second-factors" : {
       "delete" : {
-        "tags" : [ "users-controller" ],
-        "operationId" : "resetSecondFactors",
+        "tags" : [ "Users" ],
+        "operationId" : "usersResetSecondFactors",
         "parameters" : [ {
           "name" : "userId",
           "in" : "path",
@@ -39450,8 +39626,8 @@
     },
     "/api/v1/users/{userId}/grants/{roleId}" : {
       "delete" : {
-        "tags" : [ "users-controller" ],
-        "operationId" : "removeGrant",
+        "tags" : [ "Users" ],
+        "operationId" : "usersRemoveGrant",
         "parameters" : [ {
           "name" : "userId",
           "in" : "path",
@@ -39582,8 +39758,8 @@
     },
     "/api/v1/tokens/{tokenId}" : {
       "delete" : {
-        "tags" : [ "tokens-controller" ],
-        "operationId" : "revoke",
+        "tags" : [ "Tokens" ],
+        "operationId" : "tokensRevoke",
         "parameters" : [ {
           "name" : "tokenId",
           "in" : "path",
@@ -39672,8 +39848,8 @@
     },
     "/api/v1/teams/{teamId}/shares/{shareId}" : {
       "delete" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "removeShare",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsRemoveShare",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -39789,8 +39965,8 @@
     },
     "/api/v1/teams/{teamId}/patterns/{patternId}" : {
       "delete" : {
-        "tags" : [ "teams-controller" ],
-        "operationId" : "removePattern",
+        "tags" : [ "Teams" ],
+        "operationId" : "teamsRemovePattern",
         "parameters" : [ {
           "name" : "teamId",
           "in" : "path",
@@ -39906,8 +40082,8 @@
     },
     "/api/v1/sql/history/{id}" : {
       "delete" : {
-        "tags" : [ "query-history-controller" ],
-        "operationId" : "delete_10",
+        "tags" : [ "Query history" ],
+        "operationId" : "queryHistoryDelete",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -39996,8 +40172,8 @@
     },
     "/api/v1/inbox/{id}" : {
       "delete" : {
-        "tags" : [ "inbox-controller" ],
-        "operationId" : "delete_11",
+        "tags" : [ "Inbox" ],
+        "operationId" : "inboxDelete",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -40086,8 +40262,8 @@
     },
     "/api/v1/identity/providers/{providerId}/group-mappings/{mappingId}" : {
       "delete" : {
-        "tags" : [ "group-mapping-controller" ],
-        "operationId" : "delete_12",
+        "tags" : [ "Group mapping" ],
+        "operationId" : "groupMappingDelete",
         "parameters" : [ {
           "name" : "providerId",
           "in" : "path",
@@ -40202,8 +40378,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/shovels/{id}" : {
       "delete" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "deleteShovel",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqDeleteShovel",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -40332,8 +40508,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/shovels/{id}:preview" : {
       "delete" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewDeleteShovel",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewDeleteShovel",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -40436,8 +40612,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/bindings/{id}" : {
       "delete" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "deleteBinding",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqDeleteBinding",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -40566,8 +40742,8 @@
     },
     "/api/v1/clusters/{clusterId}/rabbitmq/bindings/{id}:preview" : {
       "delete" : {
-        "tags" : [ "rabbit-mq-controller" ],
-        "operationId" : "previewDeleteBinding",
+        "tags" : [ "RabbitMQ" ],
+        "operationId" : "rabbitMqPreviewDeleteBinding",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -40670,8 +40846,8 @@
     },
     "/api/v1/clusters/{clusterId}/dead-letters/mappings/{mappingId}" : {
       "delete" : {
-        "tags" : [ "dead-letter-controller" ],
-        "operationId" : "unmap",
+        "tags" : [ "Dead letter" ],
+        "operationId" : "deadLetterUnmap",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -40768,8 +40944,8 @@
     },
     "/api/v1/clusters/{clusterId}/artemis/diverts/{name}" : {
       "delete" : {
-        "tags" : [ "divert-controller" ],
-        "operationId" : "deleteDivert",
+        "tags" : [ "Divert" ],
+        "operationId" : "divertDeleteDivert",
         "parameters" : [ {
           "name" : "clusterId",
           "in" : "path",
@@ -40880,8 +41056,8 @@
     },
     "/api/v1/auth/sessions/{handle}" : {
       "delete" : {
-        "tags" : [ "auth-session-controller" ],
-        "operationId" : "endOwnSession",
+        "tags" : [ "Auth session" ],
+        "operationId" : "authSessionEndOwnSession",
         "parameters" : [ {
           "name" : "handle",
           "in" : "path",
@@ -40969,8 +41145,8 @@
     },
     "/api/v1/auth/mfa/webauthn/{id}" : {
       "delete" : {
-        "tags" : [ "mfa-controller" ],
-        "operationId" : "removePasskey",
+        "tags" : [ "MFA" ],
+        "operationId" : "mfaRemovePasskey",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -41058,8 +41234,8 @@
     },
     "/api/v1/auth/mfa/trusted-devices" : {
       "delete" : {
-        "tags" : [ "mfa-controller" ],
-        "operationId" : "revokeTrustedDevices",
+        "tags" : [ "MFA" ],
+        "operationId" : "mfaRevokeTrustedDevices",
         "parameters" : [ {
           "name" : "Idempotency-Key",
           "in" : "header",
@@ -41140,8 +41316,8 @@
     },
     "/api/v1/auth/mfa/trusted-devices/{id}" : {
       "delete" : {
-        "tags" : [ "mfa-controller" ],
-        "operationId" : "revokeTrustedDevice",
+        "tags" : [ "MFA" ],
+        "operationId" : "mfaRevokeTrustedDevice",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -41230,8 +41406,8 @@
     },
     "/api/v1/admin/tokens/{tokenId}" : {
       "delete" : {
-        "tags" : [ "admin-tokens-controller" ],
-        "operationId" : "revoke_1",
+        "tags" : [ "Admin tokens" ],
+        "operationId" : "adminTokensRevoke",
         "parameters" : [ {
           "name" : "tokenId",
           "in" : "path",
@@ -41339,8 +41515,8 @@
     },
     "/api/v1/admin/plugins/keys/{fingerprint}" : {
       "delete" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "removeKey",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminRemoveKey",
         "parameters" : [ {
           "name" : "fingerprint",
           "in" : "path",
@@ -41447,8 +41623,8 @@
     },
     "/api/v1/admin/plugins/installers/{userId}" : {
       "delete" : {
-        "tags" : [ "plugin-admin-controller" ],
-        "operationId" : "revokeInstaller",
+        "tags" : [ "Plugin admin" ],
+        "operationId" : "pluginAdminRevokeInstaller",
         "parameters" : [ {
           "name" : "userId",
           "in" : "path",
@@ -48695,20 +48871,28 @@
         },
         "required" : [ "entity", "label", "limits" ]
       },
-      "HangingPage" : {
+      "CursorPageHangingTransaction" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/HangingTransaction"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "HangingTransaction" : {
         "type" : "object",
@@ -53208,6 +53392,29 @@
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
+      "CursorPageHistoryItemView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HistoryItemView"
+            }
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          }
+        },
+        "required" : [ "data", "hasNext", "pageSize" ]
+      },
       "HistoryItemView" : {
         "type" : "object",
         "properties" : {
@@ -53239,22 +53446,6 @@
           }
         },
         "required" : [ "clusters", "rows" ]
-      },
-      "HistoryView" : {
-        "type" : "object",
-        "description" : "The caller's own history, newest first.",
-        "properties" : {
-          "items" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/HistoryItemView"
-            }
-          },
-          "next" : {
-            "type" : [ "string", "null" ],
-            "description" : "Pass as before for the page that follows."
-          }
-        }
       },
       "CatalogueColumnView" : {
         "type" : "object",
@@ -53884,6 +54075,29 @@
         },
         "required" : [ "contract", "features", "identityProviders", "permissionCatalogue", "safeMode", "version" ]
       },
+      "CursorPageItemView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemView"
+            }
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          }
+        },
+        "required" : [ "data", "hasNext", "pageSize" ]
+      },
       "ItemView" : {
         "type" : "object",
         "properties" : {
@@ -53929,23 +54143,6 @@
           }
         },
         "required" : [ "createdAt", "id", "kind", "severity", "source", "title" ]
-      },
-      "PageView" : {
-        "type" : "object",
-        "properties" : {
-          "items" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ItemView"
-            }
-          },
-          "next" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int64",
-            "description" : "Pass as `before` for the next page; null on the last page."
-          }
-        },
-        "required" : [ "items" ]
       },
       "CountView" : {
         "type" : "object",
@@ -55800,25 +55997,6 @@
         },
         "required" : [ "permission", "what", "words" ]
       },
-      "ResourceQuery" : {
-        "type" : "object",
-        "properties" : {
-          "q" : {
-            "type" : "string"
-          },
-          "page" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "size" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "sort" : {
-            "type" : "string"
-          }
-        }
-      },
       "PagedViewSubscriptionView" : {
         "type" : "object",
         "properties" : {
@@ -57132,7 +57310,7 @@
       "VhostPage" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Vhost"
@@ -57142,12 +57320,42 @@
             "type" : "boolean",
             "description" : "Whether the counts cover every queue; false when the read was cut short."
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "countsComplete", "items" ]
+        "required" : [ "countsComplete", "data", "hasNext", "pageSize" ]
+      },
+      "CursorPageUser" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/User"
+            }
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          }
+        },
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "User" : {
         "type" : "object",
@@ -57163,22 +57371,6 @@
           }
         },
         "required" : [ "name", "tags" ]
-      },
-      "UserPage" : {
-        "type" : "object",
-        "properties" : {
-          "items" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/User"
-            }
-          },
-          "next" : {
-            "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
-          }
-        },
-        "required" : [ "items" ]
       },
       "Shovel" : {
         "type" : "object",
@@ -57221,18 +57413,48 @@
             "type" : [ "string", "null" ],
             "description" : "What to enable when the shovels cannot be listed."
           },
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Shovel"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "available", "items" ]
+        "required" : [ "available", "data", "hasNext", "pageSize" ]
+      },
+      "CursorPagePolicy" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Policy"
+            }
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          }
+        },
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "Policy" : {
         "type" : "object",
@@ -57275,21 +57497,28 @@
         },
         "required" : [ "applyTo", "definition", "id", "matches", "name", "operator", "pattern", "priority", "vhost" ]
       },
-      "PolicyPage" : {
+      "CursorPagePermission" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/Policy"
+              "$ref" : "#/components/schemas/Permission"
             }
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
           },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "Permission" : {
         "type" : "object",
@@ -57317,22 +57546,6 @@
           }
         },
         "required" : [ "configure", "read", "topic", "user", "vhost", "write" ]
-      },
-      "PermissionPage" : {
-        "type" : "object",
-        "properties" : {
-          "items" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/Permission"
-            }
-          },
-          "next" : {
-            "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
-          }
-        },
-        "required" : [ "items" ]
       },
       "TopicPermission" : {
         "type" : "object",
@@ -57386,18 +57599,25 @@
             "type" : [ "string", "null" ],
             "description" : "What to enable when the links cannot be listed."
           },
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/FederationLink"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "available", "items" ]
+        "required" : [ "available", "data", "hasNext", "pageSize" ]
       },
       "Binding" : {
         "type" : "object",
@@ -57431,21 +57651,28 @@
         },
         "required" : [ "arguments", "destination", "destinationType", "id", "routingKey", "source", "vhost" ]
       },
-      "BindingPage" : {
+      "CursorPageBinding" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Binding"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "PagedViewProducerView" : {
         "type" : "object",
@@ -58033,20 +58260,28 @@
         },
         "required" : [ "from", "series", "step", "to", "truncated" ]
       },
-      "TransactionPage" : {
+      "CursorPageTransactionRow" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/TransactionRow"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "TransactionRow" : {
         "type" : "object",
@@ -58081,22 +58316,29 @@
       "PartitionPage" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/PartitionRow"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           },
           "unanswered" : {
             "type" : [ "string", "null" ],
             "description" : "Why sizes and lag are missing: the log directories were refused or a broker did not answer them. Every partition is still listed. Absent when every broker's log directories answered."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "PartitionRow" : {
         "type" : "object",
@@ -58295,21 +58537,28 @@
         },
         "required" : [ "entries", "internal" ]
       },
-      "SchemaSubjectPage" : {
+      "CursorPageSchemaSubjectRow" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/SchemaSubjectRow"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "SchemaSubjectRow" : {
         "type" : "object",
@@ -58356,29 +58605,61 @@
           }
         }
       },
-      "SchemaBindingPage" : {
+      "PagedViewSchemaBinding" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/SchemaBinding"
             }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
-      "ReassignmentList" : {
+      "PagedViewReassignmentRow" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ReassignmentRow"
             }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
       "ReassignmentRow" : {
         "type" : "object",
@@ -58404,7 +58685,7 @@
       "QuotaPage" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/QuotaView"
@@ -58415,23 +58696,30 @@
             "description" : "True when more quotas exist than are listed."
           }
         },
-        "required" : [ "items", "truncated" ]
+        "required" : [ "data", "truncated" ]
       },
-      "GroupPage" : {
+      "CursorPageGroupRow" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/GroupRow"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "GroupRow" : {
         "type" : "object",
@@ -58581,17 +58869,33 @@
         },
         "required" : [ "class", "type", "version" ]
       },
-      "PluginList" : {
+      "PagedViewConnectPluginView" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ConnectPluginView"
             }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
       "ConnectorList" : {
         "type" : "object",
@@ -58609,7 +58913,7 @@
             "format" : "date-time",
             "description" : "When this Rahdar last read the Connect cluster."
           },
-          "items" : {
+          "data" : {
             "type" : "array",
             "description" : "Failed connectors first, then by name.",
             "items" : {
@@ -58626,7 +58930,7 @@
             "description" : "How many connectors match."
           }
         },
-        "required" : [ "items", "reachable", "shown", "truncated" ]
+        "required" : [ "data", "reachable", "shown", "truncated" ]
       },
       "ConnectorRow" : {
         "type" : "object",
@@ -58715,20 +59019,28 @@
         },
         "required" : [ "name", "readOnly", "source", "value" ]
       },
-      "AclPage" : {
+      "CursorPageAcl" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Acl"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "FlowBrokerNodeView" : {
         "type" : "object",
@@ -59159,7 +59471,7 @@
           },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "Pass as `after` for the page that follows; null on the last page."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           },
           "mayLag" : {
             "type" : "boolean",
@@ -60113,7 +60425,7 @@
           },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "Pass as `after` for the page that follows; null on the last page."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           },
           "mayLag" : {
             "type" : "boolean",
@@ -60924,7 +61236,7 @@
           },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "Pass as `after` for the page that follows; null on the last page."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           },
           "mayLag" : {
             "type" : "boolean",
@@ -61486,6 +61798,19 @@
           }
         },
         "required" : [ "messagesDestroyed" ]
+      }
+    },
+    "securitySchemes" : {
+      "token" : {
+        "type" : "http",
+        "description" : "An API token, made under Account.",
+        "scheme" : "bearer"
+      },
+      "session" : {
+        "type" : "apiKey",
+        "description" : "A signed-in browser session. A change also needs its CSRF token.",
+        "name" : "SESSION",
+        "in" : "cookie"
       }
     }
   }

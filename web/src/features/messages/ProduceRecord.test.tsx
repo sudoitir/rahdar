@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { paged } from '../../kernel/api/paging.ts';
 import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -45,7 +46,7 @@ function signedIn(bindings: object[] = []) {
         },
       }),
     ),
-    http.get('*/api/v1/clusters/k1/kafka/schemas/bindings', () => HttpResponse.json({ items: bindings })),
+    http.get('*/api/v1/clusters/k1/kafka/schemas/bindings', () => HttpResponse.json(paged(bindings))),
   );
 }
 

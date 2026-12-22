@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.inbox;
 
+import io.github.sudoitir.rahdar.kernel.core.Cursor;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.inbox.Notice.Severity;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginScopedBeans;
 import io.github.sudoitir.rahdar.kernel.security.PermissionHolders;
@@ -161,21 +163,21 @@ public class InboxService implements PluginScopedBeans {
 
     // ---- reads and the recipient's own changes -----------------------------------------------------
 
-    /** A page of the user's notices, newest first, of those with an id below {@code before} when given. */
+    /** A page of the user's notices, newest first, of those older than the cursor when one is given. */
     @Transactional(readOnly = true)
-    public Page list(UUID userId, boolean unreadOnly, Long before, int limit) {
+    public CursorPage<InboxItem> list(UUID userId, boolean unreadOnly, Cursor before, int size) {
         List<InboxItem> rows = jdbc.query(
                 "SELECT " + COLUMNS + " FROM inbox_item WHERE recipient_id = ?"
                         + (unreadOnly ? " AND read_at IS NULL" : "")
                         + (before == null ? "" : " AND id < ?")
                         + " ORDER BY id DESC LIMIT ?",
                 this::item,
-                before == null ? new Object[] {userId, limit + 1} : new Object[] {userId, before, limit + 1});
-        if (rows.size() <= limit) {
-            return new Page(rows, null);
+                before == null ? new Object[] {userId, size + 1} : new Object[] {userId, before.major(), size + 1});
+        if (rows.size() <= size) {
+            return CursorPage.of(rows, size, null);
         }
-        List<InboxItem> items = rows.subList(0, limit);
-        return new Page(items, items.getLast().id());
+        List<InboxItem> items = rows.subList(0, size);
+        return CursorPage.of(items, size, new Cursor(items.getLast().id(), 0).encode());
     }
 
     /** The user's unread notices, counted only up to {@value #COUNT_CAP} so the count stays one index scan. */
@@ -225,9 +227,6 @@ public class InboxService implements PluginScopedBeans {
     }
 
     // ---- helpers -----------------------------------------------------------------------------------
-
-    /** A page of notices; {@code next} is the {@code before} of the following page, null on the last. */
-    public record Page(List<InboxItem> items, Long next) {}
 
     /** Unread notices, up to {@value #COUNT_CAP}; {@code capped} says there are at least that many. */
     public record Count(int unread, boolean capped) {}

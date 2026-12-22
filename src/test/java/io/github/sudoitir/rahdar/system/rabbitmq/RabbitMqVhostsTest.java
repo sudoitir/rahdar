@@ -89,14 +89,14 @@ class RabbitMqVhostsTest {
 
         verify(access).requireCluster(CLUSTER, RabbitMqModule.NAMESPACE_READ);
         assertThat(page.countsComplete()).isTrue();
-        assertThat(page.items()).extracting(Vhost::name).containsExactly("orders", "empty");
-        assertThat(page.items().getFirst().queues()).isEqualTo(2);
-        assertThat(page.items().getFirst().messages()).isEqualTo(12);
-        assertThat(page.items().getFirst().tags()).containsExactly("prod", "eu");
-        assertThat(page.items().getFirst().defaultQueueType()).isEqualTo("quorum");
-        assertThat(page.items().get(1).queues()).isZero();
-        assertThat(page.items().get(1).defaultQueueType()).isNull();
-        assertThat(page.items().get(1).tags()).isEmpty();
+        assertThat(page.data()).extracting(Vhost::name).containsExactly("orders", "empty");
+        assertThat(page.data().getFirst().queues()).isEqualTo(2);
+        assertThat(page.data().getFirst().messages()).isEqualTo(12);
+        assertThat(page.data().getFirst().tags()).containsExactly("prod", "eu");
+        assertThat(page.data().getFirst().defaultQueueType()).isEqualTo("quorum");
+        assertThat(page.data().get(1).queues()).isZero();
+        assertThat(page.data().get(1).defaultQueueType()).isNull();
+        assertThat(page.data().get(1).tags()).isEmpty();
     }
 
     @Test
