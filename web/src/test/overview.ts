@@ -44,7 +44,7 @@ export function overviewOf(over: Over = {}): ClusterOverviewView {
       credentialRejections: [],
       silentNodes: [],
     },
-    attention: { state: 'OK', items: [], truncated: 0, sources: SOURCES_OK('system', 'alerts') },
+    attention: { state: 'OK', items: [], truncated: 0, sources: SOURCES_OK('system', 'alerts', 'stalled') },
     figures: {
       state: 'OK',
       shared: [
@@ -68,8 +68,8 @@ export function overviewOf(over: Over = {}): ClusterOverviewView {
           { ts: '2026-12-19T12:02:00Z', value: 182.5 },
         ],
       },
-      arriving: { perSecond: 182.5, state: 'OK', reason: null },
-      leaving: { perSecond: 180, state: 'OK', reason: null },
+      arriving: { perSecond: 182.5, state: 'OK', reason: null, atLeast: false },
+      leaving: { perSecond: 180, state: 'OK', reason: null, atLeast: false },
     },
     activity: { state: 'OK', items: [], sources: SOURCES_OK('changes', 'alerts', 'events') },
     nodes: {

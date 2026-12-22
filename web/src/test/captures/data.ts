@@ -523,6 +523,7 @@ const silentNodes = (c: Cluster): S['SilentNode'][] =>
     sinceKind: 'EXACT',
     reason: null,
     peers: [{ name: node.replace(/2$/, '1'), serving: true }],
+    role: 'BACKUP',
   }));
 
 // ── History ────────────────────────────────────────────────────────────────
@@ -624,8 +625,13 @@ export function subscriptionHour(c: Cluster, id: string): S['MetricSeriesRespons
 /** What moves through a cluster now: the newest complete minute. */
 export function flowOf(c: Cluster, metric: 'openbroker.enqueued' | 'openbroker.acknowledged'): S['FlowRate'] {
   if (!reportsRates(c))
-    return { perSecond: null, state: 'NOT_REPORTED', reason: `${c.system.name} does not report it.` };
-  return { perSecond: pointsOf([c], metric, [SERIES_TO - MINUTE])[0].value, state: 'OK', reason: null };
+    return { perSecond: null, state: 'NOT_REPORTED', reason: `${c.system.name} does not report it.`, atLeast: false };
+  return {
+    perSecond: pointsOf([c], metric, [SERIES_TO - MINUTE])[0].value,
+    state: 'OK',
+    reason: null,
+    atLeast: c.nodes.some(isDown),
+  };
 }
 
 /** A cluster's own last hour of the metrics asked for. */

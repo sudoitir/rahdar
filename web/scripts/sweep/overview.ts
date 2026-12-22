@@ -104,8 +104,8 @@ function overviewOf(over: Partial<Overview> = {}): Overview {
       ],
       system: [figure('addresses', 'Addresses', { value: 14, path: 'topology' })],
       rate: rate(),
-      arriving: { perSecond: 182.5, state: 'OK', reason: null },
-      leaving: { perSecond: 180, state: 'OK', reason: null },
+      arriving: { perSecond: 182.5, state: 'OK', reason: null, atLeast: false },
+      leaving: { perSecond: 180, state: 'OK', reason: null, atLeast: false },
     },
     activity: { state: 'OK', items: [], sources: sources('changes', 'alerts', 'events') },
     nodes: {
@@ -143,8 +143,8 @@ const UNAVAILABLE_FIGURES = (reason: string): Overview['figures'] => ({
   ],
   system: [],
   rate: { state: 'UNAVAILABLE', reason, windowSeconds: 3600, stepSeconds: 120, points: [] },
-  arriving: { perSecond: null, state: 'UNAVAILABLE', reason },
-  leaving: { perSecond: null, state: 'UNAVAILABLE', reason },
+  arriving: { perSecond: null, state: 'UNAVAILABLE', reason, atLeast: false },
+  leaving: { perSecond: null, state: 'UNAVAILABLE', reason, atLeast: false },
 });
 
 /** What the endpoint answers when nothing could be read: every section unavailable (the empty shape of the live routes). */

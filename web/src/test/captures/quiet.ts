@@ -107,6 +107,8 @@ function hour(r: S['MetricSeriesResponse']): S['MetricSeriesResponse'] {
       : s;
   return { ...r, series: r.series.map(calm) };
 }
+/** A rate that every node is in. */
+const whole = (flow: S['FlowRate']): S['FlowRate'] => ({ ...flow, atLeast: false });
 /** A level backlog still breathes. */
 const wave = (i: number) => 1 + 0.02 * Math.sin(i / 3) + 0.01 * Math.sin(i * 1.7);
 
@@ -123,7 +125,8 @@ function clusterRow(c: S['ClusterRow']): S['ClusterRow'] {
     stalledSubscriptions: 0,
     needsAttention: false,
     // What comes in goes out again.
-    leaving: c.arriving,
+    arriving: whole(c.arriving),
+    leaving: whole(c.arriving),
     silentNodes: [],
   };
 }
@@ -195,7 +198,8 @@ function overview(o: S['ClusterOverviewView']): S['ClusterOverviewView'] {
     attention: { ...o.attention, items: [] },
     figures: {
       ...o.figures,
-      leaving: o.figures.arriving,
+      arriving: whole(o.figures.arriving),
+      leaving: whole(o.figures.arriving),
       shared: o.figures.shared.map((f) => ({
         ...f,
         value: values[f.key] ?? f.value,
