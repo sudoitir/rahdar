@@ -1,12 +1,10 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
-import io.github.sudoitir.rahdar.kernel.gate.ApprovalProvider;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApproverPool;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginApi;
 import io.github.sudoitir.rahdar.kernel.security.PermissionHolders;
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
@@ -17,7 +15,6 @@ import org.springframework.stereotype.Component;
 @Component
 @PluginApi
 @RequiredArgsConstructor
-@Slf4j
 class ApproverPools implements ApproverPool {
 
     private static final int COUNT_UP_TO = 50;
@@ -27,23 +24,11 @@ class ApproverPools implements ApproverPool {
 
     @Override
     public int size() {
-        return providers
-                .armedApproverPermission()
-                .map(permission ->
-                        holders.holders(null, permission, COUNT_UP_TO).size())
-                .orElse(0);
+        return providers.armedApproverPermission().map(this::holding).orElse(0);
     }
 
-    /** Whether the armed provider holds anything now; a provider that cannot say, or is not here, enforces. */
-    boolean enforcing() {
-        if (providers.armedProviderId().isEmpty()) {
-            return false;
-        }
-        try {
-            return providers.attached().map(ApprovalProvider::enforcing).orElse(true);
-        } catch (RuntimeException e) {
-            log.warn("approval-gate provider could not say whether it enforces; treating it as enforcing", e);
-            return true;
-        }
+    /** How many hold {@code permission} for the whole installation, for a caller that knows which one it is. */
+    int holding(String permission) {
+        return holders.holders(null, permission, COUNT_UP_TO).size();
     }
 }

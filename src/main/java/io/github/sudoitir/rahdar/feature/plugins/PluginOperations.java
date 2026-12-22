@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.plugins;
 
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -138,7 +139,8 @@ class PluginOperations {
         return new AccessOperation<>("plugin.rollback", RollbackPlugin.class) {
             @Override
             public Set<Trait> traits(RollbackPlugin p) {
-                return access(providers.isProviderPlugin(p.id()));
+                // The version it returns to may declare the provider the current one does not.
+                return access(providers.isProviderPlugin(p.id()) || host().rollbackDeclaresProvider(p.id()));
             }
 
             @Override
@@ -481,10 +483,20 @@ class PluginOperations {
         return hosts.getObject();
     }
 
-    /** Whether disabling or uninstalling {@code id} (and, with {@code cascade}, what depends on it) could remove the provider. */
+    /**
+     * Whether disabling or uninstalling {@code id} (and, with {@code cascade}, what depends on it) could remove the
+     * provider. Nothing done to a plugin removes the built-in one.
+     */
     private boolean removesProvider(String id, boolean cascade) {
-        return providers.isProviderPlugin(id)
-                || (cascade && providers.armedProviderId().isPresent());
+        if (providers.isProviderPlugin(id)) {
+            return true;
+        }
+        try {
+            return cascade
+                    && providers.armed().filter(armed -> !armed.builtIn()).isPresent();
+        } catch (ApprovalUnavailableException _) {
+            return true;
+        }
     }
 
     private String pluginOf(ActivateUpload p) {
