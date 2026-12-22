@@ -35,14 +35,17 @@ public class AuditFeed {
 
     private final JdbcTemplate jdbc;
 
-    /** The records after {@code after} in commit order, at most {@code limit} (capped at {@link #MAX_LIMIT}). */
+    /**
+     * The records after {@code after} in commit order, at most {@code limit} (capped at {@link #MAX_LIMIT}). The order
+     * names the table: a bare {@code pos_txid} is the text in the select list, which puts 10 before 9.
+     */
     @Transactional(readOnly = true)
     public List<AuditRecord> after(AuditPosition after, int limit) {
         return jdbc.query(SELECT + """
 
                         WHERE (pos_txid, pos_seq) > (?::text::xid8, ?)
-                          AND pos_txid < pg_snapshot_xmin(pg_current_snapshot())
-                        ORDER BY pos_txid, pos_seq
+                          AND pos_txid < commit_horizon()
+                        ORDER BY audit_event.pos_txid, audit_event.pos_seq
                         LIMIT ?""", AuditFeed::record, Long.toString(after.txid()), after.seq(), capped(limit));
     }
 
