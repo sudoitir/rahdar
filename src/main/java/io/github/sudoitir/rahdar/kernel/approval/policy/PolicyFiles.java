@@ -190,11 +190,9 @@ public class PolicyFiles {
                         "Nothing was stored, because not every policy can be taken. "
                                 + new Plan(result.policies(), List.of(), Map.of()).problems());
             }
-            return new Imported(
-                    true, true, result.policies(), result.grants(), routes.shown(result.noticeRoutes()));
+            return new Imported(true, true, result.policies(), result.grants(), routes.shown(result.noticeRoutes()));
         }
-        return new Imported(
-                true, false, preview.policies(), preview.grants(), routes.shown(preview.noticeRoutes()));
+        return new Imported(true, false, preview.policies(), preview.grants(), routes.shown(preview.noticeRoutes()));
     }
 
     // ---- without a plugin ------------------------------------------------------------------------------

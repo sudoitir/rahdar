@@ -1004,8 +1004,9 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         assertThat(result.noticeRoutes()).extracting(RouteResult::outcome).containsExactly(RouteOutcome.NEW);
         hold(alice, () -> service.purge(new PurgeParams("orders", null)));
         assertThat(notices(channel)).as("the plugin still tells it").isEmpty();
-        assertThat(outlook().noticeRoutes()).singleElement().satisfies(route -> assertThat(route.says())
-                .contains("requested", "cancelled"));
+        assertThat(outlook().noticeRoutes())
+                .singleElement()
+                .satisfies(route -> assertThat(route.says()).contains("requested", "cancelled"));
         UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
         assertThat(shown(disabling)).contains("Approval requests told to hand-over-on-call");
 
@@ -1143,8 +1144,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
                 ApprovalPolicyFile.FORMAT_VERSION,
                 null,
                 List.of(),
-                List.of(new ApprovalPolicyFile.FileRoute(
-                        channel, List.of(HeldEvent.Kind.REQUESTED), null, null, null)),
+                List.of(new ApprovalPolicyFile.FileRoute(channel, List.of(HeldEvent.Kind.REQUESTED), null, null, null)),
                 null);
     }
 

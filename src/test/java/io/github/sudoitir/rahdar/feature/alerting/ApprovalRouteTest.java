@@ -20,7 +20,8 @@ class ApprovalRouteTest {
     private static final UUID PROD = UUID.randomUUID();
     private static final UUID CLUSTER = UUID.randomUUID();
 
-    private static Facts facts(List<UUID> environments, List<UUID> clusters, String standsAsideFor, boolean handedOver) {
+    private static Facts facts(
+            List<UUID> environments, List<UUID> clusters, String standsAsideFor, boolean handedOver) {
         return new Facts(
                 List.of(ApprovalNoticeEvent.REQUESTED),
                 ApprovalNoticeContent.SUMMARY,
@@ -52,9 +53,12 @@ class ApprovalRouteTest {
         UUID other = UUID.randomUUID();
 
         assertThat(facts(null, null, null, false).covers(CLUSTER, null)).isTrue();
-        assertThat(facts(List.of(PROD), null, null, false).covers(CLUSTER, PROD)).isTrue();
-        assertThat(facts(List.of(PROD), null, null, false).covers(CLUSTER, null)).isFalse();
-        assertThat(facts(List.of(PROD), null, null, false).covers(CLUSTER, other)).isFalse();
+        assertThat(facts(List.of(PROD), null, null, false).covers(CLUSTER, PROD))
+                .isTrue();
+        assertThat(facts(List.of(PROD), null, null, false).covers(CLUSTER, null))
+                .isFalse();
+        assertThat(facts(List.of(PROD), null, null, false).covers(CLUSTER, other))
+                .isFalse();
         assertThat(facts(List.of(PROD), List.of(CLUSTER), null, false).covers(CLUSTER, PROD))
                 .isTrue();
         assertThat(facts(List.of(PROD), List.of(CLUSTER), null, false).covers(other, PROD))
@@ -86,16 +90,16 @@ class ApprovalRouteTest {
     @Test
     void theOrderAndRepetitionOfWhatIsChosenDoNotMatter() {
         assertThat(new Facts(
-                        List.of(
-                                ApprovalNoticeEvent.FAILED,
-                                ApprovalNoticeEvent.REQUESTED,
-                                ApprovalNoticeEvent.REQUESTED),
-                        ApprovalNoticeContent.SUMMARY,
-                        null,
-                        null,
-                        null,
-                        false,
-                        false)
+                                List.of(
+                                        ApprovalNoticeEvent.FAILED,
+                                        ApprovalNoticeEvent.REQUESTED,
+                                        ApprovalNoticeEvent.REQUESTED),
+                                ApprovalNoticeContent.SUMMARY,
+                                null,
+                                null,
+                                null,
+                                false,
+                                false)
                         .events())
                 .containsExactly(ApprovalNoticeEvent.REQUESTED, ApprovalNoticeEvent.FAILED);
     }
@@ -115,8 +119,9 @@ class ApprovalRouteTest {
 
     @Test
     void everyEventHasItsKindAndNobodyIsToldAboutTheOthers() {
-        assertThat(ApprovalNoticeEvent.values()).allSatisfy(event -> assertThat(ApprovalNoticeEvent.of(event.kind()))
-                .contains(event));
+        assertThat(ApprovalNoticeEvent.values())
+                .allSatisfy(event ->
+                        assertThat(ApprovalNoticeEvent.of(event.kind())).contains(event));
         Set<HeldEvent.Kind> untold = EnumSet.allOf(HeldEvent.Kind.class);
         untold.removeIf(kind -> ApprovalNoticeEvent.of(kind).isPresent());
         assertThat(untold).containsExactlyInAnyOrder(HeldEvent.Kind.VOTE_REFUSED, HeldEvent.Kind.EXECUTING);

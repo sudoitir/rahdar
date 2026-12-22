@@ -110,7 +110,8 @@ public class TeamsSender implements NotificationSender {
         }
         bodyItems.add(Map.of("type", "FactSet", "facts", facts));
         for (AlertMessage.Line t : m.transitions()) {
-            bodyItems.add(Map.of("type", TEXT_BLOCK, "text", "• " + literal(AlertMessageFormatter.line(t)), "wrap", true));
+            bodyItems.add(
+                    Map.of("type", TEXT_BLOCK, "text", "• " + literal(AlertMessageFormatter.line(t)), "wrap", true));
         }
         return envelope(bodyItems, m.rahdarUrl());
     }

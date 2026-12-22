@@ -3,7 +3,7 @@ package io.github.sudoitir.rahdar.feature.alerting.web;
 import io.github.sudoitir.rahdar.feature.alerting.ApprovalRouteService;
 import io.github.sudoitir.rahdar.feature.alerting.web.ApprovalRouteViews.ApprovalNoticeRouteRequest;
 import io.github.sudoitir.rahdar.feature.alerting.web.ApprovalRouteViews.ApprovalNoticeRouteView;
-import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import jakarta.validation.Valid;
 import java.util.UUID;
@@ -28,7 +28,7 @@ public class ApprovalRoutesController {
 
     /** The channels that are told, by name, all in one page. A channel without a route is told nothing. */
     @GetMapping
-    public CursorPage<ApprovalNoticeRouteView> list() {
+    public PagedView<ApprovalNoticeRouteView> list() {
         return routes.list();
     }
 

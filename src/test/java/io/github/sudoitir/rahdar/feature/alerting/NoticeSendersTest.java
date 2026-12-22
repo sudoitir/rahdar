@@ -187,18 +187,18 @@ class NoticeSendersTest {
                 "WARNING",
                 List.of(new NoticeMessage.Fact("Where", named)),
                 null);
-        AlertMessage alert = AlertMessage.parse(
-                """
+        AlertMessage alert = AlertMessage.parse("""
                 {"ruleId":"r","ruleName":"%1$s","severity":"CRITICAL","clusterName":"%1$s",
-                 "transitions":[{"subject":"queue","subjectLabel":"%1$s","kind":"FIRED","value":1}]}""".formatted(named),
-                mapper);
+                 "transitions":[{"subject":"queue","subjectLabel":"%1$s","kind":"FIRED","value":1}]}""".formatted(named), mapper);
 
         for (Object card : List.of(TeamsSender.message(notice), TeamsSender.message(alert))) {
             assertThat(mapper.writeValueAsString(card))
                     .doesNotContain("](")
                     .contains("[Approve here]\u200B(https://evil.example.com)");
         }
-        for (Object blocks : List.of(SlackSender.blocks(notice).get("text"), SlackSender.blocks(alert).get("text"))) {
+        for (Object blocks : List.of(
+                SlackSender.blocks(notice).get("text"),
+                SlackSender.blocks(alert).get("text"))) {
             assertThat((String) blocks).doesNotContain("<http").contains("&lt;https://evil.example.com|Approve&gt;");
         }
     }

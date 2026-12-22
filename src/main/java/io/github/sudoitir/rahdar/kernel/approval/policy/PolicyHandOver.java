@@ -105,8 +105,7 @@ class PolicyHandOver {
                 standing.given(),
                 work.noticeRoutes(),
                 standing.obstacles().stream()
-                        .map(obstacle ->
-                                new SwitchObstacle(obstacle.type().slug(), obstacle.detail()))
+                        .map(obstacle -> new SwitchObstacle(obstacle.type().slug(), obstacle.detail()))
                         .toList());
     }
 

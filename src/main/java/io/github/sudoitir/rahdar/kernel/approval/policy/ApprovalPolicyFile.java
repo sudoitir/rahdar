@@ -40,7 +40,8 @@ public record ApprovalPolicyFile(
                         "Which notification channels are told about approval requests. Absent says nothing about them.")
         List<FileRoute> notificationRoutes,
 
-        @JsonInclude(JsonInclude.Include.NON_NULL) @Schema(
+        @JsonInclude(JsonInclude.Include.NON_NULL)
+        @Schema(
                 nullable = true,
                 description =
                         "Written by an approval plugin: its permission whose holders manage its policies. An import uses it when"
@@ -90,9 +91,7 @@ public record ApprovalPolicyFile(
             @Schema(requiredMode = REQUIRED, description = "The id of the notification channel.")
             UUID channelId,
 
-            @Schema(
-                    requiredMode = REQUIRED,
-                    description = "What it is told about: any but VOTE_REFUSED and EXECUTING.")
+            @Schema(requiredMode = REQUIRED, description = "What it is told about: any but VOTE_REFUSED and EXECUTING.")
             List<HeldEvent.Kind> events,
 
             @Schema(
