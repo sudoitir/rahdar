@@ -263,7 +263,7 @@ Rahdar says so and asks for a new preview.
 
 Producing needs `message:produce` on the topic, passes the approval gate as `message.produce` (the approver sees
 sizes and the schema, never the key, value or header values), and is audited without content: the partition rule,
-encodings, subject and version, header names, sizes and SHA-256 hashes, the partition's end offset before and the
+encodings, subject and version, header names and sizes, the partition's end offset before and the
 partition and offset the record landed on after. If the broker's confirmation never came back, the outcome is **in
 doubt**: look for the record before producing it again. Sending a message to a topic is refused; use **Produce
 record**. The `produce_record` tool does the same through MCP: without an `etag` it previews, with the preview's

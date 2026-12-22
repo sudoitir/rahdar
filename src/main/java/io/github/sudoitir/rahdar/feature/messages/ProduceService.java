@@ -423,10 +423,6 @@ public class ProduceService {
         }
     }
 
-    private static String hash(byte[] bytes) {
-        return bytes == null ? null : HexFormat.of().formatHex(sha256().digest(bytes));
-    }
-
     /** What a produce asked for, when it could not be encoded: the target, the encodings and the header names. */
     private static Map<String, Object> requestedParams(ResourceId topic, ProduceParams p) {
         Map<String, Object> out = new LinkedHashMap<>();
@@ -442,7 +438,7 @@ public class ProduceService {
         return out;
     }
 
-    /** Sizes, hashes, names and the schema's identity, never the content (ADR-0240). */
+    /** Sizes, names and the schema's identity, never the content, nor a hash that could confirm a guess of it (ADR-0240). */
     private static Map<String, Object> auditParams(ResourceId topic, Prepared p, ProduceParams params) {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("topic", topic.format());
@@ -457,7 +453,6 @@ public class ProduceService {
             Map<String, Object> header = new LinkedHashMap<>();
             header.put("name", h.name());
             header.put("bytes", h.value().length);
-            header.put("sha256", hash(h.value()));
             headers.add(header);
         }
         out.put("headers", headers);
@@ -468,9 +463,6 @@ public class ProduceService {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("encoding", e.encoding().name());
         out.put("bytes", e.size());
-        if (e.bytes() != null) {
-            out.put("sha256", hash(e.bytes()));
-        }
         if (e.subject() != null) {
             out.put("subject", e.subject());
             out.put("version", e.version());

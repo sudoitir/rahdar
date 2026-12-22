@@ -37,8 +37,11 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
@@ -65,6 +68,7 @@ public class AuditQueryService {
     private final ScopeHierarchy clusters;
     private final HeavyRequests heavy;
     private final ReadRouting routing;
+    private final JdbcClient jdbc;
 
     /** A page of the history: a few at once per user, the page size at most, and the database's 30 s. */
     static final HeavyRequests.Endpoint HISTORY =
@@ -74,10 +78,10 @@ public class AuditQueryService {
     static final HeavyRequests.Endpoint EXPORT =
             new HeavyRequests.Endpoint("audit exports", 1, StatementTimeout.LONG, 1_000_000);
 
-    /** Without the hash of a gated request, which older releases wrote and which could confirm a guess of a secret. */
     private static final String COLUMNS = """
             id, parent_id, ts, username, host(source_ip) AS source_ip, request_id, action, target_type, target_name,
-            affected_count, outcome, dry_run, (params - 'paramsHash')::text AS params, error, cluster_name, node_id,
+            affected_count, outcome, dry_run, """ + ShownParams.SQL + """
+             AS params, error, cluster_name, node_id,
             outcome_detail::text AS outcome_detail""";
 
     /** The parameters that name a queue or address other than the one the event is about. */
@@ -297,29 +301,7 @@ public class AuditQueryService {
             String error,
             String clusterName,
             UUID nodeId,
-            String outcomeDetail) {
-
-        static AuditRow of(AuditEventEntity e) {
-            return new AuditRow(
-                    e.getId(),
-                    e.getParentId(),
-                    e.getTs(),
-                    e.getUsername(),
-                    e.getSourceIp(),
-                    e.getRequestId(),
-                    e.getAction(),
-                    e.getTargetType(),
-                    e.getTargetName(),
-                    e.getAffectedCount(),
-                    e.getOutcome(),
-                    e.isDryRun(),
-                    e.getParams(),
-                    e.getError(),
-                    e.getClusterName(),
-                    e.getNodeId(),
-                    e.getOutcomeDetail());
-        }
-    }
+            String outcomeDetail) {}
 
     /**
      * An export that has been authorised and recorded, to run on any thread: everything the caller's rights decide
@@ -505,7 +487,7 @@ public class AuditQueryService {
                 .filter(e -> everything
                         || ("SUBSCRIPTION".equals(e.getTargetType()) && queues.readable(e.getTargetName()))
                         || ("DESTINATION".equals(e.getTargetType()) && addresses.readable(e.getTargetName())))
-                .map(e -> toView(e, everything ? null : redaction(clusterId)))
+                .map(e -> toView(shown(List.of(e)).get(e.getId()), everything ? null : redaction(clusterId)))
                 .orElseThrow(() -> new NotFoundException("audit event", id));
     }
 
@@ -515,10 +497,23 @@ public class AuditQueryService {
      */
     @Transactional(readOnly = true)
     public PagedView<AuditEventView> forTarget(String targetType, String targetName, ResourceQuery query) {
-        return PagedView.of(
-                events.findByTargetTypeAndTargetNameOrderByTsDesc(
-                        targetType, targetName, PageRequest.of(query.page() - 1, query.size())),
-                e -> toView(e, null));
+        Page<AuditEventEntity> page = events.findByTargetTypeAndTargetNameOrderByTsDesc(
+                targetType, targetName, PageRequest.of(query.page() - 1, query.size()));
+        Map<Long, AuditRow> shown = shown(page.getContent());
+        return PagedView.of(page, e -> toView(shown.get(e.getId()), null));
+    }
+
+    /** The events as they may be shown, by id: every read of the trail goes through {@link #COLUMNS}. */
+    private Map<Long, AuditRow> shown(List<AuditEventEntity> found) {
+        if (found.isEmpty()) {
+            return Map.of();
+        }
+        return jdbc
+                .sql("SELECT " + COLUMNS + " FROM audit_event WHERE id IN (:ids)")
+                .param("ids", found.stream().map(AuditEventEntity::getId).toList())
+                .query(AuditQueryService::row)
+                .stream()
+                .collect(Collectors.toMap(AuditRow::id, Function.identity()));
     }
 
     /** The names of one target type that the caller may read; never empty, as an empty collection cannot be bound. */
@@ -555,10 +550,6 @@ public class AuditQueryService {
      * message was moved or a transfer sent them. A parameter that names a queue or address the caller may not read
      * is replaced, and so is the cluster a transfer went to when one was.
      */
-    private AuditEventView toView(AuditEventEntity e, Redaction redaction) {
-        return toView(AuditRow.of(e), redaction);
-    }
-
     private AuditEventView toView(AuditRow e, Redaction redaction) {
         String params = redaction == null || e.params() == null ? e.params() : redacted(e.params(), redaction);
         return new AuditEventView(

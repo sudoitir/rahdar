@@ -131,7 +131,7 @@ topic 的行上有 **Partitions**。表格按 broker 报告的顺序保留每个
 
 **Produce record** 写入一条记录，可以带 key、value、headers 和可选的分区。key 和 value 各自可以写成 **none**（没有 key，或 tombstone）、**text**、**JSON**、**base64**，或者通过 schema registry 使用该侧的绑定，写成必须符合已注册 schema 的 JSON 对象；这里不会注册 schema。**Preview** 不写入任何内容：它会说明分区是你选的、由 key 的哈希决定，还是由生产者决定，两侧各自的大小，schema 的 subject、版本和 id，以及当某种 schema 类型无法校验该记录时的警告。不符合要求的记录会被拒绝，并指出字段，但不会显示内容。按住一个写有 topic 名称的按钮确认。如果自预览以来 schema、绑定或分区数发生了变化，Rahdar 会提示，并要求重新预览。
 
-生产需要该 topic 上的 `message:produce` 权限，会作为 `message.produce` 经过审批关卡（审批人看到的是大小和 schema，看不到 key、value 或 header 的值），审计记录不含内容：分区规则、编码、subject 和版本、header 名称、大小和 SHA-256 哈希、写入前分区的末尾偏移量，以及写入后记录落到的分区和偏移量。如果 broker 的确认一直没有返回，结果为 **in doubt**：再次生产之前，先去查找这条记录。向 topic 发送消息会被拒绝，请使用 **Produce record**。`produce_record` 工具通过 MCP 完成同样的事情：不带 `etag` 时是预览，带上预览返回的 `etag` 时才真正生产。
+生产需要该 topic 上的 `message:produce` 权限，会作为 `message.produce` 经过审批关卡（审批人看到的是大小和 schema，看不到 key、value 或 header 的值），审计记录不含内容：分区规则、编码、subject 和版本、header 名称和大小、写入前分区的末尾偏移量，以及写入后记录落到的分区和偏移量。如果 broker 的确认一直没有返回，结果为 **in doubt**：再次生产之前，先去查找这条记录。向 topic 发送消息会被拒绝，请使用 **Produce record**。`produce_record` 工具通过 MCP 完成同样的事情：不带 `etag` 时是预览，带上预览返回的 `etag` 时才真正生产。
 
 ### 导出一页 {#exporting-a-page}
 
