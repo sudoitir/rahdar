@@ -32331,6 +32331,24 @@
             "type" : "integer",
             "format" : "int32"
           }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "The page of the browse the message was listed on, for a queue whose broker cannot find a message by its id. Without page and size only the first messages of the queue are searched.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The page size of that browse.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -57904,7 +57922,8 @@
             "type" : [ "string", "null" ]
           },
           "bodyTruncated" : {
-            "type" : "boolean"
+            "type" : "boolean",
+            "description" : "Whether bodyPreview is only the start of the body: the list cut it, or the broker did."
           },
           "propertyCount" : {
             "type" : "integer",

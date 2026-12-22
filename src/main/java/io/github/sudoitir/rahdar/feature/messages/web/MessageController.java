@@ -19,10 +19,12 @@ import io.github.sudoitir.rahdar.kernel.core.web.ApiExceptionHandler;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
 import io.github.sudoitir.rahdar.platform.broker.IdentityBasis;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets.Target;
+import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -51,6 +53,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/clusters/{clusterId}/resources/{kind}")
 @RequiredArgsConstructor
 public class MessageController {
+
+    private static final String PAGE_OF_DETAIL =
+            "The page of the browse the message was listed on, for a queue whose broker cannot find a message by its id."
+                    + " Without page and size only the first messages of the queue are searched.";
+    private static final String SIZE_OF_DETAIL = "The page size of that browse.";
 
     private final MessageService messages;
     private final ResourceTargets targets;
@@ -108,7 +115,9 @@ public class MessageController {
             @PathVariable String position,
             @RequestParam(required = false) UUID node,
             @RequestParam(required = false) String filter,
-            @RequestParam(required = false) Integer partition) {
+            @RequestParam(required = false) Integer partition,
+            @Parameter(description = PAGE_OF_DETAIL) @RequestParam(required = false) Integer page,
+            @Parameter(description = SIZE_OF_DETAIL) @RequestParam(required = false) Integer size) {
         if (kinds.log(clusterId, kind)) {
             return messages.detailStream(
                     clusterId,
@@ -124,8 +133,18 @@ public class MessageController {
                             clusterId, target.id(), requirePartition(partition), Long.parseLong(position))
                     : messages.detailLog(clusterId, target.id(), requirePartition(partition), Long.parseLong(position));
         }
+        // Neither given: the first messages, as many as the broker gives in one page.
+        ResourceQuery paging =
+                ResourceQuery.ofPage(page, page == null && size == null ? BrokerMessages.PAGE_CAP : size);
         requireBrowsable(clusterId, kind, path);
-        return messages.detail(clusterId, subscription(clusterId, kind, path), position.trim(), node, filter);
+        return messages.detail(
+                clusterId,
+                subscription(clusterId, kind, path),
+                position.trim(),
+                node,
+                filter,
+                paging.page(),
+                paging.size());
     }
 
     @ApiResponse(

@@ -11659,6 +11659,7 @@ export interface components {
             groupId?: string | null;
             correlationId?: string | null;
             bodyPreview?: string | null;
+            /** @description Whether bodyPreview is only the start of the body: the list cut it, or the broker did. */
             bodyTruncated: boolean;
             /** Format: int32 */
             propertyCount: number;
@@ -32923,6 +32924,10 @@ export interface operations {
                 node?: string;
                 filter?: string;
                 partition?: number;
+                /** @description The page of the browse the message was listed on, for a queue whose broker cannot find a message by its id. Without page and size only the first messages of the queue are searched. */
+                page?: number;
+                /** @description The page size of that browse. */
+                size?: number;
             };
             header?: never;
             path: {
