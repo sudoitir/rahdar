@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
+import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import java.util.UUID;
@@ -29,7 +30,7 @@ public class QuietMarkChanges {
     private final RahdarBus bus;
 
     /** Tells this replica's own word on the bus from the others'. */
-    private final String origin = UUID.randomUUID().toString();
+    private final String origin = Ids.v7().toString();
 
     /** To call once the change is made. */
     public void announce(UUID clusterId) {
