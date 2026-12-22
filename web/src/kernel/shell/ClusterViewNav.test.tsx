@@ -132,7 +132,7 @@ describe('ClusterViewNav', () => {
       'href',
       '/clusters/c1/artemis/configuration',
     );
-    expect(screen.getByRole('link', { name: 'Setup review' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Config diff' })).toBeInTheDocument();
     unmount();
 
     server.use(
@@ -162,11 +162,19 @@ describe('ClusterViewNav', () => {
       expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
     }
     // What the Kafka system does have is listed.
-    for (const name of ['Topology', 'Destinations', 'Consumers', 'Channels', 'Producers', 'Consumer groups', 'ACLs']) {
+    for (const name of [
+      'Topology',
+      'Destinations',
+      'Consumers',
+      'Channels',
+      'Producers',
+      'Consumer groups',
+      'ACLs',
+      'Setup review',
+    ]) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument();
     }
     await waitFor(() => expect(screen.queryByRole('link', { name: 'Configuration' })).not.toBeInTheDocument());
-    expect(screen.queryByRole('link', { name: 'Setup review' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Config diff' })).not.toBeInTheDocument();
     // The rail keeps the role word. Creating a subscription is not a Kafka action; creating a topic is the
     // destinations page's "New topic", not a second nav entry.

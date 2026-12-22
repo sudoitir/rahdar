@@ -4,7 +4,9 @@ import { IconChevronRight } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
-import { absoluteLabel, clockLabel } from '../../kernel/time/time.ts';
+import { absoluteLabel } from '../../kernel/time/time.ts';
+import { Ago } from '../../kernel/time/Ago.tsx';
+import { useServerNow } from '../../kernel/time/time.ts';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
@@ -12,7 +14,7 @@ import { DataTable } from '../../ui/table/index.ts';
 import { useRevokeRisk, type SetupFindingView } from './api.ts';
 import { evidenceColumns } from './evidenceColumns.ts';
 import classes from './SetupReview.module.css';
-import { SEVERITY_WORDS, severityTone } from './words.ts';
+import { CATEGORY_LABELS, SEVERITY_WORDS, severityTone } from './words.ts';
 
 const REVOKE: ActionVerb = { verb: 'Revoke', past: 'Revoked', progressive: 'Revoking' };
 
@@ -62,7 +64,7 @@ function Evidence({ finding: f }: Readonly<{ finding: SetupFindingView }>) {
   );
 }
 
-/** The broker.xml that fixes the finding, with a copy button. */
+/** The configuration that fixes the finding, with a copy button. */
 function SnippetBlock({ finding: f }: Readonly<{ finding: SetupFindingView }>) {
   const host = useActionHost();
   if (!f.snippet) return null;
@@ -70,18 +72,18 @@ function SnippetBlock({ finding: f }: Readonly<{ finding: SetupFindingView }>) {
     <Stack gap="xs">
       <div className={classes.snippetHead}>
         <Text size="xs" c="dimmed">
-          broker.xml
+          Configuration
         </Text>
         <Button
           size="compact-xs"
           variant="subtle"
-          onClick={() => host.copy(f.snippet ?? '', 'broker.xml fix')}
-          aria-label={`Copy the broker.xml fix for ${f.code}`}
+          onClick={() => host.copy(f.snippet ?? '', 'Configuration')}
+          aria-label={`Copy the configuration for ${f.code}`}
         >
           Copy
         </Button>
       </div>
-      <Code block tabIndex={0} role="region" aria-label={`broker.xml fix for ${f.code}`} className={classes.snippet}>
+      <Code block tabIndex={0} role="region" aria-label={`Configuration for ${f.code}`} className={classes.snippet}>
         {f.snippet}
       </Code>
     </Stack>
@@ -111,6 +113,7 @@ export function FindingCard({
   onToggle: () => void;
 }>) {
   const bodyId = useId();
+  const now = useServerNow(60_000);
   const revoke = useRevokeRisk(clusterId);
   const accepted = f.acceptance?.active ? f.acceptance : null;
 
@@ -131,7 +134,8 @@ export function FindingCard({
     );
   };
 
-  const where = f.subject === 'cluster' ? 'Whole cluster' : f.subjectLabel;
+  const area = CATEGORY_LABELS[f.category] ?? f.category;
+  const where = f.subject === 'cluster' ? area : `${area}, ${f.subjectLabel}`;
   return (
     <article className={classes.finding} aria-label={f.title} data-open={open || undefined}>
       <button type="button" className={classes.summary} aria-expanded={open} aria-controls={bodyId} onClick={onToggle}>
@@ -142,7 +146,7 @@ export function FindingCard({
         <span className={classes.title}>{f.title}</span>
         <span className={classes.where}>{where}</span>
         <span className={classes.seen} title={absoluteLabel(f.firstSeenAt)}>
-          first seen {clockLabel(f.firstSeenAt)}
+          first seen <Ago at={f.firstSeenAt} now={now} />
         </span>
         <span className={classes.state}>
           {accepted ? <StatusBadge tone="neutral">Accepted</StatusBadge> : null}

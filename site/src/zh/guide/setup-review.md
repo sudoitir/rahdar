@@ -1,23 +1,37 @@
 ---
 title: "配置检查"
-seoTitle: "Artemis 高可用与持久化配置检查 | Rahdar"
-description: "Rahdar 会对照已知的配置错误，检查每个集群的高可用、集群和持久化设置，给出证据，并附上修复所需的 broker.xml。"
+seoTitle: "Kafka 与 Artemis 配置检查 | Rahdar"
+description: "Rahdar 检查每个 Kafka 和 Artemis 集群中会造成数据丢失或停机的设置，展示读取到的内容，并给出每一项的修复方法。"
 ---
 
 # 配置检查（Setup review） {#setup-review}
 
-Artemis 中危害最大的配置错误平时毫无征兆，直到一次故障切换把它们暴露出来。
+危害最大的配置错误平时毫无征兆，直到一次故障把它们暴露出来。
 **Configuration → Setup review** 会对照一份错误目录检查每个集群，
 每条发现都包含：
 
 - 哪里不对，会造成什么损失；
 - 证据：每个节点实际上报了什么；
-- 修复方法，附可直接复制的 `broker.xml`。
+- 修复方法，附可直接复制的配置。
 
-检查是只读的。它每 15 分钟对每个节点做**一次批量读取**，
-你点击 **Review now** 时也会读取一次。它从不向 broker 写入任何内容。
+检查是只读的，每 15 分钟运行一次，你点击 **Review now** 时也会运行。
+在 Artemis 上，它对每个节点做**一次批量读取**；在 Kafka 上，它读取一次 broker 设置，
+并分页读取 topic 和分区。它从不向 broker 写入任何内容。
 
-## 最典型的问题：只有一对复制节点 {#the-classic-a-single-replication-pair}
+## 在 Kafka 上 {#on-kafka}
+
+| 方面 | 能发现什么 |
+|---|---|
+| 高可用 | 只有一个 broker；Kafka 自己的 topic 只有一个副本；同步副本不足、此刻拒绝写入的分区；一个 broker 停机就无法写入的 topic；所有 broker 都没有设置 rack |
+| 持久化 | 只有一个副本的 topic；只有一份拷贝就确认的记录（`min.insync.replicas` 为 1）；unclean leader election；新 topic 默认只有一个副本 |
+| 集群 | 本应一致的设置在各 broker 上不一致 |
+| 消息安全 | 因名称写错而自动创建的 topic |
+| 安全 | 没有 authorizer；listener 未启用 TLS |
+
+Rahdar 连接所用的账号需要集群和 topic 上的 `DescribeConfigs` 权限。
+无权读取的内容会列为未评估。
+
+## Artemis 最典型的问题：只有一对复制节点 {#the-classic-a-single-replication-pair}
 
 最常见的部署是一个 primary 加一个 backup，复制采用仲裁投票。
 这种部署也最容易发生脑裂。
@@ -39,7 +53,7 @@ Rahdar 无法判断是否配置了网络探测器，因为管理 API 没有暴�
 如果恰好有两个 primary，检查只给出警告，因为只剩一个存活的 primary 时，
 每次投票都由它一方决定。
 
-## 还会检查什么 {#what-else-it-checks}
+## 在 Artemis 上还会检查什么 {#what-else-it-checks}
 
 | 方面 | 示例 |
 |---|---|

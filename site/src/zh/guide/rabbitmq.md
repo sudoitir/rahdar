@@ -67,7 +67,7 @@ Rahdar 用的词汇在各系统中保持一致：**exchange**（交换机）对�
 | Estate, health | 见[健康状态](#health)。 |
 | Topology | **Observe → Topology**，见[上文](#topology)。 |
 
-页面不列出生产者，因为 RabbitMQ 不对外提供这部分信息。只适用于 Artemis 或 Kafka 的视图，例如 flow、consumer group 和 ACL，不会在 RabbitMQ 集群上显示。分诊中的消费者健康状态目前仍只读取 Artemis 的消费者，对 RabbitMQ 显示为未知。
+页面不列出生产者，因为 RabbitMQ 不对外提供这部分信息。只适用于 Artemis 或 Kafka 的视图，例如 flow、consumer group 和 ACL，不会在 RabbitMQ 集群上显示。消费者健康状态根据队列的消息统计得出；关闭统计后显示为未知。
 
 ### 积压 {#backlog}
 

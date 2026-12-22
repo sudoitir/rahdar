@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.FailureText;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.NoticeRoute;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalNoticeRoutes.Described;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
@@ -126,6 +127,15 @@ public class PolicySwitch implements ApprovalSwitch {
                     now.noticeRoutes(),
                     digest(now));
         });
+    }
+
+    /** The part of {@link Outlook} that the plugin itself is told when it hands over. */
+    record Standing(List<RoleGrant> given, List<Obstacle> obstacles) {}
+
+    /** As things are stored now. It asks the plugin nothing, because the plugin is the one that calls. */
+    Standing standing(Armed plugin) {
+        Situation now = situation(plugin);
+        return new Standing(grants.described(now.given()), now.afterwards().obstacles());
     }
 
     @Override

@@ -66,7 +66,6 @@ class SystemNamespaceTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.type").value(containsString("not-found")))
                 .andExpect(jsonPath("$.detail").value(containsString("does not run artemis")));
         mvc.perform(get("/api/v1/clusters/{c}/artemis/config-diff", other)).andExpect(status().isNotFound());
-        mvc.perform(get("/api/v1/clusters/{c}/artemis/setup-review", other)).andExpect(status().isNotFound());
     }
 
     @Test

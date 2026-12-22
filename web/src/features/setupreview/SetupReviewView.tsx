@@ -20,19 +20,11 @@ import { AcceptRiskDialog } from './AcceptRiskDialog.tsx';
 import type { SetupReviewSearch } from './feature.ts';
 import { FindingCard } from './FindingCard.tsx';
 import classes from './SetupReview.module.css';
-import {
-  CATEGORY_LABELS,
-  CATEGORY_ORDER,
-  SEVERITY_FILTERS,
-  SEVERITY_MEANING,
-  SEVERITY_WORDS,
-  plural,
-} from './words.ts';
+import { SEVERITY_FILTERS, SEVERITY_MEANING, SEVERITY_WORDS, plural } from './words.ts';
 
 const RUN: ActionVerb = { verb: 'Run', past: 'Ran', progressive: 'Running' };
 
-const DESCRIPTION =
-  'This cluster’s HA, clustering, durability and message-safety configuration, checked against known mistakes. Read-only: one batched read per node, every 15 minutes or on demand. Nothing is changed on a broker.';
+const DESCRIPTION = 'Settings that cost data or uptime, and how to fix them.';
 
 /** Why no finding is listed: the filter hides them, or nothing was found (which is not proof of a sound setup). */
 function NoFindings({
@@ -54,7 +46,7 @@ function NoFindings({
     <EmptyState
       kind="empty"
       title="No findings"
-      description={`None of the ${v.rulesInCatalogue} rules found a mistake in what the nodes reported. That is not proof of a sound setup: settings the management API does not expose, such as network-check-list, cannot be reviewed.`}
+      description={`None of the ${v.rulesInCatalogue} rules found a mistake. Settings the brokers do not report were not checked.`}
     />
   );
 }
@@ -66,8 +58,8 @@ function UnreviewedNodes({ review: v, unreviewed }: Readonly<{ review: Review; u
       title={`${plural(unreviewed.length, 'node')} not reviewed`}
       description={
         v.clusterEvaluated
-          ? 'Cluster-wide rules still ran: every live node answered.'
-          : 'Cluster-wide rules — quorum, version skew — were not evaluated, because a live node did not answer. Its earlier findings are kept and marked as not re-checked.'
+          ? 'Rules about the whole cluster still ran.'
+          : 'Some rules did not run. What they found earlier is kept and marked as not re-checked.'
       }
     >
       <DescriptionList
@@ -191,7 +183,7 @@ export function SetupReviewView() {
         <EmptyState
           kind="empty"
           title="Not reviewed yet"
-          description={`Rahdar reviews every cluster shortly after it starts and then every 15 minutes, checking ${v.rulesInCatalogue} rules — among them a single replication pair that cannot win a quorum vote, redistribution left disabled, a connector advertising localhost, and a missing dead-letter address. Run it now to see this cluster’s result.`}
+          description="The first review runs shortly after the cluster is added. Review now to see the result at once."
         />
       </Page>
     );
@@ -203,9 +195,6 @@ export function SetupReviewView() {
   const acceptedList = search.accepted === 'hide' ? [] : bySeverity.filter(acceptedActive);
   const unreviewed = v.nodes.filter((n) => !n.reviewed);
   const filtered = Boolean(search.severity) || search.accepted === 'hide';
-  const byCategory = CATEGORY_ORDER.map((c) => ({ category: c, items: open.filter((f) => f.category === c) })).filter(
-    (g) => g.items.length > 0,
-  );
   // The one finding of a review opens by itself when it is critical: there is nothing else to choose from.
   const onlyCritical = open.length === 1 && acceptedList.length === 0 && open[0].severity === 'CRITICAL';
   const card = (f: SetupFindingView) => {
@@ -276,14 +265,11 @@ export function SetupReviewView() {
         />
       ) : (
         <>
-          {byCategory.map((group) => (
-            <Section
-              key={group.category}
-              title={`${CATEGORY_LABELS[group.category] ?? group.category} (${group.items.length})`}
-            >
-              <div className={classes.findings}>{group.items.map(card)}</div>
+          {open.length > 0 ? (
+            <Section title={plural(open.length, 'open finding')}>
+              <div className={classes.findings}>{open.map(card)}</div>
             </Section>
-          ))}
+          ) : null}
           {acceptedList.length > 0 ? (
             <Section title={`Accepted as known risks (${acceptedList.length})`}>
               <div className={classes.findings}>{acceptedList.map(card)}</div>

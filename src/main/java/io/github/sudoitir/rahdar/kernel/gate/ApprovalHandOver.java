@@ -140,7 +140,7 @@ public interface ApprovalHandOver {
 
     /** What becomes of a policy that is handed over. */
     @PluginApi
-    enum Outcome {
+    enum HandOverOutcome {
         /** It was not here. */
         NEW,
         /** It was here and gets newer versions. */
@@ -159,7 +159,7 @@ public interface ApprovalHandOver {
      * @param reason why it is left out, else {@code null}
      */
     @PluginApi
-    record PolicyResult(UUID id, String name, int version, Outcome outcome, int added, String reason) {}
+    record PolicyResult(UUID id, String name, int version, HandOverOutcome outcome, int added, String reason) {}
 
     /**
      * A role that gets a built-in permission because it holds the plugin's. Whoever has the role gets it where they have
@@ -193,15 +193,39 @@ public interface ApprovalHandOver {
     @PluginApi
     record RouteResult(UUID channelId, String channel, RouteOutcome outcome, String reason) {}
 
-    /** @param noticeRoutes what happened to each route; empty when nothing was said about routes */
+    /**
+     * Why the plugin cannot be disabled or uninstalled now.
+     *
+     * @param code names the reason and does not change, such as {@code approver-quorum}
+     * @param message a sentence for an administrator
+     */
+    @PluginApi
+    record SwitchObstacle(String code, String message) {}
+
+    /**
+     * @param grants what roles get by this call
+     * @param given every permission that roles got for the hand-over so far and still have, this call included when it stored
+     *     something
+     * @param noticeRoutes what happened to each route; empty when nothing was said about routes
+     * @param obstacles what is in the way of disabling the plugin, as things are stored once the call returns; a preview
+     *     stores nothing. {@code GET /api/v1/admin/plugins/{id}/removal} says the same. Whoever may approve can change at any
+     *     time, so ask again before relying on it
+     */
     @PluginApi
     record Result(
-            boolean stored, List<PolicyResult> policies, List<RoleGrant> grants, List<RouteResult> noticeRoutes) {
+            boolean stored,
+            List<PolicyResult> policies,
+            List<RoleGrant> grants,
+            List<RoleGrant> given,
+            List<RouteResult> noticeRoutes,
+            List<SwitchObstacle> obstacles) {
 
         public Result {
             policies = List.copyOf(policies);
             grants = List.copyOf(grants);
+            given = List.copyOf(given);
             noticeRoutes = List.copyOf(noticeRoutes);
+            obstacles = List.copyOf(obstacles);
         }
     }
 }

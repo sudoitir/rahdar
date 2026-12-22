@@ -13,6 +13,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -94,6 +95,14 @@ public record QueueRow(
     /** Whether the subscription has a per-partition breakdown of its backlog to read. */
     public static final String BACKLOG_BREAKDOWN = "rahdar.backlog_breakdown";
 
+    /**
+     * How many partitions the counters add up, when more than one: a sum does not tell which of them waits.
+     */
+    public static final String PARTITIONS = "rahdar.partitions";
+
+    /** The counters the system did not give for it, by name and separated by commas; absent when it gave them all. */
+    public static final String UNCOUNTED = "rahdar.uncounted";
+
     /** The native attribute that holds a queue's routing type. */
     public static final String ROUTING_TYPE = "artemis.routing_type";
 
@@ -126,6 +135,10 @@ public record QueueRow(
             if (!backlog.breakdown().isEmpty()) {
                 extra.put(BACKLOG_BREAKDOWN, "true");
             }
+            int partitions = backlog.breakdown().size() + unread(a);
+            if (partitions > 1) {
+                extra.put(PARTITIONS, String.valueOf(partitions));
+            }
         });
         return new QueueRow(
                 clusterId,
@@ -150,6 +163,14 @@ public record QueueRow(
                         .collect(Collectors.toUnmodifiableSet()));
     }
 
+    /** The partitions whose lag the system could not tell, which its counters may hold all the same. */
+    private static int unread(Attributes a) {
+        return a.asMap().entrySet().stream()
+                .filter(e -> e.getKey().endsWith(".lag_unavailable") && e.getValue() instanceof Map<?, ?>)
+                .mapToInt(e -> ((Map<?, ?>) e.getValue()).size())
+                .sum();
+    }
+
     private static long metric(Attributes a, AttributeKey<MetricValue> key) {
         return a.get(key).map(MetricValue::asLong).orElse(0L);
     }
@@ -159,6 +180,7 @@ public record QueueRow(
         Map<String, String> kept = new LinkedHashMap<>(attributes);
         kept.remove(BACKLOG_PRECISION);
         kept.remove(BACKLOG_BREAKDOWN);
+        kept.remove(PARTITIONS);
         kept.put(BACKLOG_REASON, reason);
         return new QueueRow(
                 clusterId,
@@ -198,6 +220,9 @@ public record QueueRow(
         Map<String, String> all = new LinkedHashMap<>(attributes);
         if (routingType != null) {
             all.put(ROUTING_TYPE, routingType);
+        }
+        if (!uncounted.isEmpty()) {
+            all.put(UNCOUNTED, String.join(",", new TreeSet<>(uncounted)));
         }
         return all;
     }

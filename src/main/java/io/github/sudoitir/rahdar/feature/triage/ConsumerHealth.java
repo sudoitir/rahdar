@@ -60,7 +60,9 @@ public record ConsumerHealth(
         /** Whether a node that holds it could not be counted, so that {@link #newDeadLetters} is a floor. */
         boolean newDeadLettersAtLeast,
         /** Since when the oldest waiting message waits; null without a backlog, or when arrivals are not counted. */
-        @Nullable Waiting oldestWaiting) {
+        @Nullable Waiting oldestWaiting,
+        /** False when what this subscription acknowledged is not counted at all, so that no later pass will know it. */
+        boolean measurable) {
 
     /** The same with how long its oldest message has waited, which is a lower bound while a node is not known. */
     ConsumerHealth waiting(OldestWaiting.@Nullable Reading reading) {
@@ -92,7 +94,8 @@ public record ConsumerHealth(
                 holds,
                 newDeadLetters,
                 newDeadLettersAtLeast,
-                waited == null ? null : new Waiting(waited.since(), waited.atLeast() || !reading.whole()));
+                waited == null ? null : new Waiting(waited.since(), reading.lowerBound()),
+                measurable);
     }
 
     /** Who reached the verdict. The broker outranks Rahdar wherever it has an opinion (ADR-0044). */

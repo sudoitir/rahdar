@@ -1,6 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.approval.policy;
 
-import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Outcome;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.HandOverOutcome;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policy;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.PolicyResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Version;
@@ -58,7 +58,7 @@ final class PolicyTransfer {
 
         List<PolicyResult> leftOut() {
             return results.stream()
-                    .filter(result -> result.outcome() == Outcome.LEFT_OUT)
+                    .filter(result -> result.outcome() == HandOverOutcome.LEFT_OUT)
                     .toList();
         }
 
@@ -278,15 +278,15 @@ final class PolicyTransfer {
         if (candidate.problem != null) {
             int version =
                     offer.versions().isEmpty() ? 0 : offer.versions().getLast().version();
-            return new PolicyResult(offer.id(), offer.name(), version, Outcome.LEFT_OUT, 0, candidate.problem);
+            return new PolicyResult(offer.id(), offer.name(), version, HandOverOutcome.LEFT_OUT, 0, candidate.problem);
         }
-        Outcome outcome;
+        HandOverOutcome outcome;
         if (candidate.newestHere() == null) {
-            outcome = Outcome.NEW;
+            outcome = HandOverOutcome.NEW;
         } else if (candidate.newest.version() > offer.versions().getLast().version()) {
-            outcome = Outcome.NEWER_HERE;
+            outcome = HandOverOutcome.NEWER_HERE;
         } else {
-            outcome = candidate.added.isEmpty() ? Outcome.UNCHANGED : Outcome.EXTENDED;
+            outcome = candidate.added.isEmpty() ? HandOverOutcome.UNCHANGED : HandOverOutcome.EXTENDED;
         }
         return new PolicyResult(
                 offer.id(),
