@@ -98,3 +98,8 @@
   margin: 0;
   overflow-wrap: anywhere;
 }
+
+.by {
+  display: block;
+  color: var(--as-text-dimmed);
+}
