@@ -147,6 +147,48 @@ describe('ApprovalRequest', () => {
     expect(screen.getByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
   });
 
+  it('says which policies hold it, what they ask, and where else it acts', async () => {
+    serve(
+      detail({
+        policyRule: {
+          ttlSeconds: 86_400,
+          tolerancePct: 10,
+          mfaRequired: true,
+          policies: [
+            { id: 'p-1', version: 3, name: 'Destructive changes' },
+            { id: 'integrity', version: 1, name: 'Gate integrity' },
+          ],
+        },
+        alsoActsOn: [
+          { clusterId: 'c-2', name: 'orders-us' },
+          { clusterId: null, name: null },
+        ],
+      }),
+    );
+    renderPage();
+    const why = await screen.findByRole('region', { name: 'Why it waits' });
+    expect(why).toHaveTextContent('Destructive changes, version 3');
+    expect(why).toHaveTextContent('The built-in rule for changes to approvals');
+    expect(why).toHaveTextContent('The strictest of their rules applies.');
+    expect(why).toHaveTextContent('1 day');
+    expect(why).toHaveTextContent('Up to 1,325 messages');
+    expect(screen.getByRole('link', { name: 'orders-us' })).toBeInTheDocument();
+    expect(screen.getByText('1 cluster you cannot see')).toBeInTheDocument();
+    expect(screen.getByText('Approving needs a second factor')).toBeInTheDocument();
+    // The policies have a section of their own, so the facts of the request do not name one again.
+    expect(screen.queryByText('Two people for destructive changes')).not.toBeInTheDocument();
+  });
+
+  it('tells the requester that nobody can approve it, with what to do', async () => {
+    serve(detail({ mine: true, canDecide: false, canCancel: true, noApprover: 'Nobody else may approve this now.' }));
+    renderPage();
+    expect(await screen.findByText('Nobody can approve this')).toBeInTheDocument();
+    expect(screen.getByText('Nobody else may approve this now.')).toBeInTheDocument();
+    expect(screen.queryByText('Someone else decides')).not.toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Open users' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
+  });
+
   it('warns when the requester lost the permission', async () => {
     serve(detail({ requesterLacksPermission: true }));
     renderPage();

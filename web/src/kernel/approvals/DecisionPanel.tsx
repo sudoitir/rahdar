@@ -140,6 +140,11 @@ export function DecisionPanel({ detail, refresh }: Readonly<{ detail: HeldOperat
   return (
     <Stack gap="sm">
       {stale ? <StaleNotice stale={stale} /> : null}
+      {detail.policyRule?.mfaRequired && !detail.mfaVerified ? (
+        <Notice tone="warning" title="Approving needs a second factor">
+          You signed in without one. Sign in again with your second factor to approve. You can reject now.
+        </Notice>
+      ) : null}
       <Textarea
         label="Reason"
         description="Required to reject, optional to approve. The requester reads it, and it is kept in the audit log."

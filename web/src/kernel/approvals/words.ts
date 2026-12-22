@@ -58,6 +58,19 @@ export const TRAIT: Readonly<Record<string, string>> = {
   GATE_INTEGRITY: 'Changes the approval gate',
 };
 
+const WAITS = [
+  [86_400, 'day'],
+  [3_600, 'hour'],
+  [60, 'minute'],
+] as const;
+
+/** "1 day", "90 minutes": how long a request waits, in the largest unit that says it exactly. */
+export function waitLabel(seconds: number): string {
+  const [size, unit] = WAITS.find(([length]) => seconds % length === 0) ?? [1, 'second'];
+  const count = seconds / size;
+  return `${count.toLocaleString('en-US')} ${unit}${count === 1 ? '' : 's'}`;
+}
+
 /**
  * Time left before a request lapses, to the second in its last minute: `2d 3h`, `1h 05m`, `4m 09s`, `42s`.
  * Floors, so it never claims more time than there is.
