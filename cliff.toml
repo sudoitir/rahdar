@@ -31,11 +31,19 @@ body = """
   {{ body | replace(from="\n", to="\n  ") }}
 {% endif %}
 {%- endmacro entry %}
+{#- A body that starts with "BREAKING CHANGE:" is a footer to the parser, so `entry` does not see it. #}
+{%- macro migration(commit) %}
+{%- set text = commit.breaking_description | default(value="") | trim %}
+{%- if text and text != commit.message | trim %}
+
+  {{ text | upper_first | replace(from="\n", to="\n  ") }}
+{% endif %}
+{%- endmacro migration %}
 {%- set breaking = commits | filter(attribute="breaking", value=true) %}
 {%- if breaking | length > 0 %}
 
 ### Breaking
-{% for commit in breaking %}{{ self::entry(commit=commit) }}{% endfor %}
+{% for commit in breaking %}{{ self::entry(commit=commit) }}{{ self::migration(commit=commit) }}{% endfor %}
 {%- endif %}
 {%- for group, group_commits in commits | group_by(attribute="group") %}
 
