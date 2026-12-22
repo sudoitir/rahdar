@@ -138,7 +138,8 @@ class PluginOperations {
         return new AccessOperation<>("plugin.rollback", RollbackPlugin.class) {
             @Override
             public Set<Trait> traits(RollbackPlugin p) {
-                return access(providers.isProviderPlugin(p.id()));
+                // The version it returns to may declare the provider the current one does not.
+                return access(providers.isProviderPlugin(p.id()) || host().rollbackDeclaresProvider(p.id()));
             }
 
             @Override
@@ -481,10 +482,13 @@ class PluginOperations {
         return hosts.getObject();
     }
 
-    /** Whether disabling or uninstalling {@code id} (and, with {@code cascade}, what depends on it) could remove the provider. */
+    /**
+     * Whether disabling or uninstalling {@code id} (and, with {@code cascade}, what depends on it) could remove the
+     * provider. Nothing done to a plugin removes the built-in one.
+     */
     private boolean removesProvider(String id, boolean cascade) {
         return providers.isProviderPlugin(id)
-                || (cascade && providers.armedProviderId().isPresent());
+                || (cascade && providers.armed().filter(armed -> !armed.builtIn()).isPresent());
     }
 
     private String pluginOf(ActivateUpload p) {

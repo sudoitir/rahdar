@@ -168,6 +168,8 @@ class Executions {
                 || providers.attached(approved.get().providerId()).isEmpty()) {
             return;
         }
+        // Asked before the claim, so that when it cannot be told the request stays approved and is tried again.
+        providers.armed();
         Optional<HeldRow> claimed = claim(id);
         if (claimed.isEmpty()) {
             return;
@@ -314,8 +316,14 @@ class Executions {
             log.warn("approval-run id={} integrity: {}", row.id(), e.getMessage());
             throw new Refusal("Integrity check failed: " + e.getMessage() + ". It was not run.");
         }
-        if (!providers.armedProviderId().map(row.providerId()::equals).orElse(false)) {
-            throw new Refusal("The approval provider that held this is no longer installed.");
+        boolean armed;
+        try {
+            armed = providers.armedProviderId().filter(row.providerId()::equals).isPresent();
+        } catch (ApprovalUnavailableException e) {
+            throw new Refusal(e.getMessage());
+        }
+        if (!armed) {
+            throw new Refusal("The approval provider that held this no longer decides requests; request it again.");
         }
         AttachedProvider provider = providers
                 .attached(row.providerId())

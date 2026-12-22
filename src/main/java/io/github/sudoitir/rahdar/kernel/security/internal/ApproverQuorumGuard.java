@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.kernel.security.internal;
 
-import io.github.sudoitir.rahdar.kernel.gate.ApprovalProvider;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApproverPool;
 import io.github.sudoitir.rahdar.kernel.gate.ApproverQuorumException;
@@ -51,10 +50,7 @@ class ApproverQuorumGuard implements AccessChangeGuard {
 
     @Override
     public void beforeCommit() {
-        if (!enforcing()) {
-            return;
-        }
-        String permission = providers.armedApproverPermission().orElse(null);
+        String permission = providers.enforcedApproverPermission().orElse(null);
         if (permission == null) {
             return;
         }
@@ -77,19 +73,6 @@ class ApproverQuorumGuard implements AccessChangeGuard {
                     + (after == 1 ? "person" : "people") + " who can approve, so a request could only be decided by"
                     + " the person who made it and nothing could be approved. Grant the approver permission to"
                     + " another person first, or remove the approval policies.");
-        }
-    }
-
-    /** Whether the armed provider holds anything now; a provider that cannot say, or is not here, enforces. */
-    private boolean enforcing() {
-        if (providers.armedProviderId().isEmpty()) {
-            return false;
-        }
-        try {
-            return providers.attached().map(ApprovalProvider::enforcing).orElse(true);
-        } catch (RuntimeException e) {
-            log.warn("approval-gate provider could not say whether it enforces; treating it as enforcing", e);
-            return true;
         }
     }
 

@@ -113,8 +113,8 @@ class Decisions {
                 .filter(row.providerId()::equals)
                 .flatMap(providers::attached)
                 .orElseThrow(() -> new ApprovalUnavailableException(
-                        "The approval provider that held this request is not running here, so it cannot be decided"
-                                + " now."));
+                        "The approval provider that held this request does not decide requests here now, so it cannot"
+                                + " be decided."));
         requireVotePermitted(row, me, vote, session, provider);
         HeldState to = vote == Vote.APPROVE ? HeldState.APPROVED : HeldState.REJECTED;
         Instant decidedAt = store.now();

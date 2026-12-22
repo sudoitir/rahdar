@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.gate.BuiltInApprovalProvider;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginInstallStatus;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginStatusChanged;
@@ -36,9 +37,13 @@ class HeldMaintenance {
             .map(status -> "'" + status + "'")
             .collect(Collectors.joining(", "));
 
-    /** Open and not yet running, of a provider or a plugin that is no longer meant to run. */
-    private static final String ORPHANED = "state IN ('HELD', 'APPROVED') AND (provider_id NOT IN (SELECT id FROM"
-            + " plugin_install WHERE approval_provider AND status IN (" + DESIRED_ACTIVE + ")) OR (position(':' IN"
+    /**
+     * Open and not yet running, of a provider or a plugin that is no longer meant to run. The built-in provider has no
+     * install row and is never gone: what it held waits for it, also while it does not enforce or a plugin decides.
+     */
+    private static final String ORPHANED = "state IN ('HELD', 'APPROVED') AND ((provider_id <> '"
+            + BuiltInApprovalProvider.ID + "' AND provider_id NOT IN (SELECT id FROM"
+            + " plugin_install WHERE approval_provider AND status IN (" + DESIRED_ACTIVE + "))) OR (position(':' IN"
             + " type) > 0 AND split_part(type, ':', 1) NOT IN (SELECT id FROM plugin_install WHERE status IN ("
             + DESIRED_ACTIVE + "))))";
 

@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.inbox.InboxService;
 import io.github.sudoitir.rahdar.kernel.inbox.Notice;
 import io.github.sudoitir.rahdar.kernel.inbox.Notice.Severity;
@@ -106,8 +107,13 @@ public class BreakGlass {
         if (approversTold.get()) {
             return;
         }
-        Optional<String> armed = providers.armedProviderId();
-        Optional<ApprovalProviderRegistry.AttachedProvider> provider = armed.flatMap(providers::attached);
+        Optional<ApprovalProviderRegistry.AttachedProvider> provider;
+        try {
+            provider = providers.armedProviderId().flatMap(providers::attached);
+        } catch (ApprovalUnavailableException _) {
+            // Break-glass is for a broken provider, which must not stop the start. The next reminder tells them.
+            return;
+        }
         if (provider.isEmpty()) {
             return;
         }

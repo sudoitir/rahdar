@@ -2,7 +2,9 @@ package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.AttachedProvider;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.ApproverPool;
 import io.github.sudoitir.rahdar.kernel.gate.HeldEvent;
 import io.github.sudoitir.rahdar.kernel.gate.HeldOperationView;
@@ -127,7 +129,7 @@ public class Approvals {
             }
             rows = new ArrayList<>();
             for (HeldRow row :
-                    store.list(Set.of(HeldState.HELD), null, provider.get().pluginId(), null, before, DECIDABLE_SCAN)) {
+                    store.list(Set.of(HeldState.HELD), null, provider.get().id(), null, before, DECIDABLE_SCAN)) {
                 if (refusal(me, row, provider.get()).isEmpty()) {
                     rows.add(row);
                     if (rows.size() > limit) {
@@ -164,29 +166,28 @@ public class Approvals {
     }
 
     public Status status() {
-        Optional<String> armed = providers.armedProviderId();
+        Optional<Armed> armed = providers.armed();
         int approvers = pool.size();
         return new Status(
                 armed.isPresent(),
-                armed.orElse(null),
-                armed.flatMap(providers::attached).isPresent(),
+                armed.map(Armed::id).orElse(null),
+                armed.map(Armed::id).flatMap(providers::attached).isPresent(),
                 breakGlass.active(),
-                armed.isPresent() && pool.enforcing(),
+                armed.map(providers::enforcing).orElse(false),
                 approvers,
                 approvers >= ApproverPool.QUORUM);
     }
 
     private Detail detail(RahdarPrincipal me, HeldRow row) {
-        Optional<AttachedProvider> provider =
-                providers.armedProviderId().filter(row.providerId()::equals).flatMap(providers::attached);
         boolean mine = row.requesterId().equals(me.userId());
         String refusal;
         if (row.state() != HeldState.HELD) {
             refusal = "It is no longer waiting for a decision.";
-        } else if (provider.isEmpty()) {
-            refusal = "The approval provider is not running here.";
         } else {
-            refusal = refusal(me, row, provider.get()).orElse(null);
+            refusal = decidingOn(row)
+                    .map(provider -> refusal(me, row, provider))
+                    .orElse(Optional.of("The provider that held it does not decide requests here now."))
+                    .orElse(null);
         }
         return new Detail(
                 seals.view(row),
@@ -201,6 +202,15 @@ public class Approvals {
                 mine && (row.state() == HeldState.HELD || row.state() == HeldState.APPROVED),
                 sessions.current().map(facts -> facts.mfaVerifiedAt() != null).orElse(false),
                 executions.requesterLacksPermission(row).orElse(null));
+    }
+
+    /** The provider that can decide the request here now; when that cannot be told, the request is still shown. */
+    private Optional<AttachedProvider> decidingOn(HeldRow row) {
+        try {
+            return providers.armedProviderId().filter(row.providerId()::equals).flatMap(providers::attached);
+        } catch (ApprovalUnavailableException _) {
+            return Optional.empty();
+        }
     }
 
     private Optional<String> refusal(RahdarPrincipal me, HeldRow row, AttachedProvider provider) {

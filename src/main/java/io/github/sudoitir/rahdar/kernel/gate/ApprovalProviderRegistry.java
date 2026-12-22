@@ -11,19 +11,27 @@ import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Who the approval gate waits for (ADR-0179). {@link #armedProviderId()} is the arming test: one
- * indexed read of {@code plugin_install}, never cached, so it cannot be stale. It answers with the
- * plugin whose install declares {@code approvalProvider} and is meant to be running ({@link
- * PluginInstallStatus#desiredActive()}: starting, active, failed, needing a restart or
- * incompatible), so the gate stays armed while the provider is down and gated operations fail
- * closed. {@link #attached()} is the provider bean when its plugin context is attached on this
- * replica. As a {@link PluginBridge} it finds that bean when a plugin activates.
+ * Who the approval gate waits for (ADR-0179, ADR-0295). {@link #armed()} is the one answer to that, for everything
+ * that asks, and it is never cached, so it cannot be stale. In order:
+ *
+ * <ol>
+ *   <li>The plugin whose install declares {@code approvalProvider} and is meant to be running ({@link
+ *       PluginInstallStatus#desiredActive()}: starting, active, failed, needing a restart or incompatible), by one
+ *       indexed read of {@code plugin_install}. The gate stays armed while that plugin is down and gated operations
+ *       fail closed; the built-in provider never stands in for it.
+ *   <li>The {@link BuiltInApprovalProvider}, while it says it enforces.
+ *   <li>Nobody, and nothing is held.
+ * </ol>
+ *
+ * <p>{@link #attached(String)} is the provider itself, when it can be asked on this replica. As a {@link PluginBridge}
+ * this finds a plugin's when the plugin activates.
  *
  * <p>Arming and disarming are logged at INFO, and so is the state at boot.
  */
@@ -35,38 +43,112 @@ public class ApprovalProviderRegistry implements PluginBridge {
     private static final String DESIRED_ACTIVE =
             PluginInstallStatus.desiredActiveDbValues().stream().collect(Collectors.joining(",", "{", "}"));
 
-    private static final String ARMED_WHERE =
-            " FROM plugin_install WHERE approval_provider AND status = ANY (?::text[]) ORDER BY id LIMIT 1";
-
-    private static final String ARMED_SQL = "SELECT id" + ARMED_WHERE;
-
-    private static final String ARMED_PERMISSION_SQL =
-            "SELECT descriptor->'approvalProvider'->>'approverPermission'" + ARMED_WHERE;
+    private static final String ARMED_SQL =
+            "SELECT id, descriptor->'approvalProvider'->>'approverPermission' FROM plugin_install"
+                    + " WHERE approval_provider AND status = ANY (?::text[]) ORDER BY id LIMIT 1";
 
     private record Attached(PluginHandle handle, ApprovalProvider provider) {}
 
     private final JdbcTemplate jdbc;
+
+    /** Asked for when needed: its module depends on this one. */
+    private final ObjectProvider<BuiltInApprovalProvider> builtIn;
+
     private final Map<String, Attached> attached = new ConcurrentHashMap<>();
     private String lastArmed;
 
-    public ApprovalProviderRegistry(JdbcTemplate jdbc) {
+    public ApprovalProviderRegistry(JdbcTemplate jdbc, ObjectProvider<BuiltInApprovalProvider> builtIn) {
         this.jdbc = jdbc;
-    }
-
-    /** The plugin id of the approval provider that is meant to be running, whether or not it is. */
-    public Optional<String> armedProviderId() {
-        return jdbc.queryForList(ARMED_SQL, String.class, DESIRED_ACTIVE).stream()
-                .findFirst();
+        this.builtIn = builtIn;
     }
 
     /**
-     * The permission the armed provider's approvers hold, read from the installed descriptor so that it is known
-     * whether or not the plugin is running here; empty when no provider is armed.
+     * The provider that decides now, whether or not it can be asked here.
+     *
+     * @param approverPermission the permission its approvers hold; a plugin's is read from the installed descriptor, so
+     *     it is known while the plugin is down, and is null when that descriptor names none
      */
-    public Optional<String> armedApproverPermission() {
-        return jdbc.queryForList(ARMED_PERMISSION_SQL, String.class, DESIRED_ACTIVE).stream()
-                .filter(Objects::nonNull)
+    public record Armed(String id, String approverPermission) {
+
+        /** Whether it is the {@link BuiltInApprovalProvider} and not a plugin's. */
+        public boolean builtIn() {
+            return BuiltInApprovalProvider.ID.equals(id);
+        }
+    }
+
+    /**
+     * The provider that decides now, or empty when nothing is held.
+     *
+     * @throws ApprovalUnavailableException when that cannot be told. It is never answered with "nobody": the caller
+     *     must not go on as if approvals were off
+     */
+    public Optional<Armed> armed() {
+        try {
+            Optional<Armed> plugin = armedPlugin();
+            if (plugin.isPresent()) {
+                return plugin;
+            }
+            return Optional.ofNullable(builtIn.getIfAvailable())
+                    .filter(BuiltInApprovalProvider::enforcing)
+                    .map(provider -> new Armed(BuiltInApprovalProvider.ID, provider.approverPermission()));
+        } catch (RuntimeException e) {
+            log.warn("approval-gate could not tell which provider decides; failing closed", e);
+            throw new ApprovalUnavailableException(
+                    "Whether this needs approval could not be told, so nothing was run. Try again.", e);
+        }
+    }
+
+    private Optional<Armed> armedPlugin() {
+        return jdbc
+                .query(ARMED_SQL, (rs, row) -> new Armed(rs.getString(1), rs.getString(2)), DESIRED_ACTIVE)
+                .stream()
                 .findFirst();
+    }
+
+    /** The id of the {@link #armed()} provider: a plugin's, or {@link BuiltInApprovalProvider#ID}. */
+    public Optional<String> armedProviderId() {
+        return armed().map(Armed::id);
+    }
+
+    /** The permission the {@link #armed()} provider's approvers hold; empty when no provider is armed. */
+    public Optional<String> armedApproverPermission() {
+        return armed().map(Armed::approverPermission);
+    }
+
+    /**
+     * The permission that enough people must keep, for what guards access changes: the armed provider's while it holds
+     * anything, and the built-in one's also when it cannot say. Such a guard refuses only what takes approvers away, so
+     * assuming that it enforces is the safe answer and does not stop every other access change, or a sign-in.
+     */
+    public Optional<String> enforcedApproverPermission() {
+        Optional<Armed> armed;
+        try {
+            armed = armed();
+        } catch (ApprovalUnavailableException _) {
+            // Fails again, and refuses the change, when it is the plugins that cannot be read.
+            armed = armedPlugin()
+                    .or(() -> Optional.of(new Armed(
+                            BuiltInApprovalProvider.ID, builtIn.getObject().approverPermission())));
+        }
+        return armed.filter(this::enforcing).map(Armed::approverPermission);
+    }
+
+    /**
+     * Whether the armed provider holds anything now. The built-in one does, or it would not be armed; a plugin that
+     * cannot say, or is not here, is taken to.
+     */
+    public boolean enforcing(Armed armed) {
+        if (armed.builtIn()) {
+            return true;
+        }
+        try {
+            return attached(armed.id())
+                    .map(plugin -> plugin.provider().enforcing())
+                    .orElse(true);
+        } catch (RuntimeException e) {
+            log.warn("approval-gate provider could not say whether it enforces; treating it as enforcing", e);
+            return true;
+        }
     }
 
     /** Whether the installed plugin declares {@code approvalProvider}, running or not, so that changing it can re-arm or disarm the gate. */
@@ -89,39 +171,39 @@ public class ApprovalProviderRegistry implements PluginBridge {
     }
 
     /**
-     * The provider of a plugin attached on this replica. Each call runs inside the plugin, with its
-     * class loader and counted in flight so that an unload waits for it; a checked failure becomes an
-     * {@link ApprovalUnavailableException}.
+     * The provider {@code providerId} when it can be asked on this replica, with the permission its approvers need. The
+     * built-in one always can. A plugin's can while the plugin is attached: each call runs inside the plugin, with its
+     * class loader and counted in flight so that an unload waits for it, and a checked failure becomes an {@link
+     * ApprovalUnavailableException}. That it can be asked does not make it the armed one.
      */
-    public Optional<ApprovalProvider> attached() {
-        return attached.values().stream().map(Attached::provider).findFirst();
-    }
-
-    /**
-     * The provider of plugin {@code pluginId} when it is attached on this replica, with the permission its
-     * approvers need; empty for any other plugin, so a provider that is not the armed one is never asked.
-     */
-    public Optional<AttachedProvider> attached(String pluginId) {
-        Attached found = pluginId == null ? null : attached.get(pluginId);
+    public Optional<AttachedProvider> attached(String providerId) {
+        if (BuiltInApprovalProvider.ID.equals(providerId)) {
+            return Optional.ofNullable(builtIn.getIfAvailable())
+                    .map(provider -> new AttachedProvider(providerId, provider.approverPermission(), provider));
+        }
+        Attached found = providerId == null ? null : attached.get(providerId);
         return found == null
                 ? Optional.empty()
                 : Optional.of(new AttachedProvider(
-                        pluginId,
+                        providerId,
                         found.handle().descriptor().approvalProvider().approverPermission(),
                         found.provider()));
     }
 
     /**
-     * An attached provider.
+     * A provider that can be asked on this replica.
      *
-     * @param approverPermission the permission its plugin declares that approvers must hold
+     * @param approverPermission the permission it declares that approvers must hold
      */
-    public record AttachedProvider(String pluginId, String approverPermission, ApprovalProvider provider) {}
+    public record AttachedProvider(String id, String approverPermission, ApprovalProvider provider) {}
 
     @Override
     public void attach(PluginHandle handle) {
         if (handle.descriptor().approvalProvider() == null) {
             return;
+        }
+        if (BuiltInApprovalProvider.ID.equals(handle.id())) {
+            throw new IllegalStateException("The provider id \"%s\" is reserved".formatted(handle.id()));
         }
         var beans = handle.beansOfType(ApprovalProvider.class);
         if (beans.size() != 1) {
@@ -147,7 +229,13 @@ public class ApprovalProviderRegistry implements PluginBridge {
 
     @EventListener
     void onReady(ApplicationReadyEvent ready) {
-        Optional<String> armed = armedProviderId();
+        Optional<String> armed;
+        try {
+            armed = armedProviderId();
+        } catch (ApprovalUnavailableException _) {
+            // Logged where it failed. The gate fails closed, and starting is how an operator gets to repair it.
+            return;
+        }
         synchronized (this) {
             lastArmed = armed.orElse(null);
         }
@@ -172,7 +260,12 @@ public class ApprovalProviderRegistry implements PluginBridge {
             return;
         }
         lastArmed = now;
-        log.info("approval-gate state={} provider={} reason=\"{}\"", now == null ? "disarmed" : "armed", now, why);
+        String state = "armed";
+        if (now == null) {
+            // Not asked here: a failing read would undo the transaction that removes the plugin.
+            state = builtIn.getIfAvailable() == null ? "disarmed" : "left-to-built-in";
+        }
+        log.info("approval-gate state={} provider={} reason=\"{}\"", state, now, why);
     }
 
     /** Runs {@code call} inside the plugin; a checked failure means the plugin could not answer. */

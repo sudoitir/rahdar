@@ -393,6 +393,7 @@ class PluginGatingIntegrationTest extends GatedAccessTestBase {
 
         UUID held = hold(alice, () -> administration.rollback(id, false));
         assertThat(installs.findById(id).orElseThrow().getSha256()).isEqualTo(second);
+        assertTraits("plugin.rollback", Trait.ACCESS_CONTROL);
         approve(bob, held);
 
         awaitState(held, HeldState.SUCCEEDED);
