@@ -232,7 +232,7 @@ public class SqlStreamController {
     private void followLive(EstatePlan plan, Session session) {
         session.tailing = true;
         Map<UUID, SqlTailPoller.Tail> started = tailPoller.start(plan, session::listener, session::mayTail);
-        session.tails.putAll(started);
+        session.follow(started);
         // The static rows are already on the client. Advancing the mark past them is what stops the first poll
         // from sending every one of them again.
         session.staticRows.forEach((clusterId, rows) -> {
@@ -305,6 +305,7 @@ public class SqlStreamController {
         private final Map<UUID, Long> tailClearRows = new ConcurrentHashMap<>();
         private final Map<UUID, List<QueryResult.Row>> staticRows = new ConcurrentHashMap<>();
         private final Map<UUID, SqlTailPoller.Tail> tails = new ConcurrentHashMap<>();
+        private volatile boolean tailsStopped;
         private final Map<UUID, SqlTailPoller.TailStatus> tailStatus = new ConcurrentHashMap<>();
         private final Set<UUID> tailEnded = ConcurrentHashMap.newKeySet();
         private final AtomicReference<Done> done = new AtomicReference<>();
@@ -542,9 +543,23 @@ public class SqlStreamController {
             }
         }
 
+        /** Takes over the tails that were just started. A stream that ended meanwhile stops them again. */
+        void follow(Map<UUID, SqlTailPoller.Tail> started) {
+            tails.putAll(started);
+            if (tailsStopped) {
+                stopTails();
+            }
+        }
+
+        /** Marked before the tails are read, so one that is added at the same moment is stopped by one side or the other. */
+        private void stopTails() {
+            tailsStopped = true;
+            tails.values().forEach(SqlTailPoller.Tail::stop);
+        }
+
         /** A tail ends STOPPED: by its owner ({@code USER}), by its lifetime ({@code LIFETIME}), or with no bound. */
         void finishTail(String bound) {
-            tails.values().forEach(SqlTailPoller.Tail::stop);
+            stopTails();
             finish(
                     new Done(
                             EstateQueryCoordinator.Status.STOPPED,
@@ -660,7 +675,7 @@ public class SqlStreamController {
         void close(boolean complete) {
             cancelled = true;
             token.cancel();
-            tails.values().forEach(SqlTailPoller.Tail::stop);
+            stopTails();
             if (asked != null) {
                 running.finished(asked.queryId());
             }
