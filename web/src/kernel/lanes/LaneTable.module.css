@@ -3,7 +3,8 @@
 .row {
   position: relative;
   display: grid;
-  grid-template-columns: 13.5rem 3.75rem minmax(0, 1fr) 3.75rem 4.75rem 8.5rem;
+  /* The first holds a cluster's name beside its whole system, or a long name beside its cluster. */
+  grid-template-columns: 17.5rem 3.75rem minmax(0, 1fr) 3.75rem 4.75rem 8.5rem;
   column-gap: 0.75rem;
   align-items: center;
   min-block-size: var(--as-list-row-h);

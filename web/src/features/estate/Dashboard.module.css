@@ -95,6 +95,16 @@
   gap: 1.5rem 3rem;
 }
 
+/* Two charts read against each other stand on one line, whichever of the headings takes a second one. */
+.history > section {
+  display: grid;
+  grid-row: span 2;
+  grid-template-rows: subgrid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 0;
+  align-items: start;
+}
+
 .chartHead {
   display: flex;
   flex-wrap: wrap;
@@ -104,6 +114,18 @@
 
 .range {
   margin-inline-start: auto;
+}
+
+/* A cluster that was not read lately says so under its name. */
+.cluster {
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+}
+
+.cluster > span + span {
+  padding-block-end: 0.25rem;
+  line-height: var(--mantine-line-height-xs);
 }
 
 /* The row opens its cluster wherever it is pressed; a figure that explains itself answers for itself. */

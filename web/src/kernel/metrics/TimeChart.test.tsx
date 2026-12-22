@@ -79,6 +79,26 @@ describe('TimeChart', () => {
     expect(patches.at(-1)?.getAttribute('d')?.match(/Z/g)).toHaveLength(2);
   });
 
+  it('keeps the words at a mark whole near either edge of the chart', async () => {
+    // The chart is 1000 px wide here: 40 of axis at the start, 80 of names at the end.
+    const words = 'artemis-secondary-backup found not answering';
+    const place = async (minutes: number) => {
+      const { unmount } = await chart(
+        Array.from({ length: 61 }, () => 5),
+        { mark: { at: at(minutes), label: words } },
+      );
+      const text = screen.getByText(words);
+      const [x, side] = [Number(text.getAttribute('x')), text.getAttribute('text-anchor')];
+      unmount();
+      return side === 'end' ? [x - words.length * 6.2, x] : [x, x + words.length * 6.2];
+    };
+    for (const minutes of [1, 10, 30, 59]) {
+      const [start, end] = await place(minutes);
+      expect(start).toBeGreaterThanOrEqual(0);
+      expect(end).toBeLessThanOrEqual(1000);
+    }
+  });
+
   /** The moments written under the plot, without the zone after them. */
   const axis = (container: HTMLElement) =>
     [...container.querySelectorAll('text[text-anchor="middle"]')]

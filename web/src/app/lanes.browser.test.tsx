@@ -59,8 +59,15 @@ const rowOf = (name: string) => screen.getAllByRole('link', { name })[0].closest
 /** The texts of a row that a viewer sees: drawn, inside the window and not cut. */
 const seen = (row: Element) =>
   [...row.querySelectorAll<HTMLElement>('span, a')]
-    .filter((el) => el.checkVisibility() && el.scrollWidth <= el.clientWidth + 1 && box(el).right <= window.innerWidth)
-    .map((el) => el.innerText.trim());
+    // A name that can shorten in its middle is drawn in two parts: it is seen when its start is not clipped.
+    .map((el) =>
+      el.matches('[data-whole]') ? { el: el.parentElement!, words: el.textContent } : { el, words: el.innerText },
+    )
+    .filter(
+      ({ el }) => el.checkVisibility() && el.scrollWidth <= el.clientWidth + 1 && !el.querySelector('[data-clipped]'),
+    )
+    .filter(({ el }) => box(el).right <= window.innerWidth)
+    .map(({ words }) => words.trim());
 
 it('keeps the cluster and both rates of every row at 200% zoom', async () => {
   const main = await open('dashboard', ZOOMED);
@@ -136,7 +143,7 @@ it.each([
 ] as const)('says beside a name a useful part of where it is, or nothing: %s at %i px', async (at, width) => {
   renamed({ '"destination":"artemis.address/': '"destination":"artemis.address/ORDERS.events.' });
   const main = await open(at, width);
-  const beside = [...main.querySelectorAll<HTMLElement>('li a + span[style*="ch"]')];
+  const beside = [...main.querySelectorAll<HTMLElement>('li a ~ span span[style*="ch"]')];
   expect(beside.length).toBeGreaterThan(0);
   for (const el of beside) {
     const line = box(el.parentElement!);
@@ -144,7 +151,7 @@ it.each([
     const enough = Math.min(el.scrollWidth, 40);
     if (drawn) expect(Math.min(box(el).right, line.right) - box(el).left).toBeGreaterThanOrEqual(enough);
     // Wherever it is not drawn whole, the line still says it.
-    expect(el.parentElement!.title).toContain(el.textContent);
+    expect(el.closest<HTMLElement>('[title]')!.title).toContain(el.textContent);
   }
 });
 

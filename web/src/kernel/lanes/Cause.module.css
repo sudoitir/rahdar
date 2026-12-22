@@ -18,11 +18,18 @@
   color: var(--as-danger);
 }
 
+/* On the first line of the sentence, which keeps room for it however many lines it takes. */
 .cause > svg {
-  align-self: center;
+  flex: none;
+  align-self: flex-start;
   inline-size: 1rem;
   block-size: 1rem;
+  margin-block: calc((var(--as-list-row-h) - 1rem) / 2);
   margin-inline-end: -0.25rem;
+}
+
+.cause > svg + .sentence {
+  max-inline-size: calc(100% - 1.5rem);
 }
 
 .sentence {

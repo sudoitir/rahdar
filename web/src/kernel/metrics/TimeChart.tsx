@@ -27,6 +27,10 @@ const NAME_GAP = 16;
 const HATCH = 6;
 /** About how wide the words "no samples" are: a narrower gap has its hatch and no words. */
 const NOTE = 66;
+/** The space between a mark and its words. */
+const MARK_GAP = 6;
+/** About how wide one character of the words at a mark is. */
+const LETTER = 6.2;
 /** The room the values beside the pointer need. */
 const READOUT = 150;
 
@@ -68,6 +72,15 @@ function momentsOf(from: number, to: number, step: number): { ms: number; text: 
     // Noon is in the day on any clock; a midnight the clock skipped is not.
     out.push({ ms, text: wall % DAY === 0 ? formatInZone(ms + DAY / 2, 'D MMM') : formatInZone(ms, 'HH:mm') });
   }
+}
+
+/** Where the words of a mark at `x` stand: before it, after it where they would be cut at the start, whole in either case. */
+function besideMark(x: number, words: string, width: number): { x: number; textAnchor: 'start' | 'end' } {
+  const wide = words.length * LETTER;
+  if (x - MARK_GAP >= wide) return { x: x - MARK_GAP, textAnchor: 'end' };
+  if (x + MARK_GAP + wide <= width) return { x: x + MARK_GAP, textAnchor: 'start' };
+  // Room on neither side: from the start, over the mark.
+  return { x: 0, textAnchor: 'start' };
 }
 
 /** The last value there is, or null for a series with none. */
@@ -296,7 +309,7 @@ export function TimeChart({
             <g>
               <line x1={x(mark.at)} x2={x(mark.at)} y1={0} y2={MARGIN.top + inner.h} className={classes.mark} />
               {mark.label ? (
-                <text x={x(mark.at) - 6} y={11} textAnchor="end" className={classes.markLabel}>
+                <text {...besideMark(x(mark.at), mark.label, width)} y={11} className={classes.markLabel}>
                   {mark.label}
                 </text>
               ) : null}
