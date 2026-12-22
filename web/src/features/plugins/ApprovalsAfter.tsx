@@ -44,6 +44,16 @@ export function ApprovalsAfter({
           </List>
         </>
       ) : null}
+      {approvals.obstacles.length > 0 ? (
+        <>
+          <Text size="sm">This is in the way:</Text>
+          <List size="sm" aria-label="What is in the way">
+            {approvals.obstacles.map((obstacle) => (
+              <List.Item key={obstacle.message}>{obstacle.message}</List.Item>
+            ))}
+          </List>
+        </>
+      ) : null}
       {open ? <Text size="sm">{open} will be cancelled.</Text> : null}
       {approvals.needsConfirmation ? (
         <Checkbox

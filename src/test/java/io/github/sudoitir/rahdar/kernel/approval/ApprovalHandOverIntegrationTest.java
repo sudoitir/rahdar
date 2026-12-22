@@ -72,6 +72,8 @@ import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
@@ -213,7 +215,11 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     /** Policy, version and number as before, and it holds next to nothing. */
     private void swapForWeakPolicies() {
         handOver.withdraw();
-        handOver.stage(offer(new Policy(
+        handOver.stage(weakPurges());
+    }
+
+    private static Policies weakPurges() {
+        return offer(new Policy(
                 PURGES,
                 List.of(
                         version(1, "Purges", "no.longer.there"),
@@ -231,7 +237,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
                                 1_000_000_000,
                                 3600,
                                 0,
-                                false)))));
+                                false))));
     }
 
     private void loses(Person person, String permission) {
@@ -621,6 +627,42 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         assertThat(armed()).isEqualTo(PROVIDER);
     }
 
+    /**
+     * The weak policies are pinned, and the strict ones are there while the text for the approver is made. The provider is
+     * asked once by the check, once for the effect, then for the summary and for the rows.
+     */
+    @ParameterizedTest
+    @ValueSource(ints = {3, 4})
+    void anApproverNeverReadsOtherPoliciesThanTheOnesPinned(int question) {
+        stage(weakPurges());
+        AtomicInteger asked = new AtomicInteger();
+        AtomicBoolean swapping = new AtomicBoolean();
+        provider.duringEnforcing = () -> {
+            if (!swapping.get() && asked.incrementAndGet() == question) {
+                swapping.set(true);
+                handOver.withdraw();
+                handOver.stage(purges());
+            }
+        };
+        signIn(admin);
+
+        assertThatThrownBy(() -> administration.disable(PROVIDER, false, false))
+                .isInstanceOf(StalePreviewException.class);
+
+        assertThat(swapping).isTrue();
+        assertThat(rows("held_operation WHERE requester_id = '" + admin.id() + "'"))
+                .isZero();
+    }
+
+    @Test
+    void theSameHandedOverBySomebodyElseIsAskedForAgain() {
+        stage(purges());
+        Clearance clearance = cleared();
+        jdbc.update("UPDATE approval_hand_over SET staged_by = 'mallory'");
+
+        assertThatThrownBy(() -> stopWith(clearance)).isInstanceOf(StalePreviewException.class);
+    }
+
     @Test
     void policiesSwappedAfterTheRequestWasCheckedAgainStopItToo() {
         stage(purges());
@@ -668,7 +710,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         AtomicInteger asked = doesNotSayWhetherItEnforces();
 
         assertThat(outlook().holdsNow()).isTrue();
-        refused(this::cleared, ApprovalProblems.APPROVAL_UNHELD_UNCONFIRMED);
+        refused(this::cleared, ApprovalProblems.APPROVAL_UNHELD_UNCONFIRMED, PROVIDER);
         Clearance accepted = policySwitch.requireReady(Set.of(PROVIDER), true, policySwitch.follows(Set.of(PROVIDER)));
         int before = asked.get();
         stopWith(accepted);
@@ -723,6 +765,13 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         }
         assertThat(installs.findById(PROVIDER).orElseThrow().status()).isEqualTo(PluginInstallStatus.DISABLED);
         assertThat(rows("approval_policy_staged")).as("it still waits").isEqualTo(2);
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM inbox_item WHERE recipient_id = ? AND dedupe_key = ?",
+                        Long.class,
+                        bob.id(),
+                        "hand-over-failed:" + PROVIDER))
+                .as("told now, not once it is over")
+                .isEqualTo(1);
 
         policySwitch.settle();
         assertThat(armed()).isEqualTo(BuiltInApprovalProvider.ID);
@@ -732,7 +781,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     void breakGlassTakesNoApproverAwayWhenTwoAreNeeded() {
         stage(purges());
         loses(carol, APPROVE);
-        refused(this::switchOver, ApprovalProblems.APPROVER_QUORUM);
+        refused(this::switchOver, ApprovalProblems.APPROVER_QUORUM, "1 person");
         assertThat(holding(carol)).as("rolled back").contains(ApprovalPermissions.DECIDE);
 
         ReflectionTestUtils.setField(breakGlass, "reason", "INC-1");

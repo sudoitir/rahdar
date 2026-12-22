@@ -25,6 +25,7 @@ import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ApproverHeadcount;
 import java.sql.Savepoint;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HexFormat;
@@ -35,6 +36,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -69,6 +71,9 @@ public class PolicySwitch implements ApprovalSwitch {
     private final InboxService inbox;
     private final JdbcTemplate jdbc;
 
+    /** The plugins this instance has told about while their policies could not take over. */
+    private final Set<String> toldNotYet = ConcurrentHashMap.newKeySet();
+
     /** What decides afterwards, and what is wrong with it. */
     private record Afterwards(List<PolicyVersion> policies, List<NotTaken> notTaken, List<Obstacle> obstacles) {}
 
@@ -84,7 +89,8 @@ public class PolicySwitch implements ApprovalSwitch {
     /** What an approval is for, word for word: the same ids and versions can be handed over again with other content. */
     private record Pinned(
             String pluginId,
-            boolean handedOver,
+            Instant handedOverAt,
+            String handedOverBy,
             List<PolicyVersion> policies,
             List<PolicyVersion> staged,
             List<NotTaken> notTaken,
@@ -261,7 +267,8 @@ public class PolicySwitch implements ApprovalSwitch {
     private static String digest(Situation now) {
         Pinned pinned = new Pinned(
                 now.plugin().id(),
-                now.handOver().isPresent(),
+                now.handOver().map(HandOver::stagedAt).orElse(null),
+                now.handOver().map(HandOver::stagedBy).orElse(null),
                 now.afterwards().policies(),
                 now.staged(),
                 now.afterwards().notTaken(),
@@ -374,7 +381,9 @@ public class PolicySwitch implements ApprovalSwitch {
             return;
         }
         if (breakGlass.active()) {
-            passingBy(() -> takeOverFrom(changed.pluginId(), Way.BREAK_GLASS));
+            if (!passingBy(() -> takeOverFrom(changed.pluginId(), Way.BREAK_GLASS))) {
+                passingBy(() -> tellNotYet(changed.pluginId()));
+            }
         } else {
             takeOverFrom(changed.pluginId(), Way.CHECKED);
         }
@@ -390,29 +399,37 @@ public class PolicySwitch implements ApprovalSwitch {
     /**
      * Runs it so that a failure undoes only it and not the removal of the plugin around it. What still waits then takes
      * over by {@link #settle} once it can be read.
+     *
+     * @return whether it worked
      */
-    private void passingBy(Runnable work) {
-        jdbc.execute((ConnectionCallback<Void>) connection -> {
+    private boolean passingBy(Runnable work) {
+        return Boolean.TRUE.equals(jdbc.execute((ConnectionCallback<Boolean>) connection -> {
             Savepoint before = connection.setSavepoint();
             try {
                 work.run();
                 connection.releaseSavepoint(before);
+                return true;
             } catch (RuntimeException e) {
                 connection.rollback(before);
                 log.error("approval-policies could not take over; break-glass passes it by, and it is tried again", e);
+                return false;
             }
-            return null;
-        });
+        }));
     }
 
-    /** Another instance changed a plugin. Usually nothing waits any more, and then this is one read. */
+    /**
+     * An instance changed a plugin. Usually nothing waits any more, and then this is one read. On a thread of its own: it
+     * can wait for the lock of access changes, and the messages between instances must not wait with it.
+     */
     @EventListener(condition = "#signal.kind() == 'plugins'")
     void onPluginsChanged(ReplicaSignal signal) {
-        try {
-            settle();
-        } catch (RuntimeException e) {
-            log.warn("approval-policies what waits could not take over; the job tries again", e);
-        }
+        Thread.ofVirtual().name("approval-hand-over").start(() -> {
+            try {
+                settle();
+            } catch (RuntimeException e) {
+                log.warn("approval-policies what waits could not take over; the job tries again", e);
+            }
+        });
     }
 
     /**
@@ -443,8 +460,13 @@ public class PolicySwitch implements ApprovalSwitch {
             }));
         } catch (RuntimeException e) {
             audit.fail(event, FailureText.of(e));
+            if (!toldNotYet.contains(plugin)) {
+                tellNotYet(plugin);
+                toldNotYet.add(plugin);
+            }
             throw e;
         }
+        toldNotYet.remove(plugin);
         if (moved.isEmpty()) {
             audit.refuse(event, "Another instance did it.");
             return;
@@ -454,17 +476,33 @@ public class PolicySwitch implements ApprovalSwitch {
     }
 
     private void tell(String plugin) {
-        Notice notice = new Notice(
+        tell(
                 "approval.late-hand-over",
-                Severity.DANGER,
                 "Changes may have run without approval",
                 "The plugin " + plugin
                         + " was stopped and its approval policies took over only now. Check the audit log for"
                         + " what ran in between.",
-                null,
                 "late-hand-over:" + plugin,
-                Map.of("plugin", plugin),
-                null);
+                plugin);
+    }
+
+    /** While it lasts, and not only once it is over. A plugin that never decided leaves nothing behind. */
+    private void tellNotYet(String plugin) {
+        if (!providers.isProviderPlugin(plugin)) {
+            return;
+        }
+        tell(
+                "approval.hand-over-failed",
+                "Changes may run without approval now",
+                "The plugin " + plugin
+                        + " was stopped and its approval policies could not take over. It is tried again every"
+                        + " half minute; the server log says why it fails.",
+                "hand-over-failed:" + plugin,
+                plugin);
+    }
+
+    private void tell(String kind, String title, String body, String dedupeKey, String plugin) {
+        Notice notice = new Notice(kind, Severity.DANGER, title, body, null, dedupeKey, Map.of("plugin", plugin), null);
         for (String permission : List.of(ApprovalPermissions.DECIDE, ApprovalPermissions.MANAGE)) {
             inbox.postToHolders(ApprovalModule.ID, notice, permission, null, List.of());
         }

@@ -385,7 +385,7 @@ function Confirmations({
         confirmLabel={pending === 'uninstall' ? `Uninstall ${info.title}` : `Disable ${info.title}`}
         danger={pending === 'uninstall'}
         pending={lifecycle.isPending}
-        waiting={removal.isLoading}
+        waiting={removal.isFetching}
         error={lifecycle.error}
         onConfirm={() => onRun(pending as LifecycleAction)}
       >
@@ -399,7 +399,7 @@ function Confirmations({
               onAccept={unheld.onChange}
             />
           ) : null}
-          {removal.isLoading ? <Text size="sm">Checking what follows for approvals…</Text> : null}
+          {removal.isFetching ? <Text size="sm">Checking what follows for approvals…</Text> : null}
           {removal.error ? (
             <Text size="sm">What follows for approvals is unavailable: {removal.error.message}</Text>
           ) : null}

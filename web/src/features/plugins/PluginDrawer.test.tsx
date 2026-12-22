@@ -460,6 +460,48 @@ describe('PluginDrawer: confirmations', () => {
     },
   );
 
+  it('says what is in the way before anything is pressed', async () => {
+    server.use(
+      removal(
+        approvals({ obstacles: [{ code: 'approver-quorum', message: 'Two people have to be able to approve.' }] }),
+      ),
+    );
+    const { user } = setup(plugin());
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    const obstacles = await within(dialog).findByRole('list', { name: 'What is in the way' });
+    expect(obstacles).toHaveTextContent('Two people have to be able to approve.');
+  });
+
+  it('does not let an answer from before be confirmed while a new one is read', async () => {
+    const user = userEvent.setup();
+    let answer = () => {};
+    let asked = 0;
+    server.use(
+      http.get('*/api/v1/admin/plugins/acme-notes/removal', async () => {
+        asked += 1;
+        if (asked > 1) await new Promise<void>((resolve) => (answer = resolve));
+        return HttpResponse.json({ approvals: approvals() });
+      }),
+    );
+    renderWithProviders(<PluginDrawer plugin={plugin()} canInstall onClose={vi.fn()} onUpdate={vi.fn()} />);
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    await armed(dialog, 'Disable Notes');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Disable Notes' })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+    dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    await waitFor(() => expect(asked).toBe(2));
+    expect(within(dialog).getByRole('button', { name: 'Disable Notes' })).toBeDisabled();
+    answer();
+    await armed(dialog, 'Disable Notes');
+  });
+
   it('says that the plugin handed nothing over, and names what is not taken', async () => {
     server.use(
       removal(

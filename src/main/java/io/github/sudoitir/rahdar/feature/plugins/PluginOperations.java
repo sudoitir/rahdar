@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.plugins;
 
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
@@ -206,7 +207,7 @@ class PluginOperations {
 
             @Override
             public String summary(DisablePlugin p) {
-                return "Disable plugin " + p.id() + whatFollows(outlook(p.id(), p.cascade()));
+                return "Disable plugin " + p.id() + whatFollows(seen(p.id(), p.cascade(), p.follows()));
             }
 
             @Override
@@ -218,7 +219,7 @@ class PluginOperations {
                 if (mayHoldAudit(p.id())) {
                     rows.add(DisplayRow.of(LABEL_AUDIT, "none is deleted while the plugin is disabled"));
                 }
-                outlook(p.id(), p.cascade()).ifPresent(outlook -> rows.addAll(approvalRows(outlook)));
+                seen(p.id(), p.cascade(), p.follows()).ifPresent(outlook -> rows.addAll(approvalRows(outlook)));
                 return List.copyOf(rows);
             }
 
@@ -244,7 +245,7 @@ class PluginOperations {
 
             @Override
             public String summary(UninstallPlugin p) {
-                return "Uninstall plugin " + p.id() + whatFollows(outlook(p.id(), p.cascade()));
+                return "Uninstall plugin " + p.id() + whatFollows(seen(p.id(), p.cascade(), p.follows()));
             }
 
             @Override
@@ -255,7 +256,7 @@ class PluginOperations {
                 if (mayHoldAudit(p.id())) {
                     rows.add(DisplayRow.of(LABEL_AUDIT, "the ones it holds back are no longer kept"));
                 }
-                outlook(p.id(), p.cascade()).ifPresent(outlook -> rows.addAll(approvalRows(outlook)));
+                seen(p.id(), p.cascade(), p.follows()).ifPresent(outlook -> rows.addAll(approvalRows(outlook)));
                 return List.copyOf(rows);
             }
 
@@ -543,6 +544,19 @@ class PluginOperations {
 
     private Optional<Outlook> outlook(String id, boolean cascade) {
         return approvals.getObject().outlook(host().leaving(id, cascade));
+    }
+
+    /**
+     * What follows, for what an approver reads: only as the request pins it. Read again it could be another text than the
+     * one that takes effect, when the policies are swapped in between.
+     */
+    private Optional<Outlook> seen(String id, boolean cascade, String follows) {
+        Optional<Outlook> outlook = outlook(id, cascade);
+        if (follows != null && !follows.equals(outlook.map(Outlook::follows).orElse(null))) {
+            throw new StalePreviewException(
+                    "What follows for approvals was changed while this was being asked for. Look at it again.");
+        }
+        return outlook;
     }
 
     private static String whatFollows(Optional<Outlook> outlook) {

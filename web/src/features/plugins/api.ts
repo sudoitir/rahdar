@@ -113,6 +113,7 @@ export function useRemoval(
       request<PluginRemovalView>(`${BASE}/${encodeURIComponent(id!)}/removal${cascade ? '?cascade=true' : ''}`),
     enabled: !!id && enabled,
     // It is read right before the plugin is stopped, so nothing older will do.
+    staleTime: 0,
     gcTime: 0,
   });
 }
