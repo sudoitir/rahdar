@@ -5,14 +5,16 @@ import '../../styles.ts';
 import { renderApp } from '../appShell.tsx';
 import { SCHEMES, type Scheme } from '../browser.tsx';
 import { answer } from './answers.ts';
+import { approvalsAnswer, NEVER, Refusal } from './approvals.ts';
 import { quietAnswer } from './quiet.ts';
 import { SCREENS, type ScreenName } from './screens.ts';
 import { SilentEventSource } from './stream.ts';
 
 /**
  * One screen of the real application over the one dataset, for `scripts/captures.ts` to photograph:
- * `?screen=dashboard&scheme=dark`, and `&quiet` for the same estate with nothing wrong. The queries run as they do against a server; `fetch` answers from `data.ts` and
- * the event stream opens and stays silent, so the header reads as a live page.
+ * `?screen=dashboard&scheme=dark`, and `&quiet` for the same estate with nothing wrong. A screen about approvals takes
+ * its state from `&case=<name>` (`approvals.ts`). The queries run as they do against a server; `fetch` answers from
+ * `data.ts` and the event stream opens and stays silent, so the header reads as a live page.
  */
 declare global {
   interface Window {
@@ -51,15 +53,25 @@ window.harness = harness;
 
 const params = new URLSearchParams(location.search);
 const respond = params.has('quiet') ? quietAnswer : answer;
+const approvals = params.get('screen')?.startsWith('approvals') ?? false;
+
+/** The answer of a screen's own state first, then the estate's, which only reads. */
+function answerTo(method: string, url: URL): unknown {
+  const own = approvals ? approvalsAnswer(params.get('case') ?? '', method, url) : undefined;
+  return own ?? (method === 'GET' ? respond(url) : undefined);
+}
 
 window.fetch = async (input, init) => {
   const url = new URL(input instanceof Request ? input.url : String(input), location.origin);
   const method = (init?.method ?? 'GET').toUpperCase();
+  const body = answerTo(method, url);
+  // Not counted as being answered: the picture settles on what the screen shows meanwhile.
+  if (body === NEVER) return new Promise<Response>(() => {});
   inFlight += 1;
   try {
     // A turn of the event loop, so a view passes through its loading state as it does for real.
     await new Promise((resolve) => setTimeout(resolve));
-    const body = method === 'GET' ? respond(url) : undefined;
+    if (body instanceof Refusal) return Response.json(body.body, { status: body.status });
     if (body !== undefined) return Response.json(body);
     const what = `${method} ${url.pathname}${url.search}`;
     console.error(`No answer in src/test/captures/answers.ts for ${what}`);

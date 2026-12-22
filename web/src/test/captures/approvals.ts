@@ -1,0 +1,249 @@
+import type { components } from '../../kernel/api/schema.d.ts';
+import { detail } from '../../kernel/approvals/fixtures.ts';
+import { operationDetail } from '../../kernel/operations/fixtures.ts';
+import { pendingChange, plan, policy } from '../../features/approvals/fixtures.ts';
+import { accessFor } from '../accessSummary.ts';
+import { CLUSTER_IDS, POLICY, WAITING_REQUEST } from './screens.ts';
+
+/**
+ * What the server would answer about approvals, in each state their screens have. The rest of the estate is the one of
+ * `answers.ts`. A screen asks for a state by name (`&case=empty`); without one, three policies are in force.
+ */
+type S = components['schemas'];
+
+/** An answer that is no success. */
+export class Refusal {
+  constructor(
+    readonly status: number,
+    readonly body: Record<string, unknown>,
+  ) {}
+}
+/** The answer never comes: what the screen shows while it loads. */
+export const NEVER = Symbol('never');
+
+const refuse = (slug: string, status: number, detailText: string) =>
+  new Refusal(status, { type: `https://rahdar.dev/problems/${slug}`, title: slug, status, detail: detailText });
+
+const POLICIES: S['ApprovalPolicyView'][] = [
+  policy({
+    id: '0198c1a0-0000-7000-8000-0000000000b2',
+    name: 'Access changes',
+    traits: ['ACCESS_CONTROL'],
+    environmentIds: [],
+    tolerancePct: 0,
+    mfaRequired: true,
+    changedAt: '2026-12-02T11:05:00Z',
+    changedBy: 'tomas.berg',
+  }),
+  policy({ version: 3, ttlSeconds: 14_400, mfaRequired: true, changedBy: 'nadia.rahimi' }),
+  policy({
+    id: '0198c1a0-0000-7000-8000-0000000000b3',
+    version: 2,
+    name: 'Large purges and moves',
+    types: ['message.delete', 'message.move', 'subscription.purge', 'transfer.execute'],
+    traits: [],
+    environmentIds: [],
+    clusterIds: [CLUSTER_IDS.payments, CLUSTER_IDS.events],
+    minCount: 1000,
+    ttlSeconds: 28_800,
+    changedAt: '2026-12-15T16:42:00Z',
+    changedBy: 'tomas.berg',
+  }),
+];
+const VERSIONS = [
+  POLICIES[1],
+  policy({ version: 2, ttlSeconds: 14_400, changedAt: '2026-12-08T08:12:00Z', changedBy: 'tomas.berg' }),
+  policy({ version: 1, environmentIds: [], changedAt: '2026-12-01T15:30:00Z', changedBy: 'tomas.berg' }),
+];
+const PENDING = [
+  pendingChange({
+    requestId: '0198c1a0-0000-7000-8000-0000000000d3',
+    type: 'approval-policy.create',
+    policyId: null,
+    summary: 'Create approval policy "Settings changes"',
+    requestedBy: 'tomas.berg',
+  }),
+  pendingChange({ requestedBy: 'tomas.berg', requestedAt: '2026-12-18T12:51:00Z' }),
+];
+
+const TYPES = [
+  ...['alert-rule.create', 'alert-rule.delete', 'approval-policy.create', 'approval-policy.delete', 'bulk.execute'],
+  ...['cluster.delete', 'cluster.register', 'connection.close', 'destination.truncate', 'kafka.group.delete'],
+  ...['kafka.topic.delete', 'message.delete', 'message.move', 'message.retry', 'role.update', 'settings.apply'],
+  ...['subscription.delete', 'subscription.pause', 'subscription.purge', 'subscription.seek', 'transfer.execute'],
+  ...['user.create', 'user.grant', 'user.revoke'],
+];
+
+const GATE: S['GateStatusView'] = {
+  armed: true,
+  providerId: 'builtin',
+  attached: true,
+  breakGlass: false,
+  enforcing: true,
+  approvers: 4,
+  quorate: true,
+  ungatedReplicas: 0,
+};
+const OFF: S['GateStatusView'] = {
+  ...GATE,
+  armed: false,
+  providerId: null,
+  attached: false,
+  enforcing: false,
+  approvers: 0,
+  quorate: false,
+};
+
+const cursorPage = <T>(data: T[]) => ({ data, pageSize: 500, hasNext: false, next: null });
+
+const REQUEST = detail(
+  {
+    traits: ['DESTRUCTIVE'],
+    display: [
+      { label: 'Queue', from: null, to: 'ledger.postings' },
+      { label: 'To', from: null, to: 'orders on events' },
+    ],
+    effect: { count: 61_218, unit: 'messages', detail: null },
+    environmentId: policy().environmentIds[0],
+    policy: { id: POLICY, version: '3', name: POLICIES[1].name },
+    policyRule: {
+      ttlSeconds: 14_400,
+      tolerancePct: 10,
+      mfaRequired: false,
+      policies: [
+        { id: POLICY, version: 3, name: POLICIES[1].name },
+        { id: POLICIES[2].id, version: 2, name: POLICIES[2].name },
+      ],
+    },
+    alsoActsOn: [{ clusterId: CLUSTER_IDS.events, name: 'events' }],
+    approverHint: 'Anyone who may approve on each of its clusters',
+    events: [
+      {
+        seq: 1,
+        kind: 'REQUESTED',
+        actorId: 'u-tomas',
+        actorUsername: 'tomas.berg',
+        detail: null,
+        at: '2026-12-18T13:58:00Z',
+      },
+    ],
+  },
+  {
+    id: WAITING_REQUEST,
+    type: 'transfer.execute',
+    summary: 'Move 61,218 messages of ledger.postings to orders on events',
+    requesterUsername: 'tomas.berg',
+    clusterId: CLUSTER_IDS.payments,
+    requestedAt: '2026-12-18T13:58:00Z',
+    expiresAt: '2026-12-18T17:58:00Z',
+  },
+);
+
+function request(state: string): S['HeldOperationDetailView'] {
+  if (state === 'nobody') {
+    return {
+      ...REQUEST,
+      mine: true,
+      canDecide: false,
+      canCancel: true,
+      decideRefusal: 'You made this request, so someone else must decide it.',
+      noApprover:
+        'Nobody else may approve this now, so it waits until it expires. Ask for a second person to be given the' +
+        ' approver permission on every cluster it acts on, or cancel it.',
+    };
+  }
+  if (state === 'factor') return { ...REQUEST, policyRule: { ...REQUEST.policyRule!, mfaRequired: true } };
+  // A plugin held it, so what it asks is not known here.
+  if (state === 'plugin') return { ...REQUEST, policyRule: null, alsoActsOn: [] };
+  return REQUEST;
+}
+
+function gate(state: string): S['GateStatusView'] {
+  switch (state) {
+    case 'empty':
+    case 'approver':
+    case 'release':
+      return OFF;
+    case 'plugin':
+      return { ...GATE, providerId: 'acme-gate' };
+    case 'ungated':
+      return { ...GATE, ungatedReplicas: 1 };
+    default:
+      return GATE;
+  }
+}
+
+function preview(state: string, type: string): unknown {
+  if (state === 'approver') {
+    return refuse(
+      'approver-quorum',
+      409,
+      'A policy needs at least 2 people who may approve, and 1 person may. Grant approval:decide for the whole' +
+        ' installation to more people first.',
+    );
+  }
+  if (state === 'release') {
+    return refuse(
+      'approval-releases-differ',
+      409,
+      'An older release still runs (2026.11.4 on rahdar-2) and would run changes without approval. Finish the' +
+        ' upgrade, then create the policy.',
+    );
+  }
+  if (state === 'empty') {
+    return plan({
+      outcome: 'RUN',
+      effect: {
+        count: 1,
+        unit: 'policies',
+        detail:
+          'This is the first policy. From now on, changes to policies, to who may approve and to approval providers' +
+          ' need a second person too.',
+      },
+    });
+  }
+  return plan({ type });
+}
+
+/** The answer in `state`, or `undefined` for what is not about approvals. */
+export function approvalsAnswer(state: string, method: string, url: URL): unknown {
+  const path = url.pathname.replace('/api/v1', '');
+  const none = ['empty', 'approver', 'release'].includes(state);
+  if (method === 'POST') {
+    const type = /^\/operations\/types\/([^/]+)\/preview$/.exec(path)?.[1];
+    return type ? preview(state, type) : undefined;
+  }
+  switch (path) {
+    case '/gate/status':
+      return gate(state);
+    case '/gate/operations':
+      return { items: TYPES.map((type) => ({ type, version: 1, mode: 'ON_APPROVAL' as const })) };
+    case '/me/access':
+      if (state !== 'forbidden') return undefined;
+      return accessFor(
+        [{ scopeType: 'GLOBAL', permissions: ['user:admin', 'cluster:read', 'environment:read'] }],
+        url.searchParams.get('clusterId'),
+      );
+    case '/approval-policies':
+      if (state === 'loading') return NEVER;
+      if (state === 'error') return refuse('internal', 500, 'The policies could not be read from the database.');
+      if (state === 'last') return cursorPage([POLICIES[1]]);
+      return cursorPage(none ? [] : POLICIES);
+    case '/approval-policies/pending':
+      if (state === 'partial') return refuse('internal', 500, 'The requests could not be read.');
+      return { data: state === 'waiting' ? PENDING : [], page: 1, pageSize: 50, count: 0, hasNext: false };
+    case `/approval-policies/${POLICY}/versions`:
+      if (state === 'loading') return NEVER;
+      if (state === 'error') return refuse('internal', 500, 'The policy could not be read from the database.');
+      if (state === 'deleted') return cursorPage([{ ...VERSIONS[0], version: 4, deleted: true }, ...VERSIONS]);
+      return cursorPage(VERSIONS);
+    case '/operations':
+      return cursorPage([1, 2, 3].map((n) => operationDetail({}, { id: `held-${n}`, state: 'HELD' }).operation));
+    case `/operations/${WAITING_REQUEST}`:
+      return operationDetail({ steps: [] }, { id: WAITING_REQUEST, held: true, state: 'HELD', endedAt: null });
+    case `/held-operations/${WAITING_REQUEST}`:
+      return request(state);
+    default:
+      return undefined;
+  }
+}

@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 import { NOW_ISO, type ScreenName } from '../src/test/captures/screens.ts';
 
 /**
- * Photographs six screens of the real application, in light and dark, over the one dataset of
+ * Photographs the screens of the real application, in light and dark, over the one dataset of
  * `src/test/captures/data.ts`, with no backend:
  *
  *   npm run captures -- <outDir> [screen | screen-state | states ...]
@@ -17,7 +17,7 @@ import { NOW_ISO, type ScreenName } from '../src/test/captures/screens.ts';
  * `<screen>-<scheme>-full.png` with all of it. It fails on a request the dataset does not answer, on an uncaught error
  * and on a console error.
  *
- * Besides the six screens it photographs their states (`STATES`): a healthy estate, narrow windows, 200% zoom, a
+ * Besides the screens it photographs their states (`STATES`): a healthy estate, narrow windows, 200% zoom, a
  * paused page, and what the pointer and the keyboard bring up. A screen's name takes the screen, `<screen>-<state>` one
  * state, `states` all.
  */
@@ -27,6 +27,8 @@ interface State {
   screens: readonly ScreenName[];
   /** The healthy estate. */
   quiet?: boolean;
+  /** What the server says about approvals, by the names in `src/test/captures/approvals.ts`. */
+  case?: string;
   window?: { width: number; height: number };
   /** The window is this many times smaller and each pixel as many times larger, which is what zoom does. */
   zoom?: number;
@@ -35,6 +37,13 @@ interface State {
 }
 
 const EVERY = ['dashboard', 'overview', 'subscriptions', 'messages', 'queue', 'alert'] as const;
+const APPROVALS = [
+  'approvals',
+  'approvals-new',
+  'approvals-policy',
+  'approvals-edit',
+  'approvals-request',
+] as const;
 const LISTS = ['subscriptions', 'messages', 'queue'] as const;
 const rowNamed = (page: Page, n: number) => page.getByRole('grid').getByRole('row').nth(n);
 
@@ -115,11 +124,53 @@ const STATES: Record<string, State> = {
     screens: ['subscriptions'],
     act: (page) => page.getByRole('button', { name: 'New subscription' }).click(),
   },
+  // Approvals: each state of the list, the form, a policy and a request.
+  narrow: { screens: APPROVALS, window: { width: 1280, height: 800 } },
+  zoomed: { screens: APPROVALS, zoom: 2 },
+  empty: { screens: ['approvals', 'approvals-new'], case: 'empty' },
+  approver: { screens: ['approvals', 'approvals-new'], case: 'approver' },
+  release: { screens: ['approvals', 'approvals-new'], case: 'release' },
+  plugin: { screens: APPROVALS, case: 'plugin' },
+  ungated: { screens: ['approvals', 'approvals-policy', 'approvals-request'], case: 'ungated' },
+  waiting: { screens: ['approvals', 'approvals-policy'], case: 'waiting' },
+  partial: { screens: ['approvals', 'approvals-policy'], case: 'partial' },
+  forbidden: { screens: ['approvals', 'approvals-new', 'approvals-policy'], case: 'forbidden' },
+  loading: { screens: ['approvals', 'approvals-policy'], case: 'loading' },
+  error: { screens: ['approvals', 'approvals-policy'], case: 'error' },
+  deleted: { screens: ['approvals-policy'], case: 'deleted' },
+  nobody: { screens: ['approvals-request'], case: 'nobody' },
+  factor: { screens: ['approvals-request'], case: 'factor' },
+  chosen: {
+    screens: ['approvals-new'],
+    act: async (page) => {
+      await page.getByRole('radio', { name: 'Chosen actions' }).click();
+      await page.getByRole('combobox', { name: 'Actions' }).fill('purge');
+    },
+  },
+  invalid: {
+    screens: ['approvals-new'],
+    act: async (page) => {
+      await page.getByRole('checkbox', { name: 'Destroys or moves data' }).click();
+      await page.getByRole('textbox', { name: 'Name' }).fill('Access changes');
+      await page.getByRole('textbox', { name: 'Waits at most' }).fill('90');
+      await page.getByRole('button', { name: 'Create policy' }).click();
+    },
+  },
+  changed: {
+    screens: ['approvals-edit'],
+    act: (page) => page.getByText('Approving needs a second factor').click(),
+  },
+  remove: { screens: ['approvals-policy'], act: (page) => page.getByRole('button', { name: 'Delete…' }).click() },
+  last: {
+    screens: ['approvals-policy'],
+    case: 'last',
+    act: (page) => page.getByRole('button', { name: 'Delete…' }).click(),
+  },
 };
 
 /** Every picture there is, by the name of its file. */
 const SHOTS = new Map<string, { screen: ScreenName; state?: State }>([
-  ...EVERY.map((screen) => [screen, { screen }] as const),
+  ...[...EVERY, ...APPROVALS].map((screen) => [screen, { screen }] as const),
   ...Object.entries(STATES).flatMap(([name, state]) =>
     state.screens.map((screen) => [`${screen}-${name}`, { screen, state }] as const),
   ),
@@ -130,7 +181,7 @@ const [outDir, ...only] = process.argv.slice(2);
 const chosen =
   only.length === 0
     ? [...SHOTS.keys()]
-    : only.flatMap((name) => (name === 'states' ? [...SHOTS.keys()].slice(EVERY.length) : name));
+    : only.flatMap((name) => (name === 'states' ? [...SHOTS.keys()].slice(EVERY.length + APPROVALS.length) : name));
 const unknown = chosen.filter((name) => !SHOTS.has(name));
 if (!outDir || unknown.length > 0) {
   console.error(`Usage: npm run captures -- <outDir> [states | ${[...SHOTS.keys()].join(' | ')}]`);
@@ -209,9 +260,10 @@ try {
       page.on('console', (message) => {
         if (message.type() === 'error') problems.push(`${file}: ${message.text()}`);
       });
-      await page.goto(
-        `${base}src/test/captures/index.html?screen=${screen}&scheme=${scheme}${state?.quiet ? '&quiet' : ''}`,
-      );
+      const query = new URLSearchParams({ screen, scheme });
+      if (state?.quiet) query.set('quiet', '');
+      if (state?.case) query.set('case', state.case);
+      await page.goto(`${base}src/test/captures/index.html?${query}`);
       await page.waitForFunction('window.harness && document.body.innerText.trim()', undefined, { timeout: 180_000 });
       await settle(page);
       if (state?.act) {
