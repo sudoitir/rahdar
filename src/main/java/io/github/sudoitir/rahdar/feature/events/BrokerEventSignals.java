@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterSignalSource;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -36,12 +37,17 @@ class BrokerEventSignals implements ClusterSignalSource {
 
     @Override
     public SignalRead activity(UUID clusterId, int limit) {
-        boolean applicable = features.current(clusterId)
-                .entry(ClusterFeatureIds.EVENTS_LIVE)
-                .map(FeatureLedger.Entry::visible)
-                .orElse(false);
-        if (!applicable) {
+        Optional<FeatureLedger.Entry> feature = features.current(clusterId).entry(ClusterFeatureIds.EVENTS_LIVE);
+        if (!feature.map(FeatureLedger.Entry::visible).orElse(false)) {
             return SignalRead.notApplicable();
+        }
+        if (feature.get().state() == FeatureLedger.FeatureState.REFUSED) {
+            return new SignalRead(
+                    SignalState.UNAVAILABLE,
+                    List.of(),
+                    0,
+                    "The broker refuses its events to the connection's account.",
+                    null);
         }
         List<BrokerEventView> page = events.page(
                         clusterId, new BrokerEventQuery(null, null, null, null, null, 1, limit, null))

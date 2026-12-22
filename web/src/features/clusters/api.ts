@@ -170,11 +170,11 @@ export function useRegisterCluster() {
   });
 }
 
-/** Lets management writes be tried again after the account was fixed on the broker (ADR-0258). */
-export function useResetWriteEvidence(clusterId: string) {
+/** Has the brokers read again and the cluster assessed at once, after something changed on the broker (ADR-0291). */
+export function useCheckFeatures(clusterId: string) {
   const qc = useQueryClient();
   return useMutation<ClusterFeaturesView, ApiError, void>({
-    mutationFn: () => request(`/clusters/${clusterId}/features/write-evidence/reset`, { method: 'POST' }),
+    mutationFn: () => request(`/clusters/${clusterId}/features/check`, { method: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: clusterKey(clusterId) }),
   });
 }

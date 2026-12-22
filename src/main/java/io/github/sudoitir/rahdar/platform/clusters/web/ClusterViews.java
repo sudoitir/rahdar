@@ -358,7 +358,7 @@ public interface ClusterViews {
 
             @Schema(
                     nullable = true,
-                    description = "Why it is unavailable, when the driver says: version, mode or configuration.")
+                    description = "Why it is unavailable, when it is known: version, mode, configuration or account.")
             String cause) {
 
         /** A finding for a feature the system could offer: applicable, with no cause given. */
@@ -690,7 +690,12 @@ public interface ClusterViews {
             String group,
 
             @Schema(requiredMode = REQUIRED) ClusterFeatureDef.Access access,
-            @Schema(requiredMode = REQUIRED) FeatureLedger.FeatureState state,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "REFUSED means the cluster can do it and the broker refuses it to the connection's"
+                            + " account; a request through it is still sent to the broker, which has the last word.")
+            FeatureLedger.FeatureState state,
 
             @Schema(requiredMode = REQUIRED, description = "Why; empty when the feature is available and has no note.")
             String reason,
@@ -716,7 +721,8 @@ public interface ClusterViews {
 
             @Schema(
                     nullable = true,
-                    description = "Why the feature is missing, when the driver says: version, mode or configuration.")
+                    description =
+                            "Why the feature is missing, when it is known: version, mode, configuration or account.")
             String cause) {}
 
     /** One node's release against a feature that needs a release. */

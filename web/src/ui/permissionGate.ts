@@ -5,7 +5,12 @@ export type GateVerdict =
       /** What is not established, when it is not the usual "not yet proven on this connection"; said under a menu label. */
       note?: string;
     }
-  | { kind: 'blocked'; reason: string };
+  | {
+      kind: 'blocked';
+      reason: string;
+      /** Where the reader learns more or changes it, shown after the reason. */
+      link?: { label: string; to: string };
+    };
 
 /** What a permission is held on: one cluster, or Rahdar itself. */
 export type GateScope = 'cluster' | 'installation';

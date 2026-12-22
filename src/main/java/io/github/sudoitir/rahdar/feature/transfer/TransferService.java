@@ -41,7 +41,6 @@ import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
-import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
@@ -472,25 +471,14 @@ public class TransferService {
     }
 
     private void moveFindings(UUID clusterId, boolean sameNode, List<Finding> out) {
-        capabilities
-                .managementWrite(clusterId)
-                .ifPresentOrElse(
-                        assessment -> {
-                            if (assessment.status() != BrokerCapabilities.CapabilityStatus.AVAILABLE) {
-                                out.add(new Finding(
-                                        FindingKind.REFUSE,
-                                        "management-write",
-                                        "A move takes messages off the source through management operations, and "
-                                                + assessment.reason(),
-                                        assessment.brokerXmlSnippet()));
-                            }
-                        },
-                        () -> out.add(new Finding(
-                                FindingKind.UNKNOWN,
-                                "management-write",
-                                "Whether the source broker allows Rahdar's management writes has not been"
-                                        + " established yet; a move needs them.",
-                                BrokerXmlSnippets.MANAGEMENT_SECURITY_SETTING)));
+        if (capabilities.managementWrite(clusterId).isEmpty()) {
+            out.add(new Finding(
+                    FindingKind.UNKNOWN,
+                    "management-write",
+                    "Whether the source broker allows Rahdar's management writes has not been"
+                            + " established yet; a move needs them.",
+                    BrokerXmlSnippets.MANAGEMENT_SECURITY_SETTING));
+        }
         if (!sameNode) {
             out.add(new Finding(
                     FindingKind.UNKNOWN,

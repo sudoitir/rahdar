@@ -22,6 +22,10 @@ import java.util.function.UnaryOperator;
  * known yet, and {@link FeatureState#AVAILABLE} otherwise. When several requirements fail, the first in declaration order
  * speaks, so the order is the order of fixes. A feature that changes the broker also needs the connection account to
  * be allowed to ({@code management.write}).
+ *
+ * <p>{@link FeatureState#REFUSED} is not unavailable: the cluster can do it, and the broker does not let Rahdar's account
+ * (ADR-0291). The feature stays offered with the reason, as a missing permission does. What the cluster cannot do at all
+ * speaks first, since a grant would not help.
  */
 public final class FeatureLedger {
 
@@ -30,6 +34,8 @@ public final class FeatureLedger {
     public enum FeatureState {
         AVAILABLE,
         UNAVAILABLE,
+        /** The cluster can do it, and the broker refuses it to the account Rahdar connects with. */
+        REFUSED,
         UNKNOWN,
         NOT_APPLICABLE
     }
@@ -68,6 +74,7 @@ public final class FeatureLedger {
      * @param kindsKnown false until the cluster's resource kinds have been read
      * @param systemNames the installed systems' names for messages to people, by system id; an id it does not know is
      *     said as it is
+     * @param refusals the features a write of which the broker refused the account, by feature id
      */
     public record Facts(
             String systemId,
@@ -78,9 +85,10 @@ public final class FeatureLedger {
             Set<String> extensions,
             Map<String, CapabilityFact> capabilities,
             List<NodeFact> nodes,
-            UnaryOperator<String> systemNames) {
+            UnaryOperator<String> systemNames,
+            Map<String, CapabilityFact> refusals) {
 
-        /** Facts that say another system by its id, for a caller with no names to give. */
+        /** Facts that say another system by its id, for a caller with no names and no refusals to give. */
         public Facts(
                 String systemId,
                 String systemName,
@@ -99,7 +107,8 @@ public final class FeatureLedger {
                     extensions,
                     capabilities,
                     nodes,
-                    UnaryOperator.identity());
+                    UnaryOperator.identity(),
+                    Map.of());
         }
 
         public Facts {
@@ -108,6 +117,7 @@ public final class FeatureLedger {
             extensions = Set.copyOf(extensions);
             capabilities = Map.copyOf(capabilities);
             nodes = List.copyOf(nodes);
+            refusals = Map.copyOf(refusals);
         }
     }
 
@@ -123,8 +133,15 @@ public final class FeatureLedger {
             List<NodeSupport> nodes) {
 
         public boolean visible() {
-            return state == FeatureState.AVAILABLE || state == FeatureState.UNKNOWN;
+            return state != FeatureState.UNAVAILABLE && state != FeatureState.NOT_APPLICABLE;
         }
+    }
+
+    /** The state of an unmet requirement: refused when the account's rights are what is missing, else as it was given. */
+    static FeatureState refusedByAccount(FeatureState state, Remedy remedy) {
+        return state == FeatureState.UNAVAILABLE && remedy != null && remedy.kind() == RemedyKind.CREDENTIALS
+                ? FeatureState.REFUSED
+                : state;
     }
 
     private record Verdict(FeatureState state, String reason, Remedy remedy, List<NodeSupport> nodes) {
@@ -154,6 +171,7 @@ public final class FeatureLedger {
         String note = "";
         List<NodeSupport> nodes = List.of();
         Verdict firstUnavailable = null;
+        Verdict firstRefused = null;
         Verdict firstUnknown = null;
         Verdict notApplicable = null;
         for (Requirement r : all) {
@@ -167,14 +185,21 @@ public final class FeatureLedger {
             switch (v.state()) {
                 case NOT_APPLICABLE -> notApplicable = notApplicable == null ? v : notApplicable;
                 case UNAVAILABLE -> firstUnavailable = firstUnavailable == null ? v : firstUnavailable;
+                case REFUSED -> firstRefused = firstRefused == null ? v : firstRefused;
                 case UNKNOWN -> firstUnknown = firstUnknown == null ? v : firstUnknown;
                 case AVAILABLE -> {}
             }
+        }
+        CapabilityFact refusal = facts.refusals().get(def.id());
+        if (firstRefused == null && refusal != null) {
+            firstRefused = new Verdict(refusal.state(), refusal.reason(), refusal.remedy(), List.of());
         }
         if (notApplicable != null) {
             result = notApplicable;
         } else if (firstUnavailable != null) {
             result = firstUnavailable;
+        } else if (firstRefused != null) {
+            result = firstRefused;
         } else if (firstUnknown != null) {
             result = firstUnknown;
         } else {
@@ -238,7 +263,8 @@ public final class FeatureLedger {
         }
         return switch (fact.state()) {
             case AVAILABLE -> Verdict.available();
-            default -> new Verdict(fact.state(), fact.reason(), fact.remedy(), List.of());
+            default ->
+                new Verdict(refusedByAccount(fact.state(), fact.remedy()), fact.reason(), fact.remedy(), List.of());
         };
     }
 
@@ -318,6 +344,7 @@ public final class FeatureLedger {
 
     private static Verdict anyOf(Requirement.AnyOf any, Access access, Facts facts) {
         Verdict firstUnavailable = null;
+        Verdict firstRefused = null;
         Verdict firstUnknown = null;
         Verdict notApplicable = null;
         for (Requirement r : any.any()) {
@@ -327,12 +354,16 @@ public final class FeatureLedger {
                     return v;
                 }
                 case UNAVAILABLE -> firstUnavailable = firstUnavailable == null ? v : firstUnavailable;
+                case REFUSED -> firstRefused = firstRefused == null ? v : firstRefused;
                 case UNKNOWN -> firstUnknown = firstUnknown == null ? v : firstUnknown;
                 case NOT_APPLICABLE -> notApplicable = notApplicable == null ? v : notApplicable;
             }
         }
         if (firstUnknown != null) {
             return firstUnknown;
+        }
+        if (firstRefused != null) {
+            return firstRefused;
         }
         if (firstUnavailable != null) {
             return firstUnavailable;

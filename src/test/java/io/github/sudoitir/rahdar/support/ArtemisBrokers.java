@@ -241,6 +241,38 @@ public final class ArtemisBrokers {
         return Second.BROKER;
     }
 
+    /** The role a broker of {@link #withoutDiverts()} asks of an account that creates a divert. */
+    private static final String DIVERTERS = "diverters";
+
+    /**
+     * A broker of the caller's own, which stops it: its management lets the test account do everything but create a
+     * divert, for which it wants a role of its own ({@link #mayCreateDiverts}).
+     */
+    public static Broker withoutDiverts() {
+        return start(container()
+                .withCopyFileToContainer(
+                        MountableFile.forClasspathResource("artemis/management-without-diverts.xml", 0644),
+                        "/var/lib/artemis-instance/etc-override/management.xml"));
+    }
+
+    /** Gives the test account the role a divert needs, or takes it away. The broker reads its roles again by itself. */
+    public static void mayCreateDiverts(Broker broker, boolean may) {
+        String roles = "/var/lib/artemis-instance/etc/artemis-roles.properties";
+        String without = "grep -v '^" + DIVERTERS + "' " + roles + " > /tmp/roles; cat /tmp/roles > " + roles;
+        String with = "; echo '" + DIVERTERS + " = " + BROKER_USER + "' >> " + roles;
+        try {
+            var result = broker.container().execInContainer("sh", "-c", may ? without + with : without);
+            if (result.getExitCode() != 0) {
+                throw new IllegalStateException("the roles could not be changed: " + result.getStderr());
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Node 1 and node 2 of one live-live cluster. */
     public static List<Broker> clusterPair() {
         return Pair.NODES;

@@ -134,54 +134,73 @@ describe('SupportedFeatures', () => {
     expect(screen.getByText('Some details are withheld')).toBeInTheDocument();
   });
 
-  it('lets someone who may edit the cluster allow a new attempt after the account is fixed', async () => {
+  const DIVERTS = {
+    'routing.manage': {
+      label: 'Change diverts',
+      group: 'messaging',
+      access: 'WRITE',
+      state: 'REFUSED',
+      reason: "The broker refused this for the connection's account.",
+      remedy: { kind: 'CREDENTIALS', text: 'Grant the account manage rights.', snippet: '<access method="create*"/>' },
+    },
+  } as const;
+
+  it('says a refused feature in words, with what to grant, and keeps it under "Not available"', async () => {
     const user = userEvent.setup();
-    let posted = false;
-    serve({
-      'subscriptions.manage': {
-        label: 'Change subscriptions',
-        group: 'messaging',
-        access: 'WRITE',
-        state: 'UNAVAILABLE',
-        reason: 'The broker refused a management write.',
-        remedy: { kind: 'CREDENTIALS', text: 'Grant the account manage rights.' },
-      },
-    });
+    serve({ ...DIVERTS, 'kafka.groups': { label: 'Consumer groups', group: 'messaging', state: 'AVAILABLE' } });
+    open();
+
+    const row = await screen.findByRole('button', { name: /Change diverts/ });
+    expect(row).toHaveTextContent('Refused by the broker');
+    await user.click(row);
+    const detail = within(document.getElementById('feature-routing.manage-detail') as HTMLElement);
+    expect(detail.getByText('What to grant')).toBeInTheDocument();
+    expect(detail.getByText('Grant the account manage rights.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('radio', { name: 'Not available' }));
+    expect(screen.getByRole('button', { name: /Change diverts/ })).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Consumer groups/ })).not.toBeInTheDocument());
+  });
+
+  it('checks the cluster again and shows what it then can do', async () => {
+    const user = userEvent.setup();
+    serve(DIVERTS);
     server.use(
-      http.post('*/api/v1/clusters/k1/features/write-evidence/reset', () => {
-        posted = true;
+      http.post('*/api/v1/clusters/k1/features/check', () => {
+        serve({ 'routing.manage': { ...DIVERTS['routing.manage'], state: 'UNKNOWN', reason: '', remedy: null } });
         return HttpResponse.json(ledger());
       }),
     );
     open();
 
-    await user.click(await screen.findByRole('button', { name: /Change subscriptions/ }));
-    await user.click(await screen.findByRole('button', { name: 'Allow a new attempt at changing the broker' }));
+    await user.click(await screen.findByRole('button', { name: 'Check again' }));
 
-    await waitFor(() => expect(posted).toBe(true));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: /Change diverts/ })).toHaveTextContent('Not yet tried'),
+    );
   });
 
-  it('does not offer a new attempt to someone who may not edit the cluster', async () => {
+  it('says so when the check failed', async () => {
     const user = userEvent.setup();
-    serve(
-      {
-        'subscriptions.manage': {
-          label: 'Change subscriptions',
-          group: 'messaging',
-          access: 'WRITE',
-          state: 'UNAVAILABLE',
-          reason: 'Refused.',
-          remedy: { kind: 'CREDENTIALS', text: 'Grant the account manage rights.' },
-        },
-      },
-      {},
-      ['cluster:read'],
+    serve(DIVERTS);
+    server.use(
+      http.post('*/api/v1/clusters/k1/features/check', () =>
+        HttpResponse.json({ title: 'Conflict', detail: 'The database did not answer.' }, { status: 503 }),
+      ),
     );
     open();
 
-    await user.click(await screen.findByRole('button', { name: /Change subscriptions/ }));
+    await user.click(await screen.findByRole('button', { name: 'Check again' }));
 
-    expect(screen.queryByRole('button', { name: /new attempt/ })).not.toBeInTheDocument();
+    expect(await screen.findByText('The cluster was not checked')).toBeInTheDocument();
+  });
+
+  it('keeps the check visible and disabled, with why, for someone who may not edit the cluster', async () => {
+    serve(DIVERTS, {}, ['cluster:read']);
+    open();
+
+    await waitFor(async () => expect(await screen.findByRole('button', { name: 'Check again' })).toBeDisabled());
+    expect(screen.getByRole('button', { name: 'Why checking this cluster again is unavailable' })).toBeEnabled();
   });
 
   describe('the cluster mode', () => {

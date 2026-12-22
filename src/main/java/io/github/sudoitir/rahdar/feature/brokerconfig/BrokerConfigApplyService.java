@@ -32,6 +32,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -709,7 +710,7 @@ public class BrokerConfigApplyService {
             // ceiling before each one it sends (ADR-0076).
             StepStatus status = execute(
                     clusterId, run.client(), run.broker(), run.p().revision.document(), s);
-            capabilities.recordWriteSucceeded(clusterId);
+            capabilities.recordWriteSucceeded(clusterId, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
             run.steps().add(stepApply(s, status, Verification.NOT_VERIFIED, null));
             recordOwnership(clusterId, run.p().revision.id(), s, status);
             publishProgress(
@@ -722,7 +723,7 @@ public class BrokerConfigApplyService {
             return false;
         } catch (ManagementRefusal e) {
             if (e.kind() == ManagementRefusal.Kind.ALREADY) {
-                capabilities.recordWriteSucceeded(clusterId);
+                capabilities.recordWriteSucceeded(clusterId, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
                 run.steps().add(stepApply(s, StepStatus.ALREADY, Verification.NOT_VERIFIED, null));
                 recordOwnership(clusterId, run.p().revision.id(), s, StepStatus.ALREADY);
                 return false;
@@ -730,8 +731,9 @@ public class BrokerConfigApplyService {
             run.steps().add(stepApply(s, StepStatus.FAILED, Verification.NOT_VERIFIED, said(e)));
             return true;
         } catch (BrokerConnectionException e) {
-            if (e.kind() == BrokerConnectionException.Kind.CREDENTIALS_REJECTED) {
-                capabilities.recordWriteRefused(clusterId, e.getMessage());
+            if (e.refusedAccount()) {
+                capabilities.recordWriteRefused(
+                        clusterId, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY, e.getMessage());
             }
             run.steps().add(stepApply(s, StepStatus.FAILED, Verification.NOT_VERIFIED, said(e)));
             return true;

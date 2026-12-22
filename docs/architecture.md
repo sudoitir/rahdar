@@ -348,7 +348,10 @@ See ADR-0002 and ADR-0258. Each module declares the cluster features its screens
 cluster's owner replica assesses them on the 60 s tier and on events, from the driver's capability assessment, the
 Artemis `CapabilityProbe`, node releases and the write evidence, and stores one ledger row per cluster
 (`cluster_feature_ledger`). Every replica reads that row; no page view calls a broker. An entry is `AVAILABLE`,
-`UNAVAILABLE` (with a reason and a remedy), `UNKNOWN` or `NOT_APPLICABLE`. The sidebar, palette, shortcuts, row
+`UNAVAILABLE` (with a reason and a remedy), `REFUSED`, `UNKNOWN` or `NOT_APPLICABLE`. `REFUSED` means the cluster can
+do it and the broker refuses the connection's account: a write it refused is remembered for the feature it acted through
+(`cluster_feature_refusal`), the control stays visible and disabled, and a request still reaches the broker, whose first
+success ends the refusal (ADR-0291). The sidebar, palette, shortcuts, row
 actions and API all follow it: what the cluster cannot do is hidden and listed in Supported features, a request for it
 is refused with 409, and unknown leaves a control enabled with the uncertainty stated (ADR-0049 D5).
 

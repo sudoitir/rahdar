@@ -32,6 +32,8 @@ describe('navGroups', () => {
       'Subscriptions',
     ]);
     expect(labels({ 'dead-letters': 'NOT_APPLICABLE', transfers: 'UNAVAILABLE' })).toEqual(['Subscriptions']);
+    // One the broker refuses the account stays, and its page says why.
+    expect(labels({ transfers: 'REFUSED' })).toEqual(['Dead letters', 'Transfers', 'Subscriptions']);
     // Not yet established is shown.
     expect(labels({ transfers: 'UNKNOWN' })).toEqual(['Dead letters', 'Transfers', 'Subscriptions']);
     // Until the cluster has said what it can do, nothing is claimed, so nothing is listed.

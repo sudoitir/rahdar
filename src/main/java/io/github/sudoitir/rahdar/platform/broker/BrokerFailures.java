@@ -34,6 +34,9 @@ public final class BrokerFailures {
     private static final String DIFFERING = "differing";
     private static final String MBEAN_ABSENT = "InstanceNotFoundException";
 
+    /** The JMX name of a call the broker's roles or the agent's policy do not allow; the driver has no reason for it. */
+    private static final String NOT_ALLOWED = "java.lang.SecurityException";
+
     private BrokerFailures() {}
 
     /** The refusal of a send the exchange could not route: it names the exchange and the request's routing key. */
@@ -122,7 +125,12 @@ public final class BrokerFailures {
                 metadata.containsKey(GUARD)
                         ? new IllegalStateException(e.getMessage(), e)
                         : connection(BrokerConnectionException.Kind.UNREACHABLE, e);
-            default -> connection(BrokerConnectionException.Kind.BAD_RESPONSE, e);
+            default ->
+                connection(
+                        nativeError.contains(NOT_ALLOWED)
+                                ? BrokerConnectionException.Kind.NOT_AUTHORIZED
+                                : BrokerConnectionException.Kind.BAD_RESPONSE,
+                        e);
         };
     }
 

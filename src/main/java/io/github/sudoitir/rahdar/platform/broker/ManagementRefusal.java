@@ -8,8 +8,8 @@ package io.github.sudoitir.rahdar.platform.broker;
  * cannot write, and that is a connection failure (see below), not a refusal.
  *
  * <p>The broker SDK's driver recognises the broker's error codes, and {@link BrokerFailures} maps
- * its reasons to these kinds. Authorization is <em>not</em> represented here: it arrives as HTTP
- * 401/403 and is classified as {@link BrokerConnectionException.Kind#CREDENTIALS_REJECTED}.
+ * its reasons to these kinds. Authorization is <em>not</em> represented here: a refusal of the account is a
+ * {@link BrokerConnectionException}, which {@link BrokerConnectionException#refusedAccount} tells.
  */
 public class ManagementRefusal extends RuntimeException {
 

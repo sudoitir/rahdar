@@ -132,8 +132,9 @@ public class BrokerCommands {
      * @param preflight {@code null} for a command with nothing to check first
      * @param requires the first release that has the operation, or {@code null}. The command waits for every node:
      *     when one that takes it runs an older release it is refused as a whole and names them (ADR-0258)
-     * @param feature the cluster feature the command acts through, or {@code null}: it is refused up front, with the
-     *     reason the Supported features list gives, when the cluster's ledger says it is unavailable (ADR-0258)
+     * @param feature the cluster feature the command acts through. It is refused up front, with the reason the Supported
+     *     features list gives, when the cluster's ledger says it is unavailable (ADR-0258), and what the broker answers
+     *     is remembered for it: a refusal of the account, and the success that ends one (ADR-0291)
      * @param auditDetail shapes the per-node outcomes into the audit row's detail
      * @param signal the topic signal published after commit
      */
@@ -157,6 +158,7 @@ public class BrokerCommands {
             Runnable signal) {
 
         public Command {
+            Objects.requireNonNull(feature, "feature");
             resources = resources == null ? List.of() : List.copyOf(resources);
             params = params == null ? Map.of() : params;
             auditDetail = auditDetail == null ? nodes -> nodes : auditDetail;
@@ -165,6 +167,12 @@ public class BrokerCommands {
     }
 
     private record Target(ClusterNode node, boolean live) {}
+
+    /** What the nodes showed about the account. One that was refused outweighs any that allowed it. */
+    private static final class Answers {
+        private boolean accepted;
+        private String refusal;
+    }
 
     public LifecycleOutcome run(Command c) {
         // Opened first, so a change the caller may not make leaves a REFUSED event rather than none.
@@ -185,10 +193,7 @@ public class BrokerCommands {
             throw e;
         }
         try {
-            if (c.feature() != null) {
-                features.require(
-                        c.clusterId(), c.feature(), clusterAccess.holds(c.clusterId(), Permissions.CLUSTER_READ));
-            }
+            features.require(c.clusterId(), c.feature(), clusterAccess.holds(c.clusterId(), Permissions.CLUSTER_READ));
             targets = targets(c.clusterId());
             requireRelease(c, targets);
         } catch (RuntimeException e) {
@@ -226,11 +231,17 @@ public class BrokerCommands {
             throw new BulkCapExceededException(total, cap);
         }
 
+        Answers answers = new Answers();
         targets.stream()
                 .map(t -> t.live()
-                        ? applyTo(c, t, estimates.get(t.node().getId()))
+                        ? applyTo(c, t, estimates.get(t.node().getId()), answers)
                         : NodeOutcome.skipped(t.node().getId(), t.node().getName()))
                 .forEach(outcomes::add);
+        if (answers.refusal != null) {
+            capabilities.recordWriteRefused(c.clusterId(), c.feature(), answers.refusal);
+        } else if (answers.accepted) {
+            capabilities.recordWriteSucceeded(c.clusterId(), c.feature());
+        }
 
         LifecycleOutcome outcome = new LifecycleOutcome(false, cap, overCap, outcomes);
         audit.finish(
@@ -332,7 +343,7 @@ public class BrokerCommands {
         }
     }
 
-    private NodeOutcome applyTo(Command c, Target t, Long estimated) {
+    private NodeOutcome applyTo(Command c, Target t, Long estimated, Answers answers) {
         UUID clusterId = c.clusterId();
         UUID nodeId = t.node().getId();
         String nodeName = t.node().getName();
@@ -342,7 +353,7 @@ public class BrokerCommands {
         }
         try {
             NodeStatus status = translated(() -> c.action().apply(targetOf(clusterId, t.node())));
-            capabilities.recordWriteSucceeded(clusterId);
+            answers.accepted = true;
             // The preflight's warning stays on the result, so what the preview stated beside
             // this node is still stated once it has happened — in the audit row too.
             return new NodeOutcome(
@@ -351,15 +362,15 @@ public class BrokerCommands {
             if (e.kind() == ManagementRefusal.Kind.ALREADY) {
                 // Already in the requested state. The broker answered, so this is still
                 // evidence the connection can write.
-                capabilities.recordWriteSucceeded(clusterId);
+                answers.accepted = true;
                 return new NodeOutcome(nodeId, nodeName, NodeStatus.ALREADY, null, null);
             }
             // An argument refusal says the request is wrong, not that the connection
             // cannot write — it must never disable the capability (D5).
             return NodeOutcome.failed(nodeId, nodeName, e.getMessage());
         } catch (BrokerConnectionException e) {
-            if (e.kind() == BrokerConnectionException.Kind.CREDENTIALS_REJECTED) {
-                capabilities.recordWriteRefused(clusterId, e.getMessage());
+            if (e.refusedAccount()) {
+                answers.refusal = Objects.requireNonNullElse(e.getMessage(), "");
             }
             return NodeOutcome.failed(nodeId, nodeName, e.getMessage());
         }

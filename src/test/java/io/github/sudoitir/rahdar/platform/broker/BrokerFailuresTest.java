@@ -50,6 +50,17 @@ class BrokerFailuresTest {
     }
 
     @Test
+    void aCallTheBrokersRolesOrTheAgentsPolicyRefuseIsNotAnUnreadableAnswer() {
+        RuntimeException translated = BrokerFailures.translate(failure(
+                ErrorReasons.BAD_RESPONSE,
+                Map.of(BrokerFailures.NATIVE_ERROR, "java.lang.SecurityException : not allowed")));
+
+        BrokerConnectionException refused = (BrokerConnectionException) translated;
+        assertThat(refused.kind()).isEqualTo(BrokerConnectionException.Kind.NOT_AUTHORIZED);
+        assertThat(refused.refusedAccount()).isTrue();
+    }
+
+    @Test
     void aKafkaAnswerRahdarDoesNotMapIsNotReportedAsAMissingArtemisBroker() {
         RuntimeException translated = BrokerFailures.translate(
                 failure(ErrorReasons.UNEXPECTED_SYSTEM, Map.of("kafka.code", "SomeKafkaException")));

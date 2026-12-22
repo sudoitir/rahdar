@@ -317,7 +317,7 @@ export function SubscriptionsView() {
   const cluster = useCluster(clusterId);
   // Offered while grants load, and never hidden for want of a grant: an operator without it sees why (non-negotiable
   // #5). What the cluster cannot do is not offered at all (ADR-0258).
-  const manageStatus = featureStatus(cluster.data?.features, FEATURE.subscriptionsManage);
+  const manageStatus = featureStatus(cluster.data?.features, FEATURE.subscriptionsManage, clusterId);
   const capabilityGate = featureGate(manageStatus, mayCreate, 'Create subscriptions and destinations', {
     loading: grantsLoading,
   });

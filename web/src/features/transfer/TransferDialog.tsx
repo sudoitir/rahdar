@@ -438,7 +438,8 @@ function nameOfCluster(
 
 /**
  * The clusters the operator may send to. One that cannot receive messages is left out, and counted, so the operator is
- * told what is missing (ADR-0258); one the operator may not send to is listed, disabled, with the reason.
+ * told what is missing (ADR-0258); one the operator, or the connection's account, may not send to is listed, disabled,
+ * with the reason.
  */
 function sendOptions(
   list: readonly { id: string; name: string; features: Record<string, string> }[] | undefined,
@@ -453,11 +454,11 @@ function sendOptions(
   };
   const options = (list ?? []).filter(canReceive).map((c) => {
     const allowed = maySend(c.id);
-    return {
-      value: c.id,
-      label: allowed ? c.name : `${c.name}: you do not have the "Send messages" permission here`,
-      disabled: !allowed,
-    };
+    const refused = c.features[FEATURE.messagesSend] === 'REFUSED';
+    let label = c.name;
+    if (!allowed) label = `${c.name}: you do not have the "Send messages" permission here`;
+    else if (refused) label = `${c.name}: the broker refuses this to the connection's account`;
+    return { value: c.id, label, disabled: !allowed || refused };
   });
   return { options, omitted: (list ?? []).filter((c) => !canReceive(c)).length };
 }
@@ -567,13 +568,17 @@ export function TransferDialog({
   // The dialog is offered only where the source can do the mode, so a feature the cluster cannot do is not shown to
   // this gate: it blocks with the reason instead of leaving an operator with a dialog that cannot work.
   const sourceGate = gateOrReason(
-    featureStatus(source.data?.features, effectiveMode === 'MOVE' ? FEATURE.messagesMove : FEATURE.messagesBrowse),
+    featureStatus(
+      source.data?.features,
+      effectiveMode === 'MOVE' ? FEATURE.messagesMove : FEATURE.messagesBrowse,
+      clusterId,
+    ),
     canAnywhere(PERMISSION[effectiveMode].id, clusterId),
     PERMISSION[effectiveMode].label,
     loading,
   );
   const targetGate = gateOrReason(
-    featureStatus(target.data?.features, FEATURE.messagesSend),
+    featureStatus(target.data?.features, FEATURE.messagesSend, targetClusterId),
     canAnywhere('message:send', targetClusterId),
     'Send messages',
     loading,

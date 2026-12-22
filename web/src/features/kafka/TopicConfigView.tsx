@@ -168,19 +168,13 @@ export function TopicConfigView() {
   const { can, loading } = useCan();
   const readOnlyReason = config.data?.readOnlyReason ?? null;
   const manage = useClusterFeature(clusterId, FEATURE.kafkaConfigManage);
-  const { known, visible, uncertain } = manage;
   // A cluster that cannot alter configuration does not offer the controls; a missing permission leaves them disabled.
   const gate = useMemo<GateVerdict | null>(() => {
-    const verdict = featureGate(
-      { known, visible, uncertain },
-      can('destination:update', clusterId),
-      'Change topic configuration',
-      {
-        loading,
-      },
-    );
+    const verdict = featureGate(manage, can('destination:update', clusterId), 'Change topic configuration', {
+      loading,
+    });
     return verdict && readOnlyReason ? { kind: 'blocked', reason: readOnlyReason } : verdict;
-  }, [readOnlyReason, can, clusterId, loading, known, visible, uncertain]);
+  }, [readOnlyReason, can, clusterId, loading, manage]);
   const [edits, setEdits] = useState<Record<string, Edit>>({});
   const [editing, setEditing] = useState<ConfigEntry | null>(null);
   const [draft, setDraft] = useState('');

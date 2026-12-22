@@ -807,15 +807,15 @@ public class ClusterService {
     }
 
     /**
-     * Lets management writes be tried again: the operator fixed the account on the broker, and what a refused write
-     * showed no longer holds. The next write settles it. Audited, and it needs the right to edit the cluster.
+     * Checks what the cluster can do anew, for an operator who changed something on the broker, such as the account's
+     * rights. Audited, and it needs the right to edit the cluster.
      */
-    public ClusterFeaturesView resetWriteEvidence(UUID clusterId) {
+    public ClusterFeaturesView checkFeatures(UUID clusterId) {
         clusterAccess.requireCluster(clusterId, ClusterPermissions.CLUSTER_WRITE);
         ClusterEntity cluster = requireCluster(clusterId);
         AuditEvent event = audit.begin(
                 actorResolver.resolve(),
-                "RESET_WRITE_EVIDENCE",
+                "CHECK_CLUSTER_FEATURES",
                 CLUSTER,
                 cluster.getName(),
                 clusterId,
@@ -823,7 +823,7 @@ public class ClusterService {
                 Map.of(),
                 false);
         try {
-            writeEvidence.reset(clusterId);
+            featureService.check(clusterId);
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;

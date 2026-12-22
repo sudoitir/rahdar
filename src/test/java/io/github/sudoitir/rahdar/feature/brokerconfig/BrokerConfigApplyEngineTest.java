@@ -44,6 +44,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -307,7 +308,8 @@ class BrokerConfigApplyEngineTest {
         assertThat(owns.getAllValues())
                 .extracting(BrokerConfigOwnedItemEntity::getKind)
                 .containsOnly("ADDRESS_SETTING", "SECURITY_SETTING", "DIVERT");
-        verify(capabilities, Mockito.atLeastOnce()).recordWriteSucceeded(CLUSTER);
+        verify(capabilities, Mockito.atLeastOnce())
+                .recordWriteSucceeded(CLUSTER, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
         // Each node's drift state records a verified apply.
         ArgumentCaptor<BrokerConfigNodeStateEntity> states = ArgumentCaptor.forClass(BrokerConfigNodeStateEntity.class);
         verify(nodeStates, times(2)).save(states.capture());
@@ -568,7 +570,8 @@ class BrokerConfigApplyEngineTest {
                 .extracting(StepApply::status)
                 .containsOnly(StepStatus.ALREADY);
         assertThat(outcome.outcome()).isEqualTo(Outcome.APPLIED);
-        verify(capabilities, Mockito.atLeastOnce()).recordWriteSucceeded(CLUSTER);
+        verify(capabilities, Mockito.atLeastOnce())
+                .recordWriteSucceeded(CLUSTER, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
     }
 
     @Test
@@ -606,7 +609,7 @@ class BrokerConfigApplyEngineTest {
         BrokerConfigApplyOutcome outcome = applyConfirmed();
 
         assertThat(outcome.outcome()).isEqualTo(Outcome.HALTED);
-        verify(capabilities).recordWriteRefused(CLUSTER, "403");
+        verify(capabilities).recordWriteRefused(CLUSTER, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY, "403");
     }
 
     @Test
@@ -618,7 +621,7 @@ class BrokerConfigApplyEngineTest {
 
         applyConfirmed();
 
-        verify(capabilities, never()).recordWriteRefused(any(), anyString());
+        verify(capabilities, never()).recordWriteRefused(any(), anyString(), anyString());
     }
 
     @Test

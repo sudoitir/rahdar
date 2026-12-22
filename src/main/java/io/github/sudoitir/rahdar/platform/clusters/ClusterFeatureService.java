@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -56,6 +57,14 @@ public class ClusterFeatureService {
      * (ADR-0267).
      */
     static final Duration REREAD_AFTER = Duration.ofMinutes(10);
+
+    /** How often the brokers are asked again because someone asked for it. */
+    static final Duration CHECK_EVERY = Duration.ofSeconds(10);
+
+    /** How long a check someone asked for waits for its answer, in steps; an answer later than this reaches the stream. */
+    private static final Duration CHECK_STEP = Duration.ofMillis(200);
+
+    private static final int CHECK_STEPS = 40;
 
     /** The stream topic a viewer is told on when a cluster's ledger changes. */
     public static final String TOPIC = "features";
@@ -128,7 +137,9 @@ public class ClusterFeatureService {
 
     /**
      * Refuses a request that acts through a feature the cluster cannot do: 409 with the reason when it is unavailable,
-     * not found when it cannot exist on the system. Unknown passes, and so does a feature nobody declared.
+     * not found when it cannot exist on the system. Unknown passes, and so does a feature nobody declared. A feature the
+     * broker refused the account passes too: the broker has the last word, and the first success after a grant ends the
+     * refusal (ADR-0291).
      */
     public void require(UUID clusterId, String featureId) {
         require(clusterId, featureId, true);
@@ -160,6 +171,41 @@ public class ClusterFeatureService {
                     ClustersProblems.FEATURE_UNAVAILABLE,
                     e.label() + " is not available on this cluster." + (detailed ? " " + e.reason() : ""));
         }
+    }
+
+    /**
+     * Checks the cluster anew because someone changed something on the broker: what it refused is forgotten, every
+     * replica reads the brokers again, and the owner assesses at once. Waits a moment for that assessment, and answers
+     * with the ledger as it then is. Requests within {@link #CHECK_EVERY} of each other ask the brokers once.
+     */
+    public Ledger check(UUID clusterId) {
+        Ledger before = current(clusterId);
+        Instant now = clock.instant();
+        boolean mine = store.claimCheck(clusterId, now, now.minus(CHECK_EVERY));
+        if (mine) {
+            bus.publish(new ReplicaSignal(REREAD, clusterId.toString()));
+        }
+        facts.forgetRefusals(clusterId);
+        if (!mine) {
+            return current(clusterId);
+        }
+        // After the signal above on the same bus, so each replica has let go of what its brokers first answered.
+        bus.publish(new ReplicaSignal(CapabilityAssessments.SIGNAL, clusterId.toString()));
+        Ledger after = current(clusterId);
+        for (int i = 0; i < CHECK_STEPS && !assessedSince(before, after); i++) {
+            try {
+                Thread.sleep(CHECK_STEP);
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+                return after;
+            }
+            after = current(clusterId);
+        }
+        return after;
+    }
+
+    private static boolean assessedSince(Ledger before, Ledger after) {
+        return after.stale() != before.stale() || !Objects.equals(after.assessedAt(), before.assessedAt());
     }
 
     /** Runs a periodic assessment when this replica owns the cluster and the last one is older than {@link #PERIOD}. */
@@ -281,7 +327,7 @@ public class ClusterFeatureService {
         return switch (state) {
             case AVAILABLE -> 3;
             case UNKNOWN -> 2;
-            case UNAVAILABLE, NOT_APPLICABLE -> 1;
+            case REFUSED, UNAVAILABLE, NOT_APPLICABLE -> 1;
         };
     }
 

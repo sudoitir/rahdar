@@ -18,6 +18,8 @@ wrong. The parts and tokens are in `docs/design-system.md` and at `/design-syste
   `featureGate`). What the cluster cannot do is not shown; Supported features lists it with the reason, and an address,
   palette entry or shortcut that leads to it explains itself.
 - **A missing permission stays visible and disabled with its reason**, reachable by keyboard (`kernel/auth/useCan.ts`).
+- **What the broker refuses the connection's account stays visible and disabled too** (`REFUSED`), for that feature only, with
+  the grant in Supported features. The server still lets the request through: the broker has the last word.
 - **Unknown is not unavailable.** While a feature or a grant is still loading, the control is shown and enabled.
 
 ## Forms

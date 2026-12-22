@@ -16,8 +16,10 @@ import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
@@ -182,6 +184,41 @@ class RabbitMqRegisterRealBrokerTest extends PostgresIntegrationTest {
         String check = check(body("down", List.of("http://127.0.0.1:1"), List.of()));
 
         assertThat((String) JsonPath.read(check, "$.failure.cause")).isEqualTo("REFUSED");
+    }
+
+    /** An account that may only look: what it may not change stays offered, with the tag to give it (ADR-0291). */
+    @Test
+    void anAccountWithTheMonitoringTagIsRefusedTheChangesUntilItIsGivenTheRight() throws Exception {
+        rabbit.tags("watcher", "monitoring");
+        rabbit.permit("/", "watcher", ".*", ".*", ".*");
+        MockHttpServletResponse created = send(
+                "/api/v1/clusters",
+                body("watched", List.of(rabbit.managementUrl()), List.of(rabbit.amqpEndpoint()), "watcher", "x"));
+        assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
+        String id = JsonPath.read(created.getContentAsString(), "$.id");
+
+        String watched = awaitFeature(id, "REFUSED");
+        assertThat(first(watched, "$.entries[?(@.id=='subscriptions.manage')].remedy.snippet"))
+                .contains("set_user_tags watcher");
+        assertThat(first(watched, "$.entries[?(@.id=='rabbitmq.bindings')].state"))
+                .isEqualTo("AVAILABLE");
+
+        rabbit.tags("watcher", "administrator");
+        String checked = send("/api/v1/clusters/" + id + "/features/check", "").getContentAsString();
+
+        assertThat(first(checked, "$.entries[?(@.id=='subscriptions.manage')].state"))
+                .isEqualTo("AVAILABLE");
+    }
+
+    private String awaitFeature(String cluster, String state) {
+        return Awaitility.await()
+                .atMost(Duration.ofSeconds(30))
+                .until(
+                        () -> mvc.perform(get("/api/v1/clusters/{id}/features", cluster))
+                                .andReturn()
+                                .getResponse()
+                                .getContentAsString(),
+                        f -> state.equals(first(f, "$.entries[?(@.id=='subscriptions.manage')].state")));
     }
 
     @Test

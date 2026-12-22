@@ -598,6 +598,7 @@ React، Mantine و کامپوننت‌های SDK همان‌طور که هستن
 
 - **ناوبری و slotها یک feature را نام می‌برند، نه یک system را.** `system`، `view` و `resourceClass` روی ورودی ناوبری یا slot حذف شده‌اند؛ `feature` ویژگی cluster را که ورودی لازم دارد نام می‌برد. ورودی بدون `feature` همیشه نمایش داده می‌شود. شناسه‌ی داخلی مانند `sql` یا `system.kafka` بر پایه‌ی آنچه Rahdar می‌داند تصمیم می‌گیرد.
 - **دروازه‌ی capability به دروازه‌ی دسترسی تبدیل می‌شود.** `CapabilityGate` شده است `PermissionGate`، `gateFor` شده است `permissionGate` و `CapabilityReason` حذف شده است. کنترلی که cluster نمی‌تواند به کار ببرد نمایش داده نمی‌شود؛ کنترلی که کاربر اجازه‌ی استفاده از آن را ندارد دیده می‌شود و با ذکر دلیل غیرفعال است. برای اولی `useClusterFeature(clusterId, id)` و برای نشان دادن راه فعال‌سازی `RemedyBlock` را به کار ببرید.
+- **ویژگی‌ای که broker برای حساب اتصال رد می‌کند** وضعیت `REFUSED` دارد. این ویژگی نمایش داده می‌شود: `visible` برابر true است، `refusal` یک نتیجه‌ی blocked با دلیل و پیوند به دسترسی لازم دارد و `featureGate` همان را برمی‌گرداند. افزونه‌ای که خودش `entry.state` را می‌خواند باید این مقدار را هم در نظر بگیرد.
 - **API‌ی cluster.** `capabilities`، `views` و `versionGates` از cluster حذف شده‌اند؛ `features` هر ورودی را با وضعیت، دلیل و راه‌حل فهرست می‌کند و `GET /api/v1/clusters/{id}/features` همان را برمی‌گرداند. `GET /api/v1/clusters/{id}/capabilities` حذف شده است.
 
 ### مهاجرت افزونه از قرارداد ۱۹ به ۲۰ {#moving-a-plugin-from-contract-19-to-20}

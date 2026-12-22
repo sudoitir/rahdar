@@ -11,7 +11,9 @@ import {
 import { Button, Group, Modal, Stack, Text, useMantineTheme } from '@mantine/core';
 import { useReducedMotion } from '@mantine/hooks';
 import { notifications } from '@mantine/notifications';
+import { Link } from '@tanstack/react-router';
 
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { HostContext } from './hostContext.ts';
 import type { ActionHost, HostedDialogProps } from './types.ts';
 
@@ -29,15 +31,25 @@ interface Entry {
 }
 
 /** A blocked action's explanation, as a hosted dialog. */
-function Explanation({ opened, onClose, what, reason }: HostedDialogProps & { what: string; reason: string }) {
+function Explanation({
+  opened,
+  onClose,
+  what,
+  verdict,
+}: HostedDialogProps & { what: string; verdict: Extract<GateVerdict, { kind: 'blocked' }> }) {
   return (
     <Modal opened={opened} onClose={onClose} title={`Why ${what} is unavailable`} size="md">
       <Stack gap="md">
-        <Text size="sm">{reason}</Text>
+        <Text size="sm">{verdict.reason}</Text>
         <Group justify="flex-end">
           <Button size="xs" variant="default" onClick={onClose}>
             Close
           </Button>
+          {verdict.link ? (
+            <Button size="xs" component={Link} to={verdict.link.to} onClick={onClose}>
+              {verdict.link.label}
+            </Button>
+          ) : null}
         </Group>
       </Stack>
     </Modal>
@@ -127,7 +139,7 @@ export function ActionHostProvider({ children }: Readonly<{ children: ReactNode 
     };
     return {
       open,
-      explain: (verdict, what, options) => open(Explanation, { what, reason: verdict.reason }, options),
+      explain: (verdict, what, options) => open(Explanation, { what, verdict }, options),
       copy: (text, what) => {
         const done = (message: string, failed = false) =>
           notifications.show({

@@ -105,10 +105,13 @@ public class ClusterController {
         return service.features(clusterId);
     }
 
-    /** Lets management writes be tried again after the account was fixed on the broker. */
-    @PostMapping("/{clusterId}/features/write-evidence/reset")
-    public ClusterFeaturesView resetWriteEvidence(@PathVariable UUID clusterId) {
-        return service.resetWriteEvidence(clusterId);
+    /**
+     * Reads the brokers again and assesses the cluster at once, after something changed on the broker. Forgets what the
+     * broker refused. Requests within ten seconds of each other ask the brokers once.
+     */
+    @PostMapping("/{clusterId}/features/check")
+    public ClusterFeaturesView checkFeatures(@PathVariable UUID clusterId) {
+        return service.checkFeatures(clusterId);
     }
 
     @GetMapping("/{clusterId}/topology")

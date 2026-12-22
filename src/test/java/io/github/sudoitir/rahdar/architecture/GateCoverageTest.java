@@ -162,7 +162,7 @@ class GateCoverageTest extends PostgresIntegrationTest {
             "feature.alerting.web.NotificationChannelsController.update",
             "kernel.security.web.UsersController.endSessionOf",
             "kernel.security.web.UsersController.endSessionsOf",
-            "platform.clusters.web.ClusterController.resetWriteEvidence");
+            "platform.clusters.web.ClusterController.checkFeatures");
 
     private static final String REFUSAL = "records only that the request was refused, before the gate";
     private static final String DRY_RUN = "records only a dry run, which changes nothing";
