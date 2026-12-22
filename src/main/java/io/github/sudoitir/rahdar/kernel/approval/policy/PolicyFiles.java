@@ -100,6 +100,7 @@ public class PolicyFiles {
             String managePermission,
             boolean leaveOutInvalid,
             boolean dryRun) {
+        requireNoNull(operationTypes);
         Policies offered = new Policies(file.read(), operationTypes, managePermission, leaveOutInvalid);
         Optional<String> plugin =
                 providers.armed().filter(armed -> !armed.builtIn()).map(Armed::id);
@@ -132,8 +133,20 @@ public class PolicyFiles {
                 .filter(armed -> !armed.builtIn())
                 .map(Armed::id)
                 .orElseThrow(PolicyFiles::nothingWaits);
+        if (handOver.withdrawingChangesRoles() && !permissions.can(Permissions.USER_ADMIN)) {
+            throw new AccessDeniedException("This takes permissions from roles, which needs " + Permissions.USER_ADMIN);
+        }
         if (!handOver.withdraw(plugin)) {
             throw nothingWaits();
+        }
+    }
+
+    private static void requireNoNull(Map<String, String> operationTypes) {
+        if (operationTypes != null
+                && operationTypes.entrySet().stream()
+                        .anyMatch(entry -> entry.getKey() == null || entry.getValue() == null)) {
+            throw new PolicyInvalidException(List.of(new PolicyViolation(
+                    "operationTypes", "Every entry needs the type in the file and the type here.")));
         }
     }
 
@@ -141,12 +154,12 @@ public class PolicyFiles {
         return new NotFoundException("No policies wait to take over from a plugin.");
     }
 
-    /** It gives roles a permission, which is for whoever administers users to do. */
+    /** It changes what roles hold, which is for whoever administers users to do. */
     private Imported stage(String plugin, Policies offered, int routes, boolean dryRun) {
         Result preview = handOver.preview(plugin, offered);
         if (!dryRun) {
-            if (!preview.grants().isEmpty() && !permissions.can(Permissions.USER_ADMIN)) {
-                throw new AccessDeniedException("This gives permissions to roles, which needs " + Permissions.USER_ADMIN);
+            if (handOver.changesRoles(plugin, offered) && !permissions.can(Permissions.USER_ADMIN)) {
+                throw new AccessDeniedException("This changes what roles hold, which needs " + Permissions.USER_ADMIN);
             }
             Result result = handOver.stage(plugin, offered, PolicyHandOver.Source.FILE);
             if (!result.stored()) {

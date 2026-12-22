@@ -38,18 +38,26 @@ class ApprovalJobs {
                 maintenance::sweep);
     }
 
-    /** Reports a replica of an older release, which runs changes the policies would hold, and finishes what it left open. */
+    /** Lets policies take over that were left waiting when their plugin was stopped. */
     @Bean
-    ScheduledJob ungatedReplicasJob(UngatedReplicas ungated, PolicySwitch policySwitch) {
+    ScheduledJob approvalHandOverJob(PolicySwitch policySwitch) {
+        return ScheduledJob.fixedDelay(
+                "approval-hand-over",
+                ApprovalModule.ID,
+                ScheduledJob.Scope.INSTALLATION,
+                () -> INTERVAL,
+                policySwitch::settle);
+    }
+
+    /** Reports a replica of an older release, which runs changes the policies would hold. */
+    @Bean
+    ScheduledJob ungatedReplicasJob(UngatedReplicas ungated) {
         return ScheduledJob.fixedDelay(
                 "approval-ungated-replicas",
                 ApprovalModule.ID,
                 ScheduledJob.Scope.INSTALLATION,
                 () -> INTERVAL,
-                () -> {
-                    policySwitch.settle();
-                    ungated.report();
-                });
+                ungated::report);
     }
 
     /** Ends the operations of instances that are gone, and those of this one whose outcome was missed. */

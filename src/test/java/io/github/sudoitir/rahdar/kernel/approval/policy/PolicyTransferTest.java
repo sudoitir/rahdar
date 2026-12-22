@@ -170,6 +170,16 @@ class PolicyTransferTest {
     }
 
     @Test
+    void aVersionNumberLeavesRoomForTheNextOne() {
+        assertThat(only(plan(
+                                Map.of(),
+                                List.of(),
+                                new Policy(A, List.of(offered(Integer.MAX_VALUE, false, "P", "subscription.purge")))))
+                        .reason())
+                .contains("1000000");
+    }
+
+    @Test
     void twoPoliciesNeverShareANameAndOneThatIsLeftOutGivesItsNameBack() {
         List<PolicyVersion> here = List.of(here(A, 1, false, "Purges", "subscription.purge"));
 

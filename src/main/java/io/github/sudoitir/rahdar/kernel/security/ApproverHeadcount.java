@@ -39,13 +39,23 @@ public class ApproverHeadcount {
         return holders(permission).size();
     }
 
+    /** What {@link #holding} would say if these roles did not have the permission by its name. */
+    public int holdingWithout(String permission, Set<UUID> roles) {
+        return holders(permission, roles).size();
+    }
+
     /** Who {@link #holding} counts: one account of each person. */
     public List<UUID> holders(String permission) {
+        return holders(permission, Set.of());
+    }
+
+    private List<UUID> holders(String permission, Set<UUID> without) {
         Map<UUID, Set<String>> byRole = new HashMap<>();
         jdbc.sql("SELECT role_id, action FROM role_permission").query(rs -> {
             byRole.computeIfAbsent(rs.getObject("role_id", UUID.class), _ -> new HashSet<>())
                     .add(rs.getString("action"));
         });
+        without.forEach(role -> byRole.getOrDefault(role, new HashSet<>()).remove(permission));
         UUID[] covering = byRole.entrySet().stream()
                 .filter(role -> Grant.covers(role.getValue(), permission))
                 .map(Map.Entry::getKey)

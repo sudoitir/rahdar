@@ -12,6 +12,7 @@ import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { safeHref } from '../../ui/safeHref.ts';
 import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
+import { ApprovalsAfter } from './ApprovalsAfter.tsx';
 import { ConfirmAction } from './ConfirmAction.tsx';
 import { LicenseTab } from './LicenseTab.tsx';
 import {
@@ -19,6 +20,7 @@ import {
   usePluginHistory,
   usePurge,
   usePurgePlan,
+  useRemoval,
   violationsOf,
   type LifecycleAction,
   type PluginView,
@@ -305,6 +307,18 @@ function enableLabel(pending: Pending, plugin: PluginView): string {
   return plugin.status === 'failed' ? 'Retry' : 'Enable';
 }
 
+/** What stops with the plugin. With approvals to tell about, it is said in fewer words. */
+function whatStops(uninstall: boolean, aboutApprovals: boolean): string {
+  if (aboutApprovals) {
+    return `Its screens, API and jobs stop for everyone. ${uninstall ? 'Its data is kept.' : 'Enable brings it back.'}`;
+  }
+  return `Its screens, API, assistant tools and background jobs stop for everyone; work in flight finishes first.${
+    uninstall
+      ? ' Its data is kept: installing it again picks it up, and only Purge deletes it.'
+      : ' Enable brings it back as it was.'
+  }`;
+}
+
 /** The confirmations behind the actions: each states what it affects before it can be armed. */
 function Confirmations({
   plugin,
@@ -316,6 +330,8 @@ function Confirmations({
   purgePlan,
   cascade,
   onCascade,
+  removal,
+  unheld,
   acknowledgement,
   onRun,
   onPurged,
@@ -329,10 +345,13 @@ function Confirmations({
   purgePlan: ReturnType<typeof usePurgePlan>;
   cascade: boolean;
   onCascade: (on: boolean) => void;
+  removal: ReturnType<typeof useRemoval>;
+  unheld: Omit<AcknowledgementState, 'needed'>;
   acknowledgement: AcknowledgementState;
   onRun: (action: LifecycleAction) => void;
   onPurged: () => void;
 }>) {
+  const approvals = removal.data?.approvals;
   return (
     <>
       <ConfirmAction
@@ -366,16 +385,24 @@ function Confirmations({
         confirmLabel={pending === 'uninstall' ? `Uninstall ${info.title}` : `Disable ${info.title}`}
         danger={pending === 'uninstall'}
         pending={lifecycle.isPending}
+        waiting={removal.isLoading}
         error={lifecycle.error}
         onConfirm={() => onRun(pending as LifecycleAction)}
       >
         <Stack gap="xs">
-          <Text size="sm">
-            Its screens, API, assistant tools and background jobs stop for everyone; work in flight finishes first.
-            {pending === 'uninstall'
-              ? ' Its data is kept: installing it again picks it up, and only Purge deletes it.'
-              : ' Enable brings it back as it was.'}
-          </Text>
+          <Text size="sm">{whatStops(pending === 'uninstall', !!approvals)}</Text>
+          {approvals ? (
+            <ApprovalsAfter
+              approvals={approvals}
+              accepted={unheld.checked}
+              missing={unheld.missing}
+              onAccept={unheld.onChange}
+            />
+          ) : null}
+          {removal.isLoading ? <Text size="sm">Checking what follows for approvals…</Text> : null}
+          {removal.error ? (
+            <Text size="sm">What follows for approvals is unavailable: {removal.error.message}</Text>
+          ) : null}
           {info.contributions.auditRetentionHold ? (
             <Text size="sm">
               {pending === 'uninstall'
@@ -469,11 +496,15 @@ export function PluginDrawer({
   const [cascade, setCascade] = useState(false);
   const [acknowledged, setAcknowledged] = useState(false);
   const [ackMissing, setAckMissing] = useState(false);
+  const [unheld, setUnheld] = useState(false);
+  const [unheldMissing, setUnheldMissing] = useState(false);
   const [tab, setTab] = useDrawerTab(plugin);
   const lifecycle = useLifecycle();
   const purge = usePurge();
   const history = usePluginHistory(plugin?.id);
   const purgePlan = usePurgePlan(plugin?.id, !!plugin && (tab === 'data' || pending === 'purge'));
+  const stopping = pending === 'disable' || pending === 'uninstall';
+  const removal = useRemoval(plugin?.id, cascade, stopping);
   const info = plugin?.info;
 
   // Enable and roll back are first tried plainly; when the server says they need confirming, it says
@@ -485,9 +516,14 @@ export function PluginDrawer({
       setAckMissing(true);
       return;
     }
+    const mayRunUnheld = stopping && !!removal.data?.approvals?.needsConfirmation;
+    if (mayRunUnheld && !unheld) {
+      setUnheldMissing(true);
+      return;
+    }
     if (plugin) {
       lifecycle.mutate(
-        { id: plugin.id, action, cascade, acknowledge: acknowledged },
+        { id: plugin.id, action, cascade, acknowledge: acknowledged, acceptUnheld: mayRunUnheld },
         {
           onSuccess: () => {
             notify.succeeded({ action: VERBS[action], subject: `plugin ${plugin.info.title}` });
@@ -579,6 +615,8 @@ export function PluginDrawer({
                 setCascade(false);
                 setAcknowledged(false);
                 setAckMissing(false);
+                setUnheld(false);
+                setUnheldMissing(false);
                 setPending(key);
               }}
             />
@@ -596,7 +634,21 @@ export function PluginDrawer({
           purge={purge}
           purgePlan={purgePlan}
           cascade={cascade}
-          onCascade={setCascade}
+          onCascade={(on) => {
+            // What follows can be another thing with the plugins that require it, so it is ticked for that.
+            setCascade(on);
+            setUnheld(false);
+            setUnheldMissing(false);
+          }}
+          removal={removal}
+          unheld={{
+            checked: unheld,
+            missing: unheldMissing,
+            onChange: (checked) => {
+              setUnheld(checked);
+              setUnheldMissing(false);
+            },
+          }}
           acknowledgement={{
             needed: needsAcknowledgement,
             checked: acknowledged,

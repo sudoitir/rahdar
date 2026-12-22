@@ -2,7 +2,9 @@ package io.github.sudoitir.rahdar.feature.plugins;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Clearance;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -210,35 +212,59 @@ public class PluginAdministration {
      *     the plugins that stop and its policies are not all taken over. Asked for before the request is held, and again
      *     in the transaction that stops the plugin
      */
-    @Gated("plugin.disable")
     public void disable(String id, boolean cascade, boolean acceptUnheld) {
         requireInstaller();
-        approvals.requireReady(host.leaving(id, cascade), acceptUnheld);
+        gatedDisable(new PluginOperations.DisablePlugin(
+                id, cascade, acceptUnheld, approvals.follows(host.leaving(id, cascade))));
+    }
+
+    /** Runs an approved request, for what was approved to follow and nothing else. */
+    void replay(PluginOperations.DisablePlugin p) {
+        requireInstaller();
+        gatedDisable(p);
+    }
+
+    @Gated("plugin.disable")
+    private void gatedDisable(PluginOperations.DisablePlugin p) {
+        Clearance clearance =
+                approvals.requireReady(host.leaving(p.id(), p.cascade()), p.acceptUnheld() != null, p.follows());
         gate.run(
-                Operation.of(new PluginOperations.DisablePlugin(id, cascade, acceptUnheld)),
-                () -> audited("PLUGIN_DISABLE", id, leaving(id, cascade), () -> {
+                Operation.of(p),
+                () -> audited("PLUGIN_DISABLE", p.id(), leaving(p.id(), p.cascade()), () -> {
                     host.disable(
-                            id,
-                            cascade,
+                            p.id(),
+                            p.cascade(),
                             actor().username(),
-                            plugin -> approvals.requireReadyNow(plugin, acceptUnheld));
+                            plugin -> approvals.requireReadyNow(plugin, clearance));
                     return null;
                 }));
     }
 
     /** @param acceptUnheld as for {@link #disable} */
-    @Gated("plugin.uninstall")
     public void uninstall(String id, boolean cascade, boolean acceptUnheld) {
         requireInstaller();
-        approvals.requireReady(host.leaving(id, cascade), acceptUnheld);
+        gatedUninstall(new PluginOperations.UninstallPlugin(
+                id, cascade, acceptUnheld, approvals.follows(host.leaving(id, cascade))));
+    }
+
+    /** Runs an approved request, for what was approved to follow and nothing else. */
+    void replay(PluginOperations.UninstallPlugin p) {
+        requireInstaller();
+        gatedUninstall(p);
+    }
+
+    @Gated("plugin.uninstall")
+    private void gatedUninstall(PluginOperations.UninstallPlugin p) {
+        Clearance clearance =
+                approvals.requireReady(host.leaving(p.id(), p.cascade()), p.acceptUnheld() != null, p.follows());
         gate.run(
-                Operation.of(new PluginOperations.UninstallPlugin(id, cascade, acceptUnheld)),
-                () -> audited("PLUGIN_UNINSTALL", id, leaving(id, cascade), () -> {
+                Operation.of(p),
+                () -> audited("PLUGIN_UNINSTALL", p.id(), leaving(p.id(), p.cascade()), () -> {
                     host.uninstall(
-                            id,
-                            cascade,
+                            p.id(),
+                            p.cascade(),
                             actor().username(),
-                            plugin -> approvals.requireReadyNow(plugin, acceptUnheld));
+                            plugin -> approvals.requireReadyNow(plugin, clearance));
                     return null;
                 }));
     }
@@ -269,11 +295,8 @@ public class PluginAdministration {
                         outlook.notTaken().stream()
                                 .map(policy -> String.valueOf(policy.name()))
                                 .toList());
-                params.put(
-                        "granted",
-                        outlook.grants().stream()
-                                .map(grant -> grant.role() + ": " + grant.permission())
-                                .toList());
+                params.put("granted", rolesAnd(outlook.grants()));
+                params.put("revoked", rolesAnd(outlook.takenBack()));
             });
         } catch (RuntimeException _) {
             // Break-glass has to work also when this cannot be told.
@@ -296,6 +319,12 @@ public class PluginAdministration {
                 return plan;
             });
         });
+    }
+
+    private static List<String> rolesAnd(List<RoleGrant> grants) {
+        return grants.stream()
+                .map(grant -> grant.role() + ": " + grant.permission())
+                .toList();
     }
 
     // ---- license files (ADR-0153) ---------------------------------------------------------------

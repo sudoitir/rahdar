@@ -30,6 +30,9 @@ final class PolicyTransfer {
     static final int MAX_POLICIES = 500;
     static final int MAX_VERSIONS = 10_000;
 
+    /** Nobody changes a policy this often. A number near the largest one would leave none for the next change. */
+    static final int MAX_VERSION_NUMBER = 1_000_000;
+
     /** Clocks differ a little, and a version from the future would be a mistake in what is handed over. */
     private static final Duration CLOCK_SKEW = Duration.ofMinutes(5);
 
@@ -101,10 +104,7 @@ final class PolicyTransfer {
                 .filter(Objects::nonNull)
                 .mapToLong(policy -> policy.versions().size())
                 .sum();
-        if (policies.size() > MAX_POLICIES || versions > MAX_VERSIONS) {
-            throw new IllegalArgumentException("At most " + MAX_POLICIES + " policies with " + MAX_VERSIONS
-                    + " versions together can be taken at once.");
-        }
+        requireWithinLimits(policies.size(), versions);
         Set<UUID> seen = new HashSet<>();
         List<Offer> offers = new ArrayList<>();
         for (Policy policy : policies) {
@@ -115,6 +115,14 @@ final class PolicyTransfer {
                             : new Offer(offer.id(), offer.versions(), "It is listed more than once."));
         }
         return offers;
+    }
+
+    /** Also for what waits already together with what is added to it. */
+    static void requireWithinLimits(long policies, long versions) {
+        if (policies > MAX_POLICIES || versions > MAX_VERSIONS) {
+            throw new IllegalArgumentException("At most " + MAX_POLICIES + " policies with " + MAX_VERSIONS
+                    + " versions together can be taken, with what waits already.");
+        }
     }
 
     private static Offer read(Policy policy, Map<String, String> types, PolicyValidator validator, Instant now) {
@@ -164,8 +172,8 @@ final class PolicyTransfer {
     }
 
     private static String wrongWith(PolicyVersion version, PolicyValidator validator, Instant now) {
-        if (version.version() < 1) {
-            return "versions are numbered from 1.";
+        if (version.version() < 1 || version.version() > MAX_VERSION_NUMBER) {
+            return "versions are numbered from 1 to " + MAX_VERSION_NUMBER + ".";
         }
         if (version.createdAt() == null || version.createdAt().isAfter(now.plus(CLOCK_SKEW))) {
             return "it needs the time it was written, which is not in the future.";

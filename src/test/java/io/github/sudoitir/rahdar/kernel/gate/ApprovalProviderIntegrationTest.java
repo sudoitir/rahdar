@@ -263,6 +263,20 @@ class ApprovalProviderIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theEnabledProviderDoesNotStopBeingOneByARollback() throws Exception {
+        String id = newId();
+        activate(id, new PluginJarBuilder(id).descriptorField("version", "1.0.0"));
+        activate(id, ApprovalProviderPlugin.jar(id, "1.1.0"));
+
+        assertThatThrownBy(() -> host.rollback(id, "tester", true))
+                .isInstanceOf(PluginRefusedException.class)
+                .satisfies(e -> assertThat(((PluginRefusedException) e).violations())
+                        .anySatisfy(v -> assertThat(v.code()).isEqualTo("approval-provider-leaves")));
+
+        assertThat(providers.armedProviderId()).contains(id);
+    }
+
+    @Test
     void aRefusalInTheTransactionLeavesTheProviderRunning() throws Exception {
         String id = newId();
         activate(id, ApprovalProviderPlugin.jar(id, "1.0.0"));

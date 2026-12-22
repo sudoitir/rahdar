@@ -63,9 +63,10 @@ or with a script to bring policies from an approval plugin that cannot hand them
 - **`?dryRun=true` says what would happen** to each policy and which roles would get a permission.
 - **While a plugin decides, the policies wait** until it is disabled or uninstalled. Roles with the plugin's approver permission
   get `approval:decide`, and those with `managePermission` get `approval:manage`. That needs `user:admin` as well.
-  `DELETE /api/v1/approval-policies/hand-over` forgets all of it.
+  `DELETE /api/v1/approval-policies/hand-over` forgets all of it, and needs `user:admin` when roles got something.
 - **Without a plugin** it is a change of policies like any other. Once there is a policy, a second person approves it.
 - **`operationTypes`** translates what the plugin called its own operations. An entry replaces exactly that text in `types`.
 - **The same file again changes nothing.** A version that is here and says something else is refused.
+- **Limits:** 500 policies and 10,000 versions, with what waits already, and version numbers up to 1,000,000.
 - **One policy that cannot be taken holds back all,** unless `leaveOutInvalid` is true.
 - A request that waits for approval holds at most 64 KiB. Import a longer history in parts, the newest versions first.

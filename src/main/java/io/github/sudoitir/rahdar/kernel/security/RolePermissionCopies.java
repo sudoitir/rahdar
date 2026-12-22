@@ -1,7 +1,10 @@
 package io.github.sudoitir.rahdar.kernel.security;
 
+import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.simple.JdbcClient;
@@ -22,11 +25,11 @@ public class RolePermissionCopies {
     private final AccessChanges changes;
     private final AdministrationAudit audit;
 
-    /** A role that holds one permission and lacks the other. */
-    public record Lacking(UUID roleId, String role, int users) {}
+    /** A role, and how many users are granted it directly. */
+    public record Role(UUID id, String name, int users) {}
 
     /** The roles that hold {@code held} and not {@code wanted}, by name. */
-    public List<Lacking> lacking(String held, String wanted) {
+    public List<Role> lacking(String held, String wanted) {
         return jdbc.sql("""
                         SELECT r.id, r.name,
                                (SELECT count(DISTINCT u.user_id) FROM user_role u WHERE u.role_id = r.id) AS users
@@ -35,8 +38,22 @@ public class RolePermissionCopies {
                           AND NOT EXISTS (SELECT 1 FROM role_permission p WHERE p.role_id = r.id AND p.action = ANY (?))
                         ORDER BY r.name, r.id""")
                 .params(covering(held), covering(wanted))
-                .query((rs, _) -> new Lacking(rs.getObject("id", UUID.class), rs.getString("name"), rs.getInt("users")))
+                .query(RolePermissionCopies::role)
                 .list();
+    }
+
+    public Optional<Role> role(UUID roleId) {
+        return jdbc.sql("""
+                        SELECT r.id, r.name,
+                               (SELECT count(DISTINCT u.user_id) FROM user_role u WHERE u.role_id = r.id) AS users
+                        FROM role r WHERE r.id = ?""")
+                .param(roleId)
+                .query(RolePermissionCopies::role)
+                .optional();
+    }
+
+    private static Role role(ResultSet rs, int row) throws SQLException {
+        return new Role(rs.getObject("id", UUID.class), rs.getString("name"), rs.getInt("users"));
     }
 
     /** Whether the role holds the permission, by name or by a wildcard. */
@@ -58,11 +75,7 @@ public class RolePermissionCopies {
     }
 
     public void remove(UUID roleId, String permission, String because) {
-        String role = jdbc.sql("SELECT name FROM role WHERE id = ?")
-                .param(roleId)
-                .query(String.class)
-                .optional()
-                .orElse(null);
+        String role = role(roleId).map(Role::name).orElse(null);
         int removed = jdbc.sql("DELETE FROM role_permission WHERE role_id = ? AND action = ?")
                 .params(roleId, permission)
                 .update();

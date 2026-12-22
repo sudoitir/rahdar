@@ -12,6 +12,8 @@ import io.github.sudoitir.rahdar.kernel.security.ApproverHeadcount;
 import io.github.sudoitir.rahdar.kernel.security.SecondFactors;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -44,7 +46,12 @@ class PolicySafeguards {
 
     /** Counted by the permission: the pool of the armed provider is empty until there is a policy. */
     Optional<ConflictException> tooFewApprovers() {
-        int holding = approvers.holding(ApprovalPermissions.DECIDE);
+        return tooFewApprovers(Set.of());
+    }
+
+    /** @param losing roles that are about to lose the permission */
+    Optional<ConflictException> tooFewApprovers(Set<UUID> losing) {
+        int holding = approvers.holdingWithout(ApprovalPermissions.DECIDE, losing);
         return holding >= ApproverPool.QUORUM
                 ? Optional.empty()
                 : Optional.of(new ConflictException(

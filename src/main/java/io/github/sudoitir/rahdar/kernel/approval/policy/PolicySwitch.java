@@ -1,26 +1,39 @@
 package io.github.sudoitir.rahdar.kernel.approval.policy;
 
+import io.github.sudoitir.rahdar.kernel.approval.ApprovalModule;
 import io.github.sudoitir.rahdar.kernel.approval.ApprovalPermissions;
 import io.github.sudoitir.rahdar.kernel.approval.ApprovalProblems;
 import io.github.sudoitir.rahdar.kernel.approval.BreakGlass;
+import io.github.sudoitir.rahdar.kernel.approval.ProviderCalls;
+import io.github.sudoitir.rahdar.kernel.approval.policy.HandOverStore.Granted;
 import io.github.sudoitir.rahdar.kernel.approval.policy.HandOverStore.HandOver;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
-import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.FailureText;
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
+import io.github.sudoitir.rahdar.kernel.gate.ApproverPool;
+import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
 import io.github.sudoitir.rahdar.kernel.gate.HeldOperationQueries;
+import io.github.sudoitir.rahdar.kernel.inbox.InboxService;
+import io.github.sudoitir.rahdar.kernel.inbox.Notice;
+import io.github.sudoitir.rahdar.kernel.inbox.Notice.Severity;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginStatusChanged;
+import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ApproverHeadcount;
+import java.sql.Savepoint;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -28,7 +41,10 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.ConnectionCallback;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The moment the built-in policies take over from a plugin (ADR-0301). What the plugin handed over becomes part of the
@@ -47,81 +63,171 @@ public class PolicySwitch implements ApprovalSwitch {
     private final PolicySafeguards safeguards;
     private final HandOverGrants grants;
     private final ApprovalProviderRegistry providers;
+    private final ProviderCalls calls;
     private final HeldOperationQueries requests;
     private final ApproverHeadcount approvers;
     private final BreakGlass breakGlass;
     private final AuditService audit;
-    private final AuditedChange changes;
+    private final TransactionTemplate transactions;
+    private final InboxService inbox;
+    private final JdbcTemplate jdbc;
 
     /** What decides afterwards, and what is wrong with it. */
     private record Afterwards(List<PolicyVersion> policies, List<NotTaken> notTaken, List<Obstacle> obstacles) {}
 
+    /** Everything that follows when the plugin stops, as it is stored now. */
+    private record Situation(
+            Armed plugin,
+            Optional<HandOver> handOver,
+            List<PolicyVersion> staged,
+            Afterwards afterwards,
+            List<Granted> given,
+            HandOverGrants.Change change) {}
+
+    /** What an approval is for, word for word: the same ids and versions can be handed over again with other content. */
+    private record Pinned(
+            String pluginId,
+            boolean handedOver,
+            List<PolicyVersion> policies,
+            List<PolicyVersion> staged,
+            List<NotTaken> notTaken,
+            List<Granted> given,
+            List<Granted> gives,
+            List<Granted> takesBack) {}
+
     @Override
     public Optional<Outlook> outlook(Set<String> leaving) {
         return leavingProvider(leaving).map(plugin -> {
-            Optional<HandOver> handOver = handOver(plugin);
-            Afterwards afterwards = afterwards(handOver);
+            boolean holdsNow = holdsNow(plugin);
+            Situation now = situation(plugin);
             return new Outlook(
                     plugin.id(),
-                    providers.enforcing(plugin),
-                    afterwards.policies().stream().map(PolicySwitch::takingOver).toList(),
-                    afterwards.notTaken(),
-                    handOver.map(h -> grants.plan(h.approverPermission(), h.managePermission())
-                                    .give())
-                            .orElse(List.of()),
+                    holdsNow,
+                    now.afterwards().policies().stream()
+                            .map(PolicySwitch::takingOver)
+                            .toList(),
+                    now.afterwards().notTaken(),
+                    grants.described(now.given()),
+                    now.change().give(),
+                    grants.described(now.change().takeBack()),
                     requests.waitingFor(plugin.id()),
-                    afterwards.obstacles(),
-                    handOver.map(HandOver::stagedAt).orElse(null),
-                    handOver.map(HandOver::stagedBy).orElse(null));
+                    now.afterwards().obstacles(),
+                    now.handOver().map(HandOver::stagedAt).orElse(null),
+                    now.handOver().map(HandOver::stagedBy).orElse(null),
+                    digest(now));
         });
     }
 
     @Override
-    public void requireReady(Set<String> leaving, boolean acceptUnheld) {
-        Optional<Armed> plugin;
+    public String follows(Set<String> leaving) {
         try {
-            plugin = leavingProvider(leaving);
-        } catch (ApprovalUnavailableException e) {
+            return leavingProvider(leaving)
+                    .map(plugin -> digest(situation(plugin)))
+                    .orElse(null);
+        } catch (RuntimeException e) {
             if (breakGlass.active()) {
-                return;
+                log.warn("approval-policies what follows could not be told; break-glass passes it by", e);
+                return null;
             }
             throw e;
         }
-        plugin.ifPresent(leaves -> requireReady(leaves, acceptUnheld));
     }
 
     @Override
-    public void requireReadyNow(String pluginId, boolean acceptUnheld) {
-        approvers.holdStill();
-        // First, so that whoever got the plugin's permission since the hand-over counts.
-        leavingProvider(Set.of(pluginId)).flatMap(this::handOver).ifPresent(this::syncGrants);
-        requireReady(Set.of(pluginId), acceptUnheld);
+    public Clearance requireReady(Set<String> leaving, boolean acceptUnheld, String seen) {
+        if (breakGlass.active()) {
+            return passBy(leaving, acceptUnheld);
+        }
+        Optional<Armed> plugin = leavingProvider(leaving);
+        if (plugin.isEmpty()) {
+            return new Clearance(null, acceptUnheld, false);
+        }
+        Clearance clearance = new Clearance(seen, acceptUnheld, holdsNow(plugin.get()));
+        Situation now = situation(plugin.get());
+        requireSeen(now, seen);
+        requireNoObstacle(now);
+        requireConfirmed(now, clearance);
+        return clearance;
     }
 
-    private void requireReady(Armed plugin, boolean acceptUnheld) {
-        Afterwards afterwards = afterwards(handOver(plugin));
-        if (!breakGlass.active() && !afterwards.obstacles().isEmpty()) {
-            throw new ConflictException(
-                    afterwards.obstacles().getFirst().type(),
-                    "The plugin \"" + plugin.id() + "\" still decides about approvals. "
-                            + afterwards.obstacles().stream()
-                                    .map(Obstacle::detail)
-                                    .collect(Collectors.joining(" ")));
+    /** Break-glass is for when something of this is broken, so only a confirmation that can be asked for is. */
+    private Clearance passBy(Set<String> leaving, boolean acceptUnheld) {
+        Clearance clearance = new Clearance(null, acceptUnheld, true);
+        if (!acceptUnheld) {
+            try {
+                leavingProvider(leaving)
+                        .ifPresent(plugin -> requireConfirmed(
+                                situation(plugin), new Clearance(null, false, holdsNow(plugin))));
+            } catch (ConflictException e) {
+                throw e;
+            } catch (RuntimeException e) {
+                log.warn("approval-policies what follows could not be told; break-glass passes it by", e);
+            }
         }
-        if (acceptUnheld) {
+        return clearance;
+    }
+
+    @Override
+    public void requireReadyNow(String pluginId, Clearance clearance) {
+        if (breakGlass.active()) {
+            // A read that fails here would undo the removal.
             return;
         }
-        if (!afterwards.notTaken().isEmpty()) {
-            throw unconfirmed("These policies of the plugin \"" + plugin.id() + "\" could not be taken over, so what they"
-                    + " hold would run without them: "
-                    + afterwards.notTaken().stream()
+        approvers.holdStill();
+        Optional<Armed> plugin = leavingProvider(Set.of(pluginId));
+        if (plugin.isEmpty()) {
+            return;
+        }
+        Situation now = situation(plugin.get());
+        requireSeen(now, clearance.follows());
+        // Before the count, so that whoever got the plugin's permission since the hand-over is in it.
+        grants.apply(now.change());
+        Situation synced = situation(plugin.get());
+        requireNoObstacle(synced);
+        requireConfirmed(synced, clearance);
+    }
+
+    private static void requireSeen(Situation now, String seen) {
+        if (!digest(now).equals(seen)) {
+            throw new StalePreviewException("What follows when the plugin \"" + now.plugin().id()
+                    + "\" stops was changed in the meantime, so it was not stopped. Look at it again.");
+        }
+    }
+
+    private static void requireNoObstacle(Situation now) {
+        List<Obstacle> obstacles = now.afterwards().obstacles();
+        if (!obstacles.isEmpty()) {
+            throw new ConflictException(
+                    obstacles.getFirst().type(),
+                    "The plugin \"" + now.plugin().id() + "\" still decides about approvals. "
+                            + obstacles.stream().map(Obstacle::detail).collect(Collectors.joining(" ")));
+        }
+    }
+
+    private static void requireConfirmed(Situation now, Clearance clearance) {
+        if (clearance.acceptUnheld()) {
+            return;
+        }
+        String plugin = "\"" + now.plugin().id() + "\"";
+        List<NotTaken> notTaken = now.afterwards().notTaken();
+        if (!notTaken.isEmpty()) {
+            throw unconfirmed("These policies of the plugin " + plugin + " could not be taken over, so what they hold would"
+                    + " run without them: "
+                    + notTaken.stream()
                             .map(left -> "\"" + (left.name() == null ? left.id() : left.name()) + "\"")
                             .collect(Collectors.joining(", "))
                     + ".");
         }
-        if (afterwards.policies().isEmpty() && providers.enforcing(plugin)) {
-            throw unconfirmed("Without the plugin \"" + plugin.id() + "\" no change needs a second person any more: it"
-                    + " handed no policy over.");
+        if (!clearance.holdsNow()) {
+            return;
+        }
+        if (now.afterwards().policies().isEmpty()) {
+            throw unconfirmed("Without the plugin " + plugin + " no change needs a second person any more: no policy takes"
+                    + " over.");
+        }
+        if (now.handOver().isEmpty()) {
+            throw unconfirmed("The plugin " + plugin + " has not handed over its policies since it decides. The ones that"
+                    + " are here from before may not hold what it holds.");
         }
     }
 
@@ -132,15 +238,51 @@ public class PolicySwitch implements ApprovalSwitch {
 
     // ---- what decides afterwards -----------------------------------------------------------------------
 
+    /** Never asked inside a transaction. A plugin that fails or does not answer in time is taken to hold something. */
+    private boolean holdsNow(Armed plugin) {
+        try {
+            return calls.call("enforcing", () -> providers.enforcing(plugin));
+        } catch (ApprovalUnavailableException _) {
+            return true;
+        }
+    }
+
     private Optional<Armed> leavingProvider(Set<String> leaving) {
         return providers.armed().filter(armed -> !armed.builtIn() && leaving.contains(armed.id()));
     }
 
-    private Optional<HandOver> handOver(Armed plugin) {
-        return store.current().filter(handOver -> handOver.pluginId().equals(plugin.id()));
+    private Situation situation(Armed plugin) {
+        Optional<HandOver> handOver =
+                store.current().filter(waiting -> waiting.pluginId().equals(plugin.id()));
+        List<PolicyVersion> staged = handOver.isPresent() ? store.versions() : List.of();
+        HandOverGrants.Change change = handOver.map(this::plan)
+                .orElseGet(() -> new HandOverGrants.Change(List.of(), List.of(), List.of()));
+        return new Situation(
+                plugin,
+                handOver,
+                staged,
+                afterwards(handOver, staged, change),
+                handOver.isPresent() ? store.grants() : List.of(),
+                change);
     }
 
-    private Afterwards afterwards(Optional<HandOver> handOver) {
+    private static String digest(Situation now) {
+        Pinned pinned = new Pinned(
+                now.plugin().id(),
+                now.handOver().isPresent(),
+                now.afterwards().policies(),
+                now.staged(),
+                now.afterwards().notTaken(),
+                now.given(),
+                now.change().give().stream()
+                        .map(grant -> new Granted(grant.roleId(), grant.permission(), grant.heldPermission()))
+                        .toList(),
+                now.change().takeBack());
+        return HexFormat.of().formatHex(CanonicalJson.hash("approval-switch", 1, CanonicalJson.writeAnySize(pinned)));
+    }
+
+    private Afterwards afterwards(
+            Optional<HandOver> handOver, List<PolicyVersion> staged, HandOverGrants.Change change) {
         Map<UUID, Map<Integer, PolicyVersion>> here = new LinkedHashMap<>();
         Map<UUID, PolicyVersion> newest = new LinkedHashMap<>();
         for (PolicyVersion version : policies.all()) {
@@ -148,7 +290,6 @@ public class PolicySwitch implements ApprovalSwitch {
             newest.put(version.policyId(), version);
         }
         List<Obstacle> obstacles = new ArrayList<>();
-        List<PolicyVersion> staged = handOver.isPresent() ? store.versions() : List.of();
         for (PolicyVersion version : staged) {
             PolicyVersion known = here.getOrDefault(version.policyId(), Map.of()).get(version.version());
             if (known != null && !PolicyTransfer.sameContent(known, version)) {
@@ -166,8 +307,11 @@ public class PolicySwitch implements ApprovalSwitch {
                 .toList();
         if (!current.isEmpty()) {
             safeguards.olderRelease().ifPresent(e -> obstacles.add(new Obstacle(e.type(), e.getMessage())));
-            if (handOver.filter(this::bringsApprovers).isEmpty()) {
-                safeguards.tooFewApprovers().ifPresent(e -> obstacles.add(new Obstacle(e.type(), e.getMessage())));
+            // Roles that still get the permission at the switch are not counted yet, so counting would say too few.
+            boolean everyoneCounts =
+                    change.give().stream().noneMatch(grant -> ApprovalPermissions.DECIDE.equals(grant.permission()));
+            if (everyoneCounts) {
+                checkApprovers(current, approversLosing(change.takeBack()), obstacles);
             }
             check(current, staged, obstacles);
         }
@@ -180,11 +324,17 @@ public class PolicySwitch implements ApprovalSwitch {
                 List.copyOf(obstacles));
     }
 
-    private void check(List<PolicyVersion> current, List<PolicyVersion> staged, List<Obstacle> obstacles) {
+    private void checkApprovers(List<PolicyVersion> current, Set<UUID> losing, List<Obstacle> obstacles) {
+        safeguards.tooFewApprovers(losing).ifPresent(e -> obstacles.add(new Obstacle(e.type(), e.getMessage())));
         for (PolicyVersion policy : current) {
             safeguards
                     .secondFactorMissing(policy.policy())
                     .ifPresent(violation -> obstacles.add(invalid(policy, violation.message())));
+        }
+    }
+
+    private void check(List<PolicyVersion> current, List<PolicyVersion> staged, List<Obstacle> obstacles) {
+        for (PolicyVersion policy : current) {
             if (staged.contains(policy)) {
                 List<PolicyVersion> others = current.stream()
                         .filter(other -> !other.policyId().equals(policy.policyId()))
@@ -197,14 +347,8 @@ public class PolicySwitch implements ApprovalSwitch {
         }
     }
 
-    /** Whether roles still get the permission to approve at the switch, so that counting now would say too few. */
-    private boolean bringsApprovers(HandOver handOver) {
-        return grants.plan(handOver.approverPermission(), handOver.managePermission()).give().stream()
-                .anyMatch(grant -> ApprovalPermissions.DECIDE.equals(grant.permission()));
-    }
-
-    private void syncGrants(HandOver handOver) {
-        grants.apply(grants.plan(handOver.approverPermission(), handOver.managePermission()));
+    private HandOverGrants.Change plan(HandOver handOver) {
+        return grants.plan(handOver.approverPermission(), handOver.managePermission());
     }
 
     private static Obstacle invalid(PolicyVersion policy, String why) {
@@ -223,45 +367,116 @@ public class PolicySwitch implements ApprovalSwitch {
 
     // ---- the switch ------------------------------------------------------------------------------------
 
+    /** How the policies come to decide, which says what may be taken from roles on the way. */
+    private enum Way {
+        /** Checked and approved: roles follow the plugin in both directions. */
+        CHECKED,
+        /** Somebody has to get in, so nobody who may approve is taken away when two are needed. */
+        BREAK_GLASS,
+        /** Nobody was asked, so nobody loses anything. */
+        LATE
+    }
+
     /** Inside the transaction that disables or uninstalls the plugin: what it handed over decides from its commit on. */
     @EventListener
     void onPluginStatusChanged(PluginStatusChanged changed) {
         if (changed.to().desiredActive()) {
             return;
         }
-        store.current()
-                .filter(handOver -> handOver.pluginId().equals(changed.pluginId()))
-                .ifPresent(handOver -> {
-                    approvers.holdStill();
-                    takeOver(handOver);
-                });
+        if (breakGlass.active()) {
+            passingBy(() -> takeOverFrom(changed.pluginId(), Way.BREAK_GLASS));
+        } else {
+            takeOverFrom(changed.pluginId(), Way.CHECKED);
+        }
+    }
+
+    private void takeOverFrom(String pluginId, Way way) {
+        store.current().filter(handOver -> handOver.pluginId().equals(pluginId)).ifPresent(handOver -> {
+            approvers.holdStill();
+            takeOver(handOver, way);
+        });
     }
 
     /**
-     * With the {@code approval-ungated-replicas} job: an instance of an older release that disabled the plugin did not
-     * know that something waits. Its policies take over here, late.
+     * Runs it so that a failure undoes only it and not the removal of the plugin around it. What still waits then takes
+     * over by {@link #settle} once it can be read.
+     */
+    private void passingBy(Runnable work) {
+        jdbc.execute((ConnectionCallback<Void>) connection -> {
+            Savepoint before = connection.setSavepoint();
+            try {
+                work.run();
+                connection.releaseSavepoint(before);
+            } catch (RuntimeException e) {
+                connection.rollback(before);
+                log.error("approval-policies could not take over; break-glass passes it by, and it is tried again", e);
+            }
+            return null;
+        });
+    }
+
+    /** Another instance changed a plugin. Usually nothing waits any more, and then this is one read. */
+    @EventListener(condition = "#signal.kind() == 'plugins'")
+    void onPluginsChanged(ReplicaSignal signal) {
+        try {
+            settle();
+        } catch (RuntimeException e) {
+            log.warn("approval-policies what waits could not take over; the job tries again", e);
+        }
+    }
+
+    /**
+     * Lets policies take over that were left waiting: an instance of an older release disabled the plugin and did not know
+     * about them, or break-glass did while they could not be read. In between nothing was held, so people are told. Run
+     * when a plugin changes and by the {@code approval-hand-over} job.
      */
     public void settle() {
         Optional<HandOver> waiting = store.current().filter(this::isOver);
         if (waiting.isEmpty()) {
             return;
         }
+        String plugin = waiting.get().pluginId();
         AuditEvent event = audit.begin(
                 Actor.ofSystem(),
                 "TAKE_OVER_APPROVAL_POLICIES",
                 "PLUGIN",
-                waiting.get().pluginId(),
+                plugin,
                 null,
                 null,
                 Map.of("late", true),
                 false);
-        changes.run(
-                event,
-                () -> {
-                    approvers.holdStill();
-                    return store.current().filter(this::isOver).map(this::takeOver).orElse(0);
-                },
-                moved -> moved);
+        Optional<Integer> moved;
+        try {
+            moved = Objects.requireNonNull(transactions.execute(status -> {
+                approvers.holdStill();
+                return store.current().filter(this::isOver).map(handOver -> takeOver(handOver, Way.LATE));
+            }));
+        } catch (RuntimeException e) {
+            audit.fail(event, FailureText.of(e));
+            throw e;
+        }
+        if (moved.isEmpty()) {
+            audit.refuse(event, "Another instance did it.");
+            return;
+        }
+        audit.succeed(event, moved.get());
+        tell(plugin);
+    }
+
+    private void tell(String plugin) {
+        Notice notice = new Notice(
+                "approval.late-hand-over",
+                Severity.DANGER,
+                "Changes may have run without approval",
+                "The plugin " + plugin + " was stopped and its approval policies took over only now. Check the audit log for"
+                        + " what ran in between.",
+                null,
+                "late-hand-over:" + plugin,
+                Map.of("plugin", plugin),
+                null);
+        for (String permission : List.of(ApprovalPermissions.DECIDE, ApprovalPermissions.MANAGE)) {
+            inbox.postToHolders(ApprovalModule.ID, notice, permission, null, List.of());
+        }
     }
 
     private boolean isOver(HandOver handOver) {
@@ -272,15 +487,40 @@ public class PolicySwitch implements ApprovalSwitch {
     }
 
     /** In the caller's transaction, under the lock of access changes. */
-    private int takeOver(HandOver handOver) {
-        syncGrants(handOver);
+    private int takeOver(HandOver handOver, Way way) {
+        HandOverGrants.Change change = plan(handOver);
         int moved = store.takeOver();
+        grants.give(change);
+        if (way != Way.LATE) {
+            grants.takeBack(way == Way.CHECKED ? change.takeBack() : withoutLockingOut(change.takeBack()));
+        }
         store.clear();
         log.warn(
-                "approval-policies take over from plugin={} versions={} policies={}",
+                "approval-policies take over from plugin={} versions={} policies={} way={}",
                 handOver.pluginId(),
                 moved,
-                policies.current().size());
+                policies.current().size(),
+                way);
         return moved;
+    }
+
+    private static Set<UUID> approversLosing(List<Granted> takeBack) {
+        return takeBack.stream()
+                .filter(granted -> ApprovalPermissions.DECIDE.equals(granted.permission()))
+                .map(Granted::roleId)
+                .collect(Collectors.toSet());
+    }
+
+    /** All of it, except the permission to approve when fewer than two people would have it. */
+    private List<Granted> withoutLockingOut(List<Granted> takeBack) {
+        Set<UUID> losing = approversLosing(takeBack);
+        if (losing.isEmpty()
+                || approvers.holdingWithout(ApprovalPermissions.DECIDE, losing) >= ApproverPool.QUORUM) {
+            return takeBack;
+        }
+        log.warn("approval-policies {} role(s) keep the permission to approve, or too few people would have it", losing.size());
+        return takeBack.stream()
+                .filter(granted -> !ApprovalPermissions.DECIDE.equals(granted.permission()))
+                .toList();
     }
 }

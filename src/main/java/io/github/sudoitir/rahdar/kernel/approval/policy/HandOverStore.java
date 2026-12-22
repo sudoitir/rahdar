@@ -118,6 +118,11 @@ class HandOverStore {
                 granted.permission());
     }
 
+    /** The role keeps what it has, and nothing takes it back. */
+    void forgetGrantsOf(UUID roleId) {
+        jdbc.update("DELETE FROM approval_hand_over_grant WHERE role_id = ?", roleId);
+    }
+
     /** Forgets the hand-over. The roles keep what they got unless that was taken back first. */
     void clear() {
         jdbc.update("DELETE FROM " + STAGED);

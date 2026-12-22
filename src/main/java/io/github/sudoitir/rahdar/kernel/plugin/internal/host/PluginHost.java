@@ -1322,6 +1322,8 @@ public class PluginHost implements SmartLifecycle {
         transactions.executeWithoutResult(status -> {
             mayLeave.accept(id);
             store.update(id, e -> e.transitionTo(finalStatus));
+            // What asks who decides reads the table, also before this commits.
+            installs.flush();
             if (from.desiredActive()) {
                 events.publishEvent(new PluginStatusChanged(id, from, finalStatus, actor));
             }

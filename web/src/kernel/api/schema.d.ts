@@ -9439,6 +9439,53 @@ export interface components {
         AcknowledgeRequest: {
             note?: string;
         };
+        PluginRemovalView: {
+            approvals?: components["schemas"]["PluginApprovalsView"] | null;
+        };
+        PluginApprovalsView: {
+            pluginId: string;
+            holdsNow: boolean;
+            needsConfirmation: boolean;
+            policies: components["schemas"]["PolicyTakingOverView"][];
+            notTaken: components["schemas"]["PolicyNotTakenView"][];
+            given: components["schemas"]["PluginRoleGrantView"][];
+            grants: components["schemas"]["PluginRoleGrantView"][];
+            takenBack: components["schemas"]["PluginRoleGrantView"][];
+            openRequests: components["schemas"]["CancelledRequestView"][];
+            obstacles: components["schemas"]["PluginProblemReasonView"][];
+            /** Format: date-time */
+            handedOverAt?: string | null;
+            handedOverBy?: string | null;
+        };
+        PolicyTakingOverView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            version: number;
+            says: string;
+        };
+        PolicyNotTakenView: {
+            /** Format: uuid */
+            id?: string | null;
+            name?: string | null;
+            reason: string;
+        };
+        PluginRoleGrantView: {
+            /** Format: uuid */
+            roleId: string;
+            role: string;
+            permission: string;
+        };
+        CancelledRequestView: {
+            /** Format: uuid */
+            id: string;
+            type: string;
+            summary: string;
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+        };
         PluginPurgePlanView: {
             schema: string;
             tables: components["schemas"]["PluginTableEstimateView"][];

@@ -78,13 +78,13 @@ class PolicyHandOver {
             return !leaveOutInvalid && !plan.leftOut().isEmpty();
         }
 
+        /** The first hand-over always changes something: that there was one is what the switch asks for. */
         boolean changesNothing() {
-            boolean sameMapping = before.map(HandOver::managePermission).equals(Optional.ofNullable(managePermission))
-                    || before.isEmpty();
-            return plan.added().isEmpty()
+            return before.isPresent()
+                    && plan.added().isEmpty()
                     && grants.isEmpty()
-                    && sameMapping
-                    && leftOut.equals(before.map(HandOver::leftOut).orElse(List.of()));
+                    && before.map(HandOver::managePermission).equals(Optional.ofNullable(managePermission))
+                    && leftOut.equals(before.get().leftOut());
         }
 
         Result result(boolean stored) {
@@ -121,20 +121,50 @@ class PolicyHandOver {
                         .sum());
     }
 
+    /** Whether {@link #stage} would change what a role holds, giving or taking. */
+    boolean changesRoles(String pluginId, Policies offered) {
+        return work(pluginId, offered).grants().changesRoles();
+    }
+
+    /** Whether {@link #withdraw} would take a permission from a role. */
+    boolean withdrawingChangesRoles() {
+        return !store.grants().isEmpty();
+    }
+
     /** Forgets what waits, and takes back what the roles got for it. Whether there was anything. */
     boolean withdraw(String pluginId) {
-        if (store.current().isEmpty()) {
+        Optional<HandOver> waiting = store.current();
+        if (waiting.isEmpty()) {
             return false;
         }
-        AuditEvent event = audit.begin(actor(), WITHDRAW, TARGET_TYPE, pluginId, null, null, Map.of(), false);
+        AuditEvent event =
+                audit.begin(actor(), WITHDRAW, TARGET_TYPE, pluginId, null, null, withdrawn(waiting.get()), false);
         changes.run(event, () -> {
             approvers.holdStill();
             requireDeciding(pluginId);
-            grants.takeBackAll();
+            grants.takeBack(store.grants());
             store.clear();
             return true;
         });
         return true;
+    }
+
+    /** Whose hand-over is forgotten and what was in it, which is written down nowhere else afterwards. */
+    private Map<String, Object> withdrawn(HandOver handOver) {
+        Map<String, Object> params = new LinkedHashMap<>();
+        params.put("stagedBy", handOver.stagedBy());
+        params.put("stagedAt", handOver.stagedAt().toString());
+        params.put(
+                "policies",
+                PolicyTransfer.newest(store.versions()).values().stream()
+                        .map(version -> version.policy().name() + " (" + version.version() + ")")
+                        .toList());
+        params.put(
+                "revoked",
+                grants.described(store.grants()).stream()
+                        .map(PolicyHandOver::granted)
+                        .toList());
+        return params;
     }
 
     static ConflictException refusal(PolicyTransfer.Plan plan) {
@@ -157,9 +187,16 @@ class PolicyHandOver {
                 : requireOwn(plugin, offered.managePermission());
         List<Offer> offers =
                 PolicyTransfer.read(offered.policies(), offered.operationTypes(), validator, clock.instant());
+        List<PolicyVersion> staged = store.versions();
         List<PolicyVersion> here = new ArrayList<>(policies.all());
-        here.addAll(store.versions());
+        here.addAll(staged);
         PolicyTransfer.Plan plan = PolicyTransfer.plan(offers, here, validator);
+        PolicyTransfer.requireWithinLimits(
+                Stream.concat(staged.stream(), plan.added().stream())
+                        .map(PolicyVersion::policyId)
+                        .distinct()
+                        .count(),
+                (long) staged.size() + plan.added().size());
         return new Work(
                 plugin,
                 manage,
@@ -239,6 +276,7 @@ class PolicyHandOver {
         params.put(
                 "granted",
                 work.grants().give().stream().map(PolicyHandOver::granted).toList());
+        params.put("revoked", work.grants().takeBack().size());
         return params;
     }
 

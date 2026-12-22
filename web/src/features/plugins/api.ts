@@ -14,6 +14,8 @@ export type PluginPlanView = Schemas['PluginPlanView'];
 export type PluginUploadView = Schemas['PluginUploadView'];
 export type PluginViolationView = Schemas['PluginViolationView'];
 export type PluginPurgePlanView = Schemas['PluginPurgePlanView'];
+export type PluginRemovalView = Schemas['PluginRemovalView'];
+export type PluginApprovalsView = Schemas['PluginApprovalsView'];
 export type PluginUpdateView = Schemas['PluginUpdateView'];
 export type PluginInstallerView = Schemas['PluginInstallerView'];
 export type PluginTrustView = Schemas['PluginTrustView'];
@@ -99,6 +101,22 @@ export function usePurgePlan(id: string | undefined, enabled: boolean): UseQuery
   });
 }
 
+/** What follows for approvals when the plugin is disabled or uninstalled; `approvals` is empty when it is not about them. */
+export function useRemoval(
+  id: string | undefined,
+  cascade: boolean,
+  enabled: boolean,
+): UseQueryResult<PluginRemovalView, ApiError> {
+  return useQuery({
+    queryKey: [...keys.one(id ?? ''), 'removal', cascade],
+    queryFn: () =>
+      request<PluginRemovalView>(`${BASE}/${encodeURIComponent(id!)}/removal${cascade ? '?cascade=true' : ''}`),
+    enabled: !!id && enabled,
+    // It is read right before the plugin is stopped, so nothing older will do.
+    gcTime: 0,
+  });
+}
+
 export function useInstallers(enabled: boolean): UseQueryResult<PluginInstallerView[], ApiError> {
   return useQuery({
     queryKey: keys.installers,
@@ -161,9 +179,18 @@ export function useActivateUpload() {
 
 export type LifecycleAction = 'enable' | 'rollback' | 'disable' | 'uninstall';
 
+function lifecycleQuery(flags: { cascade?: boolean; acceptUnheld?: boolean; acknowledge?: boolean }): string {
+  const query = new URLSearchParams();
+  for (const [name, on] of Object.entries(flags)) {
+    if (on) query.set(name, 'true');
+  }
+  return query.size > 0 ? `?${query}` : '';
+}
+
 /**
- * Enable, roll back, disable or uninstall; `cascade` also disables the plugins that require it, and
- * `acknowledge` confirms what an enable or rollback needs confirmed (the server says what).
+ * Enable, roll back, disable or uninstall; `cascade` also disables the plugins that require it,
+ * `acknowledge` confirms what an enable or rollback needs confirmed (the server says what), and
+ * `acceptUnheld` that changes run without the approval the plugin asks for now.
  */
 export function useLifecycle() {
   return useInvalidating(
@@ -172,14 +199,16 @@ export function useLifecycle() {
       action,
       cascade,
       acknowledge,
+      acceptUnheld,
     }: {
       id: string;
       action: LifecycleAction;
       cascade?: boolean;
       acknowledge?: boolean;
+      acceptUnheld?: boolean;
     }) =>
       request<PluginPlanView | undefined>(
-        `${BASE}/${encodeURIComponent(id)}/${action}${cascade ? '?cascade=true' : acknowledged(acknowledge)}`,
+        `${BASE}/${encodeURIComponent(id)}/${action}${lifecycleQuery({ cascade, acceptUnheld, acknowledge })}`,
         { method: 'POST' },
       ),
   );

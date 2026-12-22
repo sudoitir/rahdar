@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.plugins.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginLicenseStore;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -304,7 +305,11 @@ public final class PluginAdminViews {
      * @param holdsNow whether the plugin holds anything now; true when it cannot say
      * @param needsConfirmation something that is held now would run unheld, so {@code acceptUnheld=true} is needed
      * @param obstacles why the plugin cannot be stopped now; break-glass passes them by
-     * @param handedOverAt when the plugin's policies were last handed over; absent when none wait
+     * @param given permissions that roles got when the policies were handed over
+     * @param grants permissions that roles get when the plugin stops, because they hold the plugin's
+     * @param takenBack permissions that roles got and lose then, because they lost the plugin's
+     * @param handedOverAt when the plugin last handed over since it decides; absent when it did not. What it changed after
+     *     that is not known
      */
     public record PluginApprovalsView(
             @Schema(requiredMode = REQUIRED) String pluginId,
@@ -312,7 +317,9 @@ public final class PluginAdminViews {
             @Schema(requiredMode = REQUIRED) boolean needsConfirmation,
             @Schema(requiredMode = REQUIRED) List<PolicyTakingOverView> policies,
             @Schema(requiredMode = REQUIRED) List<PolicyNotTakenView> notTaken,
+            @Schema(requiredMode = REQUIRED) List<PluginRoleGrantView> given,
             @Schema(requiredMode = REQUIRED) List<PluginRoleGrantView> grants,
+            @Schema(requiredMode = REQUIRED) List<PluginRoleGrantView> takenBack,
             @Schema(requiredMode = REQUIRED) List<CancelledRequestView> openRequests,
             @Schema(requiredMode = REQUIRED) List<PluginProblemReasonView> obstacles,
             @Schema(nullable = true) Instant handedOverAt,
@@ -329,9 +336,9 @@ public final class PluginAdminViews {
                     outlook.notTaken().stream()
                             .map(p -> new PolicyNotTakenView(p.id(), p.name(), p.reason()))
                             .toList(),
-                    outlook.grants().stream()
-                            .map(g -> new PluginRoleGrantView(g.roleId(), g.role(), g.permission()))
-                            .toList(),
+                    roles(outlook.given()),
+                    roles(outlook.grants()),
+                    roles(outlook.takenBack()),
                     outlook.openRequests().stream()
                             .map(r -> new CancelledRequestView(
                                     r.id(),
@@ -345,6 +352,12 @@ public final class PluginAdminViews {
                             .toList(),
                     outlook.handedOverAt(),
                     outlook.handedOverBy());
+        }
+
+        private static List<PluginRoleGrantView> roles(List<RoleGrant> grants) {
+            return grants.stream()
+                    .map(g -> new PluginRoleGrantView(g.roleId(), g.role(), g.permission()))
+                    .toList();
         }
     }
 
@@ -361,7 +374,7 @@ public final class PluginAdminViews {
             @Schema(nullable = true) String name,
             @Schema(requiredMode = REQUIRED) String reason) {}
 
-    /** A permission a role gets at that moment because it holds the plugin's. */
+    /** A permission of a role that changes with the hand-over. */
     public record PluginRoleGrantView(
             @Schema(requiredMode = REQUIRED) UUID roleId,
             @Schema(requiredMode = REQUIRED) String role,

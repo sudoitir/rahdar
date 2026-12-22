@@ -16,10 +16,13 @@ import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicyFile;
 import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicyRequest;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyDraft;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyFiles;
+import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyInvalidException;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicySwitch;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyVersion;
+import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyViolation;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Outcome;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policies;
@@ -28,6 +31,7 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.PolicyResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Result;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Version;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Clearance;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch.Outlook;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.BuiltInApprovalProvider;
@@ -38,15 +42,25 @@ import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginInstallStatus;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginScopedBeans;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.host.PluginHost;
+import io.github.sudoitir.rahdar.kernel.plugin.internal.persistence.PluginInstallEntity;
+import io.github.sudoitir.rahdar.kernel.security.ApproverHeadcount;
+import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
+import io.github.sudoitir.rahdar.kernel.security.internal.RoleService;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleEntity;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RolePermissionEntity;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleEntity;
+import io.github.sudoitir.rahdar.kernel.security.web.UserViews.RoleRequest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
@@ -58,6 +72,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -70,6 +85,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
 
     private static final String APPROVE = PROVIDER + ":approve";
     private static final String MANAGE = PROVIDER + ":manage";
+    private static final String EDIT = PROVIDER + ":edit";
     private static final UUID PURGES = UUID.fromString("00000000-0000-7000-8000-000000000001");
     private static final Instant WRITTEN = Instant.parse("2026-03-01T08:00:00Z");
 
@@ -97,6 +113,12 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     @Autowired
     BreakGlass breakGlass;
 
+    @Autowired
+    RoleService roleService;
+
+    @Autowired
+    ApproverHeadcount headcount;
+
     private ApprovalHandOver handOver;
     private Person alice;
     private Person admin;
@@ -119,18 +141,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         when(holders.holders(any(), eq(ApprovalPermissions.DECIDE), anyInt()))
                 .thenReturn(Arrays.asList(bob.id(), carol.id()));
         arm();
-        jdbc.update(
-                "UPDATE plugin_install SET descriptor = ?::jsonb WHERE id = ?",
-                storedDescriptor(
-                        PROVIDER,
-                        Map.of(
-                                "approvalProvider",
-                                Map.of("approverPermission", APPROVE),
-                                "permissions",
-                                List.of(
-                                        Map.of("action", APPROVE, "description", "Approve", "scope", "cluster"),
-                                        Map.of("action", MANAGE, "description", "Manage", "scope", "global")))),
-                PROVIDER);
+        describeProvider(List.of());
         handOver = scopedBeans.stream()
                 .flatMap(beans -> beans.beansFor(PROVIDER).values().stream())
                 .filter(ApprovalHandOver.class::isInstance)
@@ -181,8 +192,80 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         return handOver.stage(offered);
     }
 
+    /** As an administrator's request does it once it may run, without the request. */
     private void switchOver() {
-        host.disable(PROVIDER, false, "tester", plugin -> policySwitch.requireReadyNow(plugin, false));
+        stopWith(cleared());
+    }
+
+    private Clearance cleared() {
+        Set<String> leaving = Set.of(PROVIDER);
+        return policySwitch.requireReady(leaving, false, policySwitch.follows(leaving));
+    }
+
+    private void stopWith(Clearance clearance) {
+        host.disable(PROVIDER, false, "tester", plugin -> policySwitch.requireReadyNow(plugin, clearance));
+    }
+
+    private void enableAgain() {
+        jdbc.update("UPDATE plugin_install SET status = 'active' WHERE id = ?", PROVIDER);
+    }
+
+    /** Policy, version and number as before, and it holds next to nothing. */
+    private void swapForWeakPolicies() {
+        handOver.withdraw();
+        handOver.stage(offer(new Policy(
+                PURGES,
+                List.of(
+                        version(1, "Purges", "no.longer.there"),
+                        new Version(
+                                2,
+                                false,
+                                WRITTEN.plusSeconds(2),
+                                null,
+                                "erin",
+                                "Purges",
+                                List.of("test.purge"),
+                                null,
+                                null,
+                                null,
+                                1_000_000_000,
+                                3600,
+                                0,
+                                false)))));
+    }
+
+    private void loses(Person person, String permission) {
+        jdbc.update(
+                "DELETE FROM role_permission WHERE action = ? AND role_id IN"
+                        + " (SELECT role_id FROM user_role WHERE user_id = ?)",
+                permission,
+                person.id());
+    }
+
+    private String detail(UUID id) {
+        return jdbc.queryForObject("SELECT outcome_detail FROM held_operation WHERE id = ?", String.class, id);
+    }
+
+    private String shown(UUID id) {
+        return jdbc.queryForObject("SELECT display::text FROM held_operation WHERE id = ?", String.class, id);
+    }
+
+    private void describeProvider(List<String> requires) {
+        jdbc.update(
+                "UPDATE plugin_install SET descriptor = ?::jsonb WHERE id = ?",
+                storedDescriptor(
+                        PROVIDER,
+                        Map.of(
+                                "requires",
+                                requires,
+                                "approvalProvider",
+                                Map.of("approverPermission", APPROVE),
+                                "permissions",
+                                List.of(
+                                        Map.of("action", APPROVE, "description", "Approve", "scope", "cluster"),
+                                        Map.of("action", MANAGE, "description", "Manage", "scope", "global"),
+                                        Map.of("action", EDIT, "description", "Edit", "scope", "global")))),
+                PROVIDER);
     }
 
     private Outlook outlook() {
@@ -281,7 +364,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     }
 
     @Test
-    void onlyTheEnabledProviderHandsOver() {
+    void aProviderThatIsNotEnabledHandsNothingOver() {
         jdbc.update("UPDATE plugin_install SET status = 'disabled' WHERE id = ?", PROVIDER);
 
         refused(() -> stage(purges()), ApprovalProblems.APPROVAL_HAND_OVER_REFUSED, PROVIDER);
@@ -326,6 +409,11 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
 
         handOver.withdraw();
 
+        assertThat(jdbc.queryForObject(
+                        "SELECT params::text FROM audit_event WHERE action = 'WITHDRAW_APPROVAL_POLICIES'"
+                                + " ORDER BY id DESC LIMIT 1",
+                        String.class))
+                .contains("Purges (2)", "system");
         assertThat(holding(bob)).doesNotContain(ApprovalPermissions.DECIDE, ApprovalPermissions.MANAGE);
         assertThat(holding(before)).as("it had this already").contains(ApprovalPermissions.DECIDE);
         assertThat(rows("approval_policy_staged") + rows("approval_hand_over")).isZero();
@@ -336,14 +424,11 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     void whoLostOrGotThePluginsPermissionSinceIsFollowedAtTheSwitch() {
         Person dave = newUser(APPROVE);
         stage(purges());
-        jdbc.update(
-                "DELETE FROM role_permission WHERE action = ? AND role_id IN"
-                        + " (SELECT role_id FROM user_role WHERE user_id = ?)",
-                APPROVE,
-                dave.id());
+        loses(dave, APPROVE);
         Person erin = newUser(APPROVE);
 
         assertThat(outlook().grants()).extracting(RoleGrant::permission).containsExactly(ApprovalPermissions.DECIDE);
+        assertThat(outlook().takenBack()).extracting(RoleGrant::permission).containsExactly(ApprovalPermissions.DECIDE);
         switchOver();
 
         assertThat(holding(dave)).doesNotContain(ApprovalPermissions.DECIDE);
@@ -392,7 +477,7 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
      * policies, or refused because the gate cannot tell; none may run.
      */
     @Test
-    void noChangeRunsUnheldAtTheMomentOfTheSwitch() throws Exception {
+    void noChangeAskedForAroundTheSwitchRunsUnheld() throws Exception {
         stage(purges());
         AtomicBoolean stop = new AtomicBoolean();
         AtomicInteger asked = new AtomicInteger();
@@ -510,19 +595,257 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
         jdbc.update("UPDATE plugin_install SET status = 'disabled' WHERE id = ?", PROVIDER);
         assertThat(armed()).isNull();
 
+        loses(carol, APPROVE);
+
         policySwitch.settle();
 
         assertThat(armed()).isEqualTo(BuiltInApprovalProvider.ID);
         assertThat(rows("approval_policy_staged")).isZero();
+        assertThat(holding(carol)).as("nobody was asked, so nobody loses it").contains(ApprovalPermissions.DECIDE);
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM inbox_item WHERE recipient_id = ? AND dedupe_key = ?",
+                        Long.class,
+                        bob.id(),
+                        "late-hand-over:" + PROVIDER))
+                .isEqualTo(1);
+    }
+
+    // ---- what was approved is what happens ---------------------------------------------------------------
+
+    @Test
+    void policiesSwappedAfterTheRequestRefuseIt() {
+        stage(purges());
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+        SecurityContextHolder.clearContext();
+        swapForWeakPolicies();
+
+        approve(bob, disabling);
+
+        awaitState(disabling, HeldState.REFUSED);
+        assertThat(armed()).isEqualTo(PROVIDER);
+    }
+
+    @Test
+    void policiesSwappedAfterTheRequestWasCheckedAgainStopItToo() {
+        stage(purges());
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+        AtomicBoolean swapped = new AtomicBoolean();
+        provider.duringRunCheck = () -> {
+            if (swapped.compareAndSet(false, true)) {
+                swapForWeakPolicies();
+            }
+        };
+
+        approve(bob, disabling);
+
+        awaitState(disabling, HeldState.FAILED);
+        assertThat(swapped).isTrue();
+        assertThat(detail(disabling)).contains("changed in the meantime");
+        assertThat(armed()).isEqualTo(PROVIDER);
+    }
+
+    @Test
+    void policiesSwappedJustBeforeTheTransactionStopItToo() {
+        stage(purges());
+        Clearance clearance = cleared();
+        swapForWeakPolicies();
+
+        assertThatThrownBy(() -> stopWith(clearance)).isInstanceOf(StalePreviewException.class);
+
+        assertThat(armed()).isEqualTo(PROVIDER);
+        assertThat(rows("approval_policy_version")).isZero();
+    }
+
+    @Test
+    void theRequestSaysWhatRolesGotAndWhatCannotBeKnown() {
+        stage(purges());
+
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+
+        assertThat(shown(disabling))
+                .contains("got at the hand-over", ApprovalPermissions.DECIDE, "cannot be told");
+    }
+
+    // ---- a plugin that is in the way ---------------------------------------------------------------------
+
+    @Test
+    void aPluginThatDoesNotSayWhetherItHoldsAnythingIsTakenToAndNotAskedInTheTransaction() {
+        AtomicInteger asked = new AtomicInteger();
+        CountDownLatch never = new CountDownLatch(1);
+        provider.duringEnforcing = () -> {
+            asked.incrementAndGet();
+            try {
+                never.await();
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        assertThat(outlook().holdsNow()).isTrue();
+        refused(this::cleared, ApprovalProblems.APPROVAL_UNHELD_UNCONFIRMED);
+        Clearance accepted =
+                policySwitch.requireReady(Set.of(PROVIDER), true, policySwitch.follows(Set.of(PROVIDER)));
+        int before = asked.get();
+        stopWith(accepted);
+
+        assertThat(asked).as("not again under the lock").hasValue(before);
+        assertThat(installs.findById(PROVIDER).orElseThrow().status()).isEqualTo(PluginInstallStatus.DISABLED);
+    }
+
+    @Test
+    void breakGlassStopsThePluginAlsoWhenNothingAboutPoliciesCanBeRead() {
+        stage(purges());
+        ReflectionTestUtils.setField(breakGlass, "reason", "INC-1");
+        signIn(admin);
+        for (String table : List.of("approval_policy_version", "approval_hand_over")) {
+            jdbc.execute("ALTER TABLE " + table + " RENAME TO " + table + "_away");
+        }
+        try {
+            administration.disable(PROVIDER, false, false);
+        } finally {
+            for (String table : List.of("approval_policy_version", "approval_hand_over")) {
+                jdbc.execute("ALTER TABLE " + table + "_away RENAME TO " + table);
+            }
+        }
+        assertThat(installs.findById(PROVIDER).orElseThrow().status()).isEqualTo(PluginInstallStatus.DISABLED);
+        assertThat(rows("approval_policy_staged")).as("it still waits").isEqualTo(2);
+
+        policySwitch.settle();
+        assertThat(armed()).isEqualTo(BuiltInApprovalProvider.ID);
+    }
+
+    @Test
+    void breakGlassTakesNoApproverAwayWhenTwoAreNeeded() {
+        stage(purges());
+        loses(carol, APPROVE);
+        refused(this::switchOver, ApprovalProblems.APPROVER_QUORUM);
+        assertThat(holding(carol)).as("rolled back").contains(ApprovalPermissions.DECIDE);
+
+        ReflectionTestUtils.setField(breakGlass, "reason", "INC-1");
+        switchOver();
+
+        assertThat(armed()).isEqualTo(BuiltInApprovalProvider.ID);
+        assertThat(holding(carol)).contains(ApprovalPermissions.DECIDE);
+    }
+
+    // ---- roles -------------------------------------------------------------------------------------------
+
+    @Test
+    void aRoleHeldOnOneClusterStaysOnThatCluster() {
+        Person local = newUser();
+        RoleEntity role = roles.save(new RoleEntity("role-" + UUID.randomUUID(), false));
+        rolePermissions.save(new RolePermissionEntity(role.getId(), APPROVE));
+        userRoles.save(new UserRoleEntity(
+                local.id(), role.getId(), Grant.ScopeType.CLUSTER.name(), UUID.randomUUID()));
+
+        stage(purges());
+
+        assertThat(holding(local)).contains(ApprovalPermissions.DECIDE);
+        assertThat(headcount.holders(ApprovalPermissions.DECIDE))
+                .contains(bob.id(), carol.id())
+                .doesNotContain(local.id());
+    }
+
+    @Test
+    void aCorrectedManagePermissionTakesBackWhatTheFirstOneGave() {
+        Person editor = newUser(EDIT);
+        Person both = newUser(EDIT, MANAGE);
+        stage(purges());
+        assertThat(holding(editor)).doesNotContain(ApprovalPermissions.MANAGE);
+
+        stage(new Policies(purges().policies(), purges().operationTypes(), EDIT, false));
+
+        assertThat(holding(bob)).doesNotContain(ApprovalPermissions.MANAGE);
+        assertThat(holding(editor)).contains(ApprovalPermissions.MANAGE);
+        assertThat(holding(both)).contains(ApprovalPermissions.MANAGE);
+        handOver.withdraw();
+        assertThat(holding(both)).doesNotContain(ApprovalPermissions.MANAGE);
+    }
+
+    @Test
+    void whatARoleHoldsAfterSomebodySavedItIsNotTakenBack() {
+        stage(purges());
+        UUID role = jdbc.queryForObject("SELECT role_id FROM user_role WHERE user_id = ?", UUID.class, bob.id());
+        String name = jdbc.queryForObject("SELECT name FROM role WHERE id = ?", String.class, role);
+        provider.decide = request -> new GateDecision.Allow(GateTestKit.POLICY);
+        signIn(admin);
+        roleService.update(role, new RoleRequest(name, holding(bob), false, false));
+        SecurityContextHolder.clearContext();
+
+        handOver.withdraw();
+
+        assertThat(holding(bob)).contains(ApprovalPermissions.DECIDE, ApprovalPermissions.MANAGE);
+        assertThat(holding(carol)).doesNotContain(ApprovalPermissions.DECIDE);
+    }
+
+    // ---- other ways to stop it ---------------------------------------------------------------------------
+
+    @Test
+    void uninstallingIsTheSwitchToo() {
+        stage(purges());
+
+        UUID uninstalling = hold(admin, () -> administration.uninstall(PROVIDER, false, false));
+        assertThat(shown(uninstalling)).contains("Purges", "the built-in approval policies");
+        approve(bob, uninstalling);
+
+        awaitState(uninstalling, HeldState.SUCCEEDED);
+        assertThat(installs.findById(PROVIDER).orElseThrow().status()).isEqualTo(PluginInstallStatus.UNINSTALLED);
+        assertThat(armed()).isEqualTo(BuiltInApprovalProvider.ID);
+    }
+
+    @Test
+    void stoppingWhatTheProviderDependsOnIsTheSwitchToo() {
+        String base = "gate-base-" + Long.toString(System.nanoTime(), 36);
+        installs.save(new PluginInstallEntity(
+                base,
+                "1.0.0",
+                "Acme",
+                pluginStore.put(base.getBytes()),
+                "tester",
+                storedDescriptor(base, Map.of())));
+        jdbc.update("UPDATE plugin_install SET status = 'active' WHERE id = ?", base);
+        describeProvider(List.of(base));
+        try {
+            signIn(admin);
+            refused(
+                    () -> administration.disable(base, true, false),
+                    ApprovalProblems.APPROVAL_UNHELD_UNCONFIRMED,
+                    PROVIDER);
+            stage(purges());
+            UUID disabling = hold(admin, () -> administration.disable(base, true, false));
+            approve(bob, disabling);
+
+            awaitState(disabling, HeldState.SUCCEEDED);
+            assertThat(armed()).isEqualTo(BuiltInApprovalProvider.ID);
+        } finally {
+            installs.deleteById(base);
+        }
     }
 
     // ---- going back ------------------------------------------------------------------------------------
 
     @Test
+    void disablingAgainAfterGoingBackNeedsANewHandOverOrAConfirmation() {
+        stage(purges());
+        switchOver();
+        enableAgain();
+
+        refused(this::switchOver, ApprovalProblems.APPROVAL_UNHELD_UNCONFIRMED, "has not handed over");
+        assertThat(armed()).isEqualTo(PROVIDER);
+
+        assertThat(stage(purges()).policies())
+                .as("nothing is new, and that is known now")
+                .extracting(PolicyResult::outcome)
+                .containsExactly(Outcome.UNCHANGED);
+        switchOver();
+        assertThat(armed()).isEqualTo(BuiltInApprovalProvider.ID);
+    }
+
+    @Test
     void afterGoingBackEachSideKeepsItsVersionsAndAConflictIsNamed() {
         stage(purges());
         switchOver();
-        jdbc.update("UPDATE plugin_install SET status = 'active' WHERE id = ?", PROVIDER);
+        enableAgain();
         assertThat(armed()).isEqualTo(PROVIDER);
 
         Result same = stage(purges());
@@ -642,14 +965,54 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     }
 
     @Test
-    void aPluginThatDeniesEverythingDoesNotStopTheHandOver() {
-        provider.decide = request -> new GateDecision.Deny("Not now");
-        assertThatThrownBy(() -> {
-                    signIn(alice);
-                    service.purge(new PurgeParams("orders", null));
-                })
+    void whoeverManagesPoliciesOnlyChangesNoRolesByAFile() {
+        ApprovalPolicyFile file = exportedPurges();
+        signIn(newUser(ApprovalPermissions.MANAGE));
+
+        assertThatThrownBy(() -> files.importPolicies(file, null, null, false, false))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThat(rows("approval_policy_staged")).isZero();
+
+        stage(purges());
+        signIn(newUser(ApprovalPermissions.MANAGE));
+        assertThatThrownBy(files::withdraw).isInstanceOf(AccessDeniedException.class);
+        assertThat(rows("approval_policy_staged")).isEqualTo(2);
+    }
+
+    @Test
+    void anEmptyEntryAmongTheTypesIsNamed() {
+        ApprovalPolicyFile file = exportedPurges();
+        Map<String, String> types = new HashMap<>();
+        types.put("acme:purge", null);
+
+        assertThatThrownBy(() -> files.importPolicies(file, types, null, false, true))
+                .isInstanceOfSatisfying(
+                        PolicyInvalidException.class,
+                        e -> assertThat(e.violations())
+                                .extracting(PolicyViolation::field)
+                                .containsExactly("operationTypes"));
+    }
+
+    /** As one does that no longer works: it lets nothing through but the request to stop it. */
+    @Test
+    void aPluginThatDeniesEverythingElseIsReplacedByAFile() {
+        ApprovalPolicyFile file = exportedPurges();
+        provider.decide = request -> request.type().equals("plugin.disable")
+                ? new GateDecision.Hold(GateTestKit.POLICY, Duration.ofHours(1), "someone else")
+                : new GateDecision.Deny("Not now");
+        signIn(alice);
+        assertThatThrownBy(() -> service.purge(new PurgeParams("orders", null)))
                 .isInstanceOf(OperationDeniedException.class);
 
-        assertThat(stage(purges()).stored()).isTrue();
+        signInManager();
+        assertThat(files.importPolicies(file, null, MANAGE, false, false).stored())
+                .isTrue();
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+        approve(bob, disabling);
+
+        awaitState(disabling, HeldState.SUCCEEDED);
+        assertThat(armed()).isEqualTo(BuiltInApprovalProvider.ID);
+        assertThat(hold(alice, () -> service.purge(new PurgeParams("orders", null))))
+                .isNotNull();
     }
 }

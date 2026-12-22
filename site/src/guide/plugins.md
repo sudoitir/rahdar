@@ -710,8 +710,8 @@ named `<plugin id>:<name>`, and no two operations share a type or a parameters r
   and what your operation types are called in Rahdar; call it again after each change. They wait, and decide from the moment
   the plugin is disabled. Roles that hold your approver permission get `approval:decide`. `preview` says what would happen,
   and `withdraw` takes it back. Call it from a job or a request, never while the plugin starts.
-- **Disabling a provider that holds something** needs `acceptUnheld=true` when no policy of it was handed over, because
-  nothing is held afterwards. `GET /api/v1/admin/plugins/{id}/removal` says what follows.
+- **Disabling a provider that holds something** needs `acceptUnheld=true` when it handed no policy over since it was enabled, because
+  Rahdar cannot tell what would run unheld. `GET /api/v1/admin/plugins/{id}/removal` says what follows.
 - Rahdar logs `approval-gate` at INFO when it boots and whenever the gate arms or disarms.
 
 **The approver's page.** Rahdar's own Approve and Reject sit on every request's page. A provider that
