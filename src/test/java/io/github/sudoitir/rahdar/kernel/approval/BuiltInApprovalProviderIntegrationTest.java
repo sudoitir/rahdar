@@ -695,7 +695,7 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
         hold(admin, () -> administration.enable(PROVIDER, false));
         assertLastTraits("plugin.enable", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
 
-        hold(admin, () -> administration.disable(other, true));
+        hold(admin, () -> administration.disable(other, true, false));
         assertLastTraits("plugin.disable", Trait.ACCESS_CONTROL);
     }
 
@@ -719,6 +719,8 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
         String id = "gate-back-" + Long.toString(System.nanoTime(), 36);
         pluginIds.add(id);
         activate(id, ApprovalProviderPlugin.jar(id, "1.0.0"));
+        // An enabled provider cannot be updated to a version that is none.
+        host.disable(id, false, "tester");
         activate(id, new PluginJarBuilder(id).descriptorField("version", "1.1.0"));
         Person admin = requester();
         enforce();

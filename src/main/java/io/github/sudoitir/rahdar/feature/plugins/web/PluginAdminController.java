@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.feature.plugins.web.PluginAdminViews.PluginPerm
 import io.github.sudoitir.rahdar.feature.plugins.web.PluginAdminViews.PluginPlanView;
 import io.github.sudoitir.rahdar.feature.plugins.web.PluginAdminViews.PluginProblemReasonView;
 import io.github.sudoitir.rahdar.feature.plugins.web.PluginAdminViews.PluginPurgePlanView;
+import io.github.sudoitir.rahdar.feature.plugins.web.PluginAdminViews.PluginRemovalView;
 import io.github.sudoitir.rahdar.feature.plugins.web.PluginAdminViews.PluginTableEstimateView;
 import io.github.sudoitir.rahdar.feature.plugins.web.PluginAdminViews.PluginTrustView;
 import io.github.sudoitir.rahdar.feature.plugins.web.PluginAdminViews.PluginUpdateView;
@@ -235,28 +236,43 @@ public class PluginAdminController {
         return plan(administration.rollback(id, acknowledge));
     }
 
-    /** Refused while other active plugins require it, unless {@code cascade} disables them too. */
+    /**
+     * What follows for approvals when the plugin is disabled or uninstalled: which policies take over, what would run
+     * unheld, which open requests are cancelled and what is in the way. {@code approvals} is null when it is not about them.
+     */
+    @GetMapping("/{id}/removal")
+    public PluginRemovalView removal(@PathVariable String id, @RequestParam(defaultValue = "false") boolean cascade) {
+        return PluginRemovalView.of(administration.approvalsWithout(id, cascade));
+    }
+
+    /**
+     * Refused while other active plugins require it, unless {@code cascade} disables them too. When it decides about
+     * approvals it is refused while the policies that take over could not work, and, unless {@code acceptUnheld} says so,
+     * when changes it holds now would run without approval.
+     */
     @HeldResponse
     @PostMapping("/{id}/disable")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void disable(
             HttpServletRequest request,
             @PathVariable String id,
-            @RequestParam(defaultValue = "false") boolean cascade) {
+            @RequestParam(defaultValue = "false") boolean cascade,
+            @RequestParam(defaultValue = "false") boolean acceptUnheld) {
         administration.requireStepUp(request);
-        administration.disable(id, cascade);
+        administration.disable(id, cascade, acceptUnheld);
     }
 
-    /** Stops and removes the plugin; its data stays until a purge. */
+    /** Stops and removes the plugin; its data stays until a purge. {@code acceptUnheld} is as for disabling it. */
     @HeldResponse
     @PostMapping("/{id}/uninstall")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void uninstall(
             HttpServletRequest request,
             @PathVariable String id,
-            @RequestParam(defaultValue = "false") boolean cascade) {
+            @RequestParam(defaultValue = "false") boolean cascade,
+            @RequestParam(defaultValue = "false") boolean acceptUnheld) {
         administration.requireStepUp(request);
-        administration.uninstall(id, cascade);
+        administration.uninstall(id, cascade, acceptUnheld);
     }
 
     /** Deletes an uninstalled plugin's data for good; {@code dryRun=true} only estimates it. */

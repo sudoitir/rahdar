@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.security.AccessChanges;
 import io.github.sudoitir.rahdar.kernel.security.AdministrationAudit;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
+import io.github.sudoitir.rahdar.kernel.security.RolePermissionsEdited;
 import io.github.sudoitir.rahdar.kernel.security.SecurityProblems;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
@@ -34,6 +35,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -63,6 +65,7 @@ public class RoleService {
     private final OperationGate gate;
     private final GatedWrites writes;
     private final AccessStates states;
+    private final ApplicationEventPublisher events;
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
     @Transactional(readOnly = true)
@@ -178,6 +181,7 @@ public class RoleService {
             role.setTeamAssignable(request.teamAssignable());
             rolePermissions.deleteByIdRoleId(roleId);
             savePermissions(roleId, request.permissions());
+            events.publishEvent(new RolePermissionsEdited(roleId));
         }
         role.setRequiresMfa(request.requiresMfa());
         roles.save(role);

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.stream.Collectors;
 
 /** What a change of a policy says to whoever approves it, field by field. */
 final class PolicyRows {
@@ -28,6 +29,14 @@ final class PolicyRows {
                 .stream()
                 .filter(row -> !Objects.equals(row.from(), row.to()))
                 .toList();
+    }
+
+    /** Everything a policy says but its name, in one line. */
+    static String sentence(PolicyDraft policy) {
+        return changed(null, policy).stream()
+                .skip(1)
+                .map(row -> row.label() + ": " + row.to())
+                .collect(Collectors.joining("; "));
     }
 
     private static DisplayRow row(

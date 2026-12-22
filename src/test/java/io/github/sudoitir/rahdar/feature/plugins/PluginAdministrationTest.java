@@ -11,6 +11,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginInstallers;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginLicenseStore;
@@ -59,7 +60,8 @@ class PluginAdministrationTest {
                 mock(RahdarRestart.class),
                 mock(PluginTrust.class),
                 licenses,
-                mock(OperationGate.class));
+                mock(OperationGate.class),
+                mock(ApprovalSwitch.class));
     }
 
     @Test

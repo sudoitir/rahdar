@@ -2644,6 +2644,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approval-policies/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["approvalPolicyImportPolicies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts/{seq}/notes": {
         parameters: {
             query?: never;
@@ -4964,6 +4980,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approval-policies/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["approvalPolicyExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/alerts/{seq}": {
         parameters: {
             query?: never;
@@ -5068,6 +5100,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["pluginAdminGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/plugins/{id}/removal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["pluginAdminRemoval"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5423,6 +5471,22 @@ export interface paths {
         put?: never;
         post?: never;
         delete: operations["mfaRevokeTrustedDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approval-policies/hand-over": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["approvalPolicyWithdraw"];
         options?: never;
         head?: never;
         patch?: never;
@@ -9382,6 +9446,110 @@ export interface components {
             provider?: string | null;
             username: string;
             password: string;
+        };
+        ApprovalPolicyFile: {
+            /** @enum {string} */
+            format: "approval-policies";
+            /**
+             * Format: int32
+             * @description The version of the format: 1.
+             */
+            formatVersion: number;
+            /**
+             * Format: date-time
+             * @description When it was exported. Not read by an import.
+             */
+            exportedAt?: string;
+            policies: components["schemas"]["ApprovalPolicyFilePolicy"][];
+            /** @description Reserved for which channels are told about requests. An import does not read it yet and says how many entries it passed over. */
+            notificationRoutes?: {
+                [key: string]: unknown;
+            }[] | null;
+        };
+        ApprovalPolicyFilePolicy: {
+            /**
+             * Format: uuid
+             * @description The id the policy keeps.
+             */
+            id: string;
+            /** @description Every version, in any order. The one with the highest number is the policy. */
+            versions: components["schemas"]["ApprovalPolicyFileVersion"][];
+        };
+        ApprovalPolicyFileVersion: {
+            /**
+             * Format: int32
+             * @description From 1.
+             */
+            version: number;
+            /** @description Whether this version is the policy's deletion. False when absent. */
+            deleted?: boolean;
+            /** Format: date-time */
+            changedAt: string;
+            /**
+             * Format: uuid
+             * @description The account that wrote it, if this installation knows it.
+             */
+            changedById?: string | null;
+            /** @description The user name of whoever wrote it. */
+            changedBy: string;
+            /** @description What it says; for a deletion, what it said until then. */
+            policy: components["schemas"]["ApprovalPolicyRequest"];
+        };
+        ApprovalPolicyImportRequest: {
+            file: components["schemas"]["ApprovalPolicyFile"];
+            /** @description What operation types in the file are called here, exact or prefix*, such as the ones a plugin named after itself. A type that is not listed stays as it is. */
+            operationTypes?: {
+                [key: string]: string;
+            };
+            /** @description While a plugin decides: its permission whose holders manage policies. They get approval:manage where they hold it. The plugin's approvers get approval:decide in any case. */
+            managePermission?: string | null;
+            /** @description Take the other policies when one cannot be taken. False when absent. */
+            leaveOutInvalid?: boolean;
+        };
+        ApprovalPolicyImportView: {
+            /** @description Whether the policies wait: a plugin decides now, and they take over when it is disabled. */
+            staged: boolean;
+            /** @description False for a dry run. */
+            stored: boolean;
+            policies: components["schemas"]["ImportedPolicyView"][];
+            /** @description The roles that get a permission because they hold the plugin's. */
+            grants: components["schemas"]["ImportedGrantView"][];
+            /**
+             * Format: int32
+             * @description Entries of notificationRoutes, which are not read yet.
+             */
+            notificationRoutesPassedOver: number;
+        };
+        ImportedGrantView: {
+            /** Format: uuid */
+            roleId: string;
+            role: string;
+            heldPermission: string;
+            permission: string;
+            /**
+             * Format: int32
+             * @description How many users are granted the role directly.
+             */
+            users: number;
+        };
+        ImportedPolicyView: {
+            /** Format: uuid */
+            id?: string | null;
+            name?: string | null;
+            /**
+             * Format: int32
+             * @description The version that will decide, or for one left out the newest in the file.
+             */
+            version: number;
+            /** @enum {string} */
+            outcome: "NEW" | "EXTENDED" | "UNCHANGED" | "NEWER_HERE" | "LEFT_OUT";
+            /**
+             * Format: int32
+             * @description How many versions are new here.
+             */
+            versionsAdded: number;
+            /** @description Why it is left out. */
+            reason?: string | null;
         };
         NoteRequest: {
             text: string;
@@ -14077,10 +14245,10 @@ export interface components {
              */
             requestId: string;
             /** @enum {string} */
-            type: "approval-policy.create" | "approval-policy.update" | "approval-policy.delete";
+            type: "approval-policy.create" | "approval-policy.update" | "approval-policy.delete" | "approval-policy.import";
             /**
              * Format: uuid
-             * @description The policy it changes; null for a new one.
+             * @description The policy it changes; null for a new one and for an import.
              */
             policyId?: string | null;
             summary: string;
@@ -14173,6 +14341,53 @@ export interface components {
             allowedAt?: string | null;
             command: string;
             unreleased: string[];
+        };
+        CancelledRequestView: {
+            /** Format: uuid */
+            id: string;
+            type: string;
+            summary: string;
+            requestedBy: string;
+            /** Format: date-time */
+            requestedAt: string;
+        };
+        PluginApprovalsView: {
+            pluginId: string;
+            holdsNow: boolean;
+            needsConfirmation: boolean;
+            policies: components["schemas"]["PolicyTakingOverView"][];
+            notTaken: components["schemas"]["PolicyNotTakenView"][];
+            given: components["schemas"]["PluginRoleGrantView"][];
+            grants: components["schemas"]["PluginRoleGrantView"][];
+            takenBack: components["schemas"]["PluginRoleGrantView"][];
+            openRequests: components["schemas"]["CancelledRequestView"][];
+            obstacles: components["schemas"]["PluginProblemReasonView"][];
+            /** Format: date-time */
+            handedOverAt?: string | null;
+            handedOverBy?: string | null;
+        };
+        PluginRemovalView: {
+            approvals?: components["schemas"]["PluginApprovalsView"] | null;
+        };
+        PluginRoleGrantView: {
+            /** Format: uuid */
+            roleId: string;
+            role: string;
+            permission: string;
+        };
+        PolicyNotTakenView: {
+            /** Format: uuid */
+            id?: string | null;
+            name?: string | null;
+            reason: string;
+        };
+        PolicyTakingOverView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: int32 */
+            version: number;
+            says: string;
         };
         PagedViewAuditEventView: {
             data: components["schemas"]["AuditEventView"][];
@@ -28773,6 +28988,81 @@ export interface operations {
             };
         };
     };
+    approvalPolicyImportPolicies: {
+        parameters: {
+            query?: {
+                dryRun?: boolean;
+            };
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalPolicyImportRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalPolicyImportView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     alertAnswersNote: {
         parameters: {
             query?: never;
@@ -28965,6 +29255,7 @@ export interface operations {
         parameters: {
             query?: {
                 cascade?: boolean;
+                acceptUnheld?: boolean;
             };
             header?: {
                 /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
@@ -29297,6 +29588,7 @@ export interface operations {
         parameters: {
             query?: {
                 cascade?: boolean;
+                acceptUnheld?: boolean;
             };
             header?: {
                 /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
@@ -38409,6 +38701,61 @@ export interface operations {
             };
         };
     };
+    approvalPolicyExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["ApprovalPolicyFile"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     alertAnswersDetail: {
         parameters: {
             query?: never;
@@ -38773,6 +39120,65 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PluginView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    pluginAdminRemoval: {
+        parameters: {
+            query?: {
+                cascade?: boolean;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PluginRemovalView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -40229,6 +40635,62 @@ export interface operations {
             path: {
                 id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    approvalPolicyWithdraw: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
