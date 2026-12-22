@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.triage.mcp;
 
 import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.alerting.AlertPermissions;
 import io.github.sudoitir.rahdar.feature.alerting.AlertService;
 import io.github.sudoitir.rahdar.feature.events.BrokerEventQuery;
@@ -24,6 +25,7 @@ import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
 import io.github.sudoitir.rahdar.platform.mcp.McpProperties;
 import io.github.sudoitir.rahdar.platform.mcp.McpResources;
 import io.github.sudoitir.rahdar.platform.mcp.McpViews;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.time.Instant;
@@ -61,6 +63,7 @@ public class TriageMcpTools {
     private final ClockOffsetService clocks;
     private final McpResources resources;
     private final UnattendedQueues unattended;
+    private final QuietMarks marks;
 
     /**
      * Cluster health and single-subscription diagnosis behind one optional argument
@@ -229,8 +232,14 @@ public class TriageMcpTools {
                 health.nodesPresent(),
                 health.nodesTotal(),
                 dlq,
+                quietMark(clusterId, subscriptionId),
                 findings,
                 recent);
+    }
+
+    private McpViews.QuietMark quietMark(UUID clusterId, String subscriptionId) {
+        QuietMarks.Mark mark = marks.of(clusterId).get(ResourceIds.subjectOf(ResourceId.parse(subscriptionId)));
+        return mark == null ? null : new McpViews.QuietMark(mark.quietUpTo(), mark.note(), mark.by(), mark.at());
     }
 
     private enum LogSource {

@@ -154,7 +154,7 @@ export function FindingCard({
         </span>
       </button>
       {open ? (
-        <Stack gap="xs" id={bodyId} className={classes.body}>
+        <Stack gap="sm" id={bodyId} className={classes.body}>
           <div className={classes.meta}>
             {f.code}
             {f.stale ? ' · not re-checked by the last review: its node did not answer' : ''}

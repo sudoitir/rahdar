@@ -77,7 +77,7 @@ function InspectorActions({
     );
   }
   return (
-    <Group gap="xs">
+    <Group gap="sm">
       <PermissionGate verdict={writeGate} what={`editing ${node.kind} ${node.name}`}>
         <Button
           variant="default"

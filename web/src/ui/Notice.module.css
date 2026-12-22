@@ -6,8 +6,8 @@
   align-items: flex-start;
   gap: var(--mantine-spacing-xs);
   min-inline-size: 0;
-  padding-block: var(--mantine-spacing-sm);
-  padding-inline: var(--mantine-spacing-md);
+  padding-block: var(--mantine-spacing-md);
+  padding-inline: var(--mantine-spacing-lg);
   border: var(--as-border-w) solid var(--as-border);
   border-inline-start: var(--as-border-w-strong) solid var(--as-border-strong);
   border-radius: var(--as-radius-surface);
@@ -44,5 +44,6 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
+  margin-block-start: var(--mantine-spacing-xs);
 }

@@ -2,6 +2,7 @@ import { ActionIcon, Button, Switch } from '@mantine/core';
 import { IconPencil, IconTrash } from '@tabler/icons-react';
 
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
+import { MiddleTruncate } from '../../ui/table/index.ts';
 import type { FindingView, RuleView } from './api.ts';
 import classes from './Governance.module.css';
 import { fieldOf, statusLabel, targetLabel } from './words.ts';
@@ -16,7 +17,7 @@ export function SelectorCell({ rule: r }: Readonly<{ rule: RuleView }>) {
   return (
     <span className={classes.lines}>
       <span className={classes.inline}>
-        <code>{r.selector}</code>
+        <MiddleTruncate text={r.selector} />
         {r.builtin ? <StatusBadge>built-in</StatusBadge> : null}
         {r.exception ? <StatusBadge>dismissed finding</StatusBadge> : null}
       </span>
@@ -50,7 +51,7 @@ export function RuleEnabled({ rule, controls }: Readonly<{ rule: RuleView; contr
 
 /** Edit and Delete, or the statement that a built-in rule has neither. */
 export function RuleChanges({ rule, controls }: Readonly<{ rule: RuleView; controls: RuleControls }>) {
-  if (rule.builtin) return <span className={classes.note}>Can be disabled, not deleted.</span>;
+  if (rule.builtin) return <span className={classes.note}>Cannot be deleted</span>;
   return (
     <span className={classes.controls}>
       <ActionIcon

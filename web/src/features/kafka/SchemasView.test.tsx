@@ -67,12 +67,12 @@ describe('schema subjects', () => {
     expect(await screen.findByRole('button', { name: 'Register a schema' })).toBeDisabled();
   });
 
-  it('teaches what a subject is and offers Register when the list is empty', async () => {
+  it('says how the first subject is made and offers Register when the list is empty', async () => {
     serve(cursorPaged([]));
     renderAppAt('/clusters/k1/kafka/schemas');
 
     expect(await screen.findByText('No subjects')).toBeInTheDocument();
-    expect(screen.getByText(/named schema/)).toBeInTheDocument();
+    expect(screen.getByText(/Register a schema to create the first one/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Register a schema' })).toBeEnabled();
   });
 
@@ -148,7 +148,7 @@ describe('schema subjects', () => {
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/schemas');
 
-    expect(await screen.findByText(/The review shows the current level/)).toBeInTheDocument();
+    expect(await screen.findByText(/The review shows the current one/)).toBeInTheDocument();
     expect(screen.queryByText('Read in the review, before anything is written.')).not.toBeInTheDocument();
     await user.click(screen.getByRole('combobox', { name: 'New level' }));
     await user.click(await screen.findByRole('option', { name: 'FULL' }));

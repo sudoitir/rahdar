@@ -181,7 +181,7 @@ export interface KeyVersionRows {
 /** The key versions' columns: the version is never hidden, nor the state that says what to do about it. */
 export function keyVersionColumns({ state, stored }: KeyVersionRows): Column<number>[] {
   return [
-    { id: 'version', header: 'Key version', accessor: (v) => v, kind: 'number', priority: 'essential' },
+    { id: 'version', header: 'Key version', accessor: String, kind: 'number', priority: 'essential' },
     { id: 'state', header: 'State', accessor: state, kind: 'text', wrap: true, priority: 'essential' },
     { id: 'stored', header: 'Stored secrets', accessor: stored, kind: 'number', priority: 'essential' },
   ];

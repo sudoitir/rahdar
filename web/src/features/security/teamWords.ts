@@ -1,9 +1,10 @@
 import type { ApiError } from '../../kernel/api/request.ts';
 import type { PatternConflict, PatternKind } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** A count with its noun, `1 pattern` or `3 patterns`. */
 export function countOf(count: number, noun: string, plural = `${noun}s`): string {
-  return `${count} ${count === 1 ? noun : plural}`;
+  return `${formatNumber(count)} ${count === 1 ? noun : plural}`;
 }
 
 export const KIND_WORDS: Record<PatternKind, string> = {

@@ -74,7 +74,7 @@ export function LogCopyDeadLetter({ clusterId, destination }: Readonly<SlotProps
   const blocked = gate.kind === 'blocked';
 
   return (
-    <Group gap="xs" wrap="nowrap">
+    <Group gap="sm" wrap="nowrap">
       <PermissionGate verdict={gate} what={`re-driving ${destination.name}`}>
         <Button
           size="compact-xs"

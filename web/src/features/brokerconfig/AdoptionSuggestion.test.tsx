@@ -14,7 +14,13 @@ const UNDECLARED = declaration({ declared: false, revision: 0, document: EMPTY }
 
 function Harness({ d, canWrite = true }: Readonly<{ d: ConfigDeclarationView; canWrite?: boolean }>) {
   return (
-    <AdoptionSuggestion declaration={d} onAdopt={() => {}} canWrite={canWrite} blockedReason="Needs permission." />
+    <AdoptionSuggestion
+      title="Nothing is declared for this cluster yet"
+      declaration={d}
+      onAdopt={() => {}}
+      canWrite={canWrite}
+      blockedReason="Needs permission."
+    />
   );
 }
 
@@ -31,9 +37,9 @@ describe('AdoptionSuggestion', () => {
 
     expect(await screen.findByText('0 entries would be declared')).toBeInTheDocument();
     // The offer is for a cluster registered without the adoption, and says so.
-    expect(screen.getByText(/This cluster was registered without adopting its configuration/)).toBeInTheDocument();
+    expect(screen.getByText(/Adopt what the .*live nodes? runs? as revision 1/)).toBeInTheDocument();
     expect(
-      screen.getByRole('heading', { level: 2, name: 'Adopt what this cluster runs as revision 1' }),
+      screen.getByRole('heading', { level: 2, name: 'Nothing is declared for this cluster yet' }),
     ).toBeInTheDocument();
     rerender(<Harness d={{ ...UNDECLARED, note: 'touched' }} />);
     await new Promise((r) => setTimeout(r, 50));
@@ -50,9 +56,7 @@ describe('AdoptionSuggestion', () => {
     renderWithProviders(<Harness d={UNDECLARED} />);
 
     await user.click(await screen.findByRole('button', { name: /Why does Rahdar not do this for me/ }));
-    expect(
-      await screen.findByText(/Rahdar adopts only when an operator says so: when registering a cluster, or here/),
-    ).toBeInTheDocument();
+    expect(await screen.findByText(/Only an operator can say that/)).toBeInTheDocument();
   });
 
   it('keeps the adopt control visible and states why it is unavailable without the permission', async () => {
@@ -87,10 +91,9 @@ describe('AdoptionSuggestion', () => {
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
   });
 
-  it('shows nothing when no node is live, so there is nothing to read', () => {
-    const { container } = renderWithProviders(
-      <Harness d={{ ...UNDECLARED, nodes: UNDECLARED.nodes.map((n) => ({ ...n, live: false })) }} />,
-    );
-    expect(container.querySelector('section')).toBeNull();
+  it('offers no adoption when no node is live, and still says how to declare', () => {
+    renderWithProviders(<Harness d={{ ...UNDECLARED, nodes: UNDECLARED.nodes.map((n) => ({ ...n, live: false })) }} />);
+    expect(screen.queryByRole('button', { name: /adopt/ })).toBeNull();
+    expect(screen.getByText(/^Import a broker\.xml, or add an entry below/)).toBeInTheDocument();
   });
 });

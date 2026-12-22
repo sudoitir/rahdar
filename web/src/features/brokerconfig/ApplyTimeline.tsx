@@ -2,6 +2,7 @@ import { Group, Progress, Stack, Text } from '@mantine/core';
 
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { ApplyProgress } from './applyProgress.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** The bar takes the semantic tone of a phase that is not going well; the phase is also said in words. */
 const PROGRESS_COLOR = { danger: 'var(--as-danger)', warning: 'var(--as-warning)' } as const;
@@ -47,7 +48,7 @@ export function ApplyTimeline({ progress }: Readonly<{ progress: ApplyProgress[]
               <StatusBadge tone={phase.tone ?? 'neutral'}>{phase.text}</StatusBadge>
               {p.total > 0 ? (
                 <Text size="sm" c="dimmed" component="span">
-                  step {Math.min(p.done, p.total)} of {p.total}
+                  step {formatNumber(Math.min(p.done, p.total))} of {formatNumber(p.total)}
                 </Text>
               ) : null}
             </Group>

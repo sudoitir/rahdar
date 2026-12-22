@@ -69,40 +69,38 @@ export function SubscriptionDetailDrawer({
       ) : null}
       {subscription ? (
         <Stack gap="md">
-          <Group gap="xs" justify="space-between">
-            <Group gap="xs">
-              <StatusBadge>{routingTypeOf(subscription).toLowerCase()}</StatusBadge>
-              <StatusBadge>{subscription.durable ? 'durable' : 'non-durable'}</StatusBadge>
-              {subscription.clusterWide ? null : (
-                <StatusBadge>{`${subscription.nodesPresent}/${subscription.nodesTotal} nodes`}</StatusBadge>
-              )}
-              <OwnerChip team={subscription.ownerTeam} />
-            </Group>
-            <Group gap="xs">
+          <Group gap="sm">
+            <StatusBadge>{routingTypeOf(subscription).toLowerCase()}</StatusBadge>
+            <StatusBadge>{subscription.durable ? 'durable' : 'non-durable'}</StatusBadge>
+            {subscription.clusterWide ? null : (
+              <StatusBadge>{`${subscription.nodesPresent}/${subscription.nodesTotal} nodes`}</StatusBadge>
+            )}
+            <OwnerChip team={subscription.ownerTeam} />
+          </Group>
+          {/* Every action on one line: where to read its messages first, then what changes it. */}
+          <Group gap="sm" align="flex-start">
+            <Button
+              size="xs"
+              variant="default"
+              component={Link}
+              to={`/clusters/${clusterId}/subscriptions/${encodeURIComponent(subscriptionRef(subscription))}/messages`}
+              onClick={onClose}
+            >
+              Browse messages
+            </Button>
+            {searchable && cluster.data ? (
               <Button
                 size="xs"
                 variant="default"
                 component={Link}
-                to={`/clusters/${clusterId}/subscriptions/${encodeURIComponent(subscriptionRef(subscription))}/messages`}
+                {...searchLocation(cluster.data.name, subscription.name)}
                 onClick={onClose}
               >
-                Browse messages
+                Search messages
               </Button>
-              {searchable && cluster.data ? (
-                <Button
-                  size="xs"
-                  variant="default"
-                  component={Link}
-                  {...searchLocation(cluster.data.name, subscription.name)}
-                  onClick={onClose}
-                >
-                  Search messages
-                </Button>
-              ) : null}
-            </Group>
+            ) : null}
+            <SubscriptionLifecycleActions clusterId={clusterId} subscription={subscription} onClose={onClose} />
           </Group>
-
-          <SubscriptionLifecycleActions clusterId={clusterId} subscription={subscription} onClose={onClose} />
 
           {subscription.clusterWide ? null : (
             <Section title="Per node" headingLevel={3}>

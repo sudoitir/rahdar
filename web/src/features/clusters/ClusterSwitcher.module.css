@@ -5,7 +5,7 @@
   align-items: center;
   gap: var(--mantine-spacing-xs);
   box-sizing: border-box;
-  block-size: var(--as-control-h-xs);
+  block-size: var(--as-control-h);
   min-inline-size: 9rem;
   /* Short of the search, with room between them, however long the cluster's name. */
   max-inline-size: 24rem;

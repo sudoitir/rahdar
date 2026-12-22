@@ -34,7 +34,7 @@ export function ArtemisEndpoints({
     <>
       <TextInput
         label="Broker management URL"
-        description={`One is enough: Rahdar finds the rest of the cluster from it. For example: ${EXAMPLE}`}
+        description={`One is enough; Rahdar finds the rest. For example: ${EXAMPLE}`}
         {...form.getInputProps('seed')}
       />
       {f.moreSeeds.map((row, i) => (
@@ -56,7 +56,7 @@ export function ArtemisEndpoints({
       <Button
         variant="subtle"
         size="compact-sm"
-        className={classes.start}
+        className={classes.startText}
         onClick={() => form.insertListItem('moreSeeds', newSeedRow())}
       >
         Add another seed
@@ -72,14 +72,14 @@ export function ArtemisEndpoints({
           ))}
         </Text>
       ) : null}
-      <Text size="sm" fw="strong">
+      <Text size="sm" fw="strong" className={classes.fieldsTitle}>
         Management account
       </Text>
       <FieldRow>
         <TextInput label="Username" autoComplete="off" {...form.getInputProps('username')} />
         <PasswordInput label="Password" autoComplete="off" {...form.getInputProps('password')} />
       </FieldRow>
-      <Text size="sm" fw="strong">
+      <Text size="sm" fw="strong" className={classes.fieldsTitle}>
         Core account
       </Text>
       <FieldRow>
@@ -95,7 +95,7 @@ export function ArtemisEndpoints({
       <Button
         variant="subtle"
         size="compact-sm"
-        className={classes.start}
+        className={classes.startText}
         onClick={() => onAdvancedOpen(!advancedOpen)}
         aria-expanded={advancedOpen}
         leftSection={
@@ -113,7 +113,7 @@ export function ArtemisEndpoints({
         <div className={classes.form}>
           <TextInput
             label="Management URL pattern"
-            description="How Rahdar finds each other node's management URL: its host replaces {host}. A broker answering there is accepted only when it is that node."
+            description="Each node's host replaces {host}. A broker answering there is accepted only when it is that node."
             value={patternOf(f)}
             onChange={(event) => form.setFieldValue('pattern', event.currentTarget.value)}
             error={form.errors.pattern}

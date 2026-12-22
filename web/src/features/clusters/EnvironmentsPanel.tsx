@@ -1,10 +1,11 @@
 import { useCallback, useMemo, useState } from 'react';
-import { Button, ColorInput, Modal, NumberInput, Stack, TextInput } from '@mantine/core';
+import { Button, ColorInput, Modal, NumberInput, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
 import { ApiError } from '../../kernel/api/request.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
+import { DialogActions } from '../../ui/DialogActions.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid, serverFieldErrors } from '../../ui/formErrors.ts';
@@ -18,7 +19,6 @@ import {
   useUpdateEnvironment,
   type EnvironmentView,
 } from './api.ts';
-import classes from './Clusters.module.css';
 import { environmentColumns } from './environmentColumns.tsx';
 
 const CREATE: ActionVerb = { verb: 'Create', past: 'Created', progressive: 'Creating' };
@@ -60,15 +60,7 @@ export function EnvironmentsPanel() {
   const columns = useMemo(() => environmentColumns(openEdit, askDelete), [openEdit, askDelete]);
 
   return (
-    <Section
-      title="Environments"
-      description={`${rows.length} environment${rows.length === 1 ? '' : 's'}. An environment groups clusters, such as production or staging.`}
-      actions={
-        <Button size="xs" onClick={openNew}>
-          New environment
-        </Button>
-      }
-    >
+    <Section title="Environments" description="An environment groups clusters, such as production or staging.">
       <DataTable
         variant="static"
         label="Environments"
@@ -77,6 +69,14 @@ export function EnvironmentsPanel() {
         data={rows}
         rowKey={(e) => e.id}
         height={{ maxRows: 12 }}
+        toolbar={{
+          end: environments.data ? (
+            <Text size="sm" c="dimmed">
+              {rows.length} environment{rows.length === 1 ? '' : 's'}
+            </Text>
+          ) : undefined,
+          primary: <Button onClick={openNew}>New environment</Button>,
+        }}
         loading={mayRead && environments.isPending}
         error={
           mayRead ? (
@@ -91,7 +91,7 @@ export function EnvironmentsPanel() {
           <EmptyState
             kind="empty"
             title="No environments yet"
-            description="An environment groups clusters, such as production or staging, and marks them in the cluster list. Create one, then assign a cluster to it from the cluster's own settings."
+            description="Create one, then assign a cluster to it from the cluster's own settings."
             action={
               <Button size="xs" onClick={openNew}>
                 New environment
@@ -206,9 +206,14 @@ function EnvironmentEditor({
           {...form.getInputProps('sortOrder')}
         />
         {failure ? <ErrorState variant="inline" error={failure} /> : null}
-        <Button type="submit" loading={create.isPending || update.isPending} className={classes.start}>
-          Save
-        </Button>
+        <DialogActions>
+          <Button variant="default" onClick={onDone}>
+            Cancel
+          </Button>
+          <Button type="submit" loading={create.isPending || update.isPending}>
+            Save
+          </Button>
+        </DialogActions>
       </Stack>
     </form>
   );

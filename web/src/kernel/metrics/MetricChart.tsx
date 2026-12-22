@@ -4,14 +4,13 @@ import { CHART_HEIGHT_PX, ChartPanel } from './ChartPanel.tsx';
 import { formatCount, formatRate, mergeByTimestamp, rangeGrid } from './axis.ts';
 import { usePluginSeries } from './pluginSeries.ts';
 import { TimeChart } from './TimeChart.tsx';
-
-const PERCENT = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+import { formatPercent } from '../../ui/number.ts';
 
 const UNITS: Record<string, { label: string; format: (v: number) => string }> = {
   count: { label: 'count', format: formatCount },
   per_second: { label: 'per second', format: formatRate },
   ms: { label: 'ms', format: formatRate },
-  ratio: { label: 'share', format: (v) => PERCENT.format(v) },
+  ratio: { label: 'share', format: (v) => formatPercent(v) },
 };
 
 /**

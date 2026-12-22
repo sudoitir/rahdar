@@ -5,6 +5,7 @@ import type { DescriptionItem } from '../../ui/DescriptionList.tsx';
 import { useCan } from '../auth/useCan.ts';
 import type { HeldOperationDetail } from './api.ts';
 import { effectLabel, waitLabel } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 type PolicyRule = NonNullable<HeldOperationDetail['policyRule']>;
 
@@ -46,7 +47,7 @@ function growth({ effect }: HeldOperationDetail, rule: PolicyRule): Pick<Descrip
   const most = growthLimit(effect.count, rule.tolerancePct);
   return {
     value: `Up to ${effectLabel({ count: most, unit: effect.unit })}`,
-    hint: `${effect.count.toLocaleString('en-US')} as approved, plus ${rule.tolerancePct}%`,
+    hint: `${formatNumber(effect.count)} as approved, plus ${rule.tolerancePct}%`,
   };
 }
 

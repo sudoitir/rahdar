@@ -6,7 +6,7 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
-  min-block-size: var(--as-control-h-xs);
+  min-block-size: var(--as-control-h);
 }
 
 .cost {
@@ -35,7 +35,7 @@
   flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
   margin-inline-start: auto;
 }
 

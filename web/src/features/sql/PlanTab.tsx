@@ -6,8 +6,7 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { Section } from '../../ui/Section.tsx';
 import type { SearchClusterPlan, SearchEstimate, SearchPlan } from './api.ts';
 import { SYSTEM_WORD } from './scopeLabels.ts';
-
-const number = new Intl.NumberFormat('en-US');
+import { formatNumber } from '../../ui/number.ts';
 
 const SOURCE_WORD = { BROKER: 'Live', INDEX: 'Index', MIXED: 'Mixed' } as const;
 const TIME_BOUND_WORD = {
@@ -20,7 +19,7 @@ const TIME_BOUND_WORD = {
 function estimateWords(e: SearchEstimate): string {
   return e.messages === null
     ? `Estimate unavailable${e.unavailableReason ? `: ${e.unavailableReason}` : ''}`
-    : `About ${number.format(e.messages)} messages`;
+    : `About ${formatNumber(e.messages)} messages`;
 }
 
 function codes(items: readonly string[]) {

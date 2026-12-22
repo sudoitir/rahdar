@@ -100,7 +100,7 @@ describe('FlowMonitorPane with nothing selected', () => {
     expect(within(grid).getByText('12.5')).toBeInTheDocument();
     // A rate not measured yet is said to be, and an unreachable node's figures are unknown, never 0.
     expect(within(grid).getAllByText('measuring…')).toHaveLength(3);
-    expect(within(grid).getAllByText('did not answer')).toHaveLength(2);
+    expect(within(grid).getAllByText('no answer')).toHaveLength(2);
     expect(within(grid).getAllByText('unknown')).toHaveLength(10);
     // A node with an id and no name, or a name and no id, still gets a row.
     expect(within(grid).getByText('node-d')).toBeInTheDocument();
@@ -149,7 +149,7 @@ describe('FlowMonitorPane with a subscription selected', () => {
         .getAllByRole('columnheader')
         .map((h) => h.textContent),
     ).toEqual(expect.arrayContaining(['Node', 'Backlog', 'Consumers', 'In/s', 'Out/s']));
-    expect(within(grid).getByText('did not answer')).toBeInTheDocument();
+    expect(within(grid).getByText('no answer')).toBeInTheDocument();
 
     await user.click(within(region).getByRole('button', { name: 'Clear selection' }));
     expect(onClear).toHaveBeenCalledTimes(1);

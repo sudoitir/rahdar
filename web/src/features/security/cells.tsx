@@ -1,5 +1,5 @@
-import { ActionIcon, Button, Group, Stack, Switch, Text } from '@mantine/core';
-import { IconPencil, IconTrash, IconX } from '@tabler/icons-react';
+import { ActionIcon, Button, Group, Stack, Switch, Text, Tooltip } from '@mantine/core';
+import { IconDevices, IconPencil, IconShieldSearch, IconTrash, IconX } from '@tabler/icons-react';
 
 import { absoluteLabel } from '../../kernel/time/time.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
@@ -43,6 +43,7 @@ export function TwoStepStatus({ user, onReset }: Readonly<{ user: UserView; onRe
         <Button
           variant="subtle"
           size="compact-xs"
+          className={classes.flush}
           aria-label={`Reset two-step verification of ${user.username}`}
           aria-describedby={statusId}
           onClick={onReset}
@@ -61,6 +62,23 @@ export function RoleName({ role }: Readonly<{ role: RoleView }>) {
       <Text size="sm">{role.name}</Text>
       {role.builtin ? <StatusBadge>built-in</StatusBadge> : null}
     </Group>
+  );
+}
+
+/** How many permissions a role's row lists in full; past it the row says how many, and opens to all of them. */
+const LISTED_PERMISSIONS = 4;
+
+/** A role's permissions by name: a few as they are, many as a count that opens to the names. */
+export function RolePermissions({ role }: Readonly<{ role: RoleView }>) {
+  const names = <span className={classes.code}>{role.permissions.join(', ')}</span>;
+  if (role.permissions.length <= LISTED_PERMISSIONS) return names;
+  return (
+    <details className={classes.permissions}>
+      <summary aria-label={`${role.permissions.length} permissions of ${role.name}`}>
+        {role.permissions.length} permissions
+      </summary>
+      {names}
+    </details>
   );
 }
 
@@ -143,6 +161,7 @@ export function UserGrants({ user: u, controls }: Readonly<{ user: UserView; con
         <Button
           variant="subtle"
           size="compact-xs"
+          className={classes.flush}
           aria-label={`Grant a role to ${u.username}`}
           onClick={() => controls.onGrant(u)}
         >
@@ -172,7 +191,7 @@ export function UserActions({ user: u, controls }: Readonly<{ user: UserView; co
     <span className={classes.controls}>
       {u.lockedUntil ? (
         <Button
-          size="xs"
+          size="compact-xs"
           variant="default"
           aria-label={`Unlock ${u.username}`}
           loading={controls.unlockingId === u.id}
@@ -182,22 +201,20 @@ export function UserActions({ user: u, controls }: Readonly<{ user: UserView; co
           Unlock
         </Button>
       ) : null}
-      <Button
-        size="xs"
-        variant="subtle"
-        aria-label={`Sessions of ${u.username}`}
-        onClick={() => controls.onSessions(u)}
-      >
-        Sessions
-      </Button>
-      <Button
-        size="xs"
-        variant="subtle"
-        aria-label={`Access check of ${u.username}`}
-        onClick={() => controls.onPermissions(u)}
-      >
-        Access check
-      </Button>
+      <Tooltip label="Sessions">
+        <ActionIcon variant="subtle" onClick={() => controls.onSessions(u)} aria-label={`Sessions of ${u.username}`}>
+          <IconDevices size="1rem" aria-hidden />
+        </ActionIcon>
+      </Tooltip>
+      <Tooltip label="Access check">
+        <ActionIcon
+          variant="subtle"
+          onClick={() => controls.onPermissions(u)}
+          aria-label={`Access check of ${u.username}`}
+        >
+          <IconShieldSearch size="1rem" aria-hidden />
+        </ActionIcon>
+      </Tooltip>
     </span>
   );
 }

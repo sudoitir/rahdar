@@ -1,6 +1,24 @@
 import { describe, expect, it } from 'vitest';
 
-import { besideField, boundsText } from './model.ts';
+import { besideField, boundsText, plainDuration } from './model.ts';
+
+describe('plainDuration', () => {
+  it.each([
+    ['PT5S', '5s'],
+    ['PT10M', '10m'],
+    ['PT1H30M', '90m'],
+    ['PT72H', '3d'],
+    ['P7D', '7d'],
+    ['PT0.25S', '250ms'],
+    ['PT0S', '0s'],
+  ])('writes %s as the field asks for it, %s', (iso, plain) => {
+    expect(plainDuration(iso)).toBe(plain);
+  });
+
+  it.each(['5s', '72h', 'forever', '0', 'P', '0 0 3 * * *'])('keeps %s', (value) => {
+    expect(plainDuration(value)).toBe(value);
+  });
+});
 
 describe('besideField', () => {
   it('drops the key the server names and makes a sentence of the rest', () => {

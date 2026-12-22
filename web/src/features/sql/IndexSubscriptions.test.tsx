@@ -86,7 +86,7 @@ describe('IndexSubscriptions', () => {
     renderWithProviders(<IndexSubscriptions />);
 
     expect(await screen.findByText(/Nothing is being indexed/i)).toBeInTheDocument();
-    expect(screen.getByText(/cannot find a message that has already been consumed/i)).toBeInTheDocument();
+    expect(screen.getByText(/cannot find a message already consumed/i)).toBeInTheDocument();
   });
 
   it('shows what a subscription is holding', async () => {

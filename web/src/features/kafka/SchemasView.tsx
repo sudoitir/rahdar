@@ -17,9 +17,11 @@ import { DataTable } from '../../ui/table/index.ts';
 import { BindingsView } from './BindingsView.tsx';
 import { RegisterSchemaDialog } from './RegisterSchemaDialog.tsx';
 import { RegistryDefault } from './RegistryDefault.tsx';
+import classes from './Schemas.module.css';
 import { schemaColumns } from './schemaColumns.tsx';
 import { registryReason, schemaWriteGate, useSchemaSubjects } from './schemasApi.ts';
 import type { SchemasSearch } from './search.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** The registry cannot be used: the driver's reason, and where to configure the connection. */
 function Unavailable({ clusterId, reason }: Readonly<{ clusterId: string; reason: string }>) {
@@ -41,7 +43,7 @@ function Unavailable({ clusterId, reason }: Readonly<{ clusterId: string; reason
 /** "1 subject", "4 subjects", "1 matching subject", "4 matching subjects". */
 function subjectCount(filtered: boolean, count: number): string {
   const noun = count === 1 ? 'subject' : 'subjects';
-  return `${count}${filtered ? ' matching' : ''} ${noun}`;
+  return `${formatNumber(count)}${filtered ? ' matching' : ''} ${noun}`;
 }
 
 function SubjectsEmpty({
@@ -55,7 +57,7 @@ function SubjectsEmpty({
       <EmptyState
         kind="empty"
         title="No subjects"
-        description="A subject is a named schema, usually a topic's key or value, with a compatibility level and one version per registration."
+        description="Register a schema to create the first one."
         action={canRegister ? register : undefined}
       />
     );
@@ -96,7 +98,7 @@ function Subjects({ clusterId, q }: Readonly<{ clusterId: string; q: string }>) 
   );
 
   return (
-    <>
+    <div className={classes.subjects}>
       {unavailable ? <Unavailable clusterId={clusterId} reason={unavailable} /> : null}
       <RegistryDefault clusterId={clusterId} />
       <Toolbar
@@ -116,7 +118,6 @@ function Subjects({ clusterId, q }: Readonly<{ clusterId: string; q: string }>) 
         }
         end={
           <>
-            {rows.length > 0 || filtered || gate.kind === 'blocked' || subjects.isPending ? register : null}
             {subjects.isSuccess && !unavailable && subjects.hasNextPage ? (
               <Button
                 size="xs"
@@ -134,6 +135,7 @@ function Subjects({ clusterId, q }: Readonly<{ clusterId: string; q: string }>) 
             ) : null}
           </>
         }
+        primary={rows.length > 0 || filtered || gate.kind === 'blocked' || subjects.isPending ? register : null}
       />
       {unavailable ? null : (
         <DataTable
@@ -160,7 +162,7 @@ function Subjects({ clusterId, q }: Readonly<{ clusterId: string; q: string }>) 
         />
       )}
       <RegisterSchemaDialog clusterId={clusterId} opened={registering} onClose={() => setRegistering(false)} />
-    </>
+    </div>
   );
 }
 
@@ -174,10 +176,7 @@ export function SchemasView() {
 
   return (
     <Page fill>
-      <PageHeader
-        title="Schemas"
-        description="Subjects in the cluster's schema registry, and the serde that decodes a topic's key or value."
-      />
+      <PageHeader title="Schemas" description="The registry's subjects, and the serde that decodes each topic." />
       <SectionNav
         label="Schema sections"
         groups={[

@@ -2,6 +2,7 @@ import { Button, Code, Stack, TagsInput, Text } from '@mantine/core';
 
 import { useReplyDestinationResolution } from './useReplyDestinationResolution.ts';
 import classes from './rr.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 const PREVIEW_LIMIT = 6;
 
@@ -56,7 +57,7 @@ export function ReplyDestinationsInput({
 function resolvedWords(count: number, preview: string, overflow: number): string {
   if (count === 0) return 'Matches nothing on this cluster yet — tracing begins when a matching subscription appears.';
   const more = overflow > 0 ? ` and ${overflow} more` : '';
-  return `Resolves to ${count} destination${count === 1 ? '' : 's'}: ${preview}${more}`;
+  return `Resolves to ${formatNumber(count)} destination${count === 1 ? '' : 's'}: ${preview}${more}`;
 }
 
 /** What an empty set means, what a glob covers, and what it resolves to right now. */

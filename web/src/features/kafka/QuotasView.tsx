@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Group, Button, Select, Stack, Text, TextInput } from '@mantine/core';
+import { Button, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
@@ -35,6 +35,7 @@ import {
   type QuotaPreview,
 } from './quotasApi.ts';
 import type { QuotasSearch } from './search.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const APPLY: ActionVerb = { verb: 'Apply', past: 'Applied', progressive: 'Applying' };
 
@@ -138,7 +139,7 @@ function ReachNote({ preview }: Readonly<{ preview: QuotaPreview }>) {
   const noun = preview.affectedCount === 1 ? 'entity' : 'entities';
   return (
     <Text size="sm" role="status">
-      {preview.affectedCount} {noun} affected.
+      {formatNumber(preview.affectedCount ?? 0)} {noun} affected.
     </Text>
   );
 }
@@ -149,18 +150,12 @@ function quotaEmpty(filtered: boolean, onClear: () => void) {
       <EmptyState
         kind="filtered"
         title="No quota matches this filter"
-        description="Quotas may still exist; none of them match the filter."
+        description="Clear it to see every quota."
         onClearFilters={onClear}
       />
     );
   }
-  return (
-    <EmptyState
-      kind="empty"
-      title="No client quotas"
-      description="A quota limits how fast a user, a client id or an address may produce, consume or open connections. With none, the cluster does not throttle them."
-    />
-  );
+  return <EmptyState kind="empty" title="No client quotas" description="With none, the cluster throttles nobody." />;
 }
 
 /**
@@ -257,24 +252,18 @@ export function QuotasView() {
     <Page fill>
       <PageHeader
         title="Client quotas"
-        description="How much each user, client id or address may produce, consume or request. Change a limit, review who it reaches, then apply it."
-        actions={
-          gate ? (
-            <Group justify="flex-end" wrap="nowrap" miw="11rem">
-              <PermissionGate verdict={gate} what="adding a quota">
-                <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setEditing({ quota: null })}>
-                  New quota
-                </Button>
-              </PermissionGate>
-            </Group>
-          ) : null
-        }
+        description="What each user, client id or address may produce, consume or request."
       />
       {Object.entries(waiting).map(([label, id]) => (
         <Notice key={label} tone="info" title="Waiting for approval" action={<HeldRequestLink id={id} />}>
           The change to {capital(label)} waits for a second person. Nothing is applied until it is approved.
         </Notice>
       ))}
+      {quotas.data?.truncated ? (
+        <Notice tone="warning" title="Not every quota is listed">
+          The cluster has more quotas than this list shows. Filter by kind or name to find the one you need.
+        </Notice>
+      ) : null}
       <Toolbar
         label="Quota filters"
         start={
@@ -301,6 +290,15 @@ export function QuotasView() {
             />
           </>
         }
+        primary={
+          gate ? (
+            <PermissionGate verdict={gate} what="adding a quota">
+              <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => setEditing({ quota: null })}>
+                New quota
+              </Button>
+            </PermissionGate>
+          ) : null
+        }
       />
       <DataTable
         label="Client quotas"
@@ -316,12 +314,6 @@ export function QuotasView() {
           write({ type: undefined, name: undefined });
         })}
       />
-
-      {quotas.data?.truncated ? (
-        <Notice tone="warning" title="Not every quota is listed">
-          The cluster has more quotas than this list shows. Filter by kind or name to find the one you need.
-        </Notice>
-      ) : null}
 
       <QuotaEditDialog
         quota={editing?.quota ?? null}

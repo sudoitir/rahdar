@@ -30,6 +30,7 @@
 /* One gutter for every page, on the start edge of the title and the end edge of the data. */
 .main > * {
   --as-grid-bleed: 1;
+  --as-cell-bleed: 1;
 
   padding-inline: var(--as-gutter);
 }
@@ -168,7 +169,7 @@
   align-items: center;
   gap: var(--mantine-spacing-xs);
   box-sizing: border-box;
-  block-size: var(--as-control-h-xs);
+  block-size: var(--as-control-h);
   min-inline-size: 0;
   padding-inline: var(--mantine-spacing-xs);
   border: var(--as-border-w) solid var(--as-border);

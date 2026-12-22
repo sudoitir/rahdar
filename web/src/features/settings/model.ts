@@ -3,6 +3,42 @@ import type { Setting, SettingChange } from './api.ts';
 /** `n` with the singular or plural noun after it: "1 change", "2 changes". */
 export const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
+const ISO_DURATION = /^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$/;
+const UNITS = [
+  ['d', 86_400_000],
+  ['h', 3_600_000],
+  ['m', 60_000],
+  ['s', 1_000],
+  ['ms', 1],
+] as const;
+
+/**
+ * A duration as its field asks for it to be written, with one number and one unit: "PT5S" is "5s" and "PT1H30M" is
+ * "90m". The server takes both forms and hands back the one a setting was declared or stored in. Any other text is kept.
+ */
+export function plainDuration(value: string): string {
+  const parts = ISO_DURATION.exec(value);
+  if (!parts || parts.slice(1).every((part) => part === undefined)) return value;
+  const [days, hours, minutes, seconds] = parts.slice(1).map((part) => Number(part ?? 0));
+  const ms = Math.round(days * 86_400_000 + hours * 3_600_000 + minutes * 60_000 + seconds * 1_000);
+  if (ms === 0) return '0s';
+  const [unit, size] = UNITS.find(([, each]) => ms % each === 0) ?? UNITS[4];
+  return `${ms / size}${unit}`;
+}
+
+/** `setting` with every duration it holds written as its field asks for it: what it is, its default and what waits. */
+export function plainSetting(setting: Setting): Setting {
+  if (setting.kind !== 'DURATION' && setting.kind !== 'DURATION_OR_OFF') return setting;
+  return {
+    ...setting,
+    value: plainDuration(setting.value),
+    defaultValue: plainDuration(setting.defaultValue),
+    min: setting.min == null ? setting.min : plainDuration(setting.min),
+    max: setting.max == null ? setting.max : plainDuration(setting.max),
+    pending: setting.pending.map((p) => (p.value == null ? p : { ...p, value: plainDuration(p.value) })),
+  };
+}
+
 /** One settings category: the settings of one module, or of one plugin, shown as one tab. */
 export interface Category {
   id: string;

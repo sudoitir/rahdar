@@ -31,28 +31,33 @@
 
 .nodes {
   inline-size: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   font-size: var(--as-font-size-sm);
 }
 
 .nodes :is(th, td) {
-  block-size: var(--as-row-h);
   padding: 0;
-  padding-inline-start: 0.75rem;
-  border-block-end: var(--as-border-w) solid var(--as-border);
   font-weight: var(--as-font-weight-regular);
   text-align: end;
 }
 
 .nodes thead th {
+  padding-block-end: var(--mantine-spacing-xs);
+  border-block-end: var(--as-border-w) solid var(--as-border);
   color: var(--as-text-dimmed);
   font-size: var(--as-font-size-xs);
   font-weight: var(--as-font-weight-medium);
 }
 
+/* The first figure stands on the pane's start edge, under the node it belongs to. */
 .nodes tr > :first-child {
-  padding-inline-start: 0;
   text-align: start;
+}
+
+.nodes tbody th {
+  padding-block: var(--mantine-spacing-sm) var(--mantine-spacing-xs);
+  overflow-wrap: anywhere;
 }
 
 .nodes tbody th > span {
@@ -61,7 +66,15 @@
   gap: 0.5rem;
 }
 
+.nodes tbody td {
+  padding-block-end: var(--mantine-spacing-sm);
+  border-block-end: var(--as-border-w) solid var(--as-border);
+  font-variant-numeric: tabular-nums;
+}
+
 .nodes em {
+  flex: none;
+  margin-inline-start: auto;
   color: var(--as-danger);
   font-style: normal;
 }

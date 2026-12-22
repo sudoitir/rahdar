@@ -8,8 +8,7 @@ import a11y from '../../ui/a11y.module.css';
 import type { SearchClusterEvent, SearchDoneEvent, SearchProgressEvent, SearchTailEvent } from './api.ts';
 import type { StreamStatus } from './useSqlStream.ts';
 import classes from './StatusLine.module.css';
-
-const number = new Intl.NumberFormat('en-US');
+import { formatNumber } from '../../ui/number.ts';
 
 /** Seconds with one decimal, in tabular figures: "4.2 s". */
 export function seconds(ms: number): string {
@@ -35,21 +34,21 @@ function boundNote(done: SearchDoneEvent, shown: number): string {
     case 'SCAN_CAP':
       if (shown === 0) {
         return done.matchedAtLeast > 0
-          ? `Scan cap reached at ${number.format(done.matchedAtLeast)} matched. Narrow the search.`
+          ? `Scan cap reached at ${formatNumber(done.matchedAtLeast)} matched. Narrow the search.`
           : 'Scan cap reached before any row matched. Narrow the search.';
       }
-      return `Scan cap reached. Showing ${number.format(shown)}. More may match.`;
+      return `Scan cap reached. Showing ${formatNumber(shown)}. More may match.`;
     case 'ROW_CAP':
       if (shown === 0) {
         return done.matchedAtLeast > 0
-          ? `Row cap reached at ${number.format(done.matchedAtLeast)} matched. Narrow the search.`
+          ? `Row cap reached at ${formatNumber(done.matchedAtLeast)} matched. Narrow the search.`
           : 'Row cap reached before a row could be shown. Narrow the search.';
       }
-      return `Row cap reached. Showing ${number.format(shown)}. More may match.`;
+      return `Row cap reached. Showing ${formatNumber(shown)}. More may match.`;
     case 'TIMEOUT':
-      return `Time limit reached with ${number.format(shown)} shown`;
+      return `Time limit reached with ${formatNumber(shown)} shown`;
     case 'LIFETIME':
-      return `Search lifetime reached with ${number.format(shown)} shown`;
+      return `Search lifetime reached with ${formatNumber(shown)} shown`;
     default:
       return '';
   }
@@ -260,19 +259,19 @@ export function StatusLine({
         {progress && none ? <span>{seconds(progress.elapsedMs)}</span> : null}
         {progress && !none ? (
           <>
-            <span>{number.format(progress.examined)} examined</span>
+            <span>{formatNumber(progress.examined)} examined</span>
             <span>
               {loaded === null || loaded === matched
-                ? `${number.format(matched)} matched`
-                : `${number.format(loaded)} shown of ${number.format(matched)} matched`}
+                ? `${formatNumber(matched)} matched`
+                : `${formatNumber(loaded)} shown of ${formatNumber(matched)} matched`}
             </span>
             <span>{seconds(progress.elapsedMs)}</span>
           </>
         ) : null}
-        {down > 0 ? <span className={classes.down}>{`${number.format(down)} down`}</span> : null}
-        {status === 'tailing' && rate !== null ? <span>{number.format(rate)} rows/s</span> : null}
+        {down > 0 ? <span className={classes.down}>{`${formatNumber(down)} down`}</span> : null}
+        {status === 'tailing' && rate !== null ? <span>{formatNumber(rate)} rows/s</span> : null}
         {status === 'tailing' && tail && tail.held > 0 ? (
-          <span>{number.format(tail.held)} held back by the rate cap</span>
+          <span>{formatNumber(tail.held)} held back by the rate cap</span>
         ) : null}
       </span>
       <span className={classes.actions}>
@@ -283,7 +282,7 @@ export function StatusLine({
         ) : null}
         {(status === 'partial' || status === 'stopped') && done?.more ? (
           <Button size="compact-xs" variant="default" onClick={onLoadMore}>
-            {`Load next ${number.format(loadStep)}`}
+            {`Load next ${formatNumber(loadStep)}`}
           </Button>
         ) : null}
         <Button size="compact-xs" variant="subtle" onClick={onDetails}>

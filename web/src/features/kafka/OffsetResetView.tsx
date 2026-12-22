@@ -24,6 +24,7 @@ import type { ResetPreview, ResetRequest, ResetTarget } from './api.ts';
 import { useResetGate } from './resetGate.ts';
 import { PartialReset, plural, RefusalNotice, ResetPlan } from './resetParts.tsx';
 import type { ResetSearch } from './search.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const RESET: ActionVerb = { verb: 'Reset', past: 'Reset', progressive: 'Resetting' };
 
@@ -363,13 +364,13 @@ function Follow({
           {followed(members, before > behind)}
         </Text>
         <Group gap="xl" align="flex-start">
-          <Stat label="Members" value={members.toLocaleString()} />
+          <Stat label="Members" value={formatNumber(members)} />
           <Stat
             label="Records behind"
-            value={behind.toLocaleString()}
+            value={formatNumber(behind)}
             caveat={
               [
-                before > behind ? `${(before - behind).toLocaleString()} fewer than before` : null,
+                before > behind ? `${formatNumber(before - behind)} fewer than before` : null,
                 unread > 0 ? `${plural(unread, 'partition')} not known` : null,
               ]
                 .filter(Boolean)

@@ -41,15 +41,12 @@ export const SECTION_LABEL: Record<Section, string> = {
 };
 
 export const SECTION_TEACHING: Record<Section, string> = {
-  addresses:
-    'An address receives messages; a queue binds to it and holds them for consumers. Declared ones are created where missing and never deleted by an apply.',
-  addressSettings:
-    'Per-match limits and policies: what happens when an address fills, where dead letters go, how redelivery backs off. A wildcard match applies to every address under it.',
-  securitySettings: 'Which roles may send, consume, create and manage on the addresses a match covers.',
-  diverts:
-    'A divert copies — or, when exclusive, takes — the messages arriving at one address and routes them to another.',
+  addresses: 'Created where missing, and never deleted by an apply.',
+  addressSettings: 'Limits, dead letters and redelivery for every address a match covers.',
+  securitySettings: 'What each role may do on the addresses a match covers.',
+  diverts: 'Copies, or when exclusive takes, the messages of one address to another.',
   bridges:
-    'A bridge forwards a queue to an address on another broker. The broker cannot change one in place, so a changed bridge is applied as a removal and a creation, with nothing forwarded in between.',
+    'Forwards a queue to another broker. A changed bridge is removed and created again, with nothing forwarded in between.',
 };
 
 /** The wire spelling of each document section, for matching findings and hazards to rows. */
@@ -320,10 +317,8 @@ export function applyModeWords(mode: ConfigDeclarationView['applyMode']): string
  * and the answer is a decision (ADR-0067 D8, ADR-0176), not an omission.
  */
 export const WHY_NOT_AUTOMATIC =
-  'Rahdar adopts only when an operator says so: when registering a cluster, or here. An adoption declares that ' +
-  'whatever the brokers happen to be running right now is intended, including a setting someone changed by hand ' +
-  'an hour ago and has not finished thinking about. Only an operator can say that, so Rahdar never does it after ' +
-  'registration on its own, and drift stays advisory until one does (ADR-0176).';
+  'Adopting declares that everything the brokers run now is intended, a setting changed by hand an hour ago ' +
+  'included. Only an operator can say that. Until one does, drift is only reported.';
 
 export const CONFIG_MANAGED_REASON =
   "This cluster's broker.xml is owned by configuration management; applying here would drift from it. " +

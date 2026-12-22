@@ -24,11 +24,6 @@ div.host[data-open] {
   min-block-size: 0;
 }
 
-/* The gap under the banner is inside the clip, so it grows and leaves with the banner. */
-.body {
-  padding-block-end: var(--mantine-spacing-md);
-}
-
 .banner {
   display: flex;
   align-items: center;

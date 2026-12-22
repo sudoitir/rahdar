@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Button, Group, Stack, Text } from '@mantine/core';
 
 import { useLogout } from '../../kernel/auth/api.ts';
@@ -20,11 +20,15 @@ interface Outcome {
 /** The list's header and four whole rows: it holds this height for any number of sessions and scrolls past it, never
     cutting a row in half, and its cut edge fades. */
 const LIST_ROWS = 4;
-/** What the table's frame adds to its rows: its toolbar (an `xs` control, 1.875rem), the two gaps in its column, and a hairline either side. */
-const TABLE_TOOLBAR = 'calc(1.875rem + 2 * var(--mantine-spacing-xs) + 2 * var(--as-border-w))';
-const LIST_BLOCK = `calc(var(--as-row-h) * ${LIST_ROWS + 1} + ${TABLE_TOOLBAR})`;
-/** The list, the button under it (an `xs` button, 1.875rem) and the status line, with the two gaps between them. */
-const FRAME_BLOCK = `calc(${LIST_BLOCK} + 1.875rem + 2 * var(--mantine-spacing-md))`;
+/** What the table's frame adds to its rows: its row of controls and the space under it. Under the account page's heading
+    the controls stand in the heading, and the frame is its rows alone. */
+const TABLE_TOOLBAR = 'calc(var(--as-control-h) + var(--as-space-controls))';
+const listBlock = (admin: boolean) => `calc(var(--as-row-h) * ${LIST_ROWS + 1} + ${admin ? TABLE_TOOLBAR : '0rem'})`;
+/** How far the Columns control the list brings into the account page's heading stands out under the heading's line. */
+const CONTROL_UNDER_HEADING = '(var(--as-control-h) - var(--mantine-h2-font-size) * var(--mantine-h2-line-height)) / 2';
+/** The list and the row under it, a control high, and the gap between them. */
+const frameBlock = (admin: boolean) =>
+  `calc(${listBlock(admin)} + var(--as-control-h) + var(--as-space-controls) + ${admin ? '0rem' : CONTROL_UNDER_HEADING})`;
 
 /** Ending sessions, one or every other, and saying how it went. */
 function useSessionEnding(userId: string | undefined) {
@@ -88,23 +92,23 @@ function useSessionEnding(userId: string | undefined) {
  * ends by signing out, wherever it is listed. Every outcome is announced, and a failure says why and
  * what to do.
  */
-export function SessionsManager({ userId }: Readonly<{ userId?: string }>) {
+export function SessionsManager({ userId, note }: Readonly<{ userId?: string; note?: ReactNode }>) {
   const admin = userId !== undefined;
   const sessions = useSessions(userId);
   const ending = useSessionEnding(userId);
 
   // The frame, and the failure that can replace it, hold the height of the list and its button, so nothing
   // below moves when either arrives.
-  if (sessions.isPending) return <LoadingState label="Loading sessions" blockSize={FRAME_BLOCK} />;
+  if (sessions.isPending) return <LoadingState label="Loading sessions" blockSize={frameBlock(admin)} />;
   if (sessions.isError) {
-    return <ErrorState error={sessions.error} onRetry={() => void sessions.refetch()} blockSize={FRAME_BLOCK} />;
+    return <ErrorState error={sessions.error} onRetry={() => void sessions.refetch()} blockSize={frameBlock(admin)} />;
   }
 
   const list = sessions.data;
   const others = list.filter((s) => !s.current).length;
   return (
-    <Stack gap="md">
-      <SessionRows list={list} admin={admin} ending={ending} />
+    <Stack gap="var(--as-space-controls)">
+      <SessionRows list={list} admin={admin} ending={ending} note={note} />
 
       <EndOthers others={others} admin={admin} ending={ending} />
 
@@ -119,10 +123,10 @@ function EndOthers({
   ending,
 }: Readonly<{ others: number; admin: boolean; ending: ReturnType<typeof useSessionEnding> }>) {
   return (
-    <Group gap="sm">
+    <Group gap="var(--as-space-title)" wrap="nowrap">
       <Button
-        size="xs"
         variant="default"
+        className={classes.whole}
         loading={ending.endingAll}
         disabled={ending.busy || others === 0}
         onClick={ending.endAllOthers}
@@ -131,17 +135,22 @@ function EndOthers({
         {others > 0 ? ` (${others})` : ''}
       </Button>
       {others === 0 ? (
-        <Text size="xs" c="dimmed">
+        <Text size="xs" c="dimmed" className={classes.beside}>
           {admin ? 'This user has no other sessions.' : 'You are not signed in anywhere else.'}
         </Text>
       ) : null}
+      {admin ? null : (
+        <Text size="xs" c="dimmed" className={classes.beside}>
+          A session ends by itself when idle, or at its maximum age.
+        </Text>
+      )}
     </Group>
   );
 }
 
 function Status({ ending, admin }: Readonly<{ ending: ReturnType<typeof useSessionEnding>; admin: boolean }>) {
   return (
-    <div aria-live="polite">
+    <div aria-live="polite" className={classes.live}>
       {ending.busy ? (
         <Text size="sm" c="dimmed">
           {admin ? 'Ending' : 'Signing out of'} the session{ending.endingAll ? 's' : ''}…
@@ -163,7 +172,13 @@ function SessionRows({
   list,
   admin,
   ending,
-}: Readonly<{ list: AccountSessionView[]; admin: boolean; ending: ReturnType<typeof useSessionEnding> }>) {
+  note,
+}: Readonly<{
+  list: AccountSessionView[];
+  admin: boolean;
+  ending: ReturnType<typeof useSessionEnding>;
+  note: ReactNode;
+}>) {
   const now = useServerNow(30_000);
   const { busy, isEnding, endOne } = ending;
   const columns = sessionColumns({ admin, now, busy, isEnding, endOne });
@@ -181,7 +196,7 @@ function SessionRows({
     );
   }
   return (
-    <div className={classes.sessionList} style={{ minBlockSize: LIST_BLOCK }}>
+    <div className={classes.sessionList} style={{ minBlockSize: listBlock(admin) }}>
       <DataTable
         label={admin ? 'Sessions of this user' : 'Your sessions'}
         height={{ maxRows: LIST_ROWS }}
@@ -190,6 +205,7 @@ function SessionRows({
         data={list}
         rowKey={(s) => s.handle}
         empty={null}
+        toolbar={{ start: note }}
       />
     </div>
   );

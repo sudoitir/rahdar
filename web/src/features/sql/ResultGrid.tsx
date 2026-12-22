@@ -7,6 +7,7 @@ import { searchColumns } from './columns.ts';
 import { searchRowKey } from './useSqlStream.ts';
 import { useSearchZone } from './scopeLabels.ts';
 import classes from './ResultGrid.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 /**
  * The messages of a search, in the console's data table: the same sizing and keyboard model as every other grid. The
@@ -95,20 +96,25 @@ export function ResultGrid({
           return freshKeys?.has(key) ? classes.fresh : undefined;
         }}
         onAtTopChange={onAtTopChange}
-        // The pill leads the grid's control row, beside Columns: it never covers a row or the header.
+        // They stand with Columns on the line of the tabs, so new rows arriving never push the grid down, and the pill
+        // never covers a row or the header.
         toolbar={{
-          start:
-            newCount > 0 ? (
-              <Button size="compact-xs" radius="xl" className={classes.pill} onClick={showNew}>
-                {`${live ? '' : 'Load '}${new Intl.NumberFormat('en-US').format(newCount)} ${live ? 'new' : 'more'}`}
-              </Button>
-            ) : null,
-          end:
-            untimed > 0 && !queryOrdered ? (
-              <span className={classes.untimed}>
-                {untimed === 1 ? '1 row has no time, listed last' : `${untimed} rows have no time, listed last`}
-              </span>
-            ) : null,
+          end: (
+            <>
+              {untimed > 0 && !queryOrdered ? (
+                <span className={classes.untimed}>
+                  {untimed === 1
+                    ? '1 row has no time, listed last'
+                    : `${formatNumber(untimed)} rows have no time, listed last`}
+                </span>
+              ) : null}
+              {newCount > 0 ? (
+                <Button size="compact-xs" radius="xl" className={classes.pill} onClick={showNew}>
+                  {`${live ? '' : 'Load '}${formatNumber(newCount)} ${live ? 'new' : 'more'}`}
+                </Button>
+              ) : null}
+            </>
+          ),
         }}
       />
     </div>

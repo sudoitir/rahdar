@@ -325,7 +325,7 @@ export function AddressSettingEditor({
           <Text size="sm" fw="strong">
             Start from a template
           </Text>
-          <Group gap="xs" wrap="wrap">
+          <Group gap="sm" wrap="wrap">
             {templates.map((t) => (
               <Chip
                 key={t.id}

@@ -9,6 +9,7 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { SearchFix, SearchMark, SearchPlan } from './api.ts';
 import { columnOf } from './queryEdits.ts';
 import classes from './ActionLine.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 const COPY: ActionVerb = { verb: 'Copy', past: 'Copied', progressive: 'Copying' };
 
@@ -19,8 +20,6 @@ const RUN_BLOCKED: Record<'INVALID' | 'OVER_BUDGET', string> = {
   INVALID: 'Fix the error first',
   OVER_BUDGET: 'Narrow the query first',
 };
-
-const number = new Intl.NumberFormat('en-US');
 
 function firstError(plan: SearchPlan): SearchMark | undefined {
   return plan.marks.find((m) => m.severity === 'error');
@@ -76,7 +75,7 @@ function CostSlot({
         <span className={classes.figure}>
           {estimate.messages === null
             ? `Estimate unavailable: ${estimate.unavailableReason ?? 'a cluster did not report its size'}`
-            : `≈ ${number.format(estimate.messages)} of ${number.format(budget.costCeiling)} messages`}
+            : `≈ ${formatNumber(estimate.messages)} of ${formatNumber(budget.costCeiling)} messages`}
         </span>
         <FixButtons fixes={plan.fixes} onFix={onFix} limit={2} />
       </>
@@ -92,7 +91,7 @@ function CostSlot({
     const { clusters, targets } = plan.estimate;
     body = (
       <span className={classes.figure}>
-        ≈ {number.format(plan.estimate.messages)} messages in {clusters} cluster{clusters === 1 ? '' : 's'}
+        ≈ {formatNumber(plan.estimate.messages)} messages in {clusters} cluster{clusters === 1 ? '' : 's'}
         {index > 0 ? ` · ${index} of ${targets} target${targets === 1 ? '' : 's'} from the index` : ''}
       </span>
     );

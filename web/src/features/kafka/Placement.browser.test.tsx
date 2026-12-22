@@ -40,7 +40,7 @@ function Partitions({ scheme }: { scheme: (typeof SCHEMES)[number] }) {
     <Page fill>
       <PageHeader
         title="Partitions of orders"
-        description="Where each partition's replicas sit, in the cluster's order, and how far each one is behind."
+        description="Where each partition's replicas sit, and how far each is behind."
       />
       <Notice tone="warning" title="Broker 3 did not answer the log-directory read." />
       <DataTable

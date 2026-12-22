@@ -1,5 +1,6 @@
 import type { components } from '../api/schema.d.ts';
 import type { LaneReading, LaneTone } from '../../ui/lane/Lane.tsx';
+import { formatNumber, formatTenths } from '../../ui/number.ts';
 
 type Schemas = components['schemas'];
 export type SubscriptionHealth = Schemas['ConsumerHealthView'];
@@ -29,12 +30,9 @@ export interface Stand {
   newDeadLettersAtLeast?: boolean | null;
 }
 
-const RATE = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
-const COUNT = new Intl.NumberFormat('en-US');
-
-export const count = (value: number) => COUNT.format(value);
+export const count = formatNumber;
 /** 214.6, 0.3 and 1,202: one decimal while it says something. */
-export const rate = (value: number) => (value >= 1_000 ? COUNT.format(Math.round(value)) : RATE.format(value));
+export const rate = (value: number) => (value >= 1_000 ? formatNumber(Math.round(value)) : formatTenths(value));
 
 /** @deprecated The data says it: a rate that is not reported is null. The subscriptions list still asks by system. */
 export const reportsRates = (systemId: string | undefined) => systemId === 'artemis' || systemId === 'activemq';
@@ -141,6 +139,8 @@ export function clockOf(s: Stand): DrainClock {
 /** That nobody consumes it is the news, unless the server says that nobody is meant to. */
 function withoutConsumers(s: Stand): DrainClock {
   if (deadLettersArrive(s)) return { words: 'New dead letters', state: 'dead-letters', loud: true };
+  // An operator said so, of a queue the broker sends nothing special to.
+  if (s.verdict === 'NO_CONSUMERS_EXPECTED' && !s.holds) return { words: 'None expected', loud: false };
   if (!s.holds || s.verdict === 'NO_CONSUMERS') {
     return { words: `No ${consumerNoun(s)}s`, state: 'deserted', loud: true };
   }

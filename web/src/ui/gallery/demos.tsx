@@ -8,6 +8,7 @@ import {
   NumberInput,
   Radio,
   Switch,
+  Tabs,
   Textarea,
   TextInput,
 } from '@mantine/core';
@@ -58,6 +59,7 @@ import { Sparkline } from '../overview/Sparkline.tsx';
 import { Stat } from '../Stat.tsx';
 import { StatusBadge } from '../StatusBadge.tsx';
 import { DataTable, type Column } from '../table/index.ts';
+import { TabsRow } from '../TabsRow.tsx';
 import { Toolbar } from '../Toolbar.tsx';
 import {
   APPLIED,
@@ -547,6 +549,29 @@ export const UI_DEMOS = {
         }
         end={<Button variant="default">Refresh</Button>}
       />
+    ),
+    'over-a-table': () => (
+      <Page>
+        <Toolbar
+          label="Queue filters"
+          start={<TextInput label="Filter queues" placeholder="Queue name" />}
+          primary={<Button>New queue</Button>}
+        />
+        {grid()}
+      </Page>
+    ),
+  },
+  'tabs-row': {
+    'over-a-table': () => (
+      <Tabs defaultValue="queues">
+        <TabsRow>
+          <Tabs.Tab value="queues">Queues</Tabs.Tab>
+          <Tabs.Tab value="history">History</Tabs.Tab>
+        </TabsRow>
+        <Tabs.Panel value="queues" pt="var(--as-space-controls)">
+          {grid()}
+        </Tabs.Panel>
+      </Tabs>
     ),
   },
   'description-list': {

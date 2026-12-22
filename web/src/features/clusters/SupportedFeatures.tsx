@@ -19,6 +19,7 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { RemedyBlock } from '../../ui/RemedyBlock.tsx';
+import { SectionDescription } from '../../ui/Section.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { permissionGate } from '../../ui/permissionGate.ts';
 import { useCheckFeatures, useCluster } from './api.ts';
@@ -28,6 +29,13 @@ import classes from './SupportedFeatures.module.css';
 type Search = { filter?: string; q?: string; feature?: string };
 
 /** The cluster's metadata mode as a fact, for a Kafka cluster. */
+
+/**
+ * A remedy that says again what the reason above it says is only its snippet.
+ */
+function unrepeated({ remedy, reason }: FeatureEntry): FeatureEntry['remedy'] {
+  return remedy?.snippet && remedy.text === reason ? { ...remedy, text: '' } : remedy;
+}
 
 /**
  * A remedy that names only its cause (the driver says a release is missing but not which) has nothing to show under
@@ -83,7 +91,10 @@ function FeatureRow({
         </span>
         <span className={classes.status} data-tone={word.tone}>
           {word.text}
-          {more ? <IconChevronDown size="0.875rem" className={classes.chevron} aria-hidden /> : null}
+          {/* Its room is kept in every row, so the words end on one line down the list. */}
+          <span className={classes.more}>
+            {more ? <IconChevronDown className={classes.chevron} aria-hidden /> : null}
+          </span>
         </span>
       </button>
       {more ? (
@@ -105,7 +116,7 @@ function FeatureRow({
             !givesNothingToDo(entry.remedy, redacted) ? (
               <>
                 <div className={classes.remedyTitle}>{remedyTitle(entry)}</div>
-                <RemedyBlock remedy={entry.remedy} redacted={redacted} />
+                <RemedyBlock remedy={unrepeated(entry)} redacted={redacted} />
               </>
             ) : null}
             {partly && !entry.reason ? <Text size="sm">Some nodes do not report this yet.</Text> : null}
@@ -263,15 +274,8 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
 
   return (
     <>
-      <Text size="sm" c="dimmed" mb="sm">
-        What this cluster can do. A feature it cannot do is not offered anywhere else; here is why, and how to turn it
-        on.
-      </Text>
-      {mode ? (
-        <Text size="sm" mb="sm">
-          {mode}
-        </Text>
-      ) : null}
+      <SectionDescription>What this cluster offers, what it does not, and why.</SectionDescription>
+      {mode ? <Text size="sm">{mode}</Text> : null}
       {features.pending ? (
         <Notice tone="info" title="Rahdar is checking this cluster">
           Features show as unknown until it has finished.
@@ -298,7 +302,6 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
         start={
           <>
             <SegmentedControl
-              size="xs"
               aria-label="Show"
               value={filter}
               onChange={(v) => setParam({ filter: v === 'unavailable' ? 'unavailable' : undefined })}
@@ -309,7 +312,6 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
             />
             <TextInput
               label="Filter features"
-              size="xs"
               w="15rem"
               value={q}
               onChange={(e) => setParam({ q: e.currentTarget.value || undefined })}

@@ -96,7 +96,7 @@ describe('ConnectionSection of an ActiveMQ Classic cluster', () => {
     expect(screen.getByLabelText('User name')).toHaveValue('admin');
     expect(screen.getByLabelText('Password')).toHaveValue('');
     expect(screen.getByLabelText('Password')).toHaveAccessibleDescription('Leave empty to keep the stored one.');
-    expect(screen.getByText(/each node's OpenWire and Jolokia addresses/)).toBeInTheDocument();
+    expect(screen.getByText(/A changed address or user needs the password again/)).toBeInTheDocument();
     expect(screen.queryByLabelText(/Broker management URL/)).not.toBeInTheDocument();
   });
 

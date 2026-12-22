@@ -10,7 +10,11 @@ import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.kernel.security.TeamRef;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.List;
@@ -105,6 +109,34 @@ public final class ResourceViews {
         }
     }
 
+    /** What an operator said of a subscription without consumers (ADR-0299). */
+    public record QuietMarkView(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many messages may wait without consumers; 0 means that consumers are expected.")
+            long quietUpTo,
+
+            @Schema(nullable = true) String note,
+
+            @Schema(requiredMode = REQUIRED, description = "Who marked it last.")
+            String by,
+
+            @Schema(requiredMode = REQUIRED) Instant at) {
+
+        /** Null for a subscription nobody marked. */
+        public static QuietMarkView of(QuietMarks.Mark mark) {
+            return mark == null ? null : new QuietMarkView(mark.quietUpTo(), mark.note(), mark.by(), mark.at());
+        }
+    }
+
+    public record QuietMarkRequest(
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many messages may wait without consumers; 0 says that consumers are expected.")
+            @NotNull @Min(0) Long quietUpTo,
+
+            @Schema(nullable = true, description = "Why, for whoever reads it later.") @Size(max = 500) String note) {}
+
     public record SubscriptionView(
             @Schema(requiredMode = REQUIRED, description = ID)
             String id,
@@ -169,7 +201,13 @@ public final class ResourceViews {
                     nullable = true,
                     description = "True when this is a known dead-letter queue, false when the cluster's dead-letter"
                             + " destinations are known and it is not one, absent while they are not known.")
-            Boolean deadLetter) {
+            Boolean deadLetter,
+
+            @Schema(
+                    nullable = true,
+                    description = "How many messages an operator said may wait here without consumers; null when nobody"
+                            + " marked it. In the lists of subscriptions only.")
+            QuietMarkView quietMark) {
 
         public SubscriptionView withAccess(List<String> actions, TeamRef owner, Boolean deadLetter) {
             return new SubscriptionView(
@@ -191,7 +229,32 @@ public final class ResourceViews {
                     perNode,
                     actions,
                     owner,
-                    deadLetter);
+                    deadLetter,
+                    quietMark);
+        }
+
+        public SubscriptionView withQuietMark(QuietMarkView mark) {
+            return new SubscriptionView(
+                    id,
+                    kind,
+                    kindLabel,
+                    name,
+                    destination,
+                    nativeAttributes,
+                    durable,
+                    backlog,
+                    totalConsumerCount,
+                    totalDeliveringCount,
+                    totalScheduledCount,
+                    nodesPresent,
+                    nodesTotal,
+                    clusterWide,
+                    paused,
+                    perNode,
+                    allowedActions,
+                    ownerTeam,
+                    deadLetter,
+                    mark);
         }
 
         /** The name of the destination, which the permission checks and the broker calls are keyed by. */

@@ -10,7 +10,7 @@
   flex-wrap: wrap;
   align-items: last baseline;
   justify-content: space-between;
-  gap: var(--mantine-spacing-sm) var(--mantine-spacing-lg);
+  gap: var(--as-space-control) var(--mantine-spacing-lg);
 }
 
 .start,
@@ -18,12 +18,16 @@
   display: flex;
   flex-wrap: wrap;
   align-items: last baseline;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--as-space-control);
   min-inline-size: 0;
 }
 
 .end {
   margin-inline-start: auto;
+}
+
+.end:has(> [data-table-controls]:only-child:empty) {
+  display: none;
 }
 
 /* A status whose words change length stays on this line and truncates. Its flex base is zero, so a

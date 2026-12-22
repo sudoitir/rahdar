@@ -1,9 +1,14 @@
-/* A name with its mark beside it, wrapping by width, not by breakpoint. */
-.inline {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
+/* A name with its mark beside it, on one line: the name gives way, never the mark. */
+.named {
+  display: flex;
+  align-items: baseline;
   gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+}
+
+/* The link gives way with the name in it, which then shortens in its middle instead of being cut at the cell's edge. */
+.named > a {
+  min-inline-size: 0;
 }
 
 /* A cell of several short lines. */
@@ -27,12 +32,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* Row controls sit on one line and wrap by width when the cell is narrow. */
+/* Row controls stand on one line. The first icon starts where the column's header does, so its padding goes out. */
 .controls {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
+  gap: var(--as-space-control);
+}
+
+.controls > :global(.mantine-ActionIcon-root):first-child {
+  margin-inline-start: -0.375rem;
 }
 
 /* The rule form: one grid whose tracks hold at least 12rem and wrap by size, so it needs no breakpoints.
@@ -74,12 +82,19 @@
 .sections {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-xl);
+  gap: var(--as-space-group);
 }
 
 /* A control that sits on the start side of its column instead of stretching across it. */
 .start {
   align-self: flex-start;
+  /* Its words start on the edge of the labels above it. */
+  margin-inline-start: calc(var(--button-padding-x) * -1);
+}
+
+/* What the chosen kind is stands nearer to the choice than to the next label. */
+.kindNote {
+  margin-block-end: var(--as-space-control);
 }
 
 /* The header's firing total is a way to the estate's Alerts: the badge is the link, with the focus ring around it. */

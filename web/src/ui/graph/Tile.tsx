@@ -2,6 +2,7 @@ import { memo, type KeyboardEvent, type ReactNode } from 'react';
 import { VisuallyHidden } from '@mantine/core';
 
 import type { components } from '../../kernel/api/schema.d.ts';
+import { MiddleTruncate } from '../table/MiddleTruncate.tsx';
 import { LoadBar } from './LoadBar.tsx';
 import type { Measure } from './measureWords.ts';
 import { StateGlyph } from './StateGlyph.tsx';
@@ -77,11 +78,13 @@ export const Tile = memo(function Tile({
       <span className={classes.head}>
         <StateGlyph kind={kind} scale={tier === 'cell' ? 'sm' : 'md'} />
         {shown === node.name ? (
-          <span className={classes.name}>{node.name}</span>
+          <span className={classes.name}>
+            <MiddleTruncate text={node.name} />
+          </span>
         ) : (
           <>
             <span className={classes.name} aria-hidden="true">
-              {shown}
+              <MiddleTruncate text={shown} />
             </span>
             <VisuallyHidden>{node.name}</VisuallyHidden>
           </>
@@ -92,7 +95,7 @@ export const Tile = memo(function Tile({
             {stateWord(kind)}
           </span>
         ) : null}
-        {renderMarks?.(node)}
+        {tier === 'cell' ? renderMarks?.(node) : null}
       </span>{' '}
       {tier === 'cell' ? (
         <VisuallyHidden>
@@ -100,8 +103,11 @@ export const Tile = memo(function Tile({
         </VisuallyHidden>
       ) : (
         <>
-          <span className={classes.state} data-tone={node.tone}>
-            {node.state}
+          <span className={classes.stateLine}>
+            <span className={classes.state} data-tone={node.tone}>
+              {node.state}
+            </span>
+            {renderMarks?.(node)}
           </span>{' '}
           {role}
         </>

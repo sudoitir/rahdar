@@ -24,6 +24,7 @@ import { BridgeEditor } from './routing/BridgeEditor.tsx';
 import { addressRows, addressSettingRows, bridgeRows, divertRows, securitySettingRows } from './pretty.ts';
 import type { ApplyScope } from './ReviewApplyDrawer.tsx';
 import { SECTION_LABEL, SECTION_TEACHING, stepIdsFor, type Section } from './words.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const addressSpec: DeclaredSpec<ConfigAddressView> = {
   section: 'addresses',
@@ -101,7 +102,7 @@ function DeclaredSection<T>({
   const columns = useMemo(() => declaredColumns(ctx, spec), [ctx, spec]);
   const n = items.length;
   const label = SECTION_LABEL[spec.section];
-  const declared = n === 0 ? '' : `${n} declared. `;
+  const declared = n === 0 ? '' : `${formatNumber(n)} declared. `;
   const add = (
     <PermissionGate verdict={addGate} what={`adding ${spec.noun}`}>
       <Button variant="default" size="xs" onClick={() => ctx.onEdit(spec.section)} disabled={addDisabled}>
@@ -114,8 +115,8 @@ function DeclaredSection<T>({
       {n === 0 ? (
         <EmptyState
           kind="empty"
-          title="None declared"
-          description="Nothing is declared in this section, so the live nodes are not compared on it."
+          title={`No ${label.toLowerCase()} yet`}
+          description="The live nodes are not compared on these until one is declared."
         />
       ) : (
         <DataTable

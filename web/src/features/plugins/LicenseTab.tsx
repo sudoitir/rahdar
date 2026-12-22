@@ -100,7 +100,7 @@ export function LicenseTab({
         </FileButton>
         {missing ? null : (
           <Button
-            variant="default"
+            variant="danger"
             disabled={!canInstall}
             onClick={() => {
               remove.reset();

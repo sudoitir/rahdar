@@ -6,6 +6,7 @@ import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import type { SectionView } from './api.ts';
 import classes from './Diagnostics.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 const MASK = '[redacted]';
 
@@ -88,7 +89,7 @@ export function SectionPreview({ section, included }: Readonly<{ section: Sectio
           rightSection={
             query ? (
               <Text size="xs" className={`${classes.hint} ${classes.num}`} aria-live="polite">
-                {shown.length} of {lines.length} lines
+                {formatNumber(shown.length)} of {formatNumber(lines.length)} lines
               </Text>
             ) : null
           }

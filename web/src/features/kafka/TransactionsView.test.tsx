@@ -27,12 +27,12 @@ function serve(items: object[], handlers: Parameters<typeof server.use> = []) {
 }
 
 describe('the transactions', () => {
-  it('flags a hanging transaction and the partitions it holds back', async () => {
+  it('flags an overdue transaction, never as a hanging one, and the partitions it holds back', async () => {
     serve([TXN, { ...TXN, id: 'ok-1', hanging: false, blocked: [] }]);
     renderAppAt('/clusters/k1/kafka/transactions');
-    expect(await screen.findByText('1 hanging transaction')).toBeInTheDocument();
+    expect(await screen.findByText('1 overdue transaction')).toBeInTheDocument();
     expect(screen.getByText('payments-2')).toBeInTheDocument();
-    expect(screen.getByText('Ongoing, hanging')).toBeInTheDocument();
+    expect(screen.getByText('Ongoing, overdue')).toBeInTheDocument();
   });
 
   it('teaches what a transactional producer is when there are none', async () => {

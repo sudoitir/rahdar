@@ -22,7 +22,9 @@ export function Split({
 }>) {
   return (
     <div className={classes.split} data-open={detail ? (offered ? 'offered' : 'chosen') : undefined}>
-      <div className={classes.list}>{list}</div>
+      <div className={classes.list} data-as-pane="">
+        {list}
+      </div>
       {detail ? (
         <section aria-label={detailLabel} className={classes.detail}>
           {detail}

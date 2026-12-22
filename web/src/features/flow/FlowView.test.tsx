@@ -390,7 +390,7 @@ describe('FlowView', () => {
     expect(pane).toHaveTextContent('artemis-c did not answer, so its share is unknown and left out.');
     const grid = screen.getByRole('grid', { name: 'orders per node' });
     const silent = (await within(grid).findByText('artemis-c')).closest('[role="row"]') as HTMLElement;
-    expect(silent).toHaveTextContent('did not answer');
+    expect(silent).toHaveTextContent('no answer');
     expect(within(silent).getAllByText('unknown')).toHaveLength(4);
 
     // The trends are the metrics feature's, per node; a node without samples says so.

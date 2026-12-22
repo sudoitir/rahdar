@@ -1,15 +1,48 @@
-/* The page frame: one column, spaced by the theme's spacing scale. `fill` makes the page grow into
-   the space its flex-column parent has left (the shell's main area, or a cluster's layout) and gives
-   that space to its last child, so a grid or a canvas fills the window without the document
-   scrolling, whatever sits above the page. */
+/* The page frame: one column on the rhythm of theme.css (--as-space-*). The gap is the smallest step, a row of controls or
+   a heading and what follows it; what needs more adds it above itself, so no part carries a margin of its own. `fill`
+   makes the page grow into the space its flex-column parent has left (the shell's main area, or a cluster's layout) and
+   gives that space to its last child, so a grid or a canvas fills the window without the document scrolling, whatever
+   sits above the page. */
 
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--as-space-controls);
   min-inline-size: 0;
-  padding-block-end: var(--mantine-spacing-lg);
+  padding-block: var(--as-space-page-top) var(--as-space-page-end);
   container: page / inline-size;
+}
+
+/* The title block to the first content, and one block to the next. */
+.page > * + :not([data-as-section]) {
+  margin-block-start: calc(var(--as-space-title) - var(--as-space-controls));
+}
+
+/* What marks a page for a script or a screen reader may come before its title and moves nothing. */
+.page > * + [data-as-controls='title'] {
+  margin-block-start: 0;
+}
+
+.page > [hidden] {
+  display: none;
+}
+
+/* A row of controls belongs to what is under it. */
+.page > [data-as-controls='row'] + * {
+  margin-block-start: 0;
+}
+
+/* A group stands clear of the one before it; right under the title it is the first content. */
+.page > * + [data-as-section] {
+  margin-block-start: calc(var(--as-space-group) - var(--as-space-controls));
+}
+
+.page > [data-as-section] + * {
+  margin-block-start: calc(var(--as-space-group) - var(--as-space-controls));
+}
+
+.page > [data-as-controls='title'] + [data-as-section] {
+  margin-block-start: calc(var(--as-space-title) - var(--as-space-controls));
 }
 
 .page[data-fill] {

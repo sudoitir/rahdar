@@ -162,7 +162,7 @@ export function KafkaConnectionForm({
   }
 
   return (
-    <form className={classes.settingsForm} noValidate onSubmit={runCheck}>
+    <form className={`${classes.settingsForm} ${classes.formColumn}`} noValidate onSubmit={runCheck}>
       <Box component="fieldset" disabled={readOnly} bd={0} p={0} m={0} miw={0}>
         <div className={classes.formGroup}>
           <TextInput label="Name" {...form.getInputProps('name')} size="sm" />

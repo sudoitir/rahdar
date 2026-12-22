@@ -16,6 +16,7 @@ import {
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { backlogPhrase } from '../../ui/backlog.ts';
 import { useTruncated } from '../../ui/useTruncated.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 const SUGGESTION_LIMIT = 300;
 const ROUTING_TYPES = ['ANYCAST', 'MULTICAST'] as const;
@@ -240,7 +241,8 @@ export function DestinationPicker({
     if (permitted.length === 0 && rows.length > 0 && permission) {
       return (
         <Combobox.Empty className={styles.notice}>
-          None of the {rows.length} subscriptions here lets you send: sending needs {permission} on the target.
+          None of the {formatNumber(rows.length)} subscriptions here lets you send: sending needs {permission} on the
+          target.
         </Combobox.Empty>
       );
     }
@@ -386,7 +388,7 @@ export function DestinationPicker({
           {hasRoutingTypes ? (
             <div className={styles.filters}>
               <Chip.Group multiple value={types} onChange={(v) => setTypes(v as RoutingType[])}>
-                <Group gap="xs" wrap="nowrap" role="group" aria-labelledby={chipsId}>
+                <Group gap="sm" wrap="nowrap" role="group" aria-labelledby={chipsId}>
                   <Text size="xs" c="dimmed" component="span" id={chipsId}>
                     Routing type
                   </Text>

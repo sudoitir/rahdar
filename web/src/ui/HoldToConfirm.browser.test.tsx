@@ -1,3 +1,4 @@
+import { Button } from '@mantine/core';
 import { describe, expect, it, vi } from 'vitest';
 import { fireEvent, screen } from '@testing-library/react';
 
@@ -44,6 +45,18 @@ describe('HoldToConfirm in a real browser', () => {
       ).toBeGreaterThanOrEqual(scheme === 'dark' ? 4.5 : 4.5);
       expect(contrast(filled.color, filled.backgroundColor)).toBeGreaterThanOrEqual(4.5);
     });
+  });
+
+  it('is as tall as the button beside it', () => {
+    renderThemed(
+      <>
+        <HoldToConfirm label="Delete 37 queues" onConfirm={() => {}} />
+        <Button variant="default">Cancel</Button>
+      </>,
+      'light',
+    );
+    const height = (name: string) => screen.getByRole('button', { name }).getBoundingClientRect().height;
+    expect(height('Delete 37 queues')).toBeCloseTo(height('Cancel'), 1);
   });
 
   it('opens its fill while held, drains when let go early, and acts once when full', async () => {

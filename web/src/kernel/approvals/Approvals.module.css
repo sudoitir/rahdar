@@ -33,7 +33,7 @@
 
 /* What will happen, said once more in the confirmation: the operator approves what they read here. */
 .recap {
-  padding: var(--mantine-spacing-sm);
+  padding: var(--as-space-controls) 1rem;
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-sm);
   background: var(--as-surface-raised);

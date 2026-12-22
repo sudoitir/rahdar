@@ -41,6 +41,7 @@ import {
 } from './topologyView.ts';
 import type { TopologyDiagram } from './useTopologyDiagram.ts';
 import styles from './TopologyGroups.module.css';
+import { formatNumber } from '../../ui/number.ts';
 
 /** What a parent can ask of the diagram: put the keyboard focus back on a node's tile. */
 export interface DiagramHandle {
@@ -78,7 +79,7 @@ function Legend({ graph }: Readonly<{ graph: TopologyGraph }>) {
         ))}
       </li>
       {marks.length > 0 && graph.nodes.some((n) => n.endpointIds.length > 0) ? (
-        <li>"Alert" beside a name: an alert is firing on the node</li>
+        <li>"Alert" on a node: an alert is firing on the node</li>
       ) : null}
       {graph.nodes.some((n) => n.kind === 'external') ? (
         <li>
@@ -158,8 +159,8 @@ function GroupLinkList({ graph, links, label }: Readonly<{ graph: TopologyGraph;
           {listed.map(entry)}
           {links.inStepCounted > 0 ? (
             <li className={styles.quiet}>
-              {links.inStepCounted.toLocaleString('en-US')} {links.inStepCounted === 1 ? 'link' : 'links'} in step, not
-              listed: choose a node to read its links
+              {formatNumber(links.inStepCounted)} {links.inStepCounted === 1 ? 'link' : 'links'} in step, not listed:
+              choose a node to read its links
             </li>
           ) : null}
         </ul>

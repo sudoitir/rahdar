@@ -21,10 +21,10 @@ const grantsLabel = (t: TokenView) =>
 const nameColumn: Column<TokenView> = {
   id: 'name',
   header: 'Name',
-  accessor: (t) => `${t.name} ${t.prefix}`,
+  // Measured by the name alone: its prefix stands on a line of its own beneath it.
+  accessor: (t) => t.name,
   cell: (t) => createElement(KeyName, { token: t }),
-  kind: 'text',
-  wrap: true,
+  kind: 'identifier',
   priority: 'essential',
 };
 
@@ -62,22 +62,24 @@ const lastUsedColumn: Column<TokenView> = {
   header: 'Last used',
   accessor: (t) => instantLabel(t.lastUsedAt),
   kind: 'time',
-  priority: 'low',
+  // What tells a key that can go from one that is in use.
+  priority: 'high',
 };
 
-const actionsColumn = (actions: (t: TokenView) => ReactNode, accessible: string): Column<TokenView> => ({
+const actionsColumn = (actions: (t: TokenView) => ReactNode, accessible: string, min: number): Column<TokenView> => ({
   id: 'actions',
   header: 'Actions',
   accessor: () => accessible,
   cell: actions,
   kind: 'status',
-  wrap: true,
+  // Its icons stand side by side.
+  min,
   priority: 'essential',
 });
 
 /**
  * The signed-in user's keys. The name identifies a key and the actions are never hidden; the status
- * and the expiry come next, and the last use and the tool restriction go first when the table is narrow.
+ * the expiry and the last use come next, and the tool restriction goes first when the table is narrow.
  */
 export function keyColumns({ controls }: Readonly<{ controls: KeyControls }>): Column<TokenView>[] {
   return [
@@ -86,7 +88,7 @@ export function keyColumns({ controls }: Readonly<{ controls: KeyControls }>): C
     expiresColumn,
     lastUsedColumn,
     toolsColumn,
-    actionsColumn((t) => createElement(KeyActions, { token: t, controls }), 'Usage Rotate Revoke'),
+    actionsColumn((t) => createElement(KeyActions, { token: t, controls }), 'Usage Rotate Revoke', 15),
   ];
 }
 
@@ -99,7 +101,7 @@ export function adminKeyColumns({
   controls,
 }: Readonly<{ controls: Pick<KeyControls, 'onUsage' | 'onRevoke'> }>): Column<TokenView>[] {
   return [
-    { id: 'owner', header: 'Owner', accessor: (t) => t.owner, kind: 'text', priority: 'essential' },
+    { id: 'owner', header: 'Owner', accessor: (t) => t.owner, kind: 'text', priority: 'essential', min: 8 },
     nameColumn,
     {
       ...statusColumn,
@@ -117,7 +119,7 @@ export function adminKeyColumns({
     toolsColumn,
     { id: 'expires', header: 'Expires', accessor: (t) => absoluteLabel(t.expiresAt), kind: 'time', priority: 'high' },
     lastUsedColumn,
-    actionsColumn((t) => createElement(AdminKeyActions, { token: t, controls }), 'Usage Revoke'),
+    actionsColumn((t) => createElement(AdminKeyActions, { token: t, controls }), 'Usage Revoke', 8),
   ];
 }
 

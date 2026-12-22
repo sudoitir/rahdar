@@ -7,29 +7,30 @@
 .root {
   display: grid;
   grid-template-columns: minmax(13rem, 15rem) minmax(0, 1fr);
-  gap: var(--mantine-spacing-lg);
+  /* The space between the list and the section is the page's gutter, so a table in a section starts and ends on its
+     heading's edges as it does on a page, its boxes in the gutter. */
+  gap: var(--as-space-group) var(--as-gutter);
   align-items: start;
 }
 
 /* Under the header, taller than the window it scrolls itself. */
 .list {
   position: sticky;
-  inset-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-xs));
-  max-block-size: calc(100dvh - var(--app-shell-header-offset, 0rem) - var(--mantine-spacing-xl));
+  inset-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--as-space-page-top));
+  max-block-size: calc(
+    100dvh - var(--app-shell-header-offset, 0rem) - var(--as-space-page-top) - var(--as-space-page-end)
+  );
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding-inline-end: var(--mantine-spacing-xs);
 }
 
 /* Fills the column beside the list: a section's tables and rows use the page's width, and only prose keeps a
    reading measure of its own. Holds a section's height, so a short one does not collapse the page and clamp the
    scroll position. */
 .panel {
-  --as-grid-bleed: 0;
-
   min-inline-size: 0;
   min-block-size: 60dvh;
-  scroll-margin-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-md));
+  scroll-margin-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--as-space-page-top));
 }
 
 .panel:focus-visible {

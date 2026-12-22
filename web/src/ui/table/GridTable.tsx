@@ -230,7 +230,7 @@ function DataCell<T>({ column, row, col, first, handlers }: Readonly<DataCellPro
   const value = column.accessor(row);
   const full = plainText(value);
   const spec = columnSpec(column);
-  const text = cellText(value);
+  const text = cellText(value, column.kind);
   let content: ReactNode = text;
   if (column.cell) content = column.cell(row);
   else if (spec.truncate === 'middle') content = <MiddleTruncate text={text} />;
@@ -238,7 +238,7 @@ function DataCell<T>({ column, row, col, first, handlers }: Readonly<DataCellPro
     <div
       role={first ? 'rowheader' : 'gridcell'}
       aria-colindex={col + 1}
-      data-end={spec.alignEnd || undefined}
+      data-end={(spec.alignEnd && !first) || undefined}
       data-tabular={spec.tabular || undefined}
       data-mono={spec.mono || undefined}
       data-full={full}
@@ -1001,6 +1001,7 @@ export function GridTable<T>({
                 key={column.id}
                 as="div"
                 column={column}
+                first={i === 0}
                 className={i === 0 ? classes.stickyFirst : undefined}
                 grid={{ col: firstDataCol + i, index: firstDataCol + i + 1 }}
                 sorting={sortingOf(model.sort, column.sortKey, model.onSortChange !== undefined)}

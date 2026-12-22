@@ -26,7 +26,7 @@ function FindingsEmpty({ status, onClear }: Readonly<{ status: string; onClear: 
       <EmptyState
         kind="empty"
         title="No findings"
-        description="No personal data has been detected in a field that no rule covers. Findings appear here as Rahdar reads messages."
+        description="No personal data was detected in a field without a rule. Findings appear as messages are read."
       />
     );
   }
@@ -82,7 +82,7 @@ export function FindingsInbox() {
   return (
     <Section
       title="Classification inbox"
-      description="A finding is personal data the detectors recognised in a field no masking rule names. Those values are already masked. Confirm a finding to make it a rule, or dismiss it as a false positive so that field is no longer masked for that class."
+      description="Personal data no rule names, masked already. Confirm makes it a rule; Dismiss stops masking that field for that class."
     >
       {canWrite ? null : <Text size="sm">{WRITE_REASON}</Text>}
       <DataTable
@@ -99,7 +99,6 @@ export function FindingsInbox() {
         toolbar={{
           start: (
             <SegmentedControl
-              size="xs"
               data={FINDING_STATUSES}
               value={status}
               onChange={setStatus}

@@ -9,6 +9,7 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
+import { TabsRow } from '../../ui/TabsRow.tsx';
 import { useGateStatus } from '../approvals/api.ts';
 import { GateNotices } from '../approvals/GateNotices.tsx';
 import { WaitingRequests } from '../approvals/WaitingRequests.tsx';
@@ -39,18 +40,18 @@ export function OperationsView() {
           onChange={(next) => go(next === 'mine' || next === 'waiting' ? { tab: next } : {})}
           keepMounted={false}
         >
-          <Tabs.List>
+          <TabsRow>
             <Tabs.Tab value="all">All</Tabs.Tab>
             <Tabs.Tab value="mine">Mine</Tabs.Tab>
             {gate.data?.armed || tab === 'waiting' ? <Tabs.Tab value="waiting">Waiting for me</Tabs.Tab> : null}
-          </Tabs.List>
-          <Tabs.Panel value="all" pt="md">
+          </TabsRow>
+          <Tabs.Panel value="all" pt="var(--as-space-controls)">
             <OperationList scope="ALL" show={show} onShow={(next) => go({ show: next })} />
           </Tabs.Panel>
-          <Tabs.Panel value="mine" pt="md">
+          <Tabs.Panel value="mine" pt="var(--as-space-controls)">
             <OperationList scope="MINE" show={show} onShow={(next) => go({ tab: 'mine', show: next })} />
           </Tabs.Panel>
-          <Tabs.Panel value="waiting" pt="md">
+          <Tabs.Panel value="waiting" pt="var(--as-space-controls)">
             <WaitingRequests />
           </Tabs.Panel>
         </Tabs>
@@ -130,7 +131,8 @@ function OperationList({
         error={list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} /> : undefined}
         empty={empty}
         toolbar={{
-          start: (
+          // In the tabs' row, with Columns: one row of controls above the table.
+          end: (
             <Select
               aria-label="Show"
               placeholder="Any state"
@@ -138,7 +140,7 @@ function OperationList({
               value={show ?? null}
               onChange={(next) => onShow((next as OperationShow | null) ?? undefined)}
               clearable
-              size="xs"
+              w="11rem"
             />
           ),
         }}

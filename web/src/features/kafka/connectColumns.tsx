@@ -59,7 +59,7 @@ export function connectorColumns(clusterId: string): Column<ConnectorRow>[] {
 
 /** The task table of one connector. */
 export const TASK_COLUMNS: Column<ConnectorTask>[] = [
-  { id: 'id', header: 'Task', accessor: (t) => t.id, kind: 'number', priority: 'essential' },
+  { id: 'id', header: 'Task', accessor: (t) => String(t.id), kind: 'number', priority: 'essential' },
   {
     id: 'state',
     header: 'State',

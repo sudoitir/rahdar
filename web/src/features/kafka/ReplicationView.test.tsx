@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { cursorPaged, paged } from '../../kernel/api/paging.ts';
@@ -163,7 +163,16 @@ describe('replication', () => {
     serve([partition()], ['cluster:read', 'destination:read']);
     renderAppAt('/clusters/k1/kafka/replication');
 
-    expect(await screen.findAllByText(/destination:update/)).toHaveLength(2);
+    const user = userEvent.setup();
+    for (const what of ['electing preferred leaders', 'reassigning a partition']) {
+      const why = await screen.findByRole('button', { name: `Why ${what} is unavailable` });
+      await user.click(why);
+      await waitFor(() =>
+        expect(document.getElementById(why.getAttribute('aria-controls') ?? '')).toHaveTextContent(
+          'destination:update',
+        ),
+      );
+    }
     expect(screen.getByRole('button', { name: 'Elect preferred leaders' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Reassign partition' })).toBeDisabled();
   });

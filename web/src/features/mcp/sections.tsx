@@ -1,14 +1,11 @@
-import { Text } from '@mantine/core';
-
+import { SectionDescription } from '../../ui/Section.tsx';
 import { McpConnectionPanel } from './McpConnectionPanel.tsx';
 
 /** Account section: how to point an assistant at this instance. */
 export function McpSection() {
   return (
     <>
-      <Text size="sm" c="dimmed" mb="sm">
-        Point an assistant at this instance.
-      </Text>
+      <SectionDescription>Point an assistant at this instance.</SectionDescription>
       <McpConnectionPanel />
     </>
   );

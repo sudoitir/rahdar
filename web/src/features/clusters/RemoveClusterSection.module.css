@@ -3,9 +3,8 @@
 .danger {
   border: var(--as-border-w) solid var(--as-danger);
   border-radius: var(--mantine-radius-md);
-  padding-block: var(--mantine-spacing-md);
-  padding-inline: var(--mantine-spacing-md);
-  max-inline-size: 35rem;
+  padding: var(--as-space-card);
+  max-inline-size: 40rem;
 }
 
 /* The environment the cluster belongs to, named in words beside its colour. */

@@ -1,11 +1,12 @@
 import { nameOf } from '../../kernel/api/resourceId.ts';
 import type { DeadLetterDestination } from './api.ts';
+import { formatNumber } from '../../ui/number.ts';
 
 /** How far a re-drive has gone, per partition; a topic nobody has re-driven says so. */
 export function redrivenWords(destination: DeadLetterDestination): string {
   if (destination.redrivenThrough.length === 0) return 'Not re-driven yet';
   return destination.redrivenThrough
-    .map((p) => `partition ${p.partition} to offset ${p.offset.toLocaleString()}`)
+    .map((p) => `partition ${p.partition} to offset ${formatNumber(p.offset)}`)
     .join(', ');
 }
 

@@ -10,6 +10,8 @@
   border-radius: var(--mantine-radius-md);
   overflow: hidden;
   background: var(--as-canvas-sunken);
+  /* The library paints a grey of its own over it in the dark scheme. */
+  --xy-background-color: transparent;
   user-select: none;
   -webkit-user-select: none;
 }

@@ -173,8 +173,12 @@ public final class McpViews {
             int nodesPresent,
             int nodesTotal,
             String dlq,
+            QuietMark quietMark,
             List<String> findings,
             List<ActivityRow> recentEvents) {}
+
+    /** How many messages an operator said may wait without consumers; 0 says that consumers are expected. */
+    public record QuietMark(long quietUpTo, String note, String by, Instant at) {}
 
     /** A log-shaped row, shared by {@code activity_log} over both sources. */
     public record ActivityRow(Instant at, String kind, String actor, String subject, String outcome, String detail) {}

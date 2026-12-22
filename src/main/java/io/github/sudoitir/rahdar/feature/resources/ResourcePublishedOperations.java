@@ -12,7 +12,10 @@ import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.Subscri
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.SubscriptionPauseParams;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.SubscriptionResumeParams;
 import io.github.sudoitir.rahdar.feature.resources.QueueLifecycleService.SubscriptionUpdateParams;
+import io.github.sudoitir.rahdar.feature.resources.QuietMarkService.QuietMarkParams;
+import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.QuietMarkRequest;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.gate.InputRules;
 import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
@@ -22,6 +25,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterOperationInput;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets.Target;
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.Validator;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -115,6 +119,35 @@ class ResourcePublishedOperations {
             String kind,
 
             @Schema(requiredMode = REQUIRED) String subscription) {}
+
+    enum QuietMarkAction {
+        MARK,
+        UNMARK
+    }
+
+    record QuietMarkInput(
+            @Schema(requiredMode = REQUIRED, description = CLUSTER)
+            UUID clusterId,
+
+            @Schema(requiredMode = REQUIRED, description = "Mark the subscription, or remove its mark.")
+            QuietMarkAction action,
+
+            @Schema(requiredMode = REQUIRED, description = KIND)
+            String kind,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description =
+                            "Its path as the id shows it: a queue's name, or %2F/orders for one in a virtual host.")
+            String subscription,
+
+            @Schema(
+                    description = "How many messages may wait without consumers; 0 says that consumers are expected."
+                            + " Needed to mark.")
+            Long quietUpTo,
+
+            @Schema(description = "Why, at most 500 characters.")
+            String note) {}
 
     record ConnectionCloseInput(
             @Schema(requiredMode = REQUIRED, description = CLUSTER)
@@ -270,6 +303,30 @@ class ResourcePublishedOperations {
                     lifecycle.requireResettable(i.clusterId(), name);
                     guard.require(i.clusterId(), ClusterFeatureIds.SUBSCRIPTIONS_MANAGE);
                     return new CounterResetParams(i.clusterId(), name);
+                });
+    }
+
+    @Bean
+    PublishedOperation<QuietMarkInput, QuietMarkParams> publishedQuietMark(
+            QuietMarkService marks, Validator validator) {
+        return new ClusterOperationInput<>(
+                QuietMarkParams.class,
+                QuietMarkInput.class,
+                "Says how many messages may wait on a subscription without consumers before that is reported, or removes"
+                        + " what was said. Nothing changes on the broker.",
+                i -> switch (i.action()) {
+                    case MARK -> {
+                        QuietMarkParams plan = marks.planMark(
+                                i.clusterId(),
+                                i.kind(),
+                                i.subscription(),
+                                InputRules.checked(validator, new QuietMarkRequest(i.quietUpTo(), i.note())));
+                        if (plan.after().equals(plan.before())) {
+                            throw new IllegalArgumentException("The subscription already has that mark.");
+                        }
+                        yield plan;
+                    }
+                    case UNMARK -> marks.planUnmark(i.clusterId(), i.kind(), i.subscription());
                 });
     }
 

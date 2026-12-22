@@ -181,6 +181,7 @@ function Backlogs({
       <div className={rowClasses.rows} data-form="lanes">
         <LaneListHead
           title={<h2 id="overview-waiting">{troubles.some((t) => t.lane) ? 'Also waiting' : 'Largest backlogs'}</h2>}
+          rows={shown.length > 0 || listing.isPending}
         />
       </div>
       <ul className={rowClasses.rows} data-form="lanes">

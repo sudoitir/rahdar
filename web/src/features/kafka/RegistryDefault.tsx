@@ -10,6 +10,7 @@ import { FieldRow } from '../../ui/FieldRow.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Section } from '../../ui/Section.tsx';
+import classes from './Schemas.module.css';
 import { SchemaReview } from './SchemaReview.tsx';
 import {
   COMPATIBILITY_LEVELS,
@@ -86,7 +87,7 @@ export function RegistryDefault({ clusterId }: Readonly<{ clusterId: string }>) 
   return (
     <Section
       title="Registry default compatibility"
-      description="Subjects without their own level follow this. The review shows the current level before anything is written."
+      description="For subjects without a level of their own. The review shows the current one."
     >
       <Stack gap="sm">
         {applied ? (
@@ -96,6 +97,7 @@ export function RegistryDefault({ clusterId }: Readonly<{ clusterId: string }>) 
           <FieldRow>
             <Select
               label="New level"
+              className={classes.level}
               data={[...COMPATIBILITY_LEVELS]}
               allowDeselect={false}
               {...form.getInputProps('level')}

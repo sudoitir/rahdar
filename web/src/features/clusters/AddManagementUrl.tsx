@@ -1,11 +1,11 @@
 import { Button, Modal, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
+import { DialogActions } from '../../ui/DialogActions.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { useOverrideNodeUrl, type NodeEndpointView } from './api.ts';
-import classes from './Clusters.module.css';
 import { urlProblemWords } from './connectionWords.ts';
 
 /** What the flow needs of a node: where to send the URL, and what the node reported about itself. */
@@ -72,8 +72,8 @@ export function AddManagementUrl({
       <form noValidate onSubmit={save}>
         <Stack gap="sm">
           <Text size="sm" c="dimmed">
-            Its pair reported <code>{endpoint?.coreUrl}</code>. That is a broker-to-broker connector, not a management
-            URL. Rahdar derives one from the cluster&apos;s management URL pattern, but could not for this node
+            Its pair reported <code>{endpoint?.coreUrl}</code>, which is a connector between brokers. Rahdar derives one
+            from the cluster&apos;s management URL pattern, but could not for this node
             {endpoint?.urlProblem ? `: ${urlProblemWords(endpoint.urlProblem)}` : ' yet'}. Enter the Jolokia URL you can
             reach this broker on.
           </Text>
@@ -89,14 +89,14 @@ export function AddManagementUrl({
             {...form.getInputProps('coreUrl')}
           />
           {override.isError ? <ErrorState variant="inline" error={override.error} /> : null}
-          <div className={classes.actions}>
-            <Button variant="subtle" onClick={onClose} disabled={override.isPending}>
+          <DialogActions>
+            <Button variant="default" onClick={onClose} disabled={override.isPending}>
               Cancel
             </Button>
             <Button type="submit" loading={override.isPending}>
               Save
             </Button>
-          </div>
+          </DialogActions>
         </Stack>
       </form>
     </Modal>

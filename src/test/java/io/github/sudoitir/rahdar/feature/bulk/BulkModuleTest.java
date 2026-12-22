@@ -27,6 +27,8 @@ import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarkChanges;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import io.github.sudoitir.rahdar.support.ModuleIntegrationTest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisNodes;
@@ -60,6 +62,14 @@ class BulkModuleTest extends ModuleIntegrationTest {
     /** The dead-letter view, in a direct dependency, answers from the scrape's discovery cache. */
     @MockitoBean
     DeadLetterCache deadLetterCache;
+
+    /** The lists of subscriptions, in a direct dependency, show what an operator said of a queue without consumers. */
+    @MockitoBean
+    QuietMarks quietMarks;
+
+    /** And making such a mark tells the other replicas through the scrape module. */
+    @MockitoBean
+    QuietMarkChanges quietMarkChanges;
 
     /** The dead-letter mappings, in a direct dependency, check a topic's name against the discovered destination names. */
     @MockitoBean
