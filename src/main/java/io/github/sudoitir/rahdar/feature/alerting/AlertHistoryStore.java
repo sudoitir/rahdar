@@ -34,7 +34,7 @@ class AlertHistoryStore implements HousekeepingContributor, ManagedStore {
     private static final StoreDef DEF = new StoreDef(
             "alert-history",
             "Alert history",
-            List.of(FIRING_TABLE, DELIVERY_TABLE),
+            List.of(FIRING_TABLE, DELIVERY_TABLE, "alert_note"),
             StoreDef.QuotaUnit.ROWS,
             Duration.ofDays(90),
             Duration.ofDays(1),
