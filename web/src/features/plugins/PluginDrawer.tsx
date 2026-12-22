@@ -376,6 +376,13 @@ function Confirmations({
               ? ' Its data is kept: installing it again picks it up, and only Purge deletes it.'
               : ' Enable brings it back as it was.'}
           </Text>
+          {info.contributions.auditRetentionHold ? (
+            <Text size="sm">
+              {pending === 'uninstall'
+                ? 'Audit records it holds back can be deleted again.'
+                : 'No audit record is deleted while it is disabled.'}
+            </Text>
+          ) : null}
           {plugin.dependants.length > 0 ? (
             <Checkbox
               checked={cascade}
