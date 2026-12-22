@@ -1,9 +1,12 @@
 package io.github.sudoitir.rahdar.feature.resources;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.feature.resources.CrossNodeAggregator.Listed;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog.Accuracy;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionView;
@@ -13,6 +16,8 @@ import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Totals;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -37,12 +42,30 @@ class EstateSubscriptionsTest {
         when(cluster.getName()).thenReturn("events");
         when(clusters.clusters()).thenReturn(List.of(cluster));
         when(permissions.canSeeCluster(CLUSTER)).thenReturn(true);
-        when(aggregator.allQueues(CLUSTER))
-                .thenReturn(List.of(
-                        view("empty", Backlog.exact(0)),
-                        view("unknown", new Backlog(null, Accuracy.UNAVAILABLE, "no committed offsets", false)),
-                        view("most", Backlog.exact(99)),
-                        view("some", Backlog.exact(5))));
+        Map<Listed, SubscriptionView> rows = new LinkedHashMap<>();
+        for (SubscriptionView view : List.of(
+                view("empty", Backlog.exact(0)),
+                view("unknown", new Backlog(null, Accuracy.UNAVAILABLE, "no committed offsets", false)),
+                view("most", Backlog.exact(99)),
+                view("some", Backlog.exact(5)))) {
+            rows.put(
+                    new Listed(
+                            view.name(),
+                            new Totals(
+                                    CLUSTER,
+                                    null,
+                                    view.name(),
+                                    null,
+                                    view.kind(),
+                                    null,
+                                    view.backlog().value(),
+                                    0,
+                                    0,
+                                    0)),
+                    view);
+        }
+        when(aggregator.listed(any())).thenReturn(List.copyOf(rows.keySet()));
+        when(aggregator.views(eq(CLUSTER), any())).thenReturn(rows);
         return estate.list(ResourceQuery.of(null, 1, 50, sort), null).data().stream()
                 .map(v -> v.subscription().name())
                 .toList();
