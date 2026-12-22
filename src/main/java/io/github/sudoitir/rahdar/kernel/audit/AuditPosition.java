@@ -3,10 +3,10 @@ package io.github.sudoitir.rahdar.kernel.audit;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginApi;
 
 /**
- * A record's place in commit order: the writing transaction's id and a sequence value. Records are
- * returned only once every transaction that could precede them has ended, so reading after a
- * position never skips one. A record that changes (a pending one given its outcome) takes a later
- * position. Store the last position in the same transaction as whatever the records caused.
+ * A record's place in commit order: a number that grows with the writing transactions, also across a restore of the
+ * database (ADR-0296), and a sequence value. Records are returned only once every transaction that could precede them has
+ * ended, so reading after a position never skips one. A record that changes (a pending one given its outcome) takes a
+ * later position. Store the last position in the same transaction as whatever the records caused.
  */
 @PluginApi
 public record AuditPosition(long txid, long seq) implements Comparable<AuditPosition> {

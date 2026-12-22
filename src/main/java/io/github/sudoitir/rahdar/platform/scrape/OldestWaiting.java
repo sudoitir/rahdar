@@ -25,7 +25,7 @@ import org.springframework.stereotype.Repository;
 /**
  * Since when the oldest message of a backlog waits, worked out from what is stored: with 1,000 arrivals counted and 40
  * waiting, the oldest that waits is the 961st, and it arrived when the counter passed 960. That holds for a queue that is
- * read in order. No broker is asked (ADR-0296).
+ * read in order. No broker is asked (ADR-0297).
  */
 @Repository
 @RequiredArgsConstructor

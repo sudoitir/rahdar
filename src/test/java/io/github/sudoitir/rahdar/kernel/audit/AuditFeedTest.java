@@ -144,7 +144,7 @@ class AuditFeedTest extends PostgresIntegrationTest {
     private AuditPosition latest() {
         return jdbc
                 .query(
-                        "SELECT pos_txid::text, pos_seq FROM audit_event ORDER BY pos_txid DESC, pos_seq DESC LIMIT 1",
+                        "SELECT pos_txid::text, pos_seq FROM audit_event e ORDER BY e.pos_txid DESC, e.pos_seq DESC LIMIT 1",
                         (rs, i) -> new AuditPosition(Long.parseLong(rs.getString(1)), rs.getLong(2)))
                 .stream()
                 .findFirst()

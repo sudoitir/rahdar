@@ -1,4 +1,4 @@
-# ADR-0296: How long the oldest message has waited is read from the count of arrivals
+# ADR-0297: How long the oldest message has waited is read from the count of arrivals
 
 **Status:** Accepted
 
