@@ -13335,6 +13335,13 @@ export interface components {
             newDeadLetters?: number | null;
             /** @description True when a node that holds the queue could not be counted: there are at least newDeadLetters. Null without that figure. */
             newDeadLettersAtLeast?: boolean | null;
+            /**
+             * Format: date-time
+             * @description Since when the oldest waiting message waits, from the count of arrivals. Absent without a backlog, or when the system does not count arrivals.
+             */
+            oldestWaitingSince?: string | null;
+            /** @description Whether it may have waited longer than that. */
+            oldestWaitingAtLeast: boolean;
         };
         PagedViewConsumerHealthView: {
             data: components["schemas"]["ConsumerHealthView"][];

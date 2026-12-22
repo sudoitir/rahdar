@@ -1,3 +1,4 @@
+import { serverNow } from '../../kernel/time/time.ts';
 import { createElement } from 'react';
 
 import { nameOf, virtualHostOf } from '../../kernel/api/resourceId.ts';
@@ -5,7 +6,7 @@ import { kindColumn, type Column } from '../../ui/table/index.ts';
 import type { ConsumerHealthView } from './api.ts';
 import { SubscriptionLink } from './cells.tsx';
 import { HealthVerdict } from './HealthVerdict.tsx';
-import { formatRate, trendPhrase, verdictText } from './verdict.ts';
+import { formatRate, trendWords, verdictText, waitedPhrase } from './verdict.ts';
 
 /**
  * The consumer-health grid's columns. The verdict and the subscription identify a row and are never
@@ -67,6 +68,15 @@ export function consumerHealthColumns(system?: string): Column<ConsumerHealthVie
       sortKey: 'depth',
     },
     {
+      id: 'waiting',
+      header: 'Oldest waiting',
+      accessor: (r) => waitedPhrase(r, serverNow()),
+      description: 'How long the oldest waiting message has waited',
+      kind: 'number',
+      priority: 'high',
+      sortKey: 'waiting',
+    },
+    {
       id: 'consumers',
       header: 'Consumers',
       accessor: (r) => r.consumers,
@@ -89,6 +99,6 @@ export function consumerHealthColumns(system?: string): Column<ConsumerHealthVie
       kind: 'number',
       priority: 'high',
     },
-    { id: 'trend', header: 'Trend', accessor: trendPhrase, kind: 'text', priority: 'high' },
+    { id: 'trend', header: 'Trend', accessor: trendWords, kind: 'text', priority: 'high' },
   ];
 }

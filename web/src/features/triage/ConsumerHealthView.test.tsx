@@ -208,8 +208,10 @@ describe('ConsumerHealthView', () => {
     renderWithProviders(<ConsumerHealthView />);
 
     // "0.00 msg/s" would read as "throughput stopped", which is a different fact.
-    expect(await screen.findByText('not measured')).toBeInTheDocument();
-    expect(screen.getByText('trend not measured')).toBeInTheDocument();
+    // It says so of what is acknowledged and of the trend; the depth is known, and it is zero.
+    expect(await screen.findAllByText('not measured')).toHaveLength(2);
+    expect(screen.getByText('nothing waits')).toBeInTheDocument();
+    expect(screen.queryByText('0.00 msg/s')).not.toBeInTheDocument();
   });
 
   it('says a node was unreachable rather than presenting an absence as health', async () => {

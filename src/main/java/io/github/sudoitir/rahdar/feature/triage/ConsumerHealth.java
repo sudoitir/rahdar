@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.triage;
 
+import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
+import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting.Waiting;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Purpose;
 import java.time.Duration;
 import java.time.Instant;
@@ -56,7 +58,42 @@ public record ConsumerHealth(
         /** The dead letters that arrived in the last day; null when they were not asked for or not measured. */
         @Nullable Long newDeadLetters,
         /** Whether a node that holds it could not be counted, so that {@link #newDeadLetters} is a floor. */
-        boolean newDeadLettersAtLeast) {
+        boolean newDeadLettersAtLeast,
+        /** Since when the oldest waiting message waits; null without a backlog, or when arrivals are not counted. */
+        @Nullable Waiting oldestWaiting) {
+
+    /** The same with how long its oldest message has waited, which is a lower bound while a node is not known. */
+    ConsumerHealth waiting(OldestWaiting.@Nullable Reading reading) {
+        Waiting waited = reading == null ? null : reading.waiting();
+        return new ConsumerHealth(
+                destination,
+                subscription,
+                subscriptionId,
+                verdict,
+                cause,
+                source,
+                brokerConsumerName,
+                depth,
+                consumers,
+                delivering,
+                scheduled,
+                paused,
+                depthSlopePerSecond,
+                addRate,
+                ackRate,
+                netRate,
+                ackRatePerConsumer,
+                drainEta,
+                asOf,
+                sampleSpan,
+                stale,
+                nodesPresent,
+                nodesTotal,
+                holds,
+                newDeadLetters,
+                newDeadLettersAtLeast,
+                waited == null ? null : new Waiting(waited.since(), waited.atLeast() || !reading.whole()));
+    }
 
     /** Who reached the verdict. The broker outranks Rahdar wherever it has an opinion (ADR-0044). */
     public enum Source {

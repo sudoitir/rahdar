@@ -62533,9 +62533,18 @@
           "newDeadLettersAtLeast" : {
             "type" : [ "boolean", "null" ],
             "description" : "True when a node that holds the queue could not be counted: there are at least newDeadLetters. Null without that figure."
+          },
+          "oldestWaitingSince" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "Since when the oldest waiting message waits, from the count of arrivals. Absent without a backlog, or when the system does not count arrivals."
+          },
+          "oldestWaitingAtLeast" : {
+            "type" : "boolean",
+            "description" : "Whether it may have waited longer than that."
           }
         },
-        "required" : [ "cause", "consumers", "delivering", "depth", "kind", "kindLabel", "name", "nodesPresent", "nodesTotal", "paused", "scheduled", "severity", "source", "stale", "subscription", "verdict" ]
+        "required" : [ "cause", "consumers", "delivering", "depth", "kind", "kindLabel", "name", "nodesPresent", "nodesTotal", "oldestWaitingAtLeast", "paused", "scheduled", "severity", "source", "stale", "subscription", "verdict" ]
       },
       "PagedViewConsumerHealthView" : {
         "type" : "object",

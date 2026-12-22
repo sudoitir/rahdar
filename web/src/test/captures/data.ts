@@ -491,6 +491,10 @@ export function consumerHealth(c: Cluster): S['ConsumerHealthView'][] {
         stale: false,
         nodesPresent: s.nodesPresent,
         nodesTotal: s.nodesTotal,
+        // What waits arrived over the last depth / arrivals seconds.
+        oldestWaitingSince:
+          reportsRates(c) && r.depth > 0 && r.add > 0 ? ago(Math.min(1440, r.depth / r.add / 60)) : null,
+        oldestWaitingAtLeast: r.add > 0 && r.depth / r.add > 86_400,
       };
     })
     .sort((a, b) => b.severity - a.severity || (b.depth ?? 0) - (a.depth ?? 0));
