@@ -18,7 +18,7 @@ export function Cause({
   /** Whether the page spans clusters, so that a trouble says where it is. */
   cluster?: boolean;
 }>) {
-  const { place, on, clusterName, name } = trouble;
+  const { place, on, clusterName, name, why } = trouble;
   const where = cluster && clusterName && clusterName !== name;
   const beside = [place, on && `on ${on}`, where && `${on ? 'in' : 'on'} ${clusterName}`].filter(Boolean).join(', ');
   return (
@@ -29,6 +29,7 @@ export function Cause({
         {sentenceOf(trouble)}
       </Link>
       {beside ? <span className={classes.beside}>{beside}</span> : null}
+      {why ? <span className={classes.beside}>{why}.</span> : null}
     </p>
   );
 }

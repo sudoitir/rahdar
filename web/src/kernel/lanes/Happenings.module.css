@@ -18,7 +18,7 @@
 .list > li {
   position: relative;
   display: grid;
-  grid-template-columns: 2.5rem 0.75rem minmax(0, 1fr) auto;
+  grid-template-columns: 3rem 0.75rem minmax(0, 1fr) auto;
   column-gap: 0.75rem;
   align-items: baseline;
   line-height: calc(var(--as-list-row-h) - var(--as-border-w));
@@ -40,6 +40,11 @@
 .none {
   color: var(--as-text-dimmed);
   font-size: var(--as-font-size-sm);
+}
+
+/* "22 Dec" is as wide as it gets, and a day on two lines doubles the row. */
+.list time {
+  white-space: nowrap;
 }
 
 .none {
