@@ -154,8 +154,11 @@ public class PluginMetrics implements PluginBridge {
         }
     }
 
-    /** Replaces the metric's Prometheus rows with the latest values of every cluster. */
-    private void export(String plugin, String metric) {
+    /**
+     * Replaces the metric's Prometheus rows with the latest values of every cluster. One at a time: clusters are sampled
+     * side by side, and rows built before another cluster's values arrived would remove that cluster's.
+     */
+    private synchronized void export(String plugin, String metric) {
         List<MultiGauge.Row<?>> rows = new ArrayList<>();
         latest.forEach((key, sampled) -> {
             if (key.metric().equals(metric)) {

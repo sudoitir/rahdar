@@ -59,7 +59,8 @@ class ScrapeJobs {
 
     /**
      * A pass of one tier over every cluster this replica scrapes, timed as {@code rahdar.scrape.cycle} tagged by
-     * tier, so that how long a cycle takes can be set against the interval it must fit in.
+     * tier, so that how long a cycle takes can be set against the interval it must fit in. A pass does not wait for a slow
+     * cluster to the end; {@code rahdar.scrape.read}, tagged by kind, times each cluster's read in full.
      */
     static Runnable timed(MeterRegistry meters, String tier, Runnable pass) {
         Timer timer = Timer.builder("rahdar.scrape.cycle")

@@ -62,6 +62,7 @@ import io.github.sudoitir.rahdar.platform.clusters.NodeStateRecorder;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -166,7 +167,8 @@ class ScrapeSchedulerTest {
                 eventPublisher,
                 List.of(systemScrape),
                 systems,
-                Mockito.mock(DiscoveryReads.class));
+                Mockito.mock(DiscoveryReads.class),
+                new SimpleMeterRegistry());
     }
 
     @AfterEach
@@ -392,17 +394,22 @@ class ScrapeSchedulerTest {
     }
 
     @Test
-    void takingAClusterOverScrapesItAtOnce() {
+    void takingAClusterOverReadsAllOfItAtOnce() {
         UUID clusterId = UUID.randomUUID();
         ClusterEntity cluster = cluster("c");
         BrokerNodeEntity a = node(clusterId, "a", GOOD);
         when(clusters.nodes(any())).thenReturn(List.of(a));
+        when(resources.read(any(ResourceQuery.class))).thenReturn(queues(1, Optional.empty()));
         when(nodes.describe(scope(a))).thenReturn(primary(a));
 
         scheduler.onDutyAcquired(new ClusterDutyAcquired(cluster.getId()));
 
         verify(persist, timeout(5000)).applyTierA(any(), any(), eq(1L));
-        verify(eventPublisher, timeout(5000)).publishEvent(any(ScrapeTierCompleted.class));
+        verify(eventPublisher, timeout(5000))
+                .publishEvent(new ScrapeTierCompleted(cluster.getId(), ScrapeTierCompleted.Tier.A));
+        verify(eventPublisher, timeout(5000))
+                .publishEvent(new ScrapeTierCompleted(cluster.getId(), ScrapeTierCompleted.Tier.C));
+        verify(clusterService, timeout(5000)).rediscover(cluster.getId());
     }
 
     @Test

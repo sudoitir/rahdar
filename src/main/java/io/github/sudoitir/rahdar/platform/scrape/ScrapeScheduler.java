@@ -23,6 +23,8 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterOwnership;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
 import io.github.sudoitir.rahdar.platform.clusters.NodeStateRecorder;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
+import io.micrometer.core.instrument.MeterRegistry;
+import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -41,6 +43,7 @@ import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
@@ -143,6 +146,7 @@ public class ScrapeScheduler implements DisposableBean {
     private final List<ClusterScrape> systemScrapes;
     private final BrokerSystems systems;
     private final DiscoveryReads discoveryReads;
+    private final MeterRegistry meters;
 
     private record QueuesPage(List<QueueRow> rows, Optional<String> next) {}
 
@@ -189,7 +193,7 @@ public class ScrapeScheduler implements DisposableBean {
                 .filter(node -> probesInFlight.add(node.getId()))
                 .toList();
         if (targets.isEmpty()) {
-            completeTierA(clusterId);
+            startRead(clusterId, "nodes", () -> completeTierA(clusterId), false, reads);
             return;
         }
         AtomicInteger pending = new AtomicInteger(targets.size());
@@ -218,15 +222,15 @@ public class ScrapeScheduler implements DisposableBean {
             Instant start = upsert.now();
             ClusterScrape.Subscriptions read = scrape.subscriptions(clusterId);
             List<QueueRow> rows = read.rows();
-            upsert.upsertBatch(rows);
-            metrics.appendQueueSamples(rows);
-            streamSignals.afterQueueScrape(clusterId, rows);
-            if (read.complete()) {
-                // By cluster, not by the nodes in the rows: a node that lost its last subscription is in none of them.
-                upsert.reapStaleInCluster(clusterId, start);
-            } else {
-                rows.stream().map(QueueRow::nodeId).distinct().forEach(node -> upsert.reapStale(node, start));
-            }
+            store(clusterId, rows);
+            storing(() -> {
+                if (read.complete()) {
+                    // By cluster, not by the nodes in the rows: one that lost its last subscription is in none of them.
+                    upsert.reapStaleInCluster(clusterId, start);
+                } else {
+                    rows.stream().map(QueueRow::nodeId).distinct().forEach(node -> upsert.reapStale(node, start));
+                }
+            });
             lastFailures.remove(key);
         } catch (RuntimeException e) {
             String why = e.toString();
@@ -295,6 +299,10 @@ public class ScrapeScheduler implements DisposableBean {
                 List<ClusterRead> reads = new ArrayList<>();
                 tierA(acquired.clusterId(), reads, new ArrayList<>());
                 awaitReads(reads, systemScrapeLimit);
+                // The last owner may have stopped half way, and this replica's own next pass can be a whole interval
+                // off.
+                startSweep(acquired.clusterId(), new ArrayList<>());
+                startDiscovery(acquired.clusterId(), new ArrayList<>());
             } catch (RuntimeException e) {
                 log.warn(
                         "First scrape of cluster {} after taking it over failed: {}",
@@ -361,9 +369,11 @@ public class ScrapeScheduler implements DisposableBean {
                 clusterId,
                 CompletableFuture.runAsync(
                         () -> {
+                            Timer.Sample timed = Timer.start(meters);
                             try {
                                 read.run();
                             } finally {
+                                timed.stop(meters.timer("rahdar.scrape.read", "kind", kind));
                                 readsInFlight.remove(key);
                             }
                         },
@@ -412,31 +422,33 @@ public class ScrapeScheduler implements DisposableBean {
 
     public void tierC() {
         List<ClusterRead> reads = new ArrayList<>();
-        for (RegisteredCluster cluster : clusters.owned()) {
-            UUID clusterId = cluster.getId();
-            if (systemScrape(clusterId).isPresent()) {
-                continue; // tier B reads all of it, and files a queue under a node of its own choosing
-            }
-            startRead(
-                    clusterId,
-                    "sweep",
-                    () -> {
-                        fanOut(manageableNodes(clusterId), "queue sweep", node -> sweepQueues(clusterId, node));
-                        completed(clusterId, ScrapeTierCompleted.Tier.C);
-                    },
-                    false,
-                    reads);
-        }
+        clusters.owned().forEach(cluster -> startSweep(cluster.getId(), reads));
         awaitReads(reads, sweepLimit);
+    }
+
+    private void startSweep(UUID clusterId, List<ClusterRead> reads) {
+        if (systemScrape(clusterId).isPresent()) {
+            return; // tier B reads all of it, and files a queue under a node of its own choosing
+        }
+        startRead(
+                clusterId,
+                "sweep",
+                () -> {
+                    fanOut(manageableNodes(clusterId), "queue sweep", node -> sweepQueues(clusterId, node));
+                    completed(clusterId, ScrapeTierCompleted.Tier.C);
+                },
+                false,
+                reads);
     }
 
     public void discovery() {
         List<ClusterRead> reads = new ArrayList<>();
-        for (RegisteredCluster cluster : clusters.owned()) {
-            UUID clusterId = cluster.getId();
-            startRead(clusterId, "discovery", () -> discover(clusterId), false, reads);
-        }
+        clusters.owned().forEach(cluster -> startDiscovery(cluster.getId(), reads));
         awaitReads(reads, sweepLimit);
+    }
+
+    private void startDiscovery(UUID clusterId, List<ClusterRead> reads) {
+        startRead(clusterId, "discovery", () -> discover(clusterId), false, reads);
     }
 
     private void discover(UUID clusterId) {
@@ -494,9 +506,16 @@ public class ScrapeScheduler implements DisposableBean {
     }
 
     private void storing(Runnable write) {
+        stored(() -> {
+            write.run();
+            return null;
+        });
+    }
+
+    private <T> T stored(Supplier<T> write) {
         storing.acquireUninterruptibly();
         try {
-            write.run();
+            return write.get();
         } finally {
             storing.release();
         }
@@ -518,7 +537,7 @@ public class ScrapeScheduler implements DisposableBean {
             store(clusterId, page.rows());
             next = page.next();
         } while (next.isPresent());
-        int reaped = upsert.reapStale(node.getId(), sweepStart);
+        int reaped = stored(() -> upsert.reapStale(node.getId(), sweepStart));
         if (reaped > 0) {
             log.info("Sweep of {} complete: reaped {} stale queue rows", node.getName(), reaped);
         }
