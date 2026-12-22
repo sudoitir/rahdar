@@ -50,7 +50,8 @@ public class McpRunbookPrompts {
                 3. replicationBehind means the backup cannot take over cleanly yet. That is a \
                 risk, not an outage.
                 4. list_resources role=subscription, sorted by depth. A deep subscription with zero \
-                consumers is a stuck consumer, not a broker fault.
+                consumers is a stuck consumer, not a broker fault, unless diagnose answers \
+                NO_CONSUMERS_EXPECTED or DEAD_LETTERS_ARRIVING: nobody is meant to consume those.
                 5. diagnose subscription=<the id of the worst subscription>. Its trend separates a \
                 backlog that is draining from one that is growing.
                 6. activity_log source=broker_events for what the broker itself reported around \
@@ -78,7 +79,9 @@ public class McpRunbookPrompts {
                 1. diagnose with the subscription id. Read trend before depth: a deep subscription that is draining needs \
                 patience, not intervention.
                 2. Zero consumers with a growing depth is a consumer-side problem. The broker is \
-                working. Fixing it here — by purging — destroys the evidence and the messages.
+                working. Fixing it here — by purging — destroys the evidence and the messages. \
+                NO_CONSUMERS_EXPECTED is not a problem, and DEAD_LETTERS_ARRIVING is one of whoever \
+                consumed the messages first: look for why they failed.
                 3. list_resources role=consumer filtered to this subscription, to see whether consumers \
                 are attached but not acknowledging.
                 4. browse_messages for a few headers. Check whether they are all one type, one \

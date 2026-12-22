@@ -129,6 +129,10 @@ class ResourceCheckCoverageTest {
                     "finds where a name is on the scraped snapshot or the live nodes; its callers have checked the"
                             + " name"),
             Map.entry(
+                    "platform.scrape.UnattendedQueues.purposeOf",
+                    "answers what the broker's settings send to a queue, from the discovery cache; its caller, the"
+                            + " diagnose tool, has checked the queue"),
+            Map.entry(
                     "platform.broker.BrokerMessages",
                     "the SDK's message primitives; the message, queue, SQL and plugin messaging services check"
                             + " before they call them, and the request-reply sampler and capture read for Rahdar"),

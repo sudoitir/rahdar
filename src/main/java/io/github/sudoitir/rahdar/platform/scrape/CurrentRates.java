@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -63,8 +64,7 @@ public class CurrentRates {
     /** Every subscription of the cluster's snapshot, by name. */
     public Map<String, Reading> read(UUID clusterId, String metric) {
         Instant now = clock.instant();
-        Map<UUID, String> identities = clusters.nodes(clusterId).stream()
-                .collect(Collectors.toMap(ClusterNode::getId, CurrentRates::identity));
+        Map<UUID, String> identities = identities(clusters.nodes(clusterId));
         // Read twice as far back as a rate may reach, so that the gap before the pair is known for the oldest one too.
         Duration lookback = cadence.rateLookback();
         Map<String, Reading> out = new HashMap<>();
@@ -100,7 +100,12 @@ public class CurrentRates {
         return new Reading(Map.copyOf(rates), Set.copyOf(silent), Set.copyOf(replaced));
     }
 
-    private static String identity(Map<UUID, String> identities, UUID node) {
+    /** Whose queues each node holds: the two endpoints of a pair hold the same ones. */
+    static Map<UUID, String> identities(Collection<ClusterNode> nodes) {
+        return nodes.stream().collect(Collectors.toMap(ClusterNode::getId, CurrentRates::identity));
+    }
+
+    static String identity(Map<UUID, String> identities, UUID node) {
         return identities.getOrDefault(node, node.toString());
     }
 

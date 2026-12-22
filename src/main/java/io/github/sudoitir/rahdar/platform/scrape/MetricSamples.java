@@ -8,9 +8,11 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -318,6 +320,110 @@ public class MetricSamples {
                                     Duration.ofMillis(Math.round(spanSeconds * 1000))));
         });
         return out;
+    }
+
+    /** A sample that differs from the one before it on its node, or is the first or the last one there. */
+    record Move(String subject, UUID nodeId, String metric, Instant at, double value) {}
+
+    /**
+     * The samples of a few queues in which something changed, with the first and the last of each series, in the order
+     * they were taken. A queue at rest costs two rows, however long the window.
+     */
+    List<Move> moves(
+            UUID clusterId, Collection<String> metrics, Collection<String> subjects, Instant from, Instant now) {
+        String sql = """
+                SELECT subject_path, node_id, metric, ts, value
+                  FROM (SELECT subject_path, node_id, metric, ts, value,
+                               lag(value) OVER series AS before, lead(ts) OVER series AS next_ts
+                          FROM """ + SAMPLES + """
+                         WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric IN (:metrics)
+                           AND subject_path IN (:subjects)
+                           AND ts >= :from AND ts < :to
+                        WINDOW series AS (PARTITION BY subject_path, node_id, metric ORDER BY ts)) moved
+                 WHERE before IS NULL OR next_ts IS NULL OR before <> value
+                 ORDER BY ts
+                """;
+        // The database stamps samples with its own clock, which may run ahead of this one.
+        MapSqlParameterSource p = new MapSqlParameterSource()
+                .addValue("clusterId", clusterId)
+                .addValue("metrics", metrics)
+                .addValue("subjects", subjects)
+                .addValue("from", Timestamp.from(from))
+                .addValue("to", Timestamp.from(now.plus(Duration.ofMinutes(5))));
+        return jdbc.query(
+                sql,
+                p,
+                (rs, i) -> new Move(
+                        rs.getString(SUBJECT_PATH),
+                        rs.getObject(NODE_ID, UUID.class),
+                        rs.getString(METRIC),
+                        rs.getTimestamp("ts").toInstant(),
+                        rs.getDouble("value")));
+    }
+
+    /**
+     * When each node of the cluster was first sampled in the window. A few index probes for each series, so the cost
+     * does not grow with the window. What a release before ADR-0287 stored is found through the snapshot, which keeps
+     * the rows of a node that stopped answering.
+     */
+    Map<UUID, Instant> firstSampled(UUID clusterId, String metric, Instant from, Instant now) {
+        String sql = """
+                SELECT node_id, min(ts) AS ts FROM (
+                    SELECT s.node_id, m.ts
+                      FROM subscription_snapshot s CROSS JOIN LATERAL (
+                           SELECT ts FROM metric_sample
+                            WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
+                              AND subject_path = s.subscription AND node_id = s.node_id
+                              AND ts >= :from AND ts < :to
+                            ORDER BY ts LIMIT 1) m
+                     WHERE s.cluster_id = :clusterId
+                    UNION ALL
+                    SELECT s.node_id, r.ts
+                      FROM metric_series s CROSS JOIN LATERAL (
+                           SELECT ts FROM metric_recent
+                            WHERE series_id = s.id AND ts >= :from AND ts < :to
+                              AND ts >= (SELECT packed_until FROM metric_packing)
+                            ORDER BY ts LIMIT 1) r
+                     WHERE s.cluster_id = :clusterId AND s.subject_kind = 'QUEUE' AND s.metric = :metric
+                    UNION ALL
+                    SELECT s.node_id, c.hour + u.at * interval '1 millisecond'
+                      FROM metric_series s CROSS JOIN LATERAL (
+                           SELECT hour, offsets FROM metric_chunk
+                            WHERE series_id = s.id AND hour < :to
+                              AND hour > CAST(:from AS timestamptz) - interval '1 hour'
+                            ORDER BY hour LIMIT 2) c
+                           CROSS JOIN LATERAL unnest(c.offsets) AS u(at)
+                     WHERE s.cluster_id = :clusterId AND s.subject_kind = 'QUEUE' AND s.metric = :metric
+                       AND c.hour + u.at * interval '1 millisecond' >= :from
+                       AND c.hour + u.at * interval '1 millisecond' < :to) found
+                 WHERE node_id IS NOT NULL
+                 GROUP BY node_id
+                """;
+        Map<UUID, Instant> out = new HashMap<>();
+        jdbc.query(sql, windowParams(clusterId, metric, from, now), rs -> {
+            out.put(rs.getObject(NODE_ID, UUID.class), rs.getTimestamp("ts").toInstant());
+        });
+        return out;
+    }
+
+    /** Which of these queues ever had more than zero of a gauge, as far back as samples are kept. */
+    public Set<String> everAboveZero(UUID clusterId, String metric, Collection<String> subjects) {
+        String sql = """
+                SELECT subject_path FROM metric_sample
+                 WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
+                   AND subject_path IN (:subjects) AND value > 0
+                UNION
+                SELECT s.subject_path FROM metric_series s
+                 WHERE s.cluster_id = :clusterId AND s.subject_kind = 'QUEUE' AND s.metric = :metric
+                   AND s.subject_path IN (:subjects)
+                   AND (EXISTS (SELECT 1 FROM metric_recent r WHERE r.series_id = s.id AND r.value > 0)
+                        OR EXISTS (SELECT 1 FROM metric_chunk c WHERE c.series_id = s.id AND c.peak > 0))
+                """;
+        MapSqlParameterSource p = new MapSqlParameterSource()
+                .addValue("clusterId", clusterId)
+                .addValue(METRIC, metric)
+                .addValue("subjects", subjects);
+        return new HashSet<>(jdbc.queryForList(sql, p, String.class));
     }
 
     /**
