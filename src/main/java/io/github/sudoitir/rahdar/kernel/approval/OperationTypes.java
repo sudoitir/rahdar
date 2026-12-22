@@ -31,7 +31,7 @@ import org.springframework.stereotype.Service;
 public class OperationTypes {
 
     /** A type that can be run this way, and what it takes. */
-    public record Published(String type, String description, Map<String, Object> input) {}
+    public record Published(String type, String description, boolean reversible, Map<String, Object> input) {}
 
     /**
      * What running it now would do.
@@ -47,6 +47,7 @@ public class OperationTypes {
             List<DisplayRow> display,
             Set<Trait> traits,
             Effect effect,
+            boolean reversible,
             GatePreview decision,
             String etag) {}
 
@@ -73,6 +74,7 @@ public class OperationTypes {
                 .map(entry -> new Published(
                         entry.getKey(),
                         entry.getValue().description(),
+                        entry.getValue().reversible(),
                         OperationInputs.schema(entry.getValue().inputType())))
                 .toList();
     }
@@ -88,6 +90,7 @@ public class OperationTypes {
                 List.copyOf(operation.display(params)),
                 Set.copyOf(operation.traits(params)),
                 resolved.effect(),
+                publishedAs(type).reversible(),
                 gate.preview(Operation.of(params)),
                 resolved.etag());
     }

@@ -21,6 +21,7 @@ import { absoluteLabel, useServerNow } from '../time/time.ts';
 import { useDisplayZone } from '../time/timezone.ts';
 import { isOver, useOperation, type OperationDetail } from './api.ts';
 import { OperationOutcome, OperationSteps } from './OperationParts.tsx';
+import { PutBack } from './PutBack.tsx';
 import { STATE, tookLabel, whereFrom, who } from './words.ts';
 
 /**
@@ -106,6 +107,11 @@ function Operation({ detail }: Readonly<{ detail: OperationDetail }>) {
       <Section title="Details">
         <DescriptionList items={facts(detail)} />
       </Section>
+      {over && detail.wayBack ? (
+        <Section title="Way back">
+          <PutBack wayBack={detail.wayBack} summary={operation.summary} />
+        </Section>
+      ) : null}
       {detail.steps.length > 0 ? (
         <Section title="Steps">
           <OperationSteps steps={detail.steps} />

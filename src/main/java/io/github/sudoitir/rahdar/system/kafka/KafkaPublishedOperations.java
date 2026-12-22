@@ -22,6 +22,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import org.springframework.context.annotation.Bean;
@@ -35,6 +36,10 @@ import org.springframework.context.annotation.Configuration;
 class KafkaPublishedOperations {
 
     private static final String CLUSTER = "The id of the cluster.";
+
+    /** These offer a way back when they run ({@link io.github.sudoitir.rahdar.kernel.gate.WayBack}). */
+    private static final Set<Class<?>> REVERSIBLE =
+            Set.of(OffsetResetInput.class, TopicConfigInput.class, QuotaInput.class);
 
     record TopicCreateInput(
             @Schema(requiredMode = REQUIRED, description = CLUSTER)
@@ -100,11 +105,14 @@ class KafkaPublishedOperations {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    allowableValues = {"earliest", "latest", "time", "offset"})
+                    allowableValues = {"earliest", "latest", "time", "offset", "offsets"})
             String to,
 
             @Schema(description = "An ISO-8601 instant for time, an offset for offset.")
-            String value) {}
+            String value,
+
+            @Schema(description = "For offsets: the offset of each partition to move, by topic and partition.")
+            Map<String, Map<String, Long>> offsets) {}
 
     record QuotaInput(
             @Schema(requiredMode = REQUIRED, description = CLUSTER)
@@ -127,6 +135,11 @@ class KafkaPublishedOperations {
             String description,
             Function<I, P> resolver)
             implements PublishedOperation<I, P> {
+
+        @Override
+        public boolean reversible() {
+            return REVERSIBLE.contains(inputType);
+        }
 
         @Override
         public P resolve(I input) {
@@ -248,7 +261,9 @@ class KafkaPublishedOperations {
                         + " them.",
                 i -> {
                     var plan = offsets.plan(
-                            i.clusterId(), i.group(), new OffsetRequest(i.topics(), i.to(), i.value(), null));
+                            i.clusterId(),
+                            i.group(),
+                            new OffsetRequest(i.topics(), i.to(), i.value(), null, i.offsets()));
                     KafkaOffsetResets.refuseIfBlocked(plan);
                     return new OffsetResetParams(
                             i.clusterId(),
@@ -256,7 +271,8 @@ class KafkaPublishedOperations {
                             i.topics(),
                             i.to(),
                             i.value(),
-                            plan.view().etag());
+                            plan.view().etag(),
+                            i.offsets());
                 });
     }
 

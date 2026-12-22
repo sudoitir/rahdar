@@ -10,11 +10,14 @@ import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
+import io.github.sudoitir.rahdar.system.kafka.KafkaPublishedOperations.QuotaInput;
 import io.github.sudoitir.rahdar.system.kafka.KafkaQuotas.Previewed;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.EntityPart;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.QuotaChangeRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.QuotaView;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -58,6 +61,7 @@ public class KafkaQuotaChanges {
     private final OperationGate gate;
     private final AuditService audit;
     private final ActorResolver actors;
+    private final WayBack wayBack;
 
     public QuotaView apply(UUID clusterId, QuotaChangeRequest request) {
         QuotaChangeParams resolved = resolve(clusterId, request);
@@ -129,6 +133,7 @@ public class KafkaQuotaChanges {
                     p.clusterId(),
                     q -> q.apply(previewed.entity(), previewed.change().limits(), Precondition.ifMatch(p.etag())));
             audit.finish(event, false, 1, null, Map.of("readBack", Map.of("limits", applied.limits())));
+            offerWayBack(p, previewed);
             return KafkaQuotas.view(applied);
         } catch (IllegalArgumentException e) {
             // The broker refused the values at apply, though its validation passed at preview.
@@ -140,6 +145,21 @@ public class KafkaQuotaChanges {
             audit.fail(event, SecretRedactor.redact(e.getMessage()));
             throw e;
         }
+    }
+
+    /** Each limit it changed goes back to what it was, and one that was not there is removed again. */
+    private void offerWayBack(QuotaChangeParams p, Previewed previewed) {
+        Map<String, Double> set = new TreeMap<>();
+        List<String> remove = new ArrayList<>();
+        for (String limit : previewed.change().limits().keySet()) {
+            Double before = previewed.now().get(limit);
+            if (before == null) {
+                remove.add(limit);
+            } else {
+                set.put(limit, before);
+            }
+        }
+        wayBack.offer("kafka.client-quota.change", new QuotaInput(p.clusterId(), p.entity(), set, remove), null);
     }
 
     private static void refuseIfInvalid(Previewed previewed) {

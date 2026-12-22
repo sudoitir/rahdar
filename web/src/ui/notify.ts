@@ -75,13 +75,21 @@ export const notify = {
     });
   },
 
-  /** The action finished everywhere. */
-  succeeded({ action, subject, pendingId }: Notice & Settles) {
+  /** The action finished everywhere. With its `operation`, the toast links to the page that can put it back. */
+  succeeded({ action, subject, pendingId, operation }: Notice & Settles & Readonly<{ operation?: string }>) {
+    const done = `${action.past} ${subject}`;
     return show(
       { pendingId },
       {
-        message: `${action.past} ${subject}`,
-        autoClose: SUCCEEDED_MS,
+        message: operation
+          ? createElement(
+              Fragment,
+              null,
+              `${done}. `,
+              createElement(HeldRequestLink, { id: operation, label: 'View operation' }),
+            )
+          : done,
+        autoClose: operation ? HELD_MS : SUCCEEDED_MS,
         role: POLITE,
         style: tone('--as-ok'),
       },

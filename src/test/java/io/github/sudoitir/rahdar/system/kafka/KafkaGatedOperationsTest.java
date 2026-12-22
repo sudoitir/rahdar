@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAclChanges.AclChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaConnectorChanges.ConnectorControlParams;
+import io.github.sudoitir.rahdar.system.kafka.KafkaOffsetResets.OffsetResetParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaQuotaChanges.QuotaChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.CancelParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.ElectParams;
@@ -29,6 +30,7 @@ import io.github.sudoitir.rahdar.system.kafka.web.KafkaQuotaViews.EntityPart;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -270,5 +272,25 @@ class KafkaGatedOperationsTest {
         assertThat(binding.display(bind)).extracting(DisplayRow::label).contains("Topic", "Side", "Serde");
         verify(reviews).replay(params);
         verify(bindings).replay(bind);
+    }
+
+    @Test
+    void aResetToGivenOffsetsNamesTheOffsetOfEachPartition() {
+        GatedOperation<OffsetResetParams> reset = beans.offsetReset(mock(KafkaOffsetResets.class), clusters);
+        OffsetResetParams back = new OffsetResetParams(
+                CLUSTER,
+                "billing",
+                null,
+                "offsets",
+                null,
+                "e",
+                Map.of("orders", new TreeMap<>(Map.of("0", 6L, "1", 12L))));
+
+        assertThat(reset.summary(back)).isEqualTo("Reset offsets of group billing to given offsets on prod-eu");
+        assertThat(reset.display(back))
+                .contains(
+                        DisplayRow.of("Topics", "orders"),
+                        DisplayRow.of("orders, partition 0", "offset 6"),
+                        DisplayRow.of("orders, partition 1", "offset 12"));
     }
 }

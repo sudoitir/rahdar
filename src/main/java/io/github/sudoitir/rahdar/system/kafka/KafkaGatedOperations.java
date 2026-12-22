@@ -20,6 +20,7 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaTransactionAborts.AbortParams
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.Acl;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -42,18 +43,47 @@ class KafkaGatedOperations {
                 "subscription.seek",
                 OffsetResetParams.class,
                 OffsetResetParams::clusterId,
-                p -> "Reset offsets of group " + p.group() + " to " + p.to() + " on " + clusters.labelOf(p.clusterId()),
-                p -> List.of(
-                        DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())),
-                        DisplayRow.of("Group", p.group()),
-                        DisplayRow.of(
-                                "Topics",
-                                p.topics() == null || p.topics().isEmpty() ? "all" : String.join(", ", p.topics())),
-                        DisplayRow.of("Reset to", p.value() == null ? p.to() : p.to() + " " + p.value())),
+                p -> "Reset offsets of group " + p.group() + " to " + target(p) + " on "
+                        + clusters.labelOf(p.clusterId()),
+                p -> resetRows(p, clusters),
                 resets::estimate,
                 resets::replay,
                 clusters,
                 Set.of());
+    }
+
+    /** Up to this many partitions are listed with the offset each moves to; above it, only counted. */
+    private static final int LISTED_PARTITIONS = 24;
+
+    private static String target(OffsetResetParams p) {
+        return p.offsets() == null ? p.to() : "given offsets";
+    }
+
+    private static List<DisplayRow> resetRows(OffsetResetParams p, ClusterEnvironmentIndex clusters) {
+        List<DisplayRow> rows = new ArrayList<>(List.of(
+                DisplayRow.of(CLUSTER, clusters.labelOf(p.clusterId())),
+                DisplayRow.of("Group", p.group()),
+                DisplayRow.of("Topics", topicsOf(p))));
+        if (p.offsets() == null) {
+            rows.add(DisplayRow.of("Reset to", p.value() == null ? p.to() : p.to() + " " + p.value()));
+            return rows;
+        }
+        int partitions = p.offsets().values().stream().mapToInt(Map::size).sum();
+        if (partitions > LISTED_PARTITIONS) {
+            rows.add(DisplayRow.of("Reset to", "an offset of its own for each of " + partitions + " partitions"));
+            return rows;
+        }
+        p.offsets()
+                .forEach((topic, offsets) -> offsets.forEach((partition, offset) ->
+                        rows.add(DisplayRow.of(topic + ", partition " + partition, "offset " + offset))));
+        return rows;
+    }
+
+    private static String topicsOf(OffsetResetParams p) {
+        if (p.offsets() != null) {
+            return String.join(", ", p.offsets().keySet());
+        }
+        return p.topics() == null || p.topics().isEmpty() ? "all" : String.join(", ", p.topics());
     }
 
     @Bean

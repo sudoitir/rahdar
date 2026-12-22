@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.gate;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginBridge;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginHandle;
 import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.TreeMap;
@@ -40,6 +41,18 @@ public class PublishedOperationRegistry implements PluginBridge, SmartInitializi
 
     public Optional<PublishedOperation<?, ?>> forType(String type) {
         return Optional.ofNullable(all().get(type));
+    }
+
+    /** The one type whose input is {@code inputType}; an input that several types share names none of them. */
+    public String typeOf(Class<?> inputType) {
+        List<String> types = all().entrySet().stream()
+                .filter(entry -> entry.getValue().inputType() == inputType)
+                .map(Map.Entry::getKey)
+                .toList();
+        if (types.size() != 1) {
+            throw new IllegalStateException(inputType.getName() + " is the input of " + types + ", not of one type");
+        }
+        return types.getFirst();
     }
 
     /** All of them, ordered by type. */
@@ -116,6 +129,11 @@ public class PublishedOperationRegistry implements PluginBridge, SmartInitializi
         @Override
         public String description() {
             return bean.description();
+        }
+
+        @Override
+        public boolean reversible() {
+            return bean.reversible();
         }
 
         @Override

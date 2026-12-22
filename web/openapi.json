@@ -44862,6 +44862,14 @@
             "type" : "boolean",
             "description" : "Whether approvals were switched off for an emergency."
           },
+          "wayBack" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/OperationWayBackView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "Absent when the operation does not say."
+          },
           "steps" : {
             "type" : "array",
             "description" : "The audit events it wrote, oldest first, at most 200.",
@@ -44971,6 +44979,24 @@
         },
         "required" : [ "askedAt", "held", "id", "origin", "state", "summary", "type" ]
       },
+      "OperationWayBackView" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : [ "string", "null" ],
+            "description" : "Null when nothing can be put back."
+          },
+          "input" : {
+            "type" : [ "object", "null" ],
+            "additionalProperties" : { },
+            "description" : "The input as that type takes it."
+          },
+          "note" : {
+            "type" : [ "string", "null" ],
+            "description" : "What is not put back, or why nothing can be."
+          }
+        }
+      },
       "OperationPreviewRequest" : {
         "type" : "object",
         "properties" : {
@@ -45044,6 +45070,10 @@
           "effect" : {
             "$ref" : "#/components/schemas/HeldEffectView"
           },
+          "reversible" : {
+            "type" : "boolean",
+            "description" : "Whether what it changes can usually be put back."
+          },
           "outcome" : {
             "type" : "string",
             "description" : "RUN: it runs at once. HOLD: a second person must approve it. DENY: it is refused.",
@@ -45065,7 +45095,7 @@
             "description" : "Pins what this shows. Send it to run the operation."
           }
         },
-        "required" : [ "display", "effect", "etag", "outcome", "summary", "traits", "type", "typeVersion" ]
+        "required" : [ "display", "effect", "etag", "outcome", "reversible", "summary", "traits", "type", "typeVersion" ]
       },
       "ReadRequest" : {
         "type" : "object",
@@ -49011,7 +49041,7 @@
           },
           "to" : {
             "type" : "string",
-            "enum" : [ "earliest", "latest", "time", "offset" ]
+            "enum" : [ "earliest", "latest", "time", "offset", "offsets" ]
           },
           "value" : {
             "type" : "string",
@@ -49020,6 +49050,17 @@
           "etag" : {
             "type" : "string",
             "description" : "The preview's etag; required to reset."
+          },
+          "offsets" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "object",
+              "additionalProperties" : {
+                "type" : "integer",
+                "format" : "int64"
+              }
+            },
+            "description" : "For offsets: the offset of each partition to move, by topic and partition."
           }
         },
         "required" : [ "to" ]
@@ -53762,13 +53803,17 @@
           "description" : {
             "type" : "string"
           },
+          "reversible" : {
+            "type" : "boolean",
+            "description" : "Whether what it changes can usually be put back."
+          },
           "input" : {
             "type" : "object",
             "additionalProperties" : { },
             "description" : "The JSON Schema of the input it takes."
           }
         },
-        "required" : [ "description", "input", "type" ]
+        "required" : [ "description", "input", "reversible", "type" ]
       },
       "PagedViewOperationTypeView" : {
         "type" : "object",

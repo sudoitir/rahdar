@@ -26,6 +26,11 @@ public interface PublishedOperation<I extends Record, P extends Record> {
     /** One sentence for whoever chooses an operation: what it does, and what is lost. */
     String description();
 
+    /** Whether what it changes can usually be put back afterwards, which a preview says before anyone runs it. */
+    default boolean reversible() {
+        return false;
+    }
+
     /**
      * The parameters for this input. It checks the current user's permission before anything else, the same one the
      * operation's own endpoint checks: nothing after it does so again before the effect is shown.

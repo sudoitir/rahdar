@@ -14,8 +14,9 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { requestAll } from '../api/paging.ts';
 import type { components } from '../api/schema.d.ts';
 import { useCan } from '../auth/useCan.ts';
-import type { OperationDetail } from '../operations/api.ts';
+import { isOver, type OperationDetail } from '../operations/api.ts';
 import { OperationOutcome, OperationSteps } from '../operations/OperationParts.tsx';
+import { PutBack } from '../operations/PutBack.tsx';
 import { STATE as RUN_STATE } from '../operations/words.ts';
 import { useSlot } from '../slots.ts';
 import { Ago } from '../time/Ago.tsx';
@@ -133,6 +134,11 @@ function Request({
       <Section title="Timeline">
         <Timeline detail={detail} now={now} />
       </Section>
+      {run?.wayBack && isOver(run.operation.state) ? (
+        <Section title="Way back">
+          <PutBack wayBack={run.wayBack} summary={operation.summary} />
+        </Section>
+      ) : null}
       {run && run.steps.length > 0 ? (
         <Section title="Steps">
           <OperationSteps steps={run.steps} />

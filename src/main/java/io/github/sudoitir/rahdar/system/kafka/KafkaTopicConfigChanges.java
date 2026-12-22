@@ -13,13 +13,18 @@ import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.system.kafka.KafkaPublishedOperations.TopicConfigInput;
+import io.github.sudoitir.rahdar.system.kafka.KafkaTopicConfigs.Restore;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigChangeRequest;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigChangeRow;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigPreview;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -37,6 +42,7 @@ public class KafkaTopicConfigChanges {
     private final OperationGate gate;
     private final AuditService audit;
     private final ActorResolver actors;
+    private final WayBack wayBack;
 
     public ConfigPreview apply(UUID clusterId, String topic, ConfigChangeRequest request) {
         ConfigPreview preview = configs.preview(clusterId, topic, request);
@@ -47,7 +53,20 @@ public class KafkaTopicConfigChanges {
 
     public Effect estimate(ConfigChangeParams p) {
         ConfigPreview preview = configs.preview(p.clusterId(), p.topic(), request(p));
-        return new Effect(preview.changes().size(), "settings", preview.etag(), null);
+        return new Effect(preview.changes().size(), "settings", preview.etag(), now(preview));
+    }
+
+    /** Up to this many settings are named with their value now. */
+    private static final int LISTED = 10;
+
+    /** What the change replaces, so nobody overwrites a value they have not seen. A sensitive one is masked. */
+    private static String now(ConfigPreview preview) {
+        List<ConfigChangeRow> rows = preview.changes();
+        String now = rows.stream()
+                .limit(LISTED)
+                .map(row -> row.name() + " is " + (row.before() == null ? "not set" : row.before()))
+                .collect(Collectors.joining(", "));
+        return "Now " + now + (rows.size() > LISTED ? ", and " + (rows.size() - LISTED) + " more" : "") + ".";
     }
 
     /** The settings an approver is shown: each name and its value, a sensitive value masked. */
@@ -76,6 +95,10 @@ public class KafkaTopicConfigChanges {
         ConfigPreview preview = configs.preview(p.clusterId(), p.topic(), request(p));
         KafkaEtags.require(p.etag(), preview.etag());
         refuseIfInvalid(preview);
+        Restore restore = configs.restore(
+                p.clusterId(),
+                p.topic(),
+                preview.changes().stream().map(ConfigChangeRow::name).toList());
         AuditEvent event = audit.begin(
                 actors.resolve(),
                 "UPDATE_TOPIC_CONFIG",
@@ -94,6 +117,14 @@ public class KafkaTopicConfigChanges {
                             Scope.whole())
                     .orThrow());
             audit.finish(event, false, preview.changes().size(), null, Map.of("changes", preview.changes()));
+            boolean nothing = restore.set().isEmpty() && restore.remove().isEmpty();
+            wayBack.offer(
+                    "destination.update-config",
+                    nothing ? null : new TopicConfigInput(p.clusterId(), p.topic(), restore.set(), restore.remove()),
+                    restore.hidden().isEmpty()
+                            ? null
+                            : "Rahdar did not keep the value of " + String.join(", ", restore.hidden())
+                                    + ", which is secret. Set it again by hand.");
             return preview;
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());

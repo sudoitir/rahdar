@@ -3,6 +3,7 @@ import { Button, Stack, Text, TextInput } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
 import { featureGate } from '../../kernel/auth/featureGate.ts';
+import { operationOf } from '../../kernel/api/request.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { supportedFeaturesLink, useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
@@ -209,8 +210,12 @@ export function TopicConfigView() {
     apply.mutate(
       { ...changeOf(edits), etag: reviewed.etag },
       {
-        onSuccess: () => {
-          notify.succeeded({ action: APPLY, subject: `the configuration of ${topic}` });
+        onSuccess: (done) => {
+          notify.succeeded({
+            action: APPLY,
+            subject: `the configuration of ${topic}`,
+            operation: operationOf(done),
+          });
           setEdits({});
           close();
         },

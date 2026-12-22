@@ -37,6 +37,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.audit.internal.AuditRowWriter;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -69,6 +70,7 @@ class KafkaQuotaChangesTest {
     private final ClusterAccessGuard access = mock(ClusterAccessGuard.class);
     private final AuditService audit = mock(AuditService.class);
     private final KafkaQuotas quotas;
+    private final WayBack wayBack = mock(WayBack.class);
     private final KafkaQuotaChanges changes;
 
     KafkaQuotaChangesTest() {
@@ -81,7 +83,7 @@ class KafkaQuotaChangesTest {
         when(audit.begin(any(), any(), any(), any(), any(), any(), any(), anyBoolean()))
                 .thenReturn(mock(AuditEvent.class));
         quotas = new KafkaQuotas(gateway, access);
-        changes = new KafkaQuotaChanges(quotas, mock(OperationGate.class), audit, mock(ActorResolver.class));
+        changes = new KafkaQuotaChanges(quotas, mock(OperationGate.class), audit, mock(ActorResolver.class), wayBack);
     }
 
     private static QuotaPreview preview(QuotaEntity entity, Count count, String etag, boolean lowers) {
@@ -345,7 +347,11 @@ class KafkaQuotaChangesTest {
     void aSecretInWhatTheBrokerSaidAtApplyNeverReachesTheAuditRow() {
         AuditRowWriter writer = mock(AuditRowWriter.class);
         KafkaQuotaChanges viaRealAudit = new KafkaQuotaChanges(
-                quotas, mock(OperationGate.class), RealAudit.over(writer), mock(ActorResolver.class));
+                quotas,
+                mock(OperationGate.class),
+                RealAudit.over(writer),
+                mock(ActorResolver.class),
+                mock(WayBack.class));
         when(driver.preview(any(), any())).thenReturn(preview(APP, Count.exact(1), "approved", true));
         when(driver.apply(any(), any(), any())).thenThrow(new IllegalStateException("denied: password=hunter2"));
 

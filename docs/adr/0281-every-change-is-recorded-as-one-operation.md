@@ -27,6 +27,20 @@ looked like a success.
 6. **A coverage test looks at every mutating endpoint**, not only at those near a gated service. The changes that still
    bypass the gate are listed there, and the list only shrinks.
 
+### The way back
+
+While it runs, an operation may name the operation that puts back what it changed, as a type and an input
+(ADR-0282), with the state from before in it. It is kept with the record and only offered. Putting something back is a
+change of its own: previewed, authorised for whoever asks, held where a policy says so, and recorded.
+
+- It is exact or it says what it leaves out: a partition that had no offset, a setting whose value is secret. A reset
+  to offsets the log no longer holds is refused, naming the partitions.
+- An operation that did part of its work offers the way back for that part.
+- What a part of a bulk run offers is dropped, because it is not the way back of the whole.
+- Offsets, a topic's settings and client quotas have one. A purge or a delete has none.
+
+This stores an input, where the record otherwise keeps no parameters. The operations that offer one hold no secret in it.
+
 ## Consequences
 
 - One insert, one read and one update for each change, which happen at human rate.

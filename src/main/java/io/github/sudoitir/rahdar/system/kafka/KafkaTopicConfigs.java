@@ -17,6 +17,7 @@ import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigSource;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TopicConfig;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -122,6 +123,32 @@ public class KafkaTopicConfigs {
 
     private static String shown(Setting setting) {
         return setting.sensitive() ? MASKED : setting.value();
+    }
+
+    /** What puts a topic's settings back after a change, read before it, and what cannot be. */
+    record Restore(Map<String, String> set, List<String> remove, List<String> hidden) {}
+
+    /**
+     * An override goes back to its value, and one that was not there is removed again. A sensitive value is never kept,
+     * so its setting is only named.
+     */
+    Restore restore(UUID clusterId, String topic, Collection<String> names) {
+        Map<String, String> set = new TreeMap<>();
+        List<String> remove = new ArrayList<>();
+        List<String> hidden = new ArrayList<>();
+        for (Setting setting : admin.settings(clusterId, topic)) {
+            if (!names.contains(setting.name())) {
+                continue;
+            }
+            if (setting.source() != ConfigSource.TOPIC) {
+                remove.add(setting.name());
+            } else if (setting.sensitive()) {
+                hidden.add(setting.name());
+            } else {
+                set.put(setting.name(), setting.value());
+            }
+        }
+        return new Restore(set, remove, hidden);
     }
 
     /** The values a change would set as an approver may read them: a sensitive setting's is masked. */

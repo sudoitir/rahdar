@@ -217,6 +217,7 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry("route.delete /attributes", RABBITMQ_ATTRIBUTES),
             Map.entry("destination.create /settings", "topic settings, none of which Kafka marks sensitive"),
             Map.entry("destination.truncate /cut/offsets", "a partition number and an offset"),
+            Map.entry("subscription.seek /offsets", "an offset for each partition, which is a number"),
             Map.entry("kafka.client-quota.change /before", "limits, which are numbers"),
             Map.entry("kafka.client-quota.change /set", "limits, which are numbers"),
             Map.entry(

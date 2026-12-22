@@ -38,6 +38,7 @@ export function operationDetail(
     policy: null,
     approver: null,
     bypassed: false,
+    wayBack: null,
     steps: [
       {
         id: 41,

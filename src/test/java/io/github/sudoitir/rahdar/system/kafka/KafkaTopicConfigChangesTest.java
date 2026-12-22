@@ -19,6 +19,7 @@ import io.github.sudoitir.rahdar.kernel.audit.internal.AuditRowWriter;
 import io.github.sudoitir.rahdar.kernel.audit.internal.persistence.AuditEventRepository;
 import io.github.sudoitir.rahdar.kernel.core.PartitionProvisioner;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -40,8 +41,8 @@ class KafkaTopicConfigChangesTest {
     private final KafkaTopicConfigs configs = mock(KafkaTopicConfigs.class);
     private final BrokerGateway gateway = mock(BrokerGateway.class);
     private final AuditService audit = mock(AuditService.class);
-    private final KafkaTopicConfigChanges changes =
-            new KafkaTopicConfigChanges(configs, gateway, mock(OperationGate.class), audit, mock(ActorResolver.class));
+    private final KafkaTopicConfigChanges changes = new KafkaTopicConfigChanges(
+            configs, gateway, mock(OperationGate.class), audit, mock(ActorResolver.class), mock(WayBack.class));
 
     @Test
     void aSecretInAFailureTheBrokerReportsNeverReachesTheAuditRow() {
@@ -57,7 +58,7 @@ class KafkaTopicConfigChangesTest {
         when(event.getId()).thenReturn(9L);
         doReturn(event).when(real).begin(any(), any(), any(), any(), any(), any(), any(), anyBoolean());
         KafkaTopicConfigChanges viaRealAudit = new KafkaTopicConfigChanges(
-                configs, gateway, mock(OperationGate.class), real, mock(ActorResolver.class));
+                configs, gateway, mock(OperationGate.class), real, mock(ActorResolver.class), mock(WayBack.class));
         when(configs.preview(any(), any(), any())).thenReturn(new ConfigPreview(List.of(), true, "e"));
         when(gateway.cluster(CLUSTER)).thenThrow(new IllegalStateException("The broker said password=hunter2"));
         ConfigChangeParams held =

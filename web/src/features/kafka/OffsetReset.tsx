@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Button, Input, MultiSelect, Select, Stack, Text, TextInput } from '@mantine/core';
 import { DateTimePicker } from '@mantine/dates';
 
-import { ApiError } from '../../kernel/api/request.ts';
+import { ApiError, operationOf } from '../../kernel/api/request.ts';
 import { displayZone, instantOfWallClock, useDisplayZone } from '../../kernel/time/timezone.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -248,7 +248,11 @@ export function OffsetResetDialog({
             setPartial(outcome);
             return;
           }
-          notify.succeeded({ action: RESET, subject: `the offsets of ${group.id}` });
+          notify.succeeded({
+            action: RESET,
+            subject: `the offsets of ${group.id}`,
+            operation: operationOf(outcome),
+          });
           dismiss();
         },
         onError: (error) => {

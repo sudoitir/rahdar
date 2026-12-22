@@ -117,6 +117,22 @@ public final class OperationViews {
         }
     }
 
+    /** How to put back what an operation changed: preview and run {@code type} with {@code input}. */
+    public record OperationWayBackView(
+            @Schema(nullable = true, description = "Null when nothing can be put back.")
+            String type,
+
+            @Schema(nullable = true, description = "The input as that type takes it.")
+            Map<String, Object> input,
+
+            @Schema(nullable = true, description = "What is not put back, or why nothing can be.")
+            String note) {
+
+        static OperationWayBackView of(Operations.WayBack w) {
+            return w == null ? null : new OperationWayBackView(w.type(), w.input(), w.note());
+        }
+    }
+
     public record OperationDetailView(
             @Schema(requiredMode = REQUIRED) OperationView operation,
             @Schema(requiredMode = REQUIRED) int typeVersion,
@@ -132,6 +148,9 @@ public final class OperationViews {
             @Schema(requiredMode = REQUIRED, description = "Whether approvals were switched off for an emergency.")
             boolean bypassed,
 
+            @Schema(nullable = true, description = "Absent when the operation does not say.")
+            OperationWayBackView wayBack,
+
             @Schema(requiredMode = REQUIRED, description = "The audit events it wrote, oldest first, at most 200.")
             List<OperationStepView> steps,
 
@@ -146,6 +165,7 @@ public final class OperationViews {
                     decided ? d.approval().get("policy") : null,
                     decided ? d.approval().get("approver") : null,
                     decided && d.approval().containsKey("bypass"),
+                    OperationWayBackView.of(d.wayBack()),
                     d.steps().stream().map(OperationStepView::of).toList(),
                     d.mine());
         }
@@ -157,11 +177,14 @@ public final class OperationViews {
 
             @Schema(requiredMode = REQUIRED) String description,
 
+            @Schema(requiredMode = REQUIRED, description = "Whether what it changes can usually be put back.")
+            boolean reversible,
+
             @Schema(requiredMode = REQUIRED, description = "The JSON Schema of the input it takes.")
             Map<String, Object> input) {
 
         static OperationTypeView of(OperationTypes.Published p) {
-            return new OperationTypeView(p.type(), p.description(), p.input());
+            return new OperationTypeView(p.type(), p.description(), p.reversible(), p.input());
         }
     }
 
@@ -189,6 +212,9 @@ public final class OperationViews {
 
             @Schema(requiredMode = REQUIRED) HeldEffectView effect,
 
+            @Schema(requiredMode = REQUIRED, description = "Whether what it changes can usually be put back.")
+            boolean reversible,
+
             @Schema(
                     requiredMode = REQUIRED,
                     description = "RUN: it runs at once. HOLD: a second person must approve it. DENY: it is refused.")
@@ -210,6 +236,7 @@ public final class OperationViews {
                     p.display().stream().map(HeldDisplayRowView::of).toList(),
                     p.traits().stream().sorted().toList(),
                     HeldEffectView.of(p.effect()),
+                    p.reversible(),
                     p.decision().outcome(),
                     HeldPolicyView.of(p.decision().policy()),
                     p.decision().reason(),

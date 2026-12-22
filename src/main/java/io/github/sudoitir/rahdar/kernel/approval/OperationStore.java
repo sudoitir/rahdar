@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
+import java.nio.charset.StandardCharsets;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Duration;
@@ -8,6 +9,7 @@ import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -47,13 +49,13 @@ class OperationStore {
                    CASE WHEN r.id IS NULL THEN h.finished_at ELSE r.ended_at END AS ended_at,
                    coalesce(r.state, CASE h.state WHEN 'EXECUTING' THEN 'RUNNING' ELSE h.state END) AS state,
                    r.affected_count, coalesce(r.error, CASE WHEN h.state IN ('FAILED', 'REFUSED', 'OUTCOME_UNKNOWN',
-                   'CANCELLED', 'EXPIRED') THEN h.outcome_detail END) AS error, h.display, r.approval, true AS held
+                   'CANCELLED', 'EXPIRED') THEN h.outcome_detail END) AS error, h.display, r.approval, r.way_back, true AS held
             FROM held_operation h LEFT JOIN operation_run r ON r.id = h.id""";
 
     private static final String RUN = """
             SELECT r.id, r.type, r.type_version, r.summary, r.origin AS auth_kind, r.username, r.token_name, r.user_id,
                    r.token_id, r.cluster_id, r.started_at AS asked_at, r.ended_at, r.state, r.affected_count, r.error, r.display,
-                   r.approval, false AS held
+                   r.approval, r.way_back, false AS held
             FROM operation_run r""";
 
     private static final String NOT_HELD = "NOT EXISTS (SELECT 1 FROM held_operation h WHERE h.id = r.id)";
@@ -105,7 +107,11 @@ class OperationStore {
             String error,
             List<DisplayRow> display,
             Map<String, String> approval,
+            WayBackRow wayBack,
             boolean held) {}
+
+    /** The operation that puts back what this one changed; no type when nothing can be. */
+    record WayBackRow(String type, Map<String, Object> input, String note) {}
 
     /** One audit event of an operation, as its page lists it. */
     record Step(
@@ -153,6 +159,24 @@ class OperationStore {
                 run.clusterId(),
                 run.environmentId(),
                 run.replicaId()));
+    }
+
+    /** How many bytes the input is as it is stored. */
+    static int sizeOf(Record input) {
+        return JSON.writeValueAsString(input).getBytes(StandardCharsets.UTF_8).length;
+    }
+
+    static Map<String, Object> wayBack(String type, Record input, String note) {
+        Map<String, Object> wayBack = new LinkedHashMap<>();
+        wayBack.put("type", type);
+        wayBack.put("input", input);
+        wayBack.put("note", note);
+        return wayBack;
+    }
+
+    void wayBack(UUID id, Map<String, Object> wayBack) {
+        own.executeWithoutResult(status -> jdbc.update(
+                "UPDATE operation_run SET way_back = ?::jsonb WHERE id = ?", JSON.writeValueAsString(wayBack), id));
     }
 
     /** Records how it ended. An unknown outcome may still become known; any other is final. */
@@ -288,6 +312,7 @@ class OperationStore {
 
     private Row row(ResultSet rs, int i) throws SQLException {
         String approval = rs.getString("approval");
+        String wayBack = rs.getString("way_back");
         return new Row(
                 rs.getObject("id", UUID.class),
                 rs.getString("type"),
@@ -306,6 +331,7 @@ class OperationStore {
                 rs.getString("error"),
                 JSON.readValue(rs.getString("display"), DISPLAY),
                 approval == null ? null : JSON.readValue(approval, APPROVAL),
+                wayBack == null ? null : JSON.readValue(wayBack, WayBackRow.class),
                 rs.getBoolean("held"));
     }
 
