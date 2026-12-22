@@ -88,9 +88,12 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
         /** Until its first run here: the context's times are of a run before this start, or on another instance. */
         boolean resumed;
 
+        final Instant takenUpAt;
+
         Entry(ScheduledJob job, Clock clock) {
             this.job = job;
             this.context = new SimpleTriggerContext(clock);
+            this.takenUpAt = clock.instant();
         }
     }
 
@@ -178,13 +181,21 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
     }
 
     /**
-     * A run that was missed while nothing was running comes a moment after the start, not in the middle of it, and
-     * never later than the job would run without a history.
+     * When the job is due next. Until its first run here that is counted from its last run anywhere: one missed while
+     * nothing was running comes a moment after the start, not in the middle of it, and never later than the job would
+     * run without a history.
      */
-    private Instant catchUp(Entry entry, Instant next, Instant now) {
-        Instant earliest = now.plus(catchUpGrace);
-        Instant resumed = next.isBefore(earliest) ? earliest : next;
+    private Instant due(Entry entry) {
+        Instant next = entry.job.trigger().nextExecution(entry.context);
+        if (!entry.resumed) {
+            return next;
+        }
         Instant fresh = entry.job.trigger().nextExecution(new SimpleTriggerContext(clock));
+        if (next == null) {
+            return fresh;
+        }
+        Instant earliest = entry.takenUpAt.plus(catchUpGrace);
+        Instant resumed = next.isBefore(earliest) ? earliest : next;
         return fresh != null && fresh.isBefore(resumed) ? fresh : resumed;
     }
 
@@ -225,7 +236,7 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
             Instant now = clock.instant();
             Instant next;
             try {
-                next = entry.job.trigger().nextExecution(entry.context);
+                next = due(entry);
             } catch (RuntimeException e) {
                 JobStatus before = statuses.get(id);
                 if (before != null && before.invalidSchedule() == null) {
@@ -234,9 +245,6 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
                 statuses.invalid(id, String.valueOf(e.getMessage()));
                 entry.timer = timer.schedule(() -> arm(entry), invalidRetry.toNanos(), TimeUnit.NANOSECONDS);
                 return;
-            }
-            if (entry.resumed && next != null) {
-                next = catchUp(entry, next, now);
             }
             JobStatus before = statuses.get(id);
             if (before != null && before.invalidSchedule() != null) {
@@ -269,7 +277,7 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
                 }
                 Instant next;
                 try {
-                    next = entry.job.trigger().nextExecution(entry.context);
+                    next = due(entry);
                 } catch (RuntimeException _) {
                     next = null; // an unreadable schedule is reported by arm on its own retry
                 }
@@ -423,20 +431,26 @@ public class JobRunner implements SmartInitializingSingleton, DisposableBean {
      * restart costs it nothing.
      */
     private void remember(Entry entry, JobHistory.LastRun run) {
-        JobStatus status = statuses.get(entry.job.id());
         if (entry.job.scope() != ScheduledJob.Scope.INSTALLATION
                 || run.outcome() == JobStatus.JobOutcome.INTERRUPTED
-                || run.outcome() == JobStatus.JobOutcome.LOCK_LOST
-                || status == null
-                || status.interval() == null
-                || status.interval().compareTo(WORTH_REMEMBERING) < 0) {
+                || run.outcome() == JobStatus.JobOutcome.LOCK_LOST) {
             return;
         }
         try {
+            // The job's own period, from one regular run to the next: a run that was made up may be close to either.
+            Instant next = entry.job.trigger().nextExecution(at(run.completedAt()));
+            Instant after = next == null ? null : entry.job.trigger().nextExecution(at(next));
+            if (after != null && Duration.between(next, after).compareTo(WORTH_REMEMBERING) < 0) {
+                return;
+            }
             history.ended(entry.job.id(), run);
         } catch (RuntimeException e) {
             log.warn("The run of job {} could not be written down", entry.job.id(), e);
         }
+    }
+
+    private static SimpleTriggerContext at(Instant run) {
+        return new SimpleTriggerContext(run, run, run);
     }
 
     /** Whether the run lasted past the time its next run was due, counted from when it started. */

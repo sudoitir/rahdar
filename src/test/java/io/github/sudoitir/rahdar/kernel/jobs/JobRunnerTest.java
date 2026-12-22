@@ -446,4 +446,48 @@ class JobRunnerTest {
         await().atMost(LONG).until(() -> status("daily").lastSkippedElsewhere() != null);
         assertThat(runs).hasValue(0);
     }
+
+    @Test
+    void aJobThatRunsOncePerStartStillDoes() {
+        AtomicInteger runs = new AtomicInteger();
+        ScheduledJob once = new ScheduledJob(
+                "once",
+                "test",
+                ScheduledJob.Scope.INSTALLATION,
+                context -> context.lastCompletion() == null ? Instant.now() : null,
+                () -> Duration.ZERO,
+                () -> LONG,
+                runs::incrementAndGet);
+
+        runner.schedule(once);
+
+        await().atMost(LONG).until(() -> runs.get() == 1);
+    }
+
+    @Test
+    void onlyAJobThatRunsSeldomIsWrittenDownHoweverCloseItsNextRunIs() {
+        lastRan("often", Duration.ofDays(3), JobStatus.JobOutcome.FAILED);
+        lastRan("yearly", Duration.ofDays(800), JobStatus.JobOutcome.FAILED);
+        ScheduledJob.Scope once = ScheduledJob.Scope.INSTALLATION;
+
+        runner.schedule(every("often", Duration.ofMinutes(1), once, () -> {}));
+        runner.schedule(ScheduledJob.cron("yearly", "test", once, () -> "0 0 0 1 1 *", () -> {}));
+
+        await().atMost(LONG)
+                .until(() -> status("often").lastOutcome() == JobStatus.JobOutcome.SUCCEEDED
+                        && remembered.get("yearly").outcome() == JobStatus.JobOutcome.SUCCEEDED);
+        assertThat(remembered.get("often").outcome()).isEqualTo(JobStatus.JobOutcome.FAILED);
+    }
+
+    @Test
+    void aSettingsChangeDoesNotPutAMissedRunOff() {
+        lastRan("daily", Duration.ofHours(25), JobStatus.JobOutcome.SUCCEEDED);
+        runner.schedule(every("daily", Duration.ofDays(1), ScheduledJob.Scope.INSTALLATION, () -> {}));
+        Instant due = status("daily").nextRun();
+
+        sleep(Duration.ofMillis(50));
+        runner.onSettingsChanged(new ReplicaSignal("settings", null));
+
+        assertThat(status("daily").nextRun()).isEqualTo(due);
+    }
 }
