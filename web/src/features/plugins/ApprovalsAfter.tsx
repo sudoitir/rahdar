@@ -26,7 +26,9 @@ function whoMayApprove({ given, grants, takenBack }: PluginApprovalsView): strin
   const gains = gain > 0 ? `${count(gain, 'role')} ${gain === 1 ? 'gains' : 'gain'}` : null;
   const verb = lose === 1 ? 'loses' : 'lose';
   if (lose === 0) return gains && `${gains} the right to approve.`;
-  return gains ? `${gains} and ${lose} ${verb} the right to approve.` : `${count(lose, 'role')} ${verb} the right to approve.`;
+  return gains
+    ? `${gains} and ${lose} ${verb} the right to approve.`
+    : `${count(lose, 'role')} ${verb} the right to approve.`;
 }
 
 /** What stopping the plugin that decides about approvals leads to, and the tick it needs when changes would run unheld. */

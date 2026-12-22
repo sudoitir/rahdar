@@ -1144,7 +1144,8 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
                 ApprovalPolicyFile.FORMAT_VERSION,
                 null,
                 List.of(),
-                List.of(new ApprovalPolicyFile.FileRoute(channel, List.of(HeldEvent.Kind.REQUESTED), null, null, null)),
+                List.of(new ApprovalPolicyFile.FileRoute(
+                        channel, List.of(ApprovalPolicyFile.RouteEvent.REQUESTED), null, null, null)),
                 null);
     }
 
