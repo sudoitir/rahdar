@@ -11,11 +11,11 @@
 # client; nothing writes to `metric_sample` directly, because a chart of invented samples is worth less than no chart.
 #
 # It also adds a three-broker Apache Kafka cluster (KRaft, every node a broker and a controller, share
-# groups on), kafka-1 to kafka-3, which `just demo` registers as the cluster "events". The dev stack's
+# groups on), kafka-1 to kafka-3, which `just demo` registers as KAFKA_NAME (scripts/lib/estate.sh). The dev stack's
 # single `kafka` node is switched off here by a profile, so only one Kafka cluster runs.
 #
 # It also adds a three-node RabbitMQ cluster (classic peer discovery, one Erlang cookie), rabbitmq-1 to rabbitmq-3,
-# which `just demo` registers as the cluster "rabbit". The dev stack's single `rabbitmq` node is switched off here by
+# which `just demo` registers as RABBITMQ_NAME (scripts/lib/estate.sh). The dev stack's single `rabbitmq` node is switched off here by
 # a profile in the same way.
 #
 # Not hardened, not for anywhere public.

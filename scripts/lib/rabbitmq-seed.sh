@@ -7,6 +7,9 @@
 # The stack has either the demo's three nodes (rabbitmq-1 to rabbitmq-3) or the dev stack's single `rabbitmq`
 # (which also answers to rabbitmq-1), and the seed adapts: the registration lists every node.
 
+# shellcheck source=estate.sh
+. "$(dirname "${BASH_SOURCE[0]}")/estate.sh"
+
 # Sets RABBITMQ_MANAGEMENT and RABBITMQ_AMQP (JSON lists, as Rahdar reaches the nodes) and RABBITMQ_NODE, the
 # service the seed's tools run in.
 # RABBITMQ_AMQP set beforehand replaces the AMQP endpoints the demo stack registers.
@@ -30,12 +33,12 @@ rabbitmqadmin() { # args…, run in the first node against its own management AP
     || echo "  rabbitmqadmin $*: failed" >&2
 }
 
-# Registers the cluster as "rabbit" through Rahdar's API, replacing a previous registration of that name.
+# Registers the cluster as RABBITMQ_NAME through Rahdar's API, replacing a previous registration of that name.
 rabbitmq_register() {
-  rabbitmq_cluster=$(register_cluster rabbit "{
+  rabbitmq_cluster=$(register_cluster "$RABBITMQ_NAME" "{
     \"system\": \"rabbitmq\",
-    \"name\": \"rabbit\",
-    \"description\": \"RabbitMQ — three queue types, a policy, a shovel and an exchange nothing is bound to\",
+    \"name\": \"$RABBITMQ_NAME\",
+    \"description\": \"Regional order routing, payment settlement and the audit stream\",
     \"connection\": {
       \"system\": \"rabbitmq\",
       \"managementUrls\": $RABBITMQ_MANAGEMENT,

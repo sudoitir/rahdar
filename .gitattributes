@@ -2,6 +2,7 @@
 
 *.jar   binary
 *.png   binary
+*.webp  binary
 *.jpg   binary
 *.gif   binary
 *.ico   binary

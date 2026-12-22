@@ -133,6 +133,7 @@ dev-down:
 # unpublished. It seeds long and large content (scripts/qa-seed.sh), raises the session timeouts, signs in once
 # per account and saves the Playwright sessions to web/.sweep/auth. `demo=1` adds the demo's second and third
 # broker pair and its traffic. The admin's credentials stay in web/.sweep/auth/credentials.env for reruns.
+# The clusters' names come from scripts/lib/estate.sh.
 # Start a second, isolated stack for a UI sweep, beside whatever else runs.
 [group('develop')]
 qa-up name port demo="": mounts
@@ -149,11 +150,11 @@ qa-up name port demo="": mounts
     # A Kafka Connect worker too, for the connector screens.
     files+=(-f deploy/compose/dev/compose.qa-connect.yaml)
     [ -z "{{demo}}" ] || files+=(-f deploy/compose/dev/compose.isolated-demo.yaml)
-    # QA_KAFKA21 adds a Kafka 2.1 cluster (ZooKeeper mode), registered as "legacy", for what an old cluster shows.
+    # QA_KAFKA21 adds a Kafka 2.1 cluster (ZooKeeper mode), for what an old cluster shows.
     [ -z "${QA_KAFKA21:-}" ] || files+=(-f deploy/compose/dev/compose.qa-kafka21.yaml)
-    # QA_ACTIVEMQ_NETWORK adds two ActiveMQ Classic brokers joined by a network connector, registered as "activemq-network".
+    # QA_ACTIVEMQ_NETWORK adds two ActiveMQ Classic brokers joined by a network connector.
     [ -z "${QA_ACTIVEMQ_NETWORK:-}" ] || files+=(-f deploy/compose/dev/compose.qa-activemq-network.yaml)
-    # QA_KAFKA_ACL adds a Kafka 2.1 cluster that enforces ACLs, registered as "kafka-acl" under an account without Cluster Describe.
+    # QA_KAFKA_ACL adds a Kafka 2.1 cluster that enforces ACLs, registered under an account without Cluster Describe.
     [ -z "${QA_KAFKA_ACL:-}" ] || files+=(-f deploy/compose/dev/compose.qa-kafka-acl.yaml)
     # QA_JAR runs a jar built on the host in the released runtime image, instead of building the image.
     # QA_NO_BUILD reuses the image an earlier run built (compose still builds it when there is none).

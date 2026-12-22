@@ -143,7 +143,7 @@ async function openTab(page: Page, tab: string) {
 }
 
 /**
- * The Teams list's dialogs and each tab of a team page, populated (`qa-orders`) and empty (`qa-team-empty`),
+ * The Teams list's dialogs and each tab of a team page, populated (`order-management`) and empty (`data-platform`),
  * as qa-seed.sh makes them; and the keyboard-shortcuts help, which the header opens over any page.
  */
 export const TEAMS_SCENES: Scene[] = [
@@ -155,7 +155,7 @@ export const TEAMS_SCENES: Scene[] = [
       await page
         .getByRole('dialog', { name: 'New team' })
         .getByRole('textbox', { name: /^Name/ })
-        .fill(`qa-created-${Date.now()}`);
+        .fill(`fulfilment-${Date.now()}`);
       await press(page, 'Create team');
       await page.getByRole('tab', { name: 'Patterns (0)' }).waitFor();
     },
@@ -164,14 +164,14 @@ export const TEAMS_SCENES: Scene[] = [
     {
       id: `team-${tab.toLowerCase()}`,
       act: async (page) => {
-        await openTeam(page, 'qa-orders');
+        await openTeam(page, 'order-management');
         await openTab(page, tab);
       },
     },
     {
       id: `team-${tab.toLowerCase()}-empty`,
       act: async (page) => {
-        await openTeam(page, 'qa-team-empty');
+        await openTeam(page, 'data-platform');
         await openTab(page, tab);
       },
     },
@@ -179,8 +179,8 @@ export const TEAMS_SCENES: Scene[] = [
   {
     id: 'delete-team',
     act: async (page) => {
-      await openTeam(page, 'qa-orders');
-      await press(page, 'Delete qa-orders');
+      await openTeam(page, 'order-management');
+      await press(page, 'Delete order-management');
     },
   },
   { id: 'shortcuts', act: (page) => press(page, 'Keyboard shortcuts') },

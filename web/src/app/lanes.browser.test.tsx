@@ -65,12 +65,16 @@ const seen = (row: Element) =>
 it('keeps the cluster and both rates of every row at 200% zoom', async () => {
   const main = await open('dashboard', ZOOMED);
 
-  expect(seen(rowOf('DLQ'))).toEqual(expect.arrayContaining(['payments', '0.3', '0', '137', 'New dead letters']));
-  const cluster = within(screen.getByRole('region', { name: 'Clusters' })).getByRole('link', { name: 'payments' });
+  expect(seen(rowOf('DLQ'))).toEqual(
+    expect.arrayContaining(['eu-west-artemis', '0.3', '0', '137', 'New dead letters']),
+  );
+  const cluster = within(screen.getByRole('region', { name: 'Clusters' })).getByRole('link', {
+    name: 'eu-west-artemis',
+  });
   const words = seen(cluster.closest('li')!).map((t) => t.replaceAll('\u00a0', ' '));
   expect(words).toEqual(expect.arrayContaining(['ActiveMQ Artemis', '≥ 761.5', '≥ 633.8', '5 of 6 answer']));
   // What else waits says on which cluster, and what it reads.
-  expect(seen(rowOf('sessions'))).toEqual(expect.arrayContaining(['events', ', on page-views']));
+  expect(seen(rowOf('sessions'))).toEqual(expect.arrayContaining(['us-east-kafka', ', on page-views']));
   expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
 });
 
@@ -105,12 +109,12 @@ it('names the subscription in trouble once over the lanes of the nodes, and leav
 
 it('writes every name of a node whole, without the port they share, and clear of the lane', async () => {
   renamed({
-    'payments-a1': 'artemis-primary:61616',
-    'payments-a2': 'artemis-primary-backup:61616',
-    'payments-b1': 'artemis-secondary:61616',
-    'payments-b2': 'artemis-secondary-backup:61616',
-    'payments-c1': 'artemis-tertiary:61616',
-    'payments-c2': 'artemis-tertiary-backup:61616',
+    'artemis-a1': 'artemis-primary:61616',
+    'artemis-a2': 'artemis-primary-backup:61616',
+    'artemis-b1': 'artemis-secondary:61616',
+    'artemis-b2': 'artemis-secondary-backup:61616',
+    'artemis-c1': 'artemis-tertiary:61616',
+    'artemis-c2': 'artemis-tertiary-backup:61616',
   });
   await open('overview', WIDE);
   const nodes = screen.getByRole('list', { name: 'Nodes' });

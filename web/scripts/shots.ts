@@ -7,7 +7,7 @@
  * Point it at whatever `just demo` left running. It signs in as a real operator
  * would (`session.ts`), waits for each view's own evidence of having loaded —
  * never a fixed sleep, which produces a screenshot of a skeleton often enough to
- * matter — and writes over `docs/img/config-plan.png`.
+ * matter — and writes over `docs/img/config-plan.webp`.
  *
  * The viewport is fixed so the images crop identically on the guide pages, and
  * `deviceScaleFactor: 2` so they stay legible when a page scales them down.
@@ -60,7 +60,7 @@ async function main() {
     optional?: boolean;
   }> = [
     {
-      file: 'config-plan.png',
+      file: 'config-plan.webp',
       path: `/clusters/${clusterId}/artemis/configuration`,
       height: 1200,
       // A declaration the brokers do not yet run, so the plan has something to
@@ -82,7 +82,7 @@ async function main() {
           data: {
             document: declaration.document,
             expectedRevision: declaration.revision === 0 ? null : declaration.revision,
-            note: 'Screenshot fixture',
+            note: 'Drop order events above 50 MiB',
           },
         });
         await page.goto(`${BASE}/clusters/${clusterId}/artemis/configuration`);
@@ -112,7 +112,7 @@ async function main() {
     await streamLive(page, shot.file);
     // One more frame, so the entry transition is finished rather than halfway.
     await page.waitForTimeout(750);
-    await page.screenshot({ path: resolve(OUT, shot.file) });
+    await page.screenshot({ path: resolve(OUT, shot.file), quality: 82 });
     console.log(`wrote docs/img/${shot.file}`);
   }
 
