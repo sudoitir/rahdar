@@ -109,6 +109,7 @@ class EstateDigestsTest {
 
     private ClusterNode answeringNode() {
         ClusterNode node = mock(ClusterNode.class);
+        when(node.getId()).thenReturn(UUID.randomUUID());
         when(node.getObservedCycle()).thenReturn(1L);
         when(node.getLastSeenAt()).thenReturn(Instant.now());
         return node;
@@ -230,6 +231,7 @@ class EstateDigestsTest {
         build();
         when(aggregator.rollUp(id)).thenReturn(List.of());
         when(kinds.reports(id, MetricKeys.ENQUEUED.name())).thenReturn(false);
+        when(kinds.reports(id, MetricKeys.ACKNOWLEDGED.name())).thenReturn(false);
         when(kinds.reports(id, MetricKeys.IN_FLIGHT.name())).thenReturn(false);
 
         EstateDigests.Digest digest = digests.of(cluster);
@@ -237,6 +239,8 @@ class EstateDigestsTest {
         assertThat(digest.reportsAdded()).isFalse();
         assertThat(digest.reportsInFlight()).isFalse();
         assertThat(digest.rate()).isNull();
+        assertThat(digest.reportsAcknowledged()).isFalse();
+        assertThat(digest.acknowledged()).isNull();
         verify(samples, never()).rateSeries(any(), any(), any(), any(), any(), any());
     }
 

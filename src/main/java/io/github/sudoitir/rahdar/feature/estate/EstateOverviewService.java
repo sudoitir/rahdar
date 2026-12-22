@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.estate;
 
 import io.github.sudoitir.rahdar.feature.alerting.AlertPermissions;
 import io.github.sudoitir.rahdar.feature.alerting.AlertService;
+import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertFiringView;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.Digest;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.StalledRow;
 import io.github.sudoitir.rahdar.feature.estate.EstateDigests.SubscriptionRow;
@@ -40,7 +41,10 @@ import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Target;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.TopBacklog;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.TopBacklogs;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Totals;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.TroubledSubscription;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.TroubledSubscriptions;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog;
+import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth.Verdict;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealthService;
 import io.github.sudoitir.rahdar.kernel.approval.Approvals;
 import io.github.sudoitir.rahdar.kernel.audit.AuditQueryService;
@@ -90,6 +94,10 @@ public class EstateOverviewService {
     static final int MAX_TOP_BACKLOGS = 10;
     static final int MAX_STALLED = 10;
     static final int MAX_CHANGES = 15;
+    static final int MAX_TROUBLED = 20;
+
+    /** The verdicts of a backlog nobody takes from; the digest calls the same ones stalled. */
+    private static final Set<String> UNATTENDED = Set.of(Verdict.STALLED.name(), Verdict.NO_CONSUMERS.name());
 
     private static final String SEVERITY_CRITICAL = "critical";
     private static final String SEVERITY_WARNING = "warning";
@@ -143,6 +151,7 @@ public class EstateOverviewService {
         }
         Totals totals = totals(scope, seen, truncatedClusters);
         Attention attention = attention(seen, firing, partial);
+        TroubledSubscriptions troubled = troubledOf(seen, new Troubles(openAlerts(firing, partial)));
         RecentChanges changes = recentChanges(seen, partial);
         return new Overview(
                 Instant.now(),
@@ -157,7 +166,23 @@ public class EstateOverviewService {
                 stalled(seen),
                 changes,
                 alerts.getIfAvailable() != null,
-                consumerHealth.getIfAvailable() != null);
+                consumerHealth.getIfAvailable() != null,
+                troubled);
+    }
+
+    /** The firing alerts the caller may read, asked for only when the counts say there is one. */
+    private List<AlertFiringView> openAlerts(Firing firing, List<String> partial) {
+        AlertService service = alerts.getIfAvailable();
+        if (service == null || firing.byCluster().values().stream().allMatch(n -> n == 0)) {
+            return List.of();
+        }
+        try {
+            return service.firingAcrossClusters(null);
+        } catch (RuntimeException e) {
+            log.warn("Firing alerts could not be read: {}", e.toString());
+            partial.add("Which subscriptions have an alert firing could not be read.");
+            return List.of();
+        }
     }
 
     /**
@@ -282,7 +307,10 @@ public class EstateOverviewService {
                 deadLetters(d, readableRaw, destinations, figures),
                 firingAlerts,
                 stalledCount,
-                needsAttention(Standing.of(d), firingAlerts, stalledCount));
+                needsAttention(Standing.of(d), firingAlerts, stalledCount),
+                LiveRates.arriving(d, filter.everything()),
+                LiveRates.leaving(d, filter.everything()),
+                d.silentNodes());
         return new Seen(d, row, readable, stalled, figures, figures && !stale && unknown == 0 && estimates == 0, note);
     }
 
@@ -376,7 +404,16 @@ public class EstateOverviewService {
             return r;
         }
         return new SubscriptionRow(
-                r.id(), r.name(), null, null, r.kindLabel(), r.backlog(), r.consumers(), r.delivering());
+                r.id(),
+                r.name(),
+                null,
+                null,
+                r.kindLabel(),
+                r.backlog(),
+                r.consumers(),
+                r.delivering(),
+                r.kind(),
+                r.standing());
     }
 
     private static DeadLetters deadLetters(
@@ -800,13 +837,59 @@ public class EstateOverviewService {
                         r.row().id(),
                         r.row().name(),
                         r.row().destinationName(),
-                        new Measure(
-                                r.row().backlog().value(),
-                                EstateAccuracy.valueOf(
-                                        r.row().backlog().accuracy().name()),
-                                r.row().backlog().reason())))
+                        measure(r.row().backlog()),
+                        r.row().kind(),
+                        r.row().consumers(),
+                        r.row().standing()))
                 .toList();
         return new TopBacklogs(items, Math.max(0, all.size() - MAX_TOP_BACKLOGS));
+    }
+
+    /** The readable subscriptions an alert fires on, and those with messages waiting that nobody takes. */
+    static TroubledSubscriptions troubled(List<Candidate> candidates, Troubles alerting) {
+        List<TroubledSubscription> all = candidates.stream()
+                .map(c -> new TroubledSubscription(
+                        ref(c.digest()),
+                        c.row().id(),
+                        c.row().name(),
+                        c.row().kind(),
+                        c.row().destinationName(),
+                        measure(c.row().backlog()),
+                        c.row().consumers(),
+                        c.row().standing(),
+                        alerting.on(c.digest().clusterId(), c.row())))
+                .filter(t -> !t.alerts().isEmpty() || unattended(t))
+                .sorted(Comparator.comparing(
+                                (TroubledSubscription t) -> t.backlog().value(),
+                                Comparator.nullsLast(Comparator.reverseOrder()))
+                        .thenComparing(TroubledSubscription::name))
+                .toList();
+        return new TroubledSubscriptions(
+                all.stream().limit(MAX_TROUBLED).toList(), Math.max(0, all.size() - MAX_TROUBLED));
+    }
+
+    /** One readable subscription of a cluster whose figures could be read. */
+    record Candidate(Digest digest, SubscriptionRow row) {}
+
+    private static TroubledSubscriptions troubledOf(List<Seen> seen, Troubles alerting) {
+        return troubled(
+                seen.stream()
+                        .filter(Seen::figures)
+                        .flatMap(s -> s.readable().stream().map(r -> new Candidate(s.digest(), r)))
+                        .toList(),
+                alerting);
+    }
+
+    private static boolean unattended(TroubledSubscription t) {
+        return t.standing() != null
+                && UNATTENDED.contains(t.standing().verdict())
+                && t.backlog().value() != null
+                && t.backlog().value() > 0;
+    }
+
+    private static Measure measure(Backlog backlog) {
+        return new Measure(
+                backlog.value(), EstateAccuracy.valueOf(backlog.accuracy().name()), backlog.reason());
     }
 
     private Stalled stalled(List<Seen> seen) {

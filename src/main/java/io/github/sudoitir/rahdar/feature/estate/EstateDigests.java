@@ -1,6 +1,8 @@
 package io.github.sudoitir.rahdar.feature.estate;
 
 import io.github.sudoitir.openbroker.model.MetricKeys;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNode;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SubscriptionStanding;
 import io.github.sudoitir.rahdar.feature.resources.CrossNodeAggregator;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionNodeCell;
@@ -34,6 +36,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -60,9 +63,10 @@ public class EstateDigests {
     public static final int MAX_NOTES = 5;
 
     private static final String ENQUEUED = MetricKeys.ENQUEUED.name();
+    private static final String ACKNOWLEDGED = MetricKeys.ACKNOWLEDGED.name();
     private static final String IN_FLIGHT = MetricKeys.IN_FLIGHT.name();
 
-    /** One subscription of a cluster as the cache holds it. */
+    /** One subscription of a cluster as the cache holds it; {@code standing} is null when it was not judged. */
     public record SubscriptionRow(
             String id,
             String name,
@@ -71,7 +75,9 @@ public class EstateDigests {
             String kindLabel,
             Backlog backlog,
             long consumers,
-            long delivering) {}
+            long delivering,
+            String kind,
+            SubscriptionStanding standing) {}
 
     /** A subscription whose consumers are not taking its messages. */
     public record StalledRow(String id, String name, Verdict verdict, String cause, long depth, long consumers) {}
@@ -90,6 +96,9 @@ public class EstateDigests {
      *     bound, reset by a restart and different on each replica
      * @param reportsAdded whether the cluster's system reports messages added
      * @param reportsInFlight whether the cluster's system reports messages in flight
+     * @param reportsAcknowledged whether the cluster's system reports messages acknowledged
+     * @param acknowledged the one-hour series of messages acknowledged, or null when it could not be read
+     * @param silentNodes the nodes that do not answer
      */
     public record Digest(
             UUID clusterId,
@@ -112,7 +121,10 @@ public class EstateDigests {
             boolean reportsInFlight,
             List<Bucket> rate,
             List<StalledRow> stalled,
-            DeadLetterCache.Entry deadLetters) {
+            DeadLetterCache.Entry deadLetters,
+            boolean reportsAcknowledged,
+            List<Bucket> acknowledged,
+            List<SilentNode> silentNodes) {
 
         boolean readable() {
             return failure == null;
@@ -138,6 +150,8 @@ public class EstateDigests {
 
     /** In memory only (ADR-0245): pruned to the registered clusters, and reset when a cluster's level changes. */
     private final ConcurrentMap<UUID, SeenAt> healthSince = new ConcurrentHashMap<>();
+
+    private final NodeWatch nodeWatch = new NodeWatch();
 
     /** The cluster's digest, shared with every request within {@link #TTL}; concurrent requests wait for one build. */
     public Digest of(RegisteredCluster cluster) {
@@ -174,6 +188,7 @@ public class EstateDigests {
     public void retainOnly(Collection<UUID> registered) {
         held.keySet().retainAll(registered);
         healthSince.keySet().retainAll(registered);
+        nodeWatch.retainOnly(registered);
     }
 
     /** When this replica first saw the cluster at this level and reachability; a change of either starts it again. */
@@ -219,7 +234,10 @@ public class EstateDigests {
                 true,
                 null,
                 List.of(),
-                new DeadLetterCache.Entry(Map.of(), null, null, false));
+                new DeadLetterCache.Entry(Map.of(), null, null, false),
+                true,
+                null,
+                List.of());
     }
 
     private Digest build(RegisteredCluster cluster) {
@@ -239,6 +257,9 @@ public class EstateDigests {
             log.debug("Health of cluster {} not judged: {}", id, e.toString());
         }
         List<SubscriptionView> rows = aggregator.rollUp(id);
+        List<ConsumerHealth> verdicts = verdicts(id);
+        Map<String, SubscriptionStanding> standings = verdicts.stream()
+                .collect(Collectors.toMap(ConsumerHealth::subscriptionId, EstateDigests::standing, (a, _) -> a));
         List<SubscriptionRow> slim = rows.stream()
                 .map(v -> new SubscriptionRow(
                         v.id(),
@@ -248,7 +269,9 @@ public class EstateDigests {
                         v.kindLabel().singular(),
                         v.backlog(),
                         v.totalConsumerCount(),
-                        v.totalDeliveringCount()))
+                        v.totalDeliveringCount(),
+                        v.kind(),
+                        standings.get(v.id())))
                 .toList();
         Instant asOf = rows.stream()
                 .flatMap(v -> v.perNode().stream())
@@ -263,27 +286,11 @@ public class EstateDigests {
                 && cluster.getCreatedAt() != null
                 && cluster.getCreatedAt().isBefore(now.minus(staleAfter));
         boolean reportsAdded = kinds.reports(id, ENQUEUED);
-        List<Bucket> rate = null;
-        if (reportsAdded) {
-            try {
-                rate = samples.rateSeries(id, ENQUEUED, null, now.minus(RATE_WINDOW), now, RATE_STEP);
-            } catch (RuntimeException e) {
-                log.debug("Rate of cluster {} not read: {}", id, e.toString());
-            }
-        }
-        List<StalledRow> stalled = List.of();
-        try {
-            ConsumerHealthService verdicts = consumerHealth.getIfAvailable();
-            stalled = verdicts == null
-                    ? List.of()
-                    : verdicts.evaluate(id).stream()
-                            .filter(h -> (h.verdict() == Verdict.STALLED || h.verdict() == Verdict.NO_CONSUMERS)
-                                    && h.depth() > 0)
-                            .map(EstateDigests::stalledRow)
-                            .toList();
-        } catch (RuntimeException e) {
-            log.debug("Verdicts of cluster {} not judged: {}", id, e.toString());
-        }
+        boolean reportsAcknowledged = kinds.reports(id, ACKNOWLEDGED);
+        List<StalledRow> stalled = verdicts.stream()
+                .filter(h -> (h.verdict() == Verdict.STALLED || h.verdict() == Verdict.NO_CONSUMERS) && h.depth() > 0)
+                .map(EstateDigests::stalledRow)
+                .toList();
         return new Digest(
                 id,
                 cluster.getName(),
@@ -303,9 +310,44 @@ public class EstateDigests {
                 emptyIsKnown,
                 reportsAdded,
                 kinds.reports(id, IN_FLIGHT),
-                rate,
+                reportsAdded ? hour(id, ENQUEUED, now) : null,
                 stalled,
-                deadLetters.of(id));
+                deadLetters.of(id),
+                reportsAcknowledged,
+                reportsAcknowledged ? hour(id, ACKNOWLEDGED, now) : null,
+                nodeWatch.observe(id, nodeRows, now));
+    }
+
+    /** The cluster's last hour of a counter, or null when it could not be read. */
+    private List<Bucket> hour(UUID id, String metric, Instant now) {
+        try {
+            return samples.rateSeries(id, metric, null, now.minus(RATE_WINDOW), now, RATE_STEP);
+        } catch (RuntimeException e) {
+            log.debug("Rate {} of cluster {} not read: {}", metric, id, e.toString());
+            return null;
+        }
+    }
+
+    /** Every subscription's verdict; empty when consumer health is off or could not judge. */
+    private List<ConsumerHealth> verdicts(UUID id) {
+        try {
+            ConsumerHealthService service = consumerHealth.getIfAvailable();
+            return service == null ? List.of() : service.evaluate(id);
+        } catch (RuntimeException e) {
+            log.debug("Verdicts of cluster {} not judged: {}", id, e.toString());
+            return List.of();
+        }
+    }
+
+    private static SubscriptionStanding standing(ConsumerHealth h) {
+        return new SubscriptionStanding(
+                h.verdict().name(),
+                h.cause(),
+                h.paused(),
+                h.addRate(),
+                h.ackRate(),
+                h.netRate() != null ? h.netRate() : h.depthSlopePerSecond(),
+                h.drainEta() == null ? null : h.drainEta().toSeconds());
     }
 
     private static StalledRow stalledRow(ConsumerHealth h) {

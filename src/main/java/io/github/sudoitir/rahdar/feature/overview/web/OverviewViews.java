@@ -2,8 +2,10 @@ package io.github.sudoitir.rahdar.feature.overview.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FlowRate;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Freshness;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Rate;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNode;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SinceKind;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
@@ -150,7 +152,10 @@ public final class OverviewViews {
 
             @Schema(nullable = true) Freshness freshness,
             @Schema(nullable = true) OverviewAction action,
-            @Schema(requiredMode = REQUIRED) List<CredentialRejectionView> credentialRejections) {}
+            @Schema(requiredMode = REQUIRED) List<CredentialRejectionView> credentialRejections,
+
+            @Schema(requiredMode = REQUIRED, description = "The nodes that do not answer, at most twenty.")
+            List<SilentNode> silentNodes) {}
 
     public record OverviewSourceStatus(
             @Schema(requiredMode = REQUIRED) String id,
@@ -213,7 +218,13 @@ public final class OverviewViews {
             @Schema(requiredMode = REQUIRED, description = "The system's own figures, at most eight.")
             List<OverviewFigure> system,
 
-            @Schema(requiredMode = REQUIRED) Rate rate) {}
+            @Schema(requiredMode = REQUIRED) Rate rate,
+
+            @Schema(requiredMode = REQUIRED, description = "What the cluster takes in now.")
+            FlowRate arriving,
+
+            @Schema(requiredMode = REQUIRED, description = "What its consumers acknowledge now.")
+            FlowRate leaving) {}
 
     public record OverviewActivityItem(
             @Schema(requiredMode = REQUIRED) String id,
@@ -223,7 +234,13 @@ public final class OverviewViews {
             @Schema(requiredMode = REQUIRED) String words,
             @Schema(nullable = true) String actor,
             @Schema(nullable = true) OverviewOutcome outcome,
-            @Schema(nullable = true) String path) {}
+            @Schema(nullable = true) String path,
+
+            @Schema(nullable = true, description = "A change's action as the audit names it, such as MOVE_MESSAGES.")
+            String action,
+
+            @Schema(nullable = true, description = "What the change was made to.")
+            String target) {}
 
     public record OverviewActivity(
             @Schema(requiredMode = REQUIRED) OverviewSectionState state,

@@ -7,12 +7,14 @@ import io.github.sudoitir.rahdar.feature.estate.EstateOverviewService;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ClusterRow;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.DeadLetterState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateAccuracy;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FlowRate;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Freshness;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FreshnessState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Measure;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Rate;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RatePoint;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.RateState;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNode;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SinceKind;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.StalledSubscription;
 import io.github.sudoitir.rahdar.feature.overview.web.OverviewViews.ClusterOverviewView;
@@ -316,6 +318,7 @@ public class ClusterOverviewService {
         ClusterFigures f = figures.value();
         Freshness freshness = f == null ? null : f.row().freshness();
         Instant since = f == null ? null : f.healthSince();
+        List<SilentNode> silent = f == null ? List.of() : f.row().silentNodes();
         if (!got.ok()) {
             partial.add(got.failure());
             return new OverviewHealth(
@@ -330,7 +333,8 @@ public class ClusterOverviewService {
                     null,
                     freshness,
                     null,
-                    List.of());
+                    List.of(),
+                    silent);
         }
         ClusterHealth health = got.value().health();
         ClusterReach reach = got.value().reach();
@@ -353,7 +357,8 @@ public class ClusterOverviewService {
                 reach.lastSeenAt(),
                 freshness,
                 action(verdict, !rejections.isEmpty()),
-                rejections);
+                rejections,
+                silent);
     }
 
     static OverviewVerdict verdict(ReachState reach, ClusterHealth.Level level) {
@@ -712,7 +717,14 @@ public class ClusterOverviewService {
         Rate rate = f == null
                 ? new Rate(RateState.UNAVAILABLE, got.failure(), 3600, 120, List.of())
                 : bounded(f.row().rate());
-        return new OverviewFigures(state, shared, systemFigures, rate);
+        FlowRate unread = new FlowRate(null, RateState.UNAVAILABLE, got.failure());
+        return new OverviewFigures(
+                state,
+                shared,
+                systemFigures,
+                rate,
+                f == null ? unread : f.row().arriving(),
+                f == null ? unread : f.row().leaving());
     }
 
     private static boolean operatorWords(Throwable error) {
@@ -1105,7 +1117,9 @@ public class ClusterOverviewService {
                         c.words(),
                         null,
                         null,
-                        c.path()));
+                        c.path(),
+                        null,
+                        null));
             }
         }
         items.sort(Comparator.comparing(OverviewActivityItem::at).reversed().thenComparing(OverviewActivityItem::id));
@@ -1133,7 +1147,9 @@ public class ClusterOverviewService {
                 words,
                 e.username(),
                 outcome(e.outcome()),
-                "audit?event=" + e.id());
+                "audit?event=" + e.id(),
+                e.action(),
+                e.targetName());
     }
 
     /** An audit action such as {@code PAUSE_CONNECTOR} or {@code queue.purge} in sentence case, then its target. */

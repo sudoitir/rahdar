@@ -15,6 +15,7 @@ import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EnvironmentRef;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.EstateAccuracy;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FiringState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FiringTotal;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FlowRate;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Freshness;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.FreshnessState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.HealthCounts;
@@ -30,6 +31,7 @@ import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Stalled;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SystemGroup;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.TopBacklogs;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.Totals;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.TroubledSubscriptions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterHealth;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterReach;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.SystemView;
@@ -66,7 +68,10 @@ class EstateMcpToolsTest {
                 new DeadLetters(DeadLetterState.OK, 0L, null),
                 0,
                 null,
-                false);
+                false,
+                new FlowRate(1.0, RateState.OK, null),
+                new FlowRate(1.0, RateState.OK, null),
+                List.of());
     }
 
     private static Overview overview() {
@@ -92,7 +97,8 @@ class EstateMcpToolsTest {
                 new Stalled(List.of(), 0),
                 new RecentChanges(ChangesState.OK, null, List.of()),
                 true,
-                true);
+                true,
+                new TroubledSubscriptions(List.of(), 0));
     }
 
     @Test
