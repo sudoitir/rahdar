@@ -90,6 +90,12 @@ RAHDAR_FEATURES_SQL_ENABLED=false        # rahdar.features.sql.enabled
 
 `GET /api/v1/manifest` 会列出当前安装启用了哪些功能。
 
+## Consumer health {#consumer-health}
+
+| 属性 | 默认值 | 说明 |
+|---|---|---|
+| `rahdar.consumer-health.quiet-up-to` | 100000 | 死信队列或过期消息队列在没有消费者时最多可以存放多少条消息，超过后会报告它没有消费者。这类队列在 Artemis 和 ActiveMQ Classic 上没有保留期限，会一直增长，直到 broker 阻塞生产者 |
+
 ## Message search {#message-search}
 
 Message search（`rahdar.sql.*`）的上限来自下列属性，可在部署层设置，或写成 `RAHDAR_SQL_<NAME>`。每项的含义和默认值见 [ADR-0274](/reference/adr/0274-message-search-spans-the-estate)。

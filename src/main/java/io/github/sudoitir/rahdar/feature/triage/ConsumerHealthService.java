@@ -28,6 +28,9 @@ import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
 import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Judgement;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Standing;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
@@ -92,6 +95,7 @@ public class ConsumerHealthService {
     private final ClusterAccessGuard clusterAccess;
     private final PermissionResolver permissions;
     private final ClusterKinds kinds;
+    private final UnattendedQueues unattended;
 
     private final SharedReads<UUID, List<ConsumerHealth>> shared = new SharedReads<>();
 
@@ -171,6 +175,12 @@ public class ConsumerHealthService {
         Map<String, Reading> ackRates = rates.read(clusterId, ACKED);
         Map<String, Double> slopes = series.depthSlopeBySubject(clusterId, DEPTH, from, to);
         Map<String, BrokerEventView> brokerSlow = brokerSlowByAddress(clusterId, to);
+        Map<String, Judgement> judged = unattended.judge(
+                clusterId,
+                rows.stream()
+                        .filter(this::backedUp)
+                        .map(ConsumerHealthService::asQueue)
+                        .toList());
 
         boolean measured = kinds.reports(clusterId, ADDED) || kinds.reports(clusterId, ACKED);
 
@@ -179,7 +189,16 @@ public class ConsumerHealthService {
         boolean dispatches = kinds.reports(clusterId, MetricKeys.IN_FLIGHT.name());
 
         return rows.stream()
-                .map(row -> classify(row, measured, addRates, ackRates, slopes, brokerSlow, logWaits, dispatches))
+                .map(row -> classify(
+                        row,
+                        measured,
+                        addRates,
+                        ackRates,
+                        slopes,
+                        brokerSlow,
+                        judged.get(row.id()),
+                        logWaits,
+                        dispatches))
                 .toList();
     }
 
@@ -190,6 +209,7 @@ public class ConsumerHealthService {
             Map<String, Reading> ackRates,
             Map<String, Double> slopes,
             Map<String, BrokerEventView> brokerSlow,
+            Judgement judged,
             @Nullable Map<String, OldestWaiting.Reading> logWaits,
             boolean dispatches) {
 
@@ -214,10 +234,10 @@ public class ConsumerHealthService {
                                     : ": " + row.backlog().reason()));
         }
 
-        boolean backlog = row.backlog().valueOrZero() >= properties.minBacklog();
+        boolean backlog = backedUp(row);
         boolean acking = b.ackRate != null && b.ackRate > properties.idleAckRate();
 
-        ConsumerHealth verdict = unmeasuredOrUnattended(b, brokerSlow.get(row.destinationName()), backlog);
+        ConsumerHealth verdict = unmeasuredOrUnattended(b, backlog, judged, brokerSlow.get(row.destinationName()));
         if (verdict != null) {
             return verdict;
         }
@@ -237,6 +257,32 @@ public class ConsumerHealthService {
         }
         verdict = notAcknowledging(b, backlog, acking, dispatches);
         return verdict != null ? verdict : trend(b, backlog);
+    }
+
+    private boolean backedUp(SubscriptionView row) {
+        return row.backlog().valueOrZero() >= properties.minBacklog();
+    }
+
+    private static UnattendedQueues.Queue asQueue(SubscriptionView row) {
+        return new UnattendedQueues.Queue(
+                row.id(),
+                subjectOf(row),
+                row.name(),
+                row.destinationName(),
+                row.totalConsumerCount(),
+                row.paused(),
+                row.perNode().stream()
+                        .map(n -> new UnattendedQueues.OnNode(n.nodeId(), n.lastSeenAt(), n.messageCount()))
+                        .toList());
+    }
+
+    private static Verdict verdictOf(Standing standing) {
+        return switch (standing) {
+            case ARRIVING -> Verdict.DEAD_LETTERS_ARRIVING;
+            case EXPECTED -> Verdict.NO_CONSUMERS_EXPECTED;
+            case NOT_MEASURED -> Verdict.INSUFFICIENT_DATA;
+            case TOO_MANY -> Verdict.NO_CONSUMERS;
+        };
     }
 
     /**
@@ -267,7 +313,8 @@ public class ConsumerHealthService {
     }
 
     /** Rungs 1-4 of the ladder: paused, nobody attached, no rate to reason from, or the broker's own word. */
-    private static ConsumerHealth unmeasuredOrUnattended(Builder b, BrokerEventView slow, boolean backlog) {
+    private static ConsumerHealth unmeasuredOrUnattended(
+            Builder b, boolean backlog, Judgement judged, BrokerEventView slow) {
         SubscriptionView row = b.row;
         // 1. Paused. Ahead of every consumer verdict: a paused subscription holds a backlog with
         //    no acknowledgements by design, which is indistinguishable from a stall by
@@ -285,6 +332,9 @@ public class ConsumerHealthService {
         // 2. Nothing attached at all. Before any rate is asked for: messages that wait and nobody to take them are
         //    the whole verdict, and a system that reports no rates would otherwise never get it (ADR-0290).
         if (row.totalConsumerCount() == 0 && backlog) {
+            if (judged != null) {
+                return b.holding(judged).verdict(verdictOf(judged.standing()), judged.cause());
+            }
             return b.verdict(
                     Verdict.NO_CONSUMERS,
                     "No consumers are attached, so nothing is draining this subscription. Start or fix the"
@@ -424,9 +474,11 @@ public class ConsumerHealthService {
      * <p>{@code INSUFFICIENT_DATA} sorts immediately below the real faults and above
      * everything healthy: it is not a problem, but it is not an assurance either, and
      * folding it in with {@code HEALTHY} would let an unsampled queue read as a checked one.
+     * {@code DEAD_LETTERS_ARRIVING} sorts below the others of its severity: work that stands still comes first.
      */
     private static Comparator<ConsumerHealth> rankOrder() {
         return Comparator.<ConsumerHealth>comparingInt(h -> -h.verdict().severity())
+                .thenComparing(h -> h.verdict() == Verdict.DEAD_LETTERS_ARRIVING ? 1 : 0)
                 .thenComparing(h -> h.verdict() == Verdict.INSUFFICIENT_DATA ? 0 : 1)
                 .thenComparing(BY_DEPTH.reversed())
                 .thenComparing(ConsumerHealth::subscription);
@@ -466,6 +518,7 @@ public class ConsumerHealthService {
         private final boolean measurable;
         private String brokerConsumerName;
         private Duration eta;
+        private Judgement judged;
 
         private Builder(
                 SubscriptionView row,
@@ -516,6 +569,11 @@ public class ConsumerHealthService {
             return this;
         }
 
+        private Builder holding(Judgement judgement) {
+            this.judged = judgement;
+            return this;
+        }
+
         private Builder eta(Duration value) {
             this.eta = value;
             return this;
@@ -546,6 +604,9 @@ public class ConsumerHealthService {
                     stale,
                     row.nodesPresent(),
                     row.nodesTotal(),
+                    judged == null ? null : judged.purpose(),
+                    judged == null ? null : judged.arrived(),
+                    judged != null && judged.atLeast(),
                     null,
                     measurable);
         }

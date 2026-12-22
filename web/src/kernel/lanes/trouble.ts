@@ -7,7 +7,9 @@ import {
   clockOf,
   consumerNoun,
   count,
+  deadLettersArrive,
   duration,
+  inTrouble,
   lowerFirst,
   readingOf,
   signed,
@@ -54,6 +56,12 @@ export interface Trouble {
     growing: number;
     /** Messages wait in it and nobody takes them. */
     unattended: boolean;
+    /** New dead letters came to it, and nobody is meant to consume it. */
+    deadLetters: boolean;
+    /** How many of them, where that is known. */
+    newDeadLetters?: number | null;
+    /** Whether a node could not be counted, so that there may be more. */
+    newDeadLettersAtLeast?: boolean | null;
   };
   since: string | null;
   /** Whether `since` is when a node's silence began or only when it was found. */
@@ -92,9 +100,9 @@ const RANK: Record<LaneTone, number> = { danger: 0, warning: 1, quiet: 2 };
 
 /**
  * Within a tone: what puts messages at risk comes before what stopped, and a node nobody stands in for before one whose
- * pair still serves.
+ * pair still serves. New dead letters come last: such a queue is often the largest, and never the most urgent.
  */
-export const GRAVITY = { cluster: 0, serving: 1, standby: 2, rest: 3 } as const;
+export const GRAVITY = { cluster: 0, serving: 1, standby: 2, rest: 3, deadLetters: 4 } as const;
 
 const withoutStop = (words: string) => words.replace(/\.$/, '');
 const alertTone = (a: FiringAlert): LaneTone => (a.severity.toUpperCase() === 'CRITICAL' ? 'danger' : 'warning');
@@ -195,7 +203,7 @@ function silentNodes(cluster: TroubledCluster, alerts: readonly FiringAlert[]): 
 
 function subscriptionTrouble(cluster: TroubledCluster, s: Candidate, alerts: readonly FiringAlert[]): Trouble[] {
   const own = alerts.filter((a) => firesOn(a, s.name, s.id));
-  if (own.length === 0 && !unattended(s.stand)) return [];
+  if (own.length === 0 && !inTrouble(s.stand)) return [];
   const tone = own.some((a) => alertTone(a) === 'danger') ? 'danger' : 'warning';
   const { consumers } = s.stand;
   const people = `${count(consumers)} ${consumerNoun(s.stand)}${consumers === 1 ? '' : 's'}`;
@@ -209,7 +217,7 @@ function subscriptionTrouble(cluster: TroubledCluster, s: Candidate, alerts: rea
       clusterId: cluster.id,
       clusterName: cluster.name,
       tone,
-      gravity: GRAVITY.rest,
+      gravity: deadLettersArrive(s.stand) ? GRAVITY.deadLetters : GRAVITY.rest,
       // An alert that says more than the state is named; one on a backlog that grows is the state itself.
       fact: clock?.loud && consumers > 0 ? people : rules,
       on: s.destination,
@@ -222,6 +230,9 @@ function subscriptionTrouble(cluster: TroubledCluster, s: Candidate, alerts: rea
         clock,
         growing: s.stand.net ?? 0,
         unattended: unattended(s.stand),
+        deadLetters: deadLettersArrive(s.stand),
+        newDeadLetters: s.stand.newDeadLetters,
+        newDeadLettersAtLeast: s.stand.newDeadLettersAtLeast,
       },
       since: own.at(0)?.startedAt ?? null,
       to: `/clusters/${cluster.id}/subscriptions`,
@@ -341,12 +352,24 @@ export function troubleOf(clusters: readonly TroubledCluster[], alerts: readonly
   ]);
 }
 
-/** The one a page leads with: the troubled subscription that grows fastest, because it is the one that will not wait. */
+/**
+ * The one a page leads with: the troubled subscription that grows fastest, because it is the one that will not wait.
+ * A dead-letter queue leads only where nothing else is in trouble.
+ */
 export function leadOf(troubles: readonly Trouble[]): Trouble | undefined {
   return troubles
     .filter((t) => t.lane !== undefined && t.lane.waiting !== null)
-    .sort((a, b) => (b.lane?.growing ?? 0) - (a.lane?.growing ?? 0))
+    .sort(
+      (a, b) =>
+        Number(a.lane?.deadLetters) - Number(b.lane?.deadLetters) || (b.lane?.growing ?? 0) - (a.lane?.growing ?? 0),
+    )
     .at(0);
+}
+
+/** "12 new dead letters", or "at least 12" where a node could not be counted. */
+function freshOf({ newDeadLetters: n, newDeadLettersAtLeast }: NonNullable<Trouble['lane']>): string {
+  if (!n) return 'new dead letters';
+  return `${newDeadLettersAtLeast ? 'at least ' : ''}${count(n)} new dead ${n === 1 ? 'letter' : 'letters'}`;
 }
 
 /** One plain sentence for what a page opens with: "payments-b2 has not answered for 7 min". */
@@ -356,21 +379,38 @@ export function sentenceOf(t: Trouble): string {
   const waiting =
     depth === null ? 'its backlog is unknown' : `${signed(estimate ? '≈' : undefined, count(depth))} waiting`;
   const words = clock?.words ?? '';
-  if (words.startsWith('No ')) return `${t.name} has ${lowerFirst(words)}, ${waiting}`;
-  if (words.startsWith('Growing')) return `${t.name} is ${lowerFirst(words)}, ${waiting}`;
-  if (words === 'Stalled') return `${t.name} has stalled, ${waiting}`;
-  if (words === 'Paused') return `${t.name} is paused, ${waiting}`;
-  return `${t.name}: ${lowerFirst(t.rules || t.fact || words)}, ${waiting}`;
+  switch (clock?.state) {
+    case 'dead-letters':
+      return `${t.name}: ${freshOf(t.lane)}, ${waiting}`;
+    case 'deserted':
+      return `${t.name} has ${lowerFirst(words)}, ${waiting}`;
+    case 'growing':
+      return `${t.name} is ${lowerFirst(words)}, ${waiting}`;
+    case 'stalled':
+      return `${t.name} has stalled, ${waiting}`;
+    case 'paused':
+      return `${t.name} is paused, ${waiting}`;
+    default:
+      return `${t.name}: ${lowerFirst(t.rules || t.fact || words)}, ${waiting}`;
+  }
 }
 
 /** The sentence without the figures and the time that move while the trouble stays the same. */
 export function steadyOf(t: Trouble): string {
   if (!t.lane) return t.steady ?? sentenceOf(t);
-  const words = t.lane.clock?.words ?? '';
-  if (words.startsWith('No ')) return `${t.name} has ${lowerFirst(words)}`;
-  if (words.startsWith('Growing')) return `${t.name} is growing`;
-  if (words === 'Stalled') return `${t.name} has stalled`;
-  if (words === 'Paused') return `${t.name} is paused`;
+  const { clock } = t.lane;
+  switch (clock?.state) {
+    case 'dead-letters':
+    case 'deserted':
+      return `${t.name} has ${lowerFirst(clock.words)}`;
+    case 'growing':
+      return `${t.name} is growing`;
+    case 'stalled':
+      return `${t.name} has stalled`;
+    case 'paused':
+      return `${t.name} is paused`;
+    default:
+  }
   return t.rules ? `${t.name}: ${lowerFirst(t.rules)}` : `${t.name} needs attention`;
 }
 

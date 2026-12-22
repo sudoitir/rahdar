@@ -561,6 +561,66 @@ describe('the Dashboard', () => {
     ...over,
   });
 
+  const deadLetterQueue = (name: string, waiting: number, over: Partial<typeof STANDING>) =>
+    backlogRow(name, name, {
+      backlog: measure(waiting),
+      consumers: 0,
+      standing: { ...STANDING, holds: 'DEAD_LETTERS', newDeadLetters: 0, ...over },
+    });
+
+  it('calls a cluster healthy whose only backlogs are dead letters and expired messages at rest', async () => {
+    mockReads(() =>
+      overview({
+        topBacklogs: {
+          items: [
+            deadLetterQueue('DLQ', 4_210, { verdict: 'NO_CONSUMERS_EXPECTED' }),
+            deadLetterQueue('ExpiryQueue', 955, { verdict: 'NO_CONSUMERS_EXPECTED', holds: 'EXPIRED' }),
+          ],
+          truncated: 0,
+        },
+      }),
+    );
+    renderWithProviders(<EstateOverview />);
+
+    expect(await screen.findByText('prod-emea is healthy.')).toBeInTheDocument();
+    const list = screen.getByRole('region', { name: 'Largest backlogs' });
+    expect(within(list).getByText('Dead letters')).toBeInTheDocument();
+    expect(within(list).getByText('Expired')).toBeInTheDocument();
+    expect(screen.queryByText('No consumers')).not.toBeInTheDocument();
+  });
+
+  it('opens on new dead letters in one sentence, and says it once', async () => {
+    const dlq = deadLetterQueue('DLQ', 4_210, { verdict: 'DEAD_LETTERS_ARRIVING', newDeadLetters: 12 });
+    mockReads(() =>
+      overview({
+        systems: [{ system: artemis, clusters: [row('c1', 'prod-emea', { needsAttention: true })] }],
+        troubled: { items: [{ ...dlq, alerts: [] }], truncated: 0 },
+        attention: {
+          items: [
+            {
+              kind: 'DEAD_LETTERS_ARRIVING',
+              severity: 'warning',
+              clusterId: 'c1',
+              clusterName: 'prod-emea',
+              subject: 'DLQ',
+              words: '12 new dead letters, 4,210 waiting',
+              since: null,
+              target: { view: 'cluster', id: 'c1' },
+            },
+          ],
+          truncated: 0,
+        },
+      }),
+    );
+    renderWithProviders(<EstateOverview />);
+
+    const sentence = 'DLQ: 12 new dead letters, 4,210 waiting';
+    expect(await screen.findAllByRole('link', { name: sentence })).toHaveLength(1);
+    expect(screen.getByText('DLQ has new dead letters')).toBeInTheDocument();
+    expect(screen.queryByText(HEALTHY)).not.toBeInTheDocument();
+    expect(screen.queryByText(/stalled/)).not.toBeInTheDocument();
+  });
+
   it('names the rule that fires on a steady group, and keeps the topic apart with its own letters', async () => {
     mockReads(
       () => overview({ troubled: { items: [inTrouble({})], truncated: 0 } }),

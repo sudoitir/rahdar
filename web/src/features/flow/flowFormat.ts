@@ -47,6 +47,7 @@ export function rateSourceLabel(edge: Pick<FlowEdgeView, 'rateSource' | 'average
 
 export const FAULT_LABELS: Record<string, string> = {
   NO_CONSUMER: 'no consumer',
+  DEAD_LETTERS_ARRIVING: 'new dead letters',
   STALLED: 'stalled',
   LINK_DOWN: 'not connected',
   PARTIAL_PRESENCE: 'partly deployed',

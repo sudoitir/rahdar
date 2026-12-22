@@ -46,7 +46,7 @@ const METRIC_LABELS: Record<string, string> = {
 export const HEALTH_SEVERITIES = [
   { value: 2, label: 'Falling behind or worse' },
   { value: 3, label: 'Starved or worse' },
-  { value: 4, label: 'Stalled, no consumers, or broker-reported slow' },
+  { value: 4, label: 'Stalled, no consumers, broker-reported slow, or new dead letters' },
 ] as const;
 
 /** True where the rule's threshold is a verdict severity rather than a measured value. */
@@ -68,7 +68,7 @@ export const METRIC_NOTES: Record<string, string> = {
   oldestWaiting:
     'In seconds: 600 is ten minutes. Worked out from the count of arrivals, for subscriptions read in order. On a topic with several partitions it is the least it can be.',
   consumerHealth:
-    'Fires on the same verdict the Consumer health screen shows, so an alert and the screen can never disagree. A subscription whose verdict cannot be computed yet — too few samples — is excluded entirely, so it neither fires nor resolves a firing that is still true. A paused subscription ranks below every threshold offered here and never pages.',
+    'Fires on the same verdict the Consumer health screen shows, so an alert and the screen can never disagree. A subscription whose verdict cannot be computed yet — too few samples — is excluded entirely, so it neither fires nor resolves a firing that is still true. A paused subscription, and dead letters or expired messages at rest, rank below every threshold offered here and never page.',
   ackRatePerConsumer:
     "Only subscriptions with consumers attached, a non-zero backlog, and not paused are evaluated — an idle or paused subscription is not a slow consumer. Rahdar resolves this to a subscription on a node; naming the individual consumer needs the broker's own slow-consumer detection.",
 };

@@ -33,6 +33,8 @@ _Others_
 * `i.g.s.r.p.s.MetricSamples` (in Scraping)
 * `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
+* `i.g.s.r.p.c.ClusterKinds` (in Clusters)
+* `i.g.s.r.p.s.UnattendedQueues` (in Scraping)
 * `i.g.s.r.k.c.HeavyRequests` (in Core)
 * `i.g.s.r.k.s.ActorResolver` (in Security)
 |===

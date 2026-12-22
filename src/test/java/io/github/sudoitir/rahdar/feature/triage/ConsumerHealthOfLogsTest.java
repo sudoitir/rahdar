@@ -24,6 +24,7 @@ import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
 import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
 import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting.Waiting;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -69,7 +70,8 @@ class ConsumerHealthOfLogsTest {
                 new ConsumerHealthProperties(0.01, 1, Duration.ofMinutes(10)),
                 mock(ClusterAccessGuard.class),
                 mock(PermissionResolver.class),
-                kinds);
+                kinds,
+                mock(UnattendedQueues.class));
     }
 
     private ConsumerHealth judged(long lag, double in, Double acknowledged, Duration waited, int partitions) {

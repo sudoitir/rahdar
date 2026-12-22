@@ -71,8 +71,10 @@ public class HealthVerdictCondition implements AlertCondition {
             String key = "subscription:" + health.subscription();
             // No verdict this tick is not healthy, and not a resolution either.
             if (!health.verdict().known()) {
-                // With nothing waiting there is nothing to judge, and an alert about it is over.
-                if (health.depth() != null && (!rated || !health.measurable() || health.depth() == 0)) {
+                // With nothing waiting there is nothing to judge, and an alert about it is over. So it is when no later
+                // pass will judge the consumers either; a queue nobody is meant to consume is judged by what arrives.
+                boolean neverKnown = !rated || (!health.measurable() && health.holds() == null);
+                if (health.depth() != null && (neverKnown || health.depth() == 0)) {
                     universe.add(key);
                     continue;
                 }

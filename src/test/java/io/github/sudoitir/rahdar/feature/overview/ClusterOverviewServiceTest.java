@@ -8,6 +8,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.estate.ClusterFigures;
+import io.github.sudoitir.rahdar.feature.estate.ClusterFigures.NewDeadLetters;
 import io.github.sudoitir.rahdar.feature.estate.EstateOverviewService;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.ClusterRow;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.DeadLetterState;
@@ -26,6 +27,7 @@ import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNode;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNodeRole;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SilentNodeState;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.SinceKind;
+import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.StalledSubscription;
 import io.github.sudoitir.rahdar.feature.overview.ClusterOverviewService.Budgets;
 import io.github.sudoitir.rahdar.feature.overview.web.OverviewViews.ClusterOverviewView;
 import io.github.sudoitir.rahdar.feature.overview.web.OverviewViews.OverviewAccuracy;
@@ -35,6 +37,7 @@ import io.github.sudoitir.rahdar.feature.overview.web.OverviewViews.OverviewFigu
 import io.github.sudoitir.rahdar.feature.overview.web.OverviewViews.OverviewSectionState;
 import io.github.sudoitir.rahdar.feature.overview.web.OverviewViews.OverviewSeverity;
 import io.github.sudoitir.rahdar.feature.overview.web.OverviewViews.OverviewSourceState;
+import io.github.sudoitir.rahdar.feature.overview.web.OverviewViews.OverviewTone;
 import io.github.sudoitir.rahdar.feature.overview.web.OverviewViews.OverviewVerdict;
 import io.github.sudoitir.rahdar.kernel.audit.AuditQueryService;
 import io.github.sudoitir.rahdar.kernel.audit.AuditQueryService.Recent;
@@ -171,14 +174,14 @@ class ClusterOverviewServiceTest {
                 4L,
                 3,
                 new Rate(RateState.OK, null, 3600, 120, List.of(new Rate0().p(1.5), new Rate0().p(2.5))),
-                new DeadLetters(DeadLetterState.OK, 0L, null),
+                new DeadLetters(DeadLetterState.OK, 0L, null, null),
                 firing,
                 null,
                 false,
                 new FlowRate(2.5, RateState.OK, null, false),
                 new FlowRate(null, RateState.NOT_REPORTED, "Not reported.", false),
                 List.of(SILENT));
-        return new ClusterFigures(row, List.of(), 0, NOW, inFlight, true, true, true, true);
+        return new ClusterFigures(row, List.of(), 0, NOW, inFlight, true, true, true, true, List.of(), 0, true);
     }
 
     /** A point of the series. */
@@ -645,7 +648,8 @@ class ClusterOverviewServiceTest {
                 r.leaving(),
                 r.silentNodes());
         when(estate.cluster(id))
-                .thenReturn(new ClusterFigures(noAlerts, List.of(), 0, NOW, true, true, true, true, true));
+                .thenReturn(new ClusterFigures(
+                        noAlerts, List.of(), 0, NOW, true, true, true, true, true, List.of(), 0, true));
 
         ClusterOverviewView v = service().overview(id);
 
@@ -653,6 +657,84 @@ class ClusterOverviewServiceTest {
         assertThat(firing.accuracy()).isEqualTo(OverviewAccuracy.WITHHELD);
         assertThat(firing.value()).isNull();
         assertThat(firing.reason()).isEqualTo("Needs alert:read on this cluster.");
+    }
+
+    private void deadLetters(long count, Long expired, boolean atRest, NewDeadLetters... arriving) {
+        ClusterFigures f = figures(true, 5, 0);
+        ClusterRow r = f.row();
+        ClusterRow row = new ClusterRow(
+                r.id(),
+                r.name(),
+                r.environmentId(),
+                r.health(),
+                r.healthCause(),
+                r.healthNotes(),
+                0,
+                r.reachability(),
+                r.lastSeenAt(),
+                r.freshness(),
+                r.nodes(),
+                r.backlog(),
+                r.inFlight(),
+                r.consumers(),
+                r.subscriptions(),
+                r.rate(),
+                new DeadLetters(DeadLetterState.OK, count, null, expired),
+                0,
+                0,
+                arriving.length > 0,
+                r.arriving(),
+                r.leaving(),
+                List.of());
+        StalledSubscription stalled = new StalledSubscription(null, "q/z", "zeta", "NO_CONSUMERS", "Nobody.", 3L, 0L);
+        when(estate.cluster(id))
+                .thenReturn(new ClusterFigures(
+                        row,
+                        arriving.length > 0 ? List.of(stalled) : List.of(),
+                        0,
+                        NOW,
+                        true,
+                        true,
+                        true,
+                        true,
+                        true,
+                        List.of(arriving),
+                        0,
+                        atRest));
+    }
+
+    @Test
+    void newDeadLettersAreASourceOfTheirOwnBelowWhatStalled() {
+        deadLetters(4_210, 955L, false, new NewDeadLetters("q/DLQ", "DLQ", "12 new dead letters, 4,210 waiting"));
+
+        ClusterOverviewView v = service().overview(id);
+
+        assertThat(v.attention().items())
+                .extracting(i -> i.source() + ": " + i.subject() + ": " + i.words())
+                .containsExactly("stalled: zeta: Nobody.", "new-dead-letters: DLQ: 12 new dead letters, 4,210 waiting");
+        assertThat(figure(v, "dead-letters").tone()).isEqualTo(OverviewTone.WARN);
+        assertThat(figure(v, "expired").value()).isEqualTo(955);
+        assertThat(figure(v, "expired").tone()).isEqualTo(OverviewTone.OK);
+    }
+
+    @Test
+    void deadLettersAtRestAreAFigureAndNothingElse() {
+        deadLetters(4_210, 0L, true);
+
+        ClusterOverviewView v = service().overview(id);
+
+        assertThat(v.attention().items()).isEmpty();
+        assertThat(figure(v, "dead-letters").value()).isEqualTo(4_210);
+        assertThat(figure(v, "dead-letters").tone()).isEqualTo(OverviewTone.OK);
+        assertThat(v.figures().shared()).noneMatch(f -> f.key().equals("expired"));
+    }
+
+    /** More than may wait, not measured, or not judged at all: there is no attention item, and the figure is not calm. */
+    @Test
+    void deadLettersThatAreNotAtRestWarnWithoutANewOne() {
+        deadLetters(100_001, 0L, false);
+
+        assertThat(figure(service().overview(id), "dead-letters").tone()).isEqualTo(OverviewTone.WARN);
     }
 
     @Test

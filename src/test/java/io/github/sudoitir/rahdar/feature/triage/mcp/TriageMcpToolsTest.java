@@ -40,6 +40,8 @@ import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
 import io.github.sudoitir.rahdar.platform.mcp.McpProperties;
 import io.github.sudoitir.rahdar.platform.mcp.McpResourcesFixture;
 import io.github.sudoitir.rahdar.platform.mcp.McpViews;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
+import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Purpose;
 import io.modelcontextprotocol.spec.McpError;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.time.Duration;
@@ -72,6 +74,7 @@ class TriageMcpToolsTest {
     private PermissionResolver perm;
     private ClockOffsetService clocks;
     private AlertService alertService;
+    private UnattendedQueues unattended;
     private TriageMcpTools tools;
 
     @SuppressWarnings("unchecked")
@@ -86,6 +89,8 @@ class TriageMcpToolsTest {
         perm = mock(PermissionResolver.class);
         clocks = mock(ClockOffsetService.class);
         alertService = mock(AlertService.class);
+        unattended = mock(UnattendedQueues.class);
+        when(unattended.purposeOf(any(), any(), any())).thenReturn(Optional.empty());
         tools = new TriageMcpTools(
                 new McpProperties(25, 100),
                 clusters,
@@ -96,7 +101,8 @@ class TriageMcpToolsTest {
                 alerts,
                 perm,
                 clocks,
-                McpResourcesFixture.resolving());
+                McpResourcesFixture.resolving(),
+                unattended);
 
         RegisteredCluster registered = mock(RegisteredCluster.class);
         when(registered.getName()).thenReturn("prod");
@@ -167,6 +173,9 @@ class TriageMcpToolsTest {
                 stale,
                 present,
                 total,
+                null,
+                null,
+                false,
                 null,
                 true);
     }
@@ -274,6 +283,20 @@ class TriageMcpToolsTest {
     // ---- diagnose: queue ----------------------------------------------------
 
     @Test
+    void whatTheBrokerSendsToAQueueIsSaidFromItsSettingsWhateverItsName() {
+        when(unattended.purposeOf(CLUSTER, "ORDERS", "orders")).thenReturn(Optional.of(Purpose.EXPIRED));
+        when(consumerHealth.forSubscription(CLUSTER, "artemis.queue/ORDERS"))
+                .thenReturn(Optional.of(health("orders", 0, false, 1, 1, null, null)));
+        when(brokerEvents.page(eq(CLUSTER), any()))
+                .thenReturn(new BrokerEventPageView(List.of(), 1, 10, 0L, false, null, false, 0, null));
+
+        McpViews.SubscriptionDiagnosis d = (McpViews.SubscriptionDiagnosis)
+                tools.diagnose(CLUSTER.toString(), "artemis.queue/ORDERS").structuredContent();
+
+        assertThat(d.dlq()).startsWith("The broker sends expired messages here");
+    }
+
+    @Test
     void diagnoseOfAQueueReadsTheSharedVerdictAndCarriesItsFindings() {
         when(consumerHealth.forSubscription(CLUSTER, "artemis.queue/ORDERS.DLQ"))
                 .thenReturn(
@@ -312,7 +335,8 @@ class TriageMcpToolsTest {
         assertThat(d.source()).isEqualTo("DERIVED");
         assertThat(d.drainEtaSeconds()).isEqualTo(90L);
         assertThat(d.sampleSpanSeconds()).isEqualTo(30L);
-        assertThat(d.dlq()).contains("dead-letter queue by name");
+        // The name looks like one, and the broker says nothing of it.
+        assertThat(d.dlq()).isNull();
         assertThat(d.findings())
                 .hasSize(3)
                 .anyMatch(f -> f.contains("1 of 2 nodes"))
@@ -349,7 +373,7 @@ class TriageMcpToolsTest {
     }
 
     @Test
-    void queueNamesLookedLikeDeadLetterQueuesAreRecognisedByPrefixInfixAndSuffix() {
+    void aNameThatLooksLikeADeadLetterQueueProvesNothing() {
         when(brokerEvents.page(eq(CLUSTER), any()))
                 .thenReturn(new BrokerEventPageView(List.of(), 1, 10, 0L, false, null, false, 0, null));
         for (String name : List.of("DLQ", "orders.DLQ", "orders.dlq")) {
@@ -359,7 +383,7 @@ class TriageMcpToolsTest {
             McpViews.SubscriptionDiagnosis d = (McpViews.SubscriptionDiagnosis)
                     tools.diagnose(CLUSTER.toString(), "artemis.queue/" + name).structuredContent();
 
-            assertThat(d.dlq()).as(name).isNotNull();
+            assertThat(d.dlq()).as(name).isNull();
         }
     }
 

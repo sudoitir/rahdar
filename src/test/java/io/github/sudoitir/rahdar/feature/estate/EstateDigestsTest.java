@@ -115,6 +115,9 @@ class EstateDigestsTest {
                 1,
                 1,
                 null,
+                null,
+                false,
+                null,
                 true);
     }
 
