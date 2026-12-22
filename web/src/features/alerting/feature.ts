@@ -10,6 +10,7 @@ import { estateAlertsSearch } from './estateAlertsSearch.ts';
 import { FiringBadge } from './FiringBadge.tsx';
 import { FiringNodeMark } from './FiringNodeMark.tsx';
 import { FiringTotal } from './FiringTotal.tsx';
+import { ApprovalNotices } from './ApprovalNotices.tsx';
 import { ChannelsSection } from './sections.tsx';
 
 const alertsRoute = createRoute({
@@ -74,6 +75,13 @@ export const alertingFeature = defineFeature({
         group: 'rahdar',
         title: 'Notification channels',
         Component: ChannelsSection,
+      },
+      {
+        id: 'alerting-approval-notices',
+        order: 71,
+        group: 'rahdar',
+        title: 'Approval notices',
+        Component: ApprovalNotices,
       },
     ],
   },
