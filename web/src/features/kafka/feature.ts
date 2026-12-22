@@ -22,6 +22,7 @@ import {
   validateGroupsSearch,
   validateQuotasSearch,
   validateReplicationSearch,
+  validateResetSearch,
   validateSchemasSearch,
 } from './search.ts';
 
@@ -39,6 +40,13 @@ const groupRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'kafka/groups/$group',
   component: view(FEATURE.kafkaGroups, () => import('./GroupView.tsx'), 'GroupView'),
+});
+
+const groupResetRoute = createRoute({
+  getParentRoute: () => clusterRoute,
+  path: 'kafka/groups/$group/reset',
+  component: view(FEATURE.kafkaGroups, () => import('./OffsetResetView.tsx'), 'OffsetResetView'),
+  validateSearch: validateResetSearch,
 });
 
 const topicConfigRoute = createRoute({
@@ -124,6 +132,7 @@ export const kafkaFeature = defineFeature({
     cluster: [
       groupsRoute,
       groupRoute,
+      groupResetRoute,
       topicConfigRoute,
       partitionsRoute,
       aclsRoute,

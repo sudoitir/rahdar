@@ -38,16 +38,24 @@ shows them as last committed, under a note that the topic was deleted.
 disabled, with the reason, for a group whose offsets cannot be changed (a share group has none).
 
 1. Choose the topics (all by default) and where to move: the earliest offset, the latest, a time, or an offset.
-2. **Preview the reset.** Each partition shows where it is now, where it would move to, how many records the
+2. What moves appears at once, and nothing has changed yet. Each partition shows where it is now, where it would move to, how many records the
    group would skip (moving forward) and how many it would read again (moving back).
 3. Confirm by pressing and holding the button, which names the number of partitions.
 
-Only an **empty** group can be reset. A group that still has members, or is rebalancing, shows that in the
-preview, names the members, and leaves the confirmation disabled with the reason. The reset runs against the
-state the preview read: if the group changed since (a member joined, an offset moved), it is refused as stale
-and you preview again. An offset out of range for a partition is refused, naming the partition. Where an
-approval gate is on, the reset is held until it is approved, and re-checks the group when it runs. Every reset
-is audited with the offsets before and after, so an operator can reset back.
+The choice is in the page's address, so a link opens the same preview for a colleague.
+
+Only an **empty** group can be reset. For a group that still has members, or is rebalancing, the page names the
+members, checks again every 5 seconds, and offers the reset once they have left. The reset runs against the state the
+page showed: if the group changed since (a member joined, an offset moved), nothing moves and the page shows what the
+reset would do now. An offset out of range for a partition is refused, naming the partition. Where an approval gate is
+on, the reset is held until it is approved, and re-checks the group when it runs.
+
+Afterwards the page follows the group: whether its consumers are back and how many records they are behind.
+
+**Put it back.** Every reset is recorded with the offsets before and after. Its page under **Operations** has **Put it
+back**, which moves each partition to the offset it had, after showing what that would do now. A partition that had no
+offset before stays where it is, and an offset the topic no longer holds is refused. A change to a topic's settings or
+to a client quota can be put back in the same way.
 
 ## Topic configuration
 

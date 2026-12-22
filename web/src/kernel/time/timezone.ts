@@ -187,6 +187,13 @@ function zoneOffset(ms: number, inZone: string): number {
   return shown - Math.floor(ms / 1000) * 1000;
 }
 
+/** An instant as the wall-clock text a picker takes, in the zone the UI renders in: the reverse of {@link instantOfWallClock}. */
+export function wallClockOf(instant: Date, inZone = displayZone()): string {
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: inZone, dateStyle: 'short', timeStyle: 'medium' }).format(
+    instant,
+  );
+}
+
 /**
  * The instant a picker's wall-clock text (`YYYY-MM-DD HH:mm:ss`) names in the zone the UI renders in, so what an
  * operator picks is what every timestamp on the screen would call it. Null when the text is not a date.

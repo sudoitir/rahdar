@@ -58,12 +58,11 @@ async function main() {
         id: 'reset',
         open: async (page: Page) => {
           await page.goto(`${BASE}/clusters/${events}/kafka/groups/analytics`);
-          await page.getByRole('button', { name: 'Reset offsets…' }).click();
+          await page.getByRole('link', { name: 'Reset offsets…' }).click();
           await page.getByRole('combobox', { name: 'Move to' }).click();
           await page.getByRole('option', { name: 'The latest offset' }).click();
-          await page.getByRole('button', { name: 'Preview the reset' }).click();
           await page
-            .getByRole('dialog')
+            .getByRole('main')
             .getByRole('button', { name: /^Reset \d+ partitions?$/ })
             .waitFor();
           await hold(page, /^Reset \d+ partitions?$/);
