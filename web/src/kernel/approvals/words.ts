@@ -75,7 +75,7 @@ const WAITS = [
 export function waitLabel(seconds: number): string {
   const [size, unit] = WAITS.find(([length]) => seconds % length === 0) ?? [1, 'second'];
   const count = seconds / size;
-  return `${count.toLocaleString('en-US')} ${unit}${count === 1 ? '' : 's'}`;
+  return `${formatNumber(count)} ${unit}${count === 1 ? '' : 's'}`;
 }
 
 /**
