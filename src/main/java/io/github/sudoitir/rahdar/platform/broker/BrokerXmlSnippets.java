@@ -247,7 +247,7 @@ public final class BrokerXmlSnippets {
      *       HTTP 403 before the broker sees the call at all — so the user must also
      *       hold a role the console admits;
      *   <li>the {@code role-access} of {@code management.xml}, which allows or refuses one
-     *       operation at a time (ADR-0291).
+     *       operation at a time (ADR-0294).
      * </ul>
      */
     public static final String MANAGEMENT_SECURITY_SETTING = """

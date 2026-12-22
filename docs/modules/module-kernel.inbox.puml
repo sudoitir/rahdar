@@ -30,7 +30,7 @@ System_Boundary("RahdarApplication_boundary", "RahdarApplication", $tags="") {
 
 Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
-Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Security, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Settings, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Eventstream, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Eventstream, RahdarApplication.RahdarApplication.Datalifecycle, "depends on", $techn="", $tags="", $link="")

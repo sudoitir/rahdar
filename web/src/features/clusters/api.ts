@@ -171,7 +171,7 @@ export function useRegisterCluster() {
 }
 
 /**
- * Has the brokers read again and the cluster assessed at once, after something changed on the broker (ADR-0291). The
+ * Has the brokers read again and the cluster assessed at once, after something changed on the broker (ADR-0294). The
  * server says whether the brokers answered.
  */
 export function useCheckFeatures(clusterId: string) {

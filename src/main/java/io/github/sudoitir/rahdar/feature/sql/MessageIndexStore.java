@@ -84,6 +84,12 @@ public class MessageIndexStore implements HousekeepingContributor, ManagedStore 
         return drops.dropOldest(PARTITIONS, cutoff);
     }
 
+    /** A copy: the messages are on their brokers. */
+    @Override
+    public int reclaimOrder() {
+        return 20;
+    }
+
     @Override
     public long trimOldestBytes(long excessBytes, int limit) {
         return drops.trimOldest(PARTITIONS, DEF.minRetention());

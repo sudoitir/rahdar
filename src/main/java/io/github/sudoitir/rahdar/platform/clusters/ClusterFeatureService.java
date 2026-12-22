@@ -139,7 +139,7 @@ public class ClusterFeatureService {
      * Refuses a request that acts through a feature the cluster cannot do: 409 with the reason when it is unavailable,
      * not found when it cannot exist on the system. Unknown passes, and so does a feature nobody declared. A feature the
      * broker refused the account passes too: the broker has the last word, and the first success after a grant ends the
-     * refusal (ADR-0291).
+     * refusal (ADR-0294).
      */
     public void require(UUID clusterId, String featureId) {
         require(clusterId, featureId, true);

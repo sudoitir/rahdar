@@ -188,7 +188,7 @@ class RabbitMqRegisterRealBrokerTest extends PostgresIntegrationTest {
         assertThat((String) JsonPath.read(check, "$.failure.cause")).isEqualTo("REFUSED");
     }
 
-    /** An account that may only look: what it may not change stays offered, with the tag to give it (ADR-0291). */
+    /** An account that may only look: what it may not change stays offered, with the tag to give it (ADR-0294). */
     @Test
     void anAccountWithTheMonitoringTagIsRefusedTheChangesUntilItIsGivenTheRight() throws Exception {
         rabbit.tags("watcher", "monitoring");

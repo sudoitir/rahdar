@@ -353,7 +353,7 @@ Artemis `CapabilityProbe`, node releases and the write evidence, and stores one 
 `UNAVAILABLE` (with a reason and a remedy), `REFUSED`, `UNKNOWN` or `NOT_APPLICABLE`. `REFUSED` means the cluster can
 do it and the broker refuses the connection's account: a write it refused is remembered for the feature it acted through
 (`cluster_feature_refusal`), the control stays visible and disabled, and a request still reaches the broker, and
-a write applied on the node that refused ends its refusal (ADR-0291). The sidebar, palette, shortcuts, row
+a write applied on the node that refused ends its refusal (ADR-0294). The sidebar, palette, shortcuts, row
 actions and API all follow it: what the cluster cannot do is hidden and listed in Supported features, a request for it
 is refused with 409, and unknown leaves a control enabled with the uncertainty stated (ADR-0049 D5).
 

@@ -134,7 +134,7 @@ public class BrokerCommands {
      *     when one that takes it runs an older release it is refused as a whole and names them (ADR-0258)
      * @param feature the cluster feature the command acts through. It is refused up front, with the reason the Supported
      *     features list gives, when the cluster's ledger says it is unavailable (ADR-0258), and what the broker answers
-     *     is remembered for it: a refusal of the account, and the success that ends one (ADR-0291)
+     *     is remembered for it: a refusal of the account, and the success that ends one (ADR-0294)
      * @param auditDetail shapes the per-node outcomes into the audit row's detail
      * @param signal the topic signal published after commit
      */
@@ -170,7 +170,7 @@ public class BrokerCommands {
 
     /**
      * A node's failure of a step that acts through another feature than its command does, such as removing a divert before
-     * its queue: a refusal of the account is that feature's (ADR-0291).
+     * its queue: a refusal of the account is that feature's (ADR-0294).
      */
     public static final class StepFailure extends BrokerConnectionException {
 

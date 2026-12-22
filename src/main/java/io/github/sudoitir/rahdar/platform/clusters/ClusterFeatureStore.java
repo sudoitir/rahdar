@@ -21,7 +21,7 @@ import tools.jackson.databind.ObjectMapper;
  *
  * <p>The previous release reads the same row while replicas are replaced, and a state it does not know would fail its
  * read. So {@link FeatureState#REFUSED} is stored as the unavailable feature with a missing right that it is to that
- * release, and read back as what it is (ADR-0291).
+ * release, and read back as what it is (ADR-0294).
  */
 @Component
 @RequiredArgsConstructor

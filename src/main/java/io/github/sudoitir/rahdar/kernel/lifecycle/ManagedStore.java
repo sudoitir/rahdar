@@ -60,4 +60,12 @@ public interface ManagedStore {
     default long trimOldestBytes(long excessBytes, int limit) {
         return 0;
     }
+
+    /**
+     * When this store gives data up for a database that reaches its size limit: the store with the lowest number first,
+     * through {@link #trimOldestBytes}, and one with 0 never. Give a number only to data that is cheap to lose.
+     */
+    default int reclaimOrder() {
+        return 0;
+    }
 }

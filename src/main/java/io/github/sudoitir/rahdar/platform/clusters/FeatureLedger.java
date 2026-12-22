@@ -24,7 +24,7 @@ import java.util.function.UnaryOperator;
  * be allowed to ({@code management.write}).
  *
  * <p>{@link FeatureState#REFUSED} is not unavailable: the cluster can do it, and the broker does not let Rahdar's account
- * (ADR-0291). The feature stays offered with the reason, as a missing permission does. What the cluster cannot do at all
+ * (ADR-0294). The feature stays offered with the reason, as a missing permission does. What the cluster cannot do at all
  * speaks first, since a grant would not help.
  */
 public final class FeatureLedger {

@@ -35,7 +35,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.context.WebApplicationContext;
 
 /**
- * A real broker whose account may change queues and not create a divert (ADR-0291): the refusal changes the diverts'
+ * A real broker whose account may change queues and not create a divert (ADR-0294): the refusal changes the diverts'
  * feature and no other, and ends with the grant, by the next success or by a new check.
  */
 @ExtendWith(AdminAuthenticationExtension.class)

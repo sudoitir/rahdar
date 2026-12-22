@@ -3,8 +3,11 @@ package io.github.sudoitir.rahdar.kernel.lifecycle.web;
 import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
+import io.github.sudoitir.rahdar.kernel.lifecycle.DatabaseLimit;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleService;
 import io.github.sudoitir.rahdar.kernel.lifecycle.StorageHealthService;
+import io.github.sudoitir.rahdar.kernel.lifecycle.StorageHealthService.TableHealth;
+import io.github.sudoitir.rahdar.kernel.lifecycle.web.DataViews.DatabaseView;
 import io.github.sudoitir.rahdar.kernel.lifecycle.web.DataViews.HealthResponse;
 import io.github.sudoitir.rahdar.kernel.lifecycle.web.DataViews.PreviewRequest;
 import io.github.sudoitir.rahdar.kernel.lifecycle.web.DataViews.PreviewResponse;
@@ -13,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.lifecycle.web.DataViews.StoresResponse;
 import io.github.sudoitir.rahdar.kernel.lifecycle.web.DataViews.TableView;
 import io.github.sudoitir.rahdar.kernel.lifecycle.web.DataViews.UpdatePolicyRequest;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.NoSuchElementException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -38,6 +42,7 @@ public class DataController {
 
     private final LifecycleService lifecycle;
     private final StorageHealthService health;
+    private final DatabaseLimit limit;
 
     @GetMapping("/stores")
     public StoresResponse stores() {
@@ -58,7 +63,10 @@ public class DataController {
 
     @GetMapping("/health")
     public HealthResponse health() {
-        return new HealthResponse(health.tables().stream().map(TableView::of).toList());
+        List<TableHealth> tables = health.tables();
+        return new HealthResponse(
+                DatabaseView.of(limit.size(), tables),
+                tables.stream().map(TableView::of).toList());
     }
 
     @ExceptionHandler(NoSuchElementException.class)

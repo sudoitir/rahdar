@@ -17,7 +17,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * What the writes Rahdar made have shown about a cluster's account (ADR-0049 D5, ADR-0291).
+ * What the writes Rahdar made have shown about a cluster's account (ADR-0049 D5, ADR-0294).
  *
  * <p>No probe writes to a broker to find out what the account may do, so the answer is remembered from the writes made
  * anyway. A success shows that the connection can change the broker at all. A refusal shows less: that the broker does not

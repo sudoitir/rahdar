@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.platform.scrape;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.github.sudoitir.rahdar.support.QuietPacking;
 import io.github.sudoitir.rahdar.support.TestPartitions;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -39,6 +40,7 @@ class MetricSampleStoreTest extends PostgresIntegrationTest {
 
     @BeforeEach
     void emptyWhatIsExpired() {
+        QuietPacking.hold(jdbc);
         // Everything is folded, so nothing waits for it.
         jdbc.update("UPDATE metric_packing SET folded_until = now()");
         while (store.purgeBatch(cutoff, 1000) > 0) {
@@ -50,6 +52,7 @@ class MetricSampleStoreTest extends PostgresIntegrationTest {
     void cleanUp() {
         jdbc.update("UPDATE metric_packing SET folded_until = NULL");
         jdbc.update("DELETE FROM metric_sample WHERE cluster_id = ?", clusterId);
+        QuietPacking.release(jdbc);
     }
 
     private void partition(int daysAgo) {

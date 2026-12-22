@@ -1,4 +1,4 @@
-# ADR-0291: A refused write marks its own feature, which stays visible
+# ADR-0294: A refused write marks its own feature, which stays visible
 
 - **Status**: accepted
 - **Date**: 2026-12-22

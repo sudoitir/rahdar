@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.platform.scrape;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.github.sudoitir.rahdar.support.QuietPacking;
 import io.github.sudoitir.rahdar.support.TestPartitions;
 import java.sql.Timestamp;
 import java.time.Duration;
@@ -57,6 +58,7 @@ class MetricPackerTest extends PostgresIntegrationTest {
 
     @BeforeEach
     void samples() {
+        QuietPacking.hold(jdbc);
         start = Instant.now().truncatedTo(ChronoUnit.HOURS).minus(3, ChronoUnit.HOURS);
         packedUntil = packedUntil();
         jdbc.update("UPDATE metric_packing SET packed_until = ?", Timestamp.from(start));
@@ -83,6 +85,7 @@ class MetricPackerTest extends PostgresIntegrationTest {
         jdbc.update("DELETE FROM metric_series WHERE cluster_id = ?", now);
         jdbc.update("DELETE FROM subscription_snapshot WHERE cluster_id IN (?, ?)", before, now);
         jdbc.update("UPDATE metric_packing SET packed_until = greatest(packed_until, ?)", Timestamp.from(packedUntil));
+        QuietPacking.release(jdbc);
     }
 
     private Instant packedUntil() {

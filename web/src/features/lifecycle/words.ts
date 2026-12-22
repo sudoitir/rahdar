@@ -1,4 +1,4 @@
-import type { StoreView } from './api.ts';
+import type { DatabaseView, Job, StoreView } from './api.ts';
 
 /** A byte figure an operator reads at a glance; an unknown one is said to be unknown. */
 export function bytes(n: number | null | undefined): string {
@@ -35,4 +35,39 @@ export function quotaWords(store: StoreView): string {
   if (store.quota === 0) return 'None';
   const used = store.quotaUsedPercent == null ? '' : ` · ${store.quotaUsedPercent}% used`;
   return `${store.quota.toLocaleString()} ${quotaUnit(store)}${used}`;
+}
+
+/** `metric-packing` as an operator reads it: "Metric packing". */
+export function jobName(id: string): string {
+  const words = id.replaceAll(/[-.]/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+const OUTCOMES: Record<NonNullable<Job['lastOutcome']>, string> = {
+  SUCCEEDED: 'Succeeded',
+  FAILED: 'Failed',
+  TIMED_OUT: 'Timed out',
+  LOCK_LOST: 'Lost its lock',
+  INTERRUPTED: 'Interrupted',
+};
+
+export function outcomeWords(outcome: Job['lastOutcome']): string {
+  return outcome ? OUTCOMES[outcome] : 'Not run yet';
+}
+
+/** Whether a job needs a look, and why, in words. */
+export function jobProblem(job: Job): string | null {
+  if (job.invalidSchedule) return 'Its schedule cannot be read';
+  if (job.lastError) return outcomeWords(job.lastOutcome);
+  return job.degraded ? 'Overdue' : null;
+}
+
+/** When the database reaches its limit at the last week's rate, in words. */
+export function untilLimit(database: DatabaseView): string {
+  if (database.limitBytes == null) return 'Set one in Settings, Data lifecycle';
+  if (database.growthBytes == null) return 'When it is reached is known after a week';
+  if (database.daysToLimit == null) return 'Not growing';
+  const days = database.daysToLimit;
+  if (days > 730) return 'Reached in more than two years';
+  return days < 1 ? 'Reached within a day' : `Reached in about ${days.toLocaleString()} day${days === 1 ? '' : 's'}`;
 }

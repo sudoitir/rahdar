@@ -93,7 +93,7 @@ reason, everywhere it applies, never for one screen.
    cluster's Supported features lists it with the reason and, where one exists, how to turn it on: a release to
    upgrade to, a configuration snippet, a broker plugin or the account's rights. One stored ledger per cluster
    (ADR-0258) says so, for the screen, the API and MCP alike. A missing permission, and what the broker refuses the
-   connection's account (ADR-0291), stay visible and disabled with the reason; unknown is shown.
+   connection's account (ADR-0294), stay visible and disabled with the reason; unknown is shown.
 6. **Tokens, three layers.** `web/src/theme.ts` (primitive) → `web/src/theme.css`
    semantic vars (`--as-*`) → components. No raw hex or colour literals in components.
 7. **Schema conventions.** Columns ordered to minimise Postgres row padding:

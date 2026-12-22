@@ -60,7 +60,7 @@ public class ClusterEntity implements RegisteredCluster {
      * (ADR-0049 D5). Null until one has been attempted — which is what makes the
      * capability report UNKNOWN rather than claiming an authority nothing has
      * observed. {@code AVAILABLE} once a write has succeeded. {@code UNAVAILABLE} is
-     * written only by the previous release, and read as nothing known (ADR-0291).
+     * written only by the previous release, and read as nothing known (ADR-0294).
      */
     @Column(name = "management_write_status")
     private String managementWriteStatus;

@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** What writes have shown, kept by feature in the database (ADR-0291). */
+/** What writes have shown, kept by feature in the database (ADR-0294). */
 class WriteEvidenceTest extends PostgresIntegrationTest {
 
     private static final String DIVERTS = "routing.manage";

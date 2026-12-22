@@ -105,6 +105,7 @@ class StoreCoverageTest extends PostgresIntegrationTest {
                     "audit_receiver_gap",
                     "deleted once audited and delivered, so it holds only the gaps not yet told, and goes with its receiver"),
             Map.entry("job_run", "one row per installation-wide job"),
+            Map.entry("job_run_log", "the last 50 runs of each installation-wide job"),
             Map.entry("metric_packing", "a single row: until when the samples are packed"),
             Map.entry("shedlock", "one row per installation-wide job"),
             Map.entry("cluster_lease", "one row per cluster, removed with it"),

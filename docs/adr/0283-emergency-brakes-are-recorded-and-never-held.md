@@ -19,7 +19,7 @@ is armed: no provider sees it, and one that is gone does not block it. The permi
 | --- | --- |
 | `user.session.end`, `user.session.end-all` | whoever took over an account keeps it |
 | `token.revoke-any` | a leaked token keeps working |
-| `cluster.check-features` (first `cluster.reset-write-evidence`, ADR-0291) | a feature the broker refused stays blocked in the console, and it changes nothing on the broker itself |
+| `cluster.check-features` (first `cluster.reset-write-evidence`, ADR-0294) | a feature the broker refused stays blocked in the console, and it changes nothing on the broker itself |
 
 - **An operation cannot put itself on the list**, and neither can a plugin. A method on `GatedOperation` would let the
   author of a change decide that nobody reviews it.
