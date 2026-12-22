@@ -543,7 +543,7 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
         service.purge(ORDERS);
 
         assertThat(whenItRan).hasValue(HeldState.CANCELLED);
-        assertThat(detail(old)).isEqualTo(GateEngine.SUPERSEDED);
+        assertThat(detail(old)).isEqualTo(GateEngine.ALLOWED_SINCE);
         assertThat(service.purged).containsExactly("orders");
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM inbox_item WHERE recipient_id = ? AND dedupe_key = ?",
@@ -639,7 +639,9 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
         assertThat(disabled(second)).isFalse();
         int asked = builtIn.asked.get();
         tx.executeWithoutResult(status -> accessChanges.gainedFor(unrelated.id()));
-        assertThat(builtIn.asked).as("a change that takes nothing away does not ask").hasValue(asked);
+        assertThat(builtIn.asked)
+                .as("a change that takes nothing away does not ask")
+                .hasValue(asked);
 
         builtIn.reset();
         disable(second);
@@ -800,8 +802,7 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
         loseTheAnswer();
         sessionService.endAllOf(bob.id(), new MockHttpServletRequest());
 
-        assertThat(recorded(admin))
-                .containsExactly("user.session.end-all SUCCEEDED", "user.session.end-all SUCCEEDED");
+        assertThat(recorded(admin)).containsExactly("user.session.end-all SUCCEEDED", "user.session.end-all SUCCEEDED");
         assertThat(builtIn.answers.decisions).hasValue(0);
     }
 }

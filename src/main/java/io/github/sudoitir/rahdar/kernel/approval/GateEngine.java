@@ -79,6 +79,8 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     static final int MAX_REASON = 500;
     static final String SUPERSEDED =
             "Another approval provider decides now, and this was requested again, so this request was cancelled.";
+    static final String ALLOWED_SINCE =
+            "This was requested again and no longer needed approval, so this request was cancelled.";
     static final String NO_APPROVER =
             "No other user may approve this, so it cannot be held. Grant the approver permission to"
                     + " a second person, or have whoever runs this deployment set the break-glass switch to recover"
@@ -184,7 +186,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 calls.call("decide", () -> provider.provider().decide(built.request(GateRequest.Mode.SUBMIT)));
         return switch (decision) {
             case GateDecision.Allow(var policy) -> {
-                endSuperseded(built, provider);
+                endOpenDuplicate(built);
                 yield covered(type, params, approval(provider.id(), policy), action);
             }
             case GateDecision.Deny(var reason) -> throw deny(type, built, reason);
@@ -478,7 +480,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         HeldRow row;
         try {
             row = newTransaction.execute(status -> {
-                existing.ifPresent(this::supersede);
+                existing.ifPresent(waiting -> cancel(waiting, SUPERSEDED));
                 boolean inserted = store.insert(new HeldStore.NewHeld(
                         id,
                         type,
@@ -540,25 +542,25 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     }
 
     /** Cancels the request in the caller's transaction; false when it already runs or ended. */
-    private boolean supersede(HeldRow open) {
+    private boolean cancel(HeldRow open, String why) {
         Optional<HeldRow> ended =
-                store.end(open.id(), List.of(HeldState.HELD, HeldState.APPROVED), HeldState.CANCELLED, SUPERSEDED);
+                store.end(open.id(), List.of(HeldState.HELD, HeldState.APPROVED), HeldState.CANCELLED, why);
         ended.ifPresent(row -> {
-            store.event(row.id(), HeldEvent.Kind.CANCELLED, null, null, SUPERSEDED);
+            store.event(row.id(), HeldEvent.Kind.CANCELLED, null, null, why);
             notices.ended(row);
         });
         return ended.isPresent();
     }
 
     /**
-     * Before the action runs because the provider allows it: ends the open request that another provider held for the
-     * same change, which would otherwise repeat it once that provider decides again. When that request can no longer be
-     * cancelled, because it already runs or has just ended, this one is answered with it and does not run.
+     * Before the action runs because the provider allows it: ends the requester's open request for the same change, which
+     * this provider or another one held earlier and which would repeat it once approved. When that request can no longer
+     * be cancelled, because it already runs or has just ended, this one is answered with it and does not run.
      */
-    private void endSuperseded(Built built, AttachedProvider provider) {
-        Optional<HeldRow> open = store.openDuplicate(built.requester().userId(), built.hash())
-                .filter(row -> !row.providerId().equals(provider.id()));
-        if (open.isPresent() && !Boolean.TRUE.equals(newTransaction.execute(status -> supersede(open.get())))) {
+    private void endOpenDuplicate(Built built) {
+        Optional<HeldRow> open = store.openDuplicate(built.requester().userId(), built.hash());
+        if (open.isPresent()
+                && !Boolean.TRUE.equals(newTransaction.execute(status -> cancel(open.get(), ALLOWED_SINCE)))) {
             throw held(open.get());
         }
     }

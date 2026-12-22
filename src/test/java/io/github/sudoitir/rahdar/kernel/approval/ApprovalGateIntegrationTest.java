@@ -1760,6 +1760,23 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aChangeTheProviderAllowsNowEndsTheRequestItHeldForItAndRunsOnce() {
+        Person alice = requester();
+        Person bob = approver();
+        approversAre(bob);
+        UUID held = hold(alice, "orders");
+        provider.decide = request -> new GateDecision.Allow(GateTestKit.POLICY);
+        signIn(alice);
+
+        service.purge(new PurgeParams("orders", "s3cret"));
+
+        assertThat(stateOf(held)).isEqualTo(HeldState.CANCELLED);
+        assertThat(detail(held)).isEqualTo(GateEngine.ALLOWED_SINCE);
+        assertThatThrownBy(() -> decide(bob, held, Vote.APPROVE, null)).isInstanceOf(ConflictException.class);
+        assertThat(service.purged).containsExactly("orders");
+    }
+
+    @Test
     void theSweepCancelsRequestsOfAProviderNoLongerMeantToRun() {
         Person alice = requester();
         approversAre(approver());

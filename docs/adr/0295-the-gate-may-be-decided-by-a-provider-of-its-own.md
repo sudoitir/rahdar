@@ -26,9 +26,9 @@ updated or purged.
   still answers, and a change that may weaken the gate counts as one that does, so it can be previewed.
 - **Its requests are never swept as orphans.** While a plugin decides, or nobody can tell who does, they wait: they are
   not decided, and an approved one runs only if its provider decides again before its run window closes.
-- **Asking for the same change again ends the old request** when another provider decides now, whether that one holds or
-  allows it, so an old approval cannot repeat a change that already ran. If the old request already runs, the new one is
-  answered with it.
+- **Asking for the same change again ends the old request** when it is allowed now, by whichever provider, or when another
+  provider holds it now. An old approval cannot repeat a change that already ran. If the old request already runs, the
+  new one is answered with it.
 - **Replacing it carries `GATE_INTEGRITY`**: installing or enabling a provider plugin, as before, and now also rolling a
   plugin back to a version that was a provider.
 

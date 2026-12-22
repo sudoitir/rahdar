@@ -84,10 +84,11 @@ public class ApprovalProviderRegistry implements PluginBridge {
      */
     public Optional<Armed> armed() {
         try {
-            Optional<Armed> plugin = jdbc
-                    .query(ARMED_SQL, (rs, row) -> new Armed(rs.getString(1), rs.getString(2)), DESIRED_ACTIVE)
-                    .stream()
-                    .findFirst();
+            Optional<Armed> plugin =
+                    jdbc
+                            .query(ARMED_SQL, (rs, row) -> new Armed(rs.getString(1), rs.getString(2)), DESIRED_ACTIVE)
+                            .stream()
+                            .findFirst();
             if (plugin.isPresent()) {
                 return plugin;
             }
