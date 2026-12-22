@@ -9,7 +9,8 @@ import java.util.Optional;
 /**
  * The windows the estate's charts offer, each with the one bucket step it is read at. Fixed, so every viewer of a
  * range shares one cached read, and the in-progress bucket is left out so the newest point never looks like a dip
- * (ADR-0245). Steps are never finer than the sample floor (ADR-0220).
+ * (ADR-0245). Steps are never finer than the sample floor (ADR-0220). A range
+ * added here is a new value in the API's answer, which its compatibility check reports as breaking.
  */
 public enum EstateRange {
     FIFTEEN_MINUTES("15m", Duration.ofMinutes(15), Duration.ofSeconds(60)),
