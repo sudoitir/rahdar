@@ -23,8 +23,8 @@ public class SetupReviewMcpTools {
 
     @McpTool(
             name = "setup_review",
-            description = "A cluster's configuration review: HA, clustering, durability and message-safety"
-                    + " mistakes, each with evidence per node and the broker.xml fix.",
+            description = "A cluster's configuration review: availability, durability, message-safety and security"
+                    + " mistakes, each with what was read and the fix.",
             annotations =
                     @McpTool.McpAnnotations(
                             readOnlyHint = true,

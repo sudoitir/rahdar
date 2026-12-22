@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.setupreview;
 
+import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import io.github.sudoitir.rahdar.feature.alerting.AlertCondition.Evaluation;
 import io.github.sudoitir.rahdar.feature.alerting.AlertSignalSource;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.FindingKey;
@@ -53,14 +54,14 @@ class SetupRiskSignal implements AlertSignalSource {
         Set<String> universe = new HashSet<>();
         Map<String, Double> active = new HashMap<>();
         for (SetupFindingEntity f : findings.findByClusterId(clusterId)) {
-            if (Severity.INFO.name().equals(f.getSeverity())) {
+            if (SetupSeverity.INFO.name().equals(f.getSeverity())) {
                 continue;
             }
             String key = "setup:" + f.getCode() + ":" + f.getSubject();
             universe.add(key);
             SetupFindingAcceptanceEntity a = accepted.get(new FindingKey(clusterId, f.getCode(), f.getSubject()));
             if (a == null || !a.activeAt(now)) {
-                active.put(key, Severity.CRITICAL.name().equals(f.getSeverity()) ? 2.0 : 1.0);
+                active.put(key, SetupSeverity.CRITICAL.name().equals(f.getSeverity()) ? 2.0 : 1.0);
             }
         }
         return new Evaluation(Set.copyOf(universe), Map.copyOf(active));

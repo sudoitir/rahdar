@@ -1,23 +1,37 @@
 ---
 title: Setup review
-seoTitle: "Artemis HA and durability configuration review | Rahdar"
-description: "Rahdar checks each cluster's HA, clustering and durability settings against known mistakes, shows the evidence, and gives the broker.xml that fixes each one."
+seoTitle: "Kafka and Artemis configuration review | Rahdar"
+description: "Rahdar checks each Kafka and Artemis cluster for the settings that cost data or uptime, shows what it read, and gives the fix for each one."
 ---
 
 # Setup review
 
-The Artemis mistakes that hurt most stay silent until the failover that exposes them.
+The mistakes that hurt most stay silent until the failure that exposes them.
 **Configuration → Setup review** checks each cluster against a catalogue of them, and
 shows every finding with:
 
 - what is wrong, and what it costs you;
 - the evidence: what each node actually reported;
-- the fix, as `broker.xml` you can copy.
+- the fix, as configuration you can copy.
 
-The review is read-only. It makes **one batched read per node** every 15 minutes, and
-whenever you press **Review now**. It never writes to a broker.
+The review is read-only. It runs every 15 minutes, and whenever you press **Review now**. On
+Artemis it makes **one batched read per node**; on Kafka it reads the brokers’ settings once and
+the topics and partitions in pages. It never writes to a broker.
 
-## The classic: a single replication pair
+## On Kafka {#on-kafka}
+
+| Area | What it finds |
+|---|---|
+| High availability | One broker; Kafka’s own topics with one replica; partitions that refuse writes now because too few replicas are in sync; topics that stop taking writes when one broker is down; no rack set on any broker |
+| Durability | Topics with one replica; records confirmed with one copy (`min.insync.replicas` 1); unclean leader election; new topics that get one replica by default |
+| Clustering | Brokers that disagree on settings that should be the same |
+| Message safety | Topics created by a mistyped name |
+| Security | No authorizer; topics without an ACL open to everyone; listeners without TLS |
+
+The account Rahdar connects with needs `DescribeConfigs` on the cluster and on the topics. What
+it may not read is listed as not assessed.
+
+## The Artemis classic: a single replication pair {#the-classic-a-single-replication-pair}
 
 The most common setup of all is one primary and one backup, with replication on quorum
 voting. It is also a split-brain waiting to happen.
@@ -39,7 +53,7 @@ The finding says so. If you have one, accept the finding as a known risk (see be
 With exactly two primaries the review warns instead, because one surviving primary
 decides every vote.
 
-## What else it checks
+## What else it checks on Artemis {#what-else-it-checks}
 
 | Area | Examples |
 |---|---|

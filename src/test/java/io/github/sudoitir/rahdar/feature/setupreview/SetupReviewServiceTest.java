@@ -13,6 +13,10 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
+import io.github.sudoitir.rahdar.platform.clusters.SetupCategory;
+import io.github.sudoitir.rahdar.platform.clusters.SetupChecks;
+import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
 import io.github.sudoitir.rahdar.feature.alerting.AlertPermissions;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.FindingKey;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupFindingAcceptanceEntity;
@@ -34,24 +38,22 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
-import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
-import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.support.NoApprovalGate;
-import io.github.sudoitir.rahdar.system.artemis.ArtemisNodes;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.ObjectMapper;
@@ -62,12 +64,12 @@ class SetupReviewServiceTest {
 
     private static final UUID CLUSTER = UUID.randomUUID();
     private static final UUID NODE = UUID.randomUUID();
+    private static final SetupChecks.Reviewed NOTHING =
+            new SetupChecks.Reviewed(List.of(), List.of(), List.of(), true, Set.of(), Set.of());
 
-    private final ArtemisNodes artemisNodes = mock(ArtemisNodes.class);
-    private final ClusterKinds kinds = mock(ClusterKinds.class);
+    private final SystemExtensions extensions = mock(SystemExtensions.class);
+    private final SetupChecks checks = mock(SetupChecks.class);
     private final ClusterDirectory clusters = mock(ClusterDirectory.class);
-    private final BrokerConnections connections = mock(BrokerConnections.class);
-    private final SetupReader reader = mock(SetupReader.class);
     private final SetupReviewStore store = mock(SetupReviewStore.class);
     private final SetupReviewRepository reviews = mock(SetupReviewRepository.class);
     private final SetupFindingRepository findings = mock(SetupFindingRepository.class);
@@ -86,8 +88,6 @@ class SetupReviewServiceTest {
     void setUp() {
         service = new SetupReviewService(
                 clusters,
-                connections,
-                reader,
                 store,
                 reviews,
                 findings,
@@ -99,10 +99,13 @@ class SetupReviewServiceTest {
                 audit,
                 actors,
                 mapper,
-                artemisNodes,
-                kinds,
+                extensions,
                 NoApprovalGate.operationGate(),
                 new AuditedChange(audit, new TransactionTemplate(mock(PlatformTransactionManager.class))));
+        when(extensions.forCluster(any(), eq(SetupChecks.class))).thenReturn(Optional.of(checks));
+        when(extensions.require(any(), eq(SetupChecks.class))).thenReturn(checks);
+        when(checks.codes()).thenReturn(SetupRules.CODES);
+        when(checks.review(any(), any())).thenReturn(NOTHING);
         when(settings.duration(SetupReviewSettings.MIN_INTERVAL)).thenReturn(Duration.ofMinutes(1));
         when(clusters.nodes(CLUSTER)).thenReturn(List.of());
         when(reviews.findById(CLUSTER)).thenReturn(Optional.empty());
@@ -124,22 +127,22 @@ class SetupReviewServiceTest {
         return node;
     }
 
-    private static Finding finding(String code, Category category, Severity severity, String subject) {
-        return new Finding(
+    private static SetupFinding finding(String code, SetupCategory category, SetupSeverity severity, String subject) {
+        return new SetupFinding(
                 code,
                 category,
                 severity,
                 subject,
                 "title " + code,
                 "impact",
-                List.of(new Finding.Evidence("node-a", "key", "value")),
+                List.of(new SetupFinding.Evidence("node-a", "key", "value")),
                 "recommendation",
                 "<snippet/>",
                 List.of("a caveat"),
                 true);
     }
 
-    private SetupFindingEntity stored(Finding f, Instant firstSeen, Instant lastSeen) {
+    private SetupFindingEntity stored(SetupFinding f, Instant firstSeen, Instant lastSeen) {
         SetupFindingEntity row = new SetupFindingEntity(CLUSTER, f.code(), f.subject(), firstSeen);
         row.seen(f.severity().name(), f.category().name(), mapper.writeValueAsString(f), lastSeen);
         return row;
@@ -169,17 +172,17 @@ class SetupReviewServiceTest {
         assertThat(view.accepted()).isZero();
         assertThat(view.rulesInCatalogue()).isEqualTo(SetupRules.CODES.size());
         assertThat(view.notice()).isNull();
-        verify(store, never()).persist(any(), any(), any(), any(), anyLong());
+        verify(store, never()).persist(any(), any(), any(), anyLong());
     }
 
     private final Instant reviewed = Instant.now().minusSeconds(60);
     private final UUID staleNode = UUID.randomUUID();
 
     private SetupReviewView mixedView() {
-        Finding critical = finding("A_CRITICAL", Category.DURABILITY, Severity.CRITICAL, "node:" + NODE);
-        Finding warning = finding("B_WARNING", Category.CLUSTERING, Severity.WARNING, SetupRules.CLUSTER);
-        Finding acceptedWarning = finding("C_WARNING", Category.SECURITY, Severity.WARNING, "node:" + NODE);
-        Finding expiredAcceptance = finding("D_INFO", Category.SECURITY, Severity.INFO, "node:" + staleNode);
+        SetupFinding critical = finding("A_CRITICAL", SetupCategory.DURABILITY, SetupSeverity.CRITICAL, "node:" + NODE);
+        SetupFinding warning = finding("B_WARNING", SetupCategory.CLUSTERING, SetupSeverity.WARNING, SetupRules.CLUSTER);
+        SetupFinding acceptedWarning = finding("C_WARNING", SetupCategory.SECURITY, SetupSeverity.WARNING, "node:" + NODE);
+        SetupFinding expiredAcceptance = finding("D_INFO", SetupCategory.SECURITY, SetupSeverity.INFO, "node:" + staleNode);
         ClusterNode nodeA = node(NODE, "node-a", "http://a", true);
         when(clusters.nodes(CLUSTER)).thenReturn(List.of(nodeA));
         when(reviews.findById(CLUSTER))
@@ -306,7 +309,7 @@ class SetupReviewServiceTest {
         SetupReviewView view = service.run(CLUSTER);
 
         assertThat(view.notice()).contains("already running");
-        verify(store, never()).persist(any(), any(), any(), any(), anyLong());
+        verify(store, never()).persist(any(), any(), any(), anyLong());
     }
 
     @Test
@@ -323,11 +326,16 @@ class SetupReviewServiceTest {
         when(clusters.cluster(CLUSTER)).thenReturn(Optional.of(mock(RegisteredCluster.class)));
         when(reviews.findById(CLUSTER))
                 .thenReturn(Optional.of(reviewedAt(Instant.now().minus(1, ChronoUnit.HOURS), "[]", "[]")));
-        ClusterNode noUrl = node(UUID.randomUUID(), "node-a", null, null);
-        ClusterNode readable = node(NODE, "node-b", "http://b", true);
-        when(clusters.nodes(CLUSTER)).thenReturn(List.of(noUrl, readable));
-        NodeRead read = NodeRead.unreadable(NODE, "node-b", "artemis-node-b", true, true, "boom");
-        when(reader.read(any(), eq(readable))).thenReturn(read);
+        ClusterNode node = node(NODE, "node-b", "http://b", true);
+        when(clusters.nodes(CLUSTER)).thenReturn(List.of(node));
+        SetupChecks.Reviewed reviewed = new SetupChecks.Reviewed(
+                List.of(new SetupChecks.Node(NODE, "node-b", true, "boom")),
+                List.of(),
+                List.of(),
+                false,
+                Set.of(),
+                Set.of());
+        when(checks.review(CLUSTER, List.of(node))).thenReturn(reviewed);
         doAnswer(invocation -> {
                     ((Runnable) invocation.getArgument(2)).run();
                     return true;
@@ -338,15 +346,7 @@ class SetupReviewServiceTest {
         SetupReviewView view = service.run(CLUSTER);
 
         assertThat(view.notice()).isNull();
-        @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<NodeRead>> reads = ArgumentCaptor.forClass(List.class);
-        verify(store)
-                .persist(eq(CLUSTER), reads.capture(), any(SetupRules.Result.class), any(Instant.class), anyLong());
-        assertThat(reads.getValue()).hasSize(2);
-        // A node with no management URL is reported unreadable, never passed silently.
-        assertThat(reads.getValue().get(0).unavailableReason()).contains("no management URL");
-        assertThat(reads.getValue().get(0).live()).isFalse();
-        assertThat(reads.getValue().get(1)).isSameAs(read);
+        verify(store).persist(eq(CLUSTER), eq(reviewed), any(Instant.class), anyLong());
         verify(hub).publish(CLUSTER, SetupReviewService.TOPIC);
     }
 
@@ -355,10 +355,8 @@ class SetupReviewServiceTest {
         UUID other = UUID.randomUUID();
         RegisteredCluster first = mock(RegisteredCluster.class);
         when(first.getId()).thenReturn(CLUSTER);
-        when(kinds.systemId(CLUSTER)).thenReturn("artemis");
         RegisteredCluster second = mock(RegisteredCluster.class);
         when(second.getId()).thenReturn(other);
-        when(kinds.systemId(other)).thenReturn("artemis");
         when(clusters.owned()).thenReturn(List.of(first, second));
         doThrow(new IllegalStateException("lock db down"))
                 .when(lock)
@@ -375,7 +373,7 @@ class SetupReviewServiceTest {
     void reviewAllSkipsAClusterOfASystemTheReviewDoesNotCover() {
         RegisteredCluster classic = mock(RegisteredCluster.class);
         when(classic.getId()).thenReturn(CLUSTER);
-        when(kinds.systemId(CLUSTER)).thenReturn("activemq");
+        when(extensions.forCluster(CLUSTER, SetupChecks.class)).thenReturn(Optional.empty());
         when(clusters.owned()).thenReturn(List.of(classic));
 
         service.reviewAll();
@@ -387,7 +385,7 @@ class SetupReviewServiceTest {
     // ---- risk acceptance ------------------------------------------------------
 
     private void findingExists(String code, String subject) {
-        Finding f = finding(code, Category.DURABILITY, Severity.WARNING, subject);
+        SetupFinding f = finding(code, SetupCategory.DURABILITY, SetupSeverity.WARNING, subject);
         when(findings.findWithLockByClusterIdAndCodeAndSubject(CLUSTER, code, subject))
                 .thenAnswer(_ -> findings.findById(new FindingKey(CLUSTER, code, subject)));
         when(findings.findById(new FindingKey(CLUSTER, code, subject)))

@@ -1,5 +1,10 @@
 package io.github.sudoitir.rahdar.feature.setupreview;
 
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
+import io.github.sudoitir.rahdar.platform.clusters.SetupChecks;
+import io.github.sudoitir.rahdar.platform.clusters.SetupNotAssessed;
+import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
+import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
 import io.github.sudoitir.rahdar.feature.alerting.AlertPermissions;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.FindingKey;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupFindingAcceptanceEntity;
@@ -24,20 +29,16 @@ import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.SeenState;
-import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
-import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
-import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterLock;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
-import io.github.sudoitir.rahdar.system.artemis.ArtemisNodes;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -58,7 +59,7 @@ import tools.jackson.databind.ObjectMapper;
  * Runs and reads setup reviews, and records risk acceptances (ADR-0106).
  *
  * <p>A review reads every manageable node — one batched POST each, outside any transaction — then
- * evaluates {@link SetupRules} and hands the result to {@link SetupReviewStore}. It runs under the
+ * has the cluster's {@link SetupChecks} judge them, and hands the result to {@link SetupReviewStore}. It runs under the
  * cluster's {@code SETUP_REVIEW} lock, so two Rahdar instances never review one cluster at once,
  * and never writes to a broker.
  */
@@ -71,8 +72,6 @@ public class SetupReviewService {
     private static final String REASON = "reason";
 
     private final ClusterDirectory clusters;
-    private final BrokerConnections connections;
-    private final SetupReader reader;
     private final SetupReviewStore store;
     private final SetupReviewRepository reviews;
     private final SetupFindingRepository findings;
@@ -84,8 +83,7 @@ public class SetupReviewService {
     private final AuditService audit;
     private final ActorResolver actorResolver;
     private final ObjectMapper mapper;
-    private final ArtemisNodes artemisNodes;
-    private final ClusterKinds kinds;
+    private final SystemExtensions extensions;
     private final OperationGate gate;
     private final AuditedChange changes;
 
@@ -93,6 +91,7 @@ public class SetupReviewService {
     @Transactional(readOnly = true)
     public SetupReviewView view(UUID clusterId) {
         clusterAccess.requireCluster(clusterId, Permissions.CLUSTER_READ);
+        extensions.require(clusterId, SetupChecks.class);
         return render(clusterId, null);
     }
 
@@ -130,8 +129,7 @@ public class SetupReviewService {
     /** The scheduled pass: every cluster this replica owns, under its lock, never throwing. */
     public void reviewAll() {
         for (RegisteredCluster cluster : clusters.owned()) {
-            if (!ClusterFeatureIds.ARTEMIS.equals(kinds.systemId(cluster.getId()))) {
-                // The review reads Artemis brokers only; a cluster of another system has nothing to review.
+            if (extensions.forCluster(cluster.getId(), SetupChecks.class).isEmpty()) {
                 continue;
             }
             try {
@@ -144,24 +142,10 @@ public class SetupReviewService {
 
     void review(UUID clusterId) {
         long started = System.nanoTime();
-        List<NodeRead> reads = new ArrayList<>();
-        for (ClusterNode node : clusters.nodes(clusterId)) {
-            boolean live = Boolean.TRUE.equals(node.getActive());
-            if (node.getManagementUrl() == null) {
-                reads.add(NodeRead.unreadable(
-                        node.getId(),
-                        node.getName(),
-                        node.getNativeNodeId(),
-                        live,
-                        false,
-                        "Rahdar has no management URL for this node."));
-                continue;
-            }
-            reads.add(reader.read(artemisNodes.on(clusterId, node.getId()), node));
-        }
-        SetupRules.Result result = SetupRules.evaluate(reads, mapper);
+        SetupChecks.Reviewed result =
+                extensions.require(clusterId, SetupChecks.class).review(clusterId, clusters.nodes(clusterId));
         long millis = Duration.ofNanos(System.nanoTime() - started).toMillis();
-        store.persist(clusterId, reads, result, Instant.now(), millis);
+        store.persist(clusterId, result, Instant.now(), millis);
         hub.publish(clusterId, TOPIC);
     }
 
@@ -207,7 +191,7 @@ public class SetupReviewService {
                 clusterId,
                 finding.getCode(),
                 finding.getSubject(),
-                mapper.readValue(finding.getFinding(), Finding.class).title(),
+                mapper.readValue(finding.getFinding(), SetupFinding.class).title(),
                 finding.getSeverity(),
                 request.reason().trim(),
                 request.expiresAt(),
@@ -346,7 +330,7 @@ public class SetupReviewService {
         for (ClusterNode node : clusters.nodes(clusterId)) {
             labels.put("node:" + node.getId(), node.getName());
         }
-        labels.put(SetupRules.CLUSTER, "cluster");
+        labels.put(SetupChecks.CLUSTER, "cluster");
         return labels;
     }
 
@@ -362,13 +346,13 @@ public class SetupReviewService {
         List<SetupFindingView> views = new ArrayList<>();
         Tally tally = new Tally();
         for (SetupFindingEntity row : findings.findByClusterId(clusterId)) {
-            Finding f = mapper.readValue(row.getFinding(), Finding.class);
+            SetupFinding f = mapper.readValue(row.getFinding(), SetupFinding.class);
             AcceptanceView acceptance =
                     acceptanceView(accepted.get(new FindingKey(clusterId, row.getCode(), row.getSubject())), now);
             tally.count(f.severity(), acceptance != null && acceptance.active());
             views.add(findingView(f, row, review, labels, acceptance));
         }
-        views.sort(Comparator.comparing((SetupFindingView v) -> Severity.valueOf(v.severity()))
+        views.sort(Comparator.comparing((SetupFindingView v) -> SetupSeverity.valueOf(v.severity()))
                 .thenComparing(SetupFindingView::category)
                 .thenComparing(SetupFindingView::code)
                 .thenComparing(SetupFindingView::subjectLabel));
@@ -391,7 +375,10 @@ public class SetupReviewService {
                 notAssessed,
                 new SeverityCountsView(tally.critical, tally.warning, tally.info),
                 tally.accepted,
-                SetupRules.CODES.size(),
+                extensions
+                        .forCluster(clusterId, SetupChecks.class)
+                        .map(checks -> checks.codes().size())
+                        .orElse(0),
                 notice);
     }
 
@@ -402,7 +389,7 @@ public class SetupReviewService {
         int info;
         int accepted;
 
-        void count(Severity severity, boolean acceptedActive) {
+        void count(SetupSeverity severity, boolean acceptedActive) {
             if (acceptedActive) {
                 accepted++;
                 return;
@@ -424,7 +411,7 @@ public class SetupReviewService {
     }
 
     private static SetupFindingView findingView(
-            Finding f,
+            SetupFinding f,
             SetupFindingEntity row,
             SetupReviewEntity review,
             Map<String, String> labels,
@@ -462,7 +449,7 @@ public class SetupReviewService {
     }
 
     private List<NotAssessedView> notAssessedViews(SetupReviewEntity review, Map<String, String> labels) {
-        return mapper.readValue(review.getNotAssessed(), new TypeReference<List<NotAssessed>>() {}).stream()
+        return mapper.readValue(review.getNotAssessed(), new TypeReference<List<SetupNotAssessed>>() {}).stream()
                 .map(na -> new NotAssessedView(
                         na.code(), na.subject(), labels.getOrDefault(na.subject(), na.subject()), na.reason()))
                 .toList();

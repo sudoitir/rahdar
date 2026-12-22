@@ -62,7 +62,7 @@ function Evidence({ finding: f }: Readonly<{ finding: SetupFindingView }>) {
   );
 }
 
-/** The broker.xml that fixes the finding, with a copy button. */
+/** The configuration that fixes the finding, with a copy button. */
 function SnippetBlock({ finding: f }: Readonly<{ finding: SetupFindingView }>) {
   const host = useActionHost();
   if (!f.snippet) return null;
@@ -70,18 +70,18 @@ function SnippetBlock({ finding: f }: Readonly<{ finding: SetupFindingView }>) {
     <Stack gap="xs">
       <div className={classes.snippetHead}>
         <Text size="xs" c="dimmed">
-          broker.xml
+          Configuration
         </Text>
         <Button
           size="compact-xs"
           variant="subtle"
-          onClick={() => host.copy(f.snippet ?? '', 'broker.xml fix')}
-          aria-label={`Copy the broker.xml fix for ${f.code}`}
+          onClick={() => host.copy(f.snippet ?? '', 'Configuration')}
+          aria-label={`Copy the configuration for ${f.code}`}
         >
           Copy
         </Button>
       </div>
-      <Code block tabIndex={0} role="region" aria-label={`broker.xml fix for ${f.code}`} className={classes.snippet}>
+      <Code block tabIndex={0} role="region" aria-label={`Configuration for ${f.code}`} className={classes.snippet}>
         {f.snippet}
       </Code>
     </Stack>

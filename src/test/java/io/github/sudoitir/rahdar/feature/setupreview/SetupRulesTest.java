@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.feature.setupreview;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
+import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -93,10 +95,10 @@ class SetupRulesTest {
     }
 
     private static List<String> codes(SetupRules.Result r) {
-        return r.findings().stream().map(Finding::code).toList();
+        return r.findings().stream().map(SetupFinding::code).toList();
     }
 
-    private static Finding only(SetupRules.Result r, String code) {
+    private static SetupFinding only(SetupRules.Result r, String code) {
         return r.findings().stream()
                 .filter(f -> f.code().equals(code))
                 .findFirst()
@@ -110,12 +112,12 @@ class SetupRulesTest {
 
         SetupRules.Result r = evaluate(primary, backup);
 
-        Finding f = only(r, "HA_SINGLE_PAIR_QUORUM");
-        assertThat(f.severity()).isEqualTo(Severity.CRITICAL);
+        SetupFinding f = only(r, "HA_SINGLE_PAIR_QUORUM");
+        assertThat(f.severity()).isEqualTo(SetupSeverity.CRITICAL);
         assertThat(f.subject()).isEqualTo(SetupRules.CLUSTER);
         assertThat(f.snippet()).contains("<manager>").contains("network-check-list");
         assertThat(f.caveats()).anyMatch(c -> c.contains("network-check-list"));
-        assertThat(r.findings()).first().extracting(Finding::code).isEqualTo("HA_SINGLE_PAIR_QUORUM");
+        assertThat(r.findings()).first().extracting(SetupFinding::code).isEqualTo("HA_SINGLE_PAIR_QUORUM");
         assertThat(codes(r)).doesNotContain("HA_BACKUP_MISSING", "HA_POLICY_MISMATCH");
     }
 
@@ -136,7 +138,7 @@ class SetupRulesTest {
         p1.sees(p2);
         p2.sees(p1);
         assertThat(only(evaluate(p1, b1, p2, b2), "HA_TWO_PRIMARY_QUORUM").severity())
-                .isEqualTo(Severity.WARNING);
+                .isEqualTo(SetupSeverity.WARNING);
 
         Node p3 = new Node("p3", "c", PRIMARY_QUORUM);
         Node b3 = new Node("b3", "c", BACKUP_QUORUM).passive();
@@ -164,8 +166,8 @@ class SetupRulesTest {
 
         Node primary = new Node("primary", "pair-1", PRIMARY_QUORUM);
         Node backup = new Node("backup", "pair-1", "Shared Store Backup").passive();
-        Finding f = only(evaluate(primary, backup), "HA_POLICY_MISMATCH");
-        assertThat(f.severity()).isEqualTo(Severity.CRITICAL);
+        SetupFinding f = only(evaluate(primary, backup), "HA_POLICY_MISMATCH");
+        assertThat(f.severity()).isEqualTo(SetupSeverity.CRITICAL);
         assertThat(f.evidence()).hasSize(2);
     }
 
@@ -203,7 +205,7 @@ class SetupRulesTest {
         b.sees(a);
         a.settings.remove("redistributionDelay"); // absent is the default, -1
 
-        Finding f = only(evaluate(a, b), "CLUSTER_STRANDED_MESSAGES");
+        SetupFinding f = only(evaluate(a, b), "CLUSTER_STRANDED_MESSAGES");
         assertThat(f.subject()).isEqualTo(a.read().subject());
         assertThat(f.appliable()).isTrue();
         assertThat(f.snippet()).contains("<redistribution-delay>0</redistribution-delay>");
@@ -218,7 +220,7 @@ class SetupRulesTest {
         b.sees(a, c);
         c.sees(a, b);
 
-        Finding f = only(evaluate(a, b, c), "CLUSTER_MEMBERSHIP_INCOMPLETE");
+        SetupFinding f = only(evaluate(a, b, c), "CLUSTER_MEMBERSHIP_INCOMPLETE");
         assertThat(f.subject()).isEqualTo(a.read().subject());
         assertThat(f.evidence())
                 .singleElement()
@@ -285,7 +287,7 @@ class SetupRulesTest {
                 .doesNotContain("MESSAGES_INFINITE_REDELIVERY", "HA_NONE");
         assertThat(only(r, "MESSAGES_NO_DLA").impact()).contains("10 times");
         assertThat(only(r, "SECURITY_PLAINTEXT_ACCEPTOR").evidence()).hasSize(1);
-        assertThat(r.findings()).first().extracting(Finding::severity).isEqualTo(Severity.CRITICAL);
+        assertThat(r.findings()).first().extracting(SetupFinding::severity).isEqualTo(SetupSeverity.CRITICAL);
     }
 
     @Test

@@ -1,4 +1,4 @@
-package io.github.sudoitir.rahdar.feature.setupreview;
+package io.github.sudoitir.rahdar.platform.clusters;
 
 import java.util.List;
 
@@ -14,10 +14,10 @@ import java.util.List;
  * @param caveats what the review could not see that bears on this finding
  * @param appliable the fix is an address setting that Broker configuration can apply
  */
-public record Finding(
+public record SetupFinding(
         String code,
-        Category category,
-        Severity severity,
+        SetupCategory category,
+        SetupSeverity severity,
         String subject,
         String title,
         String impact,
@@ -27,7 +27,7 @@ public record Finding(
         List<String> caveats,
         boolean appliable) {
 
-    public Finding {
+    public SetupFinding {
         evidence = evidence == null ? List.of() : List.copyOf(evidence);
         caveats = caveats == null ? List.of() : List.copyOf(caveats);
     }

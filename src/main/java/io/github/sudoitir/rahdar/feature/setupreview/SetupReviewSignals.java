@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.setupreview;
 
+import io.github.sudoitir.rahdar.platform.clusters.SetupSeverity;
 import io.github.sudoitir.rahdar.feature.setupreview.web.SetupReviewViews.SetupFindingView;
 import io.github.sudoitir.rahdar.feature.setupreview.web.SetupReviewViews.SetupReviewView;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
@@ -36,7 +37,7 @@ class SetupReviewSignals implements ClusterSignalSource {
     @Override
     public SignalRead attention(UUID clusterId, int limit) {
         boolean applicable = features.current(clusterId)
-                .entry(ClusterFeatureIds.ARTEMIS_SETUP_REVIEW)
+                .entry(ClusterFeatureIds.SETUP_REVIEW)
                 .map(FeatureLedger.Entry::visible)
                 .orElse(false);
         if (!applicable) {
@@ -48,21 +49,21 @@ class SetupReviewSignals implements ClusterSignalSource {
         }
         List<ClusterSignal> open = view.findings().stream()
                 .filter(f -> f.acceptance() == null || !f.acceptance().active())
-                .filter(f -> !Severity.INFO.name().equals(f.severity()))
+                .filter(f -> !SetupSeverity.INFO.name().equals(f.severity()))
                 .sorted(Comparator.comparing((SetupFindingView f) ->
-                                !Severity.CRITICAL.name().equals(f.severity()))
+                                !SetupSeverity.CRITICAL.name().equals(f.severity()))
                         .thenComparing(SetupFindingView::firstSeenAt))
                 .map(f -> new ClusterSignal(
                         f.code() + ":" + f.subject(),
                         "setup-finding",
-                        Severity.CRITICAL.name().equals(f.severity())
+                        SetupSeverity.CRITICAL.name().equals(f.severity())
                                 ? SignalSeverity.CRITICAL
                                 : SignalSeverity.WARNING,
                         f.title(),
                         f.impact(),
                         f.firstSeenAt(),
                         true,
-                        "artemis/setup-review"))
+                        "setup-review"))
                 .toList();
         return SignalRead.ok(open.stream().limit(limit).toList(), Math.max(0, open.size() - limit));
     }

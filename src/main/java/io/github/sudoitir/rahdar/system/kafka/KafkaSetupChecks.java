@@ -1,0 +1,173 @@
+package io.github.sudoitir.rahdar.system.kafka;
+
+import io.github.sudoitir.openbroker.BrokerException;
+import io.github.sudoitir.openbroker.kafka.admin.KafkaKinds;
+import io.github.sudoitir.openbroker.model.Resource;
+import io.github.sudoitir.openbroker.model.ResourcePage;
+import io.github.sudoitir.openbroker.model.ResourceQuery;
+import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import io.github.sudoitir.rahdar.platform.clusters.SetupChecks;
+import io.github.sudoitir.rahdar.system.kafka.KafkaSetupRules.Partition;
+import io.github.sudoitir.rahdar.system.kafka.KafkaSetupRules.Read;
+import io.github.sudoitir.rahdar.system.kafka.KafkaSetupRules.Topic;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.function.Supplier;
+import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
+import org.springframework.stereotype.Component;
+
+/**
+ * Kafka: the brokers' settings in one request, and the topics with their settings and the partitions' replicas a page at
+ * a time, judged by {@link KafkaSetupRules}. The parts fail on their own, so an account that may not read the brokers'
+ * settings still gets the review of its topics.
+ */
+@Component
+@RequiredArgsConstructor
+class KafkaSetupChecks implements SetupChecks {
+
+    private static final int PAGE = 1000;
+    private static final String CLUSTER_DEFAULT = "*";
+
+    private final BrokerGateway gateway;
+
+    @Override
+    public String system() {
+        return KafkaModule.SYSTEM;
+    }
+
+    @Override
+    public List<String> codes() {
+        return KafkaSetupRules.CODES;
+    }
+
+    @Override
+    public Reviewed review(UUID clusterId, List<ClusterNode> nodes) {
+        Map<String, String> unread = new HashMap<>();
+        Map<String, Map<String, String>> byBroker = part(Read.SETTINGS, unread, () -> brokerSettings(clusterId));
+        List<Topic> topics = part(Read.TOPICS, unread, () -> topics(clusterId));
+        List<Partition> partitions = part(Read.PARTITIONS, unread, () -> partitions(clusterId));
+
+        List<Node> reviewed = new ArrayList<>();
+        Map<String, Map<String, String>> byName = byBroker == null ? null : new TreeMap<>();
+        for (ClusterNode node : nodes) {
+            Map<String, String> settings = byBroker == null ? null : byBroker.get(node.getNativeNodeId());
+            if (settings != null) {
+                byName.put(node.getName(), settings);
+            }
+            reviewed.add(new Node(
+                    node.getId(),
+                    node.getName(),
+                    Boolean.TRUE.equals(node.getActive()),
+                    settings != null
+                            ? null
+                            : unread.getOrDefault(Read.SETTINGS, "The cluster does not list it as a running broker.")));
+        }
+        int brokers = byBroker == null ? nodes.size() : byBroker.size();
+        KafkaSetupRules.Result result =
+                KafkaSetupRules.evaluate(new Read(brokers, topics, partitions, byName, unread));
+        return new Reviewed(
+                reviewed,
+                result.findings(),
+                result.notAssessed(),
+                unread.isEmpty(),
+                Set.of(CLUSTER),
+                result.skipped());
+    }
+
+    /** One part of the read, or null with the reason kept. */
+    private static <T> @Nullable T part(String name, Map<String, String> unread, Supplier<T> read) {
+        try {
+            return read.get();
+        } catch (BrokerException e) {
+            unread.put(name, e.getMessage() == null ? e.status().name() : e.getMessage());
+            return null;
+        }
+    }
+
+    private Map<String, Map<String, String>> brokerSettings(UUID clusterId) {
+        Map<String, Map<String, String>> settings = new HashMap<>();
+        for (Resource broker : all(clusterId, ResourceQuery.of(KafkaKinds.BROKER_CONFIG))) {
+            if (!broker.id().name().equals(CLUSTER_DEFAULT)) {
+                settings.put(broker.id().name(), settings(broker));
+            }
+        }
+        return settings;
+    }
+
+    private List<Topic> topics(UUID clusterId) {
+        Set<String> wanted = Set.of(
+                KafkaKinds.REPLICATION_FACTOR,
+                KafkaKinds.INTERNAL,
+                KafkaKinds.CONFIGS_UNAVAILABLE,
+                KafkaKinds.CONFIG_PREFIX + KafkaSetupRules.MIN_ISR,
+                KafkaKinds.CONFIG_PREFIX + KafkaSetupRules.UNCLEAN);
+        return all(clusterId, ResourceQuery.of(KafkaKinds.TOPIC).project(wanted)).stream()
+                .map(topic -> new Topic(
+                        topic.id().name(),
+                        topic.attributes()
+                                .raw(KafkaKinds.REPLICATION_FACTOR)
+                                .map(n -> ((Number) n).longValue())
+                                .orElse(0L),
+                        topic.attributes()
+                                .raw(KafkaKinds.INTERNAL)
+                                .map(Boolean.TRUE::equals)
+                                .orElse(false),
+                        topic.attributes().raw(KafkaKinds.CONFIGS_UNAVAILABLE).isPresent() ? null : settings(topic)))
+                .toList();
+    }
+
+    private List<Partition> partitions(UUID clusterId) {
+        return all(
+                        clusterId,
+                        ResourceQuery.of(KafkaKinds.PARTITION)
+                                .project(Set.of(KafkaKinds.REPLICAS, KafkaKinds.IN_SYNC_REPLICAS)))
+                .stream()
+                .map(partition -> {
+                    List<String> path = partition.id().path().segments();
+                    return new Partition(
+                            path.getFirst(),
+                            path.getFirst() + "/" + path.getLast(),
+                            size(partition, KafkaKinds.REPLICAS),
+                            size(partition, KafkaKinds.IN_SYNC_REPLICAS));
+                })
+                .toList();
+    }
+
+    private List<Resource> all(UUID clusterId, ResourceQuery asked) {
+        ResourceQuery query = asked.limit(PAGE);
+        List<Resource> out = new ArrayList<>();
+        Optional<String> next = Optional.empty();
+        do {
+            ResourcePage page = gateway.cluster(clusterId)
+                    .resources()
+                    .read(next.map(query::continueFrom).orElse(query))
+                    .orThrow();
+            out.addAll(page.items());
+            next = page.continueToken();
+        } while (next.isPresent());
+        return out;
+    }
+
+    private static Map<String, String> settings(Resource resource) {
+        Map<String, String> settings = new HashMap<>();
+        resource.attributes().asMap().forEach((key, value) -> {
+            if (key.startsWith(KafkaKinds.CONFIG_PREFIX) && value != null) {
+                settings.put(key.substring(KafkaKinds.CONFIG_PREFIX.length()), String.valueOf(value));
+            }
+        });
+        return settings;
+    }
+
+    private static int size(Resource resource, String key) {
+        return resource.attributes().raw(key).map(ids -> ((Collection<?>) ids).size()).orElse(0);
+    }
+}

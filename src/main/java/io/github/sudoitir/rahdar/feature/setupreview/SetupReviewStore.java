@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.feature.setupreview;
 
+import io.github.sudoitir.rahdar.platform.clusters.SetupChecks;
+import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.FindingKey;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupFindingEntity;
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupFindingRepository;
@@ -36,12 +38,13 @@ class SetupReviewStore {
     private final ObjectMapper mapper;
 
     @Transactional
-    public void persist(UUID clusterId, List<NodeRead> reads, SetupRules.Result result, Instant now, long durationMs) {
+    public void persist(UUID clusterId, SetupChecks.Reviewed result, Instant now, long durationMs) {
+        List<SetupChecks.Node> reads = result.nodes();
         Map<FindingKey, SetupFindingEntity> existing = new HashMap<>();
         for (SetupFindingEntity row : findings.findByClusterId(clusterId)) {
             existing.put(new FindingKey(clusterId, row.getCode(), row.getSubject()), row);
         }
-        for (Finding f : result.findings()) {
+        for (SetupFinding f : result.findings()) {
             FindingKey key = new FindingKey(clusterId, f.code(), f.subject());
             SetupFindingEntity row = existing.remove(key);
             if (row == null) {
@@ -50,9 +53,10 @@ class SetupReviewStore {
             row.seen(f.severity().name(), f.category().name(), mapper.writeValueAsString(f), now);
             findings.save(row);
         }
-        Set<String> registered = reads.stream().map(NodeRead::subject).collect(Collectors.toSet());
+        Set<String> registered = reads.stream().map(SetupChecks.Node::subject).collect(Collectors.toSet());
         for (SetupFindingEntity row : existing.values()) {
-            boolean fixed = result.evaluated().contains(row.getSubject());
+            boolean fixed = result.evaluated().contains(row.getSubject())
+                    && !result.skipped().contains(row.getCode());
             boolean gone = row.getSubject().startsWith("node:") && !registered.contains(row.getSubject());
             if (fixed || gone) {
                 findings.delete(row);
@@ -60,13 +64,13 @@ class SetupReviewStore {
         }
 
         List<Map<String, Object>> nodes = new ArrayList<>();
-        for (NodeRead n : reads) {
+        for (SetupChecks.Node n : reads) {
             Map<String, Object> node = new LinkedHashMap<>();
-            node.put("nodeId", n.nodeId().toString());
-            node.put("nodeName", n.nodeName());
+            node.put("nodeId", n.id().toString());
+            node.put("nodeName", n.name());
             node.put("live", n.live());
-            node.put("reviewed", n.readable());
-            node.put("reason", n.readable() ? null : unreadReason(n));
+            node.put("reviewed", n.reviewed());
+            node.put("reason", n.unread());
             nodes.add(node);
         }
         SetupReviewEntity review = reviews.findById(clusterId).orElseGet(() -> new SetupReviewEntity(clusterId));
@@ -74,14 +78,11 @@ class SetupReviewStore {
                 now,
                 durationMs,
                 reads.size(),
-                (int) reads.stream().filter(NodeRead::readable).count(),
+                (int) reads.stream().filter(SetupChecks.Node::reviewed).count(),
                 mapper.writeValueAsString(nodes),
                 mapper.writeValueAsString(result.notAssessed()),
                 result.clusterEvaluated());
         reviews.save(review);
     }
 
-    private static String unreadReason(NodeRead n) {
-        return n.manageable() ? n.unavailableReason() : "Rahdar has no management URL for this node.";
-    }
 }
