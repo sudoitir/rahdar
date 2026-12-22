@@ -1,12 +1,12 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
 import io.github.sudoitir.rahdar.kernel.core.PartitionProvisioner;
-import io.github.sudoitir.rahdar.kernel.core.SqlIdentifier;
 import io.github.sudoitir.rahdar.kernel.core.StatementTimeout;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -49,6 +49,20 @@ class MetricPacker {
               LEFT JOIN metric_chunk before
                 ON before.series_id = s.series_id AND before.hour = h.hour - interval '1 hour'
             """;
+
+    /** Whether a slot holds rows, and none that a reader may still need. */
+    private static final String EMPTIABLE = """
+            SELECT EXISTS (SELECT 1 FROM metric_recent WHERE slot = ?::smallint)
+               AND NOT EXISTS (SELECT 1 FROM metric_recent
+                                WHERE slot = ?::smallint
+                                  AND ts >= (SELECT packed_until FROM metric_packing) - interval '1 hour')
+            """;
+
+    private static final List<String> TRUNCATE = List.of(
+            "TRUNCATE metric_recent_0",
+            "TRUNCATE metric_recent_1",
+            "TRUNCATE metric_recent_2",
+            "TRUNCATE metric_recent_3");
 
     /** Puts packed hours back as they were, for a clock that was ahead when they were packed. */
     private static final String UNPACK = """
@@ -160,24 +174,19 @@ class MetricPacker {
             if (slot == slot(now) || slot == slot(now.plus(1, ChronoUnit.HOURS))) {
                 continue;
             }
-            String table = SqlIdentifier.quote("metric_recent_" + slot);
+            int due = slot;
             try {
-                transactions.executeWithoutResult(status -> empty(table));
+                transactions.executeWithoutResult(status -> empty(due));
             } catch (RuntimeException e) {
-                log.warn("Could not empty {}; the next run tries again", table, e);
+                log.warn("Could not empty slot {}; the next run tries again", due, e);
             }
         }
     }
 
-    private void empty(String table) {
+    private void empty(int slot) {
         jdbc.execute(StatementTimeout.setLocal(StatementTimeout.LONG));
-        Boolean done = jdbc.queryForObject("""
-                SELECT EXISTS (SELECT 1 FROM %1$s)
-                   AND NOT EXISTS (SELECT 1 FROM %1$s
-                                    WHERE ts >= (SELECT packed_until FROM metric_packing) - interval '1 hour')
-                """.formatted(table), Boolean.class);
-        if (Boolean.TRUE.equals(done)) {
-            jdbc.execute("TRUNCATE " + table);
+        if (Boolean.TRUE.equals(jdbc.queryForObject(EMPTIABLE, Boolean.class, slot, slot))) {
+            jdbc.execute(TRUNCATE.get(slot));
         }
     }
 
