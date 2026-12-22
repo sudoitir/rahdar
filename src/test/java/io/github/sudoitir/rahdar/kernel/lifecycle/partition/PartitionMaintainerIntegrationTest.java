@@ -69,6 +69,7 @@ class PartitionMaintainerIntegrationTest extends PostgresIntegrationTest {
                 .containsExactlyInAnyOrder(
                         "metric_sample",
                         "metric_chunk",
+                        "metric_day",
                         "message_index",
                         "broker_event",
                         "rr_event",

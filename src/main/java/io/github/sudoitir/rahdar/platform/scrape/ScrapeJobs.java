@@ -73,15 +73,23 @@ class ScrapeJobs {
 
     /** Five minutes, so that an hour is packed soon after it has passed; the packing itself is once an hour. */
     @Bean
-    ScheduledJob metricPackingJob(MetricPacker packer) {
+    ScheduledJob metricPackingJob(MetricPacker packer, MetricFolder folder) {
         return ScheduledJob.fixedDelay(
-                "metric-packing", FEATURE, ScheduledJob.Scope.INSTALLATION, () -> Duration.ofMinutes(5), packer::pack);
+                "metric-packing", FEATURE, ScheduledJob.Scope.INSTALLATION, () -> Duration.ofMinutes(5), () -> {
+                    packer.pack();
+                    folder.fold();
+                });
     }
 
     @Bean
     ScheduledJob metricTotalsJob(MetricTotals totals) {
         return ScheduledJob.fixedDelay(
                 "metric-totals", FEATURE, ScheduledJob.Scope.INSTANCE, () -> MetricTotals.EVERY, totals::store);
+    }
+
+    @Bean
+    PartitionSpec metricDayPartitions() {
+        return MetricHistoryStore.DAYS;
     }
 
     @Bean

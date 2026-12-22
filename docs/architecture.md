@@ -232,7 +232,8 @@ threads, one slow node never blocks its siblings, and it never runs inside a DB
 transaction — each node's result is handed to a short `@Transactional` persist
 step. Queue rows upsert into `subscription_snapshot` via a JDBC `INSERT … ON CONFLICT`
 batch (ADR-0016, a scoped exception to ADR-0011); metric points append to
-`metric_recent`, are packed into `metric_chunk` once their hour has passed (ADR-0287), and a
+`metric_recent`, are packed into `metric_chunk` once their hour has passed (ADR-0287) and folded into
+hourly values once their day has, which are kept for 13 months (ADR-0288), and a
 reaper trims past the retention window. Six
 metrics are recorded per queue per sweep, under the broker SDK's standard keys —
 `openbroker.backlog`, `openbroker.consumer.count`, `openbroker.in_flight`,

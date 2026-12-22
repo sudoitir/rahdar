@@ -10,17 +10,21 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.estate.EstateHistory.Read;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleRegistry;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
+import io.github.sudoitir.rahdar.platform.scrape.MetricHistoryStore;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSampleStore;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.ClusterBucket;
+import io.github.sudoitir.rahdar.platform.scrape.SeriesHistory;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -30,6 +34,9 @@ import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.security.authentication.TestingAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -64,7 +71,16 @@ class EstateHistoryTest {
     private final LifecycleRegistry lifecycle = mock(LifecycleRegistry.class);
     private final ClusterDirectory directory = mock(ClusterDirectory.class);
     private final Moving clock = new Moving();
-    private final EstateHistory history = new EstateHistory(directory, samples, lifecycle, clock);
+    private final EstateHistory history = new EstateHistory(
+            directory,
+            new SeriesHistory(
+                    samples,
+                    new StaticListableBeanFactory(Map.of("lifecycle", lifecycle))
+                            .getBeanProvider(LifecycleRegistry.class),
+                    mock(PartitionDrops.class),
+                    new NamedParameterJdbcTemplate(mock(JdbcTemplate.class)),
+                    clock),
+            clock);
 
     EstateHistoryTest() {
         RegisteredCluster registered = mock(RegisteredCluster.class);
@@ -170,7 +186,7 @@ class EstateHistoryTest {
     }
 
     @Test
-    void aFailureFailsHistoryAloneAndIsHeldForTheRestOfTheBucket() {
+    void aFailureFailsHistoryAloneAndIsHeldForAMinute() {
         when(samples.rateSeriesByCluster(any(), any(), any(), any(), any(), any()))
                 .thenThrow(new IllegalStateException("canceling statement due to statement timeout"));
 
@@ -187,15 +203,48 @@ class EstateHistoryTest {
     }
 
     @Test
+    void aFailureOfALongRangeIsNotHeldUntilItsNextBucket() {
+        when(samples.rateSeriesByCluster(any(), any(), any(), any(), any(), any()))
+                .thenThrow(new IllegalStateException("canceling statement due to statement timeout"))
+                .thenReturn(List.of());
+
+        Read failed = history.of(EstateRange.THIRTEEN_MONTHS);
+        clock.now = NOW.plusSeconds(90);
+        Read again = history.of(EstateRange.THIRTEEN_MONTHS);
+
+        assertThat(failed.readable()).isFalse();
+        assertThat(again.readable()).isTrue();
+        assertThat(again.to()).isEqualTo(failed.to());
+    }
+
+    @Test
     void aWindowRetentionCutsIsAdjustedAndSaysWhy() {
         rates();
         when(lifecycle.retention(MetricSampleStore.ID)).thenReturn(Optional.of(Duration.ofDays(5)));
+        when(lifecycle.retention(MetricHistoryStore.ID)).thenReturn(Optional.of(Duration.ofDays(5)));
 
         Read read = history.of(EstateRange.SEVEN_DAYS);
 
         assertThat(read.adjusted()).isTrue();
         assertThat(read.adjustedReason()).contains("5 days");
         assertThat(read.from()).isAfter(read.to().minus(Duration.ofDays(7)));
+    }
+
+    @Test
+    void aWindowLongerThanTheSamplesIsReadFromTheHourlyValues() {
+        rates();
+        when(lifecycle.retention(MetricSampleStore.ID)).thenReturn(Optional.of(Duration.ofDays(7)));
+        when(lifecycle.retention(MetricHistoryStore.ID)).thenReturn(Optional.of(Duration.ofDays(400)));
+
+        Read month = history.of(EstateRange.THIRTY_DAYS);
+        Read year = history.of(EstateRange.THIRTEEN_MONTHS);
+
+        assertThat(month.adjusted()).isFalse();
+        assertThat(month.step()).isEqualTo(Duration.ofHours(3));
+        assertThat(month.readFrom()).isEqualTo(month.to().minus(Duration.ofDays(60)));
+        assertThat(year.adjusted()).isFalse();
+        assertThat(year.step()).isEqualTo(Duration.ofDays(1));
+        assertThat(year.from()).isEqualTo(year.to().minus(Duration.ofDays(396)));
     }
 
     @Test

@@ -6,7 +6,7 @@
  * `createRootRoute`/`createRoute` at import time, which only a real router
  * context (or a full mock of it) can satisfy.
  */
-export const METRIC_RANGES = ['15m', '1h', '6h', '24h', '7d'] as const;
+export const METRIC_RANGES = ['15m', '1h', '6h', '24h', '7d', '30d', '90d', '13mo'] as const;
 export type MetricRange = (typeof METRIC_RANGES)[number];
 
 /**
@@ -40,6 +40,10 @@ export const RANGE_SPEC: Record<MetricRange, RangeSpec> = {
   '6h': { windowMs: 6 * HOUR, step: 'PT5M', stepMs: 5 * MINUTE },
   '24h': { windowMs: 24 * HOUR, step: 'PT15M', stepMs: 15 * MINUTE },
   '7d': { windowMs: 7 * 24 * HOUR, step: 'PT1H', stepMs: HOUR },
+  '30d': { windowMs: 30 * 24 * HOUR, step: 'PT3H', stepMs: 3 * HOUR },
+  '90d': { windowMs: 90 * 24 * HOUR, step: 'PT12H', stepMs: 12 * HOUR },
+  // A month more than a year, so that a month can be set against the same one a year before.
+  '13mo': { windowMs: 396 * 24 * HOUR, step: 'PT24H', stepMs: 24 * HOUR },
 };
 
 export function rangeSpec(range: MetricRange): RangeSpec {

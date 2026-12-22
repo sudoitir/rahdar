@@ -47,6 +47,6 @@ describe('the Dashboard search', () => {
     type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
     const same: Same<EstateSeries['range'], MetricRange> = true;
     expect(same).toBe(true);
-    expect([...METRIC_RANGES]).toEqual(['15m', '1h', '6h', '24h', '7d']);
+    expect([...METRIC_RANGES]).toEqual(['15m', '1h', '6h', '24h', '7d', '30d', '90d', '13mo']);
   });
 });

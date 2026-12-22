@@ -10,8 +10,10 @@ import io.github.sudoitir.rahdar.kernel.lifecycle.StoreUsage;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.Grain;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionSpec;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
@@ -56,6 +58,7 @@ public class MetricSampleStore implements HousekeepingContributor, ManagedStore 
                  WHERE s.created_at < now() - interval '1 day'
                    AND NOT EXISTS (SELECT 1 FROM metric_chunk c WHERE c.series_id = s.id)
                    AND NOT EXISTS (SELECT 1 FROM metric_recent r WHERE r.series_id = s.id)
+                   AND NOT EXISTS (SELECT 1 FROM metric_day d WHERE d.series_id = s.id)
                  LIMIT ?))
             """;
 
@@ -94,8 +97,22 @@ public class MetricSampleStore implements HousekeepingContributor, ManagedStore 
 
     @Override
     public long purgeBatch(Instant cutoff, int limit) {
-        long dropped = drops.dropOldest(PARTITIONS, cutoff) + drops.dropOldest(CHUNKS, cutoff);
+        Instant folded = foldedOr(cutoff);
+        long dropped = drops.dropOldest(PARTITIONS, folded) + drops.dropOldest(CHUNKS, folded);
         return dropped > 0 ? dropped : jdbc.update(UNUSED, limit);
+    }
+
+    /**
+     * The cutoff, or the end of the last day that is folded: a day is not dropped before its hourly values are kept. It
+     * waits three days at most, so that samples never fill the disk because folding fails.
+     */
+    private Instant foldedOr(Instant cutoff) {
+        Timestamp folded = jdbc.queryForObject("SELECT folded_until FROM metric_packing", Timestamp.class);
+        Instant longest = cutoff.minus(3, ChronoUnit.DAYS);
+        if (folded == null || folded.toInstant().isBefore(longest)) {
+            return longest;
+        }
+        return folded.toInstant().isAfter(cutoff) ? cutoff : folded.toInstant();
     }
 
     @Override
