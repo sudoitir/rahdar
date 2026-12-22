@@ -1,12 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page as browserPage, userEvent } from 'vitest/browser';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 
 import { renderApp } from '../../test/appShell.tsx';
 import { axeViolations, SCHEMES, settle } from '../../test/browser.tsx';
 import { answer } from '../../test/captures/answers.ts';
 import { SCREENS } from '../../test/captures/screens.ts';
+import { SilentEventSource } from '../../test/captures/stream.ts';
 
 /**
  * The messages of a topic and of a queue laid out by Chromium over the dataset the captures use: what jsdom, which has
@@ -14,6 +15,8 @@ import { SCREENS } from '../../test/captures/screens.ts';
  */
 let fetched: ReturnType<typeof vi.spyOn>;
 beforeAll(() => {
+  // A stream that is not answered brings the notice of lost updates after three seconds, which moves the page.
+  vi.stubGlobal('EventSource', SilentEventSource);
   fetched = vi.spyOn(window, 'fetch').mockImplementation((input) => {
     const body = answer(new URL(input instanceof Request ? input.url : String(input), location.origin));
     return Promise.resolve(body === undefined ? new Response(null, { status: 501 }) : Response.json(body));
@@ -21,6 +24,7 @@ beforeAll(() => {
 });
 afterAll(async () => {
   fetched.mockRestore();
+  vi.unstubAllGlobals();
   await browserPage.viewport(1920, 1080);
 });
 beforeEach(() => localStorage.clear());
@@ -32,8 +36,6 @@ async function open(which: 'messages' | 'queue', scheme: (typeof SCHEMES)[number
   renderApp(SCREENS[which], client, scheme);
   const grid = await screen.findByRole('grid', { name: 'Messages' });
   await within(grid).findAllByRole('rowheader');
-  // What stands above the table comes with reads of its own, and moves it when it arrives.
-  await waitFor(() => expect(client.isFetching()).toBe(0), { timeout: 10_000 });
   await settle(() => `${box(grid).top}:${box(grid).height}`);
   return grid;
 }
