@@ -6,7 +6,7 @@ import { kindColumn, type Column } from '../../ui/table/index.ts';
 import type { ConsumerHealthView } from './api.ts';
 import { SubscriptionLink } from './cells.tsx';
 import { HealthVerdict } from './HealthVerdict.tsx';
-import { formatRate, trendPhrase, verdictText, waitedPhrase } from './verdict.ts';
+import { formatRate, trendWords, verdictText, waitedPhrase } from './verdict.ts';
 
 /**
  * The consumer-health grid's columns. The verdict and the subscription identify a row and are never
@@ -99,6 +99,6 @@ export function consumerHealthColumns(system?: string): Column<ConsumerHealthVie
       kind: 'number',
       priority: 'high',
     },
-    { id: 'trend', header: 'Trend', accessor: trendPhrase, kind: 'text', priority: 'high' },
+    { id: 'trend', header: 'Trend', accessor: trendWords, kind: 'text', priority: 'high' },
   ];
 }

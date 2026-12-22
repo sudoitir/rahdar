@@ -94,10 +94,16 @@ export function waitedPhrase(
   return row.oldestWaitingAtLeast ? `over ${waited}` : waited;
 }
 
-/** The depth trend in words, with its rate. Null when the slope was not measurable. */
-export function trendPhrase(row: ConsumerHealthView): string {
+/** Which way the depth goes, and how fast, for a column that is about nothing else. */
+export function trendWords(row: Pick<ConsumerHealthView, 'depthSlopePerSecond'>): string {
   const slope = row.depthSlopePerSecond;
-  if (slope === null || slope === undefined) return 'trend not measured';
-  if (Math.abs(slope) < 0.01) return 'depth steady';
-  return slope > 0 ? `depth rising ${slope.toFixed(2)}/s` : `depth falling ${Math.abs(slope).toFixed(2)}/s`;
+  if (slope === null || slope === undefined) return 'not measured';
+  if (Math.abs(slope) < 0.01) return 'steady';
+  return slope > 0 ? `rising ${slope.toFixed(2)}/s` : `falling ${Math.abs(slope).toFixed(2)}/s`;
+}
+
+/** The same in a sentence. */
+export function trendPhrase(row: ConsumerHealthView): string {
+  const words = trendWords(row);
+  return words === 'not measured' ? 'trend not measured' : `depth ${words}`;
 }
