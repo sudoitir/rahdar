@@ -41,7 +41,7 @@ still decides, which refuses every change.
 - **That something was handed over is recorded also when nothing was new.** The switch asks for it.
 - **`ApprovalHandOver`** is the way in for a plugin, bound to its id and refused unless it is the enabled provider. The
   contract version stays: nothing a plugin has changes.
-- **A file does the same** for a plugin that cannot be updated ([format](../approval-policies-file.md)). With no plugin it is a
+- **A file does the same** for a plugin that cannot be updated ([format](https://github.com/sudoitir/rahdar/blob/main/docs/approval-policies-file.md)). With no plugin it is a
   gated change, `approval-policy.import`, that has to meet what a first policy does.
 
 ### Who may approve
