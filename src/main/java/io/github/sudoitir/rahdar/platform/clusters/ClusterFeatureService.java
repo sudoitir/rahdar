@@ -207,14 +207,23 @@ public class ClusterFeatureService {
             }
         } catch (RuntimeException e) {
             log.warn("The feature ledger of cluster {} could not be assessed: {}", clusterId, e.toString());
-            if (store.markStale(clusterId)) {
-                hub.publish(clusterId, TOPIC);
-            }
+            markStaleAfterFailure(clusterId);
         } finally {
             running.remove(clusterId);
             if (again.remove(clusterId)) {
                 assess(clusterId, Cause.EVENT);
             }
+        }
+    }
+
+    /** The database may be what failed. Then the ledger keeps its last state until the next pass, which marks it. */
+    private void markStaleAfterFailure(UUID clusterId) {
+        try {
+            if (store.markStale(clusterId)) {
+                hub.publish(clusterId, TOPIC);
+            }
+        } catch (RuntimeException e) {
+            log.warn("The feature ledger of cluster {} could not be marked stale: {}", clusterId, e.toString());
         }
     }
 

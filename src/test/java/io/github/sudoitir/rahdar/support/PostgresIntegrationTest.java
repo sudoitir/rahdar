@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.support;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterOwnership;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeScheduler;
 import java.util.List;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -54,6 +55,9 @@ public abstract class PostgresIntegrationTest {
     private static final String SECRET_KEY = "YXJ0ZW1pcy1zdHVkaW8tdGVzdC1rZXktMzJieXRlcyE=";
 
     static {
+        // A wait fails on an exception of any thread in the JVM, so work left over from another test's closed context
+        // would fail this one.
+        Awaitility.doNotCatchUncaughtExceptionsByDefault();
         POSTGRES.withReuse(true).start();
     }
 

@@ -1,11 +1,13 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -187,6 +189,18 @@ class ClusterFeatureServiceTest {
         verify(store, never()).save(any(), any(), any());
         verify(store).markStale(cluster);
         verify(hub).publish(cluster, "features");
+    }
+
+    @Test
+    void aDatabaseThatIsAwayEndsThePassAndTheNextOneRuns() {
+        when(store.load(cluster)).thenThrow(new IllegalStateException("the database is away"));
+        when(store.markStale(cluster)).thenThrow(new IllegalStateException("the database is away"));
+        reads(FeatureState.AVAILABLE, true);
+
+        assertThatCode(() -> service.assess(cluster, Cause.EVENT)).doesNotThrowAnyException();
+        service.assess(cluster, Cause.EVENT);
+
+        verify(store, times(2)).load(cluster);
     }
 
     @Test
