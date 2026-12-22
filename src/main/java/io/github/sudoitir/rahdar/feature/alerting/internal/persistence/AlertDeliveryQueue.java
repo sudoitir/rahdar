@@ -46,8 +46,10 @@ public class AlertDeliveryQueue {
                            WHERE d.state = 'PENDING' AND d.next_attempt_at <= now() AND d.channel_id = ?
                              AND NOT EXISTS (SELECT 1 FROM alert_delivery older
                                               WHERE older.state = 'PENDING' AND older.channel_id = d.channel_id
-                                                AND (older.rule_id = d.rule_id OR older.subject_id = d.subject_id)
-                                                AND older.seq < d.seq)
+                                                AND older.rule_id = d.rule_id AND older.seq < d.seq)
+                             AND NOT EXISTS (SELECT 1 FROM alert_delivery older
+                                              WHERE older.state = 'PENDING' AND older.channel_id = d.channel_id
+                                                AND older.subject_id = d.subject_id AND older.seq < d.seq)
                            ORDER BY d.seq LIMIT 1
                              FOR UPDATE SKIP LOCKED)
             RETURNING seq, channel_id, payload, attempts, next_attempt_at,

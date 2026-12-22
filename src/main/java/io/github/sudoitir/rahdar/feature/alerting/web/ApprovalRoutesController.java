@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -27,11 +26,10 @@ public class ApprovalRoutesController {
 
     private final ApprovalRouteService routes;
 
-    /** The channels that are told, by name. A channel without a route is told nothing. */
+    /** The channels that are told, by name, all in one page. A channel without a route is told nothing. */
     @GetMapping
-    public CursorPage<ApprovalNoticeRouteView> list(
-            @RequestParam(required = false) UUID cursor, @RequestParam(required = false) Integer size) {
-        return routes.list(cursor, CursorPage.size(size));
+    public CursorPage<ApprovalNoticeRouteView> list() {
+        return routes.list();
     }
 
     @GetMapping("/{channelId}")

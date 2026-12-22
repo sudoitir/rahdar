@@ -408,7 +408,12 @@ describe('PluginDrawer: confirmations', () => {
       let posted: string | undefined;
       const request = { id: 'r1', type: 't', summary: 's', requestedBy: 'ann', requestedAt: NOW };
       server.use(
-        removal(approvals({ openRequests: [request, { ...request, id: 'r2' }] })),
+        removal(
+          approvals({
+            openRequests: [request, { ...request, id: 'r2' }],
+            noticeRoutes: [{ channelId: 'c1', channel: 'on-call', says: 'when a request is requested' }],
+          }),
+        ),
         http.post(`*/api/v1/admin/plugins/acme-notes/${verb.toLowerCase()}`, ({ request: sent }) => {
           posted = new URL(sent.url).search;
           return new HttpResponse(null, { status: 204 });
@@ -421,6 +426,7 @@ describe('PluginDrawer: confirmations', () => {
       const dialog = await screen.findByRole('dialog', { name: `${verb} Notes` });
       const policies = await within(dialog).findByRole('list', { name: 'Policies that decide afterwards' });
       expect(within(policies).getByRole('listitem')).toHaveTextContent('Purges in production');
+      expect(within(dialog).getByRole('list', { name: 'Channels that hear about requests' })).toHaveTextContent('on-call');
       expect(within(dialog).getByText('2 open requests will be cancelled.')).toBeInTheDocument();
       expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
       const confirm = await armed(dialog, `${verb} Notes`);

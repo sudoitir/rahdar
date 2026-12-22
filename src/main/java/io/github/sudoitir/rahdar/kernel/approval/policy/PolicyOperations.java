@@ -94,32 +94,18 @@ class PolicyOperations {
                 PolicyImportParams.class,
                 _ -> ApprovalPolicies.TRAITS,
                 _ -> OperationScope.GLOBAL,
-                PolicyOperations::imported,
+                p -> "Import " + p.before().size()
+                        + (p.before().size() == 1 ? " approval policy" : " approval policies"),
                 files::rows,
-                p -> p.before().isEmpty()
-                        ? new Effect(p.noticeRoutes().size(), "notification routes", files.stateNow(p), null)
-                        : new Effect(
-                                p.before().size(),
-                                UNIT,
-                                files.stateNow(p),
-                                p.first()
-                                        ? "These are the first policies. From now on, changes to policies, to who may approve"
-                                                + " and to approval providers need a second person too."
-                                        : "Requests that are already open keep the version that held them."),
+                p -> new Effect(
+                        p.before().size(),
+                        UNIT,
+                        files.stateNow(p),
+                        p.first()
+                                ? "These are the first policies. From now on, changes to policies, to who may approve and to"
+                                        + " approval providers need a second person too."
+                                : "Requests that are already open keep the version that held them."),
                 files::replay);
-    }
-
-    private static String imported(PolicyImportParams p) {
-        List<String> what = new ArrayList<>();
-        int policies = p.before().size();
-        int routes = p.noticeRoutes().size();
-        if (policies > 0) {
-            what.add(policies + (policies == 1 ? " approval policy" : " approval policies"));
-        }
-        if (routes > 0) {
-            what.add(routes + (routes == 1 ? " notification route" : " notification routes"));
-        }
-        return "Import " + String.join(" and ", what);
     }
 
     private static List<DisplayRow> deleted(PolicyDeleteParams p) {

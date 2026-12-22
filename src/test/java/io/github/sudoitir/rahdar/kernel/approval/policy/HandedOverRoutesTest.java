@@ -33,7 +33,7 @@ class HandedOverRoutesTest {
 
     @Test
     void theSwitchGoesOnWithoutIt() {
-        assertThat(routes.waiting("acme-approvals")).isEmpty();
+        assertThat(routes.startingWithout("acme-approvals")).isEmpty();
         assertThatCode(() -> {
                     routes.settled("acme-approvals");
                     routes.withdraw("acme-approvals");
@@ -44,6 +44,6 @@ class HandedOverRoutesTest {
 
     @Test
     void anExportSaysNothingAboutRoutesInsteadOfThatThereAreNone() {
-        assertThat(routes.all()).isNull();
+        assertThat(routes.seen()).isNull();
     }
 }

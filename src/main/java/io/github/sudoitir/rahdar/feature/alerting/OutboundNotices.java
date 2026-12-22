@@ -31,7 +31,8 @@ public interface OutboundNotices {
      * cursor in a separate transaction derives the key from the event it relays (its id or sequence number), so a
      * crash between the two commits makes the retry harmless.
      *
-     * <p>A plugin that is disabled or uninstalled sends nothing more: what it queues while it is being stopped is dropped.
+     * <p>What an approval provider queues after it was disabled or uninstalled, while it is being stopped, is dropped without a
+     * word: its requests are told about by the product from that moment. Every other plugin's notices are sent until it stops.
      *
      * @throws IllegalArgumentException when the channel does not exist, the notice is larger than
      *     {@link #MAX_BYTES}, the key is blank or longer than {@link #MAX_DEDUPE_KEY}, or the plugin already

@@ -1051,35 +1051,102 @@ class ApprovalHandOverIntegrationTest extends GatedAccessTestBase {
     }
 
     @Test
-    void aFileBringsRoutesForWhoeverMayChangeChannelsAndAnExportHasThem() {
-        UUID channel = channel("filed");
-        jdbc.update("UPDATE plugin_install SET status = 'disabled' WHERE id = ?", PROVIDER);
-        ApprovalPolicyFile file = new ApprovalPolicyFile(
+    void disablingAgainShowsAndPinsEveryRouteThatStartsAlsoThoseMadeHere() {
+        UUID handedOver = channel("again");
+        UUID madeHere = channel("by-hand");
+        stage(purgesTelling(told(handedOver, HeldEvent.Kind.REQUESTED)));
+        switchOver();
+        enableAgain();
+        jdbc.update(
+                "INSERT INTO approval_notice_route (updated_by, content, events, environment_ids, cluster_ids,"
+                        + " stands_aside_for, channel_id) VALUES ('ops', 'MINIMAL', '{REQUESTED}', '{}', '{}', ?, ?)",
+                PROVIDER,
+                madeHere);
+
+        assertThat(outlook().noticeRoutes())
+                .as("without a new hand-over")
+                .extracting(route -> route.route().channelId())
+                .containsExactlyInAnyOrder(handedOver, madeHere);
+        stage(purges());
+        UUID disabling = hold(admin, () -> administration.disable(PROVIDER, false, false));
+        assertThat(shown(disabling)).contains("hand-over-again", "hand-over-by-hand");
+        jdbc.update("UPDATE approval_notice_route SET content = 'SUMMARY' WHERE channel_id = ?", madeHere);
+        approve(bob, disabling);
+
+        awaitState(disabling, HeldState.REFUSED);
+        assertThat(armed()).isEqualTo(PROVIDER);
+        switchOver();
+        assertThat(armed()).isEqualTo(BuiltInApprovalProvider.ID);
+    }
+
+    @Test
+    void aNewHandOverUpdatesARouteThatStartedAndNobodyChangedHere() {
+        UUID channel = channel("updated");
+        stage(purgesTelling(told(channel, HeldEvent.Kind.REQUESTED)));
+        switchOver();
+        enableAgain();
+
+        assertThat(stage(purgesTelling(told(channel, HeldEvent.Kind.FAILED))).noticeRoutes())
+                .extracting(RouteResult::outcome)
+                .containsExactly(RouteOutcome.CHANGED);
+
+        handOver.withdraw();
+        assertThat(jdbc.queryForObject(
+                        "SELECT events[1] FROM approval_notice_route WHERE channel_id = ?", String.class, channel))
+                .as("it has started once, so it stays")
+                .isEqualTo("FAILED");
+    }
+
+    private static ApprovalPolicyFile filed(UUID channel) {
+        return new ApprovalPolicyFile(
                 ApprovalPolicyFile.FORMAT,
                 ApprovalPolicyFile.FORMAT_VERSION,
                 null,
                 List.of(),
                 List.of(new ApprovalPolicyFile.FileRoute(
                         channel, List.of(HeldEvent.Kind.REQUESTED), null, null, null)));
+    }
+
+    @Test
+    void aFileHandsRoutesOverForWhoeverMayChangeChannels() {
+        UUID channel = channel("filed");
+        ApprovalPolicyFile file = filed(channel);
         signInManager();
         assertThatThrownBy(() -> files.importPolicies(file, null, null, false, false))
                 .isInstanceOf(AccessDeniedException.class);
-
-        signIn(newUser(ApprovalPermissions.MANAGE, AlertPermissions.ALERT_READ, AlertPermissions.ALERT_WRITE));
         assertThat(files.importPolicies(file, null, null, false, true).noticeRoutes())
+                .as("a dry run names no channel to whoever may not see them")
+                .containsExactly(new RouteResult(
+                        channel, null, RouteOutcome.LEFT_OUT, "You may not see the notification channels."));
+        assertThat(files.export().notificationRoutes()).isNull();
+
+        signIn(newUser(
+                ApprovalPermissions.MANAGE,
+                Permissions.USER_ADMIN,
+                AlertPermissions.ALERT_READ,
+                AlertPermissions.ALERT_WRITE));
+        assertThat(files.importPolicies(file, null, null, false, false).noticeRoutes())
                 .extracting(RouteResult::outcome)
                 .containsExactly(RouteOutcome.NEW);
-        assertThat(rows("approval_notice_route")).as("a dry run").isZero();
-        files.importPolicies(file, null, null, false, false);
-
+        assertThat(files.export().notificationRoutes()).as("it waits").isEmpty();
+        Set<String> leaving = Set.of(PROVIDER);
+        stopWith(policySwitch.requireReady(leaving, true, policySwitch.follows(leaving)));
         assertThat(files.export().notificationRoutes()).singleElement().satisfies(route -> {
             assertThat(route.channelId()).isEqualTo(channel);
             assertThat(route.content()).isEqualTo(ApprovalPolicyFile.RouteContent.MINIMAL);
         });
-        assertThat(files.importPolicies(file, null, null, false, false).noticeRoutes())
+    }
+
+    @Test
+    void withoutAPluginTheRoutesOfAFileAreLeftOut() {
+        jdbc.update("UPDATE plugin_install SET status = 'disabled' WHERE id = ?", PROVIDER);
+        signInManager();
+
+        assertThat(files.importPolicies(filed(channel("nobody")), null, null, false, false)
+                        .noticeRoutes())
                 .extracting(RouteResult::outcome)
-                .containsExactly(RouteOutcome.UNCHANGED);
-        assertThat(armed()).as("routes turn no approvals on").isNull();
+                .containsExactly(RouteOutcome.LEFT_OUT);
+        assertThat(rows("approval_notice_route")).isZero();
     }
 
     // ---- a file ----------------------------------------------------------------------------------------

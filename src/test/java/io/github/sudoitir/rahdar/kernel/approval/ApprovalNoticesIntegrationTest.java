@@ -34,12 +34,18 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionException;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -298,11 +304,80 @@ class ApprovalNoticesIntegrationTest extends GatedAccessTestBase {
 
         transactions.executeWithoutResult(status -> {
             events.publishEvent(change("Purge queue orders", List.of()));
-            assertThat(told()).hasSize(1);
             status.setRollbackOnly();
         });
 
         assertThat(told()).isEmpty();
+    }
+
+    @Test
+    void whatOneTransactionDoesToManyRequestsIsToldInItsOrder() {
+        route(ApprovalNoticeContent.SUMMARY);
+
+        transactions.executeWithoutResult(status -> IntStream.range(0, 250)
+                .forEach(i -> events.publishEvent(change("Purge queue " + i, List.of()))));
+
+        assertThat(told())
+                .isEqualTo(IntStream.range(0, 250)
+                        .mapToObj(i -> "Approval requested: Purge queue " + i)
+                        .toList());
+    }
+
+    /** A read that fails, or that somebody else's lock keeps waiting, is over before the decision commits. */
+    @Test
+    void aReadThatFailsUndoesNoDecision() {
+        route(ApprovalNoticeContent.SUMMARY);
+        jdbc.execute("ALTER TABLE approval_notice_route RENAME TO approval_notice_route_away");
+        try {
+            decideSomething();
+        } finally {
+            jdbc.execute("ALTER TABLE approval_notice_route_away RENAME TO approval_notice_route");
+        }
+
+        assertThat(told()).isEmpty();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"approval_notice_route", "cluster", "plugin_install"})
+    void aReadThatWaitsUndoesNoDecision(String table) throws Exception {
+        route(ApprovalNoticeContent.SUMMARY);
+        jdbc.update("UPDATE approval_notice_route SET stands_aside_for = 'acme-approvals' WHERE channel_id = ?", channel);
+        CountDownLatch locked = new CountDownLatch(1);
+        CountDownLatch decided = new CountDownLatch(1);
+        CompletableFuture<Void> other = CompletableFuture.runAsync(() -> transactions.executeWithoutResult(status -> {
+            jdbc.execute("LOCK TABLE " + table + " IN ACCESS EXCLUSIVE MODE");
+            locked.countDown();
+            awaitQuietly(decided);
+        }));
+        try {
+            assertThat(locked.await(20, TimeUnit.SECONDS)).isTrue();
+            decideSomething();
+        } finally {
+            decided.countDown();
+            other.join();
+        }
+
+        assertThat(told()).isEmpty();
+    }
+
+    private static void awaitQuietly(CountDownLatch latch) {
+        try {
+            if (!latch.await(20, TimeUnit.SECONDS)) {
+                throw new AssertionError("nobody decided in time");
+            }
+        } catch (InterruptedException _) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /** Commits, or throws when something marked the transaction as one to roll back. */
+    private void decideSomething() {
+        transactions.executeWithoutResult(status -> {
+            events.publishEvent(change("Purge queue orders", List.of()));
+            jdbc.update("UPDATE notification_channel SET name = name || '-after' WHERE id = ?", channel);
+        });
+        assertThat(jdbc.queryForObject("SELECT name FROM notification_channel WHERE id = ?", String.class, channel))
+                .endsWith("-after");
     }
 
     /** The database refuses a text with a NUL, inside the transaction that decides. */
@@ -449,7 +524,7 @@ class ApprovalNoticesIntegrationTest extends GatedAccessTestBase {
     }
 
     @Test
-    void aPluginThatWasDisabledSendsNothingMore() {
+    void anApprovalProviderThatWasDisabledSendsNothingMore() {
         arm();
         jdbc.update("UPDATE plugin_install SET status = 'disabled' WHERE id = ?", PROVIDER);
 
@@ -460,6 +535,48 @@ class ApprovalNoticesIntegrationTest extends GatedAccessTestBase {
                 "e-2");
 
         assertThat(payloads()).isEmpty();
+    }
+
+    /** What it says last, such as that a delivery is failing, is said by nobody else. */
+    @Test
+    void anyOtherPluginIsHeardUntilItStops() {
+        arm();
+        jdbc.update("UPDATE plugin_install SET status = 'disabled', approval_provider = false WHERE id = ?", PROVIDER);
+
+        outbound.enqueue(
+                PROVIDER,
+                channel,
+                new NoticeMessage("Delivery is failing", null, NoticeMessage.Severity.WARNING, null, null),
+                "e-3");
+
+        assertThat(payloads()).contains("Delivery is failing");
+    }
+
+    @Test
+    void aPluginThatDoesNotRunIsNotSaidToTellTheChannel() {
+        arm();
+        jdbc.update(
+                "INSERT INTO approval_notice_route (updated_by, content, events, environment_ids, cluster_ids,"
+                        + " stands_aside_for, channel_id) VALUES ('ops', 'MINIMAL', '{REQUESTED}', '{}', '{}', ?, ?)",
+                PROVIDER,
+                channel);
+        signIn(ops);
+        assertThat(routes.get(channel).state()).isEqualTo(RouteState.STANDS_ASIDE);
+
+        for (String status : List.of("failed", "incompatible", "needs_restart")) {
+            jdbc.update("UPDATE plugin_install SET status = ? WHERE id = ?", status, PROVIDER);
+            assertThat(routes.get(channel).state()).as(status).isEqualTo(RouteState.PLUGIN_NOT_RUNNING);
+        }
+    }
+
+    @Test
+    void theClustersOfARequestNeverChange() {
+        arm();
+        UUID id = hold(alice, () -> service.copy(new CopyParams(source, target)));
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE held_operation SET also_cluster_ids = '{}' WHERE id = ?", id))
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("never changes");
     }
 
     // ---- changing a route --------------------------------------------------------------------------------
@@ -535,19 +652,17 @@ class ApprovalNoticesIntegrationTest extends GatedAccessTestBase {
     }
 
     @Test
-    void theListIsReadByCursorAndSaysWhenAChannelIsOff() {
+    void theListIsOnePageByNameAndSaysWhenAChannelIsOff() {
         UUID other = channel(name + "-other");
         route(ApprovalNoticeContent.SUMMARY);
         routes.set(other, request(ApprovalNoticeContent.MINIMAL, null, null));
         jdbc.update("UPDATE notification_channel SET enabled = false WHERE id = ?", other);
 
-        List<ApprovalNoticeRouteView> mine = routes.list(null, 200).data().stream()
+        List<ApprovalNoticeRouteView> mine = routes.list().data().stream()
                 .filter(view -> view.channel().startsWith(name))
                 .toList();
         assertThat(mine).extracting(ApprovalNoticeRouteView::channelEnabled).containsExactly(true, false);
-        assertThat(routes.list(channel, 1).data())
-                .extracting(ApprovalNoticeRouteView::channelId)
-                .containsExactly(other);
+        assertThat(routes.list().hasNext()).isFalse();
     }
 
     @Test
@@ -563,6 +678,6 @@ class ApprovalNoticesIntegrationTest extends GatedAccessTestBase {
         assertThatThrownBy(() -> routes.set(channel, request(ApprovalNoticeContent.SUMMARY, null, null)))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> routes.delete(channel)).isInstanceOf(AccessDeniedException.class);
-        assertThat(routes.list(null, 1)).isNotNull();
+        assertThat(routes.list()).isNotNull();
     }
 }

@@ -1,17 +1,19 @@
 package io.github.sudoitir.rahdar.feature.alerting;
 
 import io.github.sudoitir.rahdar.feature.alerting.ApprovalRoute.Facts;
+import io.github.sudoitir.rahdar.feature.alerting.ApprovalRouteStore.Place;
+import io.github.sudoitir.rahdar.feature.alerting.ApprovalRouteStore.Queued;
+import io.github.sudoitir.rahdar.feature.alerting.ApprovalRouteStore.Routed;
 import io.github.sudoitir.rahdar.feature.alerting.NoticeMessage.Fact;
-import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.HeldRequestChanged;
-import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import java.sql.Savepoint;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -20,11 +22,20 @@ import org.springframework.context.event.EventListener;
 import org.springframework.jdbc.core.ConnectionCallback;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Tells channels about approval requests (ADR-0302). It writes to the delivery queue inside the transaction that made,
  * decided or ended the request: what is undone is told to nobody, and there is nothing to catch up on. With alerting
  * switched off this listener does not exist, and what happens meanwhile is not told later.
+ *
+ * <p>What one transaction does to requests is written together, right before it commits. Disabling a plugin can cancel a
+ * thousand of them.
+ *
+ * <p>Nothing here may undo the decision. Everything runs under one savepoint, each statement has little time, and all of
+ * it is SQL of {@link ApprovalRouteStore}: a repository or a {@code @Transactional} method that fails marks the whole
+ * transaction as one to roll back, and no savepoint takes that away.
  *
  * <p>Maintenance does not silence it. That is when people have to be asked.
  */
@@ -35,8 +46,6 @@ class ApprovalRequestNotifier {
 
     private final ApprovalRouteStore routes;
     private final OutboundNoticeService notices;
-    private final ApprovalProviderRegistry providers;
-    private final ClusterEnvironmentIndex clusters;
     private final JdbcTemplate jdbc;
 
     /** How much of a request a route may tell. */
@@ -47,58 +56,89 @@ class ApprovalRequestNotifier {
         ALL
     }
 
+    /** What happened to requests in one transaction, in order. One that is suspended keeps its own. */
+    private final class Batch implements TransactionSynchronization {
+
+        private final List<HeldRequestChanged> requests = new ArrayList<>();
+
+        @Override
+        public void beforeCommit(boolean readOnly) {
+            tell(requests);
+        }
+    }
+
     @EventListener
     void onHeldRequestChanged(HeldRequestChanged request) {
-        ApprovalNoticeEvent.of(request.kind()).ifPresent(event -> {
-            for (ApprovalRoute route :
-                    apart(request, () -> speaking(event, request)).orElse(List.of())) {
-                apart(request, () -> {
-                    compose(event, request, route.facts())
-                            .ifPresent(notice -> routes.queue(
-                                    route.channelId(),
-                                    request.heldId(),
-                                    event,
-                                    notices.body(ApprovalRouteStore.SOURCE, notice)));
-                    return route;
-                });
-            }
-        });
-    }
-
-    private List<ApprovalRoute> speaking(ApprovalNoticeEvent event, HeldRequestChanged request) {
-        List<ApprovalRoute> hearing = routes.hearing(event);
-        if (hearing.stream().allMatch(route -> route.facts().standsAsideFor() == null)) {
-            return hearing;
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            log.error("approval-notice request {} changed outside a transaction; no channel is told", request.heldId());
+            return;
         }
-        String deciding = providers.armedPluginId().orElse(null);
-        return hearing.stream().filter(route -> !route.silent(deciding, request)).toList();
+        Batch batch = TransactionSynchronizationManager.getSynchronizations().stream()
+                .filter(Batch.class::isInstance)
+                .map(Batch.class::cast)
+                .findFirst()
+                .orElse(null);
+        if (batch == null) {
+            batch = new Batch();
+            TransactionSynchronizationManager.registerSynchronization(batch);
+        }
+        batch.requests.add(request);
     }
 
-    /**
-     * Runs it so that a failure loses this notice and not the decision around it: without the savepoint one bad statement
-     * would leave the transaction unusable, and no request could be decided or expire.
-     */
-    private <T> Optional<T> apart(HeldRequestChanged request, Supplier<T> work) {
-        return Optional.ofNullable(jdbc.execute((ConnectionCallback<T>) connection -> {
+    private void tell(List<HeldRequestChanged> requests) {
+        jdbc.execute((ConnectionCallback<Void>) connection -> {
             Savepoint before = connection.setSavepoint();
             try {
-                T result = work.get();
+                routes.queue(queued(requests));
                 connection.releaseSavepoint(before);
-                return result;
             } catch (RuntimeException e) {
                 connection.rollback(before);
                 log.error(
-                        "approval-notice request {} is {} and a channel could not be told",
-                        request.heldId(),
-                        request.kind(),
+                        "approval-notice no channel could be told about {} request(s), the first is {}",
+                        requests.size(),
+                        requests.getFirst().heldId(),
                         e);
-                return null;
             }
-        }));
+            return null;
+        });
     }
 
-    private Optional<NoticeMessage> compose(ApprovalNoticeEvent event, HeldRequestChanged request, Facts route) {
-        Reach reach = reach(request, route);
+    private List<Queued> queued(List<HeldRequestChanged> requests) {
+        List<ApprovalRoute> all = routes.all().stream().map(Routed::route).toList();
+        if (all.isEmpty()) {
+            return List.of();
+        }
+        String deciding =
+                all.stream().allMatch(route -> route.facts().standsAsideFor() == null) ? null : routes.decidingPlugin();
+        Map<UUID, Place> places = routes.places(clusters(requests));
+        List<Queued> queued = new ArrayList<>();
+        for (HeldRequestChanged request : requests) {
+            ApprovalNoticeEvent.of(request.kind()).ifPresent(event -> all.stream()
+                    .filter(route -> route.facts().events().contains(event) && !route.silent(deciding, request))
+                    .forEach(route -> compose(event, request, route.facts(), places)
+                            .ifPresent(notice -> queued.add(new Queued(
+                                    route.channelId(),
+                                    request.heldId(),
+                                    event,
+                                    notices.body(ApprovalRouteStore.SOURCE, notice))))));
+        }
+        return queued;
+    }
+
+    private static Set<UUID> clusters(List<HeldRequestChanged> requests) {
+        return requests.stream()
+                .flatMap(request ->
+                        Stream.concat(Stream.ofNullable(request.scope().clusterId()), others(request).stream()))
+                .collect(Collectors.toSet());
+    }
+
+    private static List<UUID> others(HeldRequestChanged request) {
+        return request.alsoOn() == null ? List.of() : request.alsoOn();
+    }
+
+    private static Optional<NoticeMessage> compose(
+            ApprovalNoticeEvent event, HeldRequestChanged request, Facts route, Map<UUID, Place> places) {
+        Reach reach = reach(request, route, places);
         if (reach == Reach.NOTHING) {
             return Optional.empty();
         }
@@ -110,11 +150,11 @@ class ApprovalRequestNotifier {
                 cut(event.getHeading() + ": " + request.summary(), NoticeMessage.MAX_TITLE),
                 null,
                 event.getSeverity(),
-                facts(event, request),
+                facts(event, request, places),
                 request.link()));
     }
 
-    private Reach reach(HeldRequestChanged request, Facts route) {
+    private static Reach reach(HeldRequestChanged request, Facts route, Map<UUID, Place> places) {
         if (!route.limited()) {
             return Reach.ALL;
         }
@@ -123,15 +163,17 @@ class ApprovalRequestNotifier {
             // About the whole installation: its summary can name any cluster.
             return Reach.NOTHING;
         }
-        UUID environment = clusters.environmentOf(cluster);
         // One that was deleted is no longer listed, and its requests still end.
-        boolean own = route.covers(
-                cluster, environment != null ? environment : request.scope().environmentId());
+        UUID environment = places.containsKey(cluster)
+                ? places.get(cluster).environmentId()
+                : request.scope().environmentId();
+        boolean own = route.covers(cluster, environment);
         if (request.alsoOn() == null) {
             return own ? Reach.MINIMAL : Reach.NOTHING;
         }
         List<Boolean> others = request.alsoOn().stream()
-                .map(other -> route.covers(other, clusters.environmentOf(other)))
+                .map(other -> route.covers(
+                        other, places.containsKey(other) ? places.get(other).environmentId() : null))
                 .toList();
         if (own && !others.contains(false)) {
             return Reach.ALL;
@@ -139,17 +181,16 @@ class ApprovalRequestNotifier {
         return own || others.contains(true) ? Reach.MINIMAL : Reach.NOTHING;
     }
 
-    private List<Fact> facts(ApprovalNoticeEvent event, HeldRequestChanged request) {
+    private static List<Fact> facts(ApprovalNoticeEvent event, HeldRequestChanged request, Map<UUID, Place> places) {
         List<Fact> facts = new ArrayList<>();
         facts.add(fact("Requested by", request.requestedBy()));
         UUID cluster = request.scope().clusterId();
-        List<UUID> others = request.alsoOn() == null ? List.of() : request.alsoOn();
         facts.add(fact(
                 "Where",
                 cluster == null
                         ? "the whole installation"
-                        : Stream.concat(Stream.of(cluster), others.stream())
-                                .map(clusters::labelOf)
+                        : Stream.concat(Stream.of(cluster), others(request).stream())
+                                .map(id -> places.containsKey(id) ? places.get(id).name() : id.toString())
                                 .collect(Collectors.joining(", "))));
         if (event == ApprovalNoticeEvent.REQUESTED) {
             facts.add(fact(

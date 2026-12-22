@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.PolicyResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Result;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteResult;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalNoticeRoutes.Described;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
@@ -171,7 +172,8 @@ class PolicyHandOver {
                         .toList());
         params.put(
                 "noticeRoutes",
-                routes.waiting(handOver.pluginId()).stream()
+                routes.startingWithout(handOver.pluginId()).stream()
+                        .filter(Described::waits)
                         .map(route -> route.channel() + ": " + route.says())
                         .toList());
         return params;

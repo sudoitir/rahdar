@@ -27,7 +27,8 @@ class ApprovalRouteTest {
                 environments,
                 clusters,
                 standsAsideFor,
-                handedOver);
+                handedOver,
+                false);
     }
 
     private static boolean silent(Facts facts, String deciding, String heldBy) {
@@ -77,6 +78,9 @@ class ApprovalRouteTest {
 
         assertThat(silent(waiting, PLUGIN, BuiltInApprovalProvider.ID)).isTrue();
         assertThat(silent(waiting, null, PLUGIN)).isFalse();
+        assertThat(silent(waiting.settledAs(true), PLUGIN, BuiltInApprovalProvider.ID))
+                .as("it has started once, and the plugin tells only about its own")
+                .isFalse();
     }
 
     @Test
@@ -90,6 +94,7 @@ class ApprovalRouteTest {
                         null,
                         null,
                         null,
+                        false,
                         false)
                         .events())
                 .containsExactly(ApprovalNoticeEvent.REQUESTED, ApprovalNoticeEvent.FAILED);

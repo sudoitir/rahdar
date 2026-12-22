@@ -8,13 +8,10 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
-import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
-import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.NoticeRoute;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policies;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.PolicyResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Result;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
-import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteOutcome;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
@@ -84,10 +81,8 @@ public class PolicyFiles {
      * @param versions the versions that are added, oldest first within a policy
      * @param before the newest version of each of these policies that whoever asked was looking at, 0 for a new one
      * @param first whether there is no policy yet, so that these turn approvals on
-     * @param noticeRoutes the notification routes that are added, for channels that have none
      */
-    public record PolicyImportParams(
-            List<PolicyVersion> versions, List<SeenVersion> before, boolean first, List<NoticeRoute> noticeRoutes) {}
+    public record PolicyImportParams(List<PolicyVersion> versions, List<SeenVersion> before, boolean first) {}
 
     public record SeenVersion(UUID policyId, int version) {}
 
@@ -95,12 +90,12 @@ public class PolicyFiles {
     private record Standing(List<SeenVersion> newest, boolean none) {}
 
     /**
-     * Every version of every policy, the deleted ones included, and every notification route. What a plugin handed over and
-     * still waits is not in it.
+     * Every version of every policy, the deleted ones included, and every notification route for whoever may see the
+     * channels. What a plugin handed over and still waits is not in it.
      */
     @PreAuthorize(MAY_MANAGE)
     public ApprovalPolicyFile export() {
-        return ApprovalPolicyFile.of(store.all(), routes.all(), clock.instant());
+        return ApprovalPolicyFile.of(store.all(), routes.seen(), clock.instant());
     }
 
     /**
@@ -126,7 +121,7 @@ public class PolicyFiles {
                 PolicyTransfer.read(offered.policies(), offered.operationTypes(), validator, clock.instant()),
                 store.all(),
                 validator);
-        List<RouteResult> told = routes.plan(null, offered.noticeRoutes());
+        List<RouteResult> told = HandedOverRoutes.withoutPlugin(offered.noticeRoutes());
         boolean refused = !leaveOutInvalid && !plan.leftOut().isEmpty();
         if (dryRun) {
             return new Imported(false, false, plan.results(), List.of(), told);
@@ -134,15 +129,9 @@ public class PolicyFiles {
         if (refused) {
             throw PolicyHandOver.refusal(plan);
         }
-        List<NoticeRoute> newRoutes = HandedOverRoutes.added(offered.noticeRoutes(), told);
-        if (!newRoutes.isEmpty()) {
-            routes.requireMayChange();
-        }
         if (!plan.added().isEmpty()) {
             requireUsable(plan);
-        }
-        if (!plan.added().isEmpty() || !newRoutes.isEmpty()) {
-            gatedImport(params(plan, newRoutes));
+            gatedImport(params(plan));
         }
         return new Imported(false, true, plan.results(), List.of(), told);
     }
@@ -196,9 +185,11 @@ public class PolicyFiles {
                         "Nothing was stored, because not every policy can be taken. "
                                 + new Plan(result.policies(), List.of(), Map.of()).problems());
             }
-            return new Imported(true, true, result.policies(), result.grants(), result.noticeRoutes());
+            return new Imported(
+                    true, true, result.policies(), result.grants(), routes.shown(result.noticeRoutes()));
         }
-        return new Imported(true, false, preview.policies(), preview.grants(), preview.noticeRoutes());
+        return new Imported(
+                true, false, preview.policies(), preview.grants(), routes.shown(preview.noticeRoutes()));
     }
 
     // ---- without a plugin ------------------------------------------------------------------------------
@@ -230,9 +221,7 @@ public class PolicyFiles {
                             "versions",
                             p.versions().size(),
                             "first",
-                            p.first(),
-                            "noticeRoutes",
-                            p.noticeRoutes().size()),
+                            p.first()),
                     false);
             return changes.run(event, () -> write(p), written -> written);
         });
@@ -252,31 +241,14 @@ public class PolicyFiles {
         if (!plan.leftOut().isEmpty()) {
             throw PolicyHandOver.refusal(plan);
         }
-        if (!plan.added().isEmpty()) {
-            requireUsable(plan);
-        }
+        requireUsable(plan);
         if (p.first()) {
             // One that was being held while the last policy was deleted could otherwise repeat its change now.
             requests.cancelBuiltIn(ApprovalPolicies.LEFT_OVER);
             log.info("approval-policies on: policies were imported");
         }
         plan.added().forEach(store::insert);
-        addRoutes(p.noticeRoutes());
-        return plan.added().size() + p.noticeRoutes().size();
-    }
-
-    /** All of them or nothing at all: what is approved is what each channel is told from now on. */
-    private void addRoutes(List<NoticeRoute> added) {
-        if (added.isEmpty()) {
-            return;
-        }
-        routes.requireMayChange();
-        List<RouteResult> taken = routes.take(null, added, actors.resolve().username());
-        if (!taken.stream().allMatch(result -> result.outcome() == RouteOutcome.NEW)) {
-            throw new StalePreviewException(
-                    "What a notification channel is told was changed in the meantime, so nothing was imported. Look at it"
-                            + " again.");
-        }
+        return plan.added().size();
     }
 
     /** What a policy that is created has to meet, for all of them together. */
@@ -304,9 +276,9 @@ public class PolicyFiles {
         }
     }
 
-    private PolicyImportParams params(Plan plan, List<NoticeRoute> newRoutes) {
+    private PolicyImportParams params(Plan plan) {
         Standing standing = standing(plan.added(), store.all());
-        return new PolicyImportParams(plan.added(), standing.newest(), standing.none(), newRoutes);
+        return new PolicyImportParams(plan.added(), standing.newest(), standing.none());
     }
 
     private static Standing standing(List<PolicyVersion> versions, List<PolicyVersion> all) {
@@ -318,8 +290,7 @@ public class PolicyFiles {
                         .map(id -> new SeenVersion(
                                 id, newest.containsKey(id) ? newest.get(id).version() : 0))
                         .toList(),
-                // Routes alone turn nothing on.
-                !versions.isEmpty() && newest.values().stream().allMatch(PolicyVersion::deleted));
+                newest.values().stream().allMatch(PolicyVersion::deleted));
     }
 
     /** What an import changes, policy by policy, for whoever approves it. */
@@ -336,15 +307,9 @@ public class PolicyFiles {
             rows.add(new DisplayRow(
                     "Policy \"" + version.policy().name() + "\"", said(now), decides ? said(version) : said(now)));
         });
-        if (!p.versions().isEmpty()) {
-            rows.add(DisplayRow.of(
-                    "Versions added, with the authors and times the file names",
-                    String.valueOf(p.versions().size())));
-        }
-        p.noticeRoutes().stream()
-                .map(routes::describe)
-                .forEach(route -> rows.add(
-                        new DisplayRow("Approval requests told to " + route.channel(), null, route.says())));
+        rows.add(DisplayRow.of(
+                "Versions added, with the authors and times the file names",
+                String.valueOf(p.versions().size())));
         return rows;
     }
 

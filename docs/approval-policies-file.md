@@ -79,8 +79,10 @@ or with a script to bring policies from an approval plugin that cannot hand them
 - **Without a plugin** it is a change of policies like any other. Once there is a policy, a second person approves it.
 - **`operationTypes`** translates what the plugin called its own operations. An entry replaces exactly that text in `types`.
 - **The same file again changes nothing.** A version that is here and says something else is refused.
-- **Routes** need `alert:write` as well. While a plugin decides they wait like the policies, and replace those imported before
-  for that plugin. A channel that has a route here keeps it. One that cannot be taken is named and holds nothing back.
+- **Routes** are taken only while a plugin decides, and need `alert:write` as well. They wait like the policies, and replace
+  those imported before for that plugin. A channel with a route that was made here keeps it. One that cannot be taken is
+  named and holds nothing back. Without a plugin, set them with `PUT /api/v1/approval-notice-routes/{channelId}`.
+- **Without `alert:read`** an export has no routes, and a dry run says nothing about channels.
 - **Limits:** 500 routes, 500 policies and 10,000 versions, with what waits already, and version numbers up to 1,000,000.
 - **One policy that cannot be taken holds back all,** unless `leaveOutInvalid` is true.
 - A request that waits for approval holds at most 64 KiB. Import a longer history in parts, the newest versions first.

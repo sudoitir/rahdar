@@ -15,7 +15,8 @@ record ApprovalRoute(UUID channelId, Facts facts, Instant updatedAt, String upda
      *
      * @param environmentIds empty means any; with {@code clusterIds} both have to match, as in an approval policy
      * @param standsAsideFor the plugin that tells this channel itself about what it holds, or {@code null}
-     * @param handedOver it came from that plugin and nobody changed it here, so it waits until the plugin is disabled
+     * @param handedOver it came from that plugin and nobody changed it here, so the plugin may still change it
+     * @param settled the plugin was disabled since, so the route has started and is this installation's
      */
     record Facts(
             List<ApprovalNoticeEvent> events,
@@ -23,7 +24,8 @@ record ApprovalRoute(UUID channelId, Facts facts, Instant updatedAt, String upda
             List<UUID> environmentIds,
             List<UUID> clusterIds,
             String standsAsideFor,
-            boolean handedOver) {
+            boolean handedOver,
+            boolean settled) {
 
         Facts {
             events = inOrder(events);
@@ -61,21 +63,30 @@ record ApprovalRoute(UUID channelId, Facts facts, Instant updatedAt, String upda
                     && clusterIds.equals(other.clusterIds);
         }
 
-        /** Whether it is this plugin's and still only its. */
+        /** Whether it came from this plugin and nobody changed it here. */
         boolean cameFrom(String pluginId) {
-            return handedOver && pluginId != null && pluginId.equals(standsAsideFor);
+            return handedOver && pluginId.equals(standsAsideFor);
+        }
+
+        Facts settledAs(boolean started) {
+            return new Facts(events, content, environmentIds, clusterIds, standsAsideFor, handedOver, started);
+        }
+
+        /** Whether it was handed over and never started. */
+        boolean waits() {
+            return handedOver && !settled;
         }
     }
 
     /**
      * Whether nothing is sent for this request, because the plugin that decides now tells the channel about it. It tells
-     * only about what it held. What it handed over does not speak before it is disabled, whoever held the request.
+     * only about what it held. What it handed over does not start before it is disabled, whoever held the request.
      *
      * @param decidingPlugin the plugin that decides now, or {@code null}
      */
     boolean silent(String decidingPlugin, HeldRequestChanged request) {
         return decidingPlugin != null
                 && decidingPlugin.equals(facts.standsAsideFor())
-                && (facts.handedOver() || decidingPlugin.equals(request.providerId()));
+                && (facts.waits() || decidingPlugin.equals(request.providerId()));
     }
 }

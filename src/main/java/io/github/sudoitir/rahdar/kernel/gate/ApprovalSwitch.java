@@ -33,7 +33,8 @@ public interface ApprovalSwitch {
      * @param openRequests what the plugin held and nobody finished, which is cancelled
      * @param handedOverAt when the plugin last handed over since it decides, or {@code null} when it did not. What it
      *     changed after that is not known
-     * @param noticeRoutes the channels that Rahdar tells about requests afterwards, as the plugin handed them over
+     * @param noticeRoutes the channels that are told about requests from then on, because the plugin did it until now; those
+     *     it handed over and those that were made here
      * @param follows stands for all of this but the open requests, word for word; {@link #requireReady} compares it
      */
     record Outlook(

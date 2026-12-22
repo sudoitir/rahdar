@@ -268,7 +268,8 @@ public class PolicySwitch implements ApprovalSwitch {
                 afterwards(handOver, staged, change),
                 handOver.isPresent() ? store.grants() : List.of(),
                 change,
-                handOver.isPresent() ? routes.waiting(plugin.id()) : List.of());
+                // Also without a hand-over: a route from before stands aside for the plugin until now.
+                routes.startingWithout(plugin.id()));
     }
 
     private static String digest(Situation now) {

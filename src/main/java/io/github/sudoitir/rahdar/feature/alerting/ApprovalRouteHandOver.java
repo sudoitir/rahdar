@@ -22,7 +22,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Takes the routes that come with a hand-over or a file. What a plugin hands over is stored beside the other routes and
+ * Takes the routes that a plugin, or a file on its behalf, hands over. What a plugin hands over is stored beside the other routes and
  * stands aside for that plugin, so it speaks from the commit that disables it and nothing has to be moved then. Not
  * gated, for the reasons the hand-over itself is not: it changes nothing yet, and the request to disable the plugin
  * shows it.
@@ -111,9 +111,12 @@ class ApprovalRouteHandOver implements ApprovalNoticeRoutes {
         if (now == null) {
             outcome = RouteOutcome.NEW;
         } else if (now.tellsTheSame(facts)) {
+            facts = now;
             outcome = RouteOutcome.UNCHANGED;
         } else {
             outcome = now.cameFrom(pluginId) ? RouteOutcome.CHANGED : RouteOutcome.KEPT_HERE;
+            // One that started once stays when the plugin gives up its hand-over.
+            facts = facts.settledAs(now.settled());
         }
         return new Planned(
                 new RouteResult(id, channel, outcome, outcome == RouteOutcome.KEPT_HERE ? KEPT : null), facts);
@@ -137,42 +140,39 @@ class ApprovalRouteHandOver implements ApprovalNoticeRoutes {
                         route.environmentIds(),
                         route.clusterIds(),
                         pluginId,
-                        pluginId != null));
+                        true,
+                        false));
     }
 
     @Override
     public void withdraw(String pluginId) {
-        store.forgetHandedOver(pluginId);
+        store.forgetWaiting(pluginId);
     }
 
     @Override
     public void settled(String pluginId) {
-        store.keepHandedOver(pluginId);
+        store.settle(pluginId);
     }
 
     @Override
-    public List<Described> waiting(String pluginId) {
+    public List<Described> startingWithout(String pluginId) {
         return store.all().stream()
-                .filter(routed -> routed.route().facts().cameFrom(pluginId))
+                .filter(routed -> pluginId.equals(routed.route().facts().standsAsideFor()))
                 .map(this::described)
                 .toList();
     }
 
     @Override
-    public Described describe(NoticeRoute route) {
-        String channel = channels.findById(route.channelId())
-                .map(NotificationChannelEntity::getName)
-                .orElse(route.channelId().toString());
-        return new Described(
-                route, channel, facts(route, null).map(rules::says).orElse("nothing"));
+    public List<NoticeRoute> all() {
+        return store.all().stream()
+                .filter(routed -> !routed.route().facts().waits())
+                .map(ApprovalRouteHandOver::route)
+                .toList();
     }
 
     @Override
-    public List<NoticeRoute> all() {
-        return store.all().stream()
-                .filter(routed -> !routed.route().facts().handedOver())
-                .map(ApprovalRouteHandOver::route)
-                .toList();
+    public boolean maySee() {
+        return permissions.can(AlertPermissions.ALERT_READ);
     }
 
     @Override
@@ -181,8 +181,8 @@ class ApprovalRouteHandOver implements ApprovalNoticeRoutes {
     }
 
     private Described described(Routed routed) {
-        return new Described(
-                route(routed), routed.channel(), rules.says(routed.route().facts()));
+        Facts facts = routed.route().facts();
+        return new Described(route(routed), routed.channel(), rules.says(facts), facts.waits());
     }
 
     private static NoticeRoute route(Routed routed) {

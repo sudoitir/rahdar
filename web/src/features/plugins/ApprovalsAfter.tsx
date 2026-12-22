@@ -54,6 +54,16 @@ export function ApprovalsAfter({
           </List>
         </>
       ) : null}
+      {approvals.noticeRoutes.length > 0 ? (
+        <>
+          <Text size="sm">These channels hear about requests from then on:</Text>
+          <List size="sm" aria-label="Channels that hear about requests">
+            {approvals.noticeRoutes.map((route) => (
+              <List.Item key={route.channelId}>{route.channel}</List.Item>
+            ))}
+          </List>
+        </>
+      ) : null}
       {open ? <Text size="sm">{open} will be cancelled.</Text> : null}
       {approvals.needsConfirmation ? (
         <Checkbox

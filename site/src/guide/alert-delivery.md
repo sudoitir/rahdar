@@ -91,7 +91,9 @@ ended. Choose it for each channel with `PUT /api/v1/approval-notice-routes/{chan
 - It needs `alert:write`, and once approvals are on, a second person approves the change.
 - Maintenance does not hold these messages back.
 - **If a plugin decides about approvals and tells your channels itself**, nothing changes until you make a route. A new
-  route for a channel that the plugin already uses stays silent until the plugin is disabled.
+  route for a channel that the plugin has used in the last 30 days stays silent until the plugin is disabled. That is read
+  from the delivery log, so with a shorter alert history check `alsoToldBy` and `standsAsideFor` yourself. What the plugin
+  has not sent when you disable it is lost: look at its last deliveries first.
 
 ## Test before you save
 

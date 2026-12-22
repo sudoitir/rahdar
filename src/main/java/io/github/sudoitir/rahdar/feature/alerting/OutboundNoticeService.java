@@ -65,8 +65,8 @@ public class OutboundNoticeService implements PluginScopedBeans {
         if (!channels.existsById(channelId)) {
             throw new IllegalArgumentException("Unknown notification channel " + channelId + ".");
         }
-        if (switchedOff(source)) {
-            log.info("A notice of the plugin {} is dropped, because the plugin is switched off", source);
+        if (replaced(source)) {
+            log.info("A notice of the approval provider {} is dropped, because it was disabled", source);
             return;
         }
         String payload = body(source, notice);
@@ -95,12 +95,13 @@ public class OutboundNoticeService implements PluginScopedBeans {
     }
 
     /**
-     * A plugin runs for a moment after it was disabled. What it did until then is taken over by others in that very commit
-     * (ADR-0302), and a notice it still sends about it would be the second one.
+     * An approval provider runs for a moment after it was disabled. Telling channels about its requests is taken over in that
+     * very commit (ADR-0302), and what it still sends about them would be the second notice. Any other plugin has nobody who
+     * takes over, so what it says last is sent.
      */
-    private boolean switchedOff(String source) {
+    private boolean replaced(String source) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM plugin_install WHERE id = ? AND status <> ALL (?::text[]))",
+                "SELECT EXISTS (SELECT 1 FROM plugin_install WHERE id = ? AND approval_provider AND status <> ALL (?::text[]))",
                 Boolean.class,
                 source,
                 DESIRED_ACTIVE));

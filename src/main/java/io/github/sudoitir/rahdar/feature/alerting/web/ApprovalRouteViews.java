@@ -21,8 +21,10 @@ public final class ApprovalRouteViews {
         SENDING,
         /** A plugin handed it over and still decides. It starts when the plugin is disabled. */
         WAITING,
-        /** The plugin that decides now tells the channel itself. */
-        STANDS_ASIDE
+        /** The plugin that decides now is left to tell the channel itself. */
+        STANDS_ASIDE,
+        /** The route is silent for a plugin that decides and does not run, so nobody tells the channel until it does. */
+        PLUGIN_NOT_RUNNING
     }
 
     public record ApprovalNoticeRouteView(
@@ -55,7 +57,8 @@ public final class ApprovalRouteViews {
                     nullable = true,
                     description =
                             "The plugin that decides now and has sent something to this channel in the last 30 days, although"
-                                    + " the route does not stand aside for it. The channel is probably told twice.")
+                                    + " the route does not stand aside for it. The channel is probably told twice. Null also when"
+                                    + " the delivery log is kept for a shorter time and shows nothing.")
             String alsoToldBy,
 
             @Schema(requiredMode = REQUIRED) Instant updatedAt,
@@ -83,7 +86,9 @@ public final class ApprovalRouteViews {
             @Schema(
                     description =
                             "The id of a plugin that tells this channel about approval requests itself. When absent, a changed"
-                                    + " route keeps what it has, and a new one stands aside for the plugin that decides now if"
-                                    + " that has sent something to this channel lately. Empty for none.")
+                                    + " route keeps what it has, and a new one stands aside for the plugin that decides now if the"
+                                    + " delivery log shows something it sent to this channel in the last 30 days. The log is kept as"
+                                    + " long as alert history. Empty for none. When that plugin is disabled, what it had not sent"
+                                    + " yet is lost, however much it is; only what is cancelled then is told by the route.")
             String standsAsideFor) {}
 }

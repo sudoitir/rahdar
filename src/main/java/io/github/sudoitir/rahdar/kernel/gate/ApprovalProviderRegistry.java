@@ -21,6 +21,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcOperations;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -94,11 +96,7 @@ public class ApprovalProviderRegistry implements PluginBridge {
      */
     public Optional<Armed> armed() {
         try {
-            Optional<Armed> plugin =
-                    jdbc
-                            .query(ARMED_SQL, (rs, row) -> new Armed(rs.getString(1), rs.getString(2)), DESIRED_ACTIVE)
-                            .stream()
-                            .findFirst();
+            Optional<Armed> plugin = armedPlugin(jdbc);
             if (plugin.isPresent()) {
                 return plugin;
             }
@@ -117,9 +115,29 @@ public class ApprovalProviderRegistry implements PluginBridge {
         return armed().map(Armed::id);
     }
 
-    /** The plugin that decides now, running or not; empty when the built-in provider or nobody does. */
+    private static Optional<Armed> armedPlugin(JdbcOperations jdbc) {
+        return jdbc
+                .query(ARMED_SQL, (rs, row) -> new Armed(rs.getString(1), rs.getString(2)), DESIRED_ACTIVE)
+                .stream()
+                .findFirst();
+    }
+
+    /**
+     * The plugin that decides now, running or not; empty when the built-in provider or nobody does.
+     *
+     * @throws ApprovalUnavailableException when that cannot be told
+     */
     public Optional<String> armedPluginId() {
-        return armed().filter(armed -> !armed.builtIn()).map(Armed::id);
+        try {
+            return armedPluginId(jdbc);
+        } catch (DataAccessException e) {
+            throw new ApprovalUnavailableException("Which plugin decides about approvals could not be told.", e);
+        }
+    }
+
+    /** The same by the caller's own means, such as with a time limit, and by one read of the plugin's row alone. */
+    public static Optional<String> armedPluginId(JdbcOperations jdbc) {
+        return armedPlugin(jdbc).map(Armed::id);
     }
 
     /** The permission the {@link #armed()} provider's approvers hold; empty when no provider is armed. */

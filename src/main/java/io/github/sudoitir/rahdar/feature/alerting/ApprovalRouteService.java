@@ -66,26 +66,12 @@ public class ApprovalRouteService {
 
     // ---- reading -------------------------------------------------------------------------------
 
-    /** By the name of the channel. {@code after} is the channel of the last one of the page before. */
+    /** By the name of the channel. There is at most one for each channel, so it is always one page. */
     @PreAuthorize(ALERT_READ)
-    public CursorPage<ApprovalNoticeRouteView> list(UUID after, int size) {
+    public CursorPage<ApprovalNoticeRouteView> list() {
         List<Routed> all = store.all();
-        int from = 0;
-        if (after != null) {
-            from = 1 + all.stream().map(routed -> routed.route().channelId()).toList().indexOf(after);
-            if (from == 0) {
-                throw new IllegalArgumentException("cursor names a route that is gone; start from the first page.");
-            }
-        }
-        int to = Math.min(from + size, all.size());
-        List<Routed> page = all.subList(from, to);
-        String deciding = providers.armedPluginId().orElse(null);
-        Set<UUID> told = deciding == null ? Set.of() : store.toldBy(deciding);
-        return CursorPage.of(
-                        page,
-                        size,
-                        to < all.size() ? page.getLast().route().channelId().toString() : null)
-                .map(routed -> view(routed, deciding, told));
+        Beside beside = beside();
+        return CursorPage.of(all, all.size(), null).map(routed -> view(routed, beside));
     }
 
     @PreAuthorize(ALERT_READ)
@@ -94,19 +80,28 @@ public class ApprovalRouteService {
     }
 
     private ApprovalNoticeRouteView view(UUID channelId) {
-        Routed routed = store.find(channelId).orElseThrow(() -> noRoute(channelId));
-        String deciding = providers.armedPluginId().orElse(null);
-        return view(routed, deciding, deciding == null ? Set.of() : store.toldBy(deciding));
+        return view(store.find(channelId).orElseThrow(() -> noRoute(channelId)), beside());
     }
 
-    private static ApprovalNoticeRouteView view(Routed routed, String deciding, Set<UUID> told) {
+    /**
+     * The plugin that decides now, or none.
+     *
+     * @param runs whether it can tell anybody anything
+     * @param told the channels it sent something to lately
+     */
+    private record Beside(String plugin, boolean runs, Set<UUID> told) {}
+
+    private Beside beside() {
+        return providers
+                .armedPluginId()
+                .map(plugin -> new Beside(plugin, store.runs(plugin), store.toldBy(plugin)))
+                .orElseGet(() -> new Beside(null, false, Set.of()));
+    }
+
+    private static ApprovalNoticeRouteView view(Routed routed, Beside beside) {
         ApprovalRoute route = routed.route();
         Facts facts = route.facts();
-        boolean aside = deciding != null && deciding.equals(facts.standsAsideFor());
-        RouteState state = RouteState.SENDING;
-        if (aside) {
-            state = facts.handedOver() ? RouteState.WAITING : RouteState.STANDS_ASIDE;
-        }
+        boolean aside = beside.plugin() != null && beside.plugin().equals(facts.standsAsideFor());
         return new ApprovalNoticeRouteView(
                 route.channelId(),
                 routed.channel(),
@@ -116,11 +111,18 @@ public class ApprovalRouteService {
                 facts.content(),
                 facts.environmentIds(),
                 facts.clusterIds(),
-                state,
+                aside ? asideState(facts, beside) : RouteState.SENDING,
                 facts.standsAsideFor(),
-                !aside && told.contains(route.channelId()) ? deciding : null,
+                !aside && beside.told().contains(route.channelId()) ? beside.plugin() : null,
                 route.updatedAt(),
                 route.updatedBy());
+    }
+
+    private static RouteState asideState(Facts facts, Beside beside) {
+        if (!beside.runs()) {
+            return RouteState.PLUGIN_NOT_RUNNING;
+        }
+        return facts.waits() ? RouteState.WAITING : RouteState.STANDS_ASIDE;
     }
 
     // ---- asking for a change -------------------------------------------------------------------
@@ -146,6 +148,7 @@ public class ApprovalRouteService {
                 request.environmentIds(),
                 request.clusterIds(),
                 standsAside(channelId, request.standsAsideFor(), before),
+                false,
                 false);
         requireAcceptable(after, before);
         return new RouteSetParams(channelId, channel.getName(), before, after);
@@ -160,7 +163,7 @@ public class ApprovalRouteService {
 
     /**
      * The plugin that tells the channel itself. When nobody says, one that decides now and has sent something to this
-     * channel lately is taken to: its requests would be told twice.
+     * channel lately is taken to: its requests would be told twice. The delivery log shows no more than is kept of it.
      */
     private String standsAside(UUID channelId, String asked, Facts before) {
         String stays = before == null ? null : before.standsAsideFor();

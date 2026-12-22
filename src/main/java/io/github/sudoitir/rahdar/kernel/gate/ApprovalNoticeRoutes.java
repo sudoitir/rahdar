@@ -14,33 +14,33 @@ import java.util.List;
  */
 public interface ApprovalNoticeRoutes {
 
-    /** A route in words, for whoever approves what brings it. */
-    record Described(NoticeRoute route, String channel, String says) {}
-
     /**
-     * What {@link #take} would do.
+     * A route in words, for whoever approves what starts it.
      *
-     * @param pluginId the plugin they come from, whose earlier routes these replace; {@code null} for a file without one,
-     *     which only adds
+     * @param waits whether the plugin handed it over and it never started yet, so that a withdrawal forgets it
      */
+    record Described(NoticeRoute route, String channel, String says, boolean waits) {}
+
+    /** What {@link #take} would do. The routes replace those that came from the plugin before. */
     List<RouteResult> plan(String pluginId, List<NoticeRoute> routes);
 
     /** Stores the routes that can be taken. One that somebody made or changed here is never overwritten. */
     List<RouteResult> take(String pluginId, List<NoticeRoute> routes, String by);
 
-    /** Forgets what the plugin handed over and nobody changed here since. */
+    /** Forgets what the plugin handed over and that never started. */
     void withdraw(String pluginId);
 
-    /** The plugin was disabled: what it handed over belongs to this installation, and a later withdrawal leaves it. */
+    /** The plugin was disabled: what it handed over has started, and a later withdrawal leaves it. */
     void settled(String pluginId);
 
-    /** What the plugin handed over and that speaks once it is disabled, by channel name. */
-    List<Described> waiting(String pluginId);
+    /** Every route that is silent for this plugin and speaks once it is disabled, by channel name, whoever made it. */
+    List<Described> startingWithout(String pluginId);
 
-    Described describe(NoticeRoute route);
-
-    /** Every route but those that wait, by channel name. */
+    /** Every route but those that never started, by channel name. */
     List<NoticeRoute> all();
+
+    /** Whether whoever is signed in may see channels and routes. */
+    boolean maySee();
 
     /** Whether whoever is signed in may change routes. */
     boolean mayChange();

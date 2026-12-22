@@ -17,7 +17,7 @@ import java.util.UUID;
  * the permissions of the previous version still count.
  *
  * <p>Notification routes can come along ({@link Policies#noticeRoutes}). Rahdar tells their channels from the moment the
- * plugin is disabled, and until then the plugin goes on doing it: a plugin that is disabled sends no notices any more.
+ * plugin is disabled, and until then the plugin goes on doing it: what it queues after it was disabled is dropped, and what it had not queued yet is lost.
  */
 @PluginApi
 public interface ApprovalHandOver {
@@ -46,7 +46,7 @@ public interface ApprovalHandOver {
      *     administrator should manage them here. The one of its approvers is known from {@code plugin.json}
      * @param leaveOutInvalid take the other policies when one cannot be taken. Disabling the plugin then asks for an
      *     explicit confirmation, because what that one held runs unheld
-     * @param noticeRoutes every route there is, which replaces those handed over before; {@code null} says nothing about
+     * @param noticeRoutes every route there is, which replaces those handed over before and not changed here since; {@code null} says nothing about
      *     routes and leaves them. One that cannot be taken holds nothing back
      */
     @PluginApi
