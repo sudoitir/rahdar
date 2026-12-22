@@ -1,10 +1,8 @@
 import { useState } from 'react';
 import { Text } from '@mantine/core';
 
-import type { ApiError } from '../../kernel/api/request.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { useClusterSystem } from '../../kernel/shell/useClusterSystem.ts';
-import { heldOf } from '../../ui/held.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -24,6 +22,7 @@ import {
 } from './api.ts';
 import { ruleColumns } from './columns.ts';
 import { RuleForm } from './RuleForm.tsx';
+import { changedMeanwhile } from './words.ts';
 
 const ADD: ActionVerb = { verb: 'Add', past: 'Added', progressive: 'Adding' };
 const SAVE: ActionVerb = { verb: 'Save', past: 'Saved', progressive: 'Saving' };
@@ -49,9 +48,6 @@ function withEnabled(r: AlertRuleView, enabled: boolean): AlertRuleRequest {
     channelIds: r.channelIds,
   };
 }
-
-/** Someone else changed the rule after this page read it, so nothing was changed. */
-const changedMeanwhile = (error: ApiError): boolean => !heldOf(error) && error.type.endsWith('stale-preview');
 
 /** The channels a deleted rule would have notified, in words. */
 function channelsPhrase(count: number): string {

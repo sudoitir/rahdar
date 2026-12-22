@@ -22,6 +22,7 @@ import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import {
   useCreateNotificationChannel,
+  useReadChannelsAgain,
   useTestChannelConfig,
   useUpdateNotificationChannel,
   type ChannelTestResultView,
@@ -41,6 +42,7 @@ import {
   type ChannelFields,
   type ChannelKind,
 } from './channelKinds.ts';
+import { changedMeanwhile } from './words.ts';
 import classes from './Alerting.module.css';
 
 const ADD: ActionVerb = { verb: 'Add', past: 'Added', progressive: 'Adding' };
@@ -83,6 +85,33 @@ export function ChannelEditor({
   channel: NotificationChannelView | null;
   onClose: () => void;
 }>) {
+  const readAgain = useReadChannelsAgain();
+  // What the channel became when someone else changed it while this form was open.
+  const [latest, setLatest] = useState<{
+    of: NotificationChannelView;
+    now: NotificationChannelView;
+    times: number;
+  } | null>(null);
+  const shown = latest !== null && latest.of === channel ? latest.now : channel;
+
+  /** Fills the form with the channel as it is now, so the old values can never be saved over it. */
+  const changed = async (name: string, error: ApiError) => {
+    const now = await readAgain().then(
+      (channels) => channels.find((c) => c.id === channel?.id),
+      () => undefined,
+    );
+    if (channel && now) setLatest((last) => ({ of: channel, now, times: (last?.times ?? 0) + 1 }));
+    else onClose();
+    notify.settle(error, {
+      action: SAVE,
+      subject: `channel "${name}"`,
+      cause: 'Someone else changed this channel in the meantime.',
+      next: now
+        ? 'The form now shows the channel as it is. Make your change again.'
+        : 'Look at the list of channels before you try again.',
+    });
+  };
+
   return (
     <Modal
       opened={opened}
@@ -90,8 +119,15 @@ export function ChannelEditor({
       title={channel ? `Edit ${channel.name}` : 'Add a notification channel'}
       size="lg"
     >
-      {/* Remounted per channel, so the form never shows a previous channel's values. */}
-      {opened ? <ChannelForm key={channel?.id ?? 'new'} channel={channel} onClose={onClose} /> : null}
+      {/* Remounted per channel and when it was read again, so the form never shows previous values. */}
+      {opened ? (
+        <ChannelForm
+          key={`${shown?.id ?? 'new'} ${latest?.times ?? 0}`}
+          channel={shown}
+          onClose={onClose}
+          onChangedMeanwhile={changed}
+        />
+      ) : null}
     </Modal>
   );
 }
@@ -188,9 +224,11 @@ function PagerDutyFields({ form }: KindFieldsProps) {
 function ChannelForm({
   channel,
   onClose,
+  onChangedMeanwhile,
 }: Readonly<{
   channel: NotificationChannelView | null;
   onClose: () => void;
+  onChangedMeanwhile: (name: string, error: ApiError) => Promise<void>;
 }>) {
   const editing = channel !== null;
   const hasSecret = channel?.hasSecret ?? false;
@@ -279,7 +317,8 @@ function ChannelForm({
           next: '',
           onHeld: onClose,
         });
-      } else rejected(e);
+      } else if (channel && changedMeanwhile(e)) void onChangedMeanwhile(channel.name, e);
+      else rejected(e);
     };
     if (channel) {
       update.mutate({ channelId: channel.id, body }, { onSuccess: done, onError: failed });

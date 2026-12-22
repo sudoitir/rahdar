@@ -4,6 +4,7 @@ import { Notifications, notifications } from '@mantine/notifications';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { paged } from '../../kernel/api/paging.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { ChannelEditor, TestOutcome } from './ChannelEditor.tsx';
@@ -451,6 +452,45 @@ describe('TestOutcome', () => {
     );
     expect(screen.getByText('HTTP 404')).toBeInTheDocument();
     expect(screen.getByText(/Retrying will not help/)).toBeInTheDocument();
+  });
+});
+
+describe('ChannelEditor: changed by someone else', () => {
+  const stale = () =>
+    HttpResponse.json({ type: 'https://x/problems/stale-preview', title: 'Stale', status: 412 }, { status: 412 });
+
+  it('shows the channel as it is now, and never the old form', async () => {
+    const theirs = channel({ name: 'ops-theirs', config: '{"url":"https://alerts.example.com/theirs"}' });
+    server.use(
+      http.put('*/api/v1/channels/ch1', stale),
+      http.get('*/api/v1/channels', () => HttpResponse.json(paged([theirs]))),
+    );
+    const { user, onClose } = setup(channel());
+    const d = await dialog();
+    const name = d.getByLabelText(/^Name/);
+    await user.clear(name);
+    await fill(user, name, 'ops-mine');
+
+    await user.click(d.getByRole('button', { name: /^Save/ }));
+
+    expect(await screen.findByText(/Someone else changed this channel in the meantime/)).toBeInTheDocument();
+    const again = await dialog();
+    expect(again.getByLabelText(/^Name/)).toHaveValue('ops-theirs');
+    expect(again.getByLabelText(/^Receiver URL/)).toHaveValue('https://alerts.example.com/theirs');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('closes when the channel is gone', async () => {
+    server.use(
+      http.put('*/api/v1/channels/ch1', stale),
+      http.get('*/api/v1/channels', () => HttpResponse.json(paged([]))),
+    );
+    const { user, onClose } = setup(channel());
+
+    await user.click((await dialog()).getByRole('button', { name: /^Save/ }));
+
+    expect(await screen.findByText(/Look at the list of channels/)).toBeInTheDocument();
+    expect(onClose).toHaveBeenCalled();
   });
 });
 
