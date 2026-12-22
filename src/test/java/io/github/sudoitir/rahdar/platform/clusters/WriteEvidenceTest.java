@@ -100,6 +100,25 @@ class WriteEvidenceTest extends PostgresIntegrationTest {
         assertThat(evidence.refusals(cluster)).isEmpty();
     }
 
+    /** A node that stops answering keeps its last known role, so only its partner shows that it no longer serves. */
+    @Test
+    void aRefusalOfACrashedNodeCountsUntilItsPartnerServes() {
+        UUID backup = node("b");
+        jdbc.update("UPDATE broker_node SET native_node_id = 'pair' WHERE cluster_id = ?", cluster);
+        jdbc.update("UPDATE broker_node SET active = false WHERE id = ?", backup);
+        jdbc.update("UPDATE broker_node SET active = true WHERE id = ?", node);
+        evidence.recordWriteRefused(cluster, node, DIVERTS, "no");
+
+        jdbc.update("UPDATE broker_node SET last_error = 'no answer' WHERE id = ?", node);
+        assertThat(evidence.refusals(cluster)).containsOnlyKeys(DIVERTS);
+
+        jdbc.update("UPDATE broker_node SET active = true WHERE id = ?", backup);
+        assertThat(evidence.refusals(cluster)).isEmpty();
+
+        evidence.recordWriteRefused(cluster, backup, DIVERTS, "no");
+        assertThat(evidence.refusals(cluster)).containsOnlyKeys(DIVERTS);
+    }
+
     @Test
     void anAccountABridgeUsesOnAnotherBrokerIsNotTheConnections() {
         account("MANAGEMENT", "first");

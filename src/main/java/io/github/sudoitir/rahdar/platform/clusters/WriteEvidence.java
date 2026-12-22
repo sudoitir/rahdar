@@ -22,7 +22,8 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>No probe writes to a broker to find out what the account may do, so the answer is remembered from the writes made
  * anyway. A success shows that the connection can change the broker at all. A refusal shows less: that the broker does not
  * let the account do that one thing, on the node that said so. So a refusal is kept for that node and the feature the write
- * acted through and says nothing about another, and a write of the feature that the node applies removes it. No record means unknown, which offers the operation.
+ * acted through and says nothing about another, and a write of the feature that the node applies removes it. No record
+ * means unknown, which offers the operation.
  *
  * <p>Only a refusal of the account may be recorded. An unreachable broker or a rejected argument says nothing about it.
  */
@@ -62,7 +63,8 @@ public class WriteEvidence {
 
     /**
      * The features the broker refuses the account, each with what it last said: those some serving node has refused. A
-     * node known not to serve takes no writes, so after a failover its refusal waits until it serves again. A refusal of
+     * node known not to serve takes no writes, so after a failover its refusal waits until it serves again. A node that
+     * crashed keeps its last known role, so it does not count either while its partner serves in its place. A refusal of
      * an account the connection no longer uses does not count: a replica of the previous release edits a connection
      * without removing it.
      */
@@ -71,8 +73,11 @@ public class WriteEvidence {
         Map<String, String> out = new HashMap<>();
         jdbc.query(
                 "SELECT r.feature, r.reason FROM cluster_feature_refusal r JOIN broker_node n ON n.id = r.node_id"
-                        + " WHERE n.cluster_id = :cluster AND n.active IS DISTINCT FROM false AND r.account = "
-                        + ACCOUNT + " ORDER BY r.refused_at",
+                        + " WHERE n.cluster_id = :cluster AND n.active IS DISTINCT FROM false"
+                        + " AND NOT (n.last_error IS NOT NULL AND EXISTS (SELECT 1 FROM broker_node other"
+                        + " WHERE other.cluster_id = n.cluster_id AND other.native_node_id = n.native_node_id"
+                        + " AND other.id <> n.id AND other.active AND other.last_error IS NULL))"
+                        + " AND r.account = " + ACCOUNT + " ORDER BY r.refused_at",
                 Map.of(CLUSTER, clusterId),
                 rs -> {
                     out.put(rs.getString(FEATURE), rs.getString("reason"));
