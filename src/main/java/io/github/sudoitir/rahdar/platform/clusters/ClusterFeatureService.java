@@ -207,7 +207,7 @@ public class ClusterFeatureService {
             }
         } catch (RuntimeException e) {
             log.warn("The feature ledger of cluster {} could not be assessed: {}", clusterId, e.toString());
-            markStaleAfterFailure(clusterId);
+            markStaleIfPossible(clusterId);
         } finally {
             running.remove(clusterId);
             if (again.remove(clusterId)) {
@@ -216,8 +216,8 @@ public class ClusterFeatureService {
         }
     }
 
-    /** The database may be what failed. Then the ledger keeps its last state until the next pass, which marks it. */
-    private void markStaleAfterFailure(UUID clusterId) {
+    /** The database may be what failed, and an assessment runs on a thread where nothing catches what it throws. */
+    private void markStaleIfPossible(UUID clusterId) {
         try {
             if (store.markStale(clusterId)) {
                 hub.publish(clusterId, TOPIC);

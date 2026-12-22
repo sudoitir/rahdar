@@ -144,7 +144,7 @@ configuration server وجود ندارد.
 
 PostgreSQL، با schemaای که Liquibase مالکش است و هنگام راه‌اندازی migrate می‌شود. Rahdar به‌جای تولید DDL، mapping را در زمان boot با schema‌ی migrate‌شده می‌سنجد، پس schemaای که از مسیر خارج شده باشد بلند و آشکار شکست می‌خورد و بی‌صدا رد نمی‌شود.
 
-Rahdar روی PostgreSQL 18 مدیریت‌شده یا highly available که خودش اداره نمی‌کند هم کار می‌کند، در schemaای که شما انتخاب می‌کنید (`currentSchema` در JDBC URL) و با نقشی که superuser نیست. هنگام boot نسخه، دسترسی‌ها و اینکه اتصال session خودش را حفظ می‌کند بررسی می‌شود (پس pooler باید در حالت session باشد)، و اگر چیزی کم باشد راه‌اندازی با نام راه‌حل رد می‌شود. راهنمای [اجرای Rahdar روی PostgreSQL خارجی](/reference/external-database) (English) دسترسی‌ها، TLS، poolerها، URLهای failover (`targetServerType=primary`) و بودجه‌ی اتصال را پوشش می‌دهد.
+Rahdar روی PostgreSQL نسخه‌ی 18 یا بالاتر، مدیریت‌شده یا highly available که خودش اداره نمی‌کند هم کار می‌کند، در schemaای که شما انتخاب می‌کنید (`currentSchema` در JDBC URL) و با نقشی که superuser نیست. هنگام boot نسخه، دسترسی‌ها و اینکه اتصال session خودش را حفظ می‌کند بررسی می‌شود (پس pooler باید در حالت session باشد)، و اگر چیزی کم باشد راه‌اندازی با نام راه‌حل رد می‌شود. راهنمای [اجرای Rahdar روی PostgreSQL خارجی](/reference/external-database) (English) دسترسی‌ها، TLS، poolerها، URLهای failover (`targetServerType=primary`) و بودجه‌ی اتصال را پوشش می‌دهد.
 
 یک read replica اختیاری، تا وقتی به‌اندازه‌ی کافی به primary نزدیک باشد، خواندن‌های سنگین تاریخچه و خروجی‌گرفتن‌ها را جواب می‌دهد، و در غیر این صورت primary جواب می‌دهد:
 

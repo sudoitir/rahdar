@@ -42,7 +42,7 @@ class OtlpLogExport {
             otlpAppender.setContext(logs);
             otlpAppender.setName("OTLP");
             // A console error report carries its fields in the MDC (ADR-0271); the appender copies none by default.
-            otlpAppender.setCaptureMdcAttributes(
+            otlpAppender.setMdcAttributesIncluded(
                     "console.kind,console.route,console.user,console.clientBuild,console.serverBuild,console.browser,"
                             + "console.userAgent,console.repeats,console.occurredAt,console.staleTab,replica.id");
             otlpAppender.start();

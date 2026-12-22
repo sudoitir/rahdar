@@ -589,9 +589,9 @@ class SqlStreamControllerLifecycleTest {
     }
 
     @Test
-    void aTailStoppedWhileItIsStartingDoesNotGoOnReading() throws Exception {
+    void aTailStoppedWhileItIsStillStartingIsStopped() throws Exception {
         SqlTailPoller.Tail tail = mock(SqlTailPoller.Tail.class);
-        when(tailPoller.start(any(EstatePlan.class), any(), any())).thenAnswer(i -> {
+        when(tailPoller.start(any(EstatePlan.class), any(), any())).thenAnswer(_ -> {
             ArgumentCaptor<Runnable> onStop = ArgumentCaptor.forClass(Runnable.class);
             verify(running).register(eq(queryId), eq("me"), any(Token.class), onStop.capture());
             onStop.getValue().run();
@@ -599,8 +599,9 @@ class SqlStreamControllerLifecycleTest {
         });
         coordinatorReports((events, token) -> new Done(Status.COMPLETE, null, 0));
 
-        body(open(issue(SqlController.KIND_TAIL, "TAIL").toString()));
+        String body = body(open(issue(SqlController.KIND_TAIL, "TAIL").toString()));
 
+        assertThat(body).contains("\"bound\":\"USER\"");
         verify(tail, timeout(5000).atLeastOnce()).stop();
     }
 

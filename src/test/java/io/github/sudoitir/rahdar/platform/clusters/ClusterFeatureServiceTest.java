@@ -7,7 +7,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -138,6 +137,21 @@ class ClusterFeatureServiceTest {
     }
 
     @Test
+    void anAssessmentWithoutADatabaseEndsQuietlyAndTheNextOneRuns() {
+        reads(FeatureState.AVAILABLE, true);
+        when(store.load(cluster)).thenThrow(new IllegalStateException("no database"));
+        when(store.markStale(cluster)).thenThrow(new IllegalStateException("no database"));
+
+        // It runs on a thread of its own, where nothing would catch what it throws.
+        assertThatCode(() -> service.assess(cluster, Cause.EVENT)).doesNotThrowAnyException();
+
+        org.mockito.Mockito.reset(store);
+        when(store.load(cluster)).thenReturn(Optional.empty());
+        service.assess(cluster, Cause.EVENT);
+        assertThat(saved().getFirst().state()).isEqualTo(FeatureState.AVAILABLE);
+    }
+
+    @Test
     void anEventThatArrivesDuringAPassRunsOneMorePassWhenItEnds() {
         storedLedger(FeatureState.AVAILABLE, false);
         when(store.save(eq(cluster), any(), any())).thenReturn(false);
@@ -189,18 +203,6 @@ class ClusterFeatureServiceTest {
         verify(store, never()).save(any(), any(), any());
         verify(store).markStale(cluster);
         verify(hub).publish(cluster, "features");
-    }
-
-    @Test
-    void aDatabaseThatIsAwayEndsThePassAndTheNextOneRuns() {
-        when(store.load(cluster)).thenThrow(new IllegalStateException("the database is away"));
-        when(store.markStale(cluster)).thenThrow(new IllegalStateException("the database is away"));
-        reads(FeatureState.AVAILABLE, true);
-
-        assertThatCode(() -> service.assess(cluster, Cause.EVENT)).doesNotThrowAnyException();
-        service.assess(cluster, Cause.EVENT);
-
-        verify(store, times(2)).load(cluster);
     }
 
     @Test

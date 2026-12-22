@@ -142,7 +142,10 @@ server:
   # internal-proxies may set the client address (X-Forwarded-For) and scheme; the sign-in
   # throttle, the audit trail and session facts all use the resolved address, so a client
   # that is not a trusted proxy cannot forge its way past the throttle (ADR-0144).
-  forward-headers-strategy: native
+  request:
+    header:
+      forwarded:
+        strategy: web-server
   tomcat:
     remoteip:
       # Java regex matched against the peer's address. The default trusts loopback and the

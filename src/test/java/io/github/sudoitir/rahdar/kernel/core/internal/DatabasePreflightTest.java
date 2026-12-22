@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.rahdar.support.PostgresImage;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
@@ -31,7 +32,7 @@ class DatabasePreflightTest {
 
     @Test
     void aSessionStableServerPassesAndAPoolThatCannotFitIsOnlyAWarning() throws Exception {
-        try (PostgreSQLContainer<?> current = new PostgreSQLContainer<>("postgres:18-alpine")
+        try (PostgreSQLContainer<?> current = new PostgreSQLContainer<>(PostgresImage.NAME)
                         .withCommand("postgres", "-c", "max_connections=20");
                 Connection connection = connect(current)) {
             assertThat(DatabasePreflight.check(connection, 4)).isEmpty();
@@ -47,7 +48,7 @@ class DatabasePreflightTest {
 
     @Test
     void aServerTimeoutBelowRahdarsIsAWarning() throws Exception {
-        try (PostgreSQLContainer<?> current = new PostgreSQLContainer<>("postgres:18-alpine")
+        try (PostgreSQLContainer<?> current = new PostgreSQLContainer<>(PostgresImage.NAME)
                         .withCommand("postgres", "-c", "statement_timeout=5s");
                 Connection connection = connect(current)) {
             try (Statement set = connection.createStatement()) {

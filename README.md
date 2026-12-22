@@ -67,7 +67,7 @@ docker run -p 8080:8080 \
 
 </details>
 
-Rahdar runs on a managed or highly available PostgreSQL 18 too, in a schema of your choosing and as a role that
+Rahdar runs on a managed or highly available PostgreSQL (18 or later) too, in a schema of your choosing and as a role that
 is not a superuser: see [Running Rahdar on an external PostgreSQL](docs/external-database.md).
 
 Every variable, what a reverse proxy needs for the SSE stream, and how to recover a lost
@@ -243,7 +243,7 @@ which also lists what each size carries and what degrades first). Sizes per host
 | | Minimum | Recommended |
 | --- | --- | --- |
 | **Rahdar node** (single instance, or each replica of a replicated deployment) | 2 vCPU, 2 GB | 4 vCPU, 4 GB |
-| **PostgreSQL 18** (single instance, or the shared server of a replicated deployment) | 2 vCPU, 2 GB, SSD | 4 vCPU, 4 GB, SSD |
+| **PostgreSQL 18 or 19** (single instance, or the shared server of a replicated deployment) | 2 vCPU, 2 GB, SSD | 4 vCPU, 4 GB, SSD |
 
 A replicated deployment runs two or more Rahdar nodes of that size on one Postgres of that size. The minimum is the observed peak (a Rahdar
 replica 1.3 GiB and about 1.2 cores, Postgres 0.6 GB and one core) with little headroom, derived from the runs on the

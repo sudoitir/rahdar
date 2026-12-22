@@ -232,7 +232,12 @@ public class SqlStreamController {
     private void followLive(EstatePlan plan, Session session) {
         session.tailing = true;
         Map<UUID, SqlTailPoller.Tail> started = tailPoller.start(plan, session::listener, session::mayTail);
-        session.follow(started);
+        session.tails.putAll(started);
+        if (session.ended.get() || session.cancelled) {
+            // Stopped or disconnected while the tails were starting, before the session knew them.
+            session.stopTails();
+            return;
+        }
         // The static rows are already on the client. Advancing the mark past them is what stops the first poll
         // from sending every one of them again.
         session.staticRows.forEach((clusterId, rows) -> {
@@ -305,7 +310,6 @@ public class SqlStreamController {
         private final Map<UUID, Long> tailClearRows = new ConcurrentHashMap<>();
         private final Map<UUID, List<QueryResult.Row>> staticRows = new ConcurrentHashMap<>();
         private final Map<UUID, SqlTailPoller.Tail> tails = new ConcurrentHashMap<>();
-        private volatile boolean tailsStopped;
         private final Map<UUID, SqlTailPoller.TailStatus> tailStatus = new ConcurrentHashMap<>();
         private final Set<UUID> tailEnded = ConcurrentHashMap.newKeySet();
         private final AtomicReference<Done> done = new AtomicReference<>();
@@ -543,20 +547,6 @@ public class SqlStreamController {
             }
         }
 
-        /** Takes over the tails that were just started. A stream that ended meanwhile stops them again. */
-        void follow(Map<UUID, SqlTailPoller.Tail> started) {
-            tails.putAll(started);
-            if (tailsStopped) {
-                stopTails();
-            }
-        }
-
-        /** Marked before the tails are read, so one that is added at the same moment is stopped by one side or the other. */
-        private void stopTails() {
-            tailsStopped = true;
-            tails.values().forEach(SqlTailPoller.Tail::stop);
-        }
-
         /** A tail ends STOPPED: by its owner ({@code USER}), by its lifetime ({@code LIFETIME}), or with no bound. */
         void finishTail(String bound) {
             stopTails();
@@ -568,6 +558,13 @@ public class SqlStreamController {
                                     .mapToLong(ClusterEvent::matched)
                                     .sum()),
                     bound);
+            // Again now that the session has ended: a tail recorded in between is seen here, and one recorded later
+            // is stopped by followLive.
+            stopTails();
+        }
+
+        private void stopTails() {
+            tails.values().forEach(SqlTailPoller.Tail::stop);
         }
 
         /** Sends the last word, audits the search and closes the stream. Once only. */

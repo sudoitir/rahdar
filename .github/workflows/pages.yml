@@ -44,7 +44,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
@@ -104,6 +104,6 @@ jobs:
           sparse-checkout: site/scripts
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
       - name: The deployed site answers as built
         run: node --experimental-strip-types site/scripts/smoke-live.ts https://rahdar.dev/ --sha "$GITHUB_SHA"

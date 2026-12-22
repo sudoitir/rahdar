@@ -13,7 +13,6 @@ import java.util.TreeMap;
 import java.util.function.Function;
 import javax.crypto.SecretKey;
 import org.springframework.beans.factory.DisposableBean;
-import org.springframework.http.client.ClientHttpRequestFactory;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.vault.authentication.AppRoleAuthentication;
@@ -25,13 +24,12 @@ import org.springframework.vault.authentication.KubernetesAuthentication;
 import org.springframework.vault.authentication.KubernetesAuthenticationOptions;
 import org.springframework.vault.authentication.LifecycleAwareSessionManager;
 import org.springframework.vault.authentication.TokenAuthentication;
-import org.springframework.vault.client.VaultClients;
+import org.springframework.vault.client.VaultClient;
 import org.springframework.vault.client.VaultEndpoint;
 import org.springframework.vault.core.VaultTemplate;
 import org.springframework.vault.core.VaultVersionedKeyValueTemplate;
 import org.springframework.vault.support.VaultMetadataResponse;
 import org.springframework.vault.support.Versioned;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * Keys from a Vault KV version 2 secret: each version that is neither deleted nor destroyed and has a {@code kek}
@@ -116,15 +114,16 @@ class VaultKeyProvider implements KeyProvider, DisposableBean {
 
     private synchronized VaultVersionedKeyValueTemplate template() {
         if (kv == null) {
-            VaultEndpoint endpoint = VaultEndpoint.from(URI.create(config.uri()));
-            var requests = new JdkClientHttpRequestFactory();
+            VaultClient client = VaultClient.builder()
+                    .endpoint(VaultEndpoint.from(URI.create(config.uri())))
+                    .requestFactory(new JdkClientHttpRequestFactory())
+                    .build();
             scheduler = new ThreadPoolTaskScheduler();
             scheduler.setDaemon(true);
             scheduler.setThreadNamePrefix("vault-session-");
             scheduler.initialize();
-            session = new LifecycleAwareSessionManager(
-                    authentication(endpoint, requests), scheduler, VaultClients.createRestTemplate(endpoint, requests));
-            kv = new VaultVersionedKeyValueTemplate(new VaultTemplate(endpoint, requests, session), config.mount());
+            session = new LifecycleAwareSessionManager(authentication(client), scheduler, client);
+            kv = new VaultVersionedKeyValueTemplate(new VaultTemplate(client, session), config.mount());
         }
         return kv;
     }
@@ -141,8 +140,7 @@ class VaultKeyProvider implements KeyProvider, DisposableBean {
         }
     }
 
-    private ClientAuthentication authentication(VaultEndpoint endpoint, ClientHttpRequestFactory requests) {
-        RestTemplate login = VaultClients.createRestTemplate(endpoint, requests);
+    private ClientAuthentication authentication(VaultClient login) {
         return switch (config.authentication()) {
             case "token" -> new TokenAuthentication(config.token());
             case "approle" ->
