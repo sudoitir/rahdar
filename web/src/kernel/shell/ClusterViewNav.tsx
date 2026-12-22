@@ -36,7 +36,13 @@ export function ClusterViewNav({ clusterId, collapsed }: Readonly<{ clusterId: s
   return (
     <nav aria-label="Cluster views" className={styles.nav}>
       {groups.map((group) => (
-        <NavGroup key={group.id} label={group.label} collapsed={collapsed} sticky>
+        <NavGroup
+          key={group.id}
+          label={group.label}
+          collapsed={collapsed}
+          silent={group.items.length === 1 || group.items[0].label === group.label}
+          sticky
+        >
           {group.items.map((item) => (
             <NavItem
               key={item.path}
@@ -45,7 +51,7 @@ export function ClusterViewNav({ clusterId, collapsed }: Readonly<{ clusterId: s
               exact={item.path === ''}
               label={item.label}
               collapsed={collapsed}
-              leading={<item.icon size={ICON.lg} stroke={1.5} />}
+              leading={collapsed ? <item.icon size={ICON.lg} stroke={1.5} /> : undefined}
               trailing={item.Badge ? <item.Badge clusterId={clusterId} /> : undefined}
               disabledReason={
                 item.permission && !loading && !canAnywhere(item.permission, clusterId)

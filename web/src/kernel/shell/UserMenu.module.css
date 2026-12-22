@@ -27,3 +27,8 @@
   --menu-item-hover: var(--as-tone-danger-bg);
   color: var(--as-danger);
 }
+
+.trigger :global(.mantine-Avatar-placeholder) {
+  background: var(--as-lane-bed);
+  color: var(--as-text);
+}

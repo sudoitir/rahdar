@@ -1,0 +1,56 @@
+.split {
+  position: relative;
+  display: grid;
+  min-block-size: 0;
+}
+
+.split[data-open] {
+  grid-template-columns: minmax(0, 1fr) clamp(20rem, 34%, 25rem);
+  column-gap: 1.5rem;
+}
+
+.list {
+  container: list / inline-size;
+  min-inline-size: 0;
+  min-block-size: 0;
+}
+
+.detail {
+  box-sizing: border-box;
+  min-inline-size: 0;
+  min-block-size: 0;
+  /* Out to the edge of the window, where the page has a gutter (--as-grid-bleed, DataTable.module.css). */
+  margin-inline-end: calc(var(--as-gutter) * -1 * var(--as-grid-bleed, 0));
+  padding-block-end: 1.5rem;
+  padding-inline: 1.5rem var(--as-gutter);
+  border-inline-start: var(--as-border-w) solid var(--as-border);
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+@container page (inline-size < 56rem) {
+  .split[data-open] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .split[data-open='offered'] > .detail {
+    display: none;
+  }
+
+  /* The pane is not drawn, so no row of the list says it is open. */
+  .split[data-open='offered'] > .list {
+    --as-open-row-tint: transparent;
+    --as-open-row-edge: transparent;
+  }
+
+  .split[data-open='chosen'] > .detail {
+    position: absolute;
+    z-index: calc(var(--as-z-sticky) + 2);
+    inset-block: 0;
+    inset-inline: calc(var(--as-gutter) * -1 * var(--as-grid-bleed, 0));
+    margin: 0;
+    padding-inline: var(--as-gutter);
+    border: 0;
+    background: var(--as-surface);
+  }
+}

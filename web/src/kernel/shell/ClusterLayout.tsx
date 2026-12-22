@@ -1,4 +1,4 @@
-import { Suspense } from 'react';
+import { Suspense, useMemo, useState } from 'react';
 import { Outlet, useParams } from '@tanstack/react-router';
 
 import { ActionHostProvider } from '../actions/ActionHost.tsx';
@@ -6,6 +6,7 @@ import { useFeatures } from '../features.ts';
 import { useSlot } from '../slots.ts';
 import { useClusterStream } from '../stream/useClusterStream.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
+import { PageStatus } from '../../ui/PageTrail.ts';
 import styles from './ClusterLayout.module.css';
 
 /**
@@ -31,20 +32,24 @@ export function ClusterLayout() {
   );
   useClusterStream(clusterId, topics);
   const header = useSlot('cluster.header');
+  const [host, setHost] = useState<HTMLElement | null>(null);
+  const status = useMemo(() => ({ host, setHost }), [host]);
 
   // The action host is per cluster: the dialogs row actions open live here, outside every grid, and
   // leaving the cluster closes them.
   return (
     <ActionHostProvider>
       <div className={styles.layout}>
-        <Suspense fallback={<LoadingState label="Loading the cluster" blockSize="100%" />}>
-          <div className={styles.context}>
-            {header.map(({ id, Component }) => (
-              <Component key={id} clusterId={clusterId} />
-            ))}
-          </div>
-          <Outlet />
-        </Suspense>
+        <PageStatus value={status}>
+          <Suspense fallback={<LoadingState label="Loading the cluster" blockSize="100%" />}>
+            <div className={styles.context}>
+              {header.map(({ id, Component }) => (
+                <Component key={id} clusterId={clusterId} />
+              ))}
+            </div>
+            <Outlet />
+          </Suspense>
+        </PageStatus>
       </div>
     </ActionHostProvider>
   );

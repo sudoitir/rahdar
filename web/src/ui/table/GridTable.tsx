@@ -297,10 +297,14 @@ interface GridRowProps<T> {
   selectable: boolean;
   selected: boolean;
   menuOpen: boolean;
+  /** Whether it is the one shown beside the list. */
+  open: boolean;
   /** The row the grid's find stands on. */
   found: boolean;
   /** Names the row in its Actions control; undefined when the grid has no row menu. */
   menuLabel: string | undefined;
+  /** What stands on the rule above the row, when it starts another part of the list. */
+  divider: string | undefined;
   clickable: boolean;
   className: string | undefined;
   handlers: RowHandlers<T>;
@@ -319,8 +323,10 @@ function GridRowView<T>({
   selectable,
   selected,
   menuOpen,
+  open,
   found,
   menuLabel,
+  divider,
   clickable,
   className,
   handlers,
@@ -328,12 +334,15 @@ function GridRowView<T>({
   const firstCol = selectable ? 1 : 0;
   return (
     <div
+      data-divider={divider}
       role="row"
       aria-rowindex={index + 2}
       aria-selected={selectable ? selected : undefined}
       data-grid-row={index + 1}
       data-selected={selected || undefined}
       data-menu-open={menuOpen || undefined}
+      data-open={open || undefined}
+      aria-current={open || undefined}
       data-found={found || undefined}
       className={`${classes.row} ${classes.bodyRow} ${clickable ? classes.clickable : ''} ${className ?? ''}`}
       onClick={clickable ? (e) => handlers.activate(e, row) : undefined}
@@ -485,6 +494,11 @@ export function GridTable<T>({
   const scrollRef = useRef<HTMLDivElement>(null);
   // A capped grid that is cut says it goes on: its hidden edge fades (`data-fade-end`, DataTable.module.css).
   useScrollEdges(scrollRef);
+  // The room the scroll bar takes stands outside the page's edge, so the rows end where the toolbar does.
+  useLayoutEffect(() => {
+    const el = scrollRef.current;
+    el?.style.setProperty('--as-scrollbar', `${el.offsetWidth - el.clientWidth}px`);
+  }, []);
   const gridRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   useInlineSize(scrollRef, model.onWidth);
@@ -583,16 +597,18 @@ export function GridTable<T>({
     return [...base, keep].sort((a, b) => a - b);
   }, []);
 
+  // A list has at most one divider: the first row that asks for one.
+  const dividedAt = model.divider ? data.findIndex((row) => model.divider?.(row) !== undefined) : -1;
   const virtualizer = useVirtualizer({
     count: rowCount,
     getScrollElement: () => scrollRef.current,
-    estimateSize: () => rowHeight,
+    estimateSize: (i) => (i === dividedAt ? rowHeight * 2 : rowHeight),
     overscan: OVERSCAN,
     rangeExtractor,
     scrollPaddingStart: headerHeight,
   });
-  // The virtualizer does not measure again when `estimateSize` changes: a density change says so.
-  useEffect(() => virtualizer.measure(), [virtualizer, rowHeight]);
+  // The virtualizer does not measure again when `estimateSize` changes: a density change and a moved divider say so.
+  useEffect(() => virtualizer.measure(), [virtualizer, rowHeight, dividedAt]);
 
   const cellAt = useCallback((row: number, col: number): HTMLElement | null => {
     return gridRef.current?.querySelector<HTMLElement>(`[data-grid-row="${row}"] > [data-grid-col="${col}"]`) ?? null;
@@ -1024,8 +1040,10 @@ export function GridTable<T>({
                   selectable={selectable}
                   selected={selected?.has(key) ?? false}
                   menuOpen={menu?.key === key}
+                  open={key === model.openKey}
                   found={vi.index === foundRow}
                   menuLabel={rowMenu ? rowMenu.label(row) : undefined}
+                  divider={vi.index === dividedAt ? model.divider?.(row) : undefined}
                   clickable={onRowClick !== undefined}
                   className={model.rowClassName?.(row)}
                   handlers={handlers}

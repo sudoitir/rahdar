@@ -17,6 +17,7 @@
     "test": "vitest run --project unit",
     "test:browser": "vitest run --project browser",
     "test:coverage": "vitest run --coverage",
+    "captures": "node --experimental-strip-types scripts/captures.ts",
     "shots": "node --experimental-strip-types scripts/shots.ts",
     "sweep": "node --experimental-strip-types scripts/sweep.ts"
   },
@@ -31,8 +32,8 @@
     "@codemirror/search": "6.7.3",
     "@codemirror/state": "6.7.6",
     "@codemirror/view": "6.44.3",
-    "@fontsource-variable/atkinson-hyperlegible-mono": "5.3.1",
-    "@fontsource-variable/atkinson-hyperlegible-next": "5.3.1",
+    "@fontsource-variable/overpass": "5.3.1",
+    "@fontsource-variable/overpass-mono": "5.3.1",
     "@lezer/highlight": "1.2.5",
     "@mantine/charts": "9.9.1",
     "@mantine/code-highlight": "9.9.1",

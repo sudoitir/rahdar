@@ -22,15 +22,15 @@ function scrollBarWidth(): number {
 /**
  * The width of the content box of a window `windowWidth` px wide at 100% zoom, with the navigation
  * expanded: what the application shell leaves a page. It is the window, less the navigation's width and
- * the shell's padding on both sides (`padding="lg"` of `AppShell`), from the same theme values the shell
+ * the page's gutter on both sides (`--as-gutter`), from the same theme values the shell
  * reads, and less the scroll bar of a page taller than its window, which is the browser's own.
  */
 export function contentWidth(windowWidth: number): number {
   const shell = mergeMantineTheme(DEFAULT_THEME, theme);
   const { navW } = shell.other.layout as { navW: number };
-  const rootFont = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-  const padding = Number.parseFloat(shell.spacing.lg) * rootFont;
-  return windowWidth - navW - 2 * padding - scrollBarWidth();
+  const root = getComputedStyle(document.documentElement);
+  const gutter = Number.parseFloat(root.getPropertyValue('--as-gutter')) * Number.parseFloat(root.fontSize);
+  return windowWidth - navW - 2 * gutter - scrollBarWidth();
 }
 
 /**

@@ -1,12 +1,11 @@
-/* A state word in a hairline outline. Only warning and danger take colour, and the word carries the meaning. */
+/* A state is a word. Only warning and danger take colour, and nothing takes a box, so a column's badges start on the edge
+   of its header. DataTable measures the word with the same type (StatusBadge.test.tsx). */
 
 .badge {
   display: inline-block;
   max-inline-size: 100%;
   padding-block: 0.125rem;
-  padding-inline: var(--mantine-spacing-xs);
-  border: var(--as-border-w) solid var(--as-border-strong);
-  border-radius: var(--mantine-radius-sm);
+  padding-inline: 0;
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-xs);
   font-weight: var(--as-font-weight-strong);
@@ -14,21 +13,19 @@
   overflow-wrap: anywhere;
 }
 
-/* A tone is its text colour on its tint, with its edge: the tone tokens, never a colour name. */
+/* Two states side by side are two words with room between them. */
+.badge + .badge {
+  margin-inline-start: var(--mantine-spacing-xs);
+}
+
 .badge[data-tone='info'] {
-  border-color: var(--as-tone-info-border);
-  background: var(--as-tone-info-bg);
   color: var(--as-tone-info-fg);
 }
 
 .badge[data-tone='warning'] {
-  border-color: var(--as-tone-warning-border);
-  background: var(--as-tone-warning-bg);
   color: var(--as-tone-warning-fg);
 }
 
 .badge[data-tone='danger'] {
-  border-color: var(--as-tone-danger-border);
-  background: var(--as-tone-danger-bg);
   color: var(--as-tone-danger-fg);
 }

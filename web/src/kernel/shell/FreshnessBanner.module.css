@@ -1,21 +1,19 @@
-/* Edge to edge of the main column: it takes back the shell's padding on the sides and at the top, so it sits under
-   the header. It scrolls with the page, never sticky: a sticky one would cover a table's sticky header, and the
-   header's mark keeps stating the state. */
-.host {
+/* Edge to edge of the main column, right under the header: the gutter the column gives each of its children is inside the
+   banner, so its words start on the page's own edge (`div` outranks the column's rule). It scrolls with the page, never
+   sticky: a sticky one would cover a table's sticky header, and the header's mark keeps stating the state. */
+div.host {
   display: grid;
   grid-template-rows: 0fr;
-  margin-inline: calc(var(--mantine-spacing-lg) * -1);
+  padding-inline: 0;
   opacity: 0;
   /* Leaving: quick, so the page is not held back by a banner that has done its job. */
   transition:
     grid-template-rows var(--as-duration-fast) var(--as-ease-out),
-    margin-block-start var(--as-duration-fast) var(--as-ease-out),
     opacity var(--as-duration-fast) var(--as-ease-out);
 }
 
-.host[data-open] {
+div.host[data-open] {
   grid-template-rows: 1fr;
-  margin-block-start: calc(var(--mantine-spacing-lg) * -1);
   opacity: 1;
   transition-duration: var(--as-duration-base);
 }
@@ -36,7 +34,7 @@
   align-items: center;
   gap: var(--mantine-spacing-sm);
   padding-block: var(--mantine-spacing-xs);
-  padding-inline: var(--mantine-spacing-lg);
+  padding-inline: calc(var(--as-gutter) - var(--as-border-w-strong)) var(--as-gutter);
   border-block-end: var(--as-border-w) solid var(--as-border);
   border-inline-start: var(--as-border-w-strong) solid var(--as-warning);
   background: var(--as-tone-warning-bg);

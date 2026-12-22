@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent } from 'react';
-import { AppShell, Divider, Kbd, Text, Tooltip, UnstyledButton } from '@mantine/core';
+import { AppShell, Kbd, Tooltip, UnstyledButton } from '@mantine/core';
 import { spotlight } from '@mantine/spotlight';
 import { IconSearch } from '@tabler/icons-react';
 import { useDocumentTitle, useHotkeys } from '@mantine/hooks';
@@ -21,6 +21,7 @@ import { FreshnessMark } from './FreshnessMark.tsx';
 import { UpdateChip } from '../updates/UpdateChip.tsx';
 import { Breadcrumb } from './Breadcrumb.tsx';
 import { EstateNav } from './EstateNav.tsx';
+import { Lockup } from './Lockup.tsx';
 import { NavScroll } from './NavScroll.tsx';
 import { NavToggle } from './NavToggle.tsx';
 import { UserMenu } from './UserMenu.tsx';
@@ -182,9 +183,9 @@ export function RootLayout() {
 
   return (
     <AppShell
-      header={{ height: 56 }}
+      header={{ height: 48 }}
       navbar={{ width: collapsed ? 'var(--as-nav-rail-w)' : 'var(--as-nav-w)', breakpoint: 0 }}
-      padding="lg"
+      padding={0}
       transitionDuration={0}
     >
       <a href={`#${MAIN_ID}`} className={styles.skipLink}>
@@ -195,13 +196,8 @@ export function RootLayout() {
           <div className={styles.headerStart}>
             {/* Named by the product, not by its visible text: at 200% zoom the name is not drawn, and the mark has none. */}
             <Link to="/" className={styles.brand} aria-label={branding.productName}>
-              <img src="/favicon.svg" alt="" width={24} height={24} />
-              <Text component="span" fw="strong" truncate className={styles.brandName}>
-                {branding.productName}
-              </Text>
+              <Lockup />
             </Link>
-            {/* The place zone holds only where the operator is: the brand, then the context switcher. */}
-            <Divider orientation="vertical" className={styles.placeDivider} />
             <div className={styles.context}>
               {context.map(({ id, Component }) => (
                 <Component key={id} />
@@ -237,8 +233,6 @@ export function RootLayout() {
               </div>
               <div className={styles.controls}>
                 <FreshnessMark />
-                {/* The data's state on the left of the rule, the console's own controls on the right. */}
-                <Divider orientation="vertical" />
                 <InboxBell />
                 <ShortcutsHelp />
                 <UserMenu me={me.data} />
@@ -248,7 +242,7 @@ export function RootLayout() {
         </div>
       </AppShell.Header>
 
-      <AppShell.Navbar id={NAVBAR_ID} p="sm" className={styles.navbar}>
+      <AppShell.Navbar id={NAVBAR_ID} p="xs" className={styles.navbar}>
         <Tooltip.Group openDelay={350} closeDelay={80}>
           <AppShell.Section grow component={NavScroll}>
             {navbar.map(({ id, Component }) => (

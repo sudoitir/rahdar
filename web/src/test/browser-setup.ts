@@ -5,16 +5,7 @@ import { cleanup } from '@testing-library/react';
 // The same style sheets and fonts the application loads (main.tsx), so a browser test lays out what a
 // viewer sees. Nothing is wrapped globally: a test renders its own providers and does its own
 // data passing, and there is no network mock because there is no network (ADR-0165).
-import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
-import '@fontsource-variable/atkinson-hyperlegible-mono/index.css';
-import '@mantine/core/styles.css';
-import '@mantine/dates/styles.css';
-import '@mantine/notifications/styles.css';
-import '@mantine/spotlight/styles.css';
-import '@mantine/charts/styles.css';
-import '@mantine/code-highlight/styles.css';
-import '@xyflow/react/dist/style.css';
-import '../theme.css';
+import '../styles.ts';
 
 import { installDefaultPolicy } from '../ui/trustedTypes.ts';
 
@@ -29,7 +20,7 @@ beforeAll(async () => {
   Reflect.set(globalThis, 'IS_REACT_ACT_ENVIRONMENT', false);
   await Promise.all(
     ['400', '600'].flatMap((weight) =>
-      ['Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Mono Variable'].map((family) =>
+      ['Rahdar Sans', 'Rahdar Name', 'Rahdar Mono'].map((family) =>
         document.fonts.load(`${weight} 1rem "${family}"`, 'Aa0'),
       ),
     ),

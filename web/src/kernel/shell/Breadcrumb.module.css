@@ -1,19 +1,5 @@
-/* One line of extra-small text, held whether or not the crumbs are drawn yet. */
-.line {
-  min-block-size: calc(var(--mantine-font-size-xs) * var(--mantine-line-height));
-}
-
-.current {
-  color: var(--as-text);
-  font-weight: var(--as-font-weight-medium);
-}
-
-.dimmed,
 .link {
   color: var(--as-text-dimmed);
-}
-
-.link {
   transition: color var(--as-duration-fast) var(--as-ease);
 }
 

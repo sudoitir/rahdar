@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Breadcrumbs, Button, PasswordInput, Text, TextInput } from '@mantine/core';
+import { Anchor, Button, PasswordInput, Text, TextInput } from '@mantine/core';
 import { IconInbox, IconServer } from '@tabler/icons-react';
+import { Link } from '@tanstack/react-router';
 
 import { ICON } from '../../ui/icons.ts';
 import galleryClasses from '../../ui/gallery/gallery.module.css';
@@ -8,6 +9,8 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { PageTrail } from '../../ui/PageTrail.ts';
 import { Notice } from '../../ui/Notice.tsx';
 import { PublicCard } from '../auth/PublicLayout.tsx';
+import { CHART_HEIGHT_PX } from '../metrics/ChartPanel.tsx';
+import { TimeChart } from '../metrics/TimeChart.tsx';
 import type { DemoSet } from '../../ui/gallery/demos.tsx';
 import breadcrumb from './Breadcrumb.module.css';
 import { NavGroup } from './NavGroup.tsx';
@@ -25,19 +28,9 @@ import { SectionNav } from './SectionNav.tsx';
 const PAGE = '/design-system';
 
 const trail = (
-  <nav aria-label="Breadcrumb" className={breadcrumb.line}>
-    <Breadcrumbs separator="›" separatorMargin="xs" fz="xs">
-      <Text size="xs" className={breadcrumb.dimmed}>
-        Estate
-      </Text>
-      <Text size="xs" className={breadcrumb.dimmed}>
-        Clusters
-      </Text>
-      <Text size="xs" className={breadcrumb.current} aria-current="page">
-        eu-west
-      </Text>
-    </Breadcrumbs>
-  </nav>
+  <Anchor component={Link} to={PAGE} underline="never" inherit className={breadcrumb.link}>
+    eu-west
+  </Anchor>
 );
 
 const icon = <IconServer size={ICON.md} aria-hidden="true" />;
@@ -92,7 +85,48 @@ const banner = (shown: Shown) => (
   </div>
 );
 
+const minutes = (count: number) => Array.from({ length: count }, (_, i) => AT.getTime() + i * 60_000);
+const WAITING = [40, 42, 41, 43, 40, null, null, null, 44, 43, 45, 44, 46, 45, 47, 46];
+const IN = [90, 92, 91, 93, 90, 91, 92, 90, 91, 93, 92, 91, 90, 92, 91, 92];
+const OUT = [91, 91, 92, 92, 91, 90, 92, 91, 90, 92, 60, 58, 57, 59, 58, 57];
+
 export const SHELL_DEMOS = {
+  'time-chart': {
+    default: () => (
+      <TimeChart
+        label="Messages waiting"
+        times={minutes(WAITING.length)}
+        series={[{ key: 'waiting', label: '', values: WAITING, weight: 'strong' }]}
+        format={String}
+        height={CHART_HEIGHT_PX}
+        fromZero
+      />
+    ),
+    trouble: () => (
+      <TimeChart
+        label="Messages a second"
+        times={minutes(IN.length)}
+        series={[
+          { key: 'in', label: 'In', values: IN, weight: 'quiet' },
+          { key: 'out', label: 'Out', values: OUT, weight: 'strong' },
+        ]}
+        format={String}
+        height={CHART_HEIGHT_PX}
+        fromZero
+        between
+        mark={{ at: AT.getTime() + 9 * 60_000, label: 'eu-west-2 stopped answering' }}
+      />
+    ),
+    none: () => (
+      <TimeChart
+        label="Messages waiting"
+        times={minutes(2)}
+        series={[{ key: 'waiting', label: '', values: [null, null], weight: 'strong' }]}
+        format={String}
+        height={CHART_HEIGHT_PX}
+      />
+    ),
+  },
   'page-header-breadcrumb': {
     default: () => (
       <PageTrail.Provider value={trail}>

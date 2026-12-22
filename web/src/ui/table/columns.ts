@@ -25,6 +25,8 @@ export interface Column<T> {
    * technology use it, and `description` says what the short label stands for.
    */
   short?: string;
+  /** What the header cell draws in place of its name, such as the scale of a drawn column; `header` stays its name. */
+  head?: ReactNode;
   /** The plain value of the cell: what is measured, copied, revealed and put in its `title`. */
   accessor: (row: T) => unknown;
   cell?: (row: T) => ReactNode;

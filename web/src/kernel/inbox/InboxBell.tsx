@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ActionIcon, Anchor, Button, Indicator, Popover, Tooltip, VisuallyHidden } from '@mantine/core';
-import { IconBell } from '@tabler/icons-react';
+import { IconInbox } from '@tabler/icons-react';
 import { Link } from '@tanstack/react-router';
 
 import { ICON } from '../../ui/icons.ts';
@@ -39,9 +39,9 @@ function useArrivalAnnouncement(count: InboxCount | undefined): string {
 }
 
 /**
- * The header's bell: the unread count, kept live by the user's stream on every page, and a popover with the
- * latest notices, "Mark all read" and the way to the inbox. Opening a notice marks it read and follows its
- * link inside the app. A new notice is announced politely.
+ * The header's way to the inbox, with the inbox's own mark: a bell means alerts everywhere else. It has the unread count,
+ * kept live by the user's stream on every page, and a popover with the latest notices, "Mark all read" and the way to
+ * the inbox. Opening a notice marks it read and follows its link inside the app. A new notice is announced politely.
  */
 export function InboxBell() {
   const stream = useUserStream();
@@ -99,7 +99,7 @@ export function InboxBell() {
           <Popover.Target>
             <Tooltip label="Notifications" position="bottom" disabled={opened}>
               <ActionIcon variant="subtle" aria-label={name} onClick={() => setOpened((o) => !o)}>
-                <IconBell size={ICON.lg} stroke={1.5} aria-hidden />
+                <IconInbox size={ICON.lg} stroke={1.5} aria-hidden />
               </ActionIcon>
             </Tooltip>
           </Popover.Target>

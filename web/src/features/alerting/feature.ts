@@ -7,7 +7,7 @@ import { clusterRoute, rootRoute } from '../../kernel/routing/roots.ts';
 import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
 import { keys } from './api.ts';
 import { estateAlertsSearch } from './estateAlertsSearch.ts';
-import { EstateFiringBadge, FiringBadge } from './FiringBadge.tsx';
+import { FiringBadge } from './FiringBadge.tsx';
 import { FiringNodeMark } from './FiringNodeMark.tsx';
 import { FiringTotal } from './FiringTotal.tsx';
 import { ChannelsSection } from './sections.tsx';
@@ -41,7 +41,6 @@ export const alertingFeature = defineFeature({
       icon: IconBell,
       path: 'alerts',
       hotkey: 'l',
-      Badge: EstateFiringBadge,
     },
   ],
   nav: [

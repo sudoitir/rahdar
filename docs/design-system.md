@@ -11,8 +11,8 @@ the human-readable side of three things that are kept true by code:
 - **The guard** is `web/src/designSystem.guard.test.ts`. It fails a component that carries a value of its own.
 
 Decisions: [ADR-0249](adr/0249-one-documented-design-system-enforced-by-one-test.md) (one system, one test),
-[ADR-0250](adr/0250-iris-and-ink-identity.md) (the identity),
-[ADR-0251](adr/0251-the-shell-and-page-parts-take-the-iris-ink-identity.md) (the shell and the page parts) and
+[ADR-0286](adr/0286-the-identity-is-the-lane-in-teal-and-overpass.md) (the identity),
+[ADR-0251](adr/0251-the-shell-and-page-parts-take-the-iris-ink-identity.md) (the shell and the page parts, in part) and
 [ADR-0252](adr/0252-the-plugin-sdk-carries-the-design-system.md) (the plugin SDK).
 
 ## Principles
@@ -33,42 +33,44 @@ Decisions: [ADR-0249](adr/0249-one-documented-design-system-enforced-by-one-test
 
 ## Tokens
 
-Values are as of the identity of ADR-0250. The gallery's token sections read the live custom properties, so if this page
+Values are as of the identity of ADR-0286. The gallery's token sections read the live custom properties, so if this page
 and the product ever disagree, the product is right and this page is stale.
 
 ### Colour ramps
 
 Ten steps each, the same in both schemes. `ink` feeds Mantine's `gray`, `inkDark` its `dark`; `blue`, `red` and
-`yellow` are aliases of `iris`, `signal` and `amber`, so a plugin's `color="red"` resolves to the tone, not to
-Mantine's default.
+`yellow` are aliases of `teal`, `signal` and `amber`, so a plugin's `color="red"` resolves to the tone, not to
+Mantine's default. `iris` and `lagoon`, the names teal and petrol replaced, are still aliases of them, for installed plugins
+only; the guard refuses them in the console's own code.
 
 | Ramp | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| iris (accent) | #F4F7FC | #DFEAFE | #C4D8FD | #9FC1FF | #77A4F6 | #3C71D5 | #376ACF | #2855AD | #1D438C | #122D62 |
-| ink (gray) | #F8F9FB | #EEF0F3 | #DFE3E8 | #C9CCD1 | #787D83 | #6C7076 | #575B60 | #3E4146 | #25282C | #111417 |
-| inkDark (dark) | #E7EAED | #CBCFD4 | #A7ABB1 | #82878C | #6A6F75 | #262B30 | #16191C | #0F1215 | #0A0C10 | #06080A |
-| lagoon (info, code strings) | #EEF9FB | #D2EEF1 | #B2E2E7 | #83D4DD | #57C3CF | #2CB2BF | #158A95 | #045F68 | #095258 | #05373C |
-| amber (warning) | #FDF5EC | #FCE8CF | #FCD7AB | #F9CB92 | #F7BF77 | #E09F45 | #AD720D | #784E08 | #6B4300 | #482C00 |
-| signal (danger) | #FFF4F3 | #FFE4E1 | #FDCDC9 | #FDB5AF | #F87E77 | #E45D58 | #BE222A | #7C000F | #72020E | #530309 |
-| orchid (second series, code numbers) | #FCF4FA | #F5E1F0 | #EEC6E4 | #E3A8D5 | #D68AC6 | #C26BB1 | #A44A94 | #8B397C | #6D2961 | #501A47 |
+| teal (accent) | #EAF7F9 | #CDECF1 | #9EDAE4 | #5FCBDC | #22B8CF | #0C8094 | #0B7A8D | #0B7285 | #0A6878 | #06414C |
+| ink (gray) | #F7FAFB | #EDF3F5 | #DFE9EC | #CEDADE | #687E86 | #5C7179 | #4C6068 | #33454C | #1B2A30 | #0B1418 |
+| inkDark (dark) | #E4EEF0 | #C6D5D9 | #93A9B0 | #6E858D | #536970 | #1D2D34 | #111D23 | #0B1418 | #081014 | #050B0E |
+| petrol (lanes, information, the quiet series, code strings) | #EFF4F6 | #DAE5E9 | #BACCD2 | #9DB4BC | #86A0A9 | #7B8F95 | #547079 | #47616A | #334A52 | #22343B |
+| amber (warning) | #FDF4E3 | #FBE6C2 | #F7D79E | #F4C677 | #F2B95C | #C98A24 | #A86200 | #8C5100 | #6B4000 | #472A00 |
+| signal (danger) | #FFF2F0 | #FFE0DC | #FFC6BF | #FFA99E | #FA7466 | #E85B4E | #CC352B | #891310 | #6E0F0C | #4F0A08 |
+| orchid (third series, sequence, code numbers) | #FCF4FA | #F5E1F0 | #EEC6E4 | #E3A8D5 | #D68AC6 | #C26BB1 | #A44A94 | #8B397C | #6D2961 | #501A47 |
 
 ### Surfaces and text
 
 | Token | Light | Dark | Use |
 | --- | --- | --- | --- |
-| `--as-surface` | #F5F7F9 | #0F1215 | The page |
-| `--as-surface-raised` | #FBFCFD | #16191C | Cards, tables, controls |
-| `--as-surface-sunken` | #EEF0F3 | #0A0C10 | Wells, code, the sidebar |
-| `--as-surface-overlay` | #FFFFFF | #1D2125 | Menus, popovers, dialogs |
-| `--as-text` | #111417 | #E7EAED | Body text |
-| `--as-text-dimmed` | #575B60 | #A7ABB1 | Secondary text |
-| `--as-link` | #2855AD | #77A4F6 | Links, always underlined |
-| `--as-border` | #C9CCD1 | #262B30 | A hairline; decoration only |
-| `--as-border-strong` | #6C7076 | #82878C | The edge of a control (3:1) |
-| `--as-accent` | #376ACF | #77A4F6 | Focus, the open row, selection marks |
-| `--as-accent-fill` / `--as-accent-fill-hover` | #376ACF / #3C71D5 | #376ACF / #3C71D5 | The primary button; hover lifts |
-| `--as-selected` | iris at 16% | iris at 32% | A selected row |
-| `--as-row-hover` | #EEF0F3 | #262B30 | A row under the pointer |
+| `--as-surface` | #F7FAFB | #0B1418 | The page |
+| `--as-surface-raised` | #FFFFFF | #111D23 | Cards, controls |
+| `--as-surface-sunken` | #EDF3F5 | #081014 | Wells, code, the sidebar |
+| `--as-surface-overlay` | #FFFFFF | #18272E | Menus, popovers, dialogs |
+| `--as-text` | #0B1418 | #E4EEF0 | Body text |
+| `--as-text-dimmed` | #4C6068 | #93A9B0 | Secondary text |
+| `--as-link` | #0A6878 | #22B8CF | Links, always underlined |
+| `--as-border` | #CEDADE | #1D2D34 | A hairline; decoration only |
+| `--as-border-strong` | #687E86 | #6E858D | The edge of a control (3:1) |
+| `--as-accent` | #0B7285 | #22B8CF | Focus, the open row, selection marks |
+| `--as-accent-fill` / `--as-accent-fill-hover` | #0B7A8D / #0C8094 | #0B7A8D / #0C8094 | The primary button; hover lifts |
+| `--as-selected` | teal at 15% | teal at 15% | A selected row |
+| `--as-row-hover` | #EDF3F5 | #13222A | A row under the pointer |
+| `--as-row-open` | #E4EDF0 | #1B2C34 | The row open in a pane beside its list, with an accent edge |
 
 ### Status tones
 
@@ -76,17 +78,19 @@ Text on its own tint, with an edge. There is no green tone: healthy is quiet.
 
 | Tone | Light fg / bg / border | Dark fg / bg / border |
 | --- | --- | --- |
-| info (lagoon) | #045F68 / #EEF9FB / #B2E2E7 | #83D4DD / #09262B / #16505A |
-| warning (amber) | #784E08 / #FDF5EC / #FCD7AB | #F7BF77 / #2B1F0D / #63471C |
-| danger (signal) | #7C000F / #FFF4F3 / #FDCDC9 | #F87E77 / #371818 / #773736 |
+| info (petrol) | #22343B / #EFF4F6 / #BACCD2 | #BACCD2 / #121F26 / #2A3D45 |
+| warning (amber) | #8C5100 / #FDF4E3 / #F7D79E | #F2B95C / #2A210F / #5C4519 |
+| danger (signal) | #891310 / #FFF2F0 / #FFC6BF | #FA7466 / #33191A / #6E3431 |
 
 `--as-ok`, `--as-live` (text colour), `--as-stale` (dimmed), `--as-offline` (the warning) and `--as-warning`,
 `--as-danger` (the tone text) are the marks components use.
 
 ### Type
 
-Atkinson Hyperlegible Next, and Atkinson Hyperlegible Mono for identifiers and code, both bundled. Hierarchy comes
-from weight and size, not from another face.
+Overpass, drawn from the lettering of road signs, and Overpass Mono for keys, bodies and code, both bundled
+(`web/src/fonts.css`). A resource's name is `--as-font-name`: Overpass with the dotted zero of Overpass Mono, so a 0 is
+never read as an O. Ligatures are off for every element (`theme.css`), so "ffi" keeps its three letters and, in the monospace,
+its three columns. Hierarchy comes from weight and size, not from another face.
 
 | Token | Value | Use |
 | --- | --- | --- |
@@ -94,26 +98,27 @@ from weight and size, not from another face.
 | `--as-font-size-sm` | 0.8125rem | Dense body, table cells, labels |
 | `--as-font-size-md` | 0.875rem | Body |
 | `--as-font-size-lg` | 1rem | Lead text |
-| `--as-font-size-xl` | 1.25rem | Display figures |
+| `--as-font-size-xl` | 1.375rem | Display figures |
+| `--as-font-size-figure` | 2.75rem | The one number a page leads with |
 | `--as-font-weight-regular` | 400 | Body |
 | `--as-font-weight-medium` | 500 | Labels |
 | `--as-font-weight-strong` | 600 | Headings, emphasis |
 | `--as-font-weight-display` | 700 | The page title, figures |
 | `--as-tracking-tight` | -0.01em | Large headings |
-| `--as-tracking-label` | 0.04em | The eyebrow style: group headings and statistic labels |
+| `--as-tracking-label` | 0.04em | Statistic labels |
 
-Headings: h1 1.375rem, h2 1.125rem, h3 1rem, h4 0.875rem, h5 0.8125rem, h6 0.75rem, weight 600; the page's one h1 takes the
-display weight.
+Headings: h1 1rem, h2 to h4 0.875rem, h5 0.8125rem, h6 0.75rem, weight 600. The h1 ends the trail on one line, so it is no
+larger than the trail.
 
 ### Spacing, radius, borders, elevation
 
 | Spacing | Value | Radius | Value |
 | --- | --- | --- | --- |
 | xxs | 0.125rem | xs | 0.125rem |
-| xs | 0.25rem | sm (`--as-radius-control`) | 0.25rem |
-| sm | 0.5rem | md (`--as-radius-surface`) | 0.375rem |
-| md | 0.75rem | lg | 0.5rem |
-| lg | 1rem | xl | 0.75rem |
+| xs | 0.25rem | sm (`--as-radius-control`) | 0.1875rem |
+| sm | 0.5rem | md (`--as-radius-surface`) | 0.25rem |
+| md | 0.75rem | lg | 0.375rem |
+| lg | 1rem | xl | 0.5rem |
 | xl | 1.5rem | | |
 | xxl | 2rem | | |
 
@@ -141,9 +146,20 @@ A press scales a control to 0.97 (the search field to 0.98); a disabled or loadi
 
 ### Charts
 
-`--as-chart-1` text colour, `-2` orchid (step 4 dark, step 6 light), `-3` dimmed, `-4` the warning, `--as-chart-threshold`
+`--as-chart-1` text colour, `-2` petrol (step 5), `-3` orchid (step 4 dark, step 6 light), `-4` the warning, `--as-chart-threshold`
 the danger tone, `--as-chart-grid` the hairline, `--as-chart-axis` dimmed. The sequential ramp is
 `--as-chart-seq-1..3`, orchid steps 6, 4, 2 in the dark scheme and 6, 7, 8 in the light one.
+
+`TimeChart` (`kernel/metrics`) is the one-measure chart: each line is named at its end instead of in a legend, a stretch with
+no samples is hatched and, where there is room, says so, and the pointer and the arrow keys read a moment. Its times are cut on
+the clock of the display zone, and the date stands where the day changes.
+
+### The lane
+
+What arrives, waits and leaves, drawn as one strip (`ui/lane`). The scale is one step for every power of ten, from 1 to 1M,
+and it is the same on every screen, so an amount is as long wherever it is drawn. The roads on either side are as heavy as
+their rates. Only trouble has colour. A lane is a picture with a label that says the whole reading; its colours are
+`--as-lane-*`, which are internal.
 
 ## Parts
 
@@ -153,14 +169,17 @@ it honest.
 | Part | Contract |
 | --- | --- |
 | `Page` | The frame of a page: parts in one column on the spacing scale. |
-| `PageHeader` | The page's one h1, with the breadcrumb above it (from the shell), meta and description below, actions at the end and a divider under the whole. |
+| `PageHeader` | One line: the way back to the cluster, the page's one h1, what qualifies it, what is wrong with the cluster, and the actions at the end. A description only where the title does not say what the page is. |
+| `Split`, `DetailHead` | A list and, beside it, what its open row holds; each scrolls on its own. |
 | `Section` | A titled region named by its heading, h2 by default and h3 inside another; `card` is a raised bordered panel. |
 | `Toolbar` | The labelled row of controls above a view; `arrowNavigation` only for a row of several. |
 | `EmptyState` | Says what the resource is, why there are none and what to do; `filtered` offers to clear, `unreachable` names the nodes. |
 | `ErrorState` | Names the cause and the next step, is announced as an alert, and offers Retry only where trying again can help. |
 | `LoadingState` | Names what loads and reserves its size, so nothing moves when it arrives; never a bare spinner. |
 | `Notice` | A titled fact to read before going on; `danger` is an alert, the other tones a status. |
-| `StatusBadge` | A state in words; the tone only emphasises it. |
+| `StatusBadge` | A state in words; the tone only emphasises it, and nothing has a box. |
+| `Lane`, `WideLane`, `LaneAxis` | What arrives, waits and leaves, on one scale. |
+| `NodeGlyph` | A node as a tile: full, an outline or crossed out, with its words beside it. |
 | `Stat` | A labelled figure in tabular numerals; `null` reads Unavailable with its reason, never 0. |
 | `DescriptionList` | Terms and values in a native description list, never a key and value table. |
 | `FieldRow` | Fields that belong on one line keep their input boxes aligned. |
@@ -192,6 +211,8 @@ it honest.
 | Add the part to `ui/gallery/registry.ts` and a demo per state | Export a shared component the gallery does not show |
 
 ## What changed in 101 and why
+
+The table is the state of ADR-0250. ADR-0286 replaced its accent, neutrals, typeface, page header and sidebar.
 
 | Element | Before | After | Reason |
 | --- | --- | --- | --- |

@@ -46,7 +46,7 @@ export function HeaderCell<T>({
       {arrow}
     </span>
   );
-  const label = column.short ?? column.header;
+  const label = column.head ?? column.short ?? column.header;
   const name = sorting ? (
     <button
       type="button"
@@ -64,7 +64,7 @@ export function HeaderCell<T>({
   return (
     <Tag
       {...(Tag === 'div' ? { role: 'columnheader' } : { scope: 'col' })}
-      aria-label={column.short ? column.header : undefined}
+      aria-label={column.short || column.head ? column.header : undefined}
       aria-sort={ariaSortOf(sorting)}
       aria-colindex={grid?.index}
       aria-description={resize ? 'Ctrl+Shift+Left or Right resizes this column.' : undefined}

@@ -1,0 +1,36 @@
+.head {
+  margin-block-end: 1rem;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-block-size: 2rem;
+}
+
+.title {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--as-font-name);
+  font-size: var(--as-font-size-lg);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
+}
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+  margin-block-start: 0.75rem;
+}

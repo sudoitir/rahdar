@@ -23,9 +23,9 @@ describe('RouteNotFound', () => {
     signedIn();
     renderAppAt('/no-such-page');
 
-    const title = await screen.findByRole('heading', { level: 1, name: 'Page not found' });
-    expect(screen.getByText('/no-such-page', { selector: 'code' })).toBeInTheDocument();
-    expect(title.parentElement).toHaveTextContent('Nothing in Rahdar is at /no-such-page.');
+    await screen.findByRole('heading', { level: 1, name: 'Page not found' });
+    const address = screen.getByText('/no-such-page', { selector: 'code' });
+    expect(address.parentElement).toHaveTextContent('Nothing in Rahdar is at /no-such-page.');
     expect(screen.getByRole('region', { name: 'Check the address' })).toHaveTextContent(
       "A cluster's pages open from that cluster: choose it in the switcher in the header, or start from the estate.",
     );

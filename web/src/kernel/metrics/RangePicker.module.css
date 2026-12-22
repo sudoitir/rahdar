@@ -1,20 +1,26 @@
-/* The chosen range reads without colour: the trough is the sunken canvas, and the selected segment wears the selection
-   tint inside the accent's edge, which is 3:1 against that trough in both schemes (theme.contrast.test.ts). */
+/* The chosen range is ink on the accent's line; the others are words. */
 .root {
-  background: var(--as-canvas-sunken);
+  background: transparent;
+  padding: 0;
 }
 
 .indicator {
-  border: var(--as-border-w) solid var(--as-accent);
-  background: var(--as-selected);
+  border-radius: 0;
+  border-block-end: var(--as-border-w-strong) solid var(--as-accent);
+  background: transparent;
   box-shadow: none;
 }
 
 .label {
+  min-inline-size: 2rem;
   color: var(--as-text-dimmed);
 }
 
 .label[data-active] {
   color: var(--as-text);
   font-weight: var(--as-font-weight-strong);
+}
+
+.root :global(.mantine-SegmentedControl-control)::before {
+  display: none;
 }

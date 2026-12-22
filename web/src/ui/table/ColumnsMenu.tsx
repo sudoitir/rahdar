@@ -16,8 +16,7 @@ interface ColumnsMenuEntry {
 type Move = 'earlier' | 'later';
 
 /**
- * The Columns control, always in the table's toolbar with its space reserved so the table's width
- * never depends on whether anything is hidden. Its name carries how many columns are hidden, whether
+ * The Columns control, always in the table's toolbar. Its name carries how many columns are hidden, whether
  * the viewer or a narrow window hid them; it lets the viewer show or hide each, move each earlier or
  * later, choose the density and put widths back to fitting. The first column stays first.
  */
@@ -86,15 +85,17 @@ export function ColumnsMenu({
       <Popover.Target>
         <Button
           variant="default"
-          size="compact-sm"
+          size="xs"
           className={classes.columnsButton}
           leftSection={<IconColumns3 size="1em" aria-hidden />}
         >
-          Columns
-          <VisuallyHidden>{hiddenCount > 0 ? `, ${hiddenCount} hidden` : ''}</VisuallyHidden>
-          <span aria-hidden="true" className={classes.columnsCount}>
-            {hiddenCount > 0 ? hiddenCount : ''}
-          </span>
+          <span className={classes.columnsWord}>Columns</span>
+          {hiddenCount > 0 ? (
+            <span className={classes.columnsCount}>
+              <VisuallyHidden>, </VisuallyHidden>
+              {`${hiddenCount} hidden`}
+            </span>
+          ) : null}
         </Button>
       </Popover.Target>
       <Popover.Dropdown>

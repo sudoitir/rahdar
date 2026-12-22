@@ -2,49 +2,55 @@ import { useContext, type ReactNode } from 'react';
 import { Text, Title } from '@mantine/core';
 
 import classes from './PageHeader.module.css';
-import { PageTrail } from './PageTrail.ts';
+import { PageStatus, PageTrail } from './PageTrail.ts';
 
 /**
- * The page's one top-level heading, with what orients the operator around it: the breadcrumb above it, the
- * meta row and description below it, and a divider under the whole.
- *
- * <p>Every page renders exactly one of these; its sections follow it as `Section` (h2, then h3).
- * The cluster a page belongs to goes in `meta`, next to the title, never as a second h1.
- * The header wraps by its content's size, so it needs no breakpoints.
+ * One line: the trail, ending in the page's one h1 in the same type, what qualifies it, and the page's actions at the
+ * end. A description is for a page whose name does not say what it is; most need none.
  */
 export function PageHeader({
   title,
+  parent,
   description,
   meta,
   actions,
 }: Readonly<{
   /** Names the view; rendered as the page's h1. */
   title: string;
-  /** One or two sentences on what the view shows. */
+  /** The page this one was opened from, between the cluster and the title. */
+  parent?: ReactNode;
+  /** One sentence on what the view shows, when its title does not. */
   description?: ReactNode;
-  /** Context beside the title, such as the cluster and its environment. */
+  /** What qualifies the title, on its line. */
   meta?: ReactNode;
   /** The page's own actions, on the end side. */
   actions?: ReactNode;
 }>) {
   const trail = useContext(PageTrail);
+  const { setHost } = useContext(PageStatus);
   return (
     <div className={classes.root}>
-      {trail ? <div className={classes.trail}>{trail}</div> : null}
       <div className={classes.row}>
-        <div className={classes.main}>
-          <Title order={1} className={classes.title}>
-            {title}
-          </Title>
+        <div className={classes.path}>
+          <div className={classes.place}>
+            <nav aria-label="Breadcrumb" className={classes.trail}>
+              {trail}
+              {parent}
+            </nav>
+            <Title order={1} className={classes.title}>
+              {title}
+            </Title>
+          </div>
           {meta ? <div className={classes.meta}>{meta}</div> : null}
-          {description ? (
-            <Text size="sm" component="div" className={classes.description}>
-              {description}
-            </Text>
-          ) : null}
+          <div ref={setHost} className={classes.status} />
         </div>
         {actions ? <div className={classes.actions}>{actions}</div> : null}
       </div>
+      {description ? (
+        <Text size="sm" component="div" className={classes.description}>
+          {description}
+        </Text>
+      ) : null}
     </div>
   );
 }

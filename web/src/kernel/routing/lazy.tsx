@@ -1,4 +1,4 @@
-import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
+import { lazy, Suspense, useState, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
 import { lazyRouteComponent } from '@tanstack/react-router';
 
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -40,6 +40,33 @@ export function lazyFeatureView<K extends string>(
   return FeatureView;
 }
 
+/** What a browser, or Vite's own loader for a chunk's style sheet, says of a file that is not there. */
+const MISSING = [
+  'Failed to fetch dynamically imported module',
+  'error loading dynamically imported module',
+  'Importing a module script failed',
+  'Unable to preload CSS',
+];
+
+/**
+ * Whether the page is reloading because code it asked for is gone: an upgrade replaces every chunk, and a tab opened
+ * before it asks for the old ones. Once per file and session, so a file that stays missing is said and not looped over;
+ * with no session storage to remember it by, never.
+ */
+function reloadsFor(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : '';
+  if (!MISSING.some((words) => message.startsWith(words))) return false;
+  const key = `as:reload:${message}`;
+  try {
+    if (sessionStorage.getItem(key)) return false;
+    sessionStorage.setItem(key, '1');
+  } catch {
+    return false;
+  }
+  globalThis.location.reload();
+  return true;
+}
+
 /**
  * A slot contribution whose code, and what it pulls in, loads when the slot first renders it. The
  * contribution carries its own loading state, so the screen that hosts the slot never waits for it;
@@ -54,13 +81,30 @@ export function lazySlot<K extends string, P extends object>(
 ): ComponentType<P> & { preload: () => void } {
   // React's own lazy, not the router's: a slot has its own boundary, and the router's calls `use()` in one render and not
   // in the next when the code arrives between them, which React reports as an error.
-  const Contribution = lazy(() => load().then((module) => ({ default: module[exportName] as ComponentType<P> })));
-  const LazySlot = (props: P) => (
-    <Suspense fallback={fallback ?? <LoadingState label="Loading" blockSize={blockSize} />}>
-      <Contribution {...props} />
-    </Suspense>
-  );
-  // A section list calls it when the pointer reaches a link, so the code is there when it is opened.
-  LazySlot.preload = () => void load();
+  const attempt = (): LazyExoticComponent<ComponentType<P>> =>
+    lazy(() =>
+      load().then(
+        (module) => ({ default: module[exportName] as ComponentType<P> }),
+        (error: unknown) => {
+          // Still loading, as far as the reader sees, until the reload takes the page away.
+          if (reloadsFor(error)) return new Promise<never>(() => {});
+          // React keeps a failure for good, so the next time the slot is drawn (Retry) it asks anew.
+          current = attempt();
+          throw error;
+        },
+      ),
+    );
+  let current = attempt();
+  const LazySlot = (props: P) => {
+    const [Contribution] = useState(() => current);
+    return (
+      <Suspense fallback={fallback ?? <LoadingState label="Loading" blockSize={blockSize} />}>
+        <Contribution {...props} />
+      </Suspense>
+    );
+  };
+  // A section list calls it when the pointer reaches a link, so the code is there when it is opened. A failure waits for
+  // the slot itself, which says it: nobody has asked to see anything yet.
+  LazySlot.preload = () => void load().catch(() => undefined);
   return LazySlot;
 }

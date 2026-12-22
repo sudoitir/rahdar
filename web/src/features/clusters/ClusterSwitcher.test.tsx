@@ -172,7 +172,7 @@ describe('ClusterSwitcher', () => {
     expect(router.state.location.search).toEqual({ q: 'orders' });
   });
 
-  it('shows the open cluster with its environment, its health in words and its node count', async () => {
+  it('shows the open cluster with its environment and what is wrong in words, and names its node count', async () => {
     mockApi();
     renderAppAt('/clusters/c1/subscriptions', [QUEUES]);
 
@@ -181,20 +181,21 @@ describe('ClusterSwitcher', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: /prod-emea/ })).toHaveTextContent('Production'));
     const trigger = screen.getByRole('button', { name: /prod-emea/ });
     expect(trigger).toHaveTextContent('Degraded');
-    expect(trigger).toHaveTextContent('2 nodes');
+    expect(trigger).toHaveAccessibleName(/2 nodes/);
   });
 
-  it('puts a separator between the environment and the count, and leaves none dangling when there is no environment', async () => {
+  it('shows the name and the environment alone for a healthy cluster, and the name alone without an environment', async () => {
     mockApi();
     const { unmount } = renderAppAt('/clusters/c1/subscriptions', [QUEUES]);
     await waitFor(() => expect(screen.getByRole('button', { name: /prod-emea/ })).toHaveTextContent('Production'));
-    expect(screen.getByRole('button', { name: /prod-emea/ }).textContent).toMatch(/Production\s*·\s*2 nodes/);
+    expect(screen.getByRole('button', { name: /prod-emea/ }).textContent).toMatch(
+      /^prod-emea\s*Production\s*Degraded$/,
+    );
     unmount();
 
     renderAppAt('/clusters/c4/subscriptions', [QUEUES]);
     const trigger = await screen.findByRole('button', { name: 'Cluster scratch, 2 nodes, Healthy. Switch cluster' });
-    expect(trigger.textContent).not.toContain('·');
-    expect(trigger).toHaveTextContent(/scratch\s*2 nodes/);
+    expect(trigger.textContent?.trim()).toBe('scratch');
   });
 
   it('puts no "No environment" heading over the list when no environment is defined', async () => {

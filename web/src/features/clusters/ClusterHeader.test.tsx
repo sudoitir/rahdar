@@ -60,7 +60,7 @@ describe('ClusterHeader', () => {
     expect(screen.queryAllByRole('heading')).toHaveLength(0);
   });
 
-  it('shows a degraded cluster as a status notice with the way to its topology', async () => {
+  it('says what degrades a cluster as a status, as the way to its topology', async () => {
     mockCluster({
       health: {
         level: 'DEGRADED',
@@ -72,11 +72,9 @@ describe('ClusterHeader', () => {
     await renderHeader();
 
     const notice = screen.getByRole('status');
-    expect(notice).toHaveTextContent('This cluster is degraded');
-    expect(notice).toHaveTextContent(
-      'A managed endpoint is stopped or unreachable.; artemis-secondary has not answered.',
-    );
-    expect(screen.getByRole('link', { name: 'Open Topology' })).toHaveAttribute('href', '/clusters/c1/topology');
+    const words = 'A managed endpoint is stopped or unreachable; artemis-secondary has not answered';
+    expect(notice).toHaveTextContent(words);
+    expect(screen.getByRole('link', { name: words })).toHaveAttribute('href', '/clusters/c1/topology');
   });
 
   it('writes a timestamp in a note the way the console writes a time, not as the server sent it', async () => {
@@ -154,8 +152,7 @@ describe('ClusterHeader', () => {
     });
     await renderHeader();
 
-    expect(screen.getByText(/rejected the management account on every node/)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Open the connection settings' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /rejected the management account on every node/ })).toHaveAttribute(
       'href',
       '/clusters/c1/settings?tab=clusters-connection',
     );

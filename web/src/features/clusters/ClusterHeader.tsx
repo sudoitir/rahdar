@@ -1,3 +1,5 @@
+import { useContext } from 'react';
+import { createPortal } from 'react-dom';
 import { Text } from '@mantine/core';
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { Link, useLocation } from '@tanstack/react-router';
@@ -6,9 +8,12 @@ import { clockLabel, timesInWords } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { useTitlePart } from '../../kernel/shell/pageTitle.ts';
 import linkClasses from '../../ui/InlineLink.module.css';
+import { NodeGlyph } from '../../ui/lane/NodeGlyph.tsx';
 import { Notice } from '../../ui/Notice.tsx';
+import { PageStatus } from '../../ui/PageTrail.ts';
 import { branding } from '../../branding.ts';
 import { clusterOptions } from './api.ts';
+import classes from './Clusters.module.css';
 
 /**
  * Above every view of a cluster (`cluster.header`): the notices that need a row of their own, and nothing at all
@@ -17,8 +22,8 @@ import { clusterOptions } from './api.ts';
  *
  * It reads the cluster with a suspending query, so the layout's one `Suspense` holds the whole column back until the
  * cluster is known and these notices arrive in the same commit as the view; a failed read goes to the route's error
- * page. A health that changes after the page has painted inserts or removes a notice: a change the operator must
- * see, announced by the notice itself (an alert for danger, a status otherwise).
+ * page. A degraded cluster is said on the line of the page's title (`PageStatus`), so it starts and ends without moving
+ * the page (more causes than fit there wrap, and none is cut); two live nodes in one pair take a row of their own.
  */
 export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
   const { data } = useSuspenseQuery(clusterOptions(clusterId));
@@ -35,31 +40,34 @@ export function ClusterHeader({ clusterId }: Readonly<{ clusterId: string }>) {
   const critical = !showsHealth && data.health.splitBrain === 'CRITICAL';
   const notes = data.health.level !== 'OK' ? data.health.notes.map((n) => timesInWords(n)) : [];
   const degraded = !showsHealth && !critical && (data.health.level === 'DEGRADED' || notes.length > 0);
-  const action =
-    critical || degraded ? (
-      data.health.credentialRejections.length > 0 ? (
-        <Link to={`/clusters/${clusterId}/settings?tab=clusters-connection`} className={linkClasses.link}>
-          Open the connection settings
-        </Link>
-      ) : (
-        <Link to={`/clusters/${clusterId}/topology`} className={linkClasses.link}>
-          Open Topology
-        </Link>
-      )
-    ) : null;
+  const silent = data.topology.nodes.some((pair) => pair.endpoints.some((e) => e.lastErrorKind === 'UNREACHABLE'));
+  const rejected = (critical || degraded) && data.health.credentialRejections.length > 0;
+  const next = rejected ? `/clusters/${clusterId}/settings?tab=clusters-connection` : `/clusters/${clusterId}/topology`;
+  const words = notes.map((note) => note.replace(/\.$/, '')).join('; ') || `${data.name} is degraded`;
+  const { host } = useContext(PageStatus);
+  const status = degraded ? (
+    <p role="status" className={classes.status} data-tone={silent ? 'danger' : 'warning'}>
+      {silent ? <NodeGlyph state="silent" /> : null}
+      <Link to={next}>{words}</Link>
+    </p>
+  ) : null;
 
   return (
     <>
       {critical ? (
-        <Notice tone="danger" title="Two nodes are live in one pair" action={action}>
+        <Notice
+          tone="danger"
+          title="Two nodes are live in one pair"
+          action={
+            <Link to={next} className={linkClasses.link}>
+              {rejected ? 'Open the connection settings' : 'Open Topology'}
+            </Link>
+          }
+        >
           {notes.join('; ')}
         </Notice>
       ) : null}
-      {degraded ? (
-        <Notice tone="warning" title="This cluster is degraded" action={action}>
-          {notes.join('; ')}
-        </Notice>
-      ) : null}
+      {host ? createPortal(status, host) : status}
       {data.features.stale && data.features.assessedAt ? (
         <Notice title="This cluster's features are from its last check" tone="warning">
           <Text size="sm">

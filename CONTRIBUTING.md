@@ -41,6 +41,8 @@ just fmt        # Palantir Java Format (Spotless) + oxlint --fix
 - Coverage: `./mvnw verify` writes `target/site/jacoco/index.html`, and
   `npm run test:coverage` in `web/` writes `web/coverage/index.html`. CI reports both
   in the job summary (ADR-0128).
+- Look at what you changed: `npm run captures -- <outDir>` in `web/` photographs the main screens, light and dark,
+  over a fixed dataset with no backend.
 - New behaviour comes with a test at the user's altitude (Testing Library by
   role, MSW for the network; integration tests against the dev broker pair for
   backend broker code).

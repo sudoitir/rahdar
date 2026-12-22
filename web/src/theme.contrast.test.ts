@@ -7,7 +7,7 @@ import { cssVariablesResolver, theme } from './theme.ts';
 import { ICON } from './ui/icons.ts';
 
 /**
- * WCAG contrast of the semantic tokens (ADR-0158): every text token on every surface token, and every
+ * WCAG contrast of the semantic tokens (ADR-0286): every text token on every surface token, and every
  * non-text mark on the surfaces it is drawn on, in both schemes. The values are read from the files the
  * browser reads, `theme.css` and the theme's own tuples and resolver, so the test cannot drift from them.
  */
@@ -106,6 +106,7 @@ const SURFACES = [
   '--as-surface-overlay',
   '--as-grid-header-bg',
   '--as-grid-row-hover',
+  '--as-row-open',
   '--as-code-bg',
   '--as-canvas-sunken',
   '--as-graph-node-bg',
@@ -191,6 +192,21 @@ const NON_TEXT = [
   '--as-series-4',
   '--as-series-5',
 ];
+
+/** The marks of a lane, on the page it is drawn on: the two roads, the edge that says how much waits, and the walls. */
+const LANE_MARKS = [
+  '--as-lane-road',
+  '--as-lane-edge',
+  '--as-lane-warning-edge',
+  '--as-lane-danger',
+  '--as-border-strong',
+];
+const LANE_ON = ['--as-surface', '--as-surface-raised'];
+/** The words on a load, and the fill they stand on (Lane.module.css). */
+const LANE_WORDS = [
+  ['--as-lane-ink', '--as-lane-warning'],
+  ['--as-surface', '--as-lane-danger'],
+];
 const NON_TEXT_ON = [
   '--as-surface',
   '--as-surface-raised',
@@ -251,6 +267,7 @@ const ROW_ON = [
   '--as-surface',
   '--as-surface-raised',
   '--as-grid-row-hover',
+  '--as-row-open',
   ...ROW_TINTS.flatMap((tint) =>
     ['--as-surface', '--as-surface-raised', '--as-code-bg'].map((u) => `${tint} over ${u}`),
   ),
@@ -317,9 +334,9 @@ describe.each<Scheme>(['light', 'dark'])('contrast in the %s scheme', (scheme) =
     const white: Rgba = [255, 255, 255, 1];
     const black: Rgba = [0, 0, 0, 1];
     const failures: string[] = [];
-    for (const name of ['iris', 'amber', 'signal']) {
-      // Iris lifts on hover (step 5, see the theme's variantColorResolver); the others take the next step.
-      for (const step of [fillShade, name === 'iris' ? fillShade - 1 : fillShade + 1]) {
+    for (const name of ['teal', 'amber', 'signal']) {
+      // Teal lifts on hover (step 5, see the theme's variantColorResolver); the others take the next step.
+      for (const step of [fillShade, name === 'teal' ? fillShade - 1 : fillShade + 1]) {
         const fill = parse(mantine.colors[name][step]);
         // What `autoContrast` does: black on a light fill, white on a dark one.
         const label = luminance(fill) > (theme.luminanceThreshold ?? 0.3) ? black : white;
@@ -334,10 +351,10 @@ describe.each<Scheme>(['light', 'dark'])('contrast in the %s scheme', (scheme) =
     const fillShade = theme.primaryShade as number;
     const failures: string[] = [];
     for (const step of [fillShade, fillShade - 1]) {
-      const fill = parse(mantine.colors.iris[step]);
+      const fill = parse(mantine.colors.teal[step]);
       for (const name of FILL_ON) {
         const r = ratio(fill, all.get(name) as Rgba);
-        if (r < NON_TEXT_MIN) failures.push(`iris-${step} on ${name}: ${r.toFixed(2)}:1`);
+        if (r < NON_TEXT_MIN) failures.push(`teal-${step} on ${name}: ${r.toFixed(2)}:1`);
       }
     }
     expect(failures).toEqual([]);
@@ -375,15 +392,28 @@ describe.each<Scheme>(['light', 'dark'])('contrast in the %s scheme', (scheme) =
     expect(failures).toEqual([]);
   });
 
-  it(`gives the range picker's selected segment its label at ${TEXT_MIN}:1 and its edge ${NON_TEXT_MIN}:1`, () => {
-    // The trough is the sunken canvas; the selected segment is the selection tint laid over it, edged by the accent.
-    const trough = all.get('--as-canvas-sunken') as Rgba;
-    const segment = over(parse(value(vars, '--as-selected')), trough);
-    const label = parse(value(vars, '--as-text'));
-    const edge = parse(value(vars, '--as-accent'));
-    expect(ratio(over(label, segment), segment)).toBeGreaterThanOrEqual(TEXT_MIN);
-    expect(ratio(edge, trough)).toBeGreaterThanOrEqual(NON_TEXT_MIN);
-    expect(ratio(edge, segment)).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+  it(`marks the row open beside its list with an edge at ${NON_TEXT_MIN}:1, and never by its fill alone`, () => {
+    // The fill is one neutral step past the hovered row's and no more, so the edge carries it.
+    const open = all.get('--as-row-open') as Rgba;
+    expect(ratio(open, all.get('--as-surface') as Rgba)).toBeGreaterThanOrEqual(SELECTED_APART_MIN);
+    expect(ratio(parse(value(vars, '--as-accent')), open)).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+  });
+
+  it(`gives the range picker's chosen range its label at ${TEXT_MIN}:1 and its line ${NON_TEXT_MIN}:1`, () => {
+    // The picker has no trough: words on the page or on a card, the chosen one in ink over a line in the accent.
+    for (const under of ['--as-surface', '--as-surface-raised'].map((name) => all.get(name) as Rgba)) {
+      expect(ratio(parse(value(vars, '--as-text')), under)).toBeGreaterThanOrEqual(TEXT_MIN);
+      expect(ratio(parse(value(vars, '--as-accent')), under)).toBeGreaterThanOrEqual(NON_TEXT_MIN);
+    }
+  });
+
+  it(`gives the marks of a lane ${NON_TEXT_MIN}:1 on the page, and the words on a load ${TEXT_MIN}:1`, () => {
+    const on = new Map(LANE_ON.map((name) => [name, all.get(name) as Rgba]));
+    expect(below(vars, LANE_MARKS, on, NON_TEXT_MIN)).toEqual([]);
+    for (const [words, load] of LANE_WORDS) {
+      const r = ratio(parse(value(vars, words)), parse(value(vars, load)));
+      expect(r, `${words} on ${load}`).toBeGreaterThanOrEqual(TEXT_MIN);
+    }
   });
 
   it(`gives the strong border ${NON_TEXT_MIN}:1 on every row tint`, () => {
@@ -401,16 +431,16 @@ describe('the accent', () => {
     const ceiling = theme.luminanceThreshold ?? 0.3;
     const shade = theme.primaryShade as number;
     for (const step of [shade, shade - 1]) {
-      const l = luminance(parse(mantine.colors.iris[step]));
-      expect(l, `iris-${step}`).toBeGreaterThanOrEqual(floor);
-      expect(l, `iris-${step}`).toBeLessThanOrEqual(ceiling);
+      const l = luminance(parse(mantine.colors.teal[step]));
+      expect(l, `teal-${step}`).toBeGreaterThanOrEqual(floor);
+      expect(l, `teal-${step}`).toBeLessThanOrEqual(ceiling);
     }
   });
 
   it('lifts on hover: the hover is lighter than the fill, not darker', () => {
     const shade = theme.primaryShade as number;
-    expect(luminance(parse(mantine.colors.iris[shade - 1]))).toBeGreaterThan(
-      luminance(parse(mantine.colors.iris[shade])),
+    expect(luminance(parse(mantine.colors.teal[shade - 1]))).toBeGreaterThan(
+      luminance(parse(mantine.colors.teal[shade])),
     );
   });
 

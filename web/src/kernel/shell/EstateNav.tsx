@@ -19,7 +19,13 @@ export function EstateNav({ collapsed }: Readonly<{ collapsed: boolean }>) {
   return (
     <nav aria-label="Estate" className={styles.nav}>
       {groups.map((group) => (
-        <NavGroup key={group.id} label={group.label} collapsed={collapsed} sticky>
+        <NavGroup
+          key={group.id}
+          label={group.label}
+          collapsed={collapsed}
+          silent={group.items.length === 1 || group.items[0].label === group.label}
+          sticky
+        >
           {group.items.map((item) => {
             const { search, disabledReason } = estateAccess(item, (permission) => can(permission), loading);
             return (
@@ -30,7 +36,7 @@ export function EstateNav({ collapsed }: Readonly<{ collapsed: boolean }>) {
                 exact={item.path === ''}
                 label={item.label}
                 collapsed={collapsed}
-                leading={<item.icon size={ICON.lg} stroke={1.5} />}
+                leading={collapsed ? <item.icon size={ICON.lg} stroke={1.5} /> : undefined}
                 trailing={item.Badge ? <item.Badge /> : undefined}
                 disabledReason={disabledReason}
               />
