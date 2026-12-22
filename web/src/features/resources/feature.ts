@@ -36,6 +36,7 @@ import {
   DeleteSubscription,
   DestinationOpenSubscriptions,
   EditSubscription,
+  MarkSubscriptionQuiet,
   OpenSubscription,
   PauseResumeSubscription,
   ProducerOpenSubscriptions,
@@ -47,6 +48,8 @@ import { CreateDestinationForm } from './CreateDestinationForm.tsx';
 /** The subscriptions' own state, plus the one whose detail is open — a shareable address. */
 export interface SubscriptionsSearch extends ResourceSearch {
   subscription?: string;
+  /** Only what an operator marked with how many messages may wait without consumers. */
+  marked?: true;
   /** The pane beside the list: closed by the reader, or opened to the subscription's configuration and history. */
   pane?: 'closed' | 'details';
 }
@@ -54,6 +57,7 @@ export interface SubscriptionsSearch extends ResourceSearch {
 function validateSubscriptionsSearch(raw: Record<string, unknown>): SubscriptionsSearch {
   const out: SubscriptionsSearch = validateResourceSearch(raw);
   if (typeof raw.subscription === 'string' && raw.subscription) out.subscription = raw.subscription;
+  if (raw.marked === true) out.marked = true;
   if (raw.pane === 'closed' || raw.pane === 'details') out.pane = raw.pane;
   return out;
 }
@@ -109,6 +113,7 @@ const resourceSlots: SlotContributions = {
     { id: 'resources.subscription.copy-link', order: 20, section: 'copy', Component: CopySubscriptionLink },
     { id: 'resources.subscription.pause', order: 10, section: 'operate', Component: PauseResumeSubscription },
     { id: 'resources.subscription.edit', order: 20, section: 'operate', Component: EditSubscription },
+    { id: 'resources.subscription.quiet-mark', order: 30, section: 'operate', Component: MarkSubscriptionQuiet },
     { id: 'resources.subscription.delete', order: 10, section: 'destroy', Component: DeleteSubscription },
   ],
   'subscription.link': [{ id: 'resources.subscription.link', order: 10, Component: SubscriptionLink }],

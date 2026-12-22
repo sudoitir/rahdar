@@ -9,6 +9,7 @@ import {
   IconPlayerPause,
   IconPlayerPlay,
   IconTrash,
+  IconUserOff,
 } from '@tabler/icons-react';
 import { Link, useNavigate } from '@tanstack/react-router';
 
@@ -36,6 +37,7 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import { NodeOutcomeSummary } from '../../ui/NodeOutcomeSummary.tsx';
 import { useSubscription, useSetSubscriptionPaused, type LifecycleOutcomeView, type SubscriptionView } from './api.ts';
 import { EditSubscriptionForm } from './EditSubscriptionForm.tsx';
+import { QuietMarkDialog } from './QuietMarkDialog.tsx';
 import { DeleteSubscriptionDialog } from './SubscriptionLifecycleActions.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { ICON } from '../../ui/icons.ts';
@@ -272,6 +274,33 @@ export function EditSubscription({ clusterId, target, host }: Readonly<ActionPro
           clusterId,
           target,
           render: (q, dialog) => <EditSubscriptionForm {...dialog} clusterId={clusterId} subscription={q} />,
+        })
+      }
+    />
+  );
+}
+
+/** Says how many messages may wait here with nobody attached. Nothing on the broker changes, so no broker has to allow it. */
+export function MarkSubscriptionQuiet({ clusterId, target, host }: Readonly<ActionProps<SubscriptionTarget>>) {
+  const { hidden, verdict: gate } = useResourceGate({
+    clusterId,
+    noun: 'subscription',
+    permission: 'subscription:update',
+    label: "Change a subscription's configuration",
+    resource: target.snapshot,
+  });
+  if (hidden) return null;
+  return (
+    <ActionMenuItem
+      label="No consumers expected…"
+      icon={<IconUserOff size={ICON.md} aria-hidden />}
+      verdict={gate}
+      onExplain={(verdict) => host.explain(verdict, 'marking this subscription')}
+      onSelect={() =>
+        host.open(WithSubscription, {
+          clusterId,
+          target,
+          render: (q, dialog) => <QuietMarkDialog {...dialog} clusterId={clusterId} subscription={q} />,
         })
       }
     />

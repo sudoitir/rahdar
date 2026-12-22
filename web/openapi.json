@@ -38490,6 +38490,14 @@
             "type" : "integer",
             "format" : "int32"
           }
+        }, {
+          "name" : "marked",
+          "in" : "query",
+          "description" : "True for the subscriptions an operator marked with how many messages may wait without consumers, false for the others.",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
         } ],
         "responses" : {
           "200" : {
