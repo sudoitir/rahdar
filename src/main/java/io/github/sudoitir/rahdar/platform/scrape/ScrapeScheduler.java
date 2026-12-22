@@ -43,6 +43,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Supplier;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -125,7 +126,7 @@ public class ScrapeScheduler implements DisposableBean {
     private static final class Running {
         private final long startedNanos = System.nanoTime();
         private final AtomicBoolean reported = new AtomicBoolean();
-        private volatile Future<?> work;
+        private final AtomicReference<Future<?>> work = new AtomicReference<>();
 
         boolean longerThan(Duration limit) {
             return System.nanoTime() - startedNanos > limit.toNanos();
@@ -133,7 +134,7 @@ public class ScrapeScheduler implements DisposableBean {
 
         /** Interrupts it when it has run for so long that it cannot be expected to end. */
         void endIfStuck(Duration limit) {
-            Future<?> running = work;
+            Future<?> running = work.get();
             if (running != null && longerThan(limit)) {
                 running.cancel(true);
             }
@@ -240,7 +241,7 @@ public class ScrapeScheduler implements DisposableBean {
         }
         AtomicInteger pending = new AtomicInteger(targets.size());
         targets.forEach((node, running) -> {
-            running.work = probes.submit(() -> {
+            Future<?> probe = probes.submit(() -> {
                 try {
                     runIsolated(node, "HA read", n -> probe(clusterId, n, cycle));
                 } finally {
@@ -250,7 +251,8 @@ public class ScrapeScheduler implements DisposableBean {
                     }
                 }
             });
-            reads.add(running.work);
+            running.work.set(probe);
+            reads.add(probe);
         });
     }
 
@@ -429,7 +431,7 @@ public class ScrapeScheduler implements DisposableBean {
             last.endIfStuck(stuckLimit);
             return;
         }
-        running.work = probes.submit(() -> {
+        Future<?> work = probes.submit(() -> {
             Timer.Sample timed = Timer.start(meters);
             try {
                 read.run();
@@ -439,7 +441,8 @@ public class ScrapeScheduler implements DisposableBean {
             }
             then.run();
         });
-        started.add(running.work);
+        running.work.set(work);
+        started.add(work);
     }
 
     /** A cluster read as a whole has no probe of each node, so its nodes are marked here. */
