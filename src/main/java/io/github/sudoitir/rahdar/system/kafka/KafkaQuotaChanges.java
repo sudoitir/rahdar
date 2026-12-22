@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.operation.Precondition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
+import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
@@ -21,6 +22,8 @@ import java.util.TreeMap;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import tools.jackson.databind.annotation.JsonSerialize;
+import tools.jackson.databind.ser.std.ToStringSerializer;
 
 /**
  * Sets and removes client quotas (ADR-0265): after a preview the broker validated, held for approval where a policy
@@ -33,14 +36,21 @@ public class KafkaQuotaChanges {
     /**
      * The parameters of {@code kafka.client-quota.change}; the etag pins the quotas the operator saw and {@code before}
      * is what they read, so an approver sees what the requester saw. Destructive when it lowers or removes a limit or
-     * touches a default.
+     * touches a default. The limits are written as text, because a held request is bound to one exact form of its
+     * parameters and a floating-point number has none ({@link CanonicalJson}).
      */
     public record QuotaChangeParams(
             UUID clusterId,
             List<EntityPart> entity,
+
+            @JsonSerialize(contentUsing = ToStringSerializer.class)
             Map<String, Double> set,
+
             List<String> remove,
+
+            @JsonSerialize(contentUsing = ToStringSerializer.class)
             Map<String, Double> before,
+
             String etag,
             boolean destructive) {}
 

@@ -1247,6 +1247,10 @@ public class MessageService {
         requireAllowed(clusterId, queueName, action, req);
         if (action == MessageAction.RETRY) {
             requireDeadLetterQueue(clusterId, queueName);
+            if (req.byFilter()) {
+                // The broker retries messages by id or all of them. Ignoring the filter would send all of them.
+                throw new IllegalArgumentException("Retry takes the ids of the messages, not a filter.");
+            }
         }
         if (dryRun) {
             return run(clusterId, queueName, nodeId, action, req, true, override);
@@ -1352,8 +1356,7 @@ public class MessageService {
         AuditEvent event = begin(action.auditName(), queueName, clusterId, node, auditParams(req), dryRun);
 
         requireMoveTarget(event, action, req);
-        // Artemis has no by-filter retry — RETRY is by explicit id, or "retry all"
-        // (the DLQ replay). A filter on a RETRY is ignored, not an error.
+        // RETRY is by explicit id, or "retry all" (the DLQ replay); a filter was refused before.
         boolean retryAll = action == MessageAction.RETRY && req.ids().isEmpty();
 
         long cap = settings.intValue(BrokerSettings.BULK_CAP);

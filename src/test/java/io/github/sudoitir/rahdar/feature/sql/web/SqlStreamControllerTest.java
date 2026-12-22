@@ -41,12 +41,16 @@ class SqlStreamControllerTest extends PostgresIntegrationTest {
     ClusterRepository clusters;
 
     private UUID clusterId;
+    /** A search of this test's own cluster: another class may have left one that does not answer. */
+    private String nothingHere;
 
     @BeforeEach
     void setUp() {
         mvc = webAppContextSetup(webContext).build();
-        clusterId = clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "c-" + UUID.randomUUID(), null, null))
+        String name = "c-" + UUID.randomUUID();
+        clusterId = clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, name, null, null))
                 .getId();
+        nothingHere = "SELECT * FROM \"NOTHING.HERE\" WHERE cluster = '" + name + "'";
     }
 
     @AfterEach
@@ -82,7 +86,7 @@ class SqlStreamControllerTest extends PostgresIntegrationTest {
     void aSearchOverNoQueueStillCompletesWithAClusterFrameAndADoneFrame() throws Exception {
         // No snapshot: the target list is empty. That is an answer, an empty target list and not an empty queue, and
         // it arrives as a normal completion so the console can render the difference.
-        String body = streamOf(ticket("SELECT * FROM \"NOTHING.HERE\""));
+        String body = streamOf(ticket(nothingHere));
 
         assertThat(body).contains("event:cluster").contains("event:done").doesNotContain("event:error");
         assertThat(body).contains("\"status\":\"COMPLETE\"");
@@ -90,7 +94,7 @@ class SqlStreamControllerTest extends PostgresIntegrationTest {
 
     @Test
     void aReferenceIsSingleUseAndSaysSoOnTheStream() throws Exception {
-        String ticket = ticket("SELECT * FROM \"NOTHING.HERE\"");
+        String ticket = ticket(nothingHere);
         assertThat(streamOf(ticket)).contains("event:done");
 
         // The second attempt is a refusal the stream has to carry itself, because by then the client is an
@@ -105,8 +109,7 @@ class SqlStreamControllerTest extends PostgresIntegrationTest {
 
     @Test
     void theStreamIsAnEventStreamThatProxiesDoNotBuffer() throws Exception {
-        MvcResult result = mvc.perform(
-                        get("/api/v1/sql/stream").param("ticket", ticket("SELECT * FROM \"NOTHING.HERE\"")))
+        MvcResult result = mvc.perform(get("/api/v1/sql/stream").param("ticket", ticket(nothingHere)))
                 .andExpect(status().isOk())
                 .andReturn();
         result.getAsyncResult(5_000);

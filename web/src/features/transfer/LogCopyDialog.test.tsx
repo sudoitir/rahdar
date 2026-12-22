@@ -237,7 +237,13 @@ describe('LogCopyDialog preview and confirmation', () => {
         return HttpResponse.json(
           logRun({
             state: 'PREVIEWED',
-            findings: [finding('WARN', 'partition-count-differs', 'The topics have 2 and 3 partitions.')],
+            findings: [
+              finding(
+                'WARN',
+                'redrive-overlap',
+                'Part of this span was re-driven before. Running it again sends those records a second time.',
+              ),
+            ],
           }),
           { status: 201 },
         );
@@ -269,7 +275,7 @@ describe('LogCopyDialog preview and confirmation', () => {
     // A warning is acknowledged first; the hold names the count and a plain click does nothing.
     const hold = within(d).getByRole('button', { name: 'Copy 1,000 records' });
     expect(hold).toBeDisabled();
-    await user.click(within(d).getByRole('checkbox', { name: 'The topics have 2 and 3 partitions.' }));
+    await user.click(within(d).getByRole('checkbox', { name: /re-driven before/ }));
     expect(hold).toBeEnabled();
     await user.click(hold);
     expect(executes).toHaveLength(0);
@@ -277,7 +283,7 @@ describe('LogCopyDialog preview and confirmation', () => {
     await holdButton(hold);
 
     await waitFor(() => expect(executes).toHaveLength(1));
-    expect(executes[0]).toEqual({ planHash: 'hash-1', override: false, acknowledged: ['partition-count-differs'] });
+    expect(executes[0]).toEqual({ planHash: 'hash-1', override: false, acknowledged: ['redrive-overlap'] });
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: '/clusters/c1/transfers/r1' }));
     expect(onClose).toHaveBeenCalled();
   });

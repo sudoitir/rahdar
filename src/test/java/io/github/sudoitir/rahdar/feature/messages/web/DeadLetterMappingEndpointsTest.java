@@ -66,6 +66,20 @@ class DeadLetterMappingEndpointsTest {
     }
 
     @Test
+    void theMappingsAreReadPageByPage() throws Exception {
+        when(mappings.list(CLUSTER))
+                .thenReturn(
+                        List.of(mapping(UUID.randomUUID()), mapping(UUID.randomUUID()), mapping(UUID.randomUUID())));
+
+        mvc.perform(get(BASE).param("page", "2").param("size", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.page").value(2))
+                .andExpect(jsonPath("$.data.length()").value(1))
+                .andExpect(jsonPath("$.count").value(3))
+                .andExpect(jsonPath("$.hasNext").value(false));
+    }
+
+    @Test
     void anOperatorMapsATopicByHandAndTheMappingComesBack() throws Exception {
         when(mappings.put(any(), any())).thenReturn(mapping(UUID.randomUUID()));
 

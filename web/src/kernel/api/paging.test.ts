@@ -26,6 +26,19 @@ describe('requestAll', () => {
     expect(pages).toEqual(['1:500:x', '2:500:x', '3:500:x']);
   });
 
+  it('fails instead of looping when the server answers another page than the one asked for', async () => {
+    let calls = 0;
+    server.use(
+      http.get('*/api/v1/things', () => {
+        calls++;
+        return HttpResponse.json({ data: ['row-1'], page: 1, pageSize: 50, count: 51, hasNext: true });
+      }),
+    );
+
+    await expect(requestAll<string>('/things')).rejects.toThrow('came back as page 1');
+    expect(calls).toBe(2);
+  });
+
   it('stops at an empty page even when it claims a successor', async () => {
     let calls = 0;
     server.use(

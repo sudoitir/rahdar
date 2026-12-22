@@ -669,13 +669,7 @@ class MessageServiceTest {
         counts(null, 12L);
 
         Attempt<Outcome> result = service.execute(
-                CLUSTER,
-                "orders",
-                null,
-                MessageAction.RETRY,
-                MessageRequestFixtures.of(null, "ignored", null),
-                true,
-                false);
+                CLUSTER, "orders", null, MessageAction.RETRY, MessageRequestFixtures.of(null, null, null), true, false);
 
         assertThat(result)
                 .isInstanceOfSatisfying(
@@ -1978,5 +1972,20 @@ class MessageServiceTest {
                 });
 
         verifyNoInteractions(audit, gate);
+    }
+
+    @Test
+    void aRetryWithAFilterIsRefusedAndDoesNotRetryTheWholeQueue() {
+        assertThatThrownBy(() -> service.execute(
+                        CLUSTER,
+                        "orders",
+                        null,
+                        MessageAction.RETRY,
+                        MessageRequestFixtures.of(null, "orderId = '7'", null),
+                        false,
+                        false))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("Retry takes the ids of the messages, not a filter.");
+        verifyNoInteractions(gate);
     }
 }

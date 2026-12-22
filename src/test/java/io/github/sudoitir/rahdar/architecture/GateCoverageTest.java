@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.architecture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.tngtech.archunit.core.domain.JavaAccess;
 import com.tngtech.archunit.core.domain.JavaClass;
 import com.tngtech.archunit.core.domain.JavaClasses;
@@ -9,13 +10,17 @@ import com.tngtech.archunit.core.domain.JavaCodeUnit;
 import com.tngtech.archunit.core.domain.JavaMethod;
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
+import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import java.lang.reflect.ParameterizedType;
+import java.lang.reflect.RecordComponent;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
@@ -182,6 +187,28 @@ class GateCoverageTest extends PostgresIntegrationTest {
                     "kernel.settings.web.SettingsController.preview",
                     "says whether a change set would run, be held or be denied, and changes nothing"));
 
+    private static final String RABBITMQ_ATTRIBUTES =
+            "a definition as RabbitMQ lists it to any administrator; Rahdar writes no kind whose definition holds one";
+
+    /** Parameters whose name says credential, or whose keys are not fixed, that hold no credential, and why. */
+    private static final Map<String, String> NOT_SECRET = Map.ofEntries(
+            Map.entry("access-rule.clear /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("access-rule.set /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("namespace.create /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("namespace.delete /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("namespace.update /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("policy.clear /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("policy.set /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("route.create /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("route.delete /attributes", RABBITMQ_ATTRIBUTES),
+            Map.entry("destination.create /settings", "topic settings, none of which Kafka marks sensitive"),
+            Map.entry("destination.truncate /cut/offsets", "a partition number and an offset"),
+            Map.entry("kafka.client-quota.change /before", "limits, which are numbers"),
+            Map.entry("kafka.client-quota.change /set", "limits, which are numbers"),
+            Map.entry(
+                    "kafka.connector.change /before", "the settings that are not secret; the secret ones are left out"),
+            Map.entry("kafka.connector.change /set", "the settings that are not secret; /secretSet holds the others"));
+
     private static final JavaClasses CLASSES = new ClassFileImporter()
             .withImportOption(ImportOption.Predefined.DO_NOT_INCLUDE_TESTS)
             .importPackages("io.github.sudoitir.rahdar");
@@ -281,6 +308,61 @@ class GateCoverageTest extends PostgresIntegrationTest {
                         + " UNGATED with the reason")
                 .isEmpty();
         assertThat(needlessly).as("listed in UNGATED but reaches the gate").isEmpty();
+    }
+
+    /**
+     * What an approver, a provider and the held-operations table see of a request is its parameters with the redacted
+     * paths masked, so a text field that is named like a credential and is not on that list is shown to all of them.
+     */
+    @Test
+    void everyCredentialAmongTheParametersIsRedacted() {
+        Set<String> shown = new TreeSet<>();
+        for (GatedOperation<?> operation : operations) {
+            Set<String> credentials = new TreeSet<>();
+            credentialsOf(operation.paramsType(), "", new HashSet<>(), credentials);
+            credentials.stream()
+                    .filter(path -> operation.redactedPaths().stream()
+                            .noneMatch(redacted -> path.equals(redacted) || path.startsWith(redacted + "/")))
+                    .forEach(path -> shown.add(operation.type() + " " + path));
+        }
+
+        assertThat(shown)
+                .as("a parameter named like a credential that approvers would read: add it to redactedPaths, or to"
+                        + " NOT_SECRET with the reason")
+                .isSubsetOf(NOT_SECRET.keySet());
+    }
+
+    /** The JSON Pointers of the text fields under {@code type} whose name says credential. */
+    private static void credentialsOf(Class<?> type, String path, Set<Class<?>> above, Set<String> found) {
+        if (type.isInterface()) {
+            JsonSubTypes subtypes = type.getAnnotation(JsonSubTypes.class);
+            if (subtypes != null) {
+                for (JsonSubTypes.Type subtype : subtypes.value()) {
+                    credentialsOf(subtype.value(), path, above, found);
+                }
+            }
+            return;
+        }
+        if (!type.isRecord() || !above.add(type)) {
+            return;
+        }
+        for (RecordComponent component : type.getRecordComponents()) {
+            String at = path + "/" + component.getName();
+            if (component.getType() == String.class) {
+                if (SecretRedactor.isCredentialKey(component.getName())) {
+                    found.add(at);
+                }
+            } else if (Map.class.isAssignableFrom(component.getType())) {
+                found.add(at); // its keys are not known here, so it is redacted or listed
+            } else if (Collection.class.isAssignableFrom(component.getType())
+                    && component.getGenericType() instanceof ParameterizedType list
+                    && list.getActualTypeArguments()[0] instanceof Class<?> item) {
+                credentialsOf(item, at + "/*", above, found);
+            } else {
+                credentialsOf(component.getType(), at, above, found);
+            }
+        }
+        above.remove(type);
     }
 
     private static List<JavaMethod> gatedMethods() {

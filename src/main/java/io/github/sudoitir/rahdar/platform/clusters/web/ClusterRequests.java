@@ -240,6 +240,13 @@ public final class ClusterRequests {
                 String connectCredentials)
                 implements Connection {
 
+            @JsonIgnore
+            @Schema(hidden = true)
+            @AssertTrue(message = "Put the account in the credentials, not in a URL.") public boolean isWithoutAccountInUrl() {
+                return ManagementUrlPattern.withoutAccount(registryUrl)
+                        && ManagementUrlPattern.withoutAccount(connectUrl);
+            }
+
             /** A registration that names no Kafka Connect cluster. */
             public KafkaConnection(
                     String system,
@@ -684,6 +691,13 @@ public final class ClusterRequests {
                 String connectCredentials)
                 implements ConnectionUpdate {
 
+            @JsonIgnore
+            @Schema(hidden = true)
+            @AssertTrue(message = "Put the account in the credentials, not in a URL.") public boolean isWithoutAccountInUrl() {
+                return ManagementUrlPattern.withoutAccount(registryUrl)
+                        && ManagementUrlPattern.withoutAccount(connectUrl);
+            }
+
             /** An edit that does not touch Kafka Connect. */
             public KafkaConnectionUpdate(
                     String system,
@@ -869,6 +883,12 @@ public final class ClusterRequests {
         @Schema(hidden = true)
         @AssertTrue(message = "at least one of jolokiaUrl or coreUrl is required") public boolean isAtLeastOneUrlPresent() {
             return isPresent(jolokiaUrl) || isPresent(coreUrl);
+        }
+
+        @JsonIgnore
+        @Schema(hidden = true)
+        @AssertTrue(message = "Put the account in the cluster's connection, not in a URL.") public boolean isWithoutAccountInUrl() {
+            return ManagementUrlPattern.withoutAccount(jolokiaUrl) && ManagementUrlPattern.withoutAccount(coreUrl);
         }
 
         @JsonIgnore
