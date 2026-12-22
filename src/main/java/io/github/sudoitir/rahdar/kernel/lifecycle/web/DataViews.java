@@ -61,8 +61,9 @@ public final class DataViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Tables that were partitions of this store and are none now. Nothing shows their data or"
-                            + " removes them.")
+                    description =
+                            "Tables that were partitions of this store and are none now. Nothing shows their data or"
+                                    + " removes them.")
             List<DetachedPartitionView> detachedPartitions) {
 
         static StoreView of(StoreState state) {
@@ -136,8 +137,9 @@ public final class DataViews {
 
             @Schema(
                     nullable = true,
-                    description = "How many records are old enough and stay because a hold covers them; null when nothing"
-                            + " can hold records of this store.")
+                    description =
+                            "How many records are old enough and stay because a hold covers them; null when nothing"
+                                    + " can hold records of this store.")
             Long heldRows,
 
             @Schema(

@@ -36,6 +36,7 @@ const STORES = [
     rows: 12000,
     bytes: 3_400_000,
     overWarning: true,
+    detachedPartitions: [],
   },
   {
     id: 'metric-samples',
@@ -52,6 +53,7 @@ const STORES = [
     rows: 5_000_000,
     bytes: 900_000_000,
     overWarning: false,
+    detachedPartitions: [],
     lastPurgeAt: '2026-09-30T02:00:00Z',
     lastPurged: 1200,
   },

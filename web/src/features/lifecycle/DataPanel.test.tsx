@@ -24,6 +24,7 @@ function store(over: Record<string, unknown> = {}) {
     rows: 12000,
     bytes: 3_400_000,
     overWarning: false,
+    detachedPartitions: [],
     ...over,
   };
 }
@@ -92,7 +93,7 @@ describe('RetentionTable', () => {
       http.get('*/api/v1/data/stores', () => HttpResponse.json({ stores: [store()] })),
       http.post('*/api/v1/data/stores/broker-events/preview', async ({ request }) => {
         previewed = await request.json();
-        return HttpResponse.json({ rows: 9000, bytes: 2_000_000 });
+        return HttpResponse.json({ rows: 9000, bytes: 2_000_000, heldRows: null, heldRowsAtLeast: false });
       }),
       http.put('*/api/v1/data/stores/broker-events', () =>
         HttpResponse.json(

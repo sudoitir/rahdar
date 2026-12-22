@@ -17,12 +17,16 @@ public final class LegalHoldViews {
 
     private LegalHoldViews() {}
 
-    @Schema(description = "Which audit records a hold covers: those that match everything that is set. Set at least one.")
+    @Schema(
+            description =
+                    "Which audit records a hold covers: those that match everything that is set. Set at least one.")
     public record LegalHoldRecords(
             @Schema(nullable = true, description = "The earliest time, inclusive.")
             Instant from,
 
-            @Schema(nullable = true, description = "The latest time, inclusive. Without it, future records are held too.")
+            @Schema(
+                    nullable = true,
+                    description = "The latest time, inclusive. Without it, future records are held too.")
             Instant to,
 
             @Schema(nullable = true) UUID clusterId,

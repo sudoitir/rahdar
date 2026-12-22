@@ -61,10 +61,7 @@ final class PartitionCatalog {
      */
     static List<DetachedPartition> detached(JdbcTemplate jdbc, PartitionSpec spec) {
         return jdbc
-                .query(
-                        DETACHED,
-                        (rs, i) -> new DetachedPartition(rs.getString(1), rs.getLong(2)),
-                        spec.table() + "_p")
+                .query(DETACHED, (rs, i) -> new DetachedPartition(rs.getString(1), rs.getLong(2)), spec.table() + "_p")
                 .stream()
                 .filter(table -> spec.grain().start(spec.table(), table.name()) != null)
                 .toList();

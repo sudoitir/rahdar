@@ -594,6 +594,7 @@ const store = (f: Fixture, i: number): StoreView => ({
   bytes: num(f, 58_000_000 + i),
   quotaUsedPercent: 40 + i,
   overWarning: i === 1,
+  detachedPartitions: [],
   lastPurgeAt: i === 4 ? undefined : at(i),
   lastPurged: num(f, 3_100 + i),
   lastPurgeError: i === 1 ? 'the purge was interrupted' : undefined,

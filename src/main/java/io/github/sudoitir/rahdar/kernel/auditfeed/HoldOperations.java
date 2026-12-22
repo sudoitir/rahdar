@@ -80,7 +80,10 @@ class HoldOperations {
             AuditHold covers = hold.records();
             kept(rows, "Keeps records from", covers.from());
             kept(rows, "Keeps records to", covers.to());
-            kept(rows, "Keeps records of cluster", hold.clusterName() == null ? covers.clusterId() : hold.clusterName());
+            kept(
+                    rows,
+                    "Keeps records of cluster",
+                    hold.clusterName() == null ? covers.clusterId() : hold.clusterName());
             kept(rows, "Keeps records of user", covers.username());
             kept(rows, "Keeps records of action", covers.action());
             kept(rows, "Keeps records about type", covers.targetType());

@@ -323,8 +323,8 @@ class AuditStoreTest extends PostgresIntegrationTest {
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"));
         try {
             // Its own connections, because one takes the zone the JVM has when it is opened.
-            JdbcTemplate inBerlin = new JdbcTemplate(new DriverManagerDataSource(
-                    POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+            JdbcTemplate inBerlin = new JdbcTemplate(
+                    new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
             AuditStore own = new AuditStore(inBerlin, answers, mock(PartitionDrops.class));
             Instant cutoff = Instant.now().minus(Duration.ofDays(30));
 
@@ -518,11 +518,13 @@ class AuditStoreTest extends PostgresIntegrationTest {
             assertThat(lifecycle.stores())
                     .filteredOn(state -> state.store().id().equals("audit"))
                     .singleElement()
-                    .satisfies(state -> assertThat(state.detached()).singleElement().satisfies(table -> {
-                        assertThat(table.name()).isEqualTo(month);
-                        assertThat(table.bytes()).isPositive();
-                        assertThat(table.removal()).isEqualTo("DROP TABLE " + SqlIdentifier.quote(month) + ";");
-                    }));
+                    .satisfies(state -> assertThat(state.detached())
+                            .singleElement()
+                            .satisfies(table -> {
+                                assertThat(table.name()).isEqualTo(month);
+                                assertThat(table.bytes()).isPositive();
+                                assertThat(table.removal()).isEqualTo("DROP TABLE " + SqlIdentifier.quote(month) + ";");
+                            }));
         } finally {
             jdbc.execute("DROP TABLE " + month);
         }
@@ -630,8 +632,8 @@ class AuditStoreTest extends PostgresIntegrationTest {
             // Another thread, because the transaction that has the lock may take it again.
             CompletableFuture<Throwable> refusal = new CompletableFuture<>();
             Thread.ofVirtual()
-                    .start(new DelegatingSecurityContextRunnable(() ->
-                            refusal.complete(catchThrowable(() -> holds.place("Case 7", holdOn(OLD))))));
+                    .start(new DelegatingSecurityContextRunnable(
+                            () -> refusal.complete(catchThrowable(() -> holds.place("Case 7", holdOn(OLD))))));
             assertThat(refusal)
                     .succeedsWithin(Duration.ofSeconds(20))
                     .isInstanceOfSatisfying(
@@ -754,7 +756,10 @@ class AuditStoreTest extends PostgresIntegrationTest {
         assertThat(lifecycle.preview("audit", "30d").held())
                 .as("the recent record is held too, but no purge would take it")
                 .isEqualTo(new HeldRecords.Count(5, false));
-        assertThat(lifecycle.preview("access-change-log", registry.retentionValue("access-change-log")).held()).isNull();
+        assertThat(lifecycle
+                        .preview("access-change-log", registry.retentionValue("access-change-log"))
+                        .held())
+                .isNull();
     }
 
     @Test

@@ -31,9 +31,10 @@ public class HeldRecords {
     private static final int FETCH_SIZE = 5_000;
 
     /** The range narrows the months that are read; the holds decide. */
-    private static final String SELECT = "SELECT 1 FROM audit_event e WHERE e.ts >= coalesce(?::timestamptz, '-infinity')"
-            + " AND e.ts <= coalesce(?::timestamptz, 'infinity') AND e.ts < coalesce(?::timestamptz, 'infinity') AND "
-            + AuditHoldSql.COVERED;
+    private static final String SELECT =
+            "SELECT 1 FROM audit_event e WHERE e.ts >= coalesce(?::timestamptz, '-infinity')"
+                    + " AND e.ts <= coalesce(?::timestamptz, 'infinity') AND e.ts < coalesce(?::timestamptz, 'infinity') AND "
+                    + AuditHoldSql.COVERED;
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;

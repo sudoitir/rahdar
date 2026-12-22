@@ -4,6 +4,8 @@ package io.github.sudoitir.rahdar.kernel.lifecycle.partition;
 public class PartitionInUseException extends RuntimeException {
 
     PartitionInUseException(String partition, Throwable cause) {
-        super("The table of " + partition + " is being read or written, so it stays as it is until the next run", cause);
+        super(
+                "The table of " + partition + " is being read or written, so it stays as it is until the next run",
+                cause);
     }
 }

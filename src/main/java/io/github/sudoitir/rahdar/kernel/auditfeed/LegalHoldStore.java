@@ -39,7 +39,8 @@ public class LegalHoldStore {
      */
     void lock() {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new IllegalStateException("The lock of the legal holds lasts as long as a transaction, and there is none.");
+            throw new IllegalStateException(
+                    "The lock of the legal holds lasts as long as a transaction, and there is none.");
         }
         jdbc.query("SELECT pg_advisory_xact_lock(hashtext(?))", _ -> {}, LOCK);
     }

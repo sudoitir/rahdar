@@ -17,8 +17,8 @@ public final class AuditFeedModule {
             .kind(FeatureDescriptor.Kind.KERNEL)
             .required(true)
             .apiPrefix("/api/v1/legal-holds")
-            .permission(PermissionDef.global(
-                    AuditFeedPermissions.HOLD, "Place and release legal holds on audit records"))
+            .permission(
+                    PermissionDef.global(AuditFeedPermissions.HOLD, "Place and release legal holds on audit records"))
             .settingKey(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE)
             .settingKey(AuditFeedSettings.TIMEOUT)
             .settingKey(AuditFeedSettings.ALERT_AFTER)

@@ -189,7 +189,9 @@ class LegalHoldsIntegrationTest extends PostgresIntegrationTest {
                 () -> assertThat(store.get(first.id()).orElseThrow().active()).isTrue());
 
         assertThat(failure).isNull();
-        assertThat(holds.list(true, null, 50).data()).extracting(LegalHold::reason).containsExactly("Another");
+        assertThat(holds.list(true, null, 50).data())
+                .extracting(LegalHold::reason)
+                .containsExactly("Another");
     }
 
     // ---- what is refused -----------------------------------------------------------------------------
@@ -351,8 +353,7 @@ class LegalHoldsIntegrationTest extends PostgresIntegrationTest {
 
         assertThat(holds.preview(ofUser("alice"))).isEqualTo(new HeldRecords.Count(2, false));
         assertThat(holds.preview(RECORDS)).isEqualTo(new HeldRecords.Count(4, false));
-        assertThat(holds.preview(new AuditHold(
-                        Instant.now().plusSeconds(3600), null, null, null, ACTION, null, null)))
+        assertThat(holds.preview(new AuditHold(Instant.now().plusSeconds(3600), null, null, null, ACTION, null, null)))
                 .isEqualTo(new HeldRecords.Count(0, false));
     }
 

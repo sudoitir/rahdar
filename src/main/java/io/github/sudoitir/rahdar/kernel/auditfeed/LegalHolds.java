@@ -145,12 +145,13 @@ public class LegalHolds {
     public LegalHold place(String reason, AuditHold covers) {
         String why = checked(reason);
         AuditHold asked = checked(covers);
-        // Before the transaction: one that has read the audit trail and waits for the lock would keep a month from being
+        // Before the transaction: one that has read the audit trail and waits for the lock would keep a month from
+        // being
         // dropped by whoever has the lock.
         String clusterName = clusterName(asked.clusterId());
         Actor actor = actors.resolve();
-        LegalHold hold = new LegalHold(
-                Ids.v7(), why, asked, clusterName, actor.userId(), actor.displayName(), now(), null);
+        LegalHold hold =
+                new LegalHold(Ids.v7(), why, asked, clusterName, actor.userId(), actor.displayName(), now(), null);
         AuditEvent event = begin("PLACE_LEGAL_HOLD", hold);
         return changes.run(event, () -> {
             lock();
@@ -243,8 +244,7 @@ public class LegalHolds {
                 lock();
                 Actor actor = actors.resolve();
                 if (!store.release(
-                        p.holdId(),
-                        new LegalHold.Release(actor.userId(), actor.displayName(), now(), p.reason()))) {
+                        p.holdId(), new LegalHold.Release(actor.userId(), actor.displayName(), now(), p.reason()))) {
                     throw released();
                 }
                 log.info("legal-hold released id={}", p.holdId());
@@ -348,7 +348,9 @@ public class LegalHolds {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("from", covers.from() == null ? null : covers.from().toString());
         params.put("to", covers.to() == null ? null : covers.to().toString());
-        params.put("cluster", covers.clusterId() == null ? null : covers.clusterId().toString());
+        params.put(
+                "cluster",
+                covers.clusterId() == null ? null : covers.clusterId().toString());
         params.put("username", covers.username());
         params.put("action", covers.action());
         params.put("targetType", covers.targetType());
