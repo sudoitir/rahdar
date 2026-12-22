@@ -17,34 +17,50 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * The {@code metrics} store (ADR-0134): raw {@code metric_sample} rows, purged past the retention
- * policy (ADR-0006). A batch drops one daily partition whose whole day is older than the cutoff
- * (ADR-0193); the partitions are created ahead by the partition maintainer.
+ * The {@code metrics} store (ADR-0134): the samples, purged past the retention
+ * policy (ADR-0006). A batch drops the daily partitions whose whole day is older than the cutoff
+ * (ADR-0193), then the series that have no sample left; the partitions are created ahead by the partition maintainer.
  */
 @Component
 public class MetricSampleStore implements HousekeepingContributor, ManagedStore {
 
     public static final String ID = "metrics";
 
-    private static final String TABLE = "metric_sample";
+    /** What releases before ADR-0287 stored, one row per sample; read until its retention has passed. */
+    private static final String OLD = "metric_sample";
+
+    private static final List<String> TABLES = List.of(OLD, "metric_recent", "metric_chunk", "metric_series");
 
     /** Insert-only history: full pages, vacuumed by inserts so the visibility map stays current. */
     static final PartitionSpec PARTITIONS = new PartitionSpec(
-            TABLE,
+            OLD,
             "ts",
             Grain.DAY,
             7,
             "fillfactor=100, autovacuum_vacuum_insert_scale_factor=0, autovacuum_vacuum_insert_threshold=10000,"
                     + " autovacuum_analyze_scale_factor=0.05");
 
+    /** Written once an hour, by the packer, and never changed. */
+    static final PartitionSpec CHUNKS = new PartitionSpec(
+            "metric_chunk",
+            "hour",
+            Grain.DAY,
+            7,
+            "fillfactor=100, toast_tuple_target=256, autovacuum_vacuum_insert_scale_factor=0,"
+                    + " autovacuum_vacuum_insert_threshold=10000, autovacuum_analyze_scale_factor=0.05");
+
+    /** A series without a sample left; a new one may be waiting for its first. */
+    private static final String UNUSED = """
+            DELETE FROM metric_series WHERE id = ANY(ARRAY(
+                SELECT s.id FROM metric_series s
+                 WHERE s.created_at < now() - interval '1 day'
+                   AND NOT EXISTS (SELECT 1 FROM metric_chunk c WHERE c.series_id = s.id)
+                   AND NOT EXISTS (SELECT 1 FROM metric_recent r WHERE r.series_id = s.id)
+                 LIMIT ?))
+            """;
+
     private static final StoreDef DEF = new StoreDef(
-            ID,
-            "Metrics",
-            List.of(TABLE),
-            QuotaUnit.BYTES,
-            Duration.ofDays(7),
-            Duration.ofDays(1),
-            Duration.ofDays(90));
+            ID, "Metrics", TABLES, QuotaUnit.BYTES, Duration.ofDays(7), Duration.ofDays(1), Duration.ofDays(90));
 
     private final JdbcTemplate jdbc;
     private final PartitionDrops drops;
@@ -66,21 +82,25 @@ public class MetricSampleStore implements HousekeepingContributor, ManagedStore 
 
     @Override
     public StoreUsage usage() {
-        return LifecycleSql.usage(jdbc, List.of(TABLE));
+        return LifecycleSql.usage(jdbc, TABLES);
     }
 
     @Override
     public PurgeEstimate preview(Instant cutoff) {
-        return drops.preview(PARTITIONS, cutoff);
+        PurgeEstimate old = drops.preview(PARTITIONS, cutoff);
+        PurgeEstimate packed = drops.preview(CHUNKS, cutoff);
+        return new PurgeEstimate(old.rows() + packed.rows(), old.bytes() + packed.bytes());
     }
 
     @Override
     public long purgeBatch(Instant cutoff, int limit) {
-        return drops.dropOldest(PARTITIONS, cutoff);
+        long dropped = drops.dropOldest(PARTITIONS, cutoff) + drops.dropOldest(CHUNKS, cutoff);
+        return dropped > 0 ? dropped : jdbc.update(UNUSED, limit);
     }
 
     @Override
     public long trimOldestBytes(long excessBytes, int limit) {
-        return drops.trimOldest(PARTITIONS, DEF.minRetention());
+        long freed = drops.trimOldest(PARTITIONS, DEF.minRetention());
+        return freed > 0 ? freed : drops.trimOldest(CHUNKS, DEF.minRetention());
     }
 }

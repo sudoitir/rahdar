@@ -213,12 +213,15 @@ class MetricSampleWriterTest extends PostgresIntegrationTest {
 
     private List<String> metricsWritten() {
         return jdbc.queryForList(
-                "SELECT metric FROM metric_sample WHERE cluster_id = :c", Map.of("c", clusterId), String.class);
+                "SELECT metric FROM metric_recent JOIN metric_series s ON s.id = series_id WHERE cluster_id = :c",
+                Map.of("c", clusterId),
+                String.class);
     }
 
     private double valueOf(String metric) {
         return jdbc.queryForObject(
-                "SELECT value FROM metric_sample WHERE cluster_id = :c AND metric = :m",
+                "SELECT value FROM metric_recent JOIN metric_series s ON s.id = series_id"
+                        + " WHERE cluster_id = :c AND metric = :m",
                 Map.of("c", clusterId, "m", metric),
                 Double.class);
     }

@@ -110,7 +110,7 @@ class PluginMetricsIntegrationTest extends PostgresIntegrationTest {
         tierB();
 
         assertThat(jdbc.queryForObject(
-                        "SELECT value FROM metric_sample WHERE cluster_id = ? AND subject_kind = 'rahdar.plugin'"
+                        "SELECT value FROM metric_recent JOIN metric_series s ON s.id = series_id WHERE cluster_id = ? AND subject_kind = 'rahdar.plugin'"
                                 + " AND metric = ? AND subject_path = 'daily' AND node_id IS NULL",
                         Double.class,
                         clusterId,
@@ -164,7 +164,7 @@ class PluginMetricsIntegrationTest extends PostgresIntegrationTest {
         tierB();
 
         assertThat(jdbc.queryForObject(
-                        "SELECT count(*) FROM metric_sample WHERE cluster_id = ? AND metric = ?",
+                        "SELECT count(*) FROM metric_recent JOIN metric_series s ON s.id = series_id WHERE cluster_id = ? AND metric = ?",
                         Integer.class,
                         clusterId,
                         id + ":edits"))
