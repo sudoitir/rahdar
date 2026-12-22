@@ -10,4 +10,7 @@ public interface HeldOperationQueries {
 
     /** The open requests (held, approved or running) of one operation type, newest first. */
     List<HeldOperationView> openByType(String type);
+
+    /** What this provider held and nobody ran yet (held or approved), newest first. */
+    List<HeldOperationView> waitingFor(String providerId);
 }

@@ -36,20 +36,26 @@ class PolicyValidator {
         }
     }
 
+    /**
+     * What every version has to meet, also one that only history holds: that it can be stored and read. Its name may be
+     * taken by now, and its types gone.
+     */
+    List<PolicyViolation> validateShape(PolicyDraft policy) {
+        List<PolicyViolation> found = new ArrayList<>();
+        name(found, policy);
+        lists(found, policy);
+        numbers(found, policy);
+        return found;
+    }
+
     List<PolicyViolation> validate(PolicyDraft policy, Collection<PolicyVersion> others, PolicyDraft before) {
         List<PolicyViolation> found = new ArrayList<>();
-        if (policy.name().isEmpty() || policy.name().length() > MAX_NAME) {
-            found.add(new PolicyViolation("name", "The name must be 1 to " + MAX_NAME + " characters."));
-        } else if (others.stream().anyMatch(other -> other.policy().name().equalsIgnoreCase(policy.name()))) {
+        name(found, policy);
+        if (found.isEmpty()
+                && others.stream().anyMatch(other -> other.policy().name().equalsIgnoreCase(policy.name()))) {
             found.add(new PolicyViolation("name", "Another policy already has this name."));
         }
-        if (policy.types().isEmpty() && policy.traits().isEmpty()) {
-            found.add(new PolicyViolation("types", "Choose at least one operation type or trait."));
-        }
-        limit(found, "types", policy.types());
-        limit(found, "traits", policy.traits());
-        limit(found, "environmentIds", policy.environmentIds());
-        limit(found, "clusterIds", policy.clusterIds());
+        lists(found, policy);
         List<String> known =
                 catalogue.list().stream().map(GatedOperationInfo::type).toList();
         for (String type : policy.types()) {
@@ -61,6 +67,27 @@ class PolicyValidator {
                         "types", "\"" + type + "\" is not an operation type, or a prefix* that matches one."));
             }
         }
+        numbers(found, policy);
+        return found;
+    }
+
+    private static void name(List<PolicyViolation> found, PolicyDraft policy) {
+        if (policy.name().isEmpty() || policy.name().length() > MAX_NAME) {
+            found.add(new PolicyViolation("name", "The name must be 1 to " + MAX_NAME + " characters."));
+        }
+    }
+
+    private static void lists(List<PolicyViolation> found, PolicyDraft policy) {
+        if (policy.types().isEmpty() && policy.traits().isEmpty()) {
+            found.add(new PolicyViolation("types", "Choose at least one operation type or trait."));
+        }
+        limit(found, "types", policy.types());
+        limit(found, "traits", policy.traits());
+        limit(found, "environmentIds", policy.environmentIds());
+        limit(found, "clusterIds", policy.clusterIds());
+    }
+
+    private static void numbers(List<PolicyViolation> found, PolicyDraft policy) {
         if (policy.minCount() < 0) {
             found.add(new PolicyViolation("minCount", "The minimum count must not be negative."));
         }
@@ -71,7 +98,6 @@ class PolicyValidator {
             found.add(new PolicyViolation(
                     "tolerancePct", "The tolerance must be from 0 to " + MAX_TOLERANCE_PCT + " percent."));
         }
-        return found;
     }
 
     private static void limit(List<PolicyViolation> found, String field, List<?> entries) {

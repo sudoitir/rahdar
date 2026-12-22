@@ -40,10 +40,14 @@ _Others_
 * `i.g.s.r.k.s.SecretVault` (in Security)
 * `i.g.s.r.k.g.HeldOperationQueries` (in Approval gate contract)
 * `i.g.s.r.k.a.AuditedChange` (in Audit log)
+* `i.g.s.r.k.s.RolePermissionCopies` (in Security)
 * `i.g.s.r.k.g.GatedOperationCatalogue` (in Approval gate contract)
 |Events listened to
 |* `org.springframework.boot.context.event.ApplicationReadyEvent` 
 * `i.g.s.r.k.r.ReplicaSignal` 
 * `i.g.s.r.k.p.PluginStatusChanged` 
 * `i.g.s.r.k.a.AuditOutcomeRecorded` 
+* `i.g.s.r.k.s.RolePermissionsEdited` 
+* `i.g.s.r.k.p.PluginStatusChanged` 
+* `i.g.s.r.k.r.ReplicaSignal` 
 |===

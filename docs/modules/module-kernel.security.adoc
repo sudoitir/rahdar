@@ -27,6 +27,7 @@ _Others_
 * `i.g.s.r.k.s.OperatorHandoff`
 * `i.g.s.r.k.s.PermissionResolver`
 * `i.g.s.r.k.s.PluginIdentityRevalidation`
+* `i.g.s.r.k.s.RolePermissionCopies`
 * `i.g.s.r.k.s.ScopedGrants`
 * `i.g.s.r.k.s.SecretKeyState`
 * `i.g.s.r.k.s.SecretRotations`

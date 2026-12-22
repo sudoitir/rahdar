@@ -1,9 +1,12 @@
 package io.github.sudoitir.rahdar.kernel.approval.policy;
 
+import io.github.sudoitir.rahdar.kernel.gate.ExecutionMode;
+import io.github.sudoitir.rahdar.kernel.gate.GatedOperationInfo;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /** Policies for the tests. */
 final class Policies {
@@ -51,6 +54,13 @@ final class Policies {
                 ttlSeconds,
                 tolerancePct,
                 mfaRequired);
+    }
+
+    /** A validator that knows these types. */
+    static PolicyValidator validator(String... types) {
+        return new PolicyValidator(() -> Stream.of(types)
+                .map(type -> new GatedOperationInfo(type, 1, ExecutionMode.ON_APPROVAL))
+                .toList());
     }
 
     static PolicyVersion version(PolicyDraft policy) {

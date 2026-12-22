@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
+import io.github.sudoitir.rahdar.kernel.approval.policy.PolicySwitch;
 import io.github.sudoitir.rahdar.kernel.approval.policy.UngatedReplicas;
 import io.github.sudoitir.rahdar.kernel.jobs.ScheduledJob;
 import java.time.Duration;
@@ -35,6 +36,17 @@ class ApprovalJobs {
                 ScheduledJob.Scope.INSTALLATION,
                 () -> INTERVAL,
                 maintenance::sweep);
+    }
+
+    /** Lets policies take over that were left waiting when their plugin was stopped. */
+    @Bean
+    ScheduledJob approvalHandOverJob(PolicySwitch policySwitch) {
+        return ScheduledJob.fixedDelay(
+                "approval-hand-over",
+                ApprovalModule.ID,
+                ScheduledJob.Scope.INSTALLATION,
+                () -> INTERVAL,
+                policySwitch::settle);
     }
 
     /** Reports a replica of an older release, which runs changes the policies would hold. */

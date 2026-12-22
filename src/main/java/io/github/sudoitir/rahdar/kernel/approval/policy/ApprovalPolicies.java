@@ -1,6 +1,5 @@
 package io.github.sudoitir.rahdar.kernel.approval.policy;
 
-import io.github.sudoitir.rahdar.kernel.approval.ApprovalPermissions;
 import io.github.sudoitir.rahdar.kernel.approval.ApprovalProblems;
 import io.github.sudoitir.rahdar.kernel.approval.HeldMaintenance;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
@@ -13,30 +12,22 @@ import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
-import io.github.sudoitir.rahdar.kernel.gate.ApproverPool;
-import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.HeldOperationQueries;
 import io.github.sudoitir.rahdar.kernel.gate.HeldOperationView;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
-import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
 import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
-import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry.Replica;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ApproverHeadcount;
-import io.github.sudoitir.rahdar.kernel.security.SecondFactors;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
-import java.util.stream.Collectors;
-import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -58,6 +49,10 @@ public class ApprovalPolicies {
     static final String CREATE = "approval-policy.create";
     static final String UPDATE = "approval-policy.update";
     static final String DELETE = "approval-policy.delete";
+    static final String IMPORT = "approval-policy.import";
+
+    /** Every operation that changes policies. */
+    static final List<String> CHANGES = List.of(CREATE, UPDATE, DELETE, IMPORT);
 
     static final String TURNED_OFF =
             "The last approval policy was deleted, so this request was cancelled. Make the change"
@@ -75,16 +70,13 @@ public class ApprovalPolicies {
     private final PolicyValidator validator;
     private final OperationGate gate;
     private final ApprovalProviderRegistry providers;
-    private final UngatedReplicas ungated;
+    private final PolicySafeguards safeguards;
     private final ApproverHeadcount approvers;
     private final HeldMaintenance requests;
     private final HeldOperationQueries open;
     private final AuditService audit;
     private final AuditedChange changes;
     private final ActorResolver actors;
-
-    /** Absent while password sign-in is switched off; then nobody can prove one here. */
-    private final Optional<SecondFactors> factors;
 
     /** @param first whether there is no policy yet, so that this one turns approvals on */
     public record PolicyCreateParams(PolicyDraft policy, boolean first) {}
@@ -140,7 +132,7 @@ public class ApprovalPolicies {
     /** The changes of policies that wait for a second person, newest first. */
     @PreAuthorize(MAY_MANAGE)
     public List<HeldOperationView> pending() {
-        return Stream.of(CREATE, UPDATE, DELETE)
+        return CHANGES.stream()
                 .flatMap(type -> open.openByType(type).stream())
                 .sorted(Comparator.comparing(HeldOperationView::requestedAt).reversed())
                 .toList();
@@ -296,13 +288,9 @@ public class ApprovalPolicies {
         requireQuorum();
         requireSecondFactors(policy);
         if (current.isEmpty()) {
-            List<Replica> older = ungated.live();
-            if (!older.isEmpty()) {
-                throw new ConflictException(
-                        ApprovalProblems.APPROVAL_RELEASES_DIFFER,
-                        "An older release still runs (" + releases(older) + ") and would run changes without approval."
-                                + " Finish the upgrade, then create the policy.");
-            }
+            safeguards.olderRelease().ifPresent(problem -> {
+                throw problem;
+            });
         }
     }
 
@@ -315,57 +303,16 @@ public class ApprovalPolicies {
         requireSecondFactors(policy);
     }
 
-    /** Counted by the permission: the pool of the armed provider is empty until there is a policy. */
     private void requireQuorum() {
-        int holding = approvers.holding(ApprovalPermissions.DECIDE);
-        if (holding < ApproverPool.QUORUM) {
-            throw new ConflictException(
-                    ApprovalProblems.APPROVER_QUORUM,
-                    "A policy needs at least " + ApproverPool.QUORUM + " people who may approve, and "
-                            + (holding == 1 ? "1 person" : holding + " people") + " may. Grant "
-                            + ApprovalPermissions.DECIDE + " for the whole installation to more people first.");
-        }
+        safeguards.tooFewApprovers().ifPresent(problem -> {
+            throw problem;
+        });
     }
 
-    /**
-     * A policy that covers changes of policies, or of whatever could weaken the gate, and asks for a second factor could
-     * otherwise be neither changed nor deleted. The vote accepts only a factor proved to this installation.
-     */
     private void requireSecondFactors(PolicyDraft policy) {
-        if (!policy.mfaRequired() || !coversTheGate(policy)) {
-            return;
-        }
-        long able = approvers.holders(ApprovalPermissions.DECIDE).stream()
-                .filter(id -> factors.map(factor -> factor.canProve(id)).orElse(false))
-                .count();
-        if (able < ApproverPool.QUORUM) {
-            throw new PolicyInvalidException(List.of(new PolicyViolation(
-                    "mfaRequired",
-                    "This policy also covers changes that could weaken approvals, such as deleting it, so at least "
-                            + ApproverPool.QUORUM + " people who may approve need a second factor here, and " + able
-                            + (able == 1 ? " has" : " have")
-                            + " one. An account that uses single sign-on cannot have one.")));
-        }
-    }
-
-    private static boolean coversTheGate(PolicyDraft policy) {
-        PolicyVersion version = new PolicyVersion(null, 1, false, null, null, null, policy);
-        return policy.traits().contains(Trait.GATE_INTEGRITY)
-                || Stream.of(CREATE, UPDATE, DELETE)
-                        .anyMatch(type -> PolicyMatcher.matches(
-                                version,
-                                type,
-                                TRAITS,
-                                List.of(OperationScope.GLOBAL),
-                                new Effect(1, PolicyOperations.UNIT, "", null)));
-    }
-
-    private static String releases(List<Replica> replicas) {
-        return replicas.stream()
-                .map(replica -> replica.version() + " on " + replica.host())
-                .distinct()
-                .sorted()
-                .collect(Collectors.joining(", "));
+        safeguards.secondFactorMissing(policy).ifPresent(violation -> {
+            throw new PolicyInvalidException(List.of(violation));
+        });
     }
 
     /** The policy, if it is still at the version whoever asked was looking at. */

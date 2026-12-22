@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
-import type { PluginView } from './api.ts';
+import type { PluginApprovalsView, PluginView } from './api.ts';
 import { PluginDrawer } from './PluginDrawer.tsx';
 import { paged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
@@ -79,7 +79,30 @@ function purgePlan(body: unknown, status = 200) {
   return http.post('*/api/v1/admin/plugins/acme-notes/purge', () => HttpResponse.json(body as never, { status }));
 }
 
-beforeEach(() => server.use(me(), history()));
+/** What stopping the plugin leads to for approvals; by default it is not about them. */
+function removal(approvals: PluginApprovalsView | null = null) {
+  return http.get('*/api/v1/admin/plugins/acme-notes/removal', () => HttpResponse.json({ approvals }));
+}
+
+function approvals(over: Partial<PluginApprovalsView> = {}): PluginApprovalsView {
+  return {
+    pluginId: 'acme-notes',
+    holdsNow: true,
+    needsConfirmation: false,
+    policies: [{ id: 'p1', name: 'Purges in production', version: 2, says: 'Operation types: subscription.purge' }],
+    notTaken: [],
+    given: [],
+    grants: [],
+    takenBack: [],
+    openRequests: [],
+    obstacles: [],
+    handedOverAt: NOW,
+    handedOverBy: 'ops',
+    ...over,
+  };
+}
+
+beforeEach(() => server.use(me(), history(), removal()));
 afterEach(() => act(() => notifications.clean()));
 
 function setup(p: PluginView | undefined, props: Partial<Parameters<typeof PluginDrawer>[0]> = {}) {
@@ -93,6 +116,13 @@ function setup(p: PluginView | undefined, props: Partial<Parameters<typeof Plugi
     </>,
   );
   return { user, onClose, onUpdate };
+}
+
+/** The confirm button once what follows was read. */
+async function armed(dialog: HTMLElement, name: string) {
+  const button = within(dialog).getByRole('button', { name });
+  await waitFor(() => expect(button).toBeEnabled());
+  return button;
 }
 
 async function tab(user: ReturnType<typeof userEvent.setup>, name: string) {
@@ -365,10 +395,130 @@ describe('PluginDrawer: confirmations', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
     expect(within(dialog).getByText(/Enable brings it back as it was/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Disable Notes' }));
+    await user.click(await armed(dialog, 'Disable Notes'));
 
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Disable Notes' })).not.toBeInTheDocument());
     expect(posted).toBe('');
+  });
+
+  it.each(['Disable', 'Uninstall'])(
+    '%s names the policies that decide afterwards and what is cancelled',
+    async (verb) => {
+      let posted: string | undefined;
+      const request = { id: 'r1', type: 't', summary: 's', requestedBy: 'ann', requestedAt: NOW };
+      server.use(
+        removal(approvals({ openRequests: [request, { ...request, id: 'r2' }] })),
+        http.post(`*/api/v1/admin/plugins/acme-notes/${verb.toLowerCase()}`, ({ request: sent }) => {
+          posted = new URL(sent.url).search;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      const { user } = setup(plugin());
+      await tab(user, 'Actions');
+      await user.click(screen.getByRole('button', { name: `${verb}…` }));
+
+      const dialog = await screen.findByRole('dialog', { name: `${verb} Notes` });
+      const policies = await within(dialog).findByRole('list', { name: 'Policies that decide afterwards' });
+      expect(within(policies).getByRole('listitem')).toHaveTextContent('Purges in production');
+      expect(within(dialog).getByText('2 open requests will be cancelled.')).toBeInTheDocument();
+      expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
+      const confirm = await armed(dialog, `${verb} Notes`);
+      await (verb === 'Uninstall' ? holdButton(confirm) : user.click(confirm));
+
+      await waitFor(() => expect(posted).toBe(''));
+    },
+  );
+
+  it.each(['Disable', 'Uninstall'])(
+    '%s needs a tick, by keyboard too, when nothing is held afterwards',
+    async (verb) => {
+      let posted: string | undefined;
+      server.use(
+        removal(approvals({ policies: [], needsConfirmation: true, handedOverAt: null })),
+        http.post(`*/api/v1/admin/plugins/acme-notes/${verb.toLowerCase()}`, ({ request }) => {
+          posted = new URL(request.url).search;
+          return new HttpResponse(null, { status: 204 });
+        }),
+      );
+      const { user } = setup(plugin());
+      await tab(user, 'Actions');
+      await user.click(screen.getByRole('button', { name: `${verb}…` }));
+
+      const dialog = await screen.findByRole('dialog', { name: `${verb} Notes` });
+      expect(await within(dialog).findByText('No change needs approval afterwards.')).toBeInTheDocument();
+      const confirm = await armed(dialog, `${verb} Notes`);
+      const press = () => (verb === 'Uninstall' ? holdButton(confirm) : user.click(confirm));
+      await press();
+      expect(await within(dialog).findByText('Tick this to continue.')).toBeInTheDocument();
+      expect(posted).toBeUndefined();
+
+      within(dialog).getByRole('checkbox', { name: 'Let changes run without approval' }).focus();
+      await user.keyboard(' ');
+      await press();
+
+      await waitFor(() => expect(posted).toBe('?acceptUnheld=true'));
+    },
+  );
+
+  it('says what is in the way before anything is pressed', async () => {
+    server.use(
+      removal(
+        approvals({ obstacles: [{ code: 'approver-quorum', message: 'Two people have to be able to approve.' }] }),
+      ),
+    );
+    const { user } = setup(plugin());
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    const obstacles = await within(dialog).findByRole('list', { name: 'What is in the way' });
+    expect(obstacles).toHaveTextContent('Two people have to be able to approve.');
+  });
+
+  it('does not let an answer from before be confirmed while a new one is read', async () => {
+    const user = userEvent.setup();
+    let answer = () => {};
+    let asked = 0;
+    server.use(
+      http.get('*/api/v1/admin/plugins/acme-notes/removal', async () => {
+        asked += 1;
+        if (asked > 1) await new Promise<void>((resolve) => (answer = resolve));
+        return HttpResponse.json({ approvals: approvals() });
+      }),
+    );
+    renderWithProviders(<PluginDrawer plugin={plugin()} canInstall onClose={vi.fn()} onUpdate={vi.fn()} />);
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+    let dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    await armed(dialog, 'Disable Notes');
+    await user.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Disable Notes' })).not.toBeInTheDocument());
+
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+    dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    await waitFor(() => expect(asked).toBe(2));
+    expect(within(dialog).getByRole('button', { name: 'Disable Notes' })).toBeDisabled();
+    answer();
+    await armed(dialog, 'Disable Notes');
+  });
+
+  it('says that the plugin handed nothing over, and names what is not taken', async () => {
+    server.use(
+      removal(
+        approvals({
+          needsConfirmation: true,
+          handedOverAt: null,
+          notTaken: [{ id: 'p2', name: 'Old one', reason: 'Its type is gone.' }],
+        }),
+      ),
+    );
+    const { user } = setup(plugin());
+    await tab(user, 'Actions');
+    await user.click(screen.getByRole('button', { name: 'Disable…' }));
+
+    const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
+    expect(await within(dialog).findByText(/It handed nothing over/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('list', { name: 'Policies that are not taken over' })).toHaveTextContent('Old one');
   });
 
   it.each([
@@ -399,7 +549,7 @@ describe('PluginDrawer: confirmations', () => {
     const box = within(dialog).getByRole('checkbox', { name: /Also disable what requires it: acme-extras/ });
     expect(box).not.toBeChecked();
     await user.click(box);
-    await user.click(within(dialog).getByRole('button', { name: 'Disable Notes' }));
+    await user.click(await armed(dialog, 'Disable Notes'));
 
     await waitFor(() => expect(posted).toBe('?cascade=true'));
   });
@@ -421,7 +571,7 @@ describe('PluginDrawer: confirmations', () => {
     await tab(user, 'Actions');
     await user.click(screen.getByRole('button', { name: 'Disable…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Disable Notes' });
-    await user.click(within(dialog).getByRole('button', { name: 'Disable Notes' }));
+    await user.click(await armed(dialog, 'Disable Notes'));
 
     const refusal = await within(dialog).findByRole('alert');
     expect(refusal).toHaveTextContent('acme-extras is active.');
@@ -442,8 +592,7 @@ describe('PluginDrawer: confirmations', () => {
 
     const dialog = await screen.findByRole('dialog', { name: 'Uninstall Notes' });
     expect(within(dialog).getByText(/Its data is kept/)).toBeInTheDocument();
-    const confirm = within(dialog).getByRole('button', { name: 'Uninstall Notes' });
-    await holdButton(confirm);
+    await holdButton(await armed(dialog, 'Uninstall Notes'));
 
     await waitFor(() => expect(called).toBe(true));
     expect(await screen.findByText('Uninstalled plugin Notes')).toBeInTheDocument();

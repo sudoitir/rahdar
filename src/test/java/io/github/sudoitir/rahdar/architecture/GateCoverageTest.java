@@ -165,18 +165,27 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry("kernel.security.web.AuthSessionController.secondFactor", OWN),
             Map.entry("kernel.security.web.AuthSessionController.secondFactorOptions", OWN),
             Map.entry("feature.sql.web.SqlController.stop", CONTROLS),
+            Map.entry(
+                    "kernel.approval.web.ApprovalPolicyController.withdraw",
+                    "forgets policies that do not decide yet, and takes back permissions that mean nothing until they do"),
             Map.entry("kernel.approval.web.HeldOperationController.cancel", CONTROLS),
             Map.entry("kernel.approval.web.HeldOperationController.decide", CONTROLS),
             Map.entry("feature.alerting.web.NotificationChannelsController.retry", CONTROLS));
 
     private static final String REFUSAL = "records only that the request was refused, before the gate";
     private static final String DRY_RUN = "records only a dry run, which changes nothing";
+    private static final String WAITS =
+            "policies that wait while a plugin decides change nothing that is held; plugin.disable gates the switch to them";
     private static final String HANDED_OVER = "a lambda handed to the gated method, which runs it inside the gate";
 
     /** Methods that open an audit row past the gate, by endpoint, and why nothing changes there. */
     private static final Map<String, String> UNGATED_BRANCH = Map.ofEntries(
             Map.entry(
                     "feature.brokerconfig.web.BrokerConfigController.apply by BrokerConfigApplyService.plan", DRY_RUN),
+            Map.entry("kernel.approval.web.ApprovalPolicyController.importPolicies by PolicyHandOver.stage", WAITS),
+            Map.entry(
+                    "kernel.approval.web.ApprovalPolicyController.importPolicies by AdministrationAuditRecorder.changed",
+                    WAITS),
             Map.entry("feature.messages.web.MessageController.action by MessageService.begin", DRY_RUN),
             Map.entry("feature.messages.web.MessageController.send by MessageService.begin", DRY_RUN),
             Map.entry("feature.messages.web.ProduceController.produce by ProduceService.produce", REFUSAL),
