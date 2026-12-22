@@ -735,6 +735,10 @@
                             <publishingServerId>central</publishingServerId>
                             <autoPublish>true</autoPublish>
                             <waitUntil>published</waitUntil>
+                            <!-- Central can take over half an hour, the plugin's own limit, to publish. -->
+                            <waitMaxTime>5400</waitMaxTime>
+                            <!-- MD5 and SHA-1, which Central requires; SHA-256 and SHA-512 are two more files for each. -->
+                            <checksums>required</checksums>
                         </configuration>
                     </plugin>
                 </plugins>

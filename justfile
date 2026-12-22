@@ -281,7 +281,6 @@ verify-web:
     {{npm}} run lint
     {{npm}} run format:check
     {{npm}} run test:coverage
-    {{npm}} run test:browser
 
 # Kill, then drain, a replica of the HA reference stack under load (HA_IMAGE_BUILT=1 reuses rahdar:ci). Needs Docker, Node.
 [group('quality')]

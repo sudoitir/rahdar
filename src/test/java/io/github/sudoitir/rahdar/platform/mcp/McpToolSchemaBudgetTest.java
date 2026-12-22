@@ -1,7 +1,6 @@
 package io.github.sudoitir.rahdar.platform.mcp;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 
@@ -99,7 +98,7 @@ class McpToolSchemaBudgetTest extends PostgresIntegrationTest {
 
     @BeforeEach
     void everySystemHasAReadableCluster() {
-        when(systems.readsAny(anyString())).thenReturn(true);
+        when(systems.readable()).thenReturn(system -> true);
     }
 
     @Autowired

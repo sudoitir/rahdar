@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
@@ -129,11 +130,12 @@ class McpGate {
                 || !(response.result() instanceof McpSchema.ListToolsResult(var tools, var nextCursor, var meta))) {
             return response;
         }
+        Predicate<String> offered = catalog.offered();
         return new JSONRPCResponse(
                 response.jsonrpc(),
                 response.id(),
                 new McpSchema.ListToolsResult(
-                        tools.stream().filter(t -> catalog.offered(t.name())).toList(), nextCursor, meta),
+                        tools.stream().filter(t -> offered.test(t.name())).toList(), nextCursor, meta),
                 null);
     }
 

@@ -1,4 +1,4 @@
-# ADR-0278: New installs run PostgreSQL 19, and older ones move when asked
+# ADR-0279: New installs run PostgreSQL 19, and older ones move when asked
 
 - **Status**: accepted
 - **Date**: 2026-12-22

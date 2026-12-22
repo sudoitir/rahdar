@@ -98,7 +98,7 @@ updates:
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
-    directory: "/"
+    directories: ["/", "/.github/actions/*"]
     patterns: ["*"]
     multi-ecosystem-group: "dependencies"
     cooldown:
