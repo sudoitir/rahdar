@@ -21,7 +21,7 @@ final class PolicyRows {
                         row("Operation traits", before, after, p -> traits(p.traits())),
                         row("Environments", before, after, p -> ids(p.environmentIds())),
                         row("Clusters", before, after, p -> ids(p.clusterIds())),
-                        row("Affecting at least", before, after, p -> Long.toString(p.minCount())),
+                        row("Messages or records, at least", before, after, p -> Long.toString(p.minCount())),
                         row("Expires after", before, after, p -> duration(p.ttlSeconds())),
                         row("Tolerance", before, after, p -> p.tolerancePct() + " %"),
                         row("Second factor", before, after, p -> p.mfaRequired() ? "required" : "not required"))

@@ -10,13 +10,15 @@ import java.util.function.UnaryOperator;
 
 /**
  * What a policy says. It covers a change that matches the types and the traits, the environments and clusters when any
- * are named, and that affects at least {@code minCount} things. Lists are trimmed, distinct and sorted, so the same
+ * are named, and the minimum. Lists are trimmed, distinct and sorted, so the same
  * policy is always the same text to the gate, which compares requests by it.
  *
  * @param types exact operation types, or {@code prefix*}; empty means any type
  * @param traits operations that carry any of these; empty means any trait
  * @param environmentIds empty means any environment; when set, never an installation-wide operation
  * @param clusterIds empty means any cluster; when set, never an installation-wide operation
+ * @param minCount the least number of messages or records. A change that counts something else, or does not know how many
+ *     it affects, is covered whatever the minimum
  * @param ttlSeconds how long a request waits for its decision
  * @param tolerancePct how much more than approved a change may affect when it runs, in percent
  * @param mfaRequired whether whoever approves must have signed in with a second factor

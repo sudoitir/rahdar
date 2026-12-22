@@ -58,6 +58,12 @@ public final class HeldOperationViews {
             @Schema(requiredMode = REQUIRED) int version,
             @Schema(requiredMode = REQUIRED) String name) {}
 
+    public record OtherClusterView(
+            @Schema(nullable = true, description = "Null when the caller may not see the cluster.")
+            UUID clusterId,
+
+            @Schema(nullable = true) String name) {}
+
     public record HeldPolicyRuleView(
             @Schema(requiredMode = REQUIRED, description = "How long it waits for its decision.")
             int ttlSeconds,
@@ -208,6 +214,17 @@ public final class HeldOperationViews {
                             + " cannot be read.")
             HeldPolicyRuleView policyRule,
 
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The clusters it acts on besides its own, while it is open. Approving what a built-in"
+                            + " policy holds needs the permission on each.")
+            List<OtherClusterView> alsoActsOn,
+
+            @Schema(
+                    nullable = true,
+                    description = "For its requester: why it would wait in vain, when nobody else may approve it now.")
+            String noApprover,
+
             @Schema(nullable = true) String approverHint,
             @Schema(nullable = true) UUID approverId,
             @Schema(nullable = true) String decisionReason,
@@ -251,6 +268,10 @@ public final class HeldOperationViews {
                     HeldEffectView.of(view.effect()),
                     HeldPolicyView.of(view.policy()),
                     HeldPolicyRuleView.of(detail.policy()),
+                    detail.alsoActsOn().stream()
+                            .map(other -> new OtherClusterView(other.clusterId(), other.name()))
+                            .toList(),
+                    detail.noApprover(),
                     detail.approverHint(),
                     view.approverId(),
                     view.decisionReason(),

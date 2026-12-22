@@ -1,8 +1,8 @@
 # ADR-0295: The approval gate may be decided by a provider of its own, after a plugin's
 
 - Status: accepted. Amends [ADR-0179](0179-an-approval-gate-in-the-service-layer-asks-one-provider.md): the provider need
-  not be a plugin. Amended by [ADR-0297](0297-approval-policies-are-part-of-the-product.md): the provider, and what happens
-  when an older replica joins.
+  not be a plugin. Amended by [ADR-0297](0297-approval-policies-are-part-of-the-product.md): the provider, what happens when
+  an older replica joins, and which of its requests the sweep ends.
 - Date: 2026-12-22
 
 ## Context

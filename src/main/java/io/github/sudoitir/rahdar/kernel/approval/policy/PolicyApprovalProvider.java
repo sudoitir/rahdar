@@ -61,7 +61,7 @@ class PolicyApprovalProvider implements BuiltInApprovalProvider {
                         request.type(),
                         request.traits(),
                         places,
-                        request.effect().count()))
+                        request.effect()))
                 .toList();
         boolean integrity = !current.isEmpty() && request.traits().contains(Trait.GATE_INTEGRITY);
         if (matched.isEmpty() && !integrity) {

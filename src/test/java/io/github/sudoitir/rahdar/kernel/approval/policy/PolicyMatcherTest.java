@@ -7,6 +7,7 @@ import static io.github.sudoitir.rahdar.kernel.approval.policy.Policies.withRule
 import static io.github.sudoitir.rahdar.kernel.approval.policy.Policies.withTraits;
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import java.time.Instant;
@@ -21,8 +22,12 @@ class PolicyMatcherTest {
     private static final UUID ENVIRONMENT = UUID.randomUUID();
     private static final OperationScope HERE = OperationScope.cluster(CLUSTER, ENVIRONMENT);
 
+    private static Effect messages(long count) {
+        return new Effect(count, "messages", "etag", null);
+    }
+
     private static boolean covers(PolicyDraft policy, String type, Set<Trait> traits, OperationScope... places) {
-        return PolicyMatcher.matches(version(policy), type, traits, List.of(places), 1);
+        return PolicyMatcher.matches(version(policy), type, traits, List.of(places), messages(1));
     }
 
     @Test
@@ -75,14 +80,28 @@ class PolicyMatcherTest {
         assertThat(covers(split, "x", Set.of(), source, HERE)).isFalse();
     }
 
-    @Test
-    void theEffectHasToReachTheMinimumCount() {
+    private static boolean reachesAHundred(Effect effect) {
         PolicyVersion policy = version(withRule(draft("p", "x"), 100, 3600, 0, false));
+        return PolicyMatcher.matches(policy, "x", Set.of(), List.of(HERE), effect);
+    }
 
-        assertThat(PolicyMatcher.matches(policy, "x", Set.of(), List.of(HERE), 99))
-                .isFalse();
-        assertThat(PolicyMatcher.matches(policy, "x", Set.of(), List.of(HERE), 100))
+    @Test
+    void aKnownNumberOfMessagesOrRecordsHasToReachTheMinimum() {
+        assertThat(reachesAHundred(messages(99))).isFalse();
+        assertThat(reachesAHundred(messages(100))).isTrue();
+        assertThat(reachesAHundred(new Effect(99, "records", "etag", null))).isFalse();
+    }
+
+    @Test
+    void anUnknownNumberWhichIsSaidAsZeroPassesNoMinimum() {
+        assertThat(reachesAHundred(messages(0))).isTrue();
+    }
+
+    @Test
+    void whatCountsSomethingElseIsCoveredWhateverTheMinimum() {
+        assertThat(reachesAHundred(new Effect(5, "queues", "etag", "About 1000000 messages.")))
                 .isTrue();
+        assertThat(reachesAHundred(new Effect(1, "addresses", "etag", null))).isTrue();
     }
 
     @Test
@@ -90,6 +109,6 @@ class PolicyMatcherTest {
         PolicyVersion gone =
                 new PolicyVersion(UUID.randomUUID(), 2, true, Instant.EPOCH, null, "alice", draft("p", "x"));
 
-        assertThat(PolicyMatcher.matches(gone, "x", Set.of(), List.of(HERE), 1)).isFalse();
+        assertThat(PolicyMatcher.matches(gone, "x", Set.of(), List.of(HERE), messages(1))).isFalse();
     }
 }

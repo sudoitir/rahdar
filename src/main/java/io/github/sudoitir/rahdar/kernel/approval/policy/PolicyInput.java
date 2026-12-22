@@ -20,13 +20,17 @@ public record PolicyInput(
         @Schema(description = "Covers an operation that carries any of these. Any trait when empty.")
         List<Trait> traits,
 
-        @Schema(description = "Only on clusters of these environments. Any when empty.")
+        @Schema(description = "Only on clusters of these environments. Any when empty. A change of the whole installation, such as"
+                        + " granting access or changing a role, is on no cluster, so a policy with this does not cover it.")
         List<UUID> environmentIds,
 
-        @Schema(description = "Only on these clusters. Any when empty.")
+        @Schema(description = "Only on these clusters. Any when empty. A change of the whole installation, such as granting access or"
+                        + " changing a role, is on no cluster, so a policy with this does not cover it.")
         List<UUID> clusterIds,
 
-        @Schema(description = "Only when at least this many things are affected. 0 when absent.")
+        @Schema(description = "Only from this many messages or records. 0 when absent. A change that counts something else, such as a"
+                        + " bulk run over queues or the deletion of an address, is covered whatever this says, and so"
+                        + " is one whose number of messages is not known.")
         Long minCount,
 
         @Schema(requiredMode = REQUIRED, description = "How long a request waits for its decision: 60 to 2592000.")

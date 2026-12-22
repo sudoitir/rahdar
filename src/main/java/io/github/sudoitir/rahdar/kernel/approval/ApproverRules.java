@@ -9,9 +9,11 @@ import io.github.sudoitir.rahdar.kernel.security.UserIdentityFacts;
 import io.github.sudoitir.rahdar.kernel.security.UserIdentityFacts.Facts;
 import java.time.Instant;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
@@ -64,8 +66,7 @@ class ApproverRules {
         if (personal.isPresent()) {
             return personal;
         }
-        if (!permissions.can(
-                RahdarPrincipal.live(approverId, approverUsername, false), subject.clusterId(), approverPermission)) {
+        if (!holds(approverId, approverUsername, subject.clusterId(), approverPermission)) {
             return Optional.of("You do not hold the " + approverPermission + " permission for this request's scope.");
         }
         if (vote == Vote.APPROVE && accessChanges.changedOthersSince(subject.requesterId(), subject.requestedAt())) {
@@ -75,16 +76,29 @@ class ApproverRules {
         return Optional.empty();
     }
 
+    /** Whether they hold the permission on the cluster now; {@code null} is the whole installation. */
+    boolean holds(UUID approverId, String approverUsername, UUID clusterId, String approverPermission) {
+        return permissions.can(
+                RahdarPrincipal.live(approverId, approverUsername, false), clusterId, approverPermission);
+    }
+
     /**
-     * Who may approve a request {@code requesterId} makes now at {@code clusterId}: enabled holders of the permission,
-     * other than the requester and anyone linked to them, whose accounts already exist.
+     * Who may approve a request {@code requesterId} makes now that acts on {@code clusters}: enabled holders of the
+     * permission on each of them, other than the requester and anyone linked to them, whose accounts already exist.
      */
-    List<UUID> eligible(UUID requesterId, UUID clusterId, String approverPermission, Instant requestedAt) {
+    List<UUID> eligible(UUID requesterId, List<UUID> clusters, String approverPermission, Instant requestedAt) {
         Optional<Facts> requester = identities.of(requesterId);
         if (requester.isEmpty()) {
             return Collections.emptyList();
         }
-        return holders.holders(clusterId, approverPermission, MAX_APPROVERS + 1).stream()
+        // Cutting each list short could lose the few who are on all of them.
+        int limit = clusters.size() == 1 ? MAX_APPROVERS + 1 : Integer.MAX_VALUE;
+        List<UUID> everywhere = holders.holders(clusters.getFirst(), approverPermission, limit);
+        for (UUID cluster : clusters.subList(1, clusters.size())) {
+            Set<UUID> here = new HashSet<>(holders.holders(cluster, approverPermission, limit));
+            everywhere = everywhere.stream().filter(here::contains).toList();
+        }
+        return everywhere.stream()
                 .filter(id -> !id.equals(requesterId))
                 .filter(id -> identities
                         .of(id)

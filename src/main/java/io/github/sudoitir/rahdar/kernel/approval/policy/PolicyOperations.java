@@ -12,11 +12,9 @@ import io.github.sudoitir.rahdar.kernel.gate.OperationDeclaration;
 import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
 import io.github.sudoitir.rahdar.kernel.gate.PublishedDeclaration;
 import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
-import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -28,15 +26,14 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 class PolicyOperations {
 
-    private static final Set<Trait> TRAITS = Set.of(Trait.GATE_INTEGRITY, Trait.ACCESS_CONTROL);
-    private static final String UNIT = "policies";
+    static final String UNIT = "policies";
 
     @Bean
     GatedOperation<PolicyCreateParams> approvalPolicyCreateOperation(ApprovalPolicies policies) {
         return new OperationDeclaration<>(
                 ApprovalPolicies.CREATE,
                 PolicyCreateParams.class,
-                _ -> TRAITS,
+                _ -> ApprovalPolicies.TRAITS,
                 _ -> OperationScope.GLOBAL,
                 p -> "Create approval policy \"" + p.policy().name() + "\"",
                 p -> PolicyRows.changed(null, p.policy()),
@@ -56,7 +53,7 @@ class PolicyOperations {
         return new OperationDeclaration<>(
                 ApprovalPolicies.UPDATE,
                 PolicyUpdateParams.class,
-                _ -> TRAITS,
+                _ -> ApprovalPolicies.TRAITS,
                 _ -> OperationScope.GLOBAL,
                 p -> "Change approval policy \"" + p.before().name() + "\"",
                 p -> PolicyRows.changed(p.before(), p.policy()),
@@ -70,7 +67,7 @@ class PolicyOperations {
         return new OperationDeclaration<>(
                 ApprovalPolicies.DELETE,
                 PolicyDeleteParams.class,
-                _ -> TRAITS,
+                _ -> ApprovalPolicies.TRAITS,
                 _ -> OperationScope.GLOBAL,
                 p -> "Delete approval policy \"" + p.before().name() + "\""
                         + (p.last() ? ", which turns approvals off" : ""),

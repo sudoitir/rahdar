@@ -17,10 +17,12 @@ import io.github.sudoitir.rahdar.kernel.gate.Vote;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
+import io.github.sudoitir.rahdar.kernel.security.ScopeHierarchy;
 import io.github.sudoitir.rahdar.kernel.security.SessionAuthentication;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -41,7 +43,7 @@ public class Approvals {
     static final int DECIDABLE_SCAN = 500;
 
     private final HeldStore store;
-    private final ApproverRules rules;
+    private final RequestApprovers approvers;
     private final ApprovalProviderRegistry providers;
     private final PermissionResolver permissions;
     private final Seals seals;
@@ -52,10 +54,11 @@ public class Approvals {
     private final ApproverPools pool;
     private final RequestPolicies policies;
     private final UngatedReplicas ungated;
+    private final ScopeHierarchy clusters;
 
     Approvals(
             HeldStore store,
-            ApproverRules rules,
+            RequestApprovers approvers,
             ApprovalProviderRegistry providers,
             PermissionResolver permissions,
             Seals seals,
@@ -65,9 +68,10 @@ public class Approvals {
             SessionAuthentication sessions,
             ApproverPools pool,
             RequestPolicies policies,
-            UngatedReplicas ungated) {
+            UngatedReplicas ungated,
+            ScopeHierarchy clusters) {
         this.store = store;
-        this.rules = rules;
+        this.approvers = approvers;
         this.providers = providers;
         this.permissions = permissions;
         this.seals = seals;
@@ -78,6 +82,7 @@ public class Approvals {
         this.pool = pool;
         this.policies = policies;
         this.ungated = ungated;
+        this.clusters = clusters;
     }
 
     /** Which requests a listing shows. */
@@ -94,6 +99,8 @@ public class Approvals {
      * @param version what a decision must echo, with {@code view.paramsHash()}
      * @param link the request's page in the console
      * @param policy what Rahdar's own policies ask of it; null when a plugin held it, or when they cannot be read
+     * @param alsoActsOn the clusters it acts on besides its own, while it is open
+     * @param noApprover why it would wait in vain, for its requester: nobody else could approve it now. Null otherwise
      * @param decideRefusal why the current user may not decide it, or null when they may
      * @param mfaVerified whether the current user's session verified a second factor, which a policy may need
      * @param requesterLacksPermission whether its requester could no longer run it; null when unknown or ended
@@ -104,6 +111,8 @@ public class Approvals {
             int version,
             String approverHint,
             PolicyFacts policy,
+            List<OtherCluster> alsoActsOn,
+            String noApprover,
             String link,
             List<HeldEvent> events,
             boolean mine,
@@ -112,6 +121,9 @@ public class Approvals {
             boolean canCancel,
             boolean mfaVerified,
             Boolean requesterLacksPermission) {}
+
+    /** A cluster a request also acts on. Both are null for one the reader may neither see nor approve on. */
+    public record OtherCluster(UUID clusterId, String name) {}
 
     /** A page of requests, newest first, and the id to pass as {@code before} for the next; null at the end. */
     public record Page(List<HeldOperationView> items, UUID next) {}
@@ -210,10 +222,15 @@ public class Approvals {
     private Detail detail(RahdarPrincipal me, HeldRow row) {
         boolean mine = row.requesterId().equals(me.userId());
         String refusal;
+        String noApprover = null;
         if (row.state() != HeldState.HELD) {
             refusal = "It is no longer waiting for a decision.";
         } else {
-            refusal = decidingOn(row)
+            Optional<AttachedProvider> deciding = decidingOn(row);
+            if (mine && deciding.filter(provider -> approvers.nobodyCan(row, provider)).isPresent()) {
+                noApprover = GateEngine.NOBODY_NOW;
+            }
+            refusal = deciding
                     .map(provider -> refusal(me, row, provider))
                     .orElse(Optional.of("The provider that held it does not decide requests here now."))
                     .orElse(null);
@@ -224,6 +241,8 @@ public class Approvals {
                 row.version(),
                 row.approverHint(),
                 policies.of(row.providerId(), row.policy()).orElse(null),
+                alsoActsOn(me, row),
+                noApprover,
                 row.link(),
                 store.timeline(row.id()),
                 mine,
@@ -232,6 +251,20 @@ public class Approvals {
                 mine && (row.state() == HeldState.HELD || row.state() == HeldState.APPROVED),
                 sessions.current().map(facts -> facts.mfaVerifiedAt() != null).orElse(false),
                 executions.requesterLacksPermission(row).orElse(null));
+    }
+
+    private List<OtherCluster> alsoActsOn(RahdarPrincipal me, HeldRow row) {
+        String approving = providers
+                .attached(row.providerId())
+                .map(AttachedProvider::approverPermission)
+                .orElse(null);
+        return approvers.others(row).orElse(List.of()).stream()
+                .filter(Objects::nonNull)
+                .map(id -> permissions.canSeeCluster(me, id)
+                                || (approving != null && permissions.can(me, id, approving))
+                        ? new OtherCluster(id, clusters.clusterName(id))
+                        : new OtherCluster(null, null))
+                .toList();
     }
 
     /** The provider that can decide the request here now; when that cannot be told, the request is still shown. */
@@ -244,12 +277,7 @@ public class Approvals {
     }
 
     private Optional<String> refusal(RahdarPrincipal me, HeldRow row, AttachedProvider provider) {
-        return rules.refusal(
-                me.userId(),
-                me.getUsername(),
-                new ApproverRules.Subject(row.requesterId(), row.requestedAt(), row.clusterId()),
-                provider.approverPermission(),
-                null);
+        return approvers.refusal(me.userId(), me.getUsername(), row, provider, null);
     }
 
     /** Fails as not found unless {@code me} may read the request. */

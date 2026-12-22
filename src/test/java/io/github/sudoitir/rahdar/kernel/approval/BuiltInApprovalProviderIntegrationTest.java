@@ -461,14 +461,12 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
     // ---- when the provider changes ---------------------------------------------------------------------
 
     @Test
-    void theSweepNeverCancelsWhatTheBuiltInProviderHeld() {
+    void theSweepKeepsWhatTheBuiltInProviderHeldWhileItOrAPluginDecides() {
         enforce();
         UUID held = holdPurge();
         UUID approved = holdToken();
         approve(bob, approved);
 
-        maintenance.sweep();
-        builtIn.enforcing = false;
         maintenance.sweep();
         arm();
         maintenance.sweep();

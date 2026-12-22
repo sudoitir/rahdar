@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.security;
 import io.github.sudoitir.rahdar.kernel.security.internal.AccessChangeLock;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -34,6 +35,11 @@ public class ApproverHeadcount {
      * for the whole installation in no other way.
      */
     public int holding(String permission) {
+        return holders(permission).size();
+    }
+
+    /** Who {@link #holding} counts. */
+    public List<UUID> holders(String permission) {
         Map<UUID, Set<String>> byRole = new HashMap<>();
         jdbc.sql("SELECT role_id, action FROM role_permission").query(rs -> {
             byRole.computeIfAbsent(rs.getObject("role_id", UUID.class), _ -> new HashSet<>())
@@ -44,14 +50,14 @@ public class ApproverHeadcount {
                 .map(Map.Entry::getKey)
                 .toArray(UUID[]::new);
         if (covering.length == 0) {
-            return 0;
+            return List.of();
         }
         return jdbc.sql("""
-                        SELECT count(DISTINCT u.id) FROM app_user u
+                        SELECT DISTINCT u.id FROM app_user u
                         JOIN user_role r ON r.user_id = u.id
                         WHERE NOT u.disabled AND r.scope_type = 'GLOBAL' AND r.role_id = ANY (?)""")
                 .param(covering)
-                .query(Integer.class)
-                .single();
+                .query(UUID.class)
+                .list();
     }
 }

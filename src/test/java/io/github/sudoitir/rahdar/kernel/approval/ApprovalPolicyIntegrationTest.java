@@ -6,6 +6,7 @@ import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.CopyParams;
@@ -15,7 +16,9 @@ import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.TokenParams;
 import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicies;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyDraft;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyFacts.HeldBy;
+import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyInvalidException;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyVersion;
+import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyViolation;
 import io.github.sudoitir.rahdar.kernel.approval.policy.UngatedReplicas;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
@@ -28,16 +31,24 @@ import io.github.sudoitir.rahdar.kernel.gate.GatePreview;
 import io.github.sudoitir.rahdar.kernel.gate.HeldOperationView;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
+import io.github.sudoitir.rahdar.kernel.gate.OperationDeniedException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
-import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
+import io.github.sudoitir.rahdar.kernel.gate.Vote;
 import io.github.sudoitir.rahdar.kernel.security.ApproverHeadcount;
+import io.github.sudoitir.rahdar.kernel.security.Grant;
+import io.github.sudoitir.rahdar.kernel.security.SecondFactors;
 import io.github.sudoitir.rahdar.kernel.security.internal.SessionService;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleEntity;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RolePermissionEntity;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleEntity;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
+import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -49,6 +60,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -91,6 +104,12 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
     @Autowired
     TransactionTemplate tx;
 
+    @Autowired
+    ClusterRepository clusters;
+
+    @MockitoBean
+    SecondFactors factors;
+
     private Person alice;
     private Person bob;
     private Person carol;
@@ -102,6 +121,7 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         jdbc.update("UPDATE rahdar_replica SET state = 'stopped', stopped_at = now()"
                 + " WHERE NOT ('approval-policies' = ANY (capabilities))");
         service.purged.clear();
+        service.copiedTo.clear();
         service.tokens.set(0);
         service.duringPurge = () -> {};
         alice = newUser(GateTestKit.SERVICE_PERMISSION);
@@ -287,7 +307,7 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
     }
 
     @Test
-    void whatWasLeftOpenWhenApprovalsWentOffIsCancelledWhenTheyComeBack() {
+    void theFirstPolicyCancelsARequestThatWasOpenBeforeIt() {
         turnOn(purges());
         UUID left = holdPurge();
         jdbc.execute("TRUNCATE approval_policy_version");
@@ -316,6 +336,29 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         approver();
 
         assertThatThrownBy(() -> change(carol, true)).isInstanceOf(ApproverQuorumException.class);
+    }
+
+    @Test
+    void aPolicyThatCoversItsOwnRemovalAsksForASecondFactorOnlyWhenTwoApproversHaveOne() {
+        PolicyDraft itself = policy("Policies", "approval-policy.*", 0, true);
+        PolicyDraft gateIntegrity = new PolicyDraft(
+                "Gate", List.of(), List.of(Trait.GATE_INTEGRITY), List.of(), List.of(), 0, 3600, 0, true);
+        signIn(bob);
+        doReturn(true).when(factors).canProve(bob.id());
+        doReturn(false).when(factors).canProve(carol.id());
+
+        for (PolicyDraft locking : List.of(itself, gateIntegrity)) {
+            assertThatThrownBy(() -> policies.create(locking))
+                    .isInstanceOfSatisfying(PolicyInvalidException.class, e -> assertThat(e.violations())
+                            .extracting(PolicyViolation::field)
+                            .containsExactly("mfaRequired"));
+        }
+        assertThat(turnOn(policy("Purges", "test.purge", 0, true)).version())
+                .as("one that does not cover its own removal")
+                .isEqualTo(1);
+
+        doReturn(true).when(factors).canProve(carol.id());
+        approved(() -> policies.create(itself));
     }
 
     private void awaitWaitingForTheLock() {
@@ -499,6 +542,65 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         assertThat(stateOf(open)).isEqualTo(HeldState.HELD);
     }
 
+    @Test
+    void aRequestThatIsBeingDecidedIsWaitedForAndCancelledToo() {
+        turnOn(purges());
+        UUID held = holdPurge();
+
+        CompletableFuture<Integer> cancelling = tx.execute(status -> {
+            jdbc.queryForObject("SELECT id FROM held_operation WHERE id = ? FOR UPDATE", UUID.class, held);
+            CompletableFuture<Integer> other = CompletableFuture.supplyAsync(
+                    () -> tx.execute(inner -> maintenance.cancelBuiltIn("Approvals were turned off.")));
+            await("the cancellation waits for the row")
+                    .atMost(Duration.ofSeconds(10))
+                    .pollInterval(Duration.ofMillis(20))
+                    .until(() -> jdbc.queryForObject(
+                                    "SELECT count(*) FROM pg_locks WHERE locktype = 'transactionid' AND NOT granted",
+                                    Long.class)
+                            > 0);
+            return other;
+        });
+
+        assertThat(cancelling).succeedsWithin(Duration.ofSeconds(20)).isEqualTo(1);
+        assertThat(stateOf(held)).isEqualTo(HeldState.CANCELLED);
+    }
+
+    /** Makes the request one that was asked for a while ago, past the trigger that keeps what was requested. */
+    private void age(UUID id) {
+        tx.executeWithoutResult(status -> {
+            jdbc.execute("SET LOCAL session_replication_role = replica");
+            jdbc.update("UPDATE held_operation SET requested_at = now() - interval '5 minutes' WHERE id = ?", id);
+        });
+    }
+
+    @Test
+    void theSweepCancelsWhatEscapedTheDeletionOnceNothingAndNobodyDecides() {
+        turnOn(purges());
+        UUID left = holdPurge();
+        age(left);
+        maintenance.sweep();
+        assertThat(stateOf(left)).as("there is a policy").isEqualTo(HeldState.HELD);
+
+        jdbc.execute("ALTER TABLE approval_policy_version RENAME TO approval_policy_version_away");
+        try {
+            maintenance.sweep();
+        } finally {
+            jdbc.execute("ALTER TABLE approval_policy_version_away RENAME TO approval_policy_version");
+        }
+        assertThat(stateOf(left)).as("not knowing is not the same as none").isEqualTo(HeldState.HELD);
+
+        arm();
+        jdbc.execute("TRUNCATE approval_policy_version");
+        maintenance.sweep();
+        assertThat(stateOf(left)).as("a plugin decides").isEqualTo(HeldState.HELD);
+
+        jdbc.update("UPDATE plugin_install SET status = 'disabled' WHERE id = ?", PROVIDER);
+        maintenance.sweep();
+        assertThat(stateOf(left)).isEqualTo(HeldState.CANCELLED);
+        assertThat(detail(left)).isEqualTo(HeldMaintenance.APPROVALS_OFF);
+        assertThat(notices(alice, "held-outcome:" + left)).isEqualTo(1);
+    }
+
     // ---- what is never held, and the way out -----------------------------------------------------------
 
     @Test
@@ -551,18 +653,114 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
                         """, String.class)).isEmpty();
     }
 
-    @Test
-    void aPolicyForAClusterCoversAChangeAskedForOnAnother() {
-        UUID target = UUID.randomUUID();
-        turnOn(new PolicyDraft(
-                "Into production", List.of("test.copy"), List.of(), List.of(), List.of(target), 0, 3600, 0, false));
-        signIn(alice);
+    private UUID cluster(String name) {
+        return clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, name + UUID.randomUUID(), null, null))
+                .getId();
+    }
 
-        assertThat(gate.preview(Operation.of(new CopyParams(UUID.randomUUID(), target)))
-                        .outcome())
-                .isEqualTo(GatePreview.Outcome.HOLD);
-        assertThat(gate.preview(Operation.of(new CopyParams(UUID.randomUUID(), UUID.randomUUID())))
-                        .outcome())
-                .isEqualTo(GatePreview.Outcome.RUN);
+    /** Someone who may approve on these clusters and nowhere else. */
+    private Person approverOn(UUID... on) {
+        Person person = newUser();
+        RoleEntity role = roles.save(new RoleEntity("role-" + UUID.randomUUID(), false));
+        rolePermissions.save(new RolePermissionEntity(role.getId(), ApprovalPermissions.DECIDE));
+        for (UUID cluster : on) {
+            userRoles.save(new UserRoleEntity(person.id(), role.getId(), Grant.ScopeType.CLUSTER.name(), cluster));
+        }
+        SecurityContextHolder.clearContext();
+        accessChanges.changedFor(person.id());
+        return person;
+    }
+
+    private void mayDecideOn(UUID cluster, Person... people) {
+        when(holders.holders(eq(cluster), eq(ApprovalPermissions.DECIDE), anyInt()))
+                .thenReturn(Arrays.stream(people).map(Person::id).toList());
+    }
+
+    @Test
+    void aPolicyForAClusterCoversAChangeAskedForOnAnotherAndOnlyAnApproverOfBothApprovesIt() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            Person ofSource = approverOn(source);
+            Person ofTarget = approverOn(target);
+            Person ofBoth = approverOn(source, target);
+            mayDecideOn(source, ofSource, ofBoth);
+            mayDecideOn(target, ofTarget, ofBoth);
+            turnOn(new PolicyDraft(
+                    "Into production", List.of("test.copy"), List.of(), List.of(), List.of(target), 0, 3600, 0, false));
+            signIn(alice);
+            assertThat(gate.preview(Operation.of(new CopyParams(source, target)))
+                            .outcome())
+                    .isEqualTo(GatePreview.Outcome.HOLD);
+            assertThat(gate.preview(Operation.of(new CopyParams(source, source)))
+                            .outcome())
+                    .isEqualTo(GatePreview.Outcome.RUN);
+
+            UUID id = hold(alice, () -> service.copy(new CopyParams(source, target)));
+
+            assertThat(notices(ofBoth, "held:" + id)).isEqualTo(1);
+            assertThat(notices(ofSource, "held:" + id)).isZero();
+            signIn(alice);
+            assertThat(approvals.get(id).alsoActsOn())
+                    .as("alice may see neither cluster")
+                    .containsExactly(new Approvals.OtherCluster(null, null));
+            assertThat(approvals.get(id).noApprover()).isNull();
+            signIn(ofBoth);
+            Approvals.Detail shown = approvals.get(id);
+            assertThat(shown.canDecide()).isTrue();
+            assertThat(shown.alsoActsOn())
+                    .singleElement()
+                    .satisfies(other -> assertThat(other.name()).startsWith("target-"));
+            for (Person oneSide : List.of(ofSource, ofTarget)) {
+                signIn(oneSide);
+                assertThatThrownBy(() -> approvals.decide(
+                                id, Vote.APPROVE, null, shown.view().paramsHash(), shown.version()))
+                        .isInstanceOf(VoteRefusedException.class);
+            }
+            assertThat(stateOf(id)).isEqualTo(HeldState.HELD);
+
+            approve(ofBoth, id);
+            awaitState(id, HeldState.SUCCEEDED);
+            assertThat(service.copiedTo).containsExactly(target);
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
+    }
+
+    @Test
+    void whoeverAsksIsToldWhenNobodyMayApproveOnEveryCluster() {
+        UUID source = cluster("source-");
+        UUID target = cluster("target-");
+        try {
+            Person ofSource = approverOn(source);
+            Person ofTarget = approverOn(target);
+            Person ofBoth = approverOn(source, target);
+            mayDecideOn(source, ofSource);
+            mayDecideOn(target, ofTarget);
+            turnOn(policy("Copies", "test.copy", 0, false));
+            CopyParams copy = new CopyParams(source, target);
+            signIn(alice);
+
+            assertThat(gate.preview(Operation.of(copy))).satisfies(preview -> {
+                assertThat(preview.outcome()).isEqualTo(GatePreview.Outcome.DENY);
+                assertThat(preview.reason()).isEqualTo(GateEngine.NO_APPROVER_EVERYWHERE);
+            });
+            assertThatThrownBy(() -> service.copy(copy))
+                    .isInstanceOf(OperationDeniedException.class)
+                    .hasMessage(GateEngine.NO_APPROVER_EVERYWHERE);
+
+            mayDecideOn(source, ofSource, ofBoth);
+            mayDecideOn(target, ofTarget, ofBoth);
+            UUID id = hold(alice, () -> service.copy(copy));
+            mayDecideOn(target, ofTarget);
+            signIn(alice);
+            assertThat(approvals.get(id).noApprover())
+                    .as("the last one who could is gone")
+                    .isEqualTo(GateEngine.NOBODY_NOW);
+        } finally {
+            clusters.deleteById(source);
+            clusters.deleteById(target);
+        }
     }
 }

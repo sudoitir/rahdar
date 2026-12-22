@@ -18,13 +18,22 @@ changes those are. Only a plugin could.
   and number, so versions made elsewhere can be added as they are.
 - **The strictest of the policies that cover a change holds it.** A change with `GATE_INTEGRITY` is held also when none
   covers it.
-- **A change is covered by every place it acts on.** `GatedOperation.alsoActsOn` names those besides its scope, and copying
-  messages names the target cluster. Only the built-in provider is told: `GateRequest` is a record of the plugin API.
-  Who may approve still follows from the scope alone.
+- **A minimum counts messages or records, and only a known number of them.** An effect says 0 when it does not know, so 0
+  meets every minimum. A bulk run counts queues and an address deletion counts itself, so a minimum never lets those by.
+- **A change is covered by every place it acts on**, and approving it needs `approval:decide` on each.
+  `GatedOperation.alsoActsOn` names those besides its scope, and a transfer names the target cluster. At the vote they are
+  worked out again from the sealed parameters. When nobody may approve on all of them the change is refused at once, and
+  whoever asked is told when that becomes so later. A provider plugin sees one scope as before: `GateRequest` is a record
+  of the plugin API.
+- **What can take brokers out of a policy's reach is `GATE_INTEGRITY`.** A policy names clusters and environments by id, so
+  that is moving a cluster to another environment, deleting an environment or a cluster, and changing an address of a
+  cluster or a node. Registering is not: brokers that a cluster has already are refused. Renaming changes no id. Policies
+  name no team, role or person; who may approve is guarded separately. A provider plugin sees the trait too.
 - **Changing a policy is `GATE_INTEGRITY`.** Whether a policy is the first or the last is part of the request, so nobody
   approves turning approvals off without having read it.
 - **Deleting the last policy cancels the open requests in the same transaction**, waiting for one that is being decided.
-  One that was being stored at that moment can escape. Nobody can decide it then, and the next first policy cancels it.
+  One that was being stored at that moment can escape. The sweep cancels it a minute later, if no plugin is enabled and
+  there is no policy, asked under the lock. A failed read never counts as no policy. The next first policy cancels it too.
 
 ### Nobody is locked out
 
@@ -32,6 +41,9 @@ changes those are. Only a plugin could.
   tables. The pool of the armed provider is empty until there is a policy.
 - Policy changes and access changes take one lock. The check on an access change takes it before it asks whether anything is
   held; otherwise it could miss a first policy that is not committed yet.
+- A policy that covers changes of policies, or `GATE_INTEGRITY`, may ask for a second factor only while two approvers can
+  prove one here. An account of a directory that signs in with its password can. One that uses single sign-on cannot: the
+  session does not say what its provider asked for. Taking the factor away afterwards is not prevented; break-glass helps.
 - While a plugin decides in front of existing policies, both approver permissions keep their two holders, because the
   policies decide as soon as the plugin is disabled.
 
@@ -44,6 +56,9 @@ every later upgrade, and could not tell two nightly builds apart.
 One that joins afterwards runs changes without approval and cancels open requests, and nothing here can stop it. It is
 logged every 30 seconds, whoever manages policies gets a notice, and the gate's status counts it. The policies stay in force
 on the other replicas: answering "nobody decides" would open the gate everywhere.
+
+A later step hands an installation over from a plugin to these policies. It must refuse the switch while a live replica
+cannot gate, for the same reason as the first policy.
 
 ### Permissions
 
@@ -59,7 +74,10 @@ changed or deleted, and the plugin decides about that.
 
 - Every gated change reads the policies: one more indexed read, with a timeout of two seconds.
 - A gate that cannot read them fails closed, and break-glass is the way out.
-- An operation that does not know how much it affects says 0, so a policy with a minimum count does not cover it.
+- A small change of unknown size is held although a minimum was set. When its size is known by the time it runs, it grew
+  past what was approved and has to be asked for again. The other way round is not noticed: a size that is no longer known
+  passes the tolerance.
+- A policy for a cluster or an environment does not cover access grants, which belong to the whole installation.
 - Going back to a release without this turns approvals off without asking anyone.
 
 ## Alternatives considered

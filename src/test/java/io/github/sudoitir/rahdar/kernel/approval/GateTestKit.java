@@ -77,6 +77,7 @@ class GateTestKit {
     /** The gated service: authorizes, then passes the gate, then acts. */
     static final class TestService {
         final List<String> purged = new CopyOnWriteArrayList<>();
+        final List<UUID> copiedTo = new CopyOnWriteArrayList<>();
         final AtomicInteger tokens = new AtomicInteger();
         /** Runs inside the purge action, before it records: a test makes the action fail or be interrupted here. */
         volatile Runnable duringPurge = () -> {};
@@ -95,6 +96,14 @@ class GateTestKit {
                 duringPurge.run();
                 purged.add(params.queue());
                 return purged.size();
+            });
+        }
+
+        int copy(CopyParams params) {
+            authorize();
+            return gate.run(Operation.of(params), () -> {
+                copiedTo.add(params.target());
+                return copiedTo.size();
             });
         }
 
@@ -388,7 +397,7 @@ class GateTestKit {
     }
 
     @Bean
-    GatedOperation<CopyParams> testCopyOperation() {
+    GatedOperation<CopyParams> testCopyOperation(TestService service) {
         return new GatedOperation<>() {
             @Override
             public String type() {
@@ -447,7 +456,7 @@ class GateTestKit {
 
             @Override
             public void replay(CopyParams params) {
-                throw new UnsupportedOperationException("only previewed");
+                service.copy(params);
             }
         };
     }
