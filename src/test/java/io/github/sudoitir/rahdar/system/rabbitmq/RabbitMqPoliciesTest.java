@@ -17,6 +17,7 @@ import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.PolicyClear;
@@ -24,7 +25,6 @@ import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.PolicySet;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Policy;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyMatch;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyPreview;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyRequest;
 import java.util.List;
@@ -85,24 +85,24 @@ class RabbitMqPoliciesTest {
 
     @Test
     void aListHoldsEveryPolicyWithHowManyItMatches() {
-        PolicyPage page = policies.list(CLUSTER, "/", null, null);
+        CursorPage<Policy> page = policies.list(CLUSTER, "/", null, null);
 
         verify(access).requireCluster(CLUSTER, RabbitMqModule.POLICY_READ);
-        assertThat(page.items()).extracting(Policy::name).containsExactly("cap", "ha", "loud");
-        assertThat(page.items()).extracting(Policy::operator).containsExactly(true, false, false);
-        assertThat(page.items()).extracting(Policy::matches).containsExactly(1L, 2L, 1L);
-        assertThat(page.items().get(1).definition()).containsEntry("max-length", "1000");
+        assertThat(page.data()).extracting(Policy::name).containsExactly("cap", "ha", "loud");
+        assertThat(page.data()).extracting(Policy::operator).containsExactly(true, false, false);
+        assertThat(page.data()).extracting(Policy::matches).containsExactly(1L, 2L, 1L);
+        assertThat(page.data().get(1).definition()).containsEntry("max-length", "1000");
         assertThat(page.next()).isNull();
     }
 
     @Test
     void aListPagesByOffset() {
-        PolicyPage first = policies.list(CLUSTER, null, null, 2);
-        PolicyPage second = policies.list(CLUSTER, null, first.next(), 2);
+        CursorPage<Policy> first = policies.list(CLUSTER, null, null, 2);
+        CursorPage<Policy> second = policies.list(CLUSTER, null, first.next(), 2);
 
-        assertThat(first.items()).hasSize(2);
+        assertThat(first.data()).hasSize(2);
         assertThat(first.next()).isEqualTo("2");
-        assertThat(second.items()).extracting(Policy::name).containsExactly("loud");
+        assertThat(second.data()).extracting(Policy::name).containsExactly("loud");
         assertThat(second.next()).isNull();
     }
 

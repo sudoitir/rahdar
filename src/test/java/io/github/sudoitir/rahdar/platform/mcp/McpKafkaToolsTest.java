@@ -9,6 +9,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 
 import io.github.sudoitir.rahdar.feature.apitokens.ApiTokenService;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -25,12 +26,10 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaOffsetResets;
 import io.github.sudoitir.rahdar.system.kafka.KafkaOffsets;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTransactions;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingAbortPreview;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingPage;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingTransaction;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetRow;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TransactionPage;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TransactionRow;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -219,9 +218,9 @@ class McpKafkaToolsTest extends PostgresIntegrationTest {
         TransactionRow missed =
                 new TransactionRow("payments-tx", "ongoing", Instant.now().minusSeconds(3600), 60_000, true, List.of());
         TransactionRow live = new TransactionRow("live-tx", "ongoing", Instant.now(), 60_000, false, List.of());
-        when(transactions.list(eq(CLUSTER), any(), any())).thenReturn(new TransactionPage(List.of(live, missed), null));
+        when(transactions.list(eq(CLUSTER), any(), any())).thenReturn(CursorPage.of(List.of(live, missed), 50, null));
         when(hangingTransactions.find(eq(CLUSTER), eq("orders"), any(), any()))
-                .thenReturn(new HangingPage(
+                .thenReturn(CursorPage.of(
                         List.of(new HangingTransaction(
                                 "kafka.hanging-transaction/orders/0/4711",
                                 "orders",
@@ -231,6 +230,7 @@ class McpKafkaToolsTest extends PostgresIntegrationTest {
                                 100L,
                                 42L,
                                 3_600_000L)),
+                        50,
                         null));
 
         JsonNode all = call("kafka_list_transactions", Map.of("clusterId", CLUSTER.toString()));

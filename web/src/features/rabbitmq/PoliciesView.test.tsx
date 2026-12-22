@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { cursorPaged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
 import { mockRabbitMqCluster } from '../../test/rabbitmqCluster.ts';
 import { renderAppAt } from '../../test/render.tsx';
@@ -36,7 +37,7 @@ const BASE = '*/api/v1/clusters/r1/rabbitmq/policies';
 function serve(items: object[], handlers: Parameters<typeof server.use> = [], permissions?: string[]) {
   mockRabbitMqCluster(permissions);
   server.use(
-    http.get(BASE, () => HttpResponse.json({ items, next: null })),
+    http.get(BASE, () => HttpResponse.json(cursorPaged(items))),
     ...handlers,
   );
 }

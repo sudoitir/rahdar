@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 
+import { type CursorPage, MAX_PAGE_SIZE } from '../../kernel/api/paging.ts';
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 
@@ -8,10 +9,8 @@ type Schemas = components['schemas'];
 const base = (clusterId: string) => `/clusters/${clusterId}/kafka`;
 const seg = encodeURIComponent;
 
-const withQuery = (path: string, query: string) => {
-  const suffix = query ? `?${query}` : '';
-  return `${path}${suffix}`;
-};
+/** How many rows a list adds each time more are asked for. */
+const PAGE_SIZE = '100';
 
 export const keys = {
   all: (c: string) => clusterKey(c, 'kafka'),
@@ -42,13 +41,12 @@ export function useGroups(clusterId: string, filter: GroupFilter) {
   return useInfiniteQuery({
     queryKey: keys.groups(clusterId, filter),
     queryFn: ({ pageParam }) => {
-      const sp = new URLSearchParams();
+      const sp = new URLSearchParams({ size: PAGE_SIZE });
       if (filter.type) sp.set('type', filter.type);
       if (filter.state) sp.set('state', filter.state);
       if (filter.q) sp.set('q', filter.q);
       if (pageParam) sp.set('cursor', pageParam);
-      const query = sp.toString();
-      return request<Schemas['GroupPage']>(withQuery(`${base(clusterId)}/groups`, query));
+      return request<CursorPage<GroupSummary>>(`${base(clusterId)}/groups?${sp}`);
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next ?? undefined,
@@ -169,12 +167,11 @@ export function useAcls(clusterId: string, filter: AclFilter) {
   return useInfiniteQuery({
     queryKey: keys.acls(clusterId, filter),
     queryFn: ({ pageParam }) => {
-      const sp = new URLSearchParams();
+      const sp = new URLSearchParams({ size: PAGE_SIZE });
       if (filter.principal) sp.set('principal', filter.principal);
       if (filter.resource) sp.set('resource', filter.resource);
       if (pageParam) sp.set('cursor', pageParam);
-      const query = sp.toString();
-      return request<Schemas['AclPage']>(withQuery(`${base(clusterId)}/acls`, query));
+      return request<CursorPage<Acl>>(`${base(clusterId)}/acls?${sp}`);
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next ?? undefined,
@@ -203,10 +200,10 @@ export function useApplyAcls(clusterId: string) {
 export type Transaction = Schemas['TransactionRow'];
 export type AbortPreview = Schemas['AbortPreview'];
 
-export function useTransactions(clusterId: string): UseQueryResult<Schemas['TransactionPage'], ApiError> {
+export function useTransactions(clusterId: string): UseQueryResult<CursorPage<Transaction>, ApiError> {
   return useQuery({
     queryKey: keys.transactions(clusterId),
-    queryFn: () => request<Schemas['TransactionPage']>(`${base(clusterId)}/transactions`),
+    queryFn: () => request<CursorPage<Transaction>>(`${base(clusterId)}/transactions?size=${MAX_PAGE_SIZE}`),
     refetchInterval: 15_000,
   });
 }
@@ -229,7 +226,7 @@ export function useAbortTransaction(clusterId: string, id: string) {
 // ── Hanging transactions ─────────────────────────────────────────────────────
 
 export type HangingTransaction = Schemas['HangingTransaction'];
-export type HangingPage = Schemas['HangingPage'];
+export type HangingPage = CursorPage<HangingTransaction>;
 export type HangingAbortPreview = Schemas['HangingAbortPreview'];
 export type HangingTarget = Pick<HangingTransaction, 'topic' | 'partition' | 'producerId'>;
 
@@ -240,7 +237,7 @@ export type HangingTarget = Pick<HangingTransaction, 'topic' | 'partition' | 'pr
 export function useFindHanging(clusterId: string) {
   return useMutation<HangingPage, ApiError, { topic?: string; cursor?: string }>({
     mutationFn: ({ topic, cursor }) => {
-      const sp = new URLSearchParams({ limit: '100' });
+      const sp = new URLSearchParams({ size: PAGE_SIZE });
       if (topic) sp.set('topic', topic);
       if (cursor) sp.set('cursor', cursor);
       return request(`${base(clusterId)}/hanging-transactions:find?${sp}`, { method: 'POST' });

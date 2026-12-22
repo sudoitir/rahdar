@@ -4,6 +4,7 @@
 - **Date**: 2026-09-30
 - **Deciders**: Mahdi Amirabdollahi
 - **Change**: `openspec/changes/09-public-api-contract`
+- **Amended**: 2026-12-22. A list read by cursor answers `{data, pageSize, hasNext, next}` and takes `cursor`, `size` (1 to 500) and `q`; a list with a total still answers `page` and `count`. `/gate/operations` and `/held-operations` keep `items`, because installed plugins read them. Every operation has a name of its own, checked by `OpenApiSnapshotTest`.
 
 ## Context
 

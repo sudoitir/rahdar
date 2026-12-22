@@ -6,20 +6,19 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.AccessRuleClear;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.AccessRuleSet;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Permission;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PermissionPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PermissionRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RabbitMqChangePreview;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RabbitMqChangeResult;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.TopicPermission;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.TopicPermissionRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.User;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.UserPage;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -45,21 +44,24 @@ public class RabbitMqAccessRules {
     private final RabbitMqOps ops;
     private final RabbitMqChanges changes;
 
-    public UserPage users(UUID clusterId, String cursor, Integer limit) {
+    public CursorPage<User> users(UUID clusterId, String cursor, Integer size) {
+        int pageSize = CursorPage.size(size);
         access.requireCluster(clusterId, ResourcePermissions.ACCESS_RULE_READ);
         ResourcePage page = RabbitMqReads.page(
                 gateway.cluster(clusterId),
                 RabbitMqReads.of(RabbitMqIds.kind(RabbitMqIds.USER), Map.of()),
                 cursor,
-                limit);
-        return new UserPage(
+                pageSize);
+        return CursorPage.of(
                 page.items().stream()
                         .map(u -> new User(u.id().name(), RabbitMqVhosts.tags(RabbitMqReads.text(u, RabbitMqIds.TAGS))))
                         .toList(),
+                pageSize,
                 page.continueToken().orElse(null));
     }
 
-    public PermissionPage list(UUID clusterId, String vhost, String user, String cursor, Integer limit) {
+    public CursorPage<Permission> list(UUID clusterId, String vhost, String user, String cursor, Integer size) {
+        int pageSize = CursorPage.size(size);
         access.requireCluster(clusterId, ResourcePermissions.ACCESS_RULE_READ);
         ClusterConnection connection = gateway.cluster(clusterId);
         Map<String, String> selector = new LinkedHashMap<>();
@@ -70,7 +72,7 @@ public class RabbitMqAccessRules {
             selector.put(RabbitMqIds.USER_SELECTOR, user);
         }
         ResourcePage page = RabbitMqReads.page(
-                connection, RabbitMqReads.of(RabbitMqIds.kind(RabbitMqIds.PERMISSION), selector), cursor, limit);
+                connection, RabbitMqReads.of(RabbitMqIds.kind(RabbitMqIds.PERMISSION), selector), cursor, pageSize);
         Map<String, List<TopicPermission>> topics = new HashMap<>();
         RabbitMqReads.all(connection, RabbitMqReads.of(RabbitMqIds.kind(RabbitMqIds.TOPIC_PERMISSION), selector))
                 .items()
@@ -79,7 +81,7 @@ public class RabbitMqAccessRules {
                                 t.id().name(),
                                 RabbitMqReads.text(t, RabbitMqIds.WRITE),
                                 RabbitMqReads.text(t, RabbitMqIds.READ))));
-        return new PermissionPage(
+        return CursorPage.of(
                 page.items().stream()
                         .map(p -> new Permission(
                                 p.id().path().segments().get(0),
@@ -89,6 +91,7 @@ public class RabbitMqAccessRules {
                                 RabbitMqReads.text(p, RabbitMqIds.READ),
                                 topics.getOrDefault(key(p), List.of())))
                         .toList(),
+                pageSize,
                 page.continueToken().orElse(null));
     }
 

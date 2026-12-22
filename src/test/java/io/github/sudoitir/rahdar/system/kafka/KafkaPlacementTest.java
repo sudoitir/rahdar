@@ -85,10 +85,7 @@ class KafkaPlacementTest {
     }
 
     @Test
-    void aPageSizeAndACursorStayInsideTheirBounds() {
-        assertThat(KafkaPlacement.pageSize(null)).isEqualTo(100);
-        assertThat(KafkaPlacement.pageSize(0)).isEqualTo(1);
-        assertThat(KafkaPlacement.pageSize(10_000)).isEqualTo(500);
+    void aCursorStaysInsideItsBounds() {
         assertThat(KafkaPlacement.cursor(null)).isZero();
         assertThat(KafkaPlacement.cursor("  ")).isZero();
         assertThat(KafkaPlacement.cursor("4")).isEqualTo(4);

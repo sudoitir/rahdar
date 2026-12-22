@@ -8,6 +8,7 @@ import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.RouteEndpoint;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -35,7 +36,8 @@ public class RabbitMqShovels {
     private final BrokerGateway gateway;
     private final ClusterAccessGuard access;
 
-    public ShovelPage list(UUID clusterId, String vhost, String cursor, Integer limit) {
+    public ShovelPage list(UUID clusterId, String vhost, String cursor, Integer size) {
+        int pageSize = CursorPage.size(size);
         access.requireCluster(clusterId, Permissions.DESTINATION_READ);
         Map<String, String> selector =
                 vhost == null || vhost.isBlank() ? Map.of() : Map.of(RabbitMqIds.VHOST_SELECTOR, vhost);
@@ -44,15 +46,18 @@ public class RabbitMqShovels {
                     gateway.cluster(clusterId),
                     RabbitMqReads.of(RabbitMqIds.kind(RabbitMqIds.SHOVEL), selector),
                     cursor,
-                    limit);
+                    pageSize);
+            String next = page.continueToken().orElse(null);
             return new ShovelPage(
                     true,
                     null,
                     page.items().stream().map(RabbitMqShovels::shovel).toList(),
-                    page.continueToken().orElse(null));
+                    pageSize,
+                    next != null,
+                    next);
         } catch (BrokerException e) {
             if (pluginMissing(e)) {
-                return new ShovelPage(false, REMEDY, List.of(), null);
+                return new ShovelPage(false, REMEDY, List.of(), pageSize, false, null);
             }
             throw RabbitMqFailures.translate(e);
         }

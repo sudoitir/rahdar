@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cursorPaged } from '../../kernel/api/paging.ts';
 import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -67,7 +68,7 @@ describe('schema subjects', () => {
   });
 
   it('teaches what a subject is and offers Register when the list is empty', async () => {
-    serve({ items: [], next: null });
+    serve(cursorPaged([]));
     renderAppAt('/clusters/k1/kafka/schemas');
 
     expect(await screen.findByText('No subjects')).toBeInTheDocument();
@@ -79,8 +80,8 @@ describe('schema subjects', () => {
     mockKafkaCluster();
     server.use(
       http.get('*/api/v1/clusters/k1/kafka/schemas', ({ request }) => {
-        const filter = new URL(request.url).searchParams.get('filter');
-        return HttpResponse.json(filter ? { items: [], next: null } : { items: [SUBJECT], next: null });
+        const filter = new URL(request.url).searchParams.get('q');
+        return HttpResponse.json(filter ? cursorPaged([]) : cursorPaged([SUBJECT]));
       }),
     );
     const user = userEvent.setup();
@@ -108,7 +109,7 @@ describe('schema subjects', () => {
   });
 
   it('keeps Register visible without schema:write and names that permission', async () => {
-    serve({ items: [SUBJECT], next: null }, ['schema:read']);
+    serve(cursorPaged([SUBJECT]), ['schema:read']);
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/schemas');
 
@@ -120,7 +121,7 @@ describe('schema subjects', () => {
 
   it('reviews the registry default and applies it with a click', async () => {
     const calls: { path: string; body: Record<string, unknown> }[] = [];
-    serve({ items: [], next: null });
+    serve(cursorPaged([]));
     server.use(
       http.post('*/api/v1/clusters/k1/kafka/schemas\\:default-compatibility-preview', async ({ request }) => {
         calls.push({ path: 'preview', body: (await request.json()) as Record<string, unknown> });
@@ -177,10 +178,12 @@ describe('schema subjects', () => {
     mockKafkaCluster();
     server.use(
       http.get('*/api/v1/clusters/k1/kafka/schemas', ({ request }) => {
-        const filter = new URL(request.url).searchParams.get('filter');
-        if (filter === 'orders') return HttpResponse.json({ items: [SUBJECT], next: null });
+        const filter = new URL(request.url).searchParams.get('q');
+        if (filter === 'orders') return HttpResponse.json(cursorPaged([SUBJECT]));
         return HttpResponse.json({
-          items: [SUBJECT, { name: 'payments-value', compatibility: 'FULL', compatibilityNote: null, versions: 1 }],
+          data: [SUBJECT, { name: 'payments-value', compatibility: 'FULL', compatibilityNote: null, versions: 1 }],
+          pageSize: 50,
+          hasNext: false,
           next: null,
         });
       }),
@@ -202,11 +205,13 @@ describe('schema subjects', () => {
         const cursor = new URL(request.url).searchParams.get('cursor');
         if (cursor === 'c2') {
           return HttpResponse.json({
-            items: [{ name: 'payments-value', compatibility: 'FULL', compatibilityNote: null, versions: 1 }],
+            data: [{ name: 'payments-value', compatibility: 'FULL', compatibilityNote: null, versions: 1 }],
+            pageSize: 50,
+            hasNext: false,
             next: null,
           });
         }
-        return HttpResponse.json({ items: [SUBJECT], next: 'c2' });
+        return HttpResponse.json(cursorPaged([SUBJECT], 'c2'));
       }),
     );
     const user = userEvent.setup();
@@ -219,7 +224,7 @@ describe('schema subjects', () => {
   });
 
   it('opens registration and dismisses it without writing', async () => {
-    serve({ items: [SUBJECT], next: null });
+    serve(cursorPaged([SUBJECT]));
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/schemas');
 
@@ -237,7 +242,7 @@ describe('schema subjects', () => {
       http.get('*/api/v1/clusters/k1/kafka/schemas', () =>
         fail
           ? HttpResponse.json({ title: 'Failed', detail: 'The registry did not answer.' }, { status: 500 })
-          : HttpResponse.json({ items: [SUBJECT], next: null }),
+          : HttpResponse.json(cursorPaged([SUBJECT])),
       ),
     );
     const user = userEvent.setup();

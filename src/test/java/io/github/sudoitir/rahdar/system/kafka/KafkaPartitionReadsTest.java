@@ -84,7 +84,7 @@ class KafkaPartitionReadsTest {
 
         PartitionPage page = reads.partitions(CLUSTER, "orders", null, null);
 
-        PartitionRow row = page.items().getFirst();
+        PartitionRow row = page.data().getFirst();
         assertThat(row.replicas()).containsExactly(1, 2);
         assertThat(row.leader()).isEqualTo(2);
         assertThat(row.preferredLeader()).isFalse();
@@ -101,14 +101,14 @@ class KafkaPartitionReadsTest {
 
         PartitionPage page = reads.replication(CLUSTER, null, null, null);
 
-        assertThat(page.items())
+        assertThat(page.data())
                 .extracting(PartitionRow::topic, PartitionRow::partition)
                 .containsExactly(tuple("billing", 0), tuple("orders", 1));
-        PartitionRow misled = page.items().get(1);
+        PartitionRow misled = page.data().get(1);
         assertThat(misled.replicas()).containsExactly(1, 2);
         assertThat(misled.preferredLeader()).isFalse();
         assertThat(misled.logDirsUnavailable()).isEqualTo("broker 3: timed out");
-        assertThat(page.items().getFirst().offlineReplicas()).containsExactly(1, 2);
+        assertThat(page.data().getFirst().offlineReplicas()).containsExactly(1, 2);
         verify(connection, never()).operations();
     }
 
@@ -132,9 +132,9 @@ class KafkaPartitionReadsTest {
     void aCursorContinuesATopicPageAndAPastTheEndReplicationPageIsEmpty() {
         listing(partition("orders", 0, 2, List.of(1, 2), List.of(1), null));
 
-        assertThat(reads.partitions(CLUSTER, "orders", "more", 2).items()).hasSize(1);
-        assertThat(reads.replication(CLUSTER, "orders", "9", null).items()).isEmpty();
-        assertThat(reads.replication(CLUSTER, " ", null, null).items()).isNotEmpty();
+        assertThat(reads.partitions(CLUSTER, "orders", "more", 2).data()).hasSize(1);
+        assertThat(reads.replication(CLUSTER, "orders", "9", null).data()).isEmpty();
+        assertThat(reads.replication(CLUSTER, " ", null, null).data()).isNotEmpty();
     }
 
     @Test
@@ -165,7 +165,7 @@ class KafkaPartitionReadsTest {
                 .thenReturn(Partial.complete(new ResourcePage(List.of(placed), Optional.empty()), List.of()));
 
         PartitionRow row =
-                reads.partitions(CLUSTER, "orders", null, null).items().getFirst();
+                reads.partitions(CLUSTER, "orders", null, null).data().getFirst();
 
         assertThat(row.replicas()).containsExactly(1, 2);
         assertThat(row.sizeBytes()).isNull();
@@ -181,8 +181,8 @@ class KafkaPartitionReadsTest {
 
         PartitionPage page = reads.replication(CLUSTER, null, null, null);
 
-        assertThat(page.items()).hasSize(1);
-        assertThat(page.items().getFirst().logDirsUnavailable()).startsWith("refused");
+        assertThat(page.data()).hasSize(1);
+        assertThat(page.data().getFirst().logDirsUnavailable()).startsWith("refused");
     }
 
     @Test
@@ -194,7 +194,7 @@ class KafkaPartitionReadsTest {
 
         PartitionPage page = reads.replication(CLUSTER, null, null, null);
 
-        assertThat(page.items()).isEmpty();
+        assertThat(page.data()).isEmpty();
         assertThat(page.unanswered()).startsWith("refused").contains("Cluster resource");
     }
 
@@ -204,7 +204,7 @@ class KafkaPartitionReadsTest {
 
         PartitionPage page = reads.replication(CLUSTER, null, null, null);
 
-        assertThat(page.items()).isEmpty();
+        assertThat(page.data()).isEmpty();
         assertThat(page.unanswered()).isEqualTo("broker 3: timed out");
     }
 

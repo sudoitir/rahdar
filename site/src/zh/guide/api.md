@@ -37,6 +37,14 @@ Web 界面的所有操作都通过 `/api/v1` 下的 REST API 完成。OpenAPI �
 
 `page` 从 1 开始，`size` 默认为 50，最大 500。超出范围的值会返回 `400` `invalid-value`。在总数未知的场景（例如浏览消息），`count` 为 `null`，请用 `hasNext` 判断后面是否还有一页。过滤参数（`q`、`sort` 以及各端点自己的参数）与 `page`、`size` 并列传入。
 
+按游标读取的列表（例如 Kafka 集群的消费者组或你的收件箱）返回 `next`，不返回总数：
+
+```json
+{ "data": [], "pageSize": 50, "hasNext": true, "next": "MTc2OjQy" }
+```
+
+读取下一页时，把 `next` 作为 `cursor` 传入，过滤参数和 `size` 保持不变。最后一页的 `next` 为 `null`。游标是不透明的，不要自行构造或修改。审计日志、事件和告警历史两种方式都支持：`page` 可到达前 10,000 行，`cursor` 从那里继续读取。有些列表还有自己的字段，例如 `truncated`；数据行始终在 `data` 中。`/gate/operations` 和 `/held-operations` 仍返回 `items`，因为已安装的插件会读取它们，`/held-operations` 使用 `before` 和 `limit`。
+
 ## 操作 {#operations}
 
 每次变更都记录为一个操作。变更的响应在 `X-Rahdar-Operation` 中给出它的 id，`GET /api/v1/operations/{id}` 说明改了什么、结果如何以及每一步的情况。响应之后仍在进行的工作（例如批量执行）在结束之前保持 `RUNNING`。

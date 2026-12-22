@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.system.kafka.mcp;
 
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.platform.mcp.McpArgs;
 import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAcls;
@@ -12,9 +14,8 @@ import io.github.sudoitir.rahdar.system.kafka.KafkaTopicConfigs;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTransactions;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.PartitionSelection;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReplicaMoveRequest;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingPage;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.HangingTransaction;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.OffsetRequest;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TransactionPage;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TransactionRow;
 import io.modelcontextprotocol.spec.McpSchema;
 import java.util.Arrays;
@@ -169,7 +170,7 @@ public class KafkaMcpReadTools {
         UUID id = McpArgs.uuid(CLUSTER_ID, clusterId);
         boolean find = McpArgs.flag(hangingOnly, false);
         return McpErrors.guard(() -> {
-            TransactionPage open = transactions.list(id, null, find ? Integer.valueOf(500) : limit);
+            CursorPage<TransactionRow> open = transactions.list(id, null, find ? Integer.valueOf(500) : limit);
             if (!find) {
                 return new TransactionListing(
                         open,
@@ -178,9 +179,9 @@ public class KafkaMcpReadTools {
                                 + " ones: it reads every partition, so it is asked for.");
             }
             List<TransactionRow> missed =
-                    open.items().stream().filter(TransactionRow::hanging).toList();
+                    open.data().stream().filter(TransactionRow::hanging).toList();
             return new TransactionListing(
-                    new TransactionPage(missed, null),
+                    CursorPage.of(missed, open.pageSize(), null),
                     hanging.find(id, topic, null, limit),
                     "open: transactions the coordinator has missed (still open past their timeout and cleanup);"
                             + " hanging: open on a partition and unknown to the coordinator. Abort either with"
@@ -300,7 +301,7 @@ public class KafkaMcpReadTools {
                             openWorldHint = false))
     public McpSchema.CallToolResult kafkaListReassignments(@McpToolParam(required = true) String clusterId) {
         UUID id = McpArgs.uuid(CLUSTER_ID, clusterId);
-        return McpErrors.guard(() -> replication.reassignments(id));
+        return McpErrors.guard(() -> PagedView.whole(replication.reassignments(id)));
     }
 
     @McpTool(
@@ -320,7 +321,8 @@ public class KafkaMcpReadTools {
     }
 
     /** What the transactions tool answers: the coordinator's open transactions, and the hanging ones when asked for. */
-    public record TransactionListing(TransactionPage open, HangingPage hanging, String note) {}
+    public record TransactionListing(
+            CursorPage<TransactionRow> open, CursorPage<HangingTransaction> hanging, String note) {}
 
     /**
      * The topics a comma-separated argument names. An empty list is every topic of a group, and no setting to remove.

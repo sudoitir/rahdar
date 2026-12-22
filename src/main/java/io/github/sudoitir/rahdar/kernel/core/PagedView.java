@@ -31,6 +31,11 @@ public record PagedView<T>(
                 result.hasNext());
     }
 
+    /** A list that is always answered complete, as the one page it is. */
+    public static <T> PagedView<T> whole(List<T> data) {
+        return new PagedView<>(data, 1, data.size(), (long) data.size(), false);
+    }
+
     public <R> PagedView<R> map(Function<T, R> f) {
         return new PagedView<>(data.stream().map(f).toList(), page, pageSize, count, hasNext);
     }

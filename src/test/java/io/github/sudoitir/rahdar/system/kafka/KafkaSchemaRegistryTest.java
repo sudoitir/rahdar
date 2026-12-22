@@ -18,11 +18,13 @@ import io.github.sudoitir.openbroker.kafka.schema.SchemaCatalog;
 import io.github.sudoitir.openbroker.kafka.schema.Subject;
 import io.github.sudoitir.openbroker.kafka.schema.Subjects;
 import io.github.sudoitir.openbroker.messaging.Cursor;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionEntity;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionRepository;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -60,12 +62,48 @@ class KafkaSchemaRegistryTest {
         when(catalog.subjects(new Cursor("c1")))
                 .thenReturn(new Subjects(List.of(orders, payments), Optional.of(new Cursor("next"))));
 
-        Subjects filtered = registry().subjects(CLUSTER, "c1", "orders");
-        Subjects all = registry().subjects(CLUSTER, "c1", "  ");
+        CursorPage<Subject> filtered = registry().subjects(CLUSTER, "0:c1", "orders", null);
+        CursorPage<Subject> all = registry().subjects(CLUSTER, "0:c1", "  ", null);
 
-        assertThat(filtered.items()).extracting(Subject::name).containsExactly("orders-value");
-        assertThat(filtered.next()).map(Cursor::token).contains("next");
-        assertThat(all.items()).extracting(Subject::name).containsExactly("orders-value", "payments-value");
+        assertThat(filtered.data()).extracting(Subject::name).containsExactly("orders-value");
+        assertThat(filtered.next()).isEqualTo("0:next");
+        assertThat(filtered.pageSize()).isEqualTo(KafkaSchemaRegistry.PAGE);
+        assertThat(all.data()).extracting(Subject::name).containsExactly("orders-value", "payments-value");
+    }
+
+    @Test
+    void aSmallerPageResumesInTheSameReadOfTheRegistryAndMissesNothing() {
+        when(catalog.subjects(new Cursor("")))
+                .thenReturn(new Subjects(List.of(named("a"), named("b"), named("c")), Optional.of(new Cursor("c:1"))));
+        when(catalog.subjects(new Cursor("c:1"))).thenReturn(new Subjects(List.of(named("d")), Optional.empty()));
+
+        List<String> seen = new ArrayList<>();
+        String cursor = null;
+        do {
+            CursorPage<Subject> page = registry().subjects(CLUSTER, cursor, null, 2);
+            assertThat(page.data()).hasSizeLessThanOrEqualTo(2);
+            page.data().forEach(subject -> seen.add(subject.name()));
+            cursor = page.next();
+        } while (cursor != null);
+
+        assertThat(seen).containsExactly("a", "b", "c", "d");
+    }
+
+    @Test
+    void aPageIsAtMostOneReadOfTheRegistryAndABadSizeOrCursorIsRefused() {
+        when(catalog.subjects(new Cursor(""))).thenReturn(new Subjects(List.of(), Optional.empty()));
+
+        assertThat(registry().subjects(CLUSTER, null, null, 500).pageSize()).isEqualTo(KafkaSchemaRegistry.PAGE);
+        assertThatThrownBy(() -> registry().subjects(CLUSTER, null, null, 501))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> registry().subjects(CLUSTER, "orders", null, null))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> registry().subjects(CLUSTER, "x:orders", null, null))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    private static Subject named(String name) {
+        return new Subject(name, List.of(), Optional.empty(), Optional.empty());
     }
 
     @Test
@@ -100,10 +138,10 @@ class KafkaSchemaRegistryTest {
                 .thenThrow(broker(Status.UNIMPLEMENTED, "not a schema registry"));
 
         KafkaSchemaRegistry reading = registry();
-        assertThatThrownBy(() -> reading.subjects(CLUSTER, null, null))
+        assertThatThrownBy(() -> reading.subjects(CLUSTER, null, null, null))
                 .isInstanceOf(SchemaUnavailableException.class)
                 .hasMessage("registry down");
-        assertThatThrownBy(() -> reading.subjects(CLUSTER, null, null))
+        assertThatThrownBy(() -> reading.subjects(CLUSTER, null, null, null))
                 .isInstanceOf(SchemaUnavailableException.class)
                 .hasMessage("not a schema registry");
     }

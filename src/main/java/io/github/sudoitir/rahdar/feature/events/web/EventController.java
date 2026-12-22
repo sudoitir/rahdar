@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.feature.events.web.EventViews.BrokerEventPageVi
 import io.github.sudoitir.rahdar.feature.events.web.EventViews.BrokerEventView;
 import io.github.sudoitir.rahdar.kernel.core.Cursor;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.swagger.v3.oas.annotations.Parameter;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -39,12 +40,14 @@ public class EventController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size,
-            @RequestParam(required = false) String after) {
+            @RequestParam(required = false) String cursor,
+            @Parameter(hidden = true) @RequestParam(required = false) String after) {
+        ResourceQuery.refuseRenamed("after", "cursor", after);
         ResourceQuery paging = ResourceQuery.ofPage(page, size);
         return events.page(
                 clusterId,
                 new BrokerEventQuery(
-                        type, nodeId, destination, from, to, paging.page(), paging.size(), Cursor.decode(after)));
+                        type, nodeId, destination, from, to, paging.page(), paging.size(), Cursor.decode(cursor)));
     }
 
     /** One event by its seq, for a shared link; 404 once retention has reaped it. */

@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.system.rabbitmq.web;
 
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqAccessRules;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqBindings;
@@ -9,14 +10,14 @@ import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqPolicies;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqQueues;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqShovels;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqVhosts;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.BindingPage;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Binding;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.BindingRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.CreatedView;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.ExchangeRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.FederationPage;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PermissionPage;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Permission;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PermissionRequest;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyPage;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Policy;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyPreview;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PolicyRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.QueueRequest;
@@ -24,7 +25,7 @@ import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RabbitMqChang
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RabbitMqChangeResult;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.ShovelPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.TopicPermissionRequest;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.UserPage;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.User;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.VhostPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.VhostRequest;
 import java.util.UUID;
@@ -42,7 +43,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * What only RabbitMQ has, under {@code /clusters/{id}/rabbitmq/} (ADR-0223). Lists page with an opaque
- * {@code cursor} and a {@code limit} (default 100, at most 500). Every mutation of a virtual host, a binding, a
+ * {@code cursor} and a {@code size} (default 50, at most 500). Every mutation of a virtual host, a binding, a
  * policy or a permission is previewed first ({@code :preview}, answering the effect, the {@code etag} and its
  * {@code identityBasis}); the real call carries the etag, may be held for approval, and answers {@code 412} when the
  * resource changed since the preview. A resource id in a path is its canonical text, percent-encoded.
@@ -67,8 +68,8 @@ public class RabbitMqController {
     public VhostPage vhosts(
             @PathVariable UUID clusterId,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit) {
-        return vhosts.list(clusterId, cursor, limit);
+            @RequestParam(required = false) Integer size) {
+        return vhosts.list(clusterId, cursor, size);
     }
 
     @PostMapping("/vhosts:preview")
@@ -133,14 +134,14 @@ public class RabbitMqController {
     // ---- bindings -----------------------------------------------------------------------------------------------
 
     @GetMapping("/bindings")
-    public BindingPage bindings(
+    public CursorPage<Binding> bindings(
             @PathVariable UUID clusterId,
             @RequestParam(required = false) String vhost,
             @RequestParam(required = false) String source,
             @RequestParam(required = false) String destination,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit) {
-        return bindings.list(clusterId, vhost, source, destination, cursor, limit);
+            @RequestParam(required = false) Integer size) {
+        return bindings.list(clusterId, vhost, source, destination, cursor, size);
     }
 
     @PostMapping("/bindings:preview")
@@ -170,12 +171,12 @@ public class RabbitMqController {
     // ---- policies -----------------------------------------------------------------------------------------------
 
     @GetMapping("/policies")
-    public PolicyPage policies(
+    public CursorPage<Policy> policies(
             @PathVariable UUID clusterId,
             @RequestParam(required = false) String vhost,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit) {
-        return policies.list(clusterId, vhost, cursor, limit);
+            @RequestParam(required = false) Integer size) {
+        return policies.list(clusterId, vhost, cursor, size);
     }
 
     @PutMapping("/policies/{vhost}/{name}:preview")
@@ -216,21 +217,21 @@ public class RabbitMqController {
     // ---- users and permissions ----------------------------------------------------------------------------------
 
     @GetMapping("/users")
-    public UserPage users(
+    public CursorPage<User> users(
             @PathVariable UUID clusterId,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit) {
-        return permissions.users(clusterId, cursor, limit);
+            @RequestParam(required = false) Integer size) {
+        return permissions.users(clusterId, cursor, size);
     }
 
     @GetMapping("/permissions")
-    public PermissionPage permissions(
+    public CursorPage<Permission> permissions(
             @PathVariable UUID clusterId,
             @RequestParam(required = false) String vhost,
             @RequestParam(required = false) String user,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit) {
-        return permissions.list(clusterId, vhost, user, cursor, limit);
+            @RequestParam(required = false) Integer size) {
+        return permissions.list(clusterId, vhost, user, cursor, size);
     }
 
     @PutMapping("/permissions/{vhost}/{user}:preview")
@@ -316,8 +317,8 @@ public class RabbitMqController {
             @PathVariable UUID clusterId,
             @RequestParam(required = false) String vhost,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit) {
-        return shovels.list(clusterId, vhost, cursor, limit);
+            @RequestParam(required = false) Integer size) {
+        return shovels.list(clusterId, vhost, cursor, size);
     }
 
     @DeleteMapping("/shovels/{id}:preview")
@@ -337,7 +338,7 @@ public class RabbitMqController {
             @PathVariable UUID clusterId,
             @RequestParam(required = false) String vhost,
             @RequestParam(required = false) String cursor,
-            @RequestParam(required = false) Integer limit) {
-        return federation.list(clusterId, vhost, cursor, limit);
+            @RequestParam(required = false) Integer size) {
+        return federation.list(clusterId, vhost, cursor, size);
     }
 }

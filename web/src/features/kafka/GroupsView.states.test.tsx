@@ -27,7 +27,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
 
 vi.mock('./api.ts', () => ({
   useGroups: () => ({
-    data: { pages: [{ items: query.items }] },
+    data: { pages: [{ data: query.items }] },
     isPending: query.pending,
     isError: query.error,
     error: query.error ? new Error('The cluster could not be reached.') : null,

@@ -9,6 +9,7 @@ import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog.Accuracy;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -18,7 +19,6 @@ import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.GroupDetail;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.GroupPage;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.GroupPartitionLag;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.GroupRow;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.GroupTopic;
@@ -43,9 +43,6 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 public class KafkaGroups {
 
-    static final int DEFAULT_LIMIT = 100;
-    static final int MAX_LIMIT = 500;
-
     private static final String NO_OFFSETS = "The group has no committed offsets, so its lag is not known.";
 
     private final BrokerGateway gateway;
@@ -53,7 +50,8 @@ public class KafkaGroups {
     private final KafkaAdminReads admin;
     private final QueueSnapshots snapshots;
 
-    public GroupPage list(UUID clusterId, String type, String state, String q, String cursor, Integer limit) {
+    public CursorPage<GroupRow> list(UUID clusterId, String type, String state, String q, String cursor, Integer size) {
+        int pageSize = CursorPage.size(size);
         access.requireCluster(clusterId, Permissions.SUBSCRIPTION_READ);
         ClusterConnection connection = gateway.cluster(clusterId);
         Map<String, String> selector = new LinkedHashMap<>();
@@ -63,7 +61,7 @@ public class KafkaGroups {
         if (state != null && !state.isBlank()) {
             selector.put("state", state);
         }
-        ResourceQuery query = ResourceQuery.of(KafkaKinds.GROUP).where(selector).limit(pageSize(limit));
+        ResourceQuery query = ResourceQuery.of(KafkaKinds.GROUP).where(selector).limit(pageSize);
         if (q != null && !q.isBlank()) {
             query = query.named("*" + q + "*");
         }
@@ -77,7 +75,7 @@ public class KafkaGroups {
         List<GroupRow> rows = page.items().stream()
                 .map(g -> row(g, lagByGroup.get(g.id().name())))
                 .toList();
-        return new GroupPage(rows, page.continueToken().orElse(null));
+        return CursorPage.of(rows, pageSize, page.continueToken().orElse(null));
     }
 
     public GroupDetail detail(UUID clusterId, String id) {
@@ -230,10 +228,6 @@ public class KafkaGroups {
             return lag;
         }
         return new Backlog(null, Accuracy.UNAVAILABLE, readOnly != null ? readOnly : NO_OFFSETS, false);
-    }
-
-    private static int pageSize(Integer limit) {
-        return limit == null ? DEFAULT_LIMIT : Math.clamp(limit, 1, MAX_LIMIT);
     }
 
     /** A name as a glob that matches only it. */

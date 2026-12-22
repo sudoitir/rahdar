@@ -9,6 +9,7 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.operation.Preview;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.NamespaceCreate;
@@ -44,11 +45,12 @@ public class RabbitMqVhosts {
     private final RabbitMqOps ops;
     private final RabbitMqChanges changes;
 
-    public VhostPage list(UUID clusterId, String cursor, Integer limit) {
+    public VhostPage list(UUID clusterId, String cursor, Integer size) {
+        int pageSize = CursorPage.size(size);
         access.requireCluster(clusterId, RabbitMqModule.NAMESPACE_READ);
         ClusterConnection connection = gateway.cluster(clusterId);
         ResourcePage page =
-                RabbitMqReads.page(connection, ResourceQuery.of(RabbitMqIds.kind(RabbitMqIds.VHOST)), cursor, limit);
+                RabbitMqReads.page(connection, ResourceQuery.of(RabbitMqIds.kind(RabbitMqIds.VHOST)), cursor, pageSize);
         RabbitMqReads.Found queues = RabbitMqReads.all(
                 connection, ResourceQuery.of(ResourceClass.SUBSCRIPTION).project(Set.of(MetricKeys.BACKLOG.name())));
         Map<String, long[]> counts = new HashMap<>();
@@ -63,7 +65,8 @@ public class RabbitMqVhosts {
         List<Vhost> items = page.items().stream()
                 .map(v -> vhost(v, counts.getOrDefault(v.id().name(), new long[2])))
                 .toList();
-        return new VhostPage(items, !queues.truncated(), page.continueToken().orElse(null));
+        String next = page.continueToken().orElse(null);
+        return new VhostPage(items, !queues.truncated(), pageSize, next != null, next);
     }
 
     private static Vhost vhost(Resource vhost, long[] count) {

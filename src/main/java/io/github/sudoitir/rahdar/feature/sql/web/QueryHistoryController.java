@@ -2,7 +2,8 @@ package io.github.sudoitir.rahdar.feature.sql.web;
 
 import io.github.sudoitir.rahdar.feature.sql.QueryHistory;
 import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.HistoryItemView;
-import io.github.sudoitir.rahdar.feature.sql.web.SqlViews.HistoryView;
+import io.github.sudoitir.rahdar.kernel.core.Cursor;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -27,21 +28,17 @@ public class QueryHistoryController {
     private final ActorResolver actors;
 
     @GetMapping
-    public HistoryView list(
-            @RequestParam(required = false) String before, @RequestParam(defaultValue = "50") int limit) {
-        QueryHistory.Page page = history.list(caller(), before, limit);
-        return new HistoryView(
-                page.items().stream()
-                        .map(i -> new HistoryItemView(
-                                i.id(),
-                                i.ranAt().toString(),
-                                i.query(),
-                                i.clusters(),
-                                i.rows(),
-                                i.outcome().name(),
-                                i.durationMs()))
-                        .toList(),
-                page.next());
+    public CursorPage<HistoryItemView> list(
+            @RequestParam(required = false) String cursor, @RequestParam(required = false) Integer size) {
+        return history.list(caller(), Cursor.decode(cursor), CursorPage.size(size))
+                .map(i -> new HistoryItemView(
+                        i.id(),
+                        i.ranAt().toString(),
+                        i.query(),
+                        i.clusters(),
+                        i.rows(),
+                        i.outcome().name(),
+                        i.durationMs()));
     }
 
     @DeleteMapping("/{id}")

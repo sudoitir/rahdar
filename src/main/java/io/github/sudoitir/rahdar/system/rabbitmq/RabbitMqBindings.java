@@ -4,6 +4,7 @@ import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -11,7 +12,6 @@ import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.RouteCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.RouteDelete;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Binding;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.BindingPage;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.BindingRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RabbitMqChangePreview;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RabbitMqChangeResult;
@@ -37,8 +37,9 @@ public class RabbitMqBindings {
     private final RabbitMqOps ops;
     private final RabbitMqChanges changes;
 
-    public BindingPage list(
-            UUID clusterId, String vhost, String source, String destination, String cursor, Integer limit) {
+    public CursorPage<Binding> list(
+            UUID clusterId, String vhost, String source, String destination, String cursor, Integer size) {
+        int pageSize = CursorPage.size(size);
         access.requireCluster(clusterId, Permissions.DESTINATION_READ);
         ClusterConnection connection = gateway.cluster(clusterId);
         Map<String, String> selector =
@@ -57,8 +58,8 @@ public class RabbitMqBindings {
                 .sorted(Comparator.comparing(Binding::id))
                 .toList();
         int from = Math.min(RabbitMqReads.offset(cursor), matching.size());
-        int to = Math.min(matching.size(), from + RabbitMqReads.limit(limit));
-        return new BindingPage(matching.subList(from, to), to < matching.size() ? String.valueOf(to) : null);
+        int to = Math.min(matching.size(), from + pageSize);
+        return CursorPage.of(matching.subList(from, to), pageSize, to < matching.size() ? String.valueOf(to) : null);
     }
 
     static Binding binding(Resource resource) {

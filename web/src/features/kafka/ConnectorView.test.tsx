@@ -60,7 +60,7 @@ function serve(permissions?: string[], handlers: Parameters<typeof server.use> =
     ...(permissions ? [holding(...permissions)] : []),
     http.get(BASE, () => HttpResponse.json(detail)),
     http.get('*/api/v1/clusters/k1/kafka/connect/connectors', () =>
-      HttpResponse.json({ reachable: true, reason: null, lastSeenAt: null, items: [], truncated: false, shown: 0 }),
+      HttpResponse.json({ reachable: true, reason: null, lastSeenAt: null, data: [], truncated: false, shown: 0 }),
     ),
     ...handlers,
   );

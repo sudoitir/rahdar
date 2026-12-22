@@ -153,7 +153,7 @@ export function ConnectConfigDialog({
                   label="Connector class"
                   searchable
                   allowDeselect={false}
-                  data={plugins.data.items.map((p) => ({
+                  data={plugins.data.data.map((p) => ({
                     value: p.class,
                     label: `${p.class} (${p.type.toLowerCase()}${p.version ? ` ${p.version}` : ''})`,
                   }))}

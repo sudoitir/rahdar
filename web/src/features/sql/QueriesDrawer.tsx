@@ -325,7 +325,7 @@ function HistoryTab({ onLoad }: Readonly<{ onLoad: (query: string) => void }>) {
   const remove = useDeleteSearchHistory();
   const [zone] = useSearchZone();
   const [clearing, setClearing] = useState(false);
-  const items = useMemo(() => history.data?.pages.flatMap((p) => p.items) ?? [], [history.data]);
+  const items = useMemo(() => history.data?.pages.flatMap((p) => p.data) ?? [], [history.data]);
   const groups = useMemo(
     () => groupByDay(items, zone).map((g) => ({ day: g.day, runs: collapseRuns(g.items) })),
     [items, zone],

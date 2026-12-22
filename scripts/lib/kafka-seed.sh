@@ -176,7 +176,7 @@ kafka_seed_schemas() {
     return 0
   fi
   base="/clusters/$cluster/kafka/schemas"
-  if ! api GET "$base?filter=" | grep -q '"items"'; then
+  if ! api GET "$base?q=" | grep -q '"data"'; then
     echo "  the cluster has no schema registry: nothing to seed" >&2
     return 0
   fi

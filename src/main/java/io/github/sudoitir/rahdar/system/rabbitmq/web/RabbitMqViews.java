@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.system.rabbitmq.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
@@ -102,14 +103,17 @@ public final class RabbitMqViews {
             long messages) {}
 
     public record VhostPage(
-            @Schema(requiredMode = REQUIRED) List<Vhost> items,
+            @Schema(requiredMode = REQUIRED) List<Vhost> data,
 
             @Schema(
                     requiredMode = REQUIRED,
                     description = "Whether the counts cover every queue; false when the read was cut short.")
             boolean countsComplete,
 
-            @Schema(nullable = true, description = "The cursor of the next page; absent on the last.")
+            @Schema(requiredMode = REQUIRED) int pageSize,
+            @Schema(requiredMode = REQUIRED) boolean hasNext,
+
+            @Schema(nullable = true, description = CursorPage.NEXT)
             String next) {}
 
     public record VhostRequest(
@@ -186,12 +190,6 @@ public final class RabbitMqViews {
             @Schema(requiredMode = REQUIRED) String routingKey,
             @Schema(requiredMode = REQUIRED) Map<String, String> arguments) {}
 
-    public record BindingPage(
-            @Schema(requiredMode = REQUIRED) List<Binding> items,
-
-            @Schema(nullable = true, description = "The cursor of the next page; absent on the last.")
-            String next) {}
-
     public record BindingRequest(
             @Schema(requiredMode = REQUIRED) String vhost,
             @Schema(requiredMode = REQUIRED) String source,
@@ -234,12 +232,6 @@ public final class RabbitMqViews {
                     requiredMode = REQUIRED,
                     description = "The queues and exchanges the pattern matches now, as Rahdar matches it.")
             long matches) {}
-
-    public record PolicyPage(
-            @Schema(requiredMode = REQUIRED) List<Policy> items,
-
-            @Schema(nullable = true, description = "The cursor of the next page; absent on the last.")
-            String next) {}
 
     public record PolicyRequest(
             @Schema(requiredMode = REQUIRED, description = "A regular expression over the names.")
@@ -288,12 +280,6 @@ public final class RabbitMqViews {
             @Schema(requiredMode = REQUIRED) String name,
             @Schema(requiredMode = REQUIRED) List<String> tags) {}
 
-    public record UserPage(
-            @Schema(requiredMode = REQUIRED) List<User> items,
-
-            @Schema(nullable = true, description = "The cursor of the next page; absent on the last.")
-            String next) {}
-
     public record TopicPermission(
             @Schema(requiredMode = REQUIRED) String exchange,
             @Schema(requiredMode = REQUIRED) String write,
@@ -306,12 +292,6 @@ public final class RabbitMqViews {
             @Schema(requiredMode = REQUIRED) String write,
             @Schema(requiredMode = REQUIRED) String read,
             @Schema(requiredMode = REQUIRED) List<TopicPermission> topic) {}
-
-    public record PermissionPage(
-            @Schema(requiredMode = REQUIRED) List<Permission> items,
-
-            @Schema(nullable = true, description = "The cursor of the next page; absent on the last.")
-            String next) {}
 
     public record PermissionRequest(
             @Schema(
@@ -361,9 +341,12 @@ public final class RabbitMqViews {
             @Schema(nullable = true, description = "What to enable when the shovels cannot be listed.")
             String remedy,
 
-            @Schema(requiredMode = REQUIRED) List<Shovel> items,
+            @Schema(requiredMode = REQUIRED) List<Shovel> data,
 
-            @Schema(nullable = true, description = "The cursor of the next page; absent on the last.")
+            @Schema(requiredMode = REQUIRED) int pageSize,
+            @Schema(requiredMode = REQUIRED) boolean hasNext,
+
+            @Schema(nullable = true, description = CursorPage.NEXT)
             String next) {}
 
     public record FederationLink(
@@ -389,8 +372,11 @@ public final class RabbitMqViews {
             @Schema(nullable = true, description = "What to enable when the links cannot be listed.")
             String remedy,
 
-            @Schema(requiredMode = REQUIRED) List<FederationLink> items,
+            @Schema(requiredMode = REQUIRED) List<FederationLink> data,
 
-            @Schema(nullable = true, description = "The cursor of the next page; absent on the last.")
+            @Schema(requiredMode = REQUIRED) int pageSize,
+            @Schema(requiredMode = REQUIRED) boolean hasNext,
+
+            @Schema(nullable = true, description = CursorPage.NEXT)
             String next) {}
 }

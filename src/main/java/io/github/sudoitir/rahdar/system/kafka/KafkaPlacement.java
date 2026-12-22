@@ -20,10 +20,6 @@ import java.util.TreeMap;
  */
 final class KafkaPlacement {
 
-    static final int DEFAULT_LIMIT = 100;
-
-    static final int MAX_LIMIT = 500;
-
     /** The operation option a reassignment must carry, in bytes per second. Not a resource attribute. */
     static final String THROTTLE_OPTION = "replication.throttle.bytes_per_second";
 
@@ -186,13 +182,6 @@ final class KafkaPlacement {
 
     static int partition(Resource resource) {
         return Integer.parseInt(resource.id().path().segments().get(1));
-    }
-
-    static int pageSize(Integer limit) {
-        if (limit == null) {
-            return DEFAULT_LIMIT;
-        }
-        return Math.clamp(limit, 1, MAX_LIMIT);
     }
 
     static int cursor(String cursor) {

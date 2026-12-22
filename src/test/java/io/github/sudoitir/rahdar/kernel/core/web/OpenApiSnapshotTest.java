@@ -11,6 +11,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.MockMvc;
@@ -132,6 +133,72 @@ class OpenApiSnapshotTest extends PostgresIntegrationTest {
                     });
         });
         assertThat(bare).as("GET endpoints that return a bare array").isEmpty();
+    }
+
+    /**
+     * Every list answers its rows in {@code data}, and one with a {@code next} is read on with {@code cursor} and
+     * {@code size}. Installed plugins read the two exceptions, so those keep the shape they had.
+     */
+    @Test
+    void everyListAnswersInOneShapeAndTakesTheSameParameters() throws Exception {
+        MockMvc mvc = webAppContextSetup(webContext).build();
+        Set<String> readByPlugins = Set.of("/api/v1/gate/operations", "/api/v1/held-operations");
+
+        JsonNode document = mapper.readTree(mvc.perform(get("/v3/api-docs").accept("application/json"))
+                .andReturn()
+                .getResponse()
+                .getContentAsString(StandardCharsets.UTF_8));
+        JsonNode schemas = document.path("components").path("schemas");
+
+        List<String> rowsNotInData = new ArrayList<>();
+        List<String> withoutCursorAndSize = new ArrayList<>();
+        List<String> pagedByCursor = new ArrayList<>();
+        document.path("paths").properties().forEach(path -> {
+            JsonNode operation = path.getValue().path("get");
+            if (!path.getKey().startsWith("/api/v1/") || readByPlugins.contains(path.getKey())) {
+                return;
+            }
+            operation
+                    .path("responses")
+                    .path("200")
+                    .path("content")
+                    .valueStream()
+                    .forEach(content -> {
+                        String ref = content.path("schema").path("$ref").asString("");
+                        JsonNode properties = schemas.path(ref.substring(ref.lastIndexOf('/') + 1))
+                                .path("properties");
+                        if (!properties.has("next")) {
+                            return;
+                        }
+                        if (properties.has("items")
+                                || !"array"
+                                        .equals(properties
+                                                .path("data")
+                                                .path("type")
+                                                .asString(""))) {
+                            rowsNotInData.add(path.getKey());
+                        }
+                        pagedByCursor.add(path.getKey());
+                        List<String> parameters = operation
+                                .path("parameters")
+                                .valueStream()
+                                .map(parameter -> parameter.path("name").asString(""))
+                                .toList();
+                        if (!parameters.containsAll(List.of("cursor", "size"))) {
+                            withoutCursorAndSize.add(path.getKey());
+                        }
+                    });
+        });
+
+        assertThat(pagedByCursor)
+                .contains("/api/v1/inbox", "/api/v1/clusters/{clusterId}/audit")
+                .hasSizeGreaterThan(15);
+        assertThat(rowsNotInData)
+                .as("GET endpoints with a next page whose rows are not in data")
+                .isEmpty();
+        assertThat(withoutCursorAndSize)
+                .as("GET endpoints with a next page and no cursor or size")
+                .isEmpty();
     }
 
     /** ADR-0096: Jackson 3 rejects a request missing a primitive, so the contract must require it. */

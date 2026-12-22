@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { cursorPaged } from '../../kernel/api/paging.ts';
 import { ledger } from '../../test/features.ts';
 import { http, HttpResponse } from 'msw';
 import { screen, within } from '@testing-library/react';
@@ -20,7 +21,7 @@ describe('the consumer groups', () => {
     server.use(
       http.get('*/api/v1/clusters/k1/kafka/groups', () =>
         HttpResponse.json({
-          items: [
+          data: [
             group('billing'),
             group('audit', {
               state: 'PREPARING_REBALANCE',
@@ -37,6 +38,8 @@ describe('the consumer groups', () => {
               readOnly: 'Share group offsets cannot be reset.',
             }),
           ],
+          pageSize: 50,
+          hasNext: false,
           next: null,
         }),
       ),
@@ -61,9 +64,7 @@ describe('the consumer groups', () => {
       http.get('*/api/v1/clusters/k1/kafka/groups', ({ request }) => {
         const cursor = new URL(request.url).searchParams.get('cursor');
         cursors.push(cursor);
-        return HttpResponse.json(
-          cursor ? { items: [group('second')], next: null } : { items: [group('first')], next: 'c2' },
-        );
+        return HttpResponse.json(cursor ? cursorPaged([group('second')]) : cursorPaged([group('first')], 'c2'));
       }),
     );
     const user = userEvent.setup();
@@ -77,7 +78,7 @@ describe('the consumer groups', () => {
 
   it('teaches what a group is when there are none, and says when a filter matches none', async () => {
     mockKafkaCluster();
-    server.use(http.get('*/api/v1/clusters/k1/kafka/groups', () => HttpResponse.json({ items: [], next: null })));
+    server.use(http.get('*/api/v1/clusters/k1/kafka/groups', () => HttpResponse.json(cursorPaged([]))));
     renderAppAt('/clusters/k1/kafka/groups');
     expect(await screen.findByText('No consumer groups yet')).toBeInTheDocument();
 
@@ -93,7 +94,7 @@ describe('the consumer groups', () => {
       http.get('*/api/v1/clusters/k1/kafka/groups', () =>
         failing
           ? HttpResponse.json({ title: 'Error', detail: 'The group coordinator is not available.' }, { status: 502 })
-          : HttpResponse.json({ items: [group('billing')], next: null }),
+          : HttpResponse.json(cursorPaged([group('billing')])),
       ),
     );
     const user = userEvent.setup();

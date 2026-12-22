@@ -643,11 +643,4 @@ public final class SqlViews {
             String outcome,
 
             @Schema(nullable = true) Long durationMs) {}
-
-    @Schema(description = "The caller's own history, newest first.")
-    public record HistoryView(
-            List<HistoryItemView> items,
-
-            @Schema(nullable = true, description = "Pass as before for the page that follows.")
-            String next) {}
 }

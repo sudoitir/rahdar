@@ -31,19 +31,19 @@ const prepare: Flow = {
       await new Promise((r) => setTimeout(r, 8000));
     }
     t.check(members('billing') > 0, `billing has ${members('billing')} member on the broker`);
-    const state = (await t.api(`/clusters/${t.cluster}/kafka/transactions`)) as { items: { hanging: boolean }[] };
-    if (!state.items.some((x) => x.hanging)) {
+    const state = (await t.api(`/clusters/${t.cluster}/kafka/transactions`)) as { data: { hanging: boolean }[] };
+    if (!state.data.some((x) => x.hanging)) {
       openHangingTransaction();
       // Hanging is a minute past the transaction's own one minute timeout.
       for (let i = 0; i < 24; i++) {
         await new Promise((r) => setTimeout(r, 10_000));
-        const now = (await t.api(`/clusters/${t.cluster}/kafka/transactions`)) as { items: { hanging: boolean }[] };
-        if (now.items.some((x) => x.hanging)) break;
+        const now = (await t.api(`/clusters/${t.cluster}/kafka/transactions`)) as { data: { hanging: boolean }[] };
+        if (now.data.some((x) => x.hanging)) break;
       }
     }
-    const after = (await t.api(`/clusters/${t.cluster}/kafka/transactions`)) as { items: { hanging: boolean }[] };
+    const after = (await t.api(`/clusters/${t.cluster}/kafka/transactions`)) as { data: { hanging: boolean }[] };
     t.check(
-      after.items.some((x) => x.hanging),
+      after.data.some((x) => x.hanging),
       'payments-settlement is hanging',
     );
     // reporting is a little behind on payments partition 0, above the log start, below the last stable offset.
@@ -642,8 +642,8 @@ const abortTransaction: Flow = {
     // Several markers: at least one hashes to a partition the transaction holds back.
     const markers = Array.from({ length: 9 }, (_, n) => `e2e-marker-${Date.now()}-${n}`);
     const row = (
-      (await t.api(`/clusters/${t.cluster}/kafka/transactions`)) as { items: { id: string; hanging: boolean }[] }
-    ).items.find((x) => x.id === 'payments-settlement');
+      (await t.api(`/clusters/${t.cluster}/kafka/transactions`)) as { data: { id: string; hanging: boolean }[] }
+    ).data.find((x) => x.id === 'payments-settlement');
     t.check(row?.hanging === true, `payments-settlement is hanging per the API (${JSON.stringify(row)})`);
     t.note(`broker: ${transactionState('payments-settlement')}`);
     for (const marker of markers) produceKeyed('payments', marker, 'written after the transaction began');

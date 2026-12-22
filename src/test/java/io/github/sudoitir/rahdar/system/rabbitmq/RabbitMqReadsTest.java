@@ -28,14 +28,6 @@ import org.junit.jupiter.api.Test;
 class RabbitMqReadsTest {
 
     @Test
-    void aLimitIsKeptInRange() {
-        assertThat(RabbitMqReads.limit(null)).isEqualTo(100);
-        assertThat(RabbitMqReads.limit(0)).isEqualTo(1);
-        assertThat(RabbitMqReads.limit(9_999)).isEqualTo(500);
-        assertThat(RabbitMqReads.limit(25)).isEqualTo(25);
-    }
-
-    @Test
     void anOffsetCursorIsANumberOrTheStart() {
         assertThat(RabbitMqReads.offset(null)).isZero();
         assertThat(RabbitMqReads.offset(" ")).isZero();

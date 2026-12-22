@@ -11,12 +11,12 @@ import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.operation.Operation.Resolve;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.openbroker.operation.Resolution;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AbortPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.BlockedPartition;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TransactionPage;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TransactionRow;
 import java.time.Duration;
 import java.time.Instant;
@@ -33,17 +33,18 @@ public class KafkaTransactions {
     private final BrokerGateway gateway;
     private final ClusterAccessGuard access;
 
-    public TransactionPage list(UUID clusterId, String cursor, Integer limit) {
+    public CursorPage<TransactionRow> list(UUID clusterId, String cursor, Integer size) {
+        int pageSize = CursorPage.size(size);
         access.requireCluster(clusterId, KafkaModule.TRANSACTION_READ);
-        ResourceQuery query = ResourceQuery.of(KafkaKinds.TRANSACTIONAL_ID)
-                .limit(limit == null ? KafkaGroups.DEFAULT_LIMIT : Math.clamp(limit, 1, KafkaGroups.MAX_LIMIT));
+        ResourceQuery query = ResourceQuery.of(KafkaKinds.TRANSACTIONAL_ID).limit(pageSize);
         if (cursor != null && !cursor.isBlank()) {
             query = query.continueFrom(cursor);
         }
         ResourcePage page = KafkaGroups.read(gateway.cluster(clusterId), query);
         Instant now = Instant.now();
-        return new TransactionPage(
+        return CursorPage.of(
                 page.items().stream().map(t -> row(t, now)).toList(),
+                pageSize,
                 page.continueToken().orElse(null));
     }
 

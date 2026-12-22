@@ -17,18 +17,18 @@ import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.AccessRuleClear;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.AccessRuleSet;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.Change;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PermissionPage;
+import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.Permission;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.PermissionRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.RabbitMqChangePreview;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.TopicPermissionRequest;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.User;
-import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.UserPage;
 import java.lang.reflect.RecordComponent;
 import java.util.Arrays;
 import java.util.List;
@@ -72,24 +72,24 @@ class RabbitMqAccessRulesTest {
 
     @Test
     void usersHaveTagsAndNothingElse() {
-        UserPage page = permissions.users(CLUSTER, null, null);
+        CursorPage<User> page = permissions.users(CLUSTER, null, null);
 
         verify(access).requireCluster(CLUSTER, ResourcePermissions.ACCESS_RULE_READ);
-        assertThat(page.items()).hasSize(1);
-        assertThat(page.items().getFirst().name()).isEqualTo("app");
-        assertThat(page.items().getFirst().tags()).containsExactly("management", "monitoring");
+        assertThat(page.data()).hasSize(1);
+        assertThat(page.data().getFirst().name()).isEqualTo("app");
+        assertThat(page.data().getFirst().tags()).containsExactly("management", "monitoring");
         assertThat(names(User.class)).containsExactlyInAnyOrder("name", "tags");
     }
 
     @Test
     void aPermissionCarriesItsTopicPermissions() {
-        PermissionPage page = permissions.list(CLUSTER, "/", "app", null, null);
+        CursorPage<Permission> page = permissions.list(CLUSTER, "/", "app", null, null);
 
-        assertThat(page.items()).hasSize(1);
-        assertThat(page.items().getFirst().configure()).isEqualTo("^app\\..*");
-        assertThat(page.items().getFirst().topic()).hasSize(1);
-        assertThat(page.items().getFirst().topic().getFirst().exchange()).isEqualTo("events");
-        assertThat(page.items().getFirst().topic().getFirst().read()).isEmpty();
+        assertThat(page.data()).hasSize(1);
+        assertThat(page.data().getFirst().configure()).isEqualTo("^app\\..*");
+        assertThat(page.data().getFirst().topic()).hasSize(1);
+        assertThat(page.data().getFirst().topic().getFirst().exchange()).isEqualTo("events");
+        assertThat(page.data().getFirst().topic().getFirst().read()).isEmpty();
     }
 
     @Test

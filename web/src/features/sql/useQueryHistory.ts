@@ -25,8 +25,8 @@ export function useQueryHistory(enabled = true): UseInfiniteQueryResult<Infinite
     enabled,
     initialPageParam: undefined as string | undefined,
     queryFn: ({ pageParam, signal }) => {
-      const params = new URLSearchParams({ limit: '50' });
-      if (pageParam) params.set('before', pageParam);
+      const params = new URLSearchParams({ size: '50' });
+      if (pageParam) params.set('cursor', pageParam);
       return request<SearchHistoryPage>(`/sql/history?${params}`, { signal });
     },
     getNextPageParam: (page) => page.next ?? undefined,

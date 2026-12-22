@@ -4,7 +4,6 @@ import io.github.sudoitir.openbroker.kafka.admin.KafkaKinds;
 import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaReassignmentEntity;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaReassignmentRepository;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReassignmentList;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReassignmentRow;
 import java.time.Clock;
 import java.util.LinkedHashMap;
@@ -55,7 +54,7 @@ class KafkaReassignmentLog {
         reassignments.save(row);
     }
 
-    ReassignmentList list(UUID clusterId, List<Resource> moving) {
+    List<ReassignmentRow> list(UUID clusterId, List<Resource> moving) {
         Map<String, KafkaReassignmentEntity> stored = new LinkedHashMap<>();
         reassignments
                 .findByClusterId(clusterId)
@@ -78,7 +77,7 @@ class KafkaReassignmentLog {
         }
         stored.forEach(
                 (id, row) -> rows.putIfAbsent(id, new ReassignmentRow(row.getTopic(), row.getPartition(), null, true)));
-        return new ReassignmentList(List.copyOf(rows.values()));
+        return List.copyOf(rows.values());
     }
 
     private static List<String> split(String addedKeys) {

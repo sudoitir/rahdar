@@ -756,6 +756,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/operations/types/{type}/run": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["operationRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/types/{type}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["operationPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inbox/read": {
         parameters: {
             query?: never;
@@ -3180,6 +3212,54 @@ export interface paths {
             cookie?: never;
         };
         get: operations["rolesPermissions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operationList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operationGet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/operations/types": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["operationTypes"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6396,6 +6476,124 @@ export interface components {
                 [key: string]: string;
             };
         };
+        OperationRunRequest: {
+            /** @description The same input as was previewed. */
+            input: {
+                [key: string]: unknown;
+            };
+            /** @description The preview's etag. */
+            etag: string;
+        };
+        HeldDisplayRowView: {
+            label: string;
+            from?: string | null;
+            to?: string | null;
+        };
+        OperationDetailView: {
+            operation: components["schemas"]["OperationView"];
+            /** Format: int32 */
+            typeVersion: number;
+            /** @description What it changes, row by row. */
+            display: components["schemas"]["HeldDisplayRowView"][];
+            /** @description The policy that let it through, as id@version. */
+            policy?: string | null;
+            approver?: string | null;
+            /** @description Whether approvals were switched off for an emergency. */
+            bypassed: boolean;
+            /** @description The audit events it wrote, oldest first, at most 200. */
+            steps: components["schemas"]["OperationStepView"][];
+            mine: boolean;
+        };
+        OperationStepView: {
+            /**
+             * Format: int64
+             * @description The id of the audit event.
+             */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            action: string;
+            targetType?: string | null;
+            targetName?: string | null;
+            /** Format: uuid */
+            clusterId?: string | null;
+            /** @enum {string} */
+            outcome: "PENDING" | "SUCCESS" | "FAILURE" | "REFUSED" | "IN_DOUBT";
+            /** Format: int64 */
+            affected?: number | null;
+            error?: string | null;
+        };
+        OperationView: {
+            /** Format: uuid */
+            id: string;
+            /** @description The operation type, such as subscription.purge. */
+            type: string;
+            summary: string;
+            /**
+             * @description Where it stands. PARTIAL: part was done and part failed. OUTCOME_UNKNOWN: it may or may not have taken effect.
+             * @enum {string}
+             */
+            state: "HELD" | "APPROVED" | "REJECTED" | "CANCELLED" | "EXPIRED" | "RUNNING" | "SUCCEEDED" | "PARTIAL" | "FAILED" | "REFUSED" | "OUTCOME_UNKNOWN";
+            /**
+             * @description Where it was asked for.
+             * @enum {string}
+             */
+            origin: "CONSOLE" | "API" | "AGENT" | "SYSTEM";
+            username?: string | null;
+            tokenName?: string | null;
+            /** Format: uuid */
+            clusterId?: string | null;
+            /** Format: date-time */
+            askedAt: string;
+            /** Format: date-time */
+            endedAt?: string | null;
+            /**
+             * Format: int64
+             * @description How many things it changed; null when that is not known.
+             */
+            affected?: number | null;
+            error?: string | null;
+            /** @description Whether it was held for approval first. */
+            held: boolean;
+        };
+        OperationPreviewRequest: {
+            /** @description What the type takes; see its input schema. */
+            input: {
+                [key: string]: unknown;
+            };
+        };
+        HeldEffectView: {
+            /** Format: int64 */
+            count: number;
+            unit: string;
+            detail?: string | null;
+        };
+        HeldPolicyView: {
+            id: string;
+            version: string;
+            name?: string | null;
+        };
+        OperationPlanView: {
+            type: string;
+            /** Format: int32 */
+            typeVersion: number;
+            summary: string;
+            /** @description What would change, row by row. */
+            display: components["schemas"]["HeldDisplayRowView"][];
+            /** @description What kind of change it is, such as DESTRUCTIVE. */
+            traits: ("DESTRUCTIVE" | "BULK" | "SETTINGS" | "ACCESS_CONTROL" | "GATE_INTEGRITY")[];
+            effect: components["schemas"]["HeldEffectView"];
+            /**
+             * @description RUN: it runs at once. HOLD: a second person must approve it. DENY: it is refused.
+             * @enum {string}
+             */
+            outcome: "RUN" | "HOLD" | "DENY";
+            policy?: components["schemas"]["HeldPolicyView"] | null;
+            /** @description Why it would be refused. */
+            reason?: string | null;
+            /** @description Pins what this shows. Send it to run the operation. */
+            etag: string;
+        };
         ReadRequest: {
             /** @description The notices to mark read. Exactly one of ids and upTo. */
             ids?: number[] | null;
@@ -6429,17 +6627,6 @@ export interface components {
              * @description The version of the request as shown.
              */
             version: number;
-        };
-        HeldDisplayRowView: {
-            label: string;
-            from?: string | null;
-            to?: string | null;
-        };
-        HeldEffectView: {
-            /** Format: int64 */
-            count: number;
-            unit: string;
-            detail?: string | null;
         };
         HeldEventView: {
             /** Format: int64 */
@@ -6514,11 +6701,6 @@ export interface components {
             decidedAt?: string | null;
             /** Format: date-time */
             finishedAt?: string | null;
-        };
-        HeldPolicyView: {
-            id: string;
-            version: string;
-            name?: string | null;
         };
         FindingView: {
             /** Format: uuid */
@@ -7982,8 +8164,12 @@ export interface components {
                 [key: string]: number;
             };
         };
-        HangingPage: {
-            items: components["schemas"]["HangingTransaction"][];
+        CursorPageHangingTransaction: {
+            data: components["schemas"]["HangingTransaction"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         HangingTransaction: {
@@ -9842,6 +10028,14 @@ export interface components {
             count?: number | null;
             hasNext: boolean;
         };
+        CursorPageHistoryItemView: {
+            data: components["schemas"]["HistoryItemView"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
+            next?: string | null;
+        };
         HistoryItemView: {
             /** Format: uuid */
             id?: string;
@@ -9855,12 +10049,6 @@ export interface components {
             outcome?: string;
             /** Format: int64 */
             durationMs?: number | null;
-        };
-        /** @description The caller's own history, newest first. */
-        HistoryView: {
-            items?: components["schemas"]["HistoryItemView"][];
-            /** @description Pass as before for the page that follows. */
-            next?: string | null;
         };
         CatalogueColumnView: {
             name?: string;
@@ -9949,6 +10137,39 @@ export interface components {
         };
         PagedViewPermissionView: {
             data: components["schemas"]["PermissionView"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+        };
+        OperationPageView: {
+            data: components["schemas"]["OperationView"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /**
+             * Format: uuid
+             * @description Pass as cursor for the next page; null at the end.
+             */
+            next?: string | null;
+        };
+        OperationTypeView: {
+            /** @description Its name in the address, such as kafka.topic.delete. */
+            type: string;
+            description: string;
+            /** @description The JSON Schema of the input it takes. */
+            input: {
+                [key: string]: unknown;
+            };
+        };
+        PagedViewOperationTypeView: {
+            data: components["schemas"]["OperationTypeView"][];
             /** Format: int32 */
             page: number;
             /** Format: int32 */
@@ -10053,6 +10274,14 @@ export interface components {
             /** @description The running release as CalVer; null for a nightly, snapshot or local build. */
             productVersion?: string | null;
         };
+        CursorPageItemView: {
+            data: components["schemas"]["ItemView"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
+            next?: string | null;
+        };
         ItemView: {
             /** Format: int64 */
             id: number;
@@ -10075,14 +10304,6 @@ export interface components {
              * @description Null while unread.
              */
             readAt?: string | null;
-        };
-        PageView: {
-            items: components["schemas"]["ItemView"][];
-            /**
-             * Format: int64
-             * @description Pass as `before` for the next page; null on the last page.
-             */
-            next?: number | null;
         };
         CountView: {
             /** Format: int32 */
@@ -11482,20 +11703,26 @@ export interface components {
             messages: number;
         };
         VhostPage: {
-            items: components["schemas"]["Vhost"][];
+            data: components["schemas"]["Vhost"][];
             /** @description Whether the counts cover every queue; false when the read was cut short. */
             countsComplete: boolean;
-            /** @description The cursor of the next page; absent on the last. */
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
+            next?: string | null;
+        };
+        CursorPageUser: {
+            data: components["schemas"]["User"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         User: {
             name: string;
             tags: string[];
-        };
-        UserPage: {
-            items: components["schemas"]["User"][];
-            /** @description The cursor of the next page; absent on the last. */
-            next?: string | null;
         };
         Shovel: {
             /** @description The resource id; delete a shovel by it. */
@@ -11514,8 +11741,19 @@ export interface components {
             available: boolean;
             /** @description What to enable when the shovels cannot be listed. */
             remedy?: string | null;
-            items: components["schemas"]["Shovel"][];
-            /** @description The cursor of the next page; absent on the last. */
+            data: components["schemas"]["Shovel"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
+            next?: string | null;
+        };
+        CursorPagePolicy: {
+            data: components["schemas"]["Policy"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         Policy: {
@@ -11538,9 +11776,12 @@ export interface components {
              */
             matches: number;
         };
-        PolicyPage: {
-            items: components["schemas"]["Policy"][];
-            /** @description The cursor of the next page; absent on the last. */
+        CursorPagePermission: {
+            data: components["schemas"]["Permission"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         Permission: {
@@ -11550,11 +11791,6 @@ export interface components {
             write: string;
             read: string;
             topic: components["schemas"]["TopicPermission"][];
-        };
-        PermissionPage: {
-            items: components["schemas"]["Permission"][];
-            /** @description The cursor of the next page; absent on the last. */
-            next?: string | null;
         };
         TopicPermission: {
             exchange: string;
@@ -11576,8 +11812,11 @@ export interface components {
             available: boolean;
             /** @description What to enable when the links cannot be listed. */
             remedy?: string | null;
-            items: components["schemas"]["FederationLink"][];
-            /** @description The cursor of the next page; absent on the last. */
+            data: components["schemas"]["FederationLink"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         Binding: {
@@ -11593,9 +11832,12 @@ export interface components {
                 [key: string]: string;
             };
         };
-        BindingPage: {
-            items: components["schemas"]["Binding"][];
-            /** @description The cursor of the next page; absent on the last. */
+        CursorPageBinding: {
+            data: components["schemas"]["Binding"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         PagedViewProducerView: {
@@ -11834,8 +12076,12 @@ export interface components {
             splitBy?: string | null;
             byNode?: components["schemas"]["MetricNodeSeries"][] | null;
         };
-        TransactionPage: {
-            items: components["schemas"]["TransactionRow"][];
+        CursorPageTransactionRow: {
+            data: components["schemas"]["TransactionRow"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         TransactionRow: {
@@ -11850,8 +12096,11 @@ export interface components {
             blocked: components["schemas"]["BlockedPartition"][];
         };
         PartitionPage: {
-            items: components["schemas"]["PartitionRow"][];
-            /** @description The cursor of the next page; absent on the last. */
+            data: components["schemas"]["PartitionRow"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
             /** @description Why sizes and lag are missing: the log directories were refused or a broker did not answer them. Every partition is still listed. Absent when every broker's log directories answered. */
             unanswered?: string | null;
@@ -11939,9 +12188,12 @@ export interface components {
             readOnlyReason?: string | null;
             entries: components["schemas"]["ConfigEntry"][];
         };
-        SchemaSubjectPage: {
-            items: components["schemas"]["SchemaSubjectRow"][];
-            /** @description The cursor of the next page; absent on the last. */
+        CursorPageSchemaSubjectRow: {
+            data: components["schemas"]["SchemaSubjectRow"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         SchemaSubjectRow: {
@@ -11959,11 +12211,31 @@ export interface components {
             compatibilityNote?: string | null;
             schemaText?: string | null;
         };
-        SchemaBindingPage: {
-            items: components["schemas"]["SchemaBinding"][];
+        PagedViewSchemaBinding: {
+            data: components["schemas"]["SchemaBinding"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
         };
-        ReassignmentList: {
-            items: components["schemas"]["ReassignmentRow"][];
+        PagedViewReassignmentRow: {
+            data: components["schemas"]["ReassignmentRow"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
         };
         ReassignmentRow: {
             topic: string;
@@ -11975,13 +12247,16 @@ export interface components {
             startedHere: boolean;
         };
         QuotaPage: {
-            items: components["schemas"]["QuotaView"][];
+            data: components["schemas"]["QuotaView"][];
             /** @description True when more quotas exist than are listed. */
             truncated: boolean;
         };
-        GroupPage: {
-            items: components["schemas"]["GroupRow"][];
-            /** @description The cursor of the next page; absent on the last. */
+        CursorPageGroupRow: {
+            data: components["schemas"]["GroupRow"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         GroupRow: {
@@ -12046,8 +12321,18 @@ export interface components {
             type: "source" | "sink" | "unknown";
             version: string;
         };
-        PluginList: {
-            items: components["schemas"]["ConnectPluginView"][];
+        PagedViewConnectPluginView: {
+            data: components["schemas"]["ConnectPluginView"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
         };
         ConnectorList: {
             /** @description False when the Connect cluster did not answer. */
@@ -12060,7 +12345,7 @@ export interface components {
              */
             lastSeenAt?: string | null;
             /** @description Failed connectors first, then by name. */
-            items: components["schemas"]["ConnectorRow"][];
+            data: components["schemas"]["ConnectorRow"][];
             /** @description True when the Connect cluster has more than are listed. */
             truncated: boolean;
             /**
@@ -12107,8 +12392,12 @@ export interface components {
             /** @description ms, bytes or the like, when the value is a quantity. */
             unit?: string | null;
         };
-        AclPage: {
-            items: components["schemas"]["Acl"][];
+        CursorPageAcl: {
+            data: components["schemas"]["Acl"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
         };
         FlowBrokerNodeView: {
@@ -12272,7 +12561,7 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
-            /** @description Pass as `after` for the page that follows; null on the last page. */
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
             /** @description Read from a replica that may be a little behind. */
             mayLag: boolean;
@@ -12727,7 +13016,7 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
-            /** @description Pass as `after` for the page that follows; null on the last page. */
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
             /** @description Read from a replica that may be a little behind. */
             mayLag: boolean;
@@ -13050,7 +13339,7 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
-            /** @description Pass as `after` for the page that follows; null on the last page. */
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
             /** @description Read from a replica that may be a little behind. */
             mayLag: boolean;
@@ -15447,7 +15736,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SchemaBindingPage"];
+                    "*/*": components["schemas"]["PagedViewSchemaBinding"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -15761,7 +16050,10 @@ export interface operations {
     };
     deadLetterMappings: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 clusterId: string;
@@ -15882,7 +16174,10 @@ export interface operations {
     };
     deadLetterExclusions: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 clusterId: string;
@@ -18278,6 +18573,145 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    operationRun: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperationRunRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OperationDetailView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    operationPreview: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                type: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OperationPreviewRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OperationPlanView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -20800,7 +21234,7 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -21258,7 +21692,7 @@ export interface operations {
                 source?: string;
                 destination?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -21274,7 +21708,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["BindingPage"];
+                    "*/*": components["schemas"]["CursorPageBinding"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -23261,7 +23695,7 @@ export interface operations {
             query?: {
                 topic?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: {
                 /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
@@ -23280,7 +23714,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["HangingPage"];
+                    "*/*": components["schemas"]["CursorPageHangingTransaction"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -24718,7 +25152,10 @@ export interface operations {
     };
     deadLetterRules: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 clusterId: string;
@@ -29592,8 +30029,8 @@ export interface operations {
     queryHistoryList: {
         parameters: {
             query?: {
-                before?: string;
-                limit?: number;
+                cursor?: string;
+                size?: number;
             };
             header?: never;
             path?: never;
@@ -29607,7 +30044,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["HistoryView"];
+                    "*/*": components["schemas"]["CursorPageHistoryItemView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -29887,6 +30324,180 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["PagedViewPermissionView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    operationList: {
+        parameters: {
+            query?: {
+                scope?: "MINE" | "ALL";
+                clusterId?: string;
+                type?: string;
+                state?: ("HELD" | "APPROVED" | "REJECTED" | "CANCELLED" | "EXPIRED" | "RUNNING" | "SUCCEEDED" | "PARTIAL" | "FAILED" | "REFUSED" | "OUTCOME_UNKNOWN")[];
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OperationPageView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    operationGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OperationDetailView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    operationTypes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagedViewOperationTypeView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -30214,8 +30825,8 @@ export interface operations {
         parameters: {
             query?: {
                 unread?: boolean;
-                before?: number;
-                limit?: number;
+                cursor?: string;
+                size?: number;
             };
             header?: never;
             path?: never;
@@ -30229,7 +30840,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PageView"];
+                    "*/*": components["schemas"]["CursorPageItemView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -31963,7 +32574,7 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -31979,7 +32590,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["UserPage"];
+                    "*/*": components["schemas"]["CursorPageUser"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -32024,7 +32635,7 @@ export interface operations {
             query?: {
                 vhost?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -32085,7 +32696,7 @@ export interface operations {
             query?: {
                 vhost?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -32101,7 +32712,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PolicyPage"];
+                    "*/*": components["schemas"]["CursorPagePolicy"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -32147,7 +32758,7 @@ export interface operations {
                 vhost?: string;
                 user?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -32163,7 +32774,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PermissionPage"];
+                    "*/*": components["schemas"]["CursorPagePermission"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -32208,7 +32819,7 @@ export interface operations {
             query?: {
                 vhost?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -32514,7 +33125,7 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -32530,7 +33141,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["TransactionPage"];
+                    "*/*": components["schemas"]["CursorPageTransactionRow"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -32574,7 +33185,7 @@ export interface operations {
         parameters: {
             query?: {
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -32751,8 +33362,10 @@ export interface operations {
     kafkaSchemaSubjects: {
         parameters: {
             query?: {
+                q?: string;
                 cursor?: string;
-                filter?: string;
+                /** @description 1 to 500, 100 when absent. A page holds at most 100 subjects, the most the registry is asked for at once. */
+                size?: number;
             };
             header?: never;
             path: {
@@ -32768,7 +33381,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["SchemaSubjectPage"];
+                    "*/*": components["schemas"]["CursorPageSchemaSubjectRow"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -32944,7 +33557,7 @@ export interface operations {
             query?: {
                 topic?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -33017,7 +33630,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["ReassignmentList"];
+                    "*/*": components["schemas"]["PagedViewReassignmentRow"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -33124,7 +33737,7 @@ export interface operations {
                 state?: string;
                 q?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -33140,7 +33753,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["GroupPage"];
+                    "*/*": components["schemas"]["CursorPageGroupRow"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -33255,7 +33868,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["PluginList"];
+                    "*/*": components["schemas"]["PagedViewConnectPluginView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -33300,7 +33913,7 @@ export interface operations {
             query?: {
                 state?: string;
                 q?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -33478,7 +34091,7 @@ export interface operations {
                 principal?: string;
                 resource?: string;
                 cursor?: string;
-                limit?: number;
+                size?: number;
             };
             header?: never;
             path: {
@@ -33494,7 +34107,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "*/*": components["schemas"]["AclPage"];
+                    "*/*": components["schemas"]["CursorPageAcl"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -33723,7 +34336,7 @@ export interface operations {
                 to?: string;
                 page?: number;
                 size?: number;
-                after?: string;
+                cursor?: string;
             };
             header?: never;
             path: {
@@ -34331,7 +34944,7 @@ export interface operations {
                 to?: string;
                 page?: number;
                 size?: number;
-                after?: string;
+                cursor?: string;
             };
             header?: never;
             path: {
@@ -35335,7 +35948,7 @@ export interface operations {
             query?: {
                 page?: number;
                 size?: number;
-                after?: string;
+                cursor?: string;
             };
             header?: never;
             path: {

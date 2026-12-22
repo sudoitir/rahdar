@@ -82,7 +82,7 @@ function Subjects({ clusterId, q }: Readonly<{ clusterId: string; q: string }>) 
 
   const unavailable = registryReason(subjects.error);
   const gate = schemaWriteGate(can('schema:write', clusterId), loading, unavailable);
-  const rows = subjects.data?.pages.flatMap((page) => page.items) ?? [];
+  const rows = subjects.data?.pages.flatMap((page) => page.data) ?? [];
   const columns = useMemo(() => schemaColumns(clusterId), [clusterId]);
   const filtered = q.length > 0;
   const failed = subjects.isError && !unavailable;

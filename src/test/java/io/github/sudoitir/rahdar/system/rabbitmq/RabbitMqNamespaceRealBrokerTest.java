@@ -136,7 +136,7 @@ class RabbitMqNamespaceRealBrokerTest extends PostgresIntegrationTest {
                 "{\"name\":\"" + name + "\",\"description\":\"first\",\"tags\":[\"test\"],\"etag\":\"" + etag + "\"}");
         assertThat((String) JsonPath.read(created, "$.identityBasis")).isEqualTo("CONFIGURATION");
         String listed = ok(get(api("/vhosts")), null);
-        assertThat(first(listed, "$.items[?(@.name=='" + name + "')].description"))
+        assertThat(first(listed, "$.data[?(@.name=='" + name + "')].description"))
                 .isEqualTo("first");
 
         String update = ok(patch(api("/vhosts/" + name + ":preview")), "{\"description\":\"second\"}");
@@ -174,15 +174,15 @@ class RabbitMqNamespaceRealBrokerTest extends PostgresIntegrationTest {
         ok(post(api("/bindings")), body + ",\"etag\":\"" + JsonPath.read(preview, "$.etag") + "\"}");
 
         String listed = ok(get(api("/bindings?vhost=" + vhost + "&source=x-" + run)), null);
-        assertThat((Integer) JsonPath.read(listed, "$.items.length()")).isEqualTo(1);
-        assertThat((String) JsonPath.read(listed, "$.items[0].routingKey")).isEqualTo("orders");
-        assertThat((String) JsonPath.read(listed, "$.items[0].destination")).isEqualTo("q-" + run);
-        String id = JsonPath.read(listed, "$.items[0].id");
+        assertThat((Integer) JsonPath.read(listed, "$.data.length()")).isEqualTo(1);
+        assertThat((String) JsonPath.read(listed, "$.data[0].routingKey")).isEqualTo("orders");
+        assertThat((String) JsonPath.read(listed, "$.data[0].destination")).isEqualTo("q-" + run);
+        String id = JsonPath.read(listed, "$.data[0].id");
 
         String deletion = ok(delete(route("/bindings/", id, ":preview")), null);
         ok(delete(route("/bindings/", id, "?etag=" + JsonPath.read(deletion, "$.etag"))), null);
         assertThat((Integer) JsonPath.read(
-                        ok(get(api("/bindings?vhost=" + vhost + "&source=x-" + run)), null), "$.items.length()"))
+                        ok(get(api("/bindings?vhost=" + vhost + "&source=x-" + run)), null), "$.data.length()"))
                 .isZero();
         assertThat(audited("CREATE_ROUTE")).containsExactly("SUCCESS");
         assertThat(audited("DELETE_ROUTE")).containsExactly("SUCCESS");
@@ -203,9 +203,9 @@ class RabbitMqNamespaceRealBrokerTest extends PostgresIntegrationTest {
         ok(put(api("/policies/" + vhost + "/limit")), body + ",\"etag\":\"" + JsonPath.read(preview, "$.etag") + "\"}");
 
         String listed = ok(get(api("/policies?vhost=" + vhost)), null);
-        assertThat((String) JsonPath.read(listed, "$.items[0].name")).isEqualTo("limit");
-        assertThat((Integer) JsonPath.read(listed, "$.items[0].matches")).isEqualTo(2);
-        assertThat((Integer) JsonPath.read(listed, "$.items[0].priority")).isEqualTo(3);
+        assertThat((String) JsonPath.read(listed, "$.data[0].name")).isEqualTo("limit");
+        assertThat((Integer) JsonPath.read(listed, "$.data[0].matches")).isEqualTo(2);
+        assertThat((Integer) JsonPath.read(listed, "$.data[0].priority")).isEqualTo(3);
         await().atMost(Duration.ofSeconds(30))
                 .pollInterval(Duration.ofMillis(300))
                 .untilAsserted(() -> assertThat(rabbit.call("GET", "/api/queues/" + vhost + "/pol-a-" + run, null)
@@ -214,7 +214,7 @@ class RabbitMqNamespaceRealBrokerTest extends PostgresIntegrationTest {
 
         String clearing = ok(delete(api("/policies/" + vhost + "/limit:preview")), null);
         ok(delete(api("/policies/" + vhost + "/limit?etag=" + JsonPath.read(clearing, "$.etag"))), null);
-        assertThat((Integer) JsonPath.read(ok(get(api("/policies?vhost=" + vhost)), null), "$.items.length()"))
+        assertThat((Integer) JsonPath.read(ok(get(api("/policies?vhost=" + vhost)), null), "$.data.length()"))
                 .isZero();
         assertThat(audited("SET_POLICY")).containsExactly("SUCCESS");
         assertThat(audited("CLEAR_POLICY")).containsExactly("SUCCESS");
@@ -231,16 +231,16 @@ class RabbitMqNamespaceRealBrokerTest extends PostgresIntegrationTest {
                 put(api("/permissions/" + vhost + "/" + user)),
                 body + ",\"etag\":\"" + JsonPath.read(preview, "$.etag") + "\"}");
 
-        assertThat(first(ok(get(api("/users")), null), "$.items[?(@.name=='" + user + "')].name"))
+        assertThat(first(ok(get(api("/users")), null), "$.data[?(@.name=='" + user + "')].name"))
                 .isEqualTo(user);
         String listed = ok(get(api("/permissions?vhost=" + vhost + "&user=" + user)), null);
-        assertThat((String) JsonPath.read(listed, "$.items[0].configure")).isEqualTo("^app-.*");
-        assertThat((String) JsonPath.read(listed, "$.items[0].write")).isEqualTo(".*");
+        assertThat((String) JsonPath.read(listed, "$.data[0].configure")).isEqualTo("^app-.*");
+        assertThat((String) JsonPath.read(listed, "$.data[0].write")).isEqualTo(".*");
 
         String clearing = ok(delete(api("/permissions/" + vhost + "/" + user + ":preview")), null);
         ok(delete(api("/permissions/" + vhost + "/" + user + "?etag=" + JsonPath.read(clearing, "$.etag"))), null);
         assertThat((Integer) JsonPath.read(
-                        ok(get(api("/permissions?vhost=" + vhost + "&user=" + user)), null), "$.items.length()"))
+                        ok(get(api("/permissions?vhost=" + vhost + "&user=" + user)), null), "$.data.length()"))
                 .isZero();
         assertThat(audited("SET_ACCESS_RULE")).containsExactly("SUCCESS");
         assertThat(audited("CLEAR_ACCESS_RULE")).containsExactly("SUCCESS");
@@ -260,13 +260,13 @@ class RabbitMqNamespaceRealBrokerTest extends PostgresIntegrationTest {
 
         String listed = ok(get(api("/shovels?vhost=" + vhost)), null);
         assertThat((Boolean) JsonPath.read(listed, "$.available")).isTrue();
-        assertThat((Integer) JsonPath.read(listed, "$.items.length()")).isEqualTo(1);
+        assertThat((Integer) JsonPath.read(listed, "$.data.length()")).isEqualTo(1);
         assertThat(listed).doesNotContain(RabbitMqBrokers.PASSWORD);
-        String id = JsonPath.read(listed, "$.items[0].id");
+        String id = JsonPath.read(listed, "$.data[0].id");
 
         String deletion = ok(delete(route("/shovels/", id, ":preview")), null);
         ok(delete(route("/shovels/", id, "?etag=" + JsonPath.read(deletion, "$.etag"))), null);
-        assertThat((Integer) JsonPath.read(ok(get(api("/shovels?vhost=" + vhost)), null), "$.items.length()"))
+        assertThat((Integer) JsonPath.read(ok(get(api("/shovels?vhost=" + vhost)), null), "$.data.length()"))
                 .isZero();
         assertThat(audited("DELETE_ROUTE")).containsExactly("SUCCESS");
     }

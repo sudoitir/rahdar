@@ -3696,7 +3696,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/SchemaBindingPage"
+                  "$ref" : "#/components/schemas/PagedViewSchemaBinding"
                 }
               }
             }
@@ -4228,6 +4228,22 @@
             "type" : "string",
             "format" : "uuid"
           }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -4419,6 +4435,22 @@
           "schema" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         } ],
         "responses" : {
@@ -8260,6 +8292,237 @@
               "application/json" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/types/{type}/run" : {
+      "post" : {
+        "tags" : [ "Operation" ],
+        "operationId" : "operationRun",
+        "parameters" : [ {
+          "name" : "type",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperationRunRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperationDetailView"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/types/{type}/preview" : {
+      "post" : {
+        "tags" : [ "Operation" ],
+        "operationId" : "operationPreview",
+        "parameters" : [ {
+          "name" : "type",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OperationPreviewRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperationPlanView"
                 }
               }
             }
@@ -12714,7 +12977,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -13496,7 +13759,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -13510,7 +13773,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/BindingPage"
+                  "$ref" : "#/components/schemas/CursorPageBinding"
                 }
               }
             }
@@ -16935,7 +17198,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -16959,7 +17222,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/HangingPage"
+                  "$ref" : "#/components/schemas/CursorPageHangingTransaction"
                 }
               }
             }
@@ -19456,6 +19719,22 @@
           "schema" : {
             "type" : "string",
             "format" : "uuid"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         } ],
         "responses" : {
@@ -27522,20 +27801,19 @@
         "tags" : [ "Query history" ],
         "operationId" : "queryHistoryList",
         "parameters" : [ {
-          "name" : "before",
+          "name" : "cursor",
           "in" : "query",
           "required" : false,
           "schema" : {
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
             "type" : "integer",
-            "format" : "int32",
-            "default" : 50
+            "format" : "int32"
           }
         } ],
         "responses" : {
@@ -27544,7 +27822,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/HistoryView"
+                  "$ref" : "#/components/schemas/CursorPageHistoryItemView"
                 }
               }
             }
@@ -27954,6 +28232,303 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/PagedViewPermissionView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations" : {
+      "get" : {
+        "tags" : [ "Operation" ],
+        "operationId" : "operationList",
+        "parameters" : [ {
+          "name" : "scope",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "MINE",
+            "enum" : [ "MINE", "ALL" ]
+          }
+        }, {
+          "name" : "clusterId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "state",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "HELD", "APPROVED", "REJECTED", "CANCELLED", "EXPIRED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "REFUSED", "OUTCOME_UNKNOWN" ]
+            },
+            "uniqueItems" : true
+          }
+        }, {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperationPageView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/{id}" : {
+      "get" : {
+        "tags" : [ "Operation" ],
+        "operationId" : "operationGet",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OperationDetailView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/operations/types" : {
+      "get" : {
+        "tags" : [ "Operation" ],
+        "operationId" : "operationTypes",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PagedViewOperationTypeView"
                 }
               }
             }
@@ -28474,21 +29049,19 @@
             "default" : false
           }
         }, {
-          "name" : "before",
+          "name" : "cursor",
           "in" : "query",
           "required" : false,
           "schema" : {
-            "type" : "integer",
-            "format" : "int64"
+            "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
             "type" : "integer",
-            "format" : "int32",
-            "default" : 20
+            "format" : "int32"
           }
         } ],
         "responses" : {
@@ -28497,7 +29070,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PageView"
+                  "$ref" : "#/components/schemas/CursorPageItemView"
                 }
               }
             }
@@ -31373,7 +31946,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -31387,7 +31960,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/UserPage"
+                  "$ref" : "#/components/schemas/CursorPageUser"
                 }
               }
             }
@@ -31482,7 +32055,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -31591,7 +32164,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -31605,7 +32178,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PolicyPage"
+                  "$ref" : "#/components/schemas/CursorPagePolicy"
                 }
               }
             }
@@ -31707,7 +32280,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -31721,7 +32294,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PermissionPage"
+                  "$ref" : "#/components/schemas/CursorPagePermission"
                 }
               }
             }
@@ -31816,7 +32389,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -32380,7 +32953,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -32394,7 +32967,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/TransactionPage"
+                  "$ref" : "#/components/schemas/CursorPageTransactionRow"
                 }
               }
             }
@@ -32489,7 +33062,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -32780,6 +33353,13 @@
             "format" : "uuid"
           }
         }, {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
           "name" : "cursor",
           "in" : "query",
           "required" : false,
@@ -32787,11 +33367,13 @@
             "type" : "string"
           }
         }, {
-          "name" : "filter",
+          "name" : "size",
           "in" : "query",
+          "description" : "1 to 500, 100 when absent. A page holds at most 100 subjects, the most the registry is asked for at once.",
           "required" : false,
           "schema" : {
-            "type" : "string"
+            "type" : "integer",
+            "format" : "int32"
           }
         } ],
         "responses" : {
@@ -32800,7 +33382,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/SchemaSubjectPage"
+                  "$ref" : "#/components/schemas/CursorPageSchemaSubjectRow"
                 }
               }
             }
@@ -33117,7 +33699,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -33218,7 +33800,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ReassignmentList"
+                  "$ref" : "#/components/schemas/PagedViewReassignmentRow"
                 }
               }
             }
@@ -33428,7 +34010,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -33442,7 +34024,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/GroupPage"
+                  "$ref" : "#/components/schemas/CursorPageGroupRow"
                 }
               }
             }
@@ -33623,7 +34205,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/PluginList"
+                  "$ref" : "#/components/schemas/PagedViewConnectPluginView"
                 }
               }
             }
@@ -33718,7 +34300,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -34022,7 +34604,7 @@
             "type" : "string"
           }
         }, {
-          "name" : "limit",
+          "name" : "size",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -34036,7 +34618,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/AclPage"
+                  "$ref" : "#/components/schemas/CursorPageAcl"
                 }
               }
             }
@@ -34490,7 +35072,7 @@
             "format" : "int32"
           }
         }, {
-          "name" : "after",
+          "name" : "cursor",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -35594,7 +36176,7 @@
             "format" : "int32"
           }
         }, {
-          "name" : "after",
+          "name" : "cursor",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -37280,7 +37862,7 @@
             "format" : "int32"
           }
         }, {
-          "name" : "after",
+          "name" : "cursor",
           "in" : "query",
           "required" : false,
           "schema" : {
@@ -44222,6 +44804,269 @@
         },
         "required" : [ "fieldErrors" ]
       },
+      "OperationRunRequest" : {
+        "type" : "object",
+        "properties" : {
+          "input" : {
+            "type" : "object",
+            "additionalProperties" : { },
+            "description" : "The same input as was previewed."
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "The preview's etag."
+          }
+        },
+        "required" : [ "etag", "input" ]
+      },
+      "HeldDisplayRowView" : {
+        "type" : "object",
+        "properties" : {
+          "label" : {
+            "type" : "string"
+          },
+          "from" : {
+            "type" : [ "string", "null" ]
+          },
+          "to" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "label" ]
+      },
+      "OperationDetailView" : {
+        "type" : "object",
+        "properties" : {
+          "operation" : {
+            "$ref" : "#/components/schemas/OperationView"
+          },
+          "typeVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "display" : {
+            "type" : "array",
+            "description" : "What it changes, row by row.",
+            "items" : {
+              "$ref" : "#/components/schemas/HeldDisplayRowView"
+            }
+          },
+          "policy" : {
+            "type" : [ "string", "null" ],
+            "description" : "The policy that let it through, as id@version."
+          },
+          "approver" : {
+            "type" : [ "string", "null" ]
+          },
+          "bypassed" : {
+            "type" : "boolean",
+            "description" : "Whether approvals were switched off for an emergency."
+          },
+          "steps" : {
+            "type" : "array",
+            "description" : "The audit events it wrote, oldest first, at most 200.",
+            "items" : {
+              "$ref" : "#/components/schemas/OperationStepView"
+            }
+          },
+          "mine" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "bypassed", "display", "mine", "operation", "steps", "typeVersion" ]
+      },
+      "OperationStepView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "The id of the audit event."
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "action" : {
+            "type" : "string"
+          },
+          "targetType" : {
+            "type" : [ "string", "null" ]
+          },
+          "targetName" : {
+            "type" : [ "string", "null" ]
+          },
+          "clusterId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "outcome" : {
+            "type" : "string",
+            "enum" : [ "PENDING", "SUCCESS", "FAILURE", "REFUSED", "IN_DOUBT" ]
+          },
+          "affected" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "error" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "action", "at", "id", "outcome" ]
+      },
+      "OperationView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "The operation type, such as subscription.purge."
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "state" : {
+            "type" : "string",
+            "description" : "Where it stands. PARTIAL: part was done and part failed. OUTCOME_UNKNOWN: it may or may not have taken effect.",
+            "enum" : [ "HELD", "APPROVED", "REJECTED", "CANCELLED", "EXPIRED", "RUNNING", "SUCCEEDED", "PARTIAL", "FAILED", "REFUSED", "OUTCOME_UNKNOWN" ]
+          },
+          "origin" : {
+            "type" : "string",
+            "description" : "Where it was asked for.",
+            "enum" : [ "CONSOLE", "API", "AGENT", "SYSTEM" ]
+          },
+          "username" : {
+            "type" : [ "string", "null" ]
+          },
+          "tokenName" : {
+            "type" : [ "string", "null" ]
+          },
+          "clusterId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "askedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "endedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "affected" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "How many things it changed; null when that is not known."
+          },
+          "error" : {
+            "type" : [ "string", "null" ]
+          },
+          "held" : {
+            "type" : "boolean",
+            "description" : "Whether it was held for approval first."
+          }
+        },
+        "required" : [ "askedAt", "held", "id", "origin", "state", "summary", "type" ]
+      },
+      "OperationPreviewRequest" : {
+        "type" : "object",
+        "properties" : {
+          "input" : {
+            "type" : "object",
+            "additionalProperties" : { },
+            "description" : "What the type takes; see its input schema."
+          }
+        },
+        "required" : [ "input" ]
+      },
+      "HeldEffectView" : {
+        "type" : "object",
+        "properties" : {
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "unit" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "count", "unit" ]
+      },
+      "HeldPolicyView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "id", "version" ]
+      },
+      "OperationPlanView" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string"
+          },
+          "typeVersion" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "display" : {
+            "type" : "array",
+            "description" : "What would change, row by row.",
+            "items" : {
+              "$ref" : "#/components/schemas/HeldDisplayRowView"
+            }
+          },
+          "traits" : {
+            "type" : "array",
+            "description" : "What kind of change it is, such as DESTRUCTIVE.",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "DESTRUCTIVE", "BULK", "SETTINGS", "ACCESS_CONTROL", "GATE_INTEGRITY" ]
+            }
+          },
+          "effect" : {
+            "$ref" : "#/components/schemas/HeldEffectView"
+          },
+          "outcome" : {
+            "type" : "string",
+            "description" : "RUN: it runs at once. HOLD: a second person must approve it. DENY: it is refused.",
+            "enum" : [ "RUN", "HOLD", "DENY" ]
+          },
+          "policy" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/HeldPolicyView"
+            }, {
+              "type" : "null"
+            } ]
+          },
+          "reason" : {
+            "type" : [ "string", "null" ],
+            "description" : "Why it would be refused."
+          },
+          "etag" : {
+            "type" : "string",
+            "description" : "Pins what this shows. Send it to run the operation."
+          }
+        },
+        "required" : [ "display", "effect", "etag", "outcome", "summary", "traits", "type", "typeVersion" ]
+      },
       "ReadRequest" : {
         "type" : "object",
         "properties" : {
@@ -44294,37 +45139,6 @@
           }
         },
         "required" : [ "paramsHash", "version", "vote" ]
-      },
-      "HeldDisplayRowView" : {
-        "type" : "object",
-        "properties" : {
-          "label" : {
-            "type" : "string"
-          },
-          "from" : {
-            "type" : [ "string", "null" ]
-          },
-          "to" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "label" ]
-      },
-      "HeldEffectView" : {
-        "type" : "object",
-        "properties" : {
-          "count" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "unit" : {
-            "type" : "string"
-          },
-          "detail" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "count", "unit" ]
       },
       "HeldEventView" : {
         "type" : "object",
@@ -44506,21 +45320,6 @@
           }
         },
         "required" : [ "authKind", "expiresAt", "id", "requestedAt", "requesterId", "requesterUsername", "state", "summary", "type" ]
-      },
-      "HeldPolicyView" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "string"
-          },
-          "version" : {
-            "type" : "string"
-          },
-          "name" : {
-            "type" : [ "string", "null" ]
-          }
-        },
-        "required" : [ "id", "version" ]
       },
       "FindingView" : {
         "type" : "object",
@@ -48068,20 +48867,28 @@
         },
         "required" : [ "entity", "label", "limits" ]
       },
-      "HangingPage" : {
+      "CursorPageHangingTransaction" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/HangingTransaction"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "HangingTransaction" : {
         "type" : "object",
@@ -52581,6 +53388,29 @@
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
+      "CursorPageHistoryItemView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HistoryItemView"
+            }
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          }
+        },
+        "required" : [ "data", "hasNext", "pageSize" ]
+      },
       "HistoryItemView" : {
         "type" : "object",
         "properties" : {
@@ -52612,22 +53442,6 @@
           }
         },
         "required" : [ "clusters", "rows" ]
-      },
-      "HistoryView" : {
-        "type" : "object",
-        "description" : "The caller's own history, newest first.",
-        "properties" : {
-          "items" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/HistoryItemView"
-            }
-          },
-          "next" : {
-            "type" : [ "string", "null" ],
-            "description" : "Pass as before for the page that follows."
-          }
-        }
       },
       "CatalogueColumnView" : {
         "type" : "object",
@@ -52893,6 +53707,76 @@
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/PermissionView"
+            }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
+      "OperationPageView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperationView"
+            }
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid",
+            "description" : "Pass as cursor for the next page; null at the end."
+          }
+        },
+        "required" : [ "data", "hasNext", "pageSize" ]
+      },
+      "OperationTypeView" : {
+        "type" : "object",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "description" : "Its name in the address, such as kafka.topic.delete."
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "input" : {
+            "type" : "object",
+            "additionalProperties" : { },
+            "description" : "The JSON Schema of the input it takes."
+          }
+        },
+        "required" : [ "description", "input", "type" ]
+      },
+      "PagedViewOperationTypeView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OperationTypeView"
             }
           },
           "page" : {
@@ -53187,6 +54071,29 @@
         },
         "required" : [ "contract", "features", "identityProviders", "permissionCatalogue", "safeMode", "version" ]
       },
+      "CursorPageItemView" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItemView"
+            }
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          }
+        },
+        "required" : [ "data", "hasNext", "pageSize" ]
+      },
       "ItemView" : {
         "type" : "object",
         "properties" : {
@@ -53232,23 +54139,6 @@
           }
         },
         "required" : [ "createdAt", "id", "kind", "severity", "source", "title" ]
-      },
-      "PageView" : {
-        "type" : "object",
-        "properties" : {
-          "items" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/ItemView"
-            }
-          },
-          "next" : {
-            "type" : [ "integer", "null" ],
-            "format" : "int64",
-            "description" : "Pass as `before` for the next page; null on the last page."
-          }
-        },
-        "required" : [ "items" ]
       },
       "CountView" : {
         "type" : "object",
@@ -56413,7 +57303,7 @@
       "VhostPage" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Vhost"
@@ -56423,12 +57313,42 @@
             "type" : "boolean",
             "description" : "Whether the counts cover every queue; false when the read was cut short."
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "countsComplete", "items" ]
+        "required" : [ "countsComplete", "data", "hasNext", "pageSize" ]
+      },
+      "CursorPageUser" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/User"
+            }
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          }
+        },
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "User" : {
         "type" : "object",
@@ -56444,22 +57364,6 @@
           }
         },
         "required" : [ "name", "tags" ]
-      },
-      "UserPage" : {
-        "type" : "object",
-        "properties" : {
-          "items" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/User"
-            }
-          },
-          "next" : {
-            "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
-          }
-        },
-        "required" : [ "items" ]
       },
       "Shovel" : {
         "type" : "object",
@@ -56502,18 +57406,48 @@
             "type" : [ "string", "null" ],
             "description" : "What to enable when the shovels cannot be listed."
           },
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Shovel"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "available", "items" ]
+        "required" : [ "available", "data", "hasNext", "pageSize" ]
+      },
+      "CursorPagePolicy" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Policy"
+            }
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          }
+        },
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "Policy" : {
         "type" : "object",
@@ -56556,21 +57490,28 @@
         },
         "required" : [ "applyTo", "definition", "id", "matches", "name", "operator", "pattern", "priority", "vhost" ]
       },
-      "PolicyPage" : {
+      "CursorPagePermission" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
-              "$ref" : "#/components/schemas/Policy"
+              "$ref" : "#/components/schemas/Permission"
             }
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
           },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "Permission" : {
         "type" : "object",
@@ -56598,22 +57539,6 @@
           }
         },
         "required" : [ "configure", "read", "topic", "user", "vhost", "write" ]
-      },
-      "PermissionPage" : {
-        "type" : "object",
-        "properties" : {
-          "items" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/Permission"
-            }
-          },
-          "next" : {
-            "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
-          }
-        },
-        "required" : [ "items" ]
       },
       "TopicPermission" : {
         "type" : "object",
@@ -56667,18 +57592,25 @@
             "type" : [ "string", "null" ],
             "description" : "What to enable when the links cannot be listed."
           },
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/FederationLink"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "available", "items" ]
+        "required" : [ "available", "data", "hasNext", "pageSize" ]
       },
       "Binding" : {
         "type" : "object",
@@ -56712,21 +57644,28 @@
         },
         "required" : [ "arguments", "destination", "destinationType", "id", "routingKey", "source", "vhost" ]
       },
-      "BindingPage" : {
+      "CursorPageBinding" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Binding"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "PagedViewProducerView" : {
         "type" : "object",
@@ -57314,20 +58253,28 @@
         },
         "required" : [ "from", "series", "step", "to", "truncated" ]
       },
-      "TransactionPage" : {
+      "CursorPageTransactionRow" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/TransactionRow"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "TransactionRow" : {
         "type" : "object",
@@ -57362,22 +58309,29 @@
       "PartitionPage" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/PartitionRow"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           },
           "unanswered" : {
             "type" : [ "string", "null" ],
             "description" : "Why sizes and lag are missing: the log directories were refused or a broker did not answer them. Every partition is still listed. Absent when every broker's log directories answered."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "PartitionRow" : {
         "type" : "object",
@@ -57576,21 +58530,28 @@
         },
         "required" : [ "entries", "internal" ]
       },
-      "SchemaSubjectPage" : {
+      "CursorPageSchemaSubjectRow" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/SchemaSubjectRow"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "SchemaSubjectRow" : {
         "type" : "object",
@@ -57637,29 +58598,61 @@
           }
         }
       },
-      "SchemaBindingPage" : {
+      "PagedViewSchemaBinding" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/SchemaBinding"
             }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
-      "ReassignmentList" : {
+      "PagedViewReassignmentRow" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ReassignmentRow"
             }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
       "ReassignmentRow" : {
         "type" : "object",
@@ -57685,7 +58678,7 @@
       "QuotaPage" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/QuotaView"
@@ -57696,23 +58689,30 @@
             "description" : "True when more quotas exist than are listed."
           }
         },
-        "required" : [ "items", "truncated" ]
+        "required" : [ "data", "truncated" ]
       },
-      "GroupPage" : {
+      "CursorPageGroupRow" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/GroupRow"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "The cursor of the next page; absent on the last."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "GroupRow" : {
         "type" : "object",
@@ -57862,17 +58862,33 @@
         },
         "required" : [ "class", "type", "version" ]
       },
-      "PluginList" : {
+      "PagedViewConnectPluginView" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/ConnectPluginView"
             }
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "count" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The total across all pages; null when it is not known."
+          },
+          "hasNext" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "page", "pageSize" ]
       },
       "ConnectorList" : {
         "type" : "object",
@@ -57890,7 +58906,7 @@
             "format" : "date-time",
             "description" : "When this Rahdar last read the Connect cluster."
           },
-          "items" : {
+          "data" : {
             "type" : "array",
             "description" : "Failed connectors first, then by name.",
             "items" : {
@@ -57907,7 +58923,7 @@
             "description" : "How many connectors match."
           }
         },
-        "required" : [ "items", "reachable", "shown", "truncated" ]
+        "required" : [ "data", "reachable", "shown", "truncated" ]
       },
       "ConnectorRow" : {
         "type" : "object",
@@ -57996,20 +59012,28 @@
         },
         "required" : [ "name", "readOnly", "source", "value" ]
       },
-      "AclPage" : {
+      "CursorPageAcl" : {
         "type" : "object",
         "properties" : {
-          "items" : {
+          "data" : {
             "type" : "array",
             "items" : {
               "$ref" : "#/components/schemas/Acl"
             }
           },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
           "next" : {
-            "type" : [ "string", "null" ]
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           }
         },
-        "required" : [ "items" ]
+        "required" : [ "data", "hasNext", "pageSize" ]
       },
       "FlowBrokerNodeView" : {
         "type" : "object",
@@ -58440,7 +59464,7 @@
           },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "Pass as `after` for the page that follows; null on the last page."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           },
           "mayLag" : {
             "type" : "boolean",
@@ -59394,7 +60418,7 @@
           },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "Pass as `after` for the page that follows; null on the last page."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           },
           "mayLag" : {
             "type" : "boolean",
@@ -60205,7 +61229,7 @@
           },
           "next" : {
             "type" : [ "string", "null" ],
-            "description" : "Pass as `after` for the page that follows; null on the last page."
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
           },
           "mayLag" : {
             "type" : "boolean",

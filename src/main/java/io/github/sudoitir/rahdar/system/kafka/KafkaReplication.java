@@ -35,7 +35,7 @@ import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.Election
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.PartitionSelection;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReassignOutcome;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReassignPreview;
-import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReassignmentList;
+import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReassignmentRow;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReplicaMoveRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.SelectedPartition;
 import java.util.ArrayList;
@@ -142,7 +142,7 @@ public class KafkaReplication {
         return gatedCancel(new CancelParams(clusterId, named, request.etag()));
     }
 
-    public ReassignmentList reassignments(UUID clusterId) {
+    public List<ReassignmentRow> reassignments(UUID clusterId) {
         access.requireCluster(clusterId, Permissions.DESTINATION_READ);
         return stored.list(clusterId, moving(clusterId));
     }

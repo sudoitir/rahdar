@@ -4,7 +4,6 @@ import io.github.sudoitir.openbroker.kafka.schema.CompatibilityLevel;
 import io.github.sudoitir.openbroker.kafka.schema.SchemaType;
 import io.github.sudoitir.openbroker.kafka.schema.Subject;
 import io.github.sudoitir.openbroker.kafka.schema.SubjectVersion;
-import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaBindings.BindingView;
 import io.github.sudoitir.rahdar.system.kafka.KafkaSchemaReviews.VersionView;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
@@ -13,14 +12,6 @@ import java.util.List;
 public final class KafkaSchemaViews {
 
     private KafkaSchemaViews() {}
-
-    @Schema(name = "SchemaSubjectPage", requiredMode = Schema.RequiredMode.REQUIRED)
-    public record SubjectPage(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            List<SubjectRow> items,
-
-            @Schema(nullable = true, description = "The cursor of the next page; absent on the last.")
-            String next) {}
 
     @Schema(name = "SchemaSubjectRow", requiredMode = Schema.RequiredMode.REQUIRED)
     public record SubjectRow(
@@ -51,11 +42,6 @@ public final class KafkaSchemaViews {
 
     @Schema(name = "SchemaDeleteRequest")
     public record DeleteRequest(Boolean permanent) {}
-
-    @Schema(name = "SchemaBindingPage", requiredMode = Schema.RequiredMode.REQUIRED)
-    public record SchemaBindingPage(
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
-            List<BindingView> items) {}
 
     @Schema(name = "SchemaBindingRequest")
     public record SchemaBindingRequest(

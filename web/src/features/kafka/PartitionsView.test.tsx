@@ -3,6 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
+import { cursorPaged } from '../../kernel/api/paging.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { mockKafkaCluster } from '../../test/kafkaCluster.ts';
@@ -36,7 +37,7 @@ function partition(over: Partial<PartitionRow> = {}): PartitionRow {
 function serve(items: PartitionRow[]) {
   mockKafkaCluster();
   server.use(
-    http.get('*/api/v1/clusters/k1/kafka/topics/orders/partitions', () => HttpResponse.json({ items, next: null })),
+    http.get('*/api/v1/clusters/k1/kafka/topics/orders/partitions', () => HttpResponse.json(cursorPaged(items))),
   );
 }
 
@@ -70,7 +71,9 @@ describe("a topic's partitions", () => {
     server.use(
       http.get('*/api/v1/clusters/k1/kafka/topics/orders/partitions', () =>
         HttpResponse.json({
-          items: [partition({ logDirsUnavailable: 'broker 3: timed out' })],
+          data: [partition({ logDirsUnavailable: 'broker 3: timed out' })],
+          pageSize: 50,
+          hasNext: false,
           next: null,
           unanswered: 'broker 3: timed out',
         }),

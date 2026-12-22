@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 
+import { cursorPaged, paged } from '../../kernel/api/paging.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { mockKafkaCluster } from '../../test/kafkaCluster.ts';
 import { renderAppAt } from '../../test/render.tsx';
@@ -60,8 +61,8 @@ function serve(feature: string, state: 'AVAILABLE' | 'UNAVAILABLE' | 'UNKNOWN') 
     http.get('*/api/v1/clusters/k1/kafka/topics/orders/config', () => HttpResponse.json(TOPIC_CONFIG)),
     http.get('*/api/v1/clusters/k1/kafka/brokers/1/config', () => HttpResponse.json(BROKER_CONFIG)),
     http.get('*/api/v1/clusters/k1/kafka/groups/billing', () => HttpResponse.json(GROUP)),
-    http.get('*/api/v1/clusters/k1/kafka/replication', () => HttpResponse.json({ items: [PARTITION], next: null })),
-    http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json({ items: [] })),
+    http.get('*/api/v1/clusters/k1/kafka/replication', () => HttpResponse.json(cursorPaged([PARTITION]))),
+    http.get('*/api/v1/clusters/k1/kafka/reassignments', () => HttpResponse.json(paged([]))),
   );
 }
 

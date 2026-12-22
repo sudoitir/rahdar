@@ -156,8 +156,8 @@ async function releaseBinding(context: BrowserContext, cluster: string, topic: s
   const listed = await context.request.get(`${BASE}${registry(cluster)}/bindings`);
   if (listed.status() === 404) return 'already gone';
   if (!listed.ok()) return `binding list answered ${listed.status()}`;
-  const body = (await listed.json()) as { items: { topic: string }[] };
-  const mine = body.items.filter((item) => item.topic === topic);
+  const body = (await listed.json()) as { data: { topic: string }[] };
+  const mine = body.data.filter((item) => item.topic === topic);
   if (mine.length === 0) return 'no binding for this run';
   return `left in place: the controller has no binding delete (${mine.length} row for ${topic})`;
 }
@@ -352,9 +352,9 @@ try {
     await hold(page, `Save binding for ${topic} value`);
     if (!(await bound).ok()) return false;
     const saved = (await (await page.request.get(`${BASE}${registry(cluster)}/bindings`)).json()) as {
-      items: { topic: string; side: string; serde: string }[];
+      data: { topic: string; side: string; serde: string }[];
     };
-    return saved.items.some((item) => item.topic === topic && item.side === 'value' && item.serde === 'avro');
+    return saved.data.some((item) => item.topic === topic && item.side === 'value' && item.serde === 'avro');
   });
   await cleanup('binding', () => releaseBinding(admin, cluster, topic));
 

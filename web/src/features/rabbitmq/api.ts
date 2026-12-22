@@ -1,6 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 
+import { type CursorPage, cursorPaged } from '../../kernel/api/paging.ts';
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
 import { resourcePath } from '../../kernel/api/resourceId.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
@@ -47,14 +48,16 @@ function usePaged<P extends { next?: string | null }>(
   return useInfiniteQuery({
     queryKey: keys.list(clusterId, what, filter),
     queryFn: ({ pageParam }) =>
-      request<P>(withQuery(`${base(clusterId)}/${path}`, { ...filter, cursor: pageParam })).catch((error: unknown) => {
-        // A virtual host that does not exist has nothing in it: a filter typed to a name the broker does not know
-        // is an empty list, not a failure.
-        if (filter.vhost && error instanceof ApiError && error.status === 404) {
-          return { available: true, items: [], next: null } as unknown as P;
-        }
-        throw error;
-      }),
+      request<P>(withQuery(`${base(clusterId)}/${path}`, { ...filter, size: '100', cursor: pageParam })).catch(
+        (error: unknown) => {
+          // A virtual host that does not exist has nothing in it: a filter typed to a name the broker does not know
+          // is an empty list, not a failure.
+          if (filter.vhost && error instanceof ApiError && error.status === 404) {
+            return { available: true, ...cursorPaged([]) } as unknown as P;
+          }
+          throw error;
+        },
+      ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.next ?? undefined,
   });
@@ -62,12 +65,12 @@ function usePaged<P extends { next?: string | null }>(
 
 export const useVhosts = (c: string) => usePaged<Schemas['VhostPage']>(c, 'vhosts', 'vhosts', {});
 export const useBindings = (c: string, filter: { vhost?: string; source?: string; destination?: string }) =>
-  usePaged<Schemas['BindingPage']>(c, 'bindings', 'bindings', filter);
+  usePaged<CursorPage<Binding>>(c, 'bindings', 'bindings', filter);
 export const usePolicies = (c: string, filter: { vhost?: string }) =>
-  usePaged<Schemas['PolicyPage']>(c, 'policies', 'policies', filter);
+  usePaged<CursorPage<Policy>>(c, 'policies', 'policies', filter);
 export const usePermissions = (c: string, filter: { vhost?: string; user?: string }) =>
-  usePaged<Schemas['PermissionPage']>(c, 'permissions', 'permissions', filter);
-export const useUsers = (c: string) => usePaged<Schemas['UserPage']>(c, 'users', 'users', {});
+  usePaged<CursorPage<Permission>>(c, 'permissions', 'permissions', filter);
+export const useUsers = (c: string) => usePaged<CursorPage<User>>(c, 'users', 'users', {});
 export const useShovels = (c: string, filter: { vhost?: string }) =>
   usePaged<Schemas['ShovelPage']>(c, 'shovels', 'shovels', filter);
 export const useFederationLinks = (c: string, filter: { vhost?: string }) =>

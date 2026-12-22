@@ -53,7 +53,7 @@ export function InboxBell() {
   const announcement = useArrivalAnnouncement(count.data);
 
   const unread = count.data?.unread ?? 0;
-  const items = latest.data?.items ?? [];
+  const items = latest.data?.data ?? [];
   const newest = items[0];
 
   const open = (item: InboxItem) => {

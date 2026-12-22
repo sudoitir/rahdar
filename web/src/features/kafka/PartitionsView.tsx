@@ -26,7 +26,7 @@ export function PartitionsView() {
   const { reach, loading: grantsLoading } = useCan();
   const read = reach('destination:read', clusterId);
   const partitions = usePartitions(clusterId, topic, read !== 'none');
-  const rows = partitions.data?.pages.flatMap((page) => page.items) ?? [];
+  const rows = partitions.data?.pages.flatMap((page) => page.data) ?? [];
   const showEligible = rows.some((row) => row.eligibleLeaderReplicas != null);
   const columns = useMemo(
     () => partitionColumns({ clusterId, showTopic: false, showEligible }),

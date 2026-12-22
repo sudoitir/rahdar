@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { requestAll } from '../../kernel/api/paging.ts';
+import { type PagedView, requestAll } from '../../kernel/api/paging.ts';
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
 import { resourcePath } from '../../kernel/api/resourceId.ts';
 import { useRoleIds } from '../clusters/index.ts';
@@ -419,10 +419,10 @@ export function useProduce(clusterId: string, topicId: string | undefined, subsc
 }
 
 /** The serdes bound to topics' keys and values, which decide whether a side can be produced against the registry. */
-export function useTopicBindings(clusterId: string): UseQueryResult<Schemas['SchemaBindingPage'], ApiError> {
+export function useTopicBindings(clusterId: string): UseQueryResult<PagedView<Schemas['SchemaBinding']>, ApiError> {
   return useQuery({
     queryKey: clusterKey(clusterId, 'kafka', 'schemas', 'bindings'),
-    queryFn: () => request<Schemas['SchemaBindingPage']>(`/clusters/${clusterId}/kafka/schemas/bindings`),
+    queryFn: () => request<PagedView<Schemas['SchemaBinding']>>(`/clusters/${clusterId}/kafka/schemas/bindings`),
     retry: false,
   });
 }

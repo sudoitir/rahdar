@@ -114,27 +114,27 @@ K="/clusters/$C/kafka"
 say "API latency on $PERF_CLUSTER ($N calls, $N_HEAVY for the calls that read the cluster live)"
 measure "estate subscriptions" "$N" GET "/subscriptions?size=100"
 measure "cluster subscriptions" "$N" GET "/clusters/$C/subscriptions?size=100"
-measure "groups, first page (100)" "$N" GET "$K/groups?limit=100"
-measure "groups, largest page (500)" "$N" GET "$K/groups?limit=500"
+measure "groups, first page (100)" "$N" GET "$K/groups?size=100"
+measure "groups, largest page (500)" "$N" GET "$K/groups?size=500"
 if [ "$DRY_RUN" = 1 ]; then
-  measure "groups, a later cursor page" "$N" GET "$K/groups?limit=100&cursor=CURSOR"
+  measure "groups, a later cursor page" "$N" GET "$K/groups?size=100&cursor=CURSOR"
 else
-  cursor=$(api GET "$K/groups?limit=100" | json "d.get('next') or ''")
-  cursor=$(api GET "$K/groups?limit=100&cursor=$(enc "$cursor")" | json "d.get('next') or ''")
-  measure "groups, a later cursor page" "$N" GET "$K/groups?limit=100&cursor=$(enc "$cursor")"
+  cursor=$(api GET "$K/groups?size=100" | json "d.get('next') or ''")
+  cursor=$(api GET "$K/groups?size=100&cursor=$(enc "$cursor")" | json "d.get('next') or ''")
+  measure "groups, a later cursor page" "$N" GET "$K/groups?size=100&cursor=$(enc "$cursor")"
 fi
 measure "large group detail (40 topics)" "$N_HEAVY" GET "$K/groups/perf-big-group"
 measure "offset-reset preview (50 partitions)" "$N_HEAVY" POST "$K/groups/perf-wide-group/offsets:preview" '{"to":"earliest"}'
 measure "topic config" "$N" GET "$K/topics/perf-t-0001/config"
-measure "ACLs list" "$N" GET "$K/acls?limit=500"
-measure "transactions" "$N" GET "$K/transactions?limit=500"
+measure "ACLs list" "$N" GET "$K/acls?size=500"
+measure "transactions" "$N" GET "$K/transactions?size=500"
 measure "brokers" "$N" GET "$K/brokers"
 measure "browse a partition (50 records)" "$N" GET \
   "/clusters/$C/resources/kafka.topic/perf-t-0001/messages?partition=0&from=earliest&size=50"
 measure "backlog breakdown" "$N_HEAVY" GET \
   "/clusters/$C/subscriptions/kafka.group-topic/$(enc "perf-big-group/perf-t-0001")/backlog"
 
-say "bounded responses: asked for far more than the maximum"
+say "bounded responses: the largest page there is"
 bounded() { # label path count-expression
   [ "$DRY_RUN" = 1 ] && { printf '  %-34s %s\n' "$1" "$2"; return; }
   local n
@@ -142,9 +142,9 @@ bounded() { # label path count-expression
   printf '  %-34s %s items' "$1" "$n"
   if [ "$n" -le 500 ]; then echo "  ok (at most 500)"; else echo "  UNBOUNDED"; FAILED=1; fi
 }
-bounded "groups, limit=100000" "$K/groups?limit=100000" "len(d['items'])"
-bounded "ACLs, limit=100000" "$K/acls?limit=100000" "len(d['items'])"
-bounded "transactions, limit=100000" "$K/transactions?limit=100000" "len(d['items'])"
+bounded "groups, size=500" "$K/groups?size=500" "len(d['data'])"
+bounded "ACLs, size=500" "$K/acls?size=500" "len(d['data'])"
+bounded "transactions, size=500" "$K/transactions?size=500" "len(d['data'])"
 
 if [ "$DRY_RUN" != 1 ]; then
   printf '\n%-40s %8s %8s %8s %10s  %s\n' "call" "p50 ms" "p95 ms" "max ms" "bytes" "verdict"

@@ -39,7 +39,7 @@ export function CreateQueueForm({
   onClose,
 }: Readonly<{ clusterId: string; opened: boolean; onClose: () => void }>) {
   const vhosts = useVhosts(clusterId);
-  const names = vhosts.data?.pages.flatMap((p) => p.items.map((v) => v.name)) ?? [];
+  const names = vhosts.data?.pages.flatMap((p) => p.data.map((v) => v.name)) ?? [];
   const [formOpen, setFormOpen] = useState(true);
   const form = useForm<QueueForm>({
     initialValues: { vhost: '', name: '', type: 'quorum', durable: true, deliveryLimit: '', maxAge: '', arguments: [] },

@@ -24,7 +24,7 @@ public record HistoryPage<T>(
 
         @Schema(requiredMode = REQUIRED) boolean hasNext,
 
-        @Schema(nullable = true, description = "Pass as `after` for the page that follows; null on the last page.")
+        @Schema(nullable = true, description = CursorPage.NEXT)
         String next,
 
         @Schema(requiredMode = REQUIRED, description = "Read from a replica that may be a little behind.")
@@ -37,7 +37,7 @@ public record HistoryPage<T>(
     public static void requireReachable(ResourceQuery paging) {
         if ((long) paging.page() * paging.size() > MAX_OFFSET) {
             throw new IllegalArgumentException(
-                    "Page numbers reach the first %d rows. Narrow the time range, or pass `after` with the `next` of the previous page to read on."
+                    "Page numbers reach the first %d rows. Narrow the time range, or pass `cursor` with the `next` of the previous page to read on."
                             .formatted(MAX_OFFSET));
         }
     }
