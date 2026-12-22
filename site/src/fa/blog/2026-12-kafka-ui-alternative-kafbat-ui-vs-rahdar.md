@@ -73,7 +73,7 @@ Rahdar این را اضافه می‌کند: «آیا این شخص می‌دا�
 
 ## بیش از یک broker {#more-than-one-broker}
 
-اگر Kafka تنها broker شماست، از این بخش بگذرید. اگر نیست، احتمالاً همین نقطهٔ تصمیم است. Rahdar کلاسترهای Kafka، RabbitMQ و Artemis را در یک estate می‌گذارد، با سلامتی که روی یک مقیاس سنجیده می‌شود، و صفحه‌های مشترک (subscriptionها، destinationها، مرور، purge، audit، هشدارها) روی هر سیستم به زبان خود آن سیستم کار می‌کنند. یک quorum queue در RabbitMQ همان quorum queue نامیده می‌شود؛ یک consumer group که یک topic را می‌خواند «group on topic» است. آنچه سیستمی نمی‌تواند پنهان است، یا دیده می‌شود ولی غیرفعال است و دلیلش را می‌گوید. بیشتر در [مقایسهٔ Kafka، RabbitMQ و Artemis](/fa/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate).
+اگر Kafka تنها broker شماست، از این بخش بگذرید. اگر نیست، احتمالاً همین نقطهٔ تصمیم است. Rahdar کلاسترهای Kafka، RabbitMQ و Artemis را در یک estate می‌گذارد، با سلامتی که روی یک مقیاس سنجیده می‌شود، و صفحه‌های مشترک (subscriptionها، destinationها، مرور، purge، audit، هشدارها) روی هر سیستم به زبان خود آن سیستم کار می‌کنند. یک quorum queue در RabbitMQ همان quorum queue نامیده می‌شود؛ یک consumer group که یک topic را می‌خواند «group on topic» است. آنچه سیستمی نمی‌تواند پنهان است و Supported features آن را با دلیلش فهرست می‌کند. بیشتر در [مقایسهٔ Kafka، RabbitMQ و Artemis](/fa/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate).
 
 ## کجا Kafbat UI انتخاب بهتری است {#when-kafbat-ui-is-the-better-choice}
 
