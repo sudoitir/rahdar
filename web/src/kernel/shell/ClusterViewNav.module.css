@@ -1,4 +1,4 @@
-/* Clear of the cluster switcher above it: the group gap, the same space as between two groups. */
+/* The first label stands level with the page's title line. */
 .nav {
-  margin-block-start: var(--as-nav-group-gap);
+  margin-block-start: 0;
 }

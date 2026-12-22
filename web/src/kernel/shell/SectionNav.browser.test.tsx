@@ -110,7 +110,8 @@ describe('SectionNav in a real browser', () => {
       // Chromium's computed value of `justify-content: flex-start` is `flow-start`.
       expect(['flex-start', 'start', 'flow-start']).toContain(style.justifyContent);
       expect(style.textAlign).toBe('start');
-      expect(link.getBoundingClientRect().height).toBeGreaterThanOrEqual(36);
+      // --as-nav-row-h, 1.875rem: more than the 24 px a target needs (WCAG 2.5.8).
+      expect(link.getBoundingClientRect().height).toBe(30);
       expect(link.getBoundingClientRect().width).toBeGreaterThanOrEqual(nav.clientWidth - 24);
     }
     // Sentence case, and a long label is cut with an ellipsis rather than wrapped.

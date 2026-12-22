@@ -6,13 +6,16 @@
 .page {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-lg);
+  gap: var(--mantine-spacing-sm);
   min-inline-size: 0;
+  padding-block-end: var(--mantine-spacing-lg);
+  container: page / inline-size;
 }
 
 .page[data-fill] {
   flex: 1;
   min-block-size: 0;
+  padding-block-end: 0;
 }
 
 /* The last child never shrinks below a readable height: at 200% zoom the controls above a grid can take the whole

@@ -1,6 +1,6 @@
 # ADR-0250: The identity is iris on ink
 
-- **Status**: accepted
+- **Status**: superseded by [ADR-0286](0286-the-identity-is-the-lane-in-teal-and-overpass.md)
 - **Date**: 2026-12-06
 - **Deciders**: Mahdi Amirabdollahi
 

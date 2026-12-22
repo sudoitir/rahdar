@@ -4,26 +4,6 @@
    from its cssVariablesResolver. Dark is the base; light overrides.
    theme.contrast.test.ts measures every text token on every surface in both schemes. */
 
-/* The fallback faces carry the metrics of the real ones (measured from the font files against Arial
-   and Courier New), so the swap to the bundled face does not move the layout. */
-@font-face {
-  font-family: 'Atkinson Hyperlegible Next Fallback';
-  src: local('Arial'), local('Liberation Sans'), local('Helvetica');
-  size-adjust: 100%;
-  ascent-override: 98.4%;
-  descent-override: 31.6%;
-  line-gap-override: 0%;
-}
-
-@font-face {
-  font-family: 'Atkinson Hyperlegible Mono Fallback';
-  src: local('Courier New'), local('Liberation Mono');
-  size-adjust: 105.3%;
-  ascent-override: 93.4%;
-  descent-override: 30%;
-  line-gap-override: 0%;
-}
-
 :root {
   /* Surfaces (--as-surface, -raised, -sunken, -overlay) come from the theme's resolver, per scheme: the
      page, a raised card or field, the sidebar, canvases and code, and a menu or dialog. */
@@ -42,6 +22,11 @@
   --as-tracking-tight: -0.01em;
   --as-tracking-label: 0.04em;
 
+  /* The one number a page leads with; the sizes under it are the theme's: 12, 13, 14, 16 and 22 px. */
+  --as-font-size-figure: 2.75rem;
+  /* The name of a resource: the body face with a zero that is never read as an O. */
+  --as-font-name: 'Rahdar Name', var(--mantine-font-family);
+
   /* Icon sizes, mirrored by ICON in ui/icons.ts (theme.contrast.test.ts checks they agree). */
   --as-icon-xs: 0.75rem;
   --as-icon-sm: 0.875rem;
@@ -52,14 +37,16 @@
   --as-link: var(--mantine-color-anchor);
 
   /* The one accent: focus, selection, the primary action. The mark is the lighter step on dark and the fill
-     the same step in both schemes; the fill lifts on hover (iris-5), it does not darken. */
-  --as-accent: var(--mantine-color-iris-4);
-  --as-accent-fill: var(--mantine-color-iris-6);
-  --as-accent-fill-hover: var(--mantine-color-iris-5);
+     the same step in both schemes; the fill lifts on hover (teal-5), it does not darken. */
+  --as-accent: var(--mantine-color-teal-4);
+  --as-accent-fill: var(--mantine-color-teal-6);
+  --as-accent-fill-hover: var(--mantine-color-teal-5);
   /* A selected row is the accent tint, a hovered row a neutral step; they differ in lightness, so a
      selected row stays findable under the pointer (theme.contrast.test.ts). */
-  --as-selected: rgba(55, 106, 207, 0.32);
-  --as-row-hover: var(--as-surface-overlay);
+  --as-selected: rgba(34, 184, 207, 0.15);
+  --as-row-hover: #13222a;
+  /* The row open in a pane beside its list. */
+  --as-row-open: #1b2c34;
 
   /* Status semantics. Green is deliberately NOT here: in an ops console green
      is a word, not a brand colour, and "health is the absence of colour"
@@ -72,15 +59,15 @@
   /* Tones: a notice, a badge or a line of status is its text colour on its tinted background, with an
      edge. The edge is decoration (it is never the only boundary: a Notice mixes the text colour into it).
      Warning and danger differ in lightness, not hue alone; there is no green tone. */
-  --as-tone-info-fg: var(--mantine-color-lagoon-3);
-  --as-tone-info-bg: #09262b;
-  --as-tone-info-border: #16505a;
+  --as-tone-info-fg: var(--mantine-color-petrol-2);
+  --as-tone-info-bg: #121f26;
+  --as-tone-info-border: #2a3d45;
   --as-tone-warning-fg: var(--mantine-color-amber-4);
-  --as-tone-warning-bg: #2b1f0d;
-  --as-tone-warning-border: #63471c;
+  --as-tone-warning-bg: #2a210f;
+  --as-tone-warning-border: #5c4519;
   --as-tone-danger-fg: var(--mantine-color-signal-4);
-  --as-tone-danger-bg: #371818;
-  --as-tone-danger-border: #773736;
+  --as-tone-danger-bg: #33191a;
+  --as-tone-danger-border: #6e3431;
 
   /* Data freshness (ADR-0052). Live is a bright neutral mark, not a green pill:
      a screen that is working looks like every other working screen. Colour
@@ -101,7 +88,7 @@
   --as-axis-broken: var(--as-warning);
 
   /* Tables. */
-  --as-grid-header-bg: var(--mantine-color-default);
+  --as-grid-header-bg: var(--as-surface);
   --as-table-header-text: var(--as-text-dimmed);
   --as-grid-row-hover: var(--as-row-hover);
   --as-grid-num: var(--as-text);
@@ -110,13 +97,13 @@
      on its own, and it is never the only signal that a row is new — the row also
      enters at the head of the table and the tail's counter moves. Low enough alpha
      that the body text over it keeps its contrast (measured in theme.contrast.test.ts). */
-  --as-grid-row-fresh: rgba(55, 106, 207, 0.22);
+  --as-grid-row-fresh: rgba(34, 184, 207, 0.12);
   /* The shadow a sticky column casts on what scrolls beneath it; the row tint is layered over an
      opaque surface, so the sticky cell never shows what is behind it. */
   --as-sticky-shadow: 0.375rem 0 0.375rem -0.375rem rgba(0, 0, 0, 0.5);
   --as-skeleton: var(--mantine-color-dark-5);
   /* The selection column's width. */
-  --as-select-w: 2.5rem;
+  --as-select-w: 1.5rem;
 
   /* Density: compact by default, set on <html> by boot-prefs.js before the first paint. */
   --as-row-h: var(--as-row-h-compact);
@@ -130,14 +117,14 @@
 
   /* Navigation rows (the sidebar and every section list share them): one geometry, so a label and the
      heading above it start on the same edge. */
-  --as-nav-pad-inline: 1rem;
+  --as-nav-pad-inline: 0.75rem;
   /* The icon track a row leads with, and where a group heading's text starts: on a list of rows with no icon the
      heading's inset is the rows' own padding; the sidebar sets it past the icon track to the labels' edge. */
   --as-nav-icon-w: 1.125rem;
   --as-nav-heading-inset: var(--as-nav-pad-inline);
-  --as-nav-pad-block: 0.5rem;
-  --as-nav-row-h: 2.375rem;
-  --as-nav-group-gap: 1rem;
+  --as-nav-pad-block: 0.25rem;
+  --as-nav-row-h: 1.875rem;
+  --as-nav-group-gap: 0.75rem;
   /* How long a press must be held to confirm a destructive action. A function, not decoration, so
      reduced motion leaves it alone. */
   --as-hold-duration: 1500ms;
@@ -155,12 +142,12 @@
      keywords, strings, numbers and identifiers, and an identifier reads as body
      text on purpose so the eye lands on what the operator typed, not on syntax. */
   --as-code-bg: var(--as-surface-sunken);
-  --as-code-keyword: var(--mantine-color-iris-4);
-  --as-code-string: var(--mantine-color-lagoon-3);
+  --as-code-keyword: var(--mantine-color-teal-4);
+  --as-code-string: var(--mantine-color-petrol-3);
   --as-code-number: var(--mantine-color-orchid-3);
   --as-code-comment: var(--as-text-dimmed);
   /* Document editor (YAML, JSON): keys, and the rare anchor, alias or tag. */
-  --as-code-property: var(--mantine-color-iris-3);
+  --as-code-property: var(--mantine-color-teal-3);
   --as-code-meta: var(--mantine-color-orchid-4);
   /* Read-only code blocks (Shiki's CSS-variables theme, main.tsx) reuse the editor's roles: a key or
      keyword, a string or tag, a number or constant, an attribute or function name. Bare punctuation
@@ -231,19 +218,36 @@
   --xy-background-pattern-lines-color: var(--as-canvas-grid);
   --xy-background-pattern-cross-color: var(--as-canvas-grid);
 
+  /* The lane: what arrives, waits and leaves. The bed is the empty road and the load the body behind its edge
+     (decoration); the edge that says how much it is and the two roads are marks and hold 3:1 on the page. */
+  --as-lane-bed: #15242b;
+  --as-lane-load: var(--mantine-color-petrol-8);
+  --as-lane-edge: var(--mantine-color-petrol-4);
+  --as-lane-road: var(--mantine-color-petrol-6);
+  --as-lane-warning: var(--mantine-color-amber-5);
+  --as-lane-warning-edge: var(--mantine-color-amber-4);
+  --as-lane-danger: #e5604f;
+  /* Words on a load. */
+  --as-lane-ink: #0b1418;
+  /* The page's own measures: the title's line and the space on either side of the data. */
+  --as-title-h: 2.5rem;
+  --as-gutter: 2rem;
+  /* A row of a list that is read, not worked through: a table's row is --as-row-h. */
+  --as-list-row-h: 2rem;
+
   /* Misc chrome. */
   --as-alert-dot: var(--as-danger);
   --as-palette-bg: var(--as-surface-overlay);
 
   /* Charts (Phase 6, ADR-0033). Order encodes the house rule: the healthy
      series is the neutral one — colour enters only at --as-chart-4, "look
-     here". No series is the iris accent: --as-chart-2 is its own hue (orchid).
+     here". No series is the accent: --as-chart-2 is petrol, a clear step away from it, and --as-chart-3 orchid.
      Never a raw hex/Mantine shade literal in a chart component. */
   --as-chart-grid: var(--as-border);
   --as-chart-axis: var(--as-text-dimmed);
   --as-chart-1: var(--as-text);
-  --as-chart-2: var(--mantine-color-orchid-4);
-  --as-chart-3: var(--as-text-dimmed);
+  --as-chart-2: var(--mantine-color-petrol-5);
+  --as-chart-3: var(--mantine-color-orchid-4);
   --as-chart-4: var(--as-warning);
   --as-chart-threshold: var(--as-danger);
 
@@ -258,7 +262,7 @@
   /* Message search charts: a single series is the accent at about 60 %, so a bar chart is not the heaviest thing on the
      page; several series are distinct, desaturated hues that hold 3:1 against the surface in each scheme. */
   --as-series-single: color-mix(in srgb, var(--as-accent) 60%, transparent);
-  --as-series-1: var(--mantine-color-lagoon-4);
+  --as-series-1: var(--mantine-color-petrol-4);
   --as-series-2: var(--mantine-color-orchid-4);
   --as-series-3: var(--mantine-color-amber-4);
   --as-series-4: var(--as-text-dimmed);
@@ -271,35 +275,43 @@
    steps so a warning and a failure keep the 4.5:1 text floor on the light surfaces, and signal takes
    the darker of the two so the pair also differ in lightness (1.5:1), not in hue alone. */
 :root[data-mantine-color-scheme='light'] {
-  --as-border-strong: var(--mantine-color-gray-5);
-  --as-accent: var(--mantine-color-iris-6);
+  --as-border-strong: var(--mantine-color-gray-4);
+  --as-lane-bed: #e9f0f2;
+  --as-lane-load: var(--mantine-color-petrol-2);
+  --as-lane-edge: var(--mantine-color-petrol-6);
+  --as-lane-road: var(--mantine-color-petrol-5);
+  --as-lane-warning: #f0ac2e;
+  --as-lane-warning-edge: var(--mantine-color-amber-6);
+  --as-lane-danger: var(--mantine-color-signal-6);
+  --as-accent: var(--mantine-color-teal-7);
   --as-row-hover: var(--mantine-color-default-hover);
-  --as-selected: rgba(55, 106, 207, 0.16);
-  --as-tone-info-fg: var(--mantine-color-lagoon-7);
-  --as-tone-info-bg: var(--mantine-color-lagoon-0);
-  --as-tone-info-border: var(--mantine-color-lagoon-2);
+  --as-row-open: #e4edf0;
+  --as-selected: rgba(11, 114, 133, 0.15);
+  --as-tone-info-fg: var(--mantine-color-petrol-9);
+  --as-tone-info-bg: var(--mantine-color-petrol-0);
+  --as-tone-info-border: var(--mantine-color-petrol-2);
   --as-tone-warning-fg: var(--mantine-color-amber-7);
   --as-tone-warning-bg: var(--mantine-color-amber-0);
   --as-tone-warning-border: var(--mantine-color-amber-2);
   --as-tone-danger-fg: var(--mantine-color-signal-7);
   --as-tone-danger-bg: var(--mantine-color-signal-0);
   --as-tone-danger-border: var(--mantine-color-signal-2);
-  --as-grid-row-fresh: rgba(55, 106, 207, 0.1);
-  --as-sticky-shadow: 0.375rem 0 0.375rem -0.375rem rgba(10, 12, 16, 0.25);
+  --as-grid-row-fresh: rgba(11, 114, 133, 0.08);
+  --as-sticky-shadow: 0.375rem 0 0.375rem -0.375rem rgba(5, 16, 20, 0.25);
   --as-skeleton: var(--mantine-color-gray-2);
   --as-code-active-line: rgba(26, 31, 39, 0.05);
   --as-flow-minimap-mask: rgba(255, 255, 255, 0.6);
   --as-canvas-grid: var(--mantine-color-gray-3);
-  --as-chart-2: var(--mantine-color-orchid-6);
-  --as-series-1: var(--mantine-color-lagoon-6);
+  --as-chart-3: var(--mantine-color-orchid-6);
+  --as-series-1: var(--mantine-color-petrol-6);
   --as-series-2: var(--mantine-color-orchid-5);
   --as-series-3: var(--mantine-color-amber-6);
   /* Editor tokens are body text, so the AA 4.5:1 floor applies to all of them. The dark-scheme steps
      do not clear it on a light surface; these are the first steps down each ramp that do. */
-  --as-code-keyword: var(--mantine-color-iris-7);
-  --as-code-string: var(--mantine-color-lagoon-7);
+  --as-code-keyword: var(--mantine-color-teal-7);
+  --as-code-string: var(--mantine-color-petrol-7);
   --as-code-number: var(--mantine-color-orchid-7);
-  --as-code-property: var(--mantine-color-iris-9);
+  --as-code-property: var(--mantine-color-teal-9);
   --as-code-meta: var(--mantine-color-orchid-9);
   /* Inverted for a light surface: prominence is darkness here, not brightness. */
   --as-chart-seq-1: var(--mantine-color-orchid-6);
@@ -324,10 +336,32 @@
   outline-offset: var(--as-focus-offset);
 }
 
+/* A field in focus wears the same ring as a button or a row, not only another colour on its edge. */
+:root .mantine-Input-input:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: -0.0625rem;
+}
+
 /* A heading that takes focus only by script (a page that replaced the view moves the reader to its h1, a form's
    summary to its section) is not a control: the reader is told where they are, and no ring is drawn round a title. */
 :is(h1, h2, h3)[tabindex='-1']:focus {
   outline: none;
+}
+
+/* Every piece of code in the one monospace, not the browser's own. */
+:is(code, pre, kbd, samp) {
+  font-family: var(--mantine-font-family-monospace);
+}
+
+/* Mantine rules a table in a step of its own in the dark scheme, brighter than every other hairline. */
+:root .mantine-Table-table {
+  --table-border-color: var(--as-border);
+}
+
+/* A card has no gutter for a table to reach into (DataTable.module.css). */
+.mantine-Paper-root,
+.mantine-Card-root {
+  --as-grid-bleed: 0;
 }
 
 /* Fields. A labelled field keeps room under its input for one line of message, so a validation
@@ -354,6 +388,7 @@
    so a viewer who may not change a setting cannot read it (in the dark scheme the track all but disappears). The
    track keeps its edge, and an on switch keeps a fill, in the dimmed text colour rather than the accent: it reads as
    on, and as not for this reader to change. */
+:root .mantine-Switch-input:not(:checked) + .mantine-Switch-track,
 :root .mantine-Switch-input:disabled + .mantine-Switch-track {
   border: var(--as-border-w) solid var(--as-border-strong);
 }
@@ -445,6 +480,8 @@
 /* A dialog has an edge: on dark its surface is one step from the page under the overlay and the shadow does not show
    there, so without one the dialog ran into the dimmed page. */
 .mantine-Modal-content {
+  --mantine-color-body: var(--as-surface-overlay);
+
   border: var(--as-border-w) solid var(--as-border);
 }
 
@@ -489,6 +526,11 @@
   }
 }
 
+/* The shell's own rules are the hairline of every other division. */
+:root .mantine-AppShell-root {
+  --app-shell-border-color: var(--as-border);
+}
+
 html,
 body,
 #root {
@@ -497,4 +539,18 @@ body,
 
 body {
   margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Every character is drawn: Overpass joins "ffi", "fi" and "fl" into one shape, which takes one column of the monospace
+   and hides letters of a key or a name. Everything inherits it, a plugin's own elements included, but a control: the
+   browser resets its font. */
+body,
+:is(button, input, optgroup, select, textarea) {
+  font-variant-ligatures: none;
+}
+
+/* The primary action wears the corners of the mark: round where the road bends, square where it leaves. */
+.mantine-Button-root:is(:not([data-variant]), [data-variant='filled']) {
+  border-radius: 0.5rem 0.125rem;
 }

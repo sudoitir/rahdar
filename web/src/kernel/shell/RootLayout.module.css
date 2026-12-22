@@ -27,6 +27,21 @@
   flex-direction: column;
 }
 
+/* One gutter for every page, on the start edge of the title and the end edge of the data. */
+.main > * {
+  --as-grid-bleed: 1;
+
+  padding-inline: var(--as-gutter);
+}
+
+.lockup {
+  display: block;
+}
+
+.symbol {
+  fill: var(--as-accent);
+}
+
 .main:has([data-fill]) {
   block-size: 100dvh;
 }
@@ -37,13 +52,14 @@
    place side shrinks and truncates. */
 .header {
   display: grid;
-  /* The two sides are equal and the search is fixed by the grid, not by its neighbours: an indicator arriving in the
-     status zone changes nothing of the search or the place zone. */
-  grid-template-columns: minmax(0, 1fr) minmax(16rem, 30rem) minmax(0, 1fr);
+  /* The two sides are equal and the search is fixed by the window, not by its neighbours: an indicator arriving in the
+     status zone changes nothing of the search or the place zone. A narrower window takes from the search first, so the
+     switcher and the controls stay whole. */
+  grid-template-columns: minmax(0, 1fr) clamp(12rem, 100vw - 53rem, 22rem) minmax(max-content, 1fr);
   align-items: center;
   gap: var(--mantine-spacing-md);
   block-size: 100%;
-  padding-inline: var(--mantine-spacing-md);
+  padding-inline: 1rem var(--as-gutter);
 }
 
 .headerCentre {
@@ -69,17 +85,22 @@
    200% zoom the name is not drawn and the mark stands alone. */
 .headerStart > .brand {
   flex: none;
+  margin-inline-end: var(--mantine-spacing-sm);
+}
+
+/* Where there is room for it, the place starts on the page's own start edge, so the switcher and the title under it share
+   one line. In a narrower window the brand is as wide as its name, and the room is the switcher's. */
+@media (width >= 75rem) {
+  .headerStart > .brand {
+    inline-size: calc(var(--as-nav-w) + var(--as-gutter) - 1rem - var(--mantine-spacing-xs));
+    margin-inline-end: 0;
+  }
 }
 
 .headerStart > .context {
   display: flex;
   flex: 0 1 auto;
   min-inline-size: 0;
-}
-
-.headerStart > .placeDivider {
-  block-size: 1.25rem;
-  align-self: center;
 }
 
 /* The brand is the way to the last place: the product's mark and name, one link that looks like the text it is. */
@@ -89,8 +110,6 @@
   gap: var(--mantine-spacing-xs);
   min-inline-size: 0;
   padding-block: calc(var(--mantine-spacing-xs) / 2);
-  padding-inline: var(--mantine-spacing-xs);
-  margin-inline-start: calc(var(--mantine-spacing-xs) * -1);
   border-radius: var(--mantine-radius-sm);
   color: inherit;
   text-decoration: none;
@@ -126,6 +145,7 @@
 /* The indicators (a firing count, a plugin's attention, an update) lead the zone, next to the search. */
 .indicators {
   display: flex;
+  white-space: nowrap;
   align-items: center;
   gap: var(--mantine-spacing-sm);
   min-inline-size: 0;
@@ -153,7 +173,7 @@
   padding-inline: var(--mantine-spacing-xs);
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--mantine-radius-sm);
-  background: var(--as-surface-raised);
+  background: transparent;
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-sm);
   transition:
@@ -184,20 +204,32 @@
   white-space: nowrap;
 }
 
-/* 200% zoom is a 640px layout. The search field's minimum width then squeezes the brand and wraps the
+/* 200% zoom is a 640 to 720px layout, and up to 52rem the three zones do not fit whole. The search field's minimum width then squeezes the brand and wraps the
    firing count onto a second line, which pushes the page. The words go; the icon and the shortcut stay.
    The header becomes one row of three blocks with the free space between the search and the status zone, so an
    indicator arriving there (a firing count, a plugin's attention) takes from that space and moves nothing else:
    the place and the search hold still, and only when the space is gone does the place zone truncate. */
-@media (max-width: 40rem) {
+@media (max-width: 52rem) {
   .header {
     display: flex;
   }
 
+  /* The mark stands alone, so the place keeps its name. */
+  .headerStart > .brand {
+    inline-size: 1.5rem;
+    margin-inline-end: 0.5rem;
+    overflow: hidden;
+  }
+
+  .lockup {
+    flex: none;
+  }
+
   /* The place zone holds one width whatever the switcher shows (loading, the estate, a cluster's name), so the search
-     after it never moves; a longer name truncates inside it, and it gives way only if the status zone needs it. */
+     after it never moves; a longer name truncates inside it, and it gives way only if the status zone needs it. What
+     it leaves is room for the search and for the status zone with its indicators. */
   .headerStart {
-    flex: 0 1 10rem;
+    flex: 0 1 min(18rem, 100vw - 27rem);
   }
 
   .headerCentre {
@@ -212,8 +244,7 @@
     flex: 1 1 auto;
   }
 
-  .searchText,
-  .brandName {
+  .searchText {
     display: none;
   }
 }
@@ -228,7 +259,12 @@
    it reads, and the sticky group headings and the footer take the same one through --as-nav-surface. */
 .navbar {
   /* A group heading's text starts on the rows' labels, past the icon track they lead with. */
-  --as-nav-heading-inset: calc(var(--as-nav-pad-inline) + var(--as-nav-icon-w) + var(--mantine-spacing-sm));
+  --as-nav-heading-inset: var(--as-nav-pad-inline);
+  /* A cluster has about 24 views in five groups, and all of them are in sight in a window 900 px tall. */
+  --as-nav-row-h: 1.75rem;
+  --as-nav-pad-block: 0.125rem;
+  --as-nav-group-gap: 0.5rem;
+  --as-nav-heading-pad: 0.125rem;
   --as-nav-surface: var(--as-surface-sunken);
   --mantine-color-body: var(--as-nav-surface);
 
@@ -236,8 +272,17 @@
   border-inline-end: var(--as-border-w) solid var(--as-border);
 }
 
-/* The sidebar's own control is the last row, under a hairline: one row on the rows' own geometry. */
+/* A laptop's window, about 800 px tall: the rows close up to the smallest target there is, and all of them stay in sight. */
+@media (max-height: 54rem) {
+  .navbar {
+    --as-nav-row-h: 1.5rem;
+    --as-nav-pad-block: 0;
+    --as-nav-group-gap: 0.25rem;
+    --as-nav-heading-pad: 0;
+  }
+}
+
+/* The sidebar's own control is the last row, on the rows' own geometry, apart from them at the sidebar's foot. */
 .navFooter {
-  border-block-start: var(--as-border-w) solid var(--as-border);
   padding-block-start: var(--mantine-spacing-xs);
 }

@@ -103,7 +103,7 @@ const SIZE_PROPS = /^(?:fw|fz|lh|size|gap|w|h|maw|mah|miw|mih|[pm][xytblrse]?)$/
 /** A string length that is not zero, such as "12px" or "0.75rem". */
 const STRING_LENGTH = /^-?(?:\d*\.\d+|[1-9]\d*)(?:px|rem|em)$/;
 const COLOUR_NAMES =
-  /^(?:dark|gray|grey|red|pink|grape|violet|indigo|blue|cyan|teal|green|lime|yellow|orange|ink|iris|amber|signal|lagoon|orchid|graphite|cobalt)(?:\.\d)?$/;
+  /^(?:dark|gray|grey|red|pink|grape|violet|indigo|blue|cyan|teal|green|lime|yellow|orange|ink|petrol|iris|amber|signal|lagoon|orchid|graphite|cobalt)(?:\.\d)?$/;
 
 function attributeText(attribute: JsxAttribute): string | undefined {
   const init = attribute.initializer;
@@ -230,6 +230,18 @@ describe('the design-system guard', () => {
       '5 tsx-skeleton-loader <Skeleton />',
       '6 tsx-coloured-alert <Text role="alert" color="var(--as-danger)">',
     ]);
+  });
+
+  it('finds the colour names that are kept for installed plugins only', () => {
+    const seeded = 'export const A = () => <Text c="iris"><Badge color="lagoon.4" /></Text>;';
+    const found = tsxViolations(join(SRC, 'features/seeded.tsx'), seeded).map((v) => v.text);
+    expect(found).toEqual(['c="iris"', 'color="lagoon.4"']);
+
+    // By any other road too, such as a variable in theme.css: only the theme, which declares them, says the names.
+    const named = files(SRC, (name) => /\.(?:css|tsx?)$/.test(name) && !/\.test\.tsx?$/.test(name))
+      .filter((path) => rel(path) !== 'src/theme.ts')
+      .filter((path) => /\b(?:iris|lagoon)\b/.test(readFileSync(path, 'utf8')));
+    expect(named.map(rel)).toEqual([]);
   });
 
   const violations = scan();

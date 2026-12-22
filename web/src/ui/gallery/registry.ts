@@ -157,8 +157,17 @@ export const GALLERY = [
     'Page structure',
     'shell',
     [],
-    'The shell draws the trail above the h1; the last crumb is the current page.',
+    'The shell draws the cluster before the h1, on its line, as the way back to it.',
     states('default|Default'),
+  ),
+  part(
+    'split',
+    'Split and DetailHead',
+    'Page structure',
+    'ui',
+    ['Split', 'DetailHead'],
+    'A list and what its open row holds, side by side, each scrolling on its own; a narrow window shows a pane the reader opened over the list.',
+    states('closed|Closed', 'open|Open'),
   ),
   part(
     'section',
@@ -221,6 +230,30 @@ export const GALLERY = [
     states('tones|Tones'),
   ),
   part(
+    'lane',
+    'Lane',
+    'Data',
+    'ui',
+    ['Lane', 'WideLane', 'LaneAxis'],
+    'What arrives, waits and leaves, on one scale of powers of ten: an amount is as long in every lane, colour is only for what is wrong, and the reading is in words.',
+    states(
+      'quiet|Working',
+      'trouble|Growing, and with nobody to consume',
+      'paused|Paused',
+      'unknown|Empty and not reported',
+      'wide|Wide, with a part and its scale',
+    ),
+  ),
+  part(
+    'node-glyph',
+    'NodeGlyph',
+    'Data',
+    'ui',
+    ['NodeGlyph'],
+    'A node as one tile: full while it serves, an outline while it stands by, crossed out when it does not answer, with its words beside it.',
+    states('states|Every state'),
+  ),
+  part(
     'health-summary',
     'HealthSummary',
     'Data',
@@ -274,6 +307,15 @@ export const GALLERY = [
     ['Sparkline'],
     'A trend in the neutral stroke with no fill or animation; a missing sample is a gap, and the reading is in words.',
     states('default|Default', 'gaps|With gaps', 'too-few|Too few samples'),
+  ),
+  part(
+    'time-chart',
+    'TimeChart',
+    'Data',
+    'shell',
+    [],
+    'One measure over time: each line is named at its end, a stretch with no samples says so, and the pointer or the arrow keys read a moment.',
+    states('default|Default', 'trouble|In and out, with where trouble began', 'none|No samples'),
   ),
   part(
     'activity-list',
@@ -663,7 +705,7 @@ export interface TokenEntry {
 }
 
 /** The ramps of the palette, from step 0 to 9. `gray` is the ink ramp. */
-export const COLOUR_RAMPS = ['iris', 'gray', 'dark', 'lagoon', 'amber', 'signal', 'orchid'] as const;
+export const COLOUR_RAMPS = ['teal', 'gray', 'dark', 'petrol', 'amber', 'signal', 'orchid'] as const;
 export const RAMP_STEPS = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 export const TOKEN_SECTIONS = {
@@ -682,6 +724,7 @@ export const TOKEN_SECTIONS = {
     '--as-accent-fill-hover|The primary button fill under the pointer.',
     '--as-selected|A selected row.',
     '--as-row-hover|A row under the pointer.',
+    '--as-row-open|The row open in a pane beside its list.',
   ),
   tones: tokens(
     '--as-ok|A healthy state; quiet, at text colour.',
@@ -706,6 +749,8 @@ export const TOKEN_SECTIONS = {
     '--as-font-size-md|Body.',
     '--as-font-size-lg|Lead text.',
     '--as-font-size-xl|Display figures.',
+    '--as-font-size-figure|The one number a page leads with.',
+    '--as-font-name|The name of a resource, with a zero that is never read as an O.',
     '--as-font-weight-regular|Body.',
     '--as-font-weight-medium|Labels.',
     '--as-font-weight-strong|Headings and emphasis.',

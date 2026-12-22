@@ -32,14 +32,15 @@ describe('PageHeader', () => {
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
   });
 
-  it('draws the trail above the h1', () => {
+  it('draws the trail before the h1, in one landmark', () => {
     renderWithProviders(
-      <PageTrail value={<nav aria-label="Breadcrumb">Estate</nav>}>
+      <PageTrail value={<a href="/clusters/c1">orders-prod</a>}>
         <PageHeader title="Queues" />
       </PageTrail>,
     );
     const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
     const title = screen.getByRole('heading', { level: 1 });
+    expect(trail).toHaveTextContent('orders-prod');
     expect(trail.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
@@ -49,10 +50,15 @@ describe('PageHeader', () => {
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
   });
 
-  it('wraps by content size on both axes, without a breakpoint', () => {
-    expect(css).toMatch(/\.meta\s*{[^}]*flex-wrap:\s*wrap/);
+  it('announces no empty trail outside a cluster', () => {
+    renderWithProviders(<PageHeader title="Queues" />);
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeEmptyDOMElement();
+    expect(css).toMatch(/\.trail:empty\s*{[^}]*display:\s*none/);
+  });
+
+  it("wraps by content size: the actions leave the title's line before anything is cut", () => {
     expect(css).toMatch(/\.row\s*{[^}]*flex-wrap:\s*wrap/);
+    expect(css).toMatch(/\.path\s*{[^}]*flex-wrap:\s*wrap/);
     expect(css).toMatch(/\.actions\s*{[^}]*flex-wrap:\s*wrap/);
-    expect(css).not.toMatch(/@media/);
   });
 });

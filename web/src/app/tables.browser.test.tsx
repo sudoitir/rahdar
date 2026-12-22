@@ -309,11 +309,9 @@ describe('the subscriptions table in a 1280 px window', () => {
   // Two operators' screens differ by a scroll bar or a wider figure; the table is sized to hold both with room over.
   const SPARE = 16;
 
-  it('shows every column but the lowest-priority ones, whole, with 16 px to spare', async () => {
+  it('shows the same columns, whole, with 16 px to spare', async () => {
     const m = await mount(view, 'normal', contentWidth(1280) - SPARE);
-    // Backlog is a character wider than Depth was: with a scroll bar's width to spare, the lowest-priority
-    // column, Scheduled, is the one left out. With none to spare it still fits (the test above).
-    expect(visibleIds(view, m.grid)).toEqual(view.visible1280.filter((id) => id !== 'scheduled'));
+    expect(visibleIds(view, m.grid)).toEqual(view.visible1280);
     expect(overflows(m.scroller), `scrollWidth ${m.scroller.scrollWidth} > clientWidth ${m.scroller.clientWidth}`).toBe(
       false,
     );

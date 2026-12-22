@@ -1,0 +1,14 @@
+.node {
+  flex: none;
+  fill: none;
+  stroke: var(--as-lane-edge);
+  stroke-width: 1.5;
+}
+
+.node[data-state='serving'] {
+  fill: var(--as-lane-edge);
+}
+
+.node[data-state='silent'] {
+  stroke: var(--as-danger);
+}

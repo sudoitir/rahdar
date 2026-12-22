@@ -53,7 +53,7 @@ const ARTEMIS_ONLY: string[] = [FEATURE.routing, FEATURE.routingManage, FEATURE.
 const KINDS_LACK: Record<(typeof SYSTEMS)[number], string[]> = {
   artemis: [],
   activemq: [],
-  kafka: [FEATURE.resourcesConnections],
+  kafka: [FEATURE.resourcesConnections, FEATURE.transfersToQueues, FEATURE.messagesMove, FEATURE.messagesDelete],
   rabbitmq: [FEATURE.resourcesProducers, FEATURE.deadLetters, FEATURE.transfers],
 };
 

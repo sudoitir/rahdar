@@ -7,7 +7,8 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import classes from './ChartPanel.module.css';
 
 /** Every metric plot is this tall, whatever it is currently able to show. */
-export const CHART_HEIGHT = '13.75rem';
+export const CHART_HEIGHT_PX = 220;
+export const CHART_HEIGHT = `${CHART_HEIGHT_PX / 16}rem`;
 
 /** What stands in for the plot: the failure, the loading placeholder, or the empty statement. */
 function chartNotice(

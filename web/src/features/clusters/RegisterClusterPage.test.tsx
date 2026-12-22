@@ -34,11 +34,11 @@ describe('RegisterClusterPage', () => {
     expect(screen.queryByLabelText(/Broker management URL/)).not.toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Apache Kafka/ })).toBeChecked();
     expect(router.state.location.pathname).toBe('/clusters/new');
-    // An estate page, under Clusters: the estate's sidebar and its trail, not a cluster's views.
+    // An estate page, under Clusters: the estate's sidebar says so, not a cluster's views.
     const estate = screen.getByRole('navigation', { name: 'Estate' });
     expect(within(estate).getByRole('link', { name: 'Clusters' })).toHaveAttribute('aria-current', 'page');
     expect(screen.queryByRole('navigation', { name: 'Cluster views' })).not.toBeInTheDocument();
-    expect(within(screen.getByRole('navigation', { name: 'Breadcrumb' })).getByText('Clusters')).toBeInTheDocument();
+    expect(within(estate).getByRole('link', { name: 'Clusters' })).toHaveAttribute('href', '/clusters');
   });
 
   it('shows the Artemis form for Artemis, with no bootstrap field', async () => {

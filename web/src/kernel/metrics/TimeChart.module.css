@@ -1,0 +1,115 @@
+.root {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.root > svg {
+  display: block;
+}
+
+.root > svg:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+.none {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
+}
+
+.grid {
+  stroke: var(--as-chart-grid);
+}
+
+.tick {
+  fill: var(--as-text-dimmed);
+  font-size: var(--as-font-size-xs);
+}
+
+.hatch {
+  stroke: var(--as-border-strong);
+  stroke-width: 0.75;
+}
+
+/* On the lines of the chart, so it carries the page behind it. */
+.gapLabel {
+  fill: var(--as-text-dimmed);
+  stroke: var(--as-surface);
+  stroke-width: 4;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: var(--as-font-size-xs);
+}
+
+.line {
+  fill: none;
+  stroke: var(--as-chart-2);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.line[data-weight='strong'] {
+  stroke: var(--as-text);
+  stroke-width: 1.75;
+}
+
+.area {
+  fill: color-mix(in srgb, var(--as-lane-load) 45%, transparent);
+}
+
+/* What came in and did not go out: the one patch of colour in the chart. */
+.lost {
+  fill: var(--as-lane-warning);
+}
+
+.mark {
+  stroke: var(--as-danger);
+}
+
+.markLabel {
+  fill: var(--as-danger);
+  font-size: var(--as-font-size-xs);
+  font-weight: var(--as-font-weight-medium);
+}
+
+.name {
+  fill: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
+  font-weight: var(--as-font-weight-medium);
+}
+
+.word {
+  font-weight: var(--as-font-weight-regular);
+}
+
+.name[data-weight='strong'] {
+  fill: var(--as-text);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.cross {
+  stroke: var(--as-border-strong);
+}
+
+.dot {
+  fill: var(--as-text);
+  stroke: var(--as-surface);
+  stroke-width: 1.5;
+}
+
+.readout {
+  position: absolute;
+  inset-block-start: 1rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0.25rem 0.5rem;
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-control);
+  background: var(--as-surface-overlay);
+  font-size: var(--as-font-size-xs);
+  line-height: var(--mantine-line-height-lg);
+  white-space: nowrap;
+  pointer-events: none;
+}

@@ -2,18 +2,13 @@
   margin-block-start: var(--as-nav-group-gap);
 }
 
-/* On the same start edge as the labels of the rows under it: the inset is the rows' padding, plus their icon track
-   where they have one (the sidebar sets it). The eyebrow style: quiet, small, medium weight, tracked, and
-   uppercase, so it reads as a label for the group and never as a row. */
+/* Quiet, small, in sentence case, on the start edge of the rows under it. */
 .heading {
   display: block;
   margin: 0;
-  padding-block: var(--mantine-spacing-xs);
+  padding-block: var(--as-nav-heading-pad, var(--mantine-spacing-xs));
   padding-inline: var(--as-nav-heading-inset) var(--as-nav-pad-inline);
   font-size: var(--mantine-font-size-xs);
-  font-weight: var(--as-font-weight-medium);
-  letter-spacing: var(--as-tracking-label);
-  text-transform: uppercase;
   color: var(--as-text-dimmed);
 }
 

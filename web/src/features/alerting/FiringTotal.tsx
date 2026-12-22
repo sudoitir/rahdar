@@ -11,9 +11,11 @@ import classes from './Alerting.module.css';
 export function FiringTotal() {
   const counts = useFiringCounts();
   const total = (counts.data ?? []).reduce((sum, c) => sum + c.firing, 0);
+  const words = `${total} ${total === 1 ? 'alert' : 'alerts'}`;
+  // The name starts with the words on the screen, so a reader who says them reaches the link (WCAG 2.5.3).
   return total > 0 ? (
-    <Link to="/alerts" className={classes.firingTotal} aria-label={`${total} firing: open Alerts`}>
-      <StatusBadge tone="danger">{`${total} firing`}</StatusBadge>
+    <Link to="/alerts" className={classes.firingTotal} aria-label={`${words} firing: open Alerts`}>
+      <StatusBadge tone="danger">{words}</StatusBadge>
     </Link>
   ) : null;
 }

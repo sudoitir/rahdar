@@ -29,6 +29,7 @@ export const tokens = {
   accentFillHover: '--as-accent-fill-hover',
   selected: '--as-selected',
   rowHover: '--as-row-hover',
+  rowOpen: '--as-row-open',
   focusRing: '--as-focus-ring',
   focusOffset: '--as-focus-offset',
   // Status and tones
@@ -53,6 +54,8 @@ export const tokens = {
   fontSizeMd: '--as-font-size-md',
   fontSizeLg: '--as-font-size-lg',
   fontSizeXl: '--as-font-size-xl',
+  fontSizeFigure: '--as-font-size-figure',
+  fontName: '--as-font-name',
   fontWeightRegular: '--as-font-weight-regular',
   fontWeightMedium: '--as-font-weight-medium',
   fontWeightStrong: '--as-font-weight-strong',

@@ -3,14 +3,16 @@ import { IconChecklist, IconInbox, IconLayoutDashboard, IconShieldLock } from '@
 import { useLocation } from '@tanstack/react-router';
 
 import type { EstateNavContribution, RahdarFeature } from '../feature.ts';
-import { InboxBadge } from '../inbox/InboxBadge.tsx';
 import { useFeatures } from '../features.ts';
 import { ESTATE_NAV_GROUPS, type EstateNavGroupId } from './estateGroups.ts';
 
-/** The estate's own pages, which the shell owns rather than a feature (ADR-0235). */
+/**
+ * The estate's own pages, which the shell owns rather than a feature (ADR-0235). Inbox has no count here: the header
+ * holds it on every page.
+ */
 export const KERNEL_ESTATE_NAV: readonly EstateNavContribution[] = [
   { group: 'overview', order: 0, label: 'Dashboard', icon: IconLayoutDashboard, path: '' },
-  { group: 'activity', order: 10, label: 'Inbox', icon: IconInbox, path: 'inbox', hotkey: 'i', Badge: InboxBadge },
+  { group: 'activity', order: 10, label: 'Inbox', icon: IconInbox, path: 'inbox', hotkey: 'i' },
   { group: 'activity', order: 20, label: 'Operations', icon: IconChecklist, path: 'operations' },
   {
     group: 'administration',

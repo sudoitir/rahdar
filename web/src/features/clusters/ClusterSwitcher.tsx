@@ -18,6 +18,7 @@ import { useCan } from '../../kernel/auth/useCan.ts';
 import { sameViewOn, useCurrentView } from '../../kernel/nav/currentView.ts';
 import { useLastPlace } from '../../kernel/shell/lastPlace.ts';
 import { useTitleParts } from '../../kernel/shell/pageTitle.ts';
+import { NodeGlyph } from '../../ui/lane/NodeGlyph.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { useTruncated } from '../../ui/useTruncated.ts';
 import {
@@ -62,11 +63,14 @@ const colourOf = (environment: EnvironmentView) => environment.colour ?? 'var(--
 function Health({
   level,
   word: said,
+  silent = false,
   compact = false,
-}: Readonly<{ level: ClusterSummary['health']; word?: string; compact?: boolean }>) {
+}: Readonly<{ level: ClusterSummary['health']; word?: string; silent?: boolean; compact?: boolean }>) {
   const { word, Icon, tone } = HEALTH[level];
+  // The page under the trigger says in words which node is silent; here its mark is enough, and the label says the rest.
+  if (silent && compact) return <NodeGlyph state="silent" />;
   return (
-    <span className={styles.health} data-tone={tone}>
+    <span className={styles.health} data-tone={silent ? 'danger' : tone}>
       <Icon className={styles.icon} aria-hidden />
       <span className={compact && level === 'OK' ? styles.secondary : undefined}>{said ?? word}</span>
     </span>
@@ -123,29 +127,24 @@ const ENVIRONMENT_WORDS = 16;
 export interface FaceHealth {
   level: ClusterSummary['health'];
   word?: string;
+  /** A node does not answer, which is red on every screen whatever level the cluster is at. */
+  silent?: boolean;
 }
 
 function clusterFace({ cluster, environment }: Entry, health: FaceHealth): Face {
-  const word = health.word ?? HEALTH[health.level].word;
+  const word = health.word ?? `${HEALTH[health.level].word}${health.silent ? ', a node does not answer' : ''}`;
   const parts = [`Cluster ${cluster.name}`, environment?.name, nodes(cluster.nodeCount), word];
   const showEnvironment = environment !== null && environment.name.length <= ENVIRONMENT_WORDS;
   return {
     label: `${parts.filter(Boolean).join(', ')}. Switch cluster`,
     content: (
       <>
-        {environment ? <Swatch environment={environment} /> : null}
+        {environment?.colour ? <Swatch environment={environment} /> : null}
         <Name text={cluster.name} />{' '}
         {environment && showEnvironment ? (
-          <>
-            <span className={`${styles.dim} ${styles.environmentName} ${styles.secondary}`}>{environment.name}</span>
-            {/* Between the environment and the count only: with no environment nothing is left dangling. */}
-            <span className={`${styles.dim} ${styles.secondary}`} aria-hidden>
-              ·
-            </span>{' '}
-          </>
-        ) : null}
-        <span className={`${styles.dim} ${styles.count} ${styles.secondary}`}>{nodes(cluster.nodeCount)}</span>{' '}
-        <Health level={health.level} word={health.word} compact />
+          <span className={`${styles.dim} ${styles.environmentName} ${styles.secondary}`}>{environment.name}</span>
+        ) : null}{' '}
+        {health.level === 'OK' ? null : <Health {...health} compact />}
       </>
     ),
   };
@@ -231,7 +230,7 @@ export function ClusterSwitcher() {
   let health: FaceHealth | undefined;
   if (entry) {
     if (detail.isError) health = { level: 'UNKNOWN', word: 'Health unknown' };
-    else health = { level: detailLevel() ?? entry.cluster.health };
+    else health = { level: detailLevel() ?? entry.cluster.health, silent: entry.cluster.reachability === 'PARTIAL' };
   }
 
   let face: Face = { label: 'All clusters. Switch cluster', content: ESTATE_NAME };
@@ -385,7 +384,7 @@ export function ClusterSwitcher() {
                       {cluster.id === current?.id ? <IconCheck className={styles.icon} aria-hidden /> : null}
                       <span className={`${styles.dim} ${styles.count}`}>{nodes(cluster.nodeCount)}</span>
                     </span>
-                    <Health level={cluster.health} />
+                    <Health level={cluster.health} silent={cluster.reachability === 'PARTIAL'} />
                   </span>
                 </Combobox.Option>
               ))}

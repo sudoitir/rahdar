@@ -1,6 +1,6 @@
 # ADR-0251: The shell and the page parts take the iris-ink identity
 
-- **Status**: accepted
+- **Status**: accepted, amended by [ADR-0286](0286-the-identity-is-the-lane-in-teal-and-overpass.md)
 - **Date**: 2026-12-06
 - **Deciders**: Mahdi Amirabdollahi
 - **Amends**: ADR-0163 (the page parts), ADR-0188 (navigation)

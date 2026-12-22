@@ -23,10 +23,12 @@
 
 .toolbar {
   display: flex;
+  /* Never squeezed by the grid under it: a second line of controls is drawn whole. */
+  flex: none;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: var(--mantine-spacing-sm);
+  gap: var(--mantine-spacing-sm) var(--mantine-spacing-xl);
   min-inline-size: 0;
   /* The height of an extra-small control, such as the pager, held before it is drawn. */
   min-block-size: var(--as-control-h-xs);
@@ -43,22 +45,57 @@
   gap: var(--mantine-spacing-sm);
 }
 
+.toolbarStart {
+  flex: 1 1 0;
+}
+
 .toolbarEnd {
-  flex: 1 1 auto;
+  flex: 0 0 auto;
   justify-content: flex-end;
 }
 
-/* The Columns control's space is reserved, so nothing around it moves when a count appears. */
 .columnsButton {
-  min-inline-size: 7.5rem;
+  padding-inline: 0.625rem;
 }
 
 .columnsCount {
-  display: inline-block;
-  min-inline-size: 2ch;
-  margin-inline-start: var(--mantine-spacing-xs);
-  text-align: end;
+  margin-inline-start: 0.375rem;
+  color: var(--as-text-dimmed);
+  font-weight: var(--as-font-weight-regular);
   font-variant-numeric: tabular-nums;
+}
+
+/* Beside an open pane the list keeps its controls on one line: the icon alone, whose name is still read. */
+@container list (inline-size < 42rem) {
+  .columnsButton {
+    padding-inline: 0.5rem;
+  }
+
+  .columnsWord {
+    position: absolute;
+    inline-size: var(--as-border-w);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  .columnsCount {
+    margin-inline-start: 0.25rem;
+  }
+
+  .toolbar {
+    column-gap: var(--mantine-spacing-sm);
+  }
+}
+
+/* At 200% zoom the count alone names the button, which a reader hears in full. */
+@container list (inline-size < 38rem) {
+  .columnsButton:has(.columnsCount) :global(.mantine-Button-section) {
+    display: none;
+  }
+
+  .columnsButton .columnsCount {
+    margin-inline-start: 0;
+  }
 }
 
 .columnsPanel {
@@ -113,12 +150,10 @@
   flex: 1 1 auto;
   min-block-size: 0;
   max-block-size: 100dvh;
-  max-inline-size: 100%;
   overflow: auto;
   scrollbar-gutter: stable;
   overscroll-behavior-inline: contain;
-  border: var(--as-border-w) solid var(--as-border);
-  border-radius: var(--mantine-radius-md);
+  scrollbar-width: thin;
   background: var(--as-surface);
   font-size: var(--mantine-font-size-sm);
 }
@@ -149,8 +184,34 @@
   grid-template-columns: var(--as-cols);
   box-sizing: border-box;
   block-size: var(--as-row-h);
-  border-block-end: var(--as-border-w) solid var(--as-border);
   background: var(--row-tint);
+}
+
+/* The hairline under a row starts where its data does, past the boxes that stand in the page's gutter. */
+.row::after {
+  content: '';
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: var(--line-start, var(--as-cell-pad)) 0;
+  block-size: var(--as-border-w);
+  background: var(--as-border);
+  pointer-events: none;
+  /* Over the pinned cells too, which paint their own surface. */
+  z-index: calc(var(--as-z-sticky) + 2);
+}
+
+/* A grid's first value stands on the page's own start edge: the padding, and the boxes when it has them, go out into
+   the gutter, and the scroll bar into the other one. Only where there is a gutter: the shell sets --as-grid-bleed to 1
+   on the page, and a card or a section list back to 0. */
+.scroll {
+  margin-inline: calc(var(--as-cell-pad) * -1 * var(--as-grid-bleed, 0))
+    calc(var(--as-scrollbar, 0rem) * -1 * var(--as-grid-bleed, 0));
+}
+
+.scroll:has(.selectCell) {
+  --line-start: calc(var(--as-select-w) + var(--as-cell-pad));
+
+  margin-inline-start: calc((var(--as-select-w) + var(--as-cell-pad)) * -1 * var(--as-grid-bleed, 0));
 }
 
 .headRow {
@@ -172,13 +233,42 @@
   transition: --row-tint var(--as-duration-slow) var(--as-ease);
 }
 
+/* The row that starts another part of the list is two rows tall: the words, then the row itself. They are generated, so
+   they are no cell of the grid; what sets the parts apart is said in the rows' own cells. */
+.bodyRow[data-divider] {
+  block-size: calc(var(--as-row-h) * 2);
+  padding-block-start: var(--as-row-h);
+  background: linear-gradient(var(--row-tint), var(--row-tint)) 0 100% / 100% var(--as-row-h) no-repeat;
+}
+
+.bodyRow[data-divider]::before {
+  content: attr(data-divider);
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: var(--line-start, var(--as-cell-pad)) 0;
+  border-block-end: var(--as-border-w) solid var(--as-border-strong);
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-xs);
+  font-weight: var(--as-font-weight-medium);
+  line-height: calc(var(--as-row-h) - var(--as-border-w));
+}
+
+/* The row open in the pane beside the list: a step darker than a hovered one, and marked on the edge that faces the pane. */
+.bodyRow[data-open] {
+  --row-tint: var(--as-open-row-tint, var(--as-row-open));
+}
+
+.bodyRow[data-open] > :last-child {
+  border-inline-end: calc(var(--as-border-w-strong) * 1.5) solid var(--as-open-row-edge, var(--as-accent));
+}
+
 .clickable {
   cursor: pointer;
 }
 
 /* Hovering, selecting and opening a menu answer at once; only the fade back out takes time. */
 @media (hover: hover) and (pointer: fine) {
-  .clickable:hover {
+  .clickable:not([data-open], [data-selected]):hover {
     --row-tint: var(--as-grid-row-hover);
     transition: none;
   }
@@ -201,6 +291,8 @@
   min-inline-size: 0;
   padding-inline: var(--as-cell-pad);
   line-height: var(--as-row-h);
+  /* A cell that sets type of its own stands on the row's middle too. */
+  align-content: center;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -234,7 +326,7 @@
   background: var(--as-grid-header-bg);
   color: var(--as-table-header-text);
   font-size: var(--as-font-size-xs);
-  font-weight: var(--as-font-weight-strong);
+  font-weight: var(--as-font-weight-medium);
 }
 
 /* A column whose values wrap lets its header wrap too, so a long name is read whole in a narrow dialog. */
@@ -256,6 +348,11 @@
   align-items: center;
   justify-content: center;
   padding: 0;
+}
+
+/* The boxes stand in the page's gutter, by the names they pick and clear of the sidebar. */
+.selectCell {
+  justify-content: flex-end;
 }
 
 .sortButton {
@@ -566,6 +663,11 @@
   vertical-align: middle;
 }
 
+/* On the page the first value stands on the page's start edge, as in a grid; in a card the cell keeps its padding. */
+.staticTable :is(th, td):first-child {
+  padding-inline-start: calc(var(--as-cell-pad) * (1 - var(--as-grid-bleed, 0)));
+}
+
 .staticClip {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -616,13 +718,12 @@
   content: attr(data-text);
 }
 
-/* A badge column's value is measured with the font, padding and border of a StatusBadge, so the
-   chrome around its word is not clipped. These repeat StatusBadge.module.css, and StatusBadge.test.tsx
+/* A badge column's value is measured with the font and padding of a StatusBadge, so its
+   word is not clipped. These repeat StatusBadge.module.css, and StatusBadge.test.tsx
    fails if the two drift apart. */
 .measureCell[data-badge]::before {
   display: inline-block;
-  padding-inline: var(--mantine-spacing-xs);
-  border: var(--as-border-w) solid transparent;
+  padding-inline: 0;
   font-size: var(--mantine-font-size-xs);
   font-weight: var(--as-font-weight-strong);
 }
@@ -636,7 +737,7 @@
 
 .measureHead::before {
   font-size: var(--as-font-size-xs);
-  font-weight: var(--as-font-weight-strong);
+  font-weight: var(--as-font-weight-medium);
 }
 
 .mono {
@@ -678,4 +779,18 @@
 /* The full value of a clipped cell: a readable measure, not the width of the cell. */
 .tooltip {
   inline-size: 20rem;
+}
+
+/* A row's own controls wait for the pointer or the keyboard, so rows at rest are data only; once one row is picked every
+   box is drawn, because picking has begun. */
+@media (hover: hover) and (pointer: fine) {
+  .bodyRow .selectCell > *,
+  .bodyRow .actionsCell > * {
+    opacity: 0;
+  }
+
+  .bodyRow:is(:hover, :focus-within, [data-selected], [data-menu-open]) :is(.selectCell, .actionsCell) > *,
+  .body:has([data-selected]) .selectCell > * {
+    opacity: 1;
+  }
 }

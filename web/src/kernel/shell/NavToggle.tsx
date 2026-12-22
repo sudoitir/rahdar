@@ -48,9 +48,11 @@ export function NavToggle({
         aria-keyshortcuts={forced ? undefined : 'Meta+B Control+B'}
         onClick={onToggle}
       >
-        <span className={rows.leading} aria-hidden="true">
-          <Icon size={ICON.lg} stroke={1.5} />
-        </span>
+        {collapsed ? (
+          <span className={rows.leading} aria-hidden="true">
+            <Icon size={ICON.lg} stroke={1.5} />
+          </span>
+        ) : null}
         <span className={rows.label}>{label}</span>
         {collapsed || forced ? null : (
           <span className={rows.trailing} aria-hidden="true">

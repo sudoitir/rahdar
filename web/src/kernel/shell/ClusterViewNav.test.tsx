@@ -313,7 +313,9 @@ describe('entering a cluster', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'Stub view' });
     // Nothing arrives after the page has drawn: the notice is already there with the heading.
-    expect(screen.getByText('This cluster is degraded')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: 'artemis-secondary has not answered' }).closest('[role=status]'),
+    ).toBeVisible();
   });
 
   it('shows the route error, not the view, for a cluster that does not exist', async () => {

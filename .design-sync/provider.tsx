@@ -2,9 +2,8 @@ import { MantineProvider } from '@mantine/core';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { ReactNode } from 'react';
 
-import '@fontsource-variable/atkinson-hyperlegible-next/index.css';
-import '@fontsource-variable/atkinson-hyperlegible-mono/index.css';
 import '@mantine/core/styles.css';
+import '../web/src/fonts.css';
 import '../web/src/theme.css';
 import { cssVariablesResolver, theme } from '../web/src/theme.ts';
 

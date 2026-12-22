@@ -35,7 +35,8 @@ function seeded(): QueryClient {
 }
 
 describe('the sidebar at 200% zoom', () => {
-  beforeAll(() => browserPage.viewport(640, 400));
+  // Short enough that the estate's rows, each as small as a target may be, do not all fit.
+  beforeAll(() => browserPage.viewport(640, 280));
   afterAll(() => browserPage.viewport(1920, 1080));
   beforeEach(() => localStorage.clear());
 
@@ -49,7 +50,8 @@ describe('the sidebar at 200% zoom', () => {
     const list = viewport.getBoundingClientRect();
     const row = open.getBoundingClientRect();
     expect(row.top).toBeGreaterThanOrEqual(list.top);
-    expect(row.bottom).toBeLessThanOrEqual(list.bottom);
+    // At the end of the list the browser rounds the scroll to a whole pixel.
+    expect(row.bottom).toBeLessThanOrEqual(list.bottom + 0.5);
     expect(window.scrollY).toBe(0);
     expect(viewport.hasAttribute('data-fade-start') || viewport.hasAttribute('data-fade-end')).toBe(true);
   });

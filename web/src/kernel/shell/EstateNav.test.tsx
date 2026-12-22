@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { branding } from '../../branding.ts';
 import { manifestHandler } from '../../test/manifest.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -122,14 +123,18 @@ describe('the estate sidebar', () => {
     );
   });
 
-  it('starts the trail at the estate, and goes back to it with g e from a cluster', async () => {
+  it('leads back to the estate from a cluster by the brand and with g e, and the trail to the cluster', async () => {
     mockKafkaCluster();
     const user = userEvent.setup();
     const { router } = renderAppAt('/clusters/k1/topology');
 
     const trail = await screen.findByRole('navigation', { name: 'Breadcrumb' });
     await waitFor(() => expect(within(trail).getByRole('link', { name: 'events' })).toBeInTheDocument());
-    expect(within(trail).getByRole('link', { name: 'Estate' })).toHaveAttribute('href', '/');
+    const back = within(trail).getByRole('link', { name: 'events' });
+    expect(back).toHaveAttribute('href', '/clusters/k1');
+    expect(back).not.toHaveAttribute('aria-current');
+    const header = within(screen.getByRole('banner'));
+    expect(header.getByRole('link', { name: branding.productName })).toHaveAttribute('href', '/');
     expect(screen.queryByRole('navigation', { name: 'Estate' })).not.toBeInTheDocument();
 
     await user.keyboard('ge');

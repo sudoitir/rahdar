@@ -1,0 +1,174 @@
+.lane {
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+
+.wide {
+  position: relative;
+  min-inline-size: 0;
+}
+
+.bed {
+  fill: var(--as-lane-bed);
+}
+
+.road {
+  fill: var(--as-lane-road);
+}
+
+.load {
+  fill: var(--as-lane-load);
+}
+
+.load[data-tone='warning'] {
+  fill: var(--as-lane-warning);
+}
+
+.load[data-tone='danger'] {
+  fill: var(--as-lane-danger);
+}
+
+/* Drawn on the channel's own outline and clipped by it, so half of the stroke shows. */
+.edge {
+  fill: none;
+  stroke: var(--as-lane-warning-edge);
+  stroke-width: 2.5;
+}
+
+.edge[data-tone='danger'] {
+  stroke: var(--as-lane-danger);
+}
+
+/* The tail of the queue, where it grows: the edge that says how long it is. The body behind it is light, because its area
+   says nothing on a scale of powers of ten; only trouble has weight. */
+.tail {
+  fill: var(--as-lane-edge);
+}
+
+.tail[data-tone='warning'],
+.wall[data-tone='warning'] {
+  fill: var(--as-lane-warning-edge);
+}
+
+.tail[data-tone='danger'],
+.wall[data-tone='danger'] {
+  fill: var(--as-lane-danger);
+}
+
+.wall {
+  fill: var(--as-border-strong);
+}
+
+.gate {
+  fill: var(--as-text);
+}
+
+.rest {
+  stroke: var(--as-border-strong);
+  stroke-width: 1;
+}
+
+/* No rate is reported: a road known to be there and not measured. */
+.unreported {
+  stroke: var(--as-border-strong);
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-dasharray: 0 5;
+}
+
+.step,
+.open {
+  fill: none;
+  stroke: var(--as-surface);
+  stroke-width: 1;
+}
+
+.open {
+  stroke-width: 2;
+}
+
+.name {
+  fill: var(--as-lane-ink);
+  font-size: var(--as-font-size-xs);
+  font-weight: var(--as-font-weight-medium);
+  pointer-events: none;
+}
+
+.amount {
+  font-weight: var(--as-font-weight-regular);
+}
+
+.name[data-tone='danger'] {
+  fill: var(--as-surface);
+}
+
+/* Under the lane: what its total is made of. */
+.readout {
+  position: absolute;
+  z-index: var(--as-z-sticky);
+  inset-block-start: calc(100% + 0.25rem);
+  inset-inline-end: 0;
+  margin: 0;
+  padding: 0.375rem 0.625rem;
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-control);
+  background: var(--as-surface-overlay);
+  box-shadow: var(--as-elevation-3);
+  font-size: var(--as-font-size-sm);
+  line-height: var(--mantine-line-height-xl);
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.readout > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 1.5rem;
+}
+
+.readout dt {
+  font-family: var(--as-font-name);
+}
+
+.readout dd {
+  margin: 0;
+  font-weight: var(--as-font-weight-medium);
+}
+
+.axis {
+  container: axis / inline-size;
+  position: relative;
+  display: block;
+  block-size: 1rem;
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-xs);
+  font-weight: var(--as-font-weight-regular);
+  line-height: var(--mantine-line-height-xs);
+}
+
+.axis > span {
+  position: absolute;
+  inset-block-start: 0;
+  translate: 50% 0;
+}
+
+.axis > span:dir(rtl) {
+  translate: -50% 0;
+}
+
+.axis > span[data-edge='end'] {
+  translate: none;
+}
+
+.axis > span[data-edge='start'] {
+  inset-inline: 0 auto !important;
+  translate: none;
+}
+
+/* A short lane keeps three of its steps in figures, before two of them touch. */
+@container axis (inline-size < 13rem) {
+  .axis > span:not(:nth-child(3n + 1)) {
+    display: none;
+  }
+}

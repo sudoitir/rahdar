@@ -16,7 +16,7 @@ const { RahdarProvider, Page, PageHeader, Section, Button } = window.Rahdar;
 </RahdarProvider>
 ```
 
-`components/bundle.css` carries Mantine's styles, the Atkinson Hyperlegible fonts and the Rahdar tokens, and `components/bundle.js` the components.
+`components/bundle.css` carries Mantine's styles, the Overpass fonts and the Rahdar tokens, and `components/bundle.js` the components.
 
 ## Styling idiom
 

@@ -40,10 +40,9 @@
   overflow-wrap: anywhere;
 }
 
-/* The break-glass banner: first in the main area, above whatever page is open. */
-/* Above the page, inset like a cluster page's content, and clear of the breadcrumb that starts it. */
+/* The break-glass banner: first in the main area, above whatever page is open. The column gives it the page's gutter. */
 .banner {
-  padding: var(--mantine-spacing-md) var(--mantine-spacing-md) var(--mantine-spacing-sm);
+  padding-block: var(--mantine-spacing-md) var(--mantine-spacing-sm);
 }
 
 /* "My requests": one request per line, its state, then its actions at the inline end. */

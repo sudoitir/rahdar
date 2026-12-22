@@ -26,6 +26,8 @@ const INTERNAL = [
   /^--as-(grid|table)-/, // the one DataTable's own colours
   /^--as-series-/, // Message search charts
   /^--as-(nav|z)-/, // shell geometry and stacking
+  /^--as-lane-/, // the lane's own colours
+  /^--as-(title-h|gutter|list-row-h)$/, // the page frame, which a plugin gets through its parts
   /^--as-(row-h|cell-pad|control-h-xs|select-w|field-message)/, // sizes the parts own
 ];
 
@@ -43,6 +45,11 @@ describe('the public tokens', () => {
   it('never lists the same name twice', () => {
     const values = Object.values(tokens);
     expect(new Set(values).size).toBe(values.length);
+  });
+
+  it('come with the colour names an installed plugin may still use, as the ramps that replaced them', () => {
+    expect(theme.colors?.iris).toBe(theme.colors?.teal);
+    expect(theme.colors?.lagoon).toBe(theme.colors?.petrol);
   });
 
   it('become a var() reference', () => {

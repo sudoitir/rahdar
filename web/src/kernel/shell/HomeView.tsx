@@ -9,10 +9,7 @@ export function HomeView() {
   return (
     <div className={classes.page}>
       <Page>
-        <PageHeader
-          title="Dashboard"
-          description="What needs attention across every cluster you may read, then the totals and the clusters."
-        />
+        <PageHeader title="Dashboard" />
         {content.map(({ id, Component }) => (
           <Component key={id} />
         ))}

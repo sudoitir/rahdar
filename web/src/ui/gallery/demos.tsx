@@ -45,6 +45,10 @@ import { Pager } from '../Pager.tsx';
 import { GovernedValue, RedactionMarks, WithheldNotice } from '../RedactedValue.tsx';
 import { ReplicaLagNotice } from '../ReplicaLagNotice.tsx';
 import { Section } from '../Section.tsx';
+import { DetailHead } from '../DetailHead.tsx';
+import { Lane, LaneAxis, WideLane, type LaneReading } from '../lane/Lane.tsx';
+import { NodeGlyph, type NodeState } from '../lane/NodeGlyph.tsx';
+import { Split } from '../Split.tsx';
 import { ActivityList } from '../overview/ActivityList.tsx';
 import { AttentionList, type AttentionRow } from '../overview/AttentionList.tsx';
 import { FigureBand } from '../overview/FigureBand.tsx';
@@ -107,6 +111,13 @@ const ATTENTION_ROWS: readonly AttentionRow[] = [
     words: 'Consumers connected, not acknowledging',
     since: 'first seen 12:01',
   },
+];
+
+const LANE: LaneReading = { waiting: 1204, arriving: 42, leaving: 39.5, exit: 'open', tone: 'quiet' };
+const NODE_STATES: readonly (readonly [NodeState, string])[] = [
+  ['serving', 'Serving'],
+  ['standby', 'Standing by'],
+  ['silent', 'No answer'],
 ];
 
 const RATE = [120, 150, 148, null, 170, 182.5];
@@ -470,6 +481,27 @@ export const UI_DEMOS = {
       />
     ),
   },
+  split: {
+    closed: () => <Split list={grid({ variant: 'static' })} detail={null} detailLabel="Open queue" />,
+    open: () => (
+      <Split
+        list={grid({ variant: 'static' })}
+        detailLabel="orders.v0"
+        detail={
+          <>
+            <DetailHead
+              title="orders.v0"
+              meta="Queue, on 2 nodes"
+              actions={<Button variant="default">Browse messages</Button>}
+              closeLabel="Close orders.v0"
+              onClose={noop}
+            />
+            {sample}
+          </>
+        }
+      />
+    ),
+  },
   section: {
     plain: () => (
       <Section title="Properties" description="What is configured on this queue.">
@@ -564,6 +596,72 @@ export const UI_DEMOS = {
           <Row key={i} title={`Team ${i + 1}`} facts="3 members" action={<Button variant="default">Open</Button>} />
         ))}
       </Rows>
+    ),
+  },
+  lane: {
+    quiet: () => (
+      <div className={classes.stack}>
+        <Lane reading={LANE} label="1,204 waiting, 42 a second in, 39.5 out" />
+        <Lane
+          reading={{ ...LANE, waiting: 5, arriving: 0.2, leaving: 0.2 }}
+          label="5 waiting, 0.2 a second in and out"
+        />
+      </div>
+    ),
+    trouble: () => (
+      <div className={classes.stack}>
+        <Lane
+          reading={{ ...LANE, waiting: 61_218, arriving: 214.6, leaving: 71.2, tone: 'warning' }}
+          label="61,218 waiting, growing by 143 a second"
+        />
+        <Lane
+          reading={{ waiting: 326, arriving: 0.2, leaving: 0, exit: 'cut', tone: 'warning' }}
+          label="326 waiting, no consumers"
+        />
+        <Lane
+          reading={{ waiting: 4_200_000, arriving: 900, leaving: 0, exit: 'cut', tone: 'danger' }}
+          label="4,200,000 waiting, past the last step of the scale, no consumers"
+        />
+      </div>
+    ),
+    paused: () => (
+      <Lane reading={{ ...LANE, waiting: 4310, leaving: 0, exit: 'paused' }} label="4,310 waiting, paused" />
+    ),
+    unknown: () => (
+      <div className={classes.stack}>
+        <Lane reading={{ ...LANE, waiting: 0 }} label="Nothing waiting, 42 a second in, 39.5 out" />
+        <Lane
+          reading={{ ...LANE, waiting: null, arriving: null, leaving: null }}
+          label="The backlog and the rates are not reported"
+        />
+      </div>
+    ),
+    wide: () => (
+      <div>
+        <WideLane
+          reading={{ ...LANE, waiting: 79_896, arriving: 761.5, leaving: 633.8 }}
+          part={{ key: 'orders', name: 'orders.v0', waiting: 61_218, tone: 'warning' }}
+          holds={[
+            { key: 'orders', name: 'orders.v0', waiting: 61_218 },
+            { key: 'batch', name: 'settlement.batch', waiting: 8640 },
+          ]}
+          label="79,896 waiting, 61,218 of them on orders.v0"
+          height={40}
+          road={96}
+        />
+        <LaneAxis road={96} />
+      </div>
+    ),
+  },
+  'node-glyph': {
+    states: () => (
+      <div className={classes.row}>
+        {NODE_STATES.map(([state, words]) => (
+          <span key={state}>
+            <NodeGlyph state={state} /> {words}
+          </span>
+        ))}
+      </div>
     ),
   },
   'health-summary': {

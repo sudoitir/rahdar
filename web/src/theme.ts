@@ -29,108 +29,98 @@ import {
 // from `useMantineTheme().other`, never by importing this file.
 // ─────────────────────────────────────────────────────────────────────────────
 
-/**
- * Ink: a cool neutral of low chroma (ADR-0250). It feeds Mantine's `gray` (light scheme) and, as `dark`, the
- * dark scheme. Steps run lightest to darkest, so Mantine's conventions hold in both: ink-0 is the page,
- * ink-3 the hairline, ink-4 the strong edge (3:1 on every surface and row tint), ink-6 dimmed text, ink-9
- * the text; dark-0 is the text, dark-2 dimmed text, dark-3 the strong edge, dark-5 a hover and the hairline,
- * dark-6 a raised surface, dark-7 the body.
- */
+/** Ink: neutrals with a petrol tint, from the mark’s own night. ink-3 is the hairline, ink-4 a control’s edge (3:1 on every surface and row tint), ink-6 dimmed text, ink-9 text. */
 const ink: MantineColorsTuple = [
-  '#F8F9FB',
-  '#EEF0F3',
-  '#DFE3E8',
-  '#C9CCD1',
-  '#787D83',
-  '#6C7076',
-  '#575B60',
-  '#3E4146',
-  '#25282C',
-  '#111417',
+  '#F7FAFB',
+  '#EDF3F5',
+  '#DFE9EC',
+  '#CEDADE',
+  '#687E86',
+  '#5C7179',
+  '#4C6068',
+  '#33454C',
+  '#1B2A30',
+  '#0B1418',
 ] as unknown as MantineColorsTuple;
 
+/** Ink on dark: dark-0 text, dark-2 dimmed, dark-3 a control’s edge, dark-5 the hairline and hover, dark-7 the page. */
 const inkDark: MantineColorsTuple = [
-  '#E7EAED',
-  '#CBCFD4',
-  '#A7ABB1',
-  '#82878C',
-  '#6A6F75',
-  '#262B30',
-  '#16191C',
-  '#0F1215',
-  '#0A0C10',
-  '#06080A',
+  '#E4EEF0',
+  '#C6D5D9',
+  '#93A9B0',
+  '#6E858D',
+  '#536970',
+  '#1D2D34',
+  '#111D23',
+  '#0B1418',
+  '#081014',
+  '#050B0E',
 ] as unknown as MantineColorsTuple;
 
 /**
- * Iris: the one accent, an indigo-blue at OKLCH hue 262 and chroma 0.165 (ADR-0250). Step 6 is the fill in
- * both schemes (primaryShade below) and step 5 its hover: a lift in lightness, not a darkening. Both hold two
- * floors at once: 3:1 against the lightest dark surface they sit on (the overlay, WCAG 1.4.11) and 4.5:1
- * for the white label. That is a band of luminance between 0.144 and 0.179, and steps 5 and 6 are inside it
- * (theme.contrast.test.ts measures the band). Step 4 is the link and mark on the dark scheme, step 7 on the light.
+ * Teal: the one accent, the mark’s own. Step 6 is the fill in both schemes (white label 5.0:1, 3.1:1 on the dark
+ * overlay) and step 5 its hover. As a mark it is step 4 on dark and step 7 on light; as the text of a link, step 4 on
+ * dark and step 8 on light, which holds 4.5:1 on a selected row too.
  */
-const iris: MantineColorsTuple = [
-  '#F4F7FC',
-  '#DFEAFE',
-  '#C4D8FD',
-  '#9FC1FF',
-  '#77A4F6',
-  '#3C71D5',
-  '#376ACF',
-  '#2855AD',
-  '#1D438C',
-  '#122D62',
+const teal: MantineColorsTuple = [
+  '#EAF7F9',
+  '#CDECF1',
+  '#9EDAE4',
+  '#5FCBDC',
+  '#22B8CF',
+  '#0C8094',
+  '#0B7A8D',
+  '#0B7285',
+  '#0A6878',
+  '#06414C',
 ] as unknown as MantineColorsTuple;
 
-/**
- * Amber: degraded, lagging, at risk. Step 4 is the text and mark on the dark scheme, step 7 on the light.
- * Warning and danger are told apart by lightness as well as hue: amber is the lighter of the two.
- */
+/** Amber: at risk. Step 4 on dark, step 7 on light, each 1.5:1 lighter than signal's, so the two differ in more than hue. */
 const amber: MantineColorsTuple = [
-  '#FDF5EC',
-  '#FCE8CF',
-  '#FCD7AB',
-  '#F9CB92',
-  '#F7BF77',
-  '#E09F45',
-  '#AD720D',
-  '#784E08',
-  '#6B4300',
-  '#482C00',
+  '#FDF4E3',
+  '#FBE6C2',
+  '#F7D79E',
+  '#F4C677',
+  '#F2B95C',
+  '#C98A24',
+  '#A86200',
+  '#8C5100',
+  '#6B4000',
+  '#472A00',
 ] as unknown as MantineColorsTuple;
 
-/** Signal: failed, down, destructive. Step 4 is the text and mark on the dark scheme, step 7 on the light. */
+/** Signal: failed, down, destructive. Step 4 on dark, step 7 on light. */
 const signal: MantineColorsTuple = [
-  '#FFF4F3',
-  '#FFE4E1',
-  '#FDCDC9',
-  '#FDB5AF',
-  '#F87E77',
-  '#E45D58',
-  '#BE222A',
-  '#7C000F',
-  '#72020E',
-  '#530309',
-] as unknown as MantineColorsTuple;
-
-/** Lagoon: information, and the strings of code. Step 3 on the dark scheme, step 7 on the light. */
-const lagoon: MantineColorsTuple = [
-  '#EEF9FB',
-  '#D2EEF1',
-  '#B2E2E7',
-  '#83D4DD',
-  '#57C3CF',
-  '#2CB2BF',
-  '#158A95',
-  '#045F68',
-  '#095258',
-  '#05373C',
+  '#FFF2F0',
+  '#FFE0DC',
+  '#FFC6BF',
+  '#FFA99E',
+  '#FA7466',
+  '#E85B4E',
+  '#CC352B',
+  '#891310',
+  '#6E0F0C',
+  '#4F0A08',
 ] as unknown as MantineColorsTuple;
 
 /**
- * Orchid: the second chart series, the sequential chart ramp and the numbers of code. It is a magenta, not a
- * violet, so a bar of data is never taken for the accent (OKLab distance, theme.contrast.test.ts).
+ * Petrol: what a lane carries, information, and the quiet series of a chart: data that is neither chosen nor wrong. It
+ * shares the accent's hue, so where the two are read against each other petrol is a clear step lighter or darker.
  */
+const petrol: MantineColorsTuple = [
+  '#EFF4F6',
+  '#DAE5E9',
+  '#BACCD2',
+  '#9DB4BC',
+  '#86A0A9',
+  '#7B8F95',
+  '#547079',
+  '#47616A',
+  '#334A52',
+  '#22343B',
+] as unknown as MantineColorsTuple;
+
+/** Orchid: numbers in code, the third series of a chart and the ordered ramp of a latency chart, nowhere else. */
 const orchid: MantineColorsTuple = [
   '#FCF4FA',
   '#F5E1F0',
@@ -145,9 +135,9 @@ const orchid: MantineColorsTuple = [
 ] as unknown as MantineColorsTuple;
 
 /** The two surfaces that are not on a ramp: a menu or dialog is the lightest surface of the dark scheme. */
-const OVERLAY = { light: '#FFFFFF', dark: '#1D2125' };
-const RAISED_LIGHT = '#FBFCFD';
-const PAGE_LIGHT = '#F5F7F9';
+const OVERLAY = { light: '#FFFFFF', dark: '#18272E' };
+const RAISED_LIGHT = '#FFFFFF';
+const PAGE_LIGHT = '#F7FAFB';
 
 const other = {
   density: {
@@ -156,7 +146,7 @@ const other = {
   },
   motion: { fast: 120, base: 180, slow: 240 },
   z: { sticky: 2, header: 10, nav: 20 },
-  layout: { navW: 264, navRailW: 64 },
+  layout: { navW: 220, navRailW: 56 },
 };
 
 const FONT_FALLBACK = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -186,7 +176,7 @@ const dialogTitle = {
 } as const;
 
 /**
- * A filled control in the accent lifts on hover (iris-5, lighter than the fill) where Mantine would darken it:
+ * A filled control in the accent lifts on hover (teal-5, lighter than the fill) where Mantine would darken it:
  * the lift reads in both schemes and stays inside the luminance band of the fill. The `danger` variant is the
  * tone: tinted background, tone text, an edge mixed from the two; it never fills solid, because the dark
  * scheme's tone text cannot carry a white label.
@@ -203,18 +193,18 @@ const variantColorResolver: VariantColorsResolver = (input) => {
     };
   }
   const resolved = defaultVariantColorsResolver(input);
-  const accent = input.color === undefined || input.color === 'iris' || input.color === 'blue';
-  if (input.variant === 'filled' && accent) return { ...resolved, hover: 'var(--mantine-color-iris-5)' };
+  const accent = input.color === undefined || ['teal', 'blue', 'iris'].includes(input.color);
+  if (input.variant === 'filled' && accent) return { ...resolved, hover: 'var(--mantine-color-teal-5)' };
   return resolved;
 };
 
 export const theme = createTheme({
-  primaryColor: 'iris',
+  primaryColor: 'teal',
   variantColorResolver,
   // One fill shade in both schemes: Mantine resolves `autoContrast` once, from the light shade, into an
   // inline label colour, so a fill that changed shade with the scheme would keep the other scheme's label.
-  // Iris-6 carries a white label at 4.9:1 and stands at 3.2:1 against the overlay dark surface; its hover,
-  // iris-5, lifts it and keeps both floors (theme.contrast.test.ts measures the band).
+  // Teal-6 carries a white label at 4.9:1 and stands at 3.2:1 against the overlay dark surface; its hover,
+  // teal-5, lifts it and keeps both floors (theme.contrast.test.ts measures the band).
   primaryShade: 6,
   // The label of every filled control (Button, ActionIcon, Badge, Avatar) is white or black, whichever
   // measures higher. 0.179 is where the two contrast ratios are equal (4.58:1); Mantine's default of 0.3
@@ -225,45 +215,49 @@ export const theme = createTheme({
     ink,
     gray: ink,
     dark: inkDark,
-    iris,
+    teal,
     amber,
     signal,
-    lagoon,
+    petrol,
     orchid,
     // Mantine's own names for the same three tones, so a control that still asks for "red" gets signal.
-    blue: iris,
+    blue: teal,
     yellow: amber,
     red: signal,
+    // The names of the ramps teal and petrol replaced. They are for installed plugins only: the design-system guard
+    // refuses them in the console's own code (ADR-0286).
+    iris: teal,
+    lagoon: petrol,
   },
   defaultRadius: 'sm',
-  radius: { xs: '0.125rem', sm: '0.25rem', md: '0.375rem', lg: '0.5rem', xl: '0.75rem' },
+  radius: { xs: '0.125rem', sm: '0.1875rem', md: '0.25rem', lg: '0.375rem', xl: '0.5rem' },
   spacing: { xxs: '0.125rem', xs: '0.25rem', sm: '0.5rem', md: '0.75rem', lg: '1rem', xl: '1.5rem', xxl: '2rem' },
-  // Weight is a token: the hierarchy comes from the weight axis of the one typeface (ADR-0250).
+  // Weight is a token: the hierarchy comes from the weight axis of the one typeface (ADR-0286).
   fontWeights: { regular: '400', medium: '500', bold: '700', strong: '600', display: '700' },
-  fontSizes: { xs: '0.75rem', sm: '0.8125rem', md: '0.875rem', lg: '1rem', xl: '1.25rem' },
+  fontSizes: { xs: '0.75rem', sm: '0.8125rem', md: '0.875rem', lg: '1rem', xl: '1.375rem' },
   lineHeights: { xs: '1.35', sm: '1.4', md: '1.45', lg: '1.5', xl: '1.4' },
   shadows: {
-    xs: '0 1px 2px rgba(10, 12, 16, 0.08)',
-    sm: '0 1px 3px rgba(10, 12, 16, 0.12), 0 1px 2px rgba(10, 12, 16, 0.08)',
-    md: '0 4px 12px rgba(10, 12, 16, 0.16), 0 1px 3px rgba(10, 12, 16, 0.1)',
-    lg: '0 12px 28px rgba(10, 12, 16, 0.2), 0 2px 6px rgba(10, 12, 16, 0.12)',
-    xl: '0 20px 44px rgba(10, 12, 16, 0.28), 0 4px 10px rgba(10, 12, 16, 0.14)',
+    xs: '0 1px 2px rgba(5, 16, 20, 0.08)',
+    sm: '0 1px 3px rgba(5, 16, 20, 0.12), 0 1px 2px rgba(5, 16, 20, 0.08)',
+    md: '0 4px 12px rgba(5, 16, 20, 0.16), 0 1px 3px rgba(5, 16, 20, 0.1)',
+    lg: '0 12px 28px rgba(5, 16, 20, 0.2), 0 2px 6px rgba(5, 16, 20, 0.12)',
+    xl: '0 20px 44px rgba(5, 16, 20, 0.28), 0 4px 10px rgba(5, 16, 20, 0.14)',
   },
   // Every Mantine transition — the console's disclosure included — is disabled when
   // the operating system says to reduce motion. Doing it here rather than per
   // component means a new component honours it by default rather than by review.
   respectReducedMotion: true,
-  // The two typefaces are bundled (main.tsx); the fallback faces in theme.css carry the metrics of the
+  // The two typefaces are bundled (fonts.css); the fallback faces beside them carry the metrics of the
   // real ones, so the swap does not move the layout.
-  fontFamily: `'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next Fallback', ${FONT_FALLBACK}`,
-  fontFamilyMonospace: `'Atkinson Hyperlegible Mono Variable', 'Atkinson Hyperlegible Mono Fallback', ${MONO_FALLBACK}`,
+  fontFamily: `'Rahdar Sans', 'Rahdar Sans Fallback', ${FONT_FALLBACK}`,
+  fontFamilyMonospace: `'Rahdar Mono', 'Rahdar Mono Fallback', ${MONO_FALLBACK}`,
   headings: {
-    fontFamily: `'Atkinson Hyperlegible Next Variable', 'Atkinson Hyperlegible Next Fallback', ${FONT_FALLBACK}`,
+    fontFamily: `'Rahdar Sans', 'Rahdar Sans Fallback', ${FONT_FALLBACK}`,
     fontWeight: '600',
     sizes: {
-      h1: { fontSize: '1.375rem', lineHeight: '1.3' },
-      h2: { fontSize: '1.125rem', lineHeight: '1.35' },
-      h3: { fontSize: '1rem', lineHeight: '1.4' },
+      h1: { fontSize: '1rem', lineHeight: '1.3' },
+      h2: { fontSize: '0.875rem', lineHeight: '1.4' },
+      h3: { fontSize: '0.875rem', lineHeight: '1.4' },
       h4: { fontSize: '0.875rem', lineHeight: '1.4' },
       h5: { fontSize: '0.8125rem', lineHeight: '1.4' },
       h6: { fontSize: '0.75rem', lineHeight: '1.4' },
@@ -405,7 +399,7 @@ export const cssVariablesResolver: CSSVariablesResolver = (t) => {
       '--mantine-color-default-border': ink[3],
       '--mantine-color-default-color': ink[9],
       '--mantine-color-placeholder': ink[6],
-      '--mantine-color-anchor': iris[7],
+      '--mantine-color-anchor': teal[8],
       '--mantine-color-error': signal[7],
       '--as-surface': PAGE_LIGHT,
       '--as-surface-raised': RAISED_LIGHT,
@@ -421,7 +415,7 @@ export const cssVariablesResolver: CSSVariablesResolver = (t) => {
       '--mantine-color-default-border': inkDark[5],
       '--mantine-color-default-color': inkDark[0],
       '--mantine-color-placeholder': inkDark[2],
-      '--mantine-color-anchor': iris[4],
+      '--mantine-color-anchor': teal[4],
       '--mantine-color-error': signal[4],
       '--as-surface': inkDark[7],
       '--as-surface-raised': inkDark[6],

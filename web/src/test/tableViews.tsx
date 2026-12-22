@@ -793,7 +793,7 @@ export const VIEWS: TableView_[] = [
     rowKey: (r) => r.id,
     menu: true,
     identifiers: ['name'],
-    visible1280: ['name', 'kind', 'direction', 'state', 'pending', 'acked', 'nodes'],
+    visible1280: ['name', 'kind', 'direction', 'state', 'pending', 'acked', 'filter', 'nodes'],
   }),
   view({
     name: 'messages',
@@ -952,6 +952,7 @@ export const VIEWS: TableView_[] = [
       'measure-disk',
       'measure-connections',
       'measure-uptime',
+      'fact-version',
     ],
   }),
   ...(

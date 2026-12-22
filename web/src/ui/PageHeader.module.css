@@ -1,39 +1,61 @@
-/* The trail above, the title and what orients it on the start side, the actions on the end, and a divider
-   beneath the whole. Everything wraps by its own size, so the header holds at any width and at 200% zoom
-   without a breakpoint. */
-
 .root {
   display: flex;
   flex-direction: column;
-  gap: var(--mantine-spacing-sm);
-  padding-block-end: var(--mantine-spacing-md);
-  border-block-end: var(--as-border-w) solid var(--as-border);
-}
-
-.trail {
-  min-inline-size: 0;
 }
 
 .row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--mantine-spacing-md) var(--mantine-spacing-xl);
+  gap: 0 var(--mantine-spacing-xl);
+  min-block-size: var(--as-title-h);
 }
 
-.main {
+/* The place, then what qualifies it and what is wrong with it: on one line while they fit, and on the next when not, so
+   nothing of them is ever cut. */
+.path {
   display: flex;
-  flex-direction: column;
-  gap: var(--mantine-spacing-xs);
-  flex: 1 1 20rem;
+  /* The title gives way before the actions leave its line. */
+  flex: 1 1 18rem;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--mantine-spacing-xl);
   min-inline-size: 0;
 }
 
-/* The display weight and a tight track: the page's name is the strongest thing on it. */
-.root .title {
+.place {
+  display: flex;
+  align-items: baseline;
+  min-inline-size: 0;
+  font-size: var(--mantine-h1-font-size);
+  line-height: var(--mantine-h1-line-height);
+}
+
+.trail {
+  display: contents;
+}
+
+/* Outside a cluster nothing comes before the title, and no empty landmark is announced. */
+.trail:empty {
+  display: none;
+}
+
+/* Each place before the title is followed by the slash that leads on. */
+.trail > * {
+  flex: none;
+}
+
+.trail > *::after {
+  content: '/' / '';
+  margin-inline: 0.5rem;
+  color: var(--as-border-strong);
+  font-weight: var(--as-font-weight-regular);
+}
+
+.path .title {
   overflow-wrap: anywhere;
-  font-weight: var(--as-font-weight-display);
+  font-family: var(--as-font-name);
   letter-spacing: var(--as-tracking-tight);
 }
 
@@ -41,15 +63,39 @@
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
-  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  gap: 0 var(--mantine-spacing-md);
+  min-inline-size: 0;
   color: var(--as-text-dimmed);
   font-size: var(--as-font-size-sm);
 }
 
-/* A readable measure: the description never runs the width of a wide window. */
+/* What is wrong with the place, on the title's line. Empty, it takes no room. */
+.status {
+  flex: 1 1 14rem;
+  min-inline-size: 0;
+  font-size: var(--as-font-size-md);
+}
+
+.status:empty {
+  display: none;
+}
+
+/* 200% zoom: how long it lasts is the end of the sentence, so the room goes to it. */
+@media (max-width: 48rem) {
+  .row,
+  .path {
+    column-gap: var(--mantine-spacing-md);
+  }
+
+  .status {
+    font-size: var(--as-font-size-sm);
+  }
+}
+
 .description {
   color: var(--as-text-dimmed);
-  max-inline-size: 70ch;
+  max-inline-size: 80ch;
+  padding-block-end: var(--mantine-spacing-sm);
 }
 
 .actions {

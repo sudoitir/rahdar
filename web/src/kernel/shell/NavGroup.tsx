@@ -13,9 +13,24 @@ export function NavGroup({
   label,
   collapsed = false,
   sticky = false,
+  silent = false,
   children,
-}: Readonly<{ label: string; collapsed?: boolean; sticky?: boolean; children: ReactNode }>) {
+}: Readonly<{
+  label: string;
+  collapsed?: boolean;
+  sticky?: boolean;
+  /** The heading would only repeat an entry under it: it is then the group's name and not drawn. */
+  silent?: boolean;
+  children: ReactNode;
+}>) {
   const headingId = useId();
+  if (silent) {
+    return (
+      <div role="group" aria-label={label} className={styles.group}>
+        {children}
+      </div>
+    );
+  }
   return (
     <div role="group" aria-labelledby={headingId} className={styles.group}>
       {/* A plain span: nothing of a Text component's own reset can take the inset's padding away. */}

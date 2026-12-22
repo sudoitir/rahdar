@@ -38,10 +38,9 @@ describe('the chrome the table measures', () => {
     },
   );
 
-  it('is measured with the same border width', () => {
-    expect(css('src/ui/StatusBadge.module.css')).toMatch(/border: var\(--as-border-w\) solid/);
-    expect(css('src/ui/table/DataTable.module.css').split('.measureCell[data-badge]::before')[1]).toMatch(
-      /border: var\(--as-border-w\) solid/,
-    );
+  it('is measured with the same border, which is none', () => {
+    const rule = (source: string, selector: string) => source.split(`${selector} {`)[1].split('}')[0];
+    expect(rule(css('src/ui/StatusBadge.module.css'), '.badge')).not.toMatch(/\bborder(?:-inline)?(?:-width)?:/);
+    expect(rule(css('src/ui/table/DataTable.module.css'), '.measureCell[data-badge]::before')).not.toMatch(/\bborder/);
   });
 });

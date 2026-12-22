@@ -13,6 +13,8 @@
 }
 
 .section[data-variant='card'] {
+  --as-grid-bleed: 0;
+
   padding: var(--mantine-spacing-lg);
   border: var(--as-border-w) solid var(--as-border);
   border-radius: var(--as-radius-surface);

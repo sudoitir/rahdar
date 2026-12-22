@@ -1,18 +1,9 @@
-import { LineChart } from '@mantine/charts';
 import type { MetricRange } from '../time/ranges.ts';
 import { useDisplayZone } from '../time/timezone.ts';
-import { CHART_HEIGHT, ChartPanel } from './ChartPanel.tsx';
-import {
-  formatCount,
-  formatRate,
-  gridProps,
-  labelFormatter,
-  mergeByTimestamp,
-  rangeGrid,
-  timeAxisProps,
-  yAxisProps,
-} from './axis.ts';
+import { CHART_HEIGHT_PX, ChartPanel } from './ChartPanel.tsx';
+import { formatCount, formatRate, mergeByTimestamp, rangeGrid } from './axis.ts';
 import { usePluginSeries } from './pluginSeries.ts';
+import { TimeChart } from './TimeChart.tsx';
 
 const PERCENT = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
 
@@ -58,22 +49,17 @@ export function MetricChart({
       unit={unit.label}
       isPending={isPending}
       error={error}
-      isEmpty={!error && !isPending && data.length === 0}
+      isEmpty={!error && !isPending && (series?.points ?? []).length === 0}
       emptyLabel={emptyLabel}
     >
-      <LineChart
-        h={CHART_HEIGHT}
-        data={data}
-        dataKey="ts"
-        connectNulls={false}
-        withDots={false}
-        valueFormatter={unit.format}
-        xAxisProps={timeAxisProps(range, fromMs, toMs)}
-        yAxisProps={yAxisProps()}
-        gridProps={gridProps()}
-        tooltipProps={{ labelFormatter: (label) => labelFormatter(range)(Number(label)) }}
-        series={[{ name: 'value', label: title, color: 'var(--as-chart-1)' }]}
-        gridAxis="x"
+      <TimeChart
+        label={`${title}, ${unit.label}`}
+        times={data.map((row) => row.ts)}
+        window={[fromMs, toMs]}
+        series={[{ key: 'value', label: '', values: data.map((row) => row.value ?? null), weight: 'strong' }]}
+        format={unit.format}
+        height={CHART_HEIGHT_PX}
+        fromZero
       />
     </ChartPanel>
   );

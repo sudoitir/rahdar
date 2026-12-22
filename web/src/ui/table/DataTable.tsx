@@ -67,9 +67,13 @@ interface DataTableBaseProps<T> {
    * tints the row sets `--row-tint`, so the sticky cells carry the tint too.
    */
   rowClassName?: (row: T) => string | undefined;
+  /** The key of the row that is open beside the list: it is marked, and it is not a selected one. */
+  openKey?: string;
   /** `'fill'` takes the height its parent gives it; `{ maxRows }` is as tall as its rows, up to that many. */
   height?: 'fill' | { maxRows: number };
   toolbar?: TableToolbar;
+  /** Words on a rule above a row that starts another part of the list, such as "33 others"; most rows have none. */
+  divider?: (row: T) => string | undefined;
 }
 
 export interface GridVariantProps<T> extends DataTableBaseProps<T>, GridOnlyProps<T> {
@@ -115,6 +119,8 @@ export interface TableModel<T> {
   /** The widths a viewer has set, including one being dragged. */
   widths: Record<string, number>;
   rowHeight: number;
+  divider?: (row: T) => string | undefined;
+  openKey?: string;
   maxRows: number | undefined;
   stickyHeader: boolean;
   loading: boolean;
@@ -220,7 +226,7 @@ function useTableAnnouncer<T>({
  */
 export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
   const { columns, data, rowKey, label, empty, loading = false, error, storageKey, sort, onSortChange } = props;
-  const { rowClassName, height = 'fill', toolbar } = props;
+  const { rowClassName, height = 'fill', toolbar, divider, openKey } = props;
   const gridProps: GridOnlyProps<T> = props.variant === 'static' ? {} : props;
   const renderStatic = props.variant === 'static' && data.length <= STATIC_ROW_LIMIT;
   const columnsMenu = props.variant !== 'static' || props.columnsMenu !== false;
@@ -358,6 +364,8 @@ export function DataTable<T>(props: Readonly<DataTableProps<T>>) {
     minInline: fixed + Object.values(solved.widths).reduce((total, width) => total + width, 0),
     widths,
     rowHeight,
+    divider,
+    openKey,
     maxRows: typeof height === 'object' ? height.maxRows : undefined,
     stickyHeader: props.variant === 'static' ? props.stickyHeader !== false : true,
     loading,

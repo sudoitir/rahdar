@@ -329,7 +329,7 @@ describe('RootLayout on an estate page', () => {
     server.use(http.get('*/api/v1/clusters', () => HttpResponse.json(paged([]))));
   }
 
-  it('shows the estate sidebar, with no cluster views, and the trail from the estate', async () => {
+  it('shows the estate sidebar, with no cluster views, and leads back to the Dashboard', async () => {
     outside('/inbox');
     renderWithProviders(<RootLayout />);
 
@@ -337,9 +337,8 @@ describe('RootLayout on an estate page', () => {
     expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toBeInTheDocument();
     expect(screen.queryByRole('navigation', { name: 'Cluster views' })).not.toBeInTheDocument();
     expect(within(estate).getByRole('group', { name: 'Activity' })).toBeInTheDocument();
-    const trail = screen.getByRole('navigation', { name: 'Breadcrumb' });
-    expect(within(trail).getByRole('link', { name: 'Estate' })).toHaveAttribute('href', '/');
-    expect(within(trail).getByText('Inbox')).toHaveAttribute('aria-current', 'page');
+    expect(within(estate).getByRole('link', { name: 'Dashboard' })).toHaveAttribute('href', '/');
+    expect(within(estate).getByRole('link', { name: 'Inbox' })).toHaveAttribute('href', '/inbox');
     expect(screen.queryByRole('navigation', { name: 'Where you are' })).not.toBeInTheDocument();
   });
 

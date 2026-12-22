@@ -25,6 +25,8 @@
    reading measure of its own. Holds a section's height, so a short one does not collapse the page and clamp the
    scroll position. */
 .panel {
+  --as-grid-bleed: 0;
+
   min-inline-size: 0;
   min-block-size: 60dvh;
   scroll-margin-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-md));

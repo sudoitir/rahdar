@@ -17,8 +17,8 @@ import { SectionNav, type SectionGroup } from './SectionNav.tsx';
 import layout from './RootLayout.module.css';
 
 /**
- * The edge a group heading and its rows share, laid out by Chromium: in the sidebar (rows lead with an icon) and in a
- * section list (no icons), the heading's text starts where the rows' labels do.
+ * The edge a group heading and its rows share, laid out by Chromium: in the sidebar and in a section list the heading's
+ * text starts where the rows' labels do. A row of the sidebar has its icon on the rail only, where it has no label.
  */
 
 const SECTIONS: SectionGroup[] = [
@@ -32,13 +32,14 @@ const SECTIONS: SectionGroup[] = [
   },
 ];
 
-/** The sidebar as the shell draws it: the navbar class (which sets the heading's inset) around groups of icon rows. */
+/** The sidebar as the shell draws it: the navbar class around groups of rows. */
 function Sidebar({ collapsed = false }: Readonly<{ collapsed?: boolean }>) {
+  const icon = collapsed ? <IconSitemap size={16} /> : undefined;
   return (
     <nav id="sidebar" aria-label="Views" className={layout.navbar} style={{ padding: 'var(--mantine-spacing-sm)' }}>
       <NavGroup label="Observe" collapsed={collapsed} sticky>
-        <NavItem to="/a" label="Topology" leading={<IconSitemap size={16} />} collapsed={collapsed} />
-        <NavItem to="/b" label="Metrics" leading={<IconSitemap size={16} />} collapsed={collapsed} />
+        <NavItem to="/a" label="Topology" leading={icon} collapsed={collapsed} />
+        <NavItem to="/b" label="Metrics" leading={icon} collapsed={collapsed} />
       </NavGroup>
       <div className={layout.navFooter} data-collapsed={collapsed || undefined}>
         <NavToggle collapsed={collapsed} onToggle={() => undefined} controls="sidebar" />
@@ -133,22 +134,15 @@ describe('the sidebar surface', () => {
 });
 
 describe('the sidebar footer toggle', () => {
-  it('shares the rows' + "'" + ' icon and label edges, with a hairline above it', async () => {
+  it('shares the rows' + "'" + ' label edge', async () => {
     mount(<Sidebar />, 264);
     const nav = await screen.findByRole('navigation', { name: 'Views' });
     const toggle = within(nav).getByRole('button', { name: 'Collapse sidebar' });
     const row = within(nav).getByRole('link', { name: 'Topology' });
-    const rowIcon = row.querySelector('span')!.getBoundingClientRect();
-    const toggleIcon = toggle.querySelector('svg')!.getBoundingClientRect();
     const rowLabelLeft = textLeft(row.querySelector('span:last-of-type')!);
     const toggleLabelLeft = textLeft(within(toggle).getByText('Collapse sidebar'));
 
-    // The icon's track is the rows': the glyphs are centred on one line.
-    expect(Math.abs(toggleIcon.left + toggleIcon.width / 2 - (rowIcon.left + rowIcon.width / 2))).toBeLessThanOrEqual(
-      0.5,
-    );
     expect(Math.abs(toggleLabelLeft - rowLabelLeft)).toBeLessThanOrEqual(0.5);
-    expect(getComputedStyle(toggle.closest('div')!).borderBlockStartWidth).not.toBe('0px');
   });
 
   it('is icon-only, centred, on the rail', async () => {

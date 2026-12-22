@@ -1,0 +1,1196 @@
+import type { components } from '../../kernel/api/schema.d.ts';
+import { resourceId } from '../../kernel/api/resourceId.ts';
+import { ledger } from '../features.ts';
+import { figure } from '../overview.ts';
+import {
+  ARTEMIS_KINDS,
+  destinationId,
+  KAFKA_KINDS,
+  KAFKA_SYSTEM,
+  QUEUE_KIND,
+  RABBITMQ_KINDS,
+  RABBITMQ_SYSTEM,
+  subscriptionId,
+} from '../wire.ts';
+import { BROWSED, CLUSTER_IDS, NOW_ISO } from './screens.ts';
+
+/**
+ * One estate, seen at one instant, behind every captured screen.
+ *
+ * What happened: at 14:00:12 the broker payments-b2 stopped answering. Most consumers of ledger.postings lost their
+ * connection with it and never came back, so the queue is acknowledged at a third of the rate it is filled and its
+ * backlog has grown from nothing to 61,000 in seven minutes. Unrelated, the Kafka group analytics lost its members at
+ * 13:17:20. Every total, series and rate is worked out from the subscription rows below, so the screens agree.
+ */
+type S = components['schemas'];
+type ClusterName = keyof typeof CLUSTER_IDS;
+
+const SECOND = 1_000;
+const MINUTE = 60 * SECOND;
+export const NOW = Date.parse(NOW_ISO);
+const iso = (ms: number) => new Date(ms).toISOString();
+const ago = (minutes: number, seconds = 0) => iso(NOW - minutes * MINUTE - seconds * SECOND);
+const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+const round = (value: number, digits = 1) => Number(value.toFixed(digits));
+
+/** A repeatable number in [0, 1) for a seed: the estate looks uneven and is the same on every run. */
+function chance(seed: number): number {
+  const x = Math.sin(seed * 127.1 + 311.7) * 43_758.5453;
+  return x - Math.floor(x);
+}
+
+// ── Subscriptions ──────────────────────────────────────────────────────────
+
+const OUTAGE = Date.parse('2026-12-18T14:00:12Z');
+const NODE_DOWN = 'payments-b2';
+
+interface Row {
+  name: string;
+  destination?: string;
+  depth: number;
+  consumers: number;
+  /** Messages a second in, and out. */
+  add: number;
+  ack: number;
+  delivering?: number;
+  scheduled?: number;
+  paused?: boolean;
+  multicast?: boolean;
+  team?: string;
+  /** When in and out stopped matching; before it the depth was level. */
+  since?: number;
+}
+
+const row = (
+  name: string,
+  depth: number,
+  consumers: number,
+  add: number,
+  ack: number,
+  more: Partial<Row> = {},
+): Row => ({ name, depth, consumers, add, ack, ...more });
+
+const PAYMENTS: Row[] = [
+  row('ledger.postings', 61_218, 2, 214.6, 71.2, { team: 'Ledger', since: OUTAGE, delivering: 400 }),
+  row('settlement.batch', 8_640, 4, 0, 2.6, { team: 'Settle', since: NOW - 6 * 60 * MINUTE, delivering: 200 }),
+  row('payouts.scheduled', 4_310, 2, 0, 0, { team: 'Payouts', paused: true, scheduled: 4_310 }),
+  row('direct-debit.collections', 1_960, 2, 3.1, 0, { team: 'Payouts', paused: true, since: NOW - 632 * SECOND }),
+  row('refunds.requested', 1_204, 3, 8.4, 5.9, { team: 'Cards', since: OUTAGE, delivering: 60 }),
+  row('notifications.webhooks', 742, 6, 38.9, 37.2, { since: OUTAGE, delivering: 120 }),
+  row('fraud.scores', 412, 8, 96.4, 96.4, { team: 'Risk', delivering: 160 }),
+  row('fraud.review.manual', 326, 0, 0.2, 0, { team: 'Risk', since: NOW - 27 * MINUTE }),
+  row('receipts.email', 268, 4, 22.4, 22.4, { delivering: 80 }),
+  row('card.authorisations', 184, 24, 96.4, 96.4, { team: 'Cards', delivering: 184 }),
+  row('DLQ', 137, 0, 0.3, 0, { since: OUTAGE }),
+  row('card.captures', 96, 12, 41.2, 41.2, { team: 'Cards', delivering: 72 }),
+  row('ledger.reconciliation', 88, 1, 1.4, 1.4, { team: 'Ledger', delivering: 20 }),
+  row('sanctions.screening', 76, 4, 12.8, 12.8, { team: 'Risk', delivering: 40 }),
+  row('fraud.decisions', 58, 6, 96.4, 96.4, { team: 'Risk', delivering: 58 }),
+  row('fx.conversions', 37, 4, 7.3, 7.3, { team: 'Treasury', delivering: 24 }),
+  row('audit.trail', 31, 2, 64.1, 64.1, { multicast: true, delivering: 31 }),
+  row('payouts.instant', 22, 6, 12.8, 12.8, { team: 'Payouts', delivering: 22 }),
+  row('notifications.push', 19, 3, 27.5, 27.5, { delivering: 19 }),
+  row('wallet.balances', 17, 4, 18.2, 18.2, { team: 'Wallet', multicast: true, delivering: 12 }),
+  row('bank.statements.inbound', 14, 2, 0.6, 0.6, { team: 'Treasury', delivering: 4 }),
+  row('chargebacks.evidence', 12, 1, 0.2, 0.2, { team: 'Cards', delivering: 1 }),
+  row('tax.calculations', 9, 2, 5.7, 5.7, { delivering: 6 }),
+  row('wallet.topups', 6, 3, 4.4, 4.4, { team: 'Wallet', delivering: 5 }),
+  row('chargebacks.opened', 5, 1, 0.3, 0.3, { team: 'Cards', delivering: 1 }),
+  row('card.reversals', 3, 4, 1.6, 1.6, { team: 'Cards', delivering: 2 }),
+  row('sanctions.hits', 2, 1, 0.1, 0.1, { team: 'Risk' }),
+  row('invoices.issued', 0, 2, 2.1, 2.1),
+  row('fx.rates', 0, 9, 4, 4, { team: 'Treasury', multicast: true }),
+  row('refunds.completed', 0, 3, 5.9, 5.9, { team: 'Cards' }),
+  row('settlement.reports', 0, 1, 0.1, 0.1, { team: 'Settle' }),
+  row('merchants.onboarding', 0, 2, 0.1, 0.1),
+  row('merchants.limits', 0, 2, 0.4, 0.4, { multicast: true }),
+  row('ledger.snapshots', 0, 1, 0, 0, { team: 'Ledger' }),
+  row('receipts.sms', 0, 2, 3.2, 3.2),
+  row('ExpiryQueue', 0, 0, 0, 0),
+];
+
+/** Groups on topics: the depth is the lag, the consumers are the members. */
+const EVENTS: Row[] = [
+  row('analytics', 4_800, 0, 1.6, 0, { destination: 'orders', team: 'Data', since: NOW - 3_000 * SECOND }),
+  row('fulfilment', 12, 6, 1.6, 1.6, { destination: 'orders', team: 'Orders' }),
+  row('order-emails', 3, 3, 1.6, 1.6, { destination: 'orders' }),
+  row('search-index', 214, 4, 46.2, 46.2, { destination: 'products', team: 'Search' }),
+  row('recommendations', 1_126, 8, 118.4, 118.4, { destination: 'page-views', team: 'Data' }),
+  row('sessions', 640, 8, 118.4, 118.4, { destination: 'page-views', team: 'Data' }),
+  row('stock-levels', 41, 6, 22.7, 22.7, { destination: 'inventory' }),
+  row('carrier-updates', 8, 3, 9.8, 9.8, { destination: 'shipments', team: 'Orders' }),
+];
+
+const CHECKOUT: Row[] = [
+  row('basket.expiry', 1_420, 2, 6.2, 6.2, { delivering: 40 }),
+  row('checkout.requests', 64, 12, 52.3, 52.3, { delivering: 64 }),
+  row('vouchers.redeem', 7, 2, 3.4, 3.4, { delivering: 6 }),
+  row('stock.reserve', 38, 8, 31.9, 31.9, { delivering: 32 }),
+  row('stock.release', 0, 4, 4.1, 4.1),
+  row('address.lookup', 2, 4, 14.7, 14.7, { delivering: 2 }),
+];
+
+const BACKOFFICE: Row[] = [
+  row('reports.nightly', 310, 1, 0, 0),
+  row('exports.finance', 24, 1, 0.4, 0.4, { delivering: 5 }),
+  row('documents.scan', 11, 2, 1.1, 1.1, { delivering: 4 }),
+  row('ActiveMQ.DLQ', 3, 0, 0, 0),
+];
+
+/** The messages waiting on a row at an instant: level until `since`, then moving at the net rate to today's depth. */
+function depthAt(r: Row, at: number): number {
+  const start = Math.max(r.since ?? NOW, at);
+  return Math.max(0, r.depth - ((r.add - r.ack) * (NOW - start)) / SECOND);
+}
+/** What a row acknowledges at an instant: as much as arrives, until `since`. */
+const ackAt = (r: Row, at: number) => (r.since !== undefined && at >= r.since ? r.ack : r.add);
+
+// ── Clusters ───────────────────────────────────────────────────────────────
+
+interface Cluster {
+  name: ClusterName;
+  id: string;
+  system: S['SystemView'];
+  ledger: 'artemis' | 'kafka' | 'rabbitmq' | 'activemq';
+  kinds: S['KindView'][];
+  environmentId: string;
+  description: string;
+  /** Broker names; the first of an Artemis pair serves. */
+  nodes: string[];
+  version: string;
+  rows: Row[];
+}
+
+const ENVIRONMENT = {
+  production: '0198c1a0-0000-7000-8000-0000000000e1',
+  staging: '0198c1a0-0000-7000-8000-0000000000e2',
+};
+
+export const environments: S['EnvironmentView'][] = [
+  { id: ENVIRONMENT.production, name: 'production', colour: null, sortOrder: 1 },
+  { id: ENVIRONMENT.staging, name: 'staging', colour: null, sortOrder: 2 },
+];
+
+const CLASSIC_KINDS: S['KindView'][] = [
+  {
+    id: 'activemq.queue',
+    resourceClass: 'SUBSCRIPTION',
+    partitioned: false,
+    label: { singular: 'Queue', plural: 'Queues' },
+    verbs: ['browse', 'create', 'delete', 'send', 'purge', 'pause', 'resume', 'move-messages', 'delete-messages'],
+  },
+  {
+    id: 'activemq.topic',
+    resourceClass: 'DESTINATION',
+    partitioned: false,
+    label: { singular: 'Topic', plural: 'Topics' },
+    verbs: ['create', 'delete', 'send'],
+  },
+];
+
+const CLUSTERS: Cluster[] = [
+  {
+    name: 'payments',
+    id: CLUSTER_IDS.payments,
+    system: { id: 'artemis', name: 'Apache ActiveMQ Artemis' },
+    ledger: 'artemis',
+    kinds: ARTEMIS_KINDS,
+    environmentId: ENVIRONMENT.production,
+    description: 'Card, payout and ledger messaging',
+    nodes: ['payments-a1', 'payments-a2', 'payments-b1', NODE_DOWN, 'payments-c1', 'payments-c2'],
+    version: '2.42.0',
+    rows: PAYMENTS,
+  },
+  {
+    name: 'events',
+    id: CLUSTER_IDS.events,
+    system: KAFKA_SYSTEM,
+    ledger: 'kafka',
+    kinds: KAFKA_KINDS,
+    environmentId: ENVIRONMENT.production,
+    description: 'Domain events of the shop',
+    nodes: ['events-1', 'events-2', 'events-3'],
+    version: '4.1.0',
+    rows: EVENTS,
+  },
+  {
+    name: 'checkout',
+    id: CLUSTER_IDS.checkout,
+    system: RABBITMQ_SYSTEM,
+    ledger: 'rabbitmq',
+    kinds: RABBITMQ_KINDS,
+    environmentId: ENVIRONMENT.production,
+    description: 'Work queues of the checkout',
+    nodes: ['checkout-1', 'checkout-2', 'checkout-3'],
+    version: '4.2.1',
+    rows: CHECKOUT,
+  },
+  {
+    name: 'backoffice',
+    id: CLUSTER_IDS.backoffice,
+    system: { id: 'activemq', name: 'Apache ActiveMQ Classic' },
+    ledger: 'activemq',
+    kinds: CLASSIC_KINDS,
+    environmentId: ENVIRONMENT.staging,
+    description: 'Reports and document exports',
+    nodes: ['backoffice-1'],
+    version: '6.1.7',
+    rows: BACKOFFICE,
+  },
+];
+
+export const clusterOf = (id: string) => CLUSTERS.find((c) => c.id === id);
+const payments = CLUSTERS[0];
+const events = CLUSTERS[1];
+const refOf = (c: Cluster): S['EstateClusterRef'] => ({ id: c.id, name: c.name, system: c.system.name });
+
+const degraded = (c: Cluster) => c.nodes.includes(NODE_DOWN);
+const isDown = (node: string) => node === NODE_DOWN;
+/** An Artemis pair's second broker stands by; every broker of the other systems serves. */
+const standsBy = (c: Cluster, node: string) => c.ledger === 'artemis' && node.endsWith('2');
+const serving = (c: Cluster) => c.nodes.filter((node) => !standsBy(c, node));
+const answering = (c: Cluster) => c.nodes.filter((node) => !isDown(node)).length;
+const nodeId = (c: Cluster, node: string) => `${c.id.slice(0, -4)}${c.id.slice(-1)}0${c.nodes.indexOf(node)}0`;
+const CAUSE = `${NODE_DOWN} has not answered for 7 min.`;
+const NODE_ERROR = 'Connection timed out after 5 s.';
+
+function health(c: Cluster): S['HealthView'] {
+  return {
+    clusterId: c.id,
+    level: degraded(c) ? 'DEGRADED' : 'OK',
+    liveEndpointNames: serving(c),
+    splitBrain: 'NONE',
+    replicationBehind: false,
+    notes: degraded(c) ? [CAUSE] : [],
+    credentialRejections: [],
+  };
+}
+
+function endpoint(c: Cluster, node: string): S['NodeEndpointView'] {
+  const down = isDown(node);
+  const backup = standsBy(c, node);
+  return {
+    id: nodeId(c, node),
+    name: node,
+    haRole: c.ledger !== 'artemis' ? 'STANDALONE' : backup ? 'BACKUP' : 'PRIMARY',
+    state: down ? 'UNREACHABLE' : 'STARTED',
+    active: !down && !backup,
+    replicaSync: backup && !down ? true : null,
+    version: c.version,
+    versionSupport: 'SUPPORTED',
+    lastError: down ? NODE_ERROR : null,
+    lastErrorKind: down ? 'UNREACHABLE' : null,
+    lastSeenAt: down ? iso(OUTAGE) : ago(0, 4),
+    urlSource: 'SEED',
+    coreUrlManual: false,
+    manageable: true,
+  };
+}
+
+export function topology(c: Cluster): S['TopologyView'] {
+  const groups = c.ledger === 'artemis' ? serving(c).map((n) => [n, n.replace(/1$/, '2')]) : c.nodes.map((n) => [n]);
+  return {
+    clusterId: c.id,
+    nodes: groups.map((names) => ({
+      artemisNodeId: null,
+      splitBrain: 'NONE',
+      replicationBehind: false,
+      endpoints: names.map((n) => endpoint(c, n)),
+    })),
+  };
+}
+
+const featuresOf = (c: Cluster): S['ClusterFeaturesView'] => ledger({}, { assessedAt: ago(1) }, c.ledger);
+
+export const clusterDetail = (c: Cluster): S['ClusterDetail'] => ({
+  id: c.id,
+  name: c.name,
+  description: c.description,
+  topology: topology(c),
+  features: featuresOf(c),
+  health: health(c),
+  environmentId: c.environmentId,
+  connection: null,
+  system: c.system,
+  kinds: c.kinds,
+});
+
+export const clusterSummaries: S['ClusterSummary'][] = CLUSTERS.map((c) => ({
+  id: c.id,
+  name: c.name,
+  description: c.description,
+  health: degraded(c) ? 'DEGRADED' : 'OK',
+  healthCause: degraded(c) ? CAUSE : null,
+  reachability: degraded(c) ? 'PARTIAL' : 'REACHABLE',
+  lastSeenAt: ago(0, 4),
+  nodeCount: c.nodes.length,
+  updatedAt: ago(0, 4),
+  environmentId: c.environmentId,
+  system: c.system,
+  kinds: c.kinds,
+  features: Object.fromEntries(featuresOf(c).entries.map((e) => [e.id, e.state])),
+}));
+
+// ── Subscriptions and consumer health on the wire ──────────────────────────
+
+const QUEUE: S['KindName'] = { singular: 'Queue', plural: 'Queues' };
+
+function identity(c: Cluster, r: Row): Pick<S['SubscriptionView'], 'id' | 'kind' | 'kindLabel' | 'destination'> {
+  switch (c.ledger) {
+    case 'artemis':
+      return { id: subscriptionId(r.name), kind: QUEUE_KIND, kindLabel: QUEUE, destination: destinationId(r.name) };
+    case 'kafka': {
+      const topic = r.destination ?? '';
+      return {
+        id: resourceId('kafka.group-topic', r.name, topic),
+        kind: 'kafka.group-topic',
+        kindLabel: { singular: 'Group on topic', plural: 'Groups on topics' },
+        destination: resourceId('kafka.topic', topic),
+      };
+    }
+    case 'rabbitmq':
+      return {
+        id: resourceId('rabbitmq.quorum-queue', 'shop', r.name),
+        kind: 'rabbitmq.quorum-queue',
+        kindLabel: { singular: 'Quorum queue', plural: 'Quorum queues' },
+        destination: null,
+      };
+    default:
+      return { id: resourceId('activemq.queue', r.name), kind: 'activemq.queue', kindLabel: QUEUE, destination: null };
+  }
+}
+
+/** A count shared out over nodes, unevenly and without losing one. */
+function share(total: number, parts: number, seed: number): number[] {
+  const weights = Array.from({ length: parts }, (_, i) => 0.7 + 0.6 * chance(seed + i));
+  const all = sum(weights);
+  const out = weights.map((w) => Math.floor((total * w) / all));
+  out[0] += total - sum(out);
+  return out;
+}
+
+const teamId = (name: string) => `team-${name.toLowerCase()}`;
+const LAG_REASON = 'Estimated from the offsets of the last read.';
+
+export function subscriptions(c: Cluster): S['SubscriptionView'][] {
+  const nodes = c.ledger === 'kafka' ? [] : serving(c);
+  return c.rows.map((r, i): S['SubscriptionView'] => {
+    const depth = share(r.depth, nodes.length || 1, i * 7 + 1);
+    const consumers = share(r.consumers, nodes.length || 1, i * 7 + 2);
+    const delivering = share(r.delivering ?? 0, nodes.length || 1, i * 7 + 3);
+    const scheduled = share(r.scheduled ?? 0, nodes.length || 1, i * 7 + 1);
+    return {
+      ...identity(c, r),
+      name: r.name,
+      nativeAttributes: c.ledger === 'artemis' ? { routingType: r.multicast ? 'MULTICAST' : 'ANYCAST' } : {},
+      durable: true,
+      backlog:
+        c.ledger === 'kafka'
+          ? { value: r.depth, accuracy: 'ESTIMATE', reason: LAG_REASON, breakdown: true }
+          : { value: r.depth, accuracy: 'EXACT', reason: null, breakdown: false },
+      totalConsumerCount: r.consumers,
+      totalDeliveringCount: r.delivering ?? 0,
+      totalScheduledCount: r.scheduled ?? 0,
+      nodesPresent: nodes.length || c.nodes.length,
+      nodesTotal: nodes.length || c.nodes.length,
+      paused: r.paused ?? false,
+      perNode: nodes.map((node, n) => ({
+        nodeId: nodeId(c, node),
+        nodeName: node,
+        stale: false,
+        lastSeenAt: ago(0, 4),
+        messageCount: depth[n],
+        consumerCount: consumers[n],
+        deliveringCount: delivering[n],
+        scheduledCount: scheduled[n],
+        paused: r.paused ?? false,
+      })),
+      allowedActions: [
+        'subscription:read',
+        'subscription:pause',
+        'subscription:purge',
+        'subscription:update',
+        'subscription:delete',
+        'message:read',
+        'message:send',
+        'message:move',
+        'message:delete',
+      ],
+      ownerTeam: r.team ? { id: teamId(r.team), name: r.team } : null,
+      deadLetter: r.name.endsWith('DLQ'),
+    };
+  });
+}
+
+const NO_CONSUMERS =
+  'No consumers are attached, so nothing is draining this subscription. Start or fix the consuming application.';
+
+/** The verdict the server's own rules give a row, in its words. */
+function verdictOf(r: Row): Pick<S['ConsumerHealthView'], 'verdict' | 'severity' | 'cause'> {
+  const net = r.add - r.ack;
+  if (r.paused) {
+    const cause = 'Paused, so nothing is being dispatched. The backlog is expected until it is resumed.';
+    return { verdict: 'PAUSED', severity: 1, cause };
+  }
+  if (r.consumers === 0 && r.depth > 0) return { verdict: 'NO_CONSUMERS', severity: 4, cause: NO_CONSUMERS };
+  if (net > 0) {
+    const rates = `Arriving at ${r.add.toFixed(2)} msg/s and acknowledged at ${r.ack.toFixed(2)} msg/s`;
+    const cause = `${rates}, so the backlog grows by ${net.toFixed(2)} msg/s. Add consumer capacity, or slow the producers.`;
+    return { verdict: 'FALLING_BEHIND', severity: 2, cause };
+  }
+  if (net < 0) {
+    const minutes = Math.round(r.depth / -net / 60);
+    const cause = `Draining at ${(-net).toFixed(2)} msg/s net. At this rate the backlog clears in about ${minutes}m.`;
+    return { verdict: 'DRAINING', severity: 1, cause };
+  }
+  return { verdict: 'HEALTHY', severity: 0, cause: 'Keeping up with what arrives.' };
+}
+
+export function consumerHealth(c: Cluster): S['ConsumerHealthView'][] {
+  return subscriptions(c)
+    .map((s, i): S['ConsumerHealthView'] => {
+      const r = c.rows[i];
+      const net = round(r.add - r.ack, 2);
+      return {
+        destination: s.destination,
+        subscription: s.id,
+        name: s.name,
+        kind: s.kind,
+        kindLabel: s.kindLabel,
+        ...verdictOf(r),
+        source: 'DERIVED',
+        brokerConsumerName: null,
+        depth: r.depth,
+        consumers: r.consumers,
+        delivering: s.totalDeliveringCount,
+        scheduled: s.totalScheduledCount,
+        paused: s.paused,
+        depthSlopePerSecond: net,
+        addRate: r.add,
+        ackRate: r.ack,
+        netRate: net,
+        ackRatePerConsumer: r.consumers > 0 ? round(r.ack / r.consumers, 2) : null,
+        drainEtaSeconds: net < 0 ? Math.round(r.depth / -net) : null,
+        asOf: ago(0, 9),
+        sampleSpanSeconds: 60,
+        stale: false,
+        nodesPresent: s.nodesPresent,
+        nodesTotal: s.nodesTotal,
+      };
+    })
+    .sort((a, b) => b.severity - a.severity || b.depth - a.depth);
+}
+
+/** The subscriptions the server calls stalled: none of them is being consumed while messages wait. */
+const stalledRows = (c: Cluster) => consumerHealth(c).filter((h) => h.verdict === 'NO_CONSUMERS');
+
+// ── History ────────────────────────────────────────────────────────────────
+
+const WINDOW = 60;
+/** The end of the newest complete minute. */
+const SERIES_TO = Math.floor(NOW / MINUTE) * MINUTE;
+/** The two minutes in which the console restarted and took no sample. */
+const MISSED = [SERIES_TO - 29 * MINUTE, SERIES_TO - 28 * MINUTE];
+
+/** Traffic is never level: a slow swell, a quicker one, and the unevenness of single minutes. */
+function noise(at: number, seed: number): number {
+  const m = at / MINUTE;
+  return (
+    1 +
+    0.05 * Math.sin(m / 11 + seed) +
+    0.025 * Math.sin(m / 3.7 + seed * 2) +
+    0.05 * (chance((m % 9_973) + seed) - 0.5)
+  );
+}
+
+type Metric = S['EstateMetricSeries']['metric'];
+
+function valueAt(c: Cluster, metric: Metric, at: number): number {
+  const seed = CLUSTERS.indexOf(c) * 13 + 5;
+  if (metric === 'openbroker.enqueued') return sum(c.rows.map((r) => r.add)) * noise(at, seed);
+  if (metric === 'openbroker.acknowledged') return sum(c.rows.map((r) => ackAt(r, at))) * noise(at - MINUTE, seed);
+  // Only what is level wavers; a depth that grows or drains is read at the end of its minute.
+  return sum(c.rows.map((r) => depthAt(r, at + MINUTE) * (r.since === undefined ? noise(at, seed) : 1)));
+}
+
+const minutes = (count: number, end: number) =>
+  Array.from({ length: count }, (_, i) => end - (count - i) * MINUTE).filter((at) => !MISSED.includes(at));
+
+const pointsOf = (clusters: Cluster[], metric: Metric, times: number[]): S['SeriesPoint'][] =>
+  times.map((at) => ({
+    ts: iso(at),
+    value: round(sum(clusters.map((c) => valueAt(c, metric, at))), metric === 'openbroker.backlog' ? 0 : 1),
+  }));
+
+function metricSeries(metric: Metric): S['EstateMetricSeries'] {
+  const now = minutes(WINDOW, SERIES_TO);
+  const before = minutes(WINDOW, SERIES_TO - WINDOW * MINUTE);
+  const gauge = metric === 'openbroker.backlog';
+  return {
+    metric,
+    kind: gauge ? 'GAUGE' : 'RATE',
+    unit: gauge ? 'messages' : 'messages/s',
+    accuracy: gauge ? 'ESTIMATE' : 'EXACT',
+    reason: gauge ? 'includes backlogs the system estimates (Apache Kafka)' : null,
+    total: pointsOf(CLUSTERS, metric, now),
+    previous: pointsOf(CLUSTERS, metric, before),
+    coverage: now.length / WINDOW,
+    previousCoverage: before.length / WINDOW,
+    top: CLUSTERS.map((c) => {
+      const points = pointsOf([c], metric, now);
+      return { cluster: refOf(c), mean: round(sum(points.map((p) => p.value)) / points.length), points };
+    }).sort((a, b) => b.mean - a.mean),
+    others: null,
+    leftOut: [],
+    leftOutTruncated: 0,
+  };
+}
+
+export const estateSeries: S['EstateSeries'] = {
+  range: '1h',
+  from: iso(SERIES_TO - WINDOW * MINUTE),
+  to: iso(SERIES_TO),
+  stepSeconds: 60,
+  adjusted: false,
+  adjustedReason: null,
+  clusters: CLUSTERS.length,
+  metrics: (['openbroker.enqueued', 'openbroker.acknowledged', 'openbroker.backlog'] as const).map(metricSeries),
+};
+
+/** What waited in one subscription over the last hour, from the row every other screen is worked out from. */
+export function subscriptionHour(c: Cluster, id: string): S['MetricSeriesResponse'] | undefined {
+  const r = c.rows[subscriptions(c).findIndex((s) => s.id === id)];
+  if (!r) return undefined;
+  const points = minutes(WINDOW, SERIES_TO).map((at) => ({ ts: iso(at), value: Math.round(depthAt(r, at + MINUTE)) }));
+  return {
+    from: iso(SERIES_TO - WINDOW * MINUTE),
+    to: iso(SERIES_TO),
+    step: 'PT1M',
+    truncated: false,
+    series: [{ metric: 'openbroker.backlog', kind: 'GAUGE', unit: 'messages', points }],
+  };
+}
+
+/** A cluster's messages added over the last hour, in two-minute buckets. */
+function rateOf(c: Cluster): S['Rate'] {
+  const times = minutes(WINDOW, SERIES_TO).filter((at) => (SERIES_TO - MINUTE - at) % (2 * MINUTE) === 0);
+  return {
+    state: 'OK',
+    reason: null,
+    windowSeconds: 3_600,
+    stepSeconds: 120,
+    points: pointsOf([c], 'openbroker.enqueued', times),
+  };
+}
+
+// ── Alerts and changes ─────────────────────────────────────────────────────
+
+export const firing: S['AlertFiringView'][] = [
+  {
+    seq: 9_041,
+    ruleName: 'Backlog growing',
+    subjectKey: 'ledger.postings',
+    severity: 'WARNING',
+    value: 61_218,
+    at: 5.2,
+  },
+  { seq: 9_040, ruleName: 'Dead letters above 100', subjectKey: 'DLQ', severity: 'WARNING', value: 137, at: 2.1 },
+  { seq: 9_039, ruleName: 'Node down', subjectKey: NODE_DOWN, severity: 'CRITICAL', value: null, at: 6.6 },
+]
+  .map(({ at, ...alert }) => ({
+    ...alert,
+    ruleId: `0198c1a0-0000-7000-8000-00000000${alert.seq}`,
+    clusterId: payments.id,
+    startedAt: ago(at),
+    resolvedAt: null,
+  }))
+  .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
+
+const oldestFiring = firing[firing.length - 1].startedAt;
+
+export const firingCounts: S['ClusterFiringCountView'][] = [
+  { clusterId: payments.id, firing: firing.length, since: oldestFiring },
+];
+
+interface Change {
+  id: number;
+  cluster: ClusterName;
+  at: string;
+  who: string;
+  action: string;
+  target: string;
+  outcome?: 'FAILURE' | 'PARTIAL';
+}
+
+const CHANGES: Change[] = [
+  {
+    id: 48_122,
+    cluster: 'payments',
+    at: ago(3, 48),
+    who: 'nadia.rahimi',
+    action: 'MOVE_MESSAGES',
+    target: 'DLQ',
+    outcome: 'PARTIAL',
+  },
+  {
+    id: 48_119,
+    cluster: 'payments',
+    at: ago(10, 32),
+    who: 'priya.raman',
+    action: 'PAUSE_SUBSCRIPTION',
+    target: 'direct-debit.collections',
+  },
+  {
+    id: 48_113,
+    cluster: 'events',
+    at: ago(26),
+    who: 'release-pipeline (API key)',
+    action: 'UPDATE_TOPIC_CONFIG',
+    target: 'orders',
+  },
+  {
+    id: 48_107,
+    cluster: 'payments',
+    at: ago(58, 10),
+    who: 'tomas.vidal',
+    action: 'PAUSE_SUBSCRIPTION',
+    target: 'payouts.scheduled',
+  },
+  {
+    id: 48_090,
+    cluster: 'checkout',
+    at: ago(94),
+    who: 'release-pipeline (API key)',
+    action: 'CREATE_SUBSCRIPTION',
+    target: 'vouchers.redeem',
+  },
+  {
+    id: 48_071,
+    cluster: 'payments',
+    at: ago(151),
+    who: 'nadia.rahimi',
+    action: 'UPDATE_ALERT_RULE',
+    target: 'Backlog growing',
+  },
+  {
+    id: 48_066,
+    cluster: 'events',
+    at: ago(203),
+    who: 'jonas.weber',
+    action: 'DELETE_GROUP',
+    target: 'orders-replay',
+    outcome: 'FAILURE',
+  },
+  {
+    id: 48_052,
+    cluster: 'backoffice',
+    at: ago(287),
+    who: 'jonas.weber',
+    action: 'PURGE_SUBSCRIPTION',
+    target: 'reports.nightly',
+  },
+];
+
+// ── The dashboard ──────────────────────────────────────────────────────────
+
+const exact = (value: number, reason: string | null = null): S['Measure'] => ({ value, accuracy: 'EXACT', reason });
+const depthOf = (c: Cluster) => sum(c.rows.map((r) => r.depth));
+const inFlightOf = (c: Cluster) => sum(c.rows.map((r) => r.delivering ?? 0));
+const consumersOf = (c: Cluster) => sum(c.rows.map((r) => r.consumers));
+const LAG = 'Apache Kafka reports an estimated backlog.';
+
+function deadLetters(c: Cluster): S['DeadLetters'] {
+  if (c.ledger === 'artemis' || c.ledger === 'activemq') {
+    return { state: 'OK', count: c.rows.find((r) => r.name.endsWith('DLQ'))?.depth ?? 0, reason: null };
+  }
+  const reason = 'This system declares no dead-letter destinations or topics.';
+  return { state: 'NOT_APPLICABLE', count: null, reason };
+}
+
+function clusterRow(c: Cluster): S['ClusterRow'] {
+  const stalled = c === payments || c === events ? stalledRows(c).length : 0;
+  const alerts = c === payments ? firing.length : 0;
+  return {
+    id: c.id,
+    name: c.name,
+    environmentId: c.environmentId,
+    health: degraded(c) ? 'DEGRADED' : 'OK',
+    healthCause: degraded(c) ? CAUSE : null,
+    healthNotes: degraded(c) ? [CAUSE] : [],
+    healthNotesTruncated: 0,
+    reachability: degraded(c) ? 'PARTIAL' : 'REACHABLE',
+    lastSeenAt: ago(0, 4),
+    freshness: { asOf: ago(0, 4), state: 'LIVE', reason: null },
+    nodes: { total: c.nodes.length, reachable: answering(c) },
+    backlog: c === events ? { value: depthOf(c), accuracy: 'ESTIMATE', reason: LAG } : exact(depthOf(c)),
+    inFlight:
+      c === events
+        ? { value: null, accuracy: 'UNAVAILABLE', reason: 'Not reported by Apache Kafka.' }
+        : exact(inFlightOf(c)),
+    consumers: consumersOf(c),
+    subscriptions: c.rows.length,
+    rate: rateOf(c),
+    deadLetters: deadLetters(c),
+    firingAlerts: alerts,
+    stalledSubscriptions: stalled,
+    needsAttention: degraded(c) || alerts > 0 || stalled > 0,
+  };
+}
+
+const clusterRows = CLUSTERS.map(clusterRow);
+const everyRow = CLUSTERS.flatMap((c) => subscriptions(c).map((subscription) => ({ c, subscription })));
+const byDepth = [...everyRow].sort((a, b) => (b.subscription.backlog.value ?? 0) - (a.subscription.backlog.value ?? 0));
+const TOP = 10;
+
+const stalledOf = (c: Cluster): S['AttentionItem'] => {
+  const n = stalledRows(c).length;
+  return {
+    kind: 'STALLED_SUBSCRIPTIONS',
+    severity: 'warning',
+    clusterId: c.id,
+    clusterName: c.name,
+    subject: c.name,
+    words: `${n} ${n === 1 ? 'subscription has' : 'subscriptions have'} stalled`,
+    since: null,
+    sinceKind: null,
+    target: { view: 'cluster', id: c.id },
+  };
+};
+
+export const estateOverview: S['Overview'] = {
+  asOf: ago(0, 6),
+  partial: false,
+  partialReasons: [],
+  totals: {
+    clusters: CLUSTERS.length,
+    health: {
+      ok: clusterRows.filter((c) => !c.needsAttention).length,
+      degraded: clusterRows.filter((c) => c.health === 'DEGRADED').length,
+      critical: 0,
+      unknown: 0,
+      unreachable: 0,
+      needsAttention: clusterRows.filter((c) => c.needsAttention).length,
+    },
+    nodes: {
+      total: sum(CLUSTERS.map((c) => c.nodes.length)),
+      reachable: sum(CLUSTERS.map(answering)),
+      accuracy: 'EXACT',
+      reason: null,
+    },
+    backlog: { value: sum(CLUSTERS.map(depthOf)), accuracy: 'ESTIMATE', reason: LAG },
+    inFlight: exact(
+      sum(CLUSTERS.map(inFlightOf)),
+      'Excludes 1 cluster whose system does not report messages in flight.',
+    ),
+    consumers: exact(sum(CLUSTERS.map(consumersOf))),
+    deadLetters: exact(
+      sum(clusterRows.map((c) => c.deadLetters.count ?? 0)),
+      'Excludes 2 clusters whose system keeps no default dead-letter destinations.',
+    ),
+    firingAlerts: { state: 'OK', count: firing.length, clusters: 1, reason: null },
+  },
+  systems: CLUSTERS.map((c, i) => ({ system: c.system, clusters: [clusterRows[i]] })),
+  clustersTruncated: 0,
+  environments: environments.map(({ id, name }) => ({ id, name })),
+  attention: {
+    items: [
+      {
+        kind: 'CLUSTER_DEGRADED',
+        severity: 'warning',
+        clusterId: payments.id,
+        clusterName: payments.name,
+        subject: payments.name,
+        words: `Degraded: ${CAUSE}`,
+        since: iso(OUTAGE),
+        sinceKind: 'FIRST_SEEN',
+        target: { view: 'cluster', id: payments.id },
+      },
+      {
+        kind: 'ALERT',
+        severity: 'warning',
+        clusterId: payments.id,
+        clusterName: payments.name,
+        subject: payments.name,
+        words: `${firing.length} alerts firing`,
+        since: oldestFiring,
+        sinceKind: 'EXACT',
+        target: { view: 'alerts', id: payments.id },
+      },
+      stalledOf(payments),
+      stalledOf(events),
+    ],
+    truncated: 0,
+  },
+  topBacklogs: {
+    items: byDepth.slice(0, TOP).map(({ c, subscription: s }) => ({
+      cluster: refOf(c),
+      subscriptionId: s.id,
+      name: s.name,
+      destination: s.destination,
+      backlog: { value: s.backlog.value, accuracy: s.backlog.accuracy, reason: s.backlog.reason },
+    })),
+    truncated: byDepth.filter(({ subscription: s }) => (s.backlog.value ?? 0) > 0).length - TOP,
+  },
+  stalled: {
+    items: [events, payments]
+      .flatMap((c) => stalledRows(c).map((h) => ({ c, h })))
+      .map(({ c, h }) => ({
+        cluster: refOf(c),
+        subscriptionId: h.subscription,
+        name: h.name,
+        verdict: h.verdict,
+        cause: h.cause,
+        depth: h.depth,
+        consumers: h.consumers,
+      })),
+    truncated: 0,
+  },
+  recentChanges: {
+    state: 'OK',
+    reason: null,
+    items: CHANGES.map((change) => ({
+      id: change.id,
+      ts: change.at,
+      clusterId: CLUSTER_IDS[change.cluster],
+      clusterName: change.cluster,
+      username: change.who,
+      action: change.action,
+      targetName: change.target,
+      outcome: change.outcome ?? 'SUCCESS',
+    })),
+  },
+  alertingEnabled: true,
+  consumerHealthEnabled: true,
+};
+
+export const estateSubscriptions: S['EstateSubscriptionView'][] = everyRow.map(({ c, subscription }) => ({
+  cluster: refOf(c),
+  subscription,
+}));
+
+// ── The payments cluster's overview ────────────────────────────────────────
+
+const source = (id: string, label: string): S['OverviewSourceStatus'] => ({
+  id,
+  label,
+  state: 'OK',
+  reason: null,
+  permission: null,
+});
+
+const alertSubject = (a: S['AlertFiringView']) => `${a.ruleName} · ${a.subjectKey}`;
+
+/** A count read from the nodes that answered is a floor, and says so. */
+const floor = {
+  accuracy: 'ESTIMATE',
+  atLeast: true,
+  reason: `Read from ${answering(payments)} of ${payments.nodes.length} nodes.`,
+} as const;
+
+const paymentsRate = rateOf(payments);
+
+const actionWords = (action: string) => {
+  const words = action.replaceAll('_', ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+const OUTCOME = { FAILURE: 'FAILED', PARTIAL: 'PARTIAL' } as const;
+
+const activity: S['OverviewActivityItem'][] = [
+  ...CHANGES.filter((change) => change.cluster === 'payments').map((change): S['OverviewActivityItem'] => ({
+    id: `changes:${change.id}`,
+    source: 'changes',
+    kind: 'CHANGE',
+    at: change.at,
+    words: `${actionWords(change.action)} ${change.target}`,
+    actor: change.who,
+    outcome: change.outcome ? OUTCOME[change.outcome] : 'SUCCEEDED',
+    path: `audit?event=${change.id}`,
+  })),
+  ...firing.map((a): S['OverviewActivityItem'] => ({
+    id: `alerts:${a.seq}:fired`,
+    source: 'alerts',
+    kind: 'ALERT_FIRED',
+    at: a.startedAt,
+    words: `${alertSubject(a)} fired`,
+    actor: null,
+    outcome: null,
+    path: 'alerts',
+  })),
+].sort((a, b) => b.at.localeCompare(a.at));
+
+function overviewNode(node: string): S['OverviewNode'] {
+  const down = isDown(node);
+  return {
+    id: nodeId(payments, node),
+    name: node,
+    role: standsBy(payments, node) ? 'Backup' : 'Primary',
+    tone: down ? 'DANGER' : 'OK',
+    state: down ? 'Unreachable' : standsBy(payments, node) ? 'Standing by' : 'Serving',
+    version: payments.version,
+    versionReason: null,
+    answered: !down,
+  };
+}
+
+export const paymentsOverview: S['ClusterOverviewView'] = {
+  clusterId: payments.id,
+  system: payments.system,
+  asOf: ago(0, 6),
+  partial: false,
+  partialReasons: [],
+  health: {
+    verdict: 'DEGRADED',
+    level: 'DEGRADED',
+    reachability: 'PARTIAL',
+    nodes: { answered: answering(payments), total: payments.nodes.length },
+    notes: [CAUSE],
+    notesTruncated: 0,
+    since: iso(OUTAGE),
+    sinceKind: 'FIRST_SEEN',
+    lastSeenAt: ago(0, 4),
+    freshness: { asOf: ago(0, 4), state: 'LIVE', reason: null },
+    action: { key: 'TOPOLOGY', label: 'Open Topology', path: 'topology' },
+    credentialRejections: [],
+  },
+  attention: {
+    state: 'OK',
+    items: [
+      ...firing
+        .filter((a) => a.severity === 'CRITICAL')
+        .concat(firing.filter((a) => a.severity !== 'CRITICAL').reverse())
+        .map((a): S['OverviewAttentionItem'] => ({
+          id: `alerts:${a.seq}`,
+          source: 'alerts',
+          sourceLabel: 'Alerts',
+          severity: a.severity === 'CRITICAL' ? 'CRITICAL' : 'WARNING',
+          subject: alertSubject(a),
+          words: a.value == null ? 'Firing' : `Firing, value ${a.value}`,
+          since: a.startedAt,
+          sinceKind: 'EXACT',
+          path: 'alerts',
+        })),
+      ...stalledRows(payments).map((h): S['OverviewAttentionItem'] => ({
+        id: `stalled:${h.subscription}`,
+        source: 'stalled',
+        sourceLabel: 'Stalled subscriptions',
+        severity: 'WARNING',
+        subject: h.name,
+        words: h.cause,
+        since: null,
+        sinceKind: null,
+        path: `subscriptions?subscription=${encodeURIComponent(h.subscription)}`,
+      })),
+    ],
+    truncated: 0,
+    sources: [
+      source('system', payments.system.name),
+      source('alerts', 'Alerts'),
+      source('stalled', 'Stalled subscriptions'),
+    ],
+  },
+  figures: {
+    state: 'OK',
+    shared: [
+      figure('nodes', 'Nodes answered', {
+        value: answering(payments),
+        of: payments.nodes.length,
+        tone: 'WARN',
+        path: 'topology',
+      }),
+      figure('backlog', 'Messages waiting', {
+        value: depthOf(payments),
+        unit: 'MESSAGES',
+        path: 'subscriptions',
+        ...floor,
+      }),
+      figure('in-flight', 'In flight', {
+        value: inFlightOf(payments),
+        unit: 'MESSAGES',
+        path: 'subscriptions',
+        ...floor,
+      }),
+      figure('consumers', 'Consumers', { value: consumersOf(payments), path: 'subscriptions', ...floor }),
+      figure('rate', 'Messages added', {
+        value: paymentsRate.points[paymentsRate.points.length - 1].value,
+        unit: 'PER_SECOND',
+        path: 'metrics',
+      }),
+      figure('dead-letters', 'Dead letters', {
+        value: deadLetters(payments).count,
+        tone: 'WARN',
+        path: 'dead-letters',
+        ...floor,
+      }),
+      figure('firing-alerts', 'Firing alerts', { value: firing.length, tone: 'WARN', path: 'alerts' }),
+    ],
+    system: [
+      figure('serving', 'Serving', { value: serving(payments).length, path: 'topology' }),
+      figure('splitBrain', 'Split brain', { path: 'topology' }),
+      figure('replicationBehind', 'Replication behind', { path: 'topology' }),
+      figure('unmanaged', 'Without a management URL', { path: 'topology' }),
+    ],
+    rate: paymentsRate,
+  },
+  activity: {
+    state: 'OK',
+    items: activity,
+    sources: [source('changes', 'Console changes'), source('alerts', 'Alerts'), source('events', 'Broker events')],
+  },
+  nodes: {
+    state: 'OK',
+    reason: null,
+    items: [...payments.nodes].sort((a, b) => Number(isDown(b)) - Number(isDown(a))).map(overviewNode),
+    truncated: 0,
+  },
+};
+
+// ── The newest records of the topic orders ─────────────────────────────────
+
+const PRODUCTS = [
+  ['MUG-0412', 'Stoneware mug, slate', 1_450],
+  ['LMP-2210', 'Desk lamp, brass', 8_900],
+  ['NTB-0077', 'Dotted notebook A5', 1_290],
+  ['CHR-1180', 'Oak dining chair', 14_900],
+  ['TWL-0331', 'Linen tea towel, set of 2', 1_800],
+  ['PLT-0915', 'Dinner plate, sand', 1_650],
+  ['RUG-3004', 'Wool rug 160 x 230', 32_900],
+  ['KNF-0220', 'Bread knife', 3_950],
+] as const;
+const STATUSES = ['placed', 'placed', 'placed', 'paid', 'paid', 'packed', 'cancelled'];
+const CITIES = [
+  ['Utrecht', 'NL', '3511 LN'],
+  ['Porto', 'PT', '4050-253'],
+  ['Leeds', 'GB', 'LS1 4DY'],
+  ['Graz', 'AT', '8010'],
+  ['Aarhus', 'DK', '8000'],
+];
+const RECORDS = 60;
+const PARTITIONS = 6;
+/** The offset of the oldest record shown, by partition. */
+const FIRST_OFFSET = [184_207, 183_954, 185_310, 184_466, 183_702, 184_891];
+const PREVIEW = 256;
+const pick = <T>(from: readonly T[], seed: number): T => from[Math.floor(chance(seed) * from.length)];
+
+/** The whole body of each record, which the list holds only the start of. */
+const bodies = new Map<string, string>();
+
+function orderRecords(): S['MessageSummaryView'][] {
+  const next = [...FIRST_OFFSET];
+  const bytes = new TextEncoder();
+  return Array.from({ length: RECORDS }, (_, i) => {
+    // 1.6 records a second, the newest just now.
+    const at = NOW - Math.round((RECORDS - 1 - i) * 625 + 300 * chance(i + 400));
+    const key = `ord-${482_130 + i * 3 + Math.floor(chance(i) * 3)}`;
+    const partition = Math.floor(chance(i + 90) * PARTITIONS);
+    const position = String(next[partition]++);
+    const status = pick(STATUSES, i + 10);
+    const lines = Array.from({ length: 1 + Math.floor(chance(i + 20) ** 2 * 7) }, (_line, n) => {
+      const [sku, title, price] = pick(PRODUCTS, i * 5 + n + 30);
+      return { sku, title, quantity: 1 + Math.floor(chance(i * 3 + n) * 3), unitPrice: price };
+    });
+    const [city, country, postcode] = pick(CITIES, i + 60);
+    const body = JSON.stringify({
+      orderId: key,
+      status,
+      placedAt: iso(at - 40),
+      customer: {
+        id: `cus-${20_000 + Math.floor(chance(i + 50) * 9_000)}`,
+        tier: pick(['standard', 'standard', 'plus'], i + 51),
+      },
+      total: { amount: sum(lines.map((l) => l.quantity * l.unitPrice)), currency: country === 'GB' ? 'GBP' : 'EUR' },
+      lines,
+      ship: { city, country, postcode },
+    });
+    bodies.set(`${partition}:${position}`, body);
+    const headers: S['HeaderView'][] = [
+      { name: 'event-type', value: `order.${status}`, encoding: 'TEXT', masked: false },
+      { name: 'schema-version', value: '7', encoding: 'TEXT', masked: false },
+      {
+        name: 'trace-id',
+        value: Math.floor(chance(i + 70) * 2 ** 48)
+          .toString(16)
+          .padStart(12, '0'),
+        encoding: 'TEXT',
+        masked: false,
+      },
+      ...(i % 4 === 0 ? [{ name: 'source', value: 'storefront', encoding: 'TEXT' as const, masked: false }] : []),
+    ];
+    return {
+      position,
+      partition,
+      type: null,
+      durable: null,
+      priority: null,
+      timestamp: at,
+      expiration: null,
+      size: bytes.encode(body).length,
+      groupId: null,
+      correlationId: null,
+      bodyPreview: body.slice(0, PREVIEW),
+      bodyTruncated: body.length > PREVIEW,
+      propertyCount: 0,
+      redactions: [],
+      tombstone: false,
+      key,
+      keyEncoding: 'TEXT',
+      headerCount: headers.length,
+      headers,
+      decoded: null,
+      decodedKey: null,
+    };
+  });
+}
+
+export const orders: S['MessagePageView'] = {
+  data: orderRecords(),
+  page: 1,
+  pageSize: 200,
+  count: null,
+  countUnavailable: 'A partitioned log has no message count.',
+  hasNext: false,
+  node: null,
+  log: {
+    partition: null,
+    start: 0,
+    end: 0,
+    next: null,
+    retentionMoved: false,
+    uncommittedHidden: true,
+    subscriptionPosition: null,
+    resume: [],
+  },
+  truncated: false,
+  notice: null,
+  filterDialect: 'rahdar',
+  scan: null,
+  bound: null,
+};
+
+/** One record read by itself, with all of its body. */
+export function orderRecord(partition: string | null, position: string): S['MessageDetailView'] | undefined {
+  const row = orders.data.find((m) => String(m.partition) === partition && m.position === position);
+  const body = bodies.get(`${partition}:${position}`);
+  if (!row || !body) return undefined;
+  return {
+    position,
+    size: row.size ?? 0,
+    timestamp: row.timestamp,
+    body,
+    bodyEncoding: 'TEXT',
+    bodyTruncated: false,
+    stringProperties: {},
+    intProperties: {},
+    longProperties: {},
+    doubleProperties: {},
+    booleanProperties: {},
+    redactions: [],
+    withheld: [],
+    tombstone: false,
+    key: row.key,
+    keyEncoding: row.keyEncoding,
+    headers: row.headers ?? [],
+  };
+}
+
+/** The resource whose messages `orders` are. */
+export const ORDERS_RESOURCE = BROWSED;

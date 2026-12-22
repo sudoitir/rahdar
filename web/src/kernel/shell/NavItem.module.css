@@ -15,6 +15,7 @@
   background: transparent;
   color: var(--as-text-dimmed);
   font: inherit;
+  font-size: var(--as-font-size-md);
   text-align: start;
   text-decoration: none;
   cursor: pointer;
@@ -29,9 +30,9 @@
 .item::before {
   content: '';
   position: absolute;
-  inset-block: 0;
+  inset-block: 25%;
   inset-inline-start: 0;
-  inline-size: var(--as-border-w-strong);
+  inline-size: calc(var(--as-border-w-strong) * 1.5);
   background: transparent;
 }
 
@@ -46,12 +47,10 @@
   transform: scale(0.98);
 }
 
-/* The weight stays the other rows': a bolder label would widen, and re-truncate one that just fits. */
+/* No fill: the open row is ink and weight behind the accent's bar. */
 .item[data-active] {
   color: var(--as-text);
-  background: color-mix(in srgb, var(--as-text) 10%, transparent);
-  border-start-start-radius: 0;
-  border-end-start-radius: 0;
+  font-weight: var(--as-font-weight-strong);
 }
 
 .item[data-active]::before {
