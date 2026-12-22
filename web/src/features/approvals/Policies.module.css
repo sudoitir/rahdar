@@ -137,6 +137,30 @@
   list-style: none;
 }
 
+/* What happens to a policy, role or channel of an imported file; coloured only where somebody should look. */
+.fate[data-tone='warning'] {
+  color: var(--as-warning);
+}
+
+.fate[data-tone='danger'] {
+  color: var(--as-danger);
+}
+
+/* The last word on an import: what is left out, what it leads to, and the buttons. */
+.decide {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--mantine-spacing-md);
+  margin-block-start: var(--mantine-spacing-md);
+  padding-block-start: var(--mantine-spacing-lg);
+  border-block-start: var(--as-border-w) solid var(--as-border);
+}
+
+.hold {
+  inline-size: min(100%, 26rem);
+}
+
 /* What the server says of the change as it stands holds its line, so an answer moves nothing. */
 .verdict {
   min-block-size: 3rem;

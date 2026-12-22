@@ -426,7 +426,9 @@ describe('PluginDrawer: confirmations', () => {
       const dialog = await screen.findByRole('dialog', { name: `${verb} Notes` });
       const policies = await within(dialog).findByRole('list', { name: 'Policies that decide afterwards' });
       expect(within(policies).getByRole('listitem')).toHaveTextContent('Purges in production');
-      expect(within(dialog).getByRole('list', { name: 'Channels that hear about requests' })).toHaveTextContent('on-call');
+      expect(within(dialog).getByRole('list', { name: 'Channels that hear about requests' })).toHaveTextContent(
+        'on-call',
+      );
       expect(within(dialog).getByText('2 open requests will be cancelled.')).toBeInTheDocument();
       expect(within(dialog).queryByRole('checkbox')).not.toBeInTheDocument();
       const confirm = await armed(dialog, `${verb} Notes`);

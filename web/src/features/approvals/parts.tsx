@@ -5,7 +5,7 @@ import { Link } from '@tanstack/react-router';
 import { problemSlug } from '../../kernel/approvals/api.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
-import { MANAGE, useHandedOver } from './api.ts';
+import { MANAGE, useHandOver } from './api.ts';
 import classes from './Policies.module.css';
 
 /** The way back from a policy to all of them. */
@@ -35,8 +35,8 @@ export function NotAllowed() {
 }
 
 /** A plugin decides, so a policy written here holds nothing for as long as it does; its own can move here. */
-export function PluginDecides({ plugin }: Readonly<{ plugin: string }>) {
-  const handedOver = useHandedOver(plugin);
+export function PluginDecides({ plugin, importing = false }: Readonly<{ plugin: string; importing?: boolean }>) {
+  const waiting = useHandOver(plugin)?.policies.length ?? 0;
   return (
     <Notice
       tone="info"
@@ -47,8 +47,10 @@ export function PluginDecides({ plugin }: Readonly<{ plugin: string }>) {
         </AdminLink>
       }
     >
-      It says which changes need a second person. Policies here hold nothing while it is enabled.
-      {handedOver ? ' Its own policies decide here once you disable it.' : null}
+      {importing
+        ? 'What you import waits, and takes over once you disable the plugin.'
+        : 'It says which changes need a second person. Policies here hold nothing while it is enabled.'}
+      {waiting > 0 && !importing ? ' Its own policies decide here once you disable it.' : null}
     </Notice>
   );
 }

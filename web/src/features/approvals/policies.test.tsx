@@ -53,7 +53,14 @@ const held = (summary: string) =>
 /** What the plugin that decides would leave behind: its policies, or nothing. */
 const handsOver = (handedOverAt: string | null) =>
   http.get('*/api/v1/admin/plugins/:id/removal', () =>
-    HttpResponse.json({ approvals: { handedOverAt, policies: handedOverAt ? [{ id: 'p1', name: 'Purges' }] : [] } }),
+    HttpResponse.json({
+      approvals: {
+        handedOverAt,
+        policies: handedOverAt ? [{ id: 'p1', name: 'Purges', version: 1, says: 'purges' }] : [],
+        given: [],
+        noticeRoutes: [],
+      },
+    }),
   );
 
 function serve({

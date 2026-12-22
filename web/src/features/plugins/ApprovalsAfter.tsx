@@ -32,7 +32,9 @@ function whoMayApprove({ given, grants, takenBack }: PluginApprovalsView): strin
   const gains = gain > 0 ? `${count(gain, 'role')} ${gain === 1 ? 'gains' : 'gain'}` : null;
   const verb = lose === 1 ? 'loses' : 'lose';
   if (lose === 0) return gains && `${gains} the right to approve.`;
-  return gains ? `${gains} and ${lose} ${verb} the right to approve.` : `${count(lose, 'role')} ${verb} the right to approve.`;
+  return gains
+    ? `${gains} and ${lose} ${verb} the right to approve.`
+    : `${count(lose, 'role')} ${verb} the right to approve.`;
 }
 
 /** The policies by name, the first few until all are asked for. */
