@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -159,6 +160,9 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     BreakGlass breakGlass;
+
+    @Autowired
+    GateEngine engine;
 
     @Autowired
     Executions executions;
@@ -964,6 +968,45 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
                 .isInstanceOf(VoteRefusedException.class);
 
         assertThat(stateOf(id)).isEqualTo(HeldState.HELD);
+    }
+
+    @Test
+    void aDecisionWithoutTheRequestsDigestIsRefused() {
+        Person alice = requester();
+        Person bob = approver();
+        approversAre(bob);
+        UUID id = hold(alice, "orders");
+        signIn(bob);
+        int version = approvals.get(id).version();
+
+        assertThatThrownBy(() -> approvals.decide(id, Vote.APPROVE, null, null, version))
+                .isInstanceOf(VoteRefusedException.class);
+
+        assertThat(stateOf(id)).isEqualTo(HeldState.HELD);
+    }
+
+    @Test
+    void breakGlassRunsWhenThisReplicaLacksTheKeyOfTheDigest() {
+        Person alice = requester();
+        signIn(alice);
+        Seals withoutKey = mock(Seals.class);
+        when(withoutKey.shownHash(any(), any())).thenThrow(new IllegalStateException("no key version 2"));
+        Object seals = ReflectionTestUtils.getField(engine, "seals");
+        ReflectionTestUtils.setField(engine, "seals", withoutKey);
+        ReflectionTestUtils.setField(breakGlass, "reason", "INC-2");
+        try {
+            service.purge(new PurgeParams("orders", "s3cret"));
+        } finally {
+            ReflectionTestUtils.setField(breakGlass, "reason", null);
+            ReflectionTestUtils.setField(engine, "seals", seals);
+        }
+
+        assertThat(jdbc.queryForObject(
+                        "SELECT outcome || ' ' || (params ->> 'requestDigest') FROM audit_event"
+                                + " WHERE user_id = ? AND action = 'GATE_BYPASSED'",
+                        String.class,
+                        alice.id()))
+                .isEqualTo("SUCCESS unavailable");
     }
 
     /** What the previous release showed, and what anyone can work out for a guess of the parameters. */

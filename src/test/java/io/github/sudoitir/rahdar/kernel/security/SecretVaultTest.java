@@ -121,6 +121,17 @@ class SecretVaultTest {
     }
 
     @Test
+    void noDigestIsMadeWithAnOlderKeyThanTheCurrentOne() {
+        TestClock clock = new TestClock();
+        int[] stored = {1};
+        SecretVault vault = vault(new FakeProvider(1), storedVersion(stored), clock);
+        stored[0] = 2; // another replica rotated, and this one does not hold version 2 yet
+        clock.now = clock.now.plus(SecretVault.REFRESH_INTERVAL).plusSeconds(1);
+
+        assertThatThrownBy(() -> vault.digest("a", new byte[] {1})).isInstanceOf(IllegalStateException.class);
+    }
+
+    @Test
     void freshDataKeyAndNoncePerSeal() {
         SecretVault vault = vault(new FakeProvider(1));
 
