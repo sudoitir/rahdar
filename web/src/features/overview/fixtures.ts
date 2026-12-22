@@ -5,7 +5,7 @@ import { ledger } from '../../test/features.ts';
 import { CLUSTER } from '../../test/overview.ts';
 import { server } from '../../test/setup.ts';
 import { ARTEMIS_KINDS, ARTEMIS_SYSTEM } from '../../test/wire.ts';
-import type { FiringAlert } from '../../kernel/lanes/api.ts';
+import type { FiringAlert, NodePair } from '../../kernel/lanes/api.ts';
 import type { SubscriptionHealth } from '../../kernel/lanes/readings.ts';
 import type { ClusterOverviewView, SubscriptionRow } from './api.ts';
 
@@ -17,6 +17,8 @@ export interface Lists {
   health?: SubscriptionHealth[] | null;
   firing?: FiringAlert[] | null;
   metrics?: null;
+  /** The nodes as Topology pairs them. */
+  pairs?: NodePair[];
 }
 
 const failed = (detail: string) => HttpResponse.json({ title: 'Error', detail }, { status: 500 });
@@ -57,7 +59,9 @@ export function shellWith(body: () => Response | ClusterOverviewView, system = A
     http.get(`*/api/v1/clusters/${CLUSTER}/subscriptions`, () => answer(lists.subscriptions, 'subscriptions')),
     http.get(`*/api/v1/clusters/${CLUSTER}/consumer-health`, () => answer(lists.health, 'verdicts')),
     http.get(`*/api/v1/clusters/${CLUSTER}/alerts/firing`, () => answer(lists.firing, 'alerts')),
-    http.get(`*/api/v1/clusters/${CLUSTER}/topology`, () => HttpResponse.json({ clusterId: CLUSTER, nodes: [] })),
+    http.get(`*/api/v1/clusters/${CLUSTER}/topology`, () =>
+      HttpResponse.json({ clusterId: CLUSTER, nodes: lists.pairs ?? [] }),
+    ),
     http.get(`*/api/v1/clusters/${CLUSTER}/metrics`, ({ request }) =>
       metrics === null
         ? failed('The metrics could not be read.')

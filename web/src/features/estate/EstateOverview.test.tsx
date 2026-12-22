@@ -617,7 +617,7 @@ describe('the Dashboard', () => {
                 health: 'DEGRADED',
                 reachability: 'PARTIAL',
                 nodes: { total: 2, reachable: 1 },
-                silentNodes: [silentNode('b2')],
+                silentNodes: [{ ...silentNode('b2'), sinceKind: 'FIRST_SEEN' }],
                 arriving: { perSecond: 6, state: 'OK', reason: null, atLeast: true },
                 leaving: { perSecond: 5.5, state: 'OK', reason: null, atLeast: true },
               }),
@@ -631,6 +631,8 @@ describe('the Dashboard', () => {
     expect(within(lineOf('payments')).getAllByText('≥')).toHaveLength(3);
     const chart = screen.getByRole('region', { name: 'Messages a second' });
     expect(await within(chart).findAllByText(/^≥/)).toHaveLength(2);
+    // This silence was found and not seen to begin.
+    expect(within(chart).getByText('b2 found not answering')).toBeInTheDocument();
   });
 
   it('never says that nothing else waits of a backlog nobody could read', async () => {

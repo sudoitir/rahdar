@@ -276,7 +276,8 @@ function endpoint(c: Cluster, node: string): S['NodeEndpointView'] {
     name: node,
     haRole: c.ledger !== 'artemis' ? 'STANDALONE' : backup ? 'BACKUP' : 'PRIMARY',
     state: down ? 'UNREACHABLE' : 'STARTED',
-    active: !down && !backup,
+    // The server keeps the last role of a node that no longer answers.
+    active: !backup,
     replicaSync: backup && !down ? true : null,
     version: c.version,
     versionSupport: 'SUPPORTED',

@@ -56,6 +56,8 @@ export interface Trouble {
     unattended: boolean;
   };
   since: string | null;
+  /** Whether `since` is when a node's silence began or only when it was found. */
+  sinceKind?: SilentNode['sinceKind'];
   to: string;
   search?: Record<string, string | number>;
 }
@@ -98,6 +100,10 @@ const withoutStop = (words: string) => words.replace(/\.$/, '');
 const alertTone = (a: FiringAlert): LaneTone => (a.severity.toUpperCase() === 'CRITICAL' ? 'danger' : 'warning');
 
 /** ", for 7 min": exact when the server saw it begin, a lower bound otherwise. */
+/** What happened at the start of a silence: a lower bound is when it was found, not when it began. */
+export const silenceBegan = (kind: SilentNode['sinceKind']) =>
+  kind === 'EXACT' ? 'stopped answering' : 'found not answering';
+
 function lasting(since: string | null | undefined, kind: 'EXACT' | 'FIRST_SEEN' | null | undefined): string {
   if (!since) return '';
   const seconds = Math.max(0, (serverNow() - Date.parse(since)) / 1_000);
@@ -180,6 +186,7 @@ function silentNodes(cluster: TroubledCluster, alerts: readonly FiringAlert[]): 
       place: [placeOf(node), why && lowerFirst(why)].filter(Boolean).join(', ') || undefined,
       silent: true,
       since: node.since ?? null,
+      sinceKind: node.sinceKind,
       to: `/clusters/${cluster.id}/topology`,
       search: inTopology ? { node: inTopology } : undefined,
     };

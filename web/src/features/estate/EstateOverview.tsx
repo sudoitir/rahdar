@@ -28,6 +28,7 @@ import {
   causeOf,
   leadOf,
   ranked,
+  silenceBegan,
   stateOf,
   troubleOf,
   unwellOf,
@@ -307,7 +308,7 @@ function onGrid(series: EstateSeries, ...names: string[]) {
 /** Where a silence began, when the chart reaches back to it. */
 function markOf(silent: Trouble | undefined, from: number) {
   const at = silent?.since ? Date.parse(silent.since) : null;
-  return at !== null && at >= from ? { at, label: `${silent!.name} stopped answering` } : undefined;
+  return at !== null && at >= from ? { at, label: `${silent!.name} ${silenceBegan(silent!.sinceKind)}` } : undefined;
 }
 
 function RateChart({

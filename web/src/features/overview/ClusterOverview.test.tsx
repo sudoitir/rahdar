@@ -8,6 +8,7 @@ import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import { ledger } from '../../test/features.ts';
 import { ARTEMIS_KINDS, ARTEMIS_SYSTEM, KAFKA_SYSTEM, RABBITMQ_SYSTEM } from '../../test/wire.ts';
+import type { NodePair } from '../../kernel/lanes/api.ts';
 import type { ClusterOverviewView } from './api.ts';
 import { CLUSTER, figure, overviewOf, queue, shellWith, type Lists } from './fixtures.ts';
 
@@ -166,6 +167,75 @@ describe('ClusterOverview', () => {
     const nodes = screen.getByRole('list', { name: 'Nodes' });
     expect(within(nodes).getByText('no answer')).toBeInTheDocument();
     expect(within(nodes).getByText('Behind')).toBeInTheDocument();
+    // The chart marks the same moment, and says no more of it.
+    const hour = screen.getByRole('region', { name: 'Messages a second' });
+    expect(await within(hour).findByText('backup found not answering')).toBeInTheDocument();
+    expect(screen.queryByText('backup stopped answering')).not.toBeInTheDocument();
+  });
+
+  const endpoint = (id: string, name: string, over: Partial<NodePair['endpoints'][number]> = {}) => ({
+    id,
+    name,
+    haRole: 'PRIMARY',
+    state: 'STARTED',
+    active: true,
+    versionSupport: 'SUPPORTED' as const,
+    urlSource: 'SEED' as const,
+    coreUrlManual: false,
+    manageable: true,
+    ...over,
+  });
+  const pairOf = (...endpoints: NodePair['endpoints']): NodePair[] => [
+    { artemisNodeId: null, splitBrain: 'NONE', replicationBehind: false, endpoints },
+  ];
+  const onNode = (nodeName: string, waiting: number) => {
+    const row = queue('orders', waiting);
+    return { ...row, perNode: [{ ...row.perNode[0], nodeName }] };
+  };
+
+  it('gives the lane to the node that took over, not to the dead one that still reads as active', async () => {
+    await open(overviewOf(), {
+      subscriptions: [onNode('pay-b2', 900)],
+      pairs: pairOf(endpoint('n1', 'pay-b1', { lastError: 'timed out' }), endpoint('n2', 'pay-b2')),
+    });
+    const nodes = await screen.findByRole('list', { name: 'Nodes' });
+    await waitFor(() => expect(within(nodes).getAllByRole('listitem')).toHaveLength(1));
+    expect(within(nodes).getByRole('link', { name: 'pay-b2' })).toBeInTheDocument();
+    expect(within(nodes).getByText('900')).toBeInTheDocument();
+  });
+
+  it('gives each node of a split brain its own lane and calls neither a standby', async () => {
+    await open(overviewOf(), { pairs: pairOf(endpoint('n1', 'pay-b1'), endpoint('n2', 'pay-b2')) });
+    const nodes = await screen.findByRole('list', { name: 'Nodes' });
+    await within(nodes).findByText('pay-b2');
+    expect(within(nodes).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(nodes).queryByText('standby')).not.toBeInTheDocument();
+  });
+
+  it('says how many dead letters there are even when a troubled queue holds as many', async () => {
+    const { figures } = overviewOf();
+    const shared = [
+      ...figures.shared.filter((f) => f.key !== 'dead-letters'),
+      figure('dead-letters', 'Dead letters', { value: 40 }),
+    ];
+    await open(overviewOf({ figures: { ...figures, shared } }), {
+      subscriptions: [queue('orders', 40)],
+      firing: [
+        {
+          seq: 3,
+          ruleId: 'r1',
+          clusterId: CLUSTER,
+          ruleName: 'Backlog over 30',
+          subjectKey: 'subscription:orders',
+          severity: 'WARNING',
+          value: 40,
+          startedAt: new Date().toISOString(),
+          resolvedAt: null,
+        },
+      ],
+    });
+    await screen.findAllByText(/backlog over 30/i);
+    expect(figureOf('dead letters')).toHaveTextContent('40dead letters');
   });
 
   it('states every figure as unavailable, never zero, and lists the nodes, when no node answers', async () => {

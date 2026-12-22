@@ -2,7 +2,7 @@ import type { LaneTone } from '../../ui/lane/Lane.tsx';
 import { subjectOf } from './alerts.ts';
 import type { FiringAlert } from './api.ts';
 import { lowerFirst } from './readings.ts';
-import { isOutage, type SilentNode } from './trouble.ts';
+import { isOutage, silenceBegan, type SilentNode } from './trouble.ts';
 
 /** One thing that happened: a node went silent, an alert began, a broker said something, or a person changed something. */
 export interface Happening {
@@ -102,8 +102,7 @@ export function happeningsOf({
         kind: 'outage',
         tone: 'danger',
         subject: n.name,
-        // A lower bound is when it was found, not when it began.
-        what: n.sinceKind === 'EXACT' ? 'stopped answering' : 'found not answering',
+        what: silenceBegan(n.sinceKind),
         clusterName: c.label,
         to: `/clusters/${c.id}/topology`,
       })),

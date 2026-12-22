@@ -14,6 +14,7 @@ import { TroubleNotes } from '../../kernel/lanes/TroubleRows.tsx';
 import {
   causeOf,
   ranked,
+  silenceBegan,
   troubleOf,
   unwellOf,
   type Candidate,
@@ -60,14 +61,13 @@ function figureWords(f: Figure): ReactNode {
 }
 
 /** The figures beside the lane's own three, on one quiet line; a figure that says nothing is wrong by being 0 is left out. */
-function QuietFigures({ overview, troubles }: Readonly<{ overview: ClusterOverviewView; troubles: Trouble[] }>) {
+function QuietFigures({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
   const figures = [
     ...sharedFigures(overview).filter((f) => {
       if (SAID.has(f.key)) return false;
       if (f.key !== 'dead-letters') return true;
-      // Dead letters are news when there are some, and not twice when their queue already says how many.
-      const listed = troubles.some((t) => t.lane?.waiting != null && count(t.lane.waiting) === f.value);
-      return f.state !== 'not-reported' && f.value !== '0' && !listed;
+      // Dead letters are news when there are some.
+      return f.state !== 'not-reported' && f.value !== '0';
     }),
     ...systemFigures(overview).filter((f) => !SAID.has(f.key) && f.value !== '0'),
   ];
@@ -113,7 +113,11 @@ function LastHour({
         format={rates ? rate : formatCount}
         fromZero
         between={rates}
-        mark={at !== null && at >= data.times[0] ? { at, label: `${silent!.name} stopped answering` } : undefined}
+        mark={
+          at !== null && at >= data.times[0]
+            ? { at, label: `${silent!.name} ${silenceBegan(silent!.sinceKind)}` }
+            : undefined
+        }
         series={
           rates
             ? [
@@ -302,7 +306,7 @@ function Loaded({ overview, name }: Readonly<{ overview: ClusterOverviewView; na
             waiting={backlog?.value ?? null}
             waitingWord={answered < total ? `waiting, from ${answered} of ${total} nodes` : 'waiting'}
           />
-          <QuietFigures overview={overview} troubles={troubles} />
+          <QuietFigures overview={overview} />
         </div>
         {rest.length > 0 ? <NeedsYou clusterId={clusterId} items={rest} /> : null}
       </div>

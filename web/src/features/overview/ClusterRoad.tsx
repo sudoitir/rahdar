@@ -43,10 +43,16 @@ const DRAWN = 8;
 /** The nodes in their pairs: as Topology pairs them, or each alone while that is not known. */
 function pairedOf(pairs: readonly NodePair[], nodes: OverviewNodes): { serving: string; standby: string[] }[] {
   if (pairs.length === 0) return nodes.items.map((n) => ({ serving: n.name, standby: [] }));
-  return pairs.map((pair) => {
+  return pairs.flatMap((pair) => {
     const names = pair.endpoints.map((e) => e.name);
-    const serving = pair.endpoints.find((e) => e.active)?.name ?? names[0];
-    return { serving, standby: names.filter((n) => n !== serving) };
+    // A node that stopped answering keeps the role it had, so its word that it serves counts only while it answers. Two
+    // that serve at once are a split brain: each has its own lane, and neither is called a standby.
+    const live = pair.endpoints.filter((e) => e.active && !e.lastError).map((e) => e.name);
+    const [first, ...others] = live.length > 0 ? live : names.slice(0, 1);
+    return [
+      { serving: first, standby: names.filter((n) => n !== first && !others.includes(n)) },
+      ...others.map((serving) => ({ serving, standby: [] })),
+    ];
   });
 }
 
