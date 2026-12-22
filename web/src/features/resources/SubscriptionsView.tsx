@@ -43,6 +43,7 @@ import { laneColumns, type LaneBook } from './laneColumns.ts';
 import { focusList, useUrlFilter } from './listState.ts';
 import { alertsOn, standingOf } from './standing.ts';
 import { formatNumber } from '../../ui/number.ts';
+import { useDrawnOnce } from '../../ui/useDrawnOnce.ts';
 
 const PAGE_SIZE = 200;
 
@@ -375,7 +376,9 @@ export function SubscriptionsView() {
   const lanes = useListedHealth(clusterId, params);
   const alone = useHealthOf(clusterId, selected && !onPage ? selected.id : undefined);
   const firing = useFiring(clusterId);
-  const listed = useMemo(() => query.data?.data ?? [], [query.data]);
+  // Rates and alerts decide the order of the rows and whether the pane is open, so the list waits for them, once.
+  const drawn = useDrawnOnce(query.isLoading || lanes.isLoading || firing.isLoading);
+  const listed = useMemo(() => (drawn ? (query.data?.data ?? []) : []), [query.data, drawn]);
   const known = useMemo(() => {
     const beside = [selected, held].filter((r) => r !== null && !listed.some((l) => l.id === r.id));
     return [...listed, ...(beside as SubscriptionView[])];
@@ -485,7 +488,7 @@ export function SubscriptionsView() {
             height="fill"
             columns={columns}
             data={rows}
-            loading={query.isPending}
+            loading={query.isPending || !drawn}
             error={query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : undefined}
             sort={sort}
             onSortChange={setSort}
