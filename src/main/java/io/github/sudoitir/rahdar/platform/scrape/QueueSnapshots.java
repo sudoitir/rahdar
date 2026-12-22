@@ -4,7 +4,9 @@ import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import io.github.sudoitir.rahdar.platform.scrape.internal.persistence.QueueSnapshotEntity;
 import io.github.sudoitir.rahdar.platform.scrape.internal.persistence.QueueSnapshotRepository;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -15,6 +17,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 /**
  * Reads of the scraped queue state. Other modules read snapshots through this, never
@@ -35,8 +39,17 @@ public class QueueSnapshots {
              ORDER BY cluster_id, subscription, destination, routing
             """.formatted(QueueRow.ROUTING_TYPE, QueueRow.PATH);
 
+    private static final String ROWS = """
+            SELECT ts, backlog, consumer_count, in_flight, scheduled, enqueued, acknowledged, expired, destination,
+                   subscription, kind, native_attributes, cluster_id, node_id, durable, paused
+              FROM subscription_snapshot
+             WHERE\s""";
+
+    private static final TypeReference<Map<String, String>> ATTRIBUTES = new TypeReference<>() {};
+
     private final QueueSnapshotRepository repository;
     private final JdbcTemplate jdbc;
+    private final ObjectMapper mapper;
 
     /** The reads in progress, by the clusters they are of. */
     private final ConcurrentMap<Set<UUID>, CompletableFuture<List<Totals>>> reading = new ConcurrentHashMap<>();
@@ -131,6 +144,39 @@ public class QueueSnapshots {
         return repository.findByNodeId(nodeId).stream()
                 .map(QueueSnapshots::toSnapshot)
                 .toList();
+    }
+
+    /**
+     * Read as plain rows: a large cluster has tens of thousands, and as entities each costs a managed copy and a parse of
+     * its attributes, which most of them share.
+     */
+    private List<QueueSnapshot> rows(String where, UUID id) {
+        Map<String, Map<String, String>> parsed = new HashMap<>();
+        return jdbc.query(
+                ROWS + where,
+                (rs, _) -> {
+                    Map<String, String> attributes = parsed.computeIfAbsent(
+                            rs.getString("native_attributes"), json -> Map.copyOf(mapper.readValue(json, ATTRIBUTES)));
+                    return new QueueSnapshot(
+                            rs.getObject("cluster_id", UUID.class),
+                            rs.getObject("node_id", UUID.class),
+                            rs.getString("subscription"),
+                            rs.getString("destination"),
+                            attributes.get(QueueRow.ROUTING_TYPE),
+                            rs.getBoolean("durable"),
+                            rs.getBoolean("paused"),
+                            rs.getTimestamp("ts").toInstant(),
+                            rs.getObject("backlog", Long.class),
+                            rs.getLong("consumer_count"),
+                            rs.getLong("in_flight"),
+                            rs.getLong("scheduled"),
+                            rs.getLong("enqueued"),
+                            rs.getLong("acknowledged"),
+                            rs.getLong("expired"),
+                            rs.getString("kind"),
+                            attributes);
+                },
+                id);
     }
 
     /** The distinct addresses the cluster's queues are bound to. */

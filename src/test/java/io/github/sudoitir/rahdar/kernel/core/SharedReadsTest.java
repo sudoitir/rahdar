@@ -1,11 +1,9 @@
-package io.github.sudoitir.rahdar.feature.resources;
+package io.github.sudoitir.rahdar.kernel.core;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-import io.github.sudoitir.openbroker.model.Resource;
-import io.github.sudoitir.openbroker.model.ResourceClass;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -18,14 +16,13 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
 
-class SharedListsTest {
+class SharedReadsTest {
 
-    private final SharedLists lists = new SharedLists();
+    private final SharedReads<UUID, List<String>> lists = new SharedReads<>();
     private final UUID cluster = UUID.randomUUID();
-    private final SharedLists.Key key = new SharedLists.Key(cluster, UUID.randomUUID(), ResourceClass.CONSUMER);
     private final AtomicInteger reads = new AtomicInteger();
 
-    private Supplier<List<Resource>> counted() {
+    private Supplier<List<String>> counted() {
         return () -> {
             reads.incrementAndGet();
             return List.of();
@@ -36,9 +33,9 @@ class SharedListsTest {
     void everybodyWhoAsksDuringAReadGetsThatRead() throws Exception {
         CountDownLatch end = new CountDownLatch(1);
         try (ExecutorService readers = Executors.newVirtualThreadPerTaskExecutor()) {
-            List<Future<List<Resource>>> asked = new ArrayList<>();
+            List<Future<List<String>>> asked = new ArrayList<>();
             for (int i = 0; i < 20; i++) {
-                asked.add(readers.submit(() -> lists.get(key, () -> {
+                asked.add(readers.submit(() -> lists.get(cluster, () -> {
                     reads.incrementAndGet();
                     try {
                         end.await();
@@ -50,7 +47,7 @@ class SharedListsTest {
             }
             await().until(() -> reads.get() == 1);
             end.countDown();
-            for (Future<List<Resource>> one : asked) {
+            for (Future<List<String>> one : asked) {
                 assertThat(one.get()).isEmpty();
             }
         }
@@ -59,36 +56,36 @@ class SharedListsTest {
 
     @Test
     void aListIsSharedForTenTimesWhatItCostWithinBounds() {
-        assertThat(SharedLists.sharedFor(Duration.ofMillis(20))).isEqualTo(Duration.ofSeconds(2));
-        assertThat(SharedLists.sharedFor(Duration.ofMillis(700))).isEqualTo(Duration.ofSeconds(7));
-        assertThat(SharedLists.sharedFor(Duration.ofSeconds(9))).isEqualTo(Duration.ofSeconds(30));
+        assertThat(SharedReads.sharedFor(Duration.ofMillis(20))).isEqualTo(Duration.ofSeconds(2));
+        assertThat(SharedReads.sharedFor(Duration.ofMillis(700))).isEqualTo(Duration.ofSeconds(7));
+        assertThat(SharedReads.sharedFor(Duration.ofSeconds(9))).isEqualTo(Duration.ofSeconds(30));
     }
 
     @Test
     void nothingIsHeldOnceItsTimeIsOver() {
-        lists.get(key, counted());
-        assertThat(lists.held()).isEqualTo(1);
+        lists.get(cluster, counted());
+        assertThat(lists.size()).isEqualTo(1);
 
-        await().atMost(Duration.ofSeconds(5)).until(() -> lists.held() == 0);
+        await().atMost(Duration.ofSeconds(5)).until(() -> lists.size() == 0);
     }
 
     @Test
     void aChangeOrAFailureIsFollowedByANewRead() {
-        lists.get(key, counted());
-        lists.forget(UUID.randomUUID());
-        lists.get(key, counted());
+        lists.get(cluster, counted());
+        lists.forget(UUID.randomUUID()::equals);
+        lists.get(cluster, counted());
         assertThat(reads).hasValue(1);
 
-        lists.forget(cluster);
-        lists.get(key, counted());
+        lists.forget(cluster::equals);
+        lists.get(cluster, counted());
         assertThat(reads).hasValue(2);
 
-        lists.forget(cluster);
-        assertThatThrownBy(() -> lists.get(key, () -> {
+        lists.forget(cluster::equals);
+        assertThatThrownBy(() -> lists.get(cluster, () -> {
                     throw new IllegalStateException("gone");
                 }))
                 .hasMessage("gone");
-        lists.get(key, counted());
+        lists.get(cluster, counted());
         assertThat(reads).hasValue(3);
     }
 }
