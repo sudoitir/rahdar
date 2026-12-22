@@ -5,8 +5,8 @@
 #
 # Builds the `qa-approvals` plugin from this directory against `target/classes` (run `./mvnw package` first),
 # allows unverified plugins and installs it: it holds every gated operation of anyone but `admin`, who decides
-# them. Then it creates `qa-approver`, a second approver (one approver locks the gate), and `qa-requester`, a newer account than `admin` (an approver's account must be older than
-# the requester's) that operates the `qa-orders` team's queues and may change Rahdar's settings, and saves its
+# them. Then it creates APPROVER_USER (scripts/lib/estate.sh), a second approver (one approver locks the gate), and REQUESTER_USER, a newer account than `admin` (an approver's account must be older than
+# the requester's) that operates the `order-management` team's queues and may change Rahdar's settings, and saves its
 # browser session to `web/.sweep/auth/requester.json` for the sweep's requester captures. Last, it leaves the
 # requester with a request in each state the sweep photographs: held (a settings change and a purge), succeeded,
 # rejected, cancelled, refused (its queue is gone when it is approved) and, a minute later, expired.
@@ -26,6 +26,8 @@ REQUESTER_PASSWORD=${REQUESTER_PASSWORD:-$QA_USER_PASSWORD}
 BUILD=$(mktemp -d)
 COOKIES=$BUILD/admin.cookies
 trap 'rm -rf "$BUILD"' EXIT
+# shellcheck source=../../../../scripts/lib/estate.sh
+. "$REPO/scripts/lib/estate.sh"
 # shellcheck source=../../../../scripts/lib/signin.sh
 . "$REPO/scripts/lib/signin.sh"
 
@@ -60,12 +62,12 @@ else
 fi
 api GET /gate/status; echo
 
-say "creating qa-approver and qa-requester"
+say "creating $APPROVER_USER and $REQUESTER_USER"
 find_id() {
   api GET "$1?size=500" | python3 -c "import json,sys; print(next((r['id'] for r in json.load(sys.stdin)['data'] if r['$2']=='$3'), ''))"
 }
-role=$(find_id /roles name QA_SETTINGS)
-[ -n "$role" ] || role=$(api POST /roles -d '{"name":"QA_SETTINGS","requiresMfa":false,"teamAssignable":false,"permissions":["settings:read","settings:write","cluster:read","subscription:read","message:read"]}' \
+role=$(find_id /roles name SETTINGS_EDITOR)
+[ -n "$role" ] || role=$(api POST /roles -d '{"name":"SETTINGS_EDITOR","requiresMfa":false,"teamAssignable":false,"permissions":["settings:read","settings:write","cluster:read","subscription:read","message:read"]}' \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
 # A user's first sign-in with the password it was given sets the one it keeps.
 create_user() { # name password
@@ -81,21 +83,21 @@ create_user() { # name password
   fi
 }
 # One approver locks the gate (ADR-0187): a request needs someone other than its requester, so the provider holds
-# nothing until two accounts may decide. `qa-approver` is the second, and must be older than the requester.
-approver_role=$(find_id /roles name QA_APPROVER)
-[ -n "$approver_role" ] || approver_role=$(api POST /roles -d '{"name":"QA_APPROVER","requiresMfa":false,"teamAssignable":false,"permissions":["qa-approvals:approve","cluster:read","subscription:read","settings:read"]}' \
+# nothing until two accounts may decide. APPROVER_USER is the second, and must be older than the requester.
+approver_role=$(find_id /roles name CHANGE_APPROVER)
+[ -n "$approver_role" ] || approver_role=$(api POST /roles -d '{"name":"CHANGE_APPROVER","requiresMfa":false,"teamAssignable":false,"permissions":["qa-approvals:approve","cluster:read","subscription:read","settings:read"]}' \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
-create_user qa-approver "$REQUESTER_PASSWORD"
-api POST "/users/$(find_id /users username qa-approver)/grants" -o /dev/null -d "{\"roleId\":\"$approver_role\",\"scopeType\":\"GLOBAL\"}" || true
-create_user qa-requester "$REQUESTER_PASSWORD"
-requester=$(find_id /users username qa-requester)
+create_user "$APPROVER_USER" "$REQUESTER_PASSWORD"
+api POST "/users/$(find_id /users username "$APPROVER_USER")/grants" -o /dev/null -d "{\"roleId\":\"$approver_role\",\"scopeType\":\"GLOBAL\"}" || true
+create_user "$REQUESTER_USER" "$REQUESTER_PASSWORD"
+requester=$(find_id /users username "$REQUESTER_USER")
 api POST "/users/$requester/grants" -o /dev/null -d "{\"roleId\":\"$role\",\"scopeType\":\"GLOBAL\"}" || true
 # What the requester needs to ask for a Kafka offset reset and a truncate, which the gate holds as well.
-kafka_role=$(find_id /roles name QA_KAFKA)
-[ -n "$kafka_role" ] || kafka_role=$(api POST /roles -d '{"name":"QA_KAFKA","requiresMfa":false,"teamAssignable":false,"permissions":["subscription:seek","destination:truncate","destination:read","cluster:read","subscription:read","message:read"]}' \
+kafka_role=$(find_id /roles name KAFKA_OPERATOR)
+[ -n "$kafka_role" ] || kafka_role=$(api POST /roles -d '{"name":"KAFKA_OPERATOR","requiresMfa":false,"teamAssignable":false,"permissions":["subscription:seek","destination:truncate","destination:read","cluster:read","subscription:read","message:read"]}' \
   | python3 -c 'import json,sys; print(json.load(sys.stdin)["id"])')
 api POST "/users/$requester/grants" -o /dev/null -d "{\"roleId\":\"$kafka_role\",\"scopeType\":\"GLOBAL\"}" || true
-orders=$(find_id /teams name qa-orders)
+orders=$(find_id /teams name order-management)
 operator=$(api GET /teams/lookups/roles | python3 -c "import json,sys; print(next(r['id'] for r in json.load(sys.stdin)['roles'] if r['name']=='TEAM_OPERATOR'))")
 api POST "/teams/$orders/members" -o /dev/null -d "{\"principalType\":\"USER\",\"userId\":\"$requester\",\"roleId\":\"$operator\"}" || true
 
@@ -103,14 +105,14 @@ say "saving its session"
 REQUESTER_PASSWORD=$REQUESTER_PASSWORD node --experimental-strip-types "$REPO/web/scripts/sweep/auth.ts" requester
 
 say "leaving requests in every state"
-cluster=$(find_id /clusters name demo)
+cluster=$(find_id /clusters name "$ARTEMIS_NAME")
 for queue in held-1 held-2 held-3 held-4 held-5 held-6 held-toast; do
   api POST "/clusters/$cluster/subscriptions" -o /dev/null \
     -d "{\"kind\":\"artemis.queue\",\"name\":\"qa.reconciliation.$queue\",\"destination\":\"artemis.address/qa.reconciliation.$queue\",\"attributes\":{\"routingType\":\"ANYCAST\",\"durable\":true,\"autoCreateAddress\":true}}" || true
 done
 ADMIN_COOKIES=$COOKIES
 COOKIES=$BUILD/requester.cookies
-(ADMIN_USER=qa-requester ADMIN_PASSWORD=$REQUESTER_PASSWORD ADMIN_TOTP_SECRET= rahdar_sign_in "") || exit 1
+(ADMIN_USER=$REQUESTER_USER ADMIN_PASSWORD=$REQUESTER_PASSWORD ADMIN_TOTP_SECRET= rahdar_sign_in "") || exit 1
 # purge QUEUE → the held request's id
 purge() {
   api POST "/clusters/$cluster/resources/artemis.queue/qa.reconciliation.$1:purge" \

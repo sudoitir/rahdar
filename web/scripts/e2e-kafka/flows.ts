@@ -1,4 +1,5 @@
 import { BASE } from '../e2e-base.ts';
+import { ACCOUNTS, CLUSTERS } from '../estate.ts';
 import {
   attachBillingConsumer,
   committed,
@@ -65,8 +66,8 @@ const estate: Flow = {
     await clusters.waitFor();
     const text = (await clusters.innerText()).replace(/\s+/g, ' ');
     t.check(
-      /demo/.test(text) && /events/.test(text),
-      `the clusters table lists demo and events: "${text.slice(0, 160)}"`,
+      text.includes(CLUSTERS.artemis) && text.includes(CLUSTERS.kafka),
+      `the clusters table lists ${CLUSTERS.artemis} and ${CLUSTERS.kafka}: "${text.slice(0, 160)}"`,
     );
     t.check(
       /Apache Kafka/.test(text) && /ActiveMQ Artemis/.test(text),
@@ -74,13 +75,13 @@ const estate: Flow = {
     );
     const api = (await t.api('/clusters?size=100')) as { data: { name: string; health: string }[] };
     t.note(`API health: ${api.data.map((c) => `${c.name}=${c.health}`).join(', ')}`);
-    const events = api.data.find((c) => c.name === 'events');
-    t.check(events?.health === 'OK', `events health is OK per the API (${events?.health})`);
+    const cluster = api.data.find((c) => c.name === CLUSTERS.kafka);
+    t.check(cluster?.health === 'OK', `${CLUSTERS.kafka} health is OK per the API (${cluster?.health})`);
     await t.page.getByRole('textbox', { name: 'Filter subscriptions' }).fill('billing');
     await t.page.waitForTimeout(1500);
     const body = (await t.page.locator('main').innerText()).replace(/\s+/g, ' ');
     t.check(
-      /billing/.test(body) && /events/.test(body),
+      /billing/.test(body) && body.includes(CLUSTERS.kafka),
       `the subscriptions grid lists the Kafka group's subscription beside Artemis ones: "${body.slice(body.indexOf('Backlog'), body.indexOf('Backlog') + 200)}"`,
     );
     t.check(/Backlog/.test(body), 'the subscriptions grid has a Backlog column');
@@ -711,7 +712,7 @@ const heldReset: Flow = {
       JSON.stringify(committed('analytics', 'orders')) === JSON.stringify(before),
       'nothing moved on the broker while the request is held',
     );
-    await requester.screenshot({ path: '/tmp/claude-1000/e2e/held-reset-requester.png' });
+    await requester.screenshot({ path: '/tmp/claude-1000/e2e/held-reset-requester.webp' });
 
     const list = (await t.api('/held-operations?scope=DECIDABLE&state=HELD&limit=50')) as {
       items?: { id: string; summary: string; state: string }[];
@@ -725,12 +726,12 @@ const heldReset: Flow = {
     t.check(Boolean(held), 'the held request is listed with the group named');
     if (!held) return;
     // The second approver signs in afresh: an approval asks for it.
-    const approver = await t.signedIn('qa-approver');
+    const approver = await t.signedIn(ACCOUNTS.approver);
     await approver.goto(`${BASE}/operations/${held.id}`);
     await approver.waitForTimeout(1500);
     const text = (await approver.locator('main').innerText()).replace(/\s+/g, ' ');
-    t.note(`approval page (qa-approver): ${text.slice(0, 500)}`);
-    await approver.screenshot({ path: '/tmp/claude-1000/e2e/held-reset-approver.png' });
+    t.note(`approval page (${ACCOUNTS.approver}): ${text.slice(0, 500)}`);
+    await approver.screenshot({ path: '/tmp/claude-1000/e2e/held-reset-approver.webp' });
     await approver
       .getByRole('button', { name: /^Approve/ })
       .first()
@@ -944,7 +945,7 @@ const heldTruncate: Flow = {
     t.note(`held request: ${JSON.stringify(held)}`);
     t.check(Boolean(held), 'the held truncate is listed with the topic named');
     if (!held) return;
-    const approver = await t.signedIn('qa-approver');
+    const approver = await t.signedIn(ACCOUNTS.approver);
     await approver.goto(`${BASE}/operations/${held.id}`);
     await approver
       .getByRole('button', { name: /^Approve/ })

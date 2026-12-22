@@ -16,6 +16,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { CLUSTERS } from './estate.ts';
 import { login } from './session.ts';
 import type { Check, Flow, Toolkit } from './e2e-kafka/types.ts';
 
@@ -46,8 +47,9 @@ async function main() {
     return response.json();
   };
   const clusters = (await api('/clusters?size=100')) as { data: { id: string; name: string }[] };
-  const cluster = clusters.data.find((c) => c.name === 'events')?.id;
-  if (!cluster) throw new Error('the Kafka cluster "events" is not registered: run `just qa-up kafka 18080 demo=1`');
+  const cluster = clusters.data.find((c) => c.name === CLUSTERS.kafka)?.id;
+  if (!cluster)
+    throw new Error(`the Kafka cluster ${CLUSTERS.kafka} is not registered: run \`just qa-up kafka 18080 demo=1\``);
 
   const problems: Problem[] = [];
   const results: Result[] = [];
@@ -147,7 +149,7 @@ async function main() {
     } catch (e) {
       result.error = e instanceof Error ? e.message.split('\n')[0] : String(e);
       console.log(`  ERROR ${result.error}`);
-      await page.screenshot({ path: `/tmp/claude-1000/e2e/${flow.id}-error.png` }).catch(() => undefined);
+      await page.screenshot({ path: `/tmp/claude-1000/e2e/${flow.id}-error.webp` }).catch(() => undefined);
     }
     results.push(result);
   }

@@ -26,7 +26,7 @@ const bodyOf = (i: number) =>
     amount: 1_250 + ((i * 7_919) % 48_000),
     currency: i % 4 === 0 ? 'GBP' : 'EUR',
     card: CARD,
-    attempts: [1, 2, 3].slice(0, 1 + (i % 3)).map((n) => ({ n, code: `E${40 + ((i + n) % 9)}`, node: 'payments-a1' })),
+    attempts: [1, 2, 3].slice(0, 1 + (i % 3)).map((n) => ({ n, code: `E${40 + ((i + n) % 9)}`, node: 'artemis-a1' })),
     merchant: { id: `mer-${2_000 + ((i * 37) % 700)}`, country: i % 3 === 0 ? 'NL' : 'PT' },
   });
 

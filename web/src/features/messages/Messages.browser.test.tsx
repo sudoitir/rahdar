@@ -65,7 +65,7 @@ describe('at 200% zoom', () => {
   beforeAll(() => browserPage.viewport(720, 450));
 
   it.each([
-    ['queue', '137 messages, read from payments-a1'],
+    ['queue', '137 messages, read from artemis-a1'],
     ['messages', '60 newest records, committed only'],
   ] as const)('says the whole of what the %s page lists, on a line of its own', async (which, words) => {
     await open(which);

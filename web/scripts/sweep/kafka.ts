@@ -1,7 +1,7 @@
 /**
  * The Kafka cluster's routes and the states of registering one, for the screenshot sweep (task 6.2 of 19e4-kafka).
  *
- * They run against the Kafka cluster "events" that `scripts/qa-seed.sh` (or demo-seed.sh) registers and seeds
+ * They run against the Kafka cluster that `scripts/qa-seed.sh` (or demo-seed.sh) registers and seeds
  * with `scripts/lib/kafka-seed.sh`: topics orders, payments, inventory, audit-log and customer-state (compacted,
  * one key a tombstone); groups billing (active), analytics (empty, far behind), reporting (empty, a little
  * behind), fulfilment (a share group) and state-reader (on the compacted topic); ACLs; a transaction left open;
@@ -13,6 +13,7 @@
  */
 import type { Page } from '@playwright/test';
 
+import { CLUSTERS } from '../estate.ts';
 import type { DataCall, RouteSpec, Scene } from './routes.ts';
 
 export const NO_MATCH = 'zz-nothing-matches-this';
@@ -72,7 +73,7 @@ export const ESTATE_UNREACHABLE_SCENES: Scene[] = [
           };
           const down = {
             id: '00000000-0000-0000-0000-0000000000d4',
-            name: 'events-dr',
+            name: `${CLUSTERS.kafka}-dr`,
             environmentId: null,
             health: 'UNKNOWN',
             healthCause: 'No broker has answered.',
@@ -116,7 +117,7 @@ export const ESTATE_UNREACHABLE_SCENES: Scene[] = [
               ...body,
               totals: { ...body.totals, clusters: body.totals.clusters + 1 },
               partial: true,
-              partialReasons: [...body.partialReasons, 'events-dr has never answered.'],
+              partialReasons: [...body.partialReasons, `${CLUSTERS.kafka}-dr has never answered.`],
               attention: { ...body.attention, items: [unreachable, ...body.attention.items] },
             },
           });
@@ -463,7 +464,7 @@ const RESET_SCENES: Scene[] = [
   {
     id: 'reset-held-stub',
     act: async (page) => {
-      const answer = held('Reset the offsets of analytics on events');
+      const answer = held(`Reset the offsets of analytics on ${CLUSTERS.kafka}`);
       await stubCall(page, 'POST', /\/offsets:preview$/, 200, RESET_PREVIEW);
       await stubCall(page, 'POST', /\/offsets:reset$/, answer.status, answer.json, answer.headers);
       await previewReset(page);
@@ -833,7 +834,7 @@ export const KAFKA_ROUTES: RouteSpec[] = [
       {
         id: 'truncate-held-stub',
         act: async (page) => {
-          const answer = held('Truncate topic "orders" on events');
+          const answer = held(`Truncate topic "orders" on ${CLUSTERS.kafka}`);
           await stubCall(
             page,
             'POST',
@@ -958,7 +959,7 @@ export const KAFKA_ROUTES: RouteSpec[] = [
       {
         id: 'purge-held-stub',
         act: async (page) => {
-          const answer = held('Purge subscription "billing" on events');
+          const answer = held(`Purge subscription "billing" on ${CLUSTERS.kafka}`);
           await stubCall(
             page,
             'POST',
@@ -1480,10 +1481,14 @@ function logRunOf(over: Record<string, unknown> = {}) {
     engine: 'LOG',
     purpose: 'COPY',
     state: 'PREVIEWED',
-    source: { clusterId: '00000000-0000-0000-0000-0000000000c1', clusterName: 'events', topic: 'kafka.topic/orders' },
+    source: {
+      clusterId: '00000000-0000-0000-0000-0000000000c1',
+      clusterName: CLUSTERS.kafka,
+      topic: 'kafka.topic/orders',
+    },
     target: {
       clusterId: '00000000-0000-0000-0000-0000000000c1',
-      clusterName: 'events',
+      clusterName: CLUSTERS.kafka,
       topic: 'kafka.topic/orders-copy',
     },
     targets: [{ topic: 'kafka.topic/orders-copy', count: 1200, resolution: 'HEADER' }],
@@ -1550,8 +1555,12 @@ async function redriveWith(page: Page, run: Record<string, unknown>) {
 
 const REDRIVE = {
   purpose: 'REDRIVE',
-  source: { clusterId: '00000000-0000-0000-0000-0000000000c1', clusterName: 'events', topic: 'kafka.topic/orders.dlt' },
-  target: { clusterId: '00000000-0000-0000-0000-0000000000c1', clusterName: 'events', topic: null },
+  source: {
+    clusterId: '00000000-0000-0000-0000-0000000000c1',
+    clusterName: CLUSTERS.kafka,
+    topic: 'kafka.topic/orders.dlt',
+  },
+  target: { clusterId: '00000000-0000-0000-0000-0000000000c1', clusterName: CLUSTERS.kafka, topic: null },
   targets: [{ topic: 'kafka.topic/orders', count: 9, resolution: 'HEADER' }],
   unresolved: 3,
   estimate: 9,
@@ -1622,7 +1631,7 @@ const KAFKA_COPY_SCENES: Scene[] = [
   {
     id: 'copy-held-stub',
     act: async (page) => {
-      const response = held('Copy 1,200 records from orders on events to payments on events');
+      const response = held(`Copy 1,200 records from orders on ${CLUSTERS.kafka} to payments on ${CLUSTERS.kafka}`);
       await stubCall(page, 'POST', /\/transfers\/preview$/, 201, logRunOf());
       await stubCall(
         page,

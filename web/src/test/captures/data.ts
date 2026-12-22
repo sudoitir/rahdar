@@ -17,7 +17,7 @@ import { BROWSED, CLUSTER_IDS, NOW_ISO } from './screens.ts';
 /**
  * One estate, seen at one instant, behind every captured screen.
  *
- * What happened: at 14:00:12 the broker payments-b2 stopped answering. Most consumers of ledger.postings lost their
+ * What happened: at 14:00:12 the broker artemis-b2 stopped answering. Most consumers of ledger.postings lost their
  * connection with it and never came back, so the queue is acknowledged at a third of the rate it is filled and its
  * backlog has grown from nothing to 61,000 in seven minutes. Unrelated, the Kafka group analytics lost its members at
  * 13:17:20. Every total, series and rate is worked out from the subscription rows below, so the screens agree.
@@ -42,7 +42,7 @@ function chance(seed: number): number {
 // ── Subscriptions ──────────────────────────────────────────────────────────
 
 const OUTAGE = Date.parse('2026-12-18T14:00:12Z');
-const NODE_DOWN = 'payments-b2';
+const NODE_DOWN = 'artemis-b2';
 
 interface Row {
   name: string;
@@ -190,50 +190,50 @@ const CLASSIC_KINDS: S['KindView'][] = [
 
 const CLUSTERS: Cluster[] = [
   {
-    name: 'payments',
-    id: CLUSTER_IDS.payments,
+    name: 'eu-west-artemis',
+    id: CLUSTER_IDS['eu-west-artemis'],
     system: { id: 'artemis', name: 'Apache ActiveMQ Artemis' },
     ledger: 'artemis',
     kinds: ARTEMIS_KINDS,
     environmentId: ENVIRONMENT.production,
     description: 'Card, payout and ledger messaging',
-    nodes: ['payments-a1', 'payments-a2', 'payments-b1', NODE_DOWN, 'payments-c1', 'payments-c2'],
+    nodes: ['artemis-a1', 'artemis-a2', 'artemis-b1', NODE_DOWN, 'artemis-c1', 'artemis-c2'],
     version: '2.42.0',
     rows: PAYMENTS,
   },
   {
-    name: 'events',
-    id: CLUSTER_IDS.events,
+    name: 'us-east-kafka',
+    id: CLUSTER_IDS['us-east-kafka'],
     system: KAFKA_SYSTEM,
     ledger: 'kafka',
     kinds: KAFKA_KINDS,
     environmentId: ENVIRONMENT.production,
     description: 'Domain events of the shop',
-    nodes: ['events-1', 'events-2', 'events-3'],
+    nodes: ['kafka-1', 'kafka-2', 'kafka-3'],
     version: '4.1.0',
     rows: EVENTS,
   },
   {
-    name: 'checkout',
-    id: CLUSTER_IDS.checkout,
+    name: 'ap-south-rabbitmq',
+    id: CLUSTER_IDS['ap-south-rabbitmq'],
     system: RABBITMQ_SYSTEM,
     ledger: 'rabbitmq',
     kinds: RABBITMQ_KINDS,
     environmentId: ENVIRONMENT.production,
     description: 'Work queues of the checkout',
-    nodes: ['checkout-1', 'checkout-2', 'checkout-3'],
+    nodes: ['rabbitmq-1', 'rabbitmq-2', 'rabbitmq-3'],
     version: '4.2.1',
     rows: CHECKOUT,
   },
   {
-    name: 'backoffice',
-    id: CLUSTER_IDS.backoffice,
+    name: 'eu-north-activemq',
+    id: CLUSTER_IDS['eu-north-activemq'],
     system: { id: 'activemq', name: 'Apache ActiveMQ Classic' },
     ledger: 'activemq',
     kinds: CLASSIC_KINDS,
     environmentId: ENVIRONMENT.staging,
     description: 'Reports and document exports',
-    nodes: ['backoffice-1'],
+    nodes: ['activemq-1'],
     version: '6.1.7',
     rows: BACKOFFICE,
   },
@@ -811,7 +811,7 @@ interface Change {
 const CHANGES: Change[] = [
   {
     id: 48_122,
-    cluster: 'payments',
+    cluster: 'eu-west-artemis',
     at: ago(3, 48),
     who: 'nadia.rahimi',
     action: 'MOVE_MESSAGES',
@@ -820,7 +820,7 @@ const CHANGES: Change[] = [
   },
   {
     id: 48_119,
-    cluster: 'payments',
+    cluster: 'eu-west-artemis',
     at: ago(10, 32),
     who: 'priya.raman',
     action: 'PAUSE_SUBSCRIPTION',
@@ -828,7 +828,7 @@ const CHANGES: Change[] = [
   },
   {
     id: 48_113,
-    cluster: 'events',
+    cluster: 'us-east-kafka',
     at: ago(26),
     who: 'release-pipeline (API key)',
     action: 'UPDATE_TOPIC_CONFIG',
@@ -836,7 +836,7 @@ const CHANGES: Change[] = [
   },
   {
     id: 48_107,
-    cluster: 'payments',
+    cluster: 'eu-west-artemis',
     at: ago(58, 10),
     who: 'tomas.vidal',
     action: 'PAUSE_SUBSCRIPTION',
@@ -844,7 +844,7 @@ const CHANGES: Change[] = [
   },
   {
     id: 48_090,
-    cluster: 'checkout',
+    cluster: 'ap-south-rabbitmq',
     at: ago(94),
     who: 'release-pipeline (API key)',
     action: 'CREATE_SUBSCRIPTION',
@@ -852,7 +852,7 @@ const CHANGES: Change[] = [
   },
   {
     id: 48_071,
-    cluster: 'payments',
+    cluster: 'eu-west-artemis',
     at: ago(151),
     who: 'nadia.rahimi',
     action: 'UPDATE_ALERT_RULE',
@@ -860,7 +860,7 @@ const CHANGES: Change[] = [
   },
   {
     id: 48_066,
-    cluster: 'events',
+    cluster: 'us-east-kafka',
     at: ago(203),
     who: 'jonas.weber',
     action: 'DELETE_GROUP',
@@ -869,7 +869,7 @@ const CHANGES: Change[] = [
   },
   {
     id: 48_052,
-    cluster: 'backoffice',
+    cluster: 'eu-north-activemq',
     at: ago(287),
     who: 'jonas.weber',
     action: 'PURGE_SUBSCRIPTION',
@@ -1103,7 +1103,7 @@ const actionWords = (action: string) => {
 const OUTCOME = { FAILURE: 'FAILED', PARTIAL: 'PARTIAL' } as const;
 
 const activity: S['OverviewActivityItem'][] = [
-  ...CHANGES.filter((change) => change.cluster === 'payments').map((change): S['OverviewActivityItem'] => ({
+  ...CHANGES.filter((change) => change.cluster === payments.name).map((change): S['OverviewActivityItem'] => ({
     id: `changes:${change.id}`,
     source: 'changes',
     kind: 'CHANGE',

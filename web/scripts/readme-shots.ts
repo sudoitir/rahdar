@@ -6,35 +6,20 @@
  *   RAHDAR=http://127.0.0.1:18080 node --experimental-strip-types web/scripts/readme-shots.ts [--set readme] [--only id,id] [--out DIR]
  *
  * Each shot is a route of the sweep (`sweep/routes.ts`) with, where it has one, the scene that acts on the page, so
- * the picture is the state the sweep reviews. Writes `<out>/<set>/<id>-<scheme>.png`, by default under `web/.shots`,
- * and beside each the `.webp` the README and the site use (cwebp, quality 82, 1600x1000), so a retake can be written
- * straight into `docs/img/readme` with `--out docs/img --set readme` and the .png deleted. cwebp is
- * `brew install webp` or `apt install webp`; without it only the .png is written and the shot says so.
+ * the picture is the state the sweep reviews. Writes `<out>/<set>/<id>-<scheme>.webp` at quality 82, as the README and
+ * the site use it, by default under `web/.shots`; `--out docs/img --set readme` retakes the pictures in
+ * `docs/img/readme`.
  */
 import { chromium, type Browser, type Page } from '@playwright/test';
-import { execFile } from 'node:child_process';
 import { mkdir, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
-import { promisify } from 'node:util';
 
+import { CLUSTERS } from './estate.ts';
 import { BASE } from './session.ts';
 import { BUSY, storeScheme } from './sweep/probes.ts';
 import { ROUTES } from './sweep/routes.ts';
-
-const run = promisify(execFile);
-
-/** Writes the picture the README and the site show next to the capture; false when cwebp is not installed. */
-async function toWebp(png: string): Promise<boolean> {
-  try {
-    await run('cwebp', ['-quiet', '-q', '82', '-resize', '1600', '1000', png, '-o', png.replace(/\.png$/, '.webp')]);
-    return true;
-  } catch (e) {
-    if ((e as NodeJS.ErrnoException).code === 'ENOENT') return false;
-    throw e;
-  }
-}
 
 const WEB = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const DEFAULT_OUT = resolve(WEB, '.shots');
@@ -143,11 +128,12 @@ async function main() {
     }
   ).data;
   await probe.close();
-  const demo = clusters.find((c) => c.name === 'demo')?.id ?? '';
-  const events = clusters.find((c) => c.name === 'events')?.id ?? '';
-  const rabbit = clusters.find((c) => c.name === 'rabbit')?.id ?? '';
+  const idOf = (name: string) => clusters.find((c) => c.name === name)?.id ?? '';
   const ids = (path: string) =>
-    path.replaceAll(':cluster', demo).replaceAll(':kafka', events).replaceAll(':rabbit', rabbit);
+    path
+      .replaceAll(':cluster', idOf(CLUSTERS.artemis))
+      .replaceAll(':kafka', idOf(CLUSTERS.kafka))
+      .replaceAll(':rabbit', idOf(CLUSTERS.rabbitmq));
 
   for (const shot of shots) {
     // Route ids repeat across systems (each has its subscriptions page), so the one with the scene is chosen.
@@ -206,13 +192,12 @@ async function main() {
         const file = resolve(
           values.out ? resolve(values.out) : DEFAULT_OUT,
           values.set ?? 'readme',
-          `${shot.id}-${scheme}.png`,
+          `${shot.id}-${scheme}.webp`,
         );
         await mkdir(dirname(file), { recursive: true });
-        await page.screenshot({ path: file });
-        const webp = await toWebp(file);
+        await page.screenshot({ path: file, quality: 82 });
         console.log(
-          `${errors.length ? 'ERRORS ' : 'ok     '} ${shot.id}-${scheme}${webp ? '' : ' (no cwebp: .png only)'}${errors.length ? ` ${errors[0]}` : ''}`,
+          `${errors.length ? 'ERRORS ' : 'ok     '} ${shot.id}-${scheme}${errors.length ? ` ${errors[0]}` : ''}`,
         );
       } catch (e) {
         console.log(`FAILED  ${shot.id}-${scheme}: ${e instanceof Error ? e.message.split('\n')[0] : e}`);

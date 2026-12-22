@@ -1,7 +1,7 @@
 /**
  * The RabbitMQ cluster's routes and the states of registering one, for the screenshot sweep (task S2 of 19f-rabbitmq).
  *
- * They run against the RabbitMQ cluster "rabbit" that `scripts/qa-seed.sh` (or demo-seed.sh) registers and seeds
+ * They run against the RabbitMQ cluster that `scripts/qa-seed.sh` (or demo-seed.sh) registers and seeds
  * with `scripts/lib/rabbitmq-seed.sh`: virtual hosts `/` and `payments`; exchanges orders (topic), audit (fanout),
  * orders.unrouted-test (nothing bound) and payments; the classic queue orders.eu, the quorum queue orders.us (a
  * backlog, no consumer), the stream audit-log (200 records) and a quorum queue with a 200-character name; a policy,
@@ -14,6 +14,7 @@
 import type { Page } from '@playwright/test';
 
 import { clickShown, dialogOf, exact, held, holdConfirm, NO_MATCH, press, settle, stubCall, stubGet } from './kafka.ts';
+import { CLUSTERS } from '../estate.ts';
 import type { RouteSpec, Scene } from './routes.ts';
 
 const rabbit = (rest: string) => `/clusters/:rabbit/${rest}`;
@@ -121,7 +122,7 @@ const REGISTER_RABBIT_SCENES: Scene[] = [
       await press(page, 'Check connection');
     },
   },
-  // Real: the node is on this stack, and "rabbit" is registered already.
+  // Real: the node is on this stack, and its cluster is registered already.
   live('already-registered', 'http://rabbitmq:15672'),
   live('wrong-endpoint', 'http://rabbitmq:9'),
   live('no-such-host', 'http://no-such-host.invalid:15672'),
@@ -161,7 +162,7 @@ const REGISTER_RABBIT_SCENES: Scene[] = [
 
 /** Deletes the virtual host "payments" through its real preview; the real call answers as a held request. */
 async function deleteVhost(page: Page, confirm: boolean) {
-  const answer = held('Delete virtual host "payments" on rabbit');
+  const answer = held(`Delete virtual host "payments" on ${CLUSTERS.rabbitmq}`);
   if (confirm) {
     await stubCall(page, 'DELETE', /\/rabbitmq\/vhosts\/payments$/, answer.status, answer.json, answer.headers);
   }
