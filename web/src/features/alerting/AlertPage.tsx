@@ -13,6 +13,7 @@ import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import link from '../../ui/InlineLink.module.css';
 import { LoadingState } from '../../ui/LoadingState.tsx';
+import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
@@ -133,7 +134,17 @@ export function AlertPage() {
       Alerts
     </Link>
   );
-  if (query.data) return <Alert detail={query.data} parent={parent} />;
+  if (query.data) {
+    // Keyed: a note half written for one alert must not follow the reader to another.
+    return (
+      <Alert
+        key={query.data.alert.seq}
+        detail={query.data}
+        parent={parent}
+        behind={query.isError ? <NotRefreshed onRetry={() => void query.refetch()} /> : null}
+      />
+    );
+  }
   return (
     <Page>
       <PageHeader title={`Alert ${seq}`} parent={parent} />
@@ -152,7 +163,23 @@ export function AlertPage() {
   );
 }
 
-function Alert({ detail, parent }: Readonly<{ detail: AlertDetailView; parent: ReactNode }>) {
+/** The alert could be read before and not now, so what stands below may have changed. */
+function NotRefreshed({ onRetry }: Readonly<{ onRetry: () => void }>) {
+  return (
+    <Notice tone="warning" title="This alert could not be refreshed">
+      It may have changed since.{' '}
+      <Button size="compact-xs" variant="default" onClick={onRetry}>
+        Retry
+      </Button>
+    </Notice>
+  );
+}
+
+function Alert({
+  detail,
+  parent,
+  behind,
+}: Readonly<{ detail: AlertDetailView; parent: ReactNode; behind: ReactNode }>) {
   useDisplayZone();
   const { alert, rule, subject } = detail;
   const now = useServerNow(1_000);
@@ -161,6 +188,11 @@ function Alert({ detail, parent }: Readonly<{ detail: AlertDetailView; parent: R
   const { can, loading } = useCan();
   // While grants load, offer the controls; the server is the enforcement point.
   const canWrite = loading || can('alert:write', alert.clusterId ?? undefined);
+
+  const gate = permissionGate(canWrite, 'alert:write', {
+    loading,
+    scope: alert.clusterId ? 'cluster' : 'installation',
+  });
 
   const send = (body: AlertAnswer) =>
     answer.mutateAsync(body).then(
@@ -173,7 +205,9 @@ function Alert({ detail, parent }: Readonly<{ detail: AlertDetailView; parent: R
           action: VERBS[body.kind],
           subject: `alert on ${subject.label}`,
           cause: error.message,
-          next: 'Nothing was changed. Try again.',
+          next: error.type.endsWith('alert-ended')
+            ? 'You can still write a note on it.'
+            : 'The page shows the alert as it is now. Try again if your answer is missing.',
         });
         return false;
       },
@@ -196,13 +230,7 @@ function Alert({ detail, parent }: Readonly<{ detail: AlertDetailView; parent: R
         }
         actions={
           ended ? null : (
-            <PermissionGate
-              verdict={permissionGate(canWrite, 'alert:write', {
-                loading,
-                scope: alert.clusterId ? 'cluster' : 'installation',
-              })}
-              what="answering the alert"
-            >
+            <PermissionGate verdict={gate} what="answering the alert">
               <Button
                 variant={holder ? 'default' : 'filled'}
                 disabled={!canWrite}
@@ -215,6 +243,7 @@ function Alert({ detail, parent }: Readonly<{ detail: AlertDetailView; parent: R
           )
         }
       />
+      {behind}
       <p className={classes.lead}>
         {alert.ruleName}
         <span className={classes.condition}>
@@ -229,7 +258,7 @@ function Alert({ detail, parent }: Readonly<{ detail: AlertDetailView; parent: R
           ) : null}
           <AlertTimeline
             detail={detail}
-            canWrite={canWrite}
+            gate={gate}
             saving={answer.isPending && answer.variables.kind === 'note'}
             onNote={(text) => send({ kind: 'note', text })}
           />

@@ -118,6 +118,16 @@ describe('AlertPage', () => {
     expect(screen.queryByRole('button', { name: 'Acknowledge' })).not.toBeInTheDocument();
   });
 
+  it('shows why a viewer cannot answer or write', async () => {
+    mockKafkaCluster(['cluster:read', 'subscription:read', 'alert:read']);
+    page();
+
+    expect(await screen.findByRole('button', { name: 'Why answering the alert is unavailable' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Acknowledge' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Why adding a note is unavailable' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Add a note')).toBeDisabled();
+  });
+
   it('says there is no such alert', async () => {
     server.use(http.get('*/api/v1/alerts/7', () => HttpResponse.json({ title: 'Not found' }, { status: 404 })));
     page();

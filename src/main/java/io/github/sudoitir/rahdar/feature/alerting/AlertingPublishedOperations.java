@@ -181,7 +181,7 @@ class AlertingPublishedOperations {
         return new PublishedDeclaration<>(
                 AlertRuleDeleteParams.class,
                 RuleDeleteInput.class,
-                "Deletes an alert rule and the history of its alerts.",
+                "Deletes an alert rule. What it has firing ends; the history of its alerts stays.",
                 i -> rules.planDelete(i.clusterId(), i.ruleId()));
     }
 

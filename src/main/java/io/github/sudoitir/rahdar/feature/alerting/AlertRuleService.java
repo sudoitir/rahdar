@@ -46,6 +46,7 @@ import tools.jackson.databind.ObjectMapper;
 public class AlertRuleService {
 
     private static final String AUDIT_TARGET = "ALERT_RULE";
+    private static final int MAX_RUNBOOK = 2000;
     private static final Set<String> STATE_CONDITIONS = Set.of(
             "SPLIT_BRAIN",
             "NODE_DOWN",
@@ -241,14 +242,15 @@ public class AlertRuleService {
                     existing.setRunbookUrl(blankToNull(updated.getRunbookUrl()));
                 }
                 rules.save(existing);
+                if (!existing.isEnabled()) {
+                    // Before its channels change: those that heard of an alert are the ones to hear that it is over.
+                    evaluator.close(existing, ClosedBecause.RULE_DISABLED);
+                }
 
                 if (p.after().channelIds() != null) {
                     ruleChannels.deleteByRuleId(p.ruleId());
                     ruleChannels.flush();
                     bindChannels(p.ruleId(), p.after().channelIds());
-                }
-                if (!existing.isEnabled()) {
-                    evaluator.close(existing, ClosedBecause.RULE_DISABLED);
                 }
                 return view(existing, channelIds(p.ruleId()));
             });
@@ -347,6 +349,9 @@ public class AlertRuleService {
     private static String validatedRunbook(String url) {
         if (url == null || url.isBlank()) {
             return url == null ? null : "";
+        }
+        if (url.length() > MAX_RUNBOOK) {
+            throw new IllegalArgumentException("runbookUrl: at most " + MAX_RUNBOOK + " characters.");
         }
         URI address;
         try {

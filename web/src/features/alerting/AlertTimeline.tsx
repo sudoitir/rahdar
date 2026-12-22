@@ -5,6 +5,8 @@ import type { ApiError } from '../../kernel/api/request.ts';
 import { absoluteLabel, clockLabel } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { Section } from '../../ui/Section.tsx';
 import { AROUND, useChangesAround, useEventsAround, type AlertDetailView } from './api.ts';
 import classes from './AlertPage.module.css';
@@ -49,12 +51,13 @@ function Entry({ moment }: Readonly<{ moment: Moment }>) {
 /** What happened from an hour before the alert until it ended, and what people wrote; new words go at its end. */
 export function AlertTimeline({
   detail,
-  canWrite,
+  gate,
   saving,
   onNote,
 }: Readonly<{
   detail: AlertDetailView;
-  canWrite: boolean;
+  /** Whether the viewer may write a note, and why not. */
+  gate: GateVerdict;
   saving: boolean;
   /** Resolves true when the note is kept, so its field is emptied only then. */
   onNote: (text: string) => Promise<boolean>;
@@ -65,8 +68,8 @@ export function AlertTimeline({
   const from = new Date(Date.parse(alert.startedAt) - BEFORE_MS).toISOString();
   // While it fires the window has no end of its own: a far one keeps the request the same between refreshes.
   const to = alert.resolvedAt ?? new Date(Date.parse(alert.startedAt) + 365 * 24 * BEFORE_MS).toISOString();
-  const changes = useChangesAround(clusterId, from, to);
-  const events = useEventsAround(clusterId, from, to);
+  const changes = useChangesAround(clusterId, from, to, !alert.resolvedAt);
+  const events = useEventsAround(clusterId, from, to, !alert.resolvedAt);
   const moments = useMemo(
     () => timeline(detail, changes.data?.data ?? [], events.data?.data ?? []),
     [detail, changes.data, events.data],
@@ -88,34 +91,35 @@ export function AlertTimeline({
           {gap}
         </p>
       ))}
-      {canWrite ? (
-        <form
-          className={classes.compose}
-          onSubmit={(event) => {
-            event.preventDefault();
-            const note = text.trim();
-            setMissing(note === '');
-            if (note) void onNote(note).then((kept) => (kept ? setText('') : undefined));
+      <form
+        className={classes.compose}
+        onSubmit={(event) => {
+          event.preventDefault();
+          const note = text.trim();
+          setMissing(note === '');
+          if (note) void onNote(note).then((kept) => (kept ? setText('') : undefined));
+        }}
+      >
+        <Textarea
+          label="Add a note"
+          value={text}
+          onChange={(event) => {
+            setText(event.currentTarget.value);
+            setMissing(false);
           }}
-        >
-          <Textarea
-            label="Add a note"
-            value={text}
-            onChange={(event) => {
-              setText(event.currentTarget.value);
-              setMissing(false);
-            }}
-            error={missing ? 'Write the note first.' : undefined}
-            autosize
-            minRows={2}
-            maxRows={8}
-            maxLength={4000}
-          />
-          <Button type="submit" variant="default" loading={saving}>
+          error={missing ? 'Write the note first.' : undefined}
+          autosize
+          minRows={2}
+          maxRows={8}
+          maxLength={4000}
+          disabled={gate.kind === 'blocked'}
+        />
+        <PermissionGate verdict={gate} what="adding a note">
+          <Button type="submit" variant="default" loading={saving} disabled={gate.kind === 'blocked'}>
             Add note
           </Button>
-        </form>
-      ) : null}
+        </PermissionGate>
+      </form>
     </Section>
   );
 }

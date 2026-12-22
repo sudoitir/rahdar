@@ -130,12 +130,18 @@ public class AlertEvaluator {
                         "SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))",
                         Boolean.class,
                         "alert_rule|" + rule.getId());
-                return Boolean.TRUE.equals(locked) && advance(rule, condition.get());
+                // Read again under the lock: a rule switched off, or gone, since it was listed must not page anybody.
+                return Boolean.TRUE.equals(locked) && stillEnabled(rule.getId()) && advance(rule, condition.get());
             }));
         } catch (RuntimeException e) {
             log.warn("Alert rule {} was not evaluated: {}", rule.getId(), e.toString());
             return false;
         }
+    }
+
+    private boolean stillEnabled(UUID ruleId) {
+        return jdbc.queryForList("SELECT enabled FROM alert_rule WHERE id = ?", Boolean.class, ruleId)
+                .contains(true);
     }
 
     /**
@@ -176,7 +182,7 @@ public class AlertEvaluator {
                  WHERE f.resolved_at IS NULL AND NOT r.enabled
                 """, UUID.class);
         for (UUID id : disabled) {
-            transactions.executeWithoutResult(_ -> rules.findById(id)
+            transactions.executeWithoutResult(_ -> rules.findWithLockById(id)
                     .filter(rule -> !rule.isEnabled())
                     .ifPresent(rule -> close(rule, ClosedBecause.RULE_DISABLED)));
         }

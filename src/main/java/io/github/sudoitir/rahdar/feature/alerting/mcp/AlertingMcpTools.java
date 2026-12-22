@@ -47,7 +47,8 @@ public class AlertingMcpTools {
             Integer forSeconds,
             String severity,
             String scope,
-            Boolean enabled) {}
+            Boolean enabled,
+            String runbookUrl) {}
 
     @McpTool(
             name = "alert_rule",
@@ -104,7 +105,8 @@ public class AlertingMcpTools {
                 v.forSeconds(),
                 v.severity(),
                 v.scope(),
-                v.enabled());
+                v.enabled(),
+                v.runbookUrl());
     }
 
     /**
@@ -127,6 +129,7 @@ public class AlertingMcpTools {
                 McpArgs.required("rule.severity", body.severity()),
                 body.scope(),
                 McpArgs.flag(body.enabled(), true),
-                null); // a rule the assistant reads does not name its channels: an update keeps them
+                null, // a rule the assistant reads does not name its channels: an update keeps them
+                body.runbookUrl());
     }
 }

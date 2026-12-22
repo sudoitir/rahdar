@@ -13,6 +13,7 @@ import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 /**
  * Maps {@code alert_firing} (changeset 013): the append-only start/resolve
@@ -20,6 +21,8 @@ import lombok.Setter;
  * in place on every transition (ADR-0035).
  */
 @Entity
+// Only what changed is written: an alert that ends must not undo an acknowledgement made while it was being judged.
+@DynamicUpdate
 @Table(name = "alert_firing")
 @Getter
 @Setter

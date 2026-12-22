@@ -126,7 +126,11 @@ class AlertingGatedOperations {
                 p -> scope(p.clusterId(), p.installation()),
                 p -> "Delete alert rule " + p.before().name() + where(p.clusterId(), p.installation()),
                 p -> ruleRows(p.clusterId(), p.installation(), p.before(), null),
-                p -> new Effect(1, "alert rules", rules.stateNow(p), "The history of its alerts is deleted with it."),
+                p -> new Effect(
+                        1,
+                        "alert rules",
+                        rules.stateNow(p),
+                        "What it has firing ends. The history of its alerts stays."),
                 rules::replay);
     }
 

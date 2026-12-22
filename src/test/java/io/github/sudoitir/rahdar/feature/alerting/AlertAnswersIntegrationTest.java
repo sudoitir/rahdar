@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertRuleReques
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceForbiddenException;
+import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
@@ -36,6 +37,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** Answering an alert, and what becomes of an alert whose rule ends. */
 @ExtendWith(AdminAuthenticationExtension.class)
@@ -52,6 +54,12 @@ class AlertAnswersIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     AlertService alerts;
+
+    @Autowired
+    AlertHistoryStore history;
+
+    @Autowired
+    TransactionTemplate transactions;
 
     @Autowired
     AlertFiringRepository firings;
@@ -174,6 +182,56 @@ class AlertAnswersIntegrationTest extends PostgresIntegrationTest {
         assertThat(states.findByRuleId(ruleId)).isEmpty();
         assertThat(sent()).singleElement().asString().contains("RESOLVED").contains("subscription:orders");
         assertThat(rules.update(clusterId, ruleId, rule(true, "")).runbookUrl()).isNull();
+    }
+
+    @Test
+    void theChannelsThatHeardOfTheAlertHearThatItIsOverAlsoWhenTheyAreTakenOffTheRule() {
+        AlertRuleRequest off = rule(false, null);
+        rules.update(
+                clusterId,
+                ruleId,
+                new AlertRuleRequest(
+                        off.name(),
+                        off.kind(),
+                        off.metric(),
+                        off.comparator(),
+                        off.threshold(),
+                        off.stateCondition(),
+                        off.forSeconds(),
+                        off.severity(),
+                        off.scope(),
+                        false,
+                        List.of()));
+
+        assertThat(sent()).singleElement().asString().contains("RESOLVED");
+    }
+
+    @Test
+    void anAlertThatEndsKeepsAnAcknowledgementMadeInTheMeantime() {
+        AlertFiringEntity read = firings.findById(seq).orElseThrow();
+        answers.acknowledge(seq, null);
+
+        // Ended from what was read before the acknowledgement, as an evaluation that overlaps it does.
+        transactions.executeWithoutResult(_ -> {
+            AlertFiringEntity managed = firings.findById(seq).orElseThrow();
+            jdbc.update("UPDATE alert_firing SET acknowledged_by = 'ana' WHERE seq = ?", seq);
+            managed.resolve(Instant.now());
+        });
+
+        assertThat(read.getAcknowledgedBy()).isNull();
+        AlertDetailView ended = answers.detail(seq);
+        assertThat(ended.alert().resolvedAt()).isNotNull();
+        assertThat(ended.alert().acknowledgedBy()).isEqualTo("ana");
+    }
+
+    @Test
+    void whatWasStillToBeSentOfADeletedClusterIsNotSent() {
+        rules.update(clusterId, ruleId, rule(false, null));
+        assertThat(sent()).hasSize(1);
+
+        history.onClusterDeleted(new ReplicaSignal("cluster-deleted", clusterId.toString()));
+
+        assertThat(sent()).isEmpty();
     }
 
     @Test

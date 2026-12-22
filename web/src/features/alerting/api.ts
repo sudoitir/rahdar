@@ -57,6 +57,8 @@ export function useAnswerAlert(seq: number) {
       }
       return request(`/alerts/${seq}/acknowledgement`, { method: 'POST', body: JSON.stringify({ note: answer.note }) });
     },
+    // A refusal may mean that the alert has ended meanwhile: the page then shows it as it is.
+    onError: () => qc.invalidateQueries({ queryKey: keys.alert(seq) }),
     onSuccess: (alert) => {
       qc.setQueryData(keys.alert(seq), alert);
       void qc.invalidateQueries({ queryKey: ['alerts', 'firing'] });
@@ -73,6 +75,7 @@ export function useChangesAround(
   clusterId: string | undefined,
   from: string,
   to: string,
+  live: boolean,
 ): UseQueryResult<HistoryPage<AuditEventView>, ApiError> {
   return useQuery({
     queryKey: ['clusters', clusterId, 'audit', 'around', from, to],
@@ -81,8 +84,8 @@ export function useChangesAround(
         `/clusters/${clusterId}/audit?${new URLSearchParams({ from, to, size: String(AROUND) }).toString()}`,
       ),
     enabled: clusterId !== undefined,
+    refetchInterval: live ? 15_000 : false,
     retry: false,
-    placeholderData: (prev) => prev,
   });
 }
 
@@ -90,6 +93,7 @@ export function useEventsAround(
   clusterId: string | undefined,
   from: string,
   to: string,
+  live: boolean,
 ): UseQueryResult<Schemas['BrokerEventPageView'], ApiError> {
   return useQuery({
     queryKey: ['clusters', clusterId, 'events', 'around', from, to],
@@ -98,8 +102,8 @@ export function useEventsAround(
         `/clusters/${clusterId}/events?${new URLSearchParams({ from, to, size: String(AROUND) }).toString()}`,
       ),
     enabled: clusterId !== undefined,
+    refetchInterval: live ? 15_000 : false,
     retry: false,
-    placeholderData: (prev) => prev,
   });
 }
 
