@@ -99,11 +99,13 @@ describe('the Approvals section', () => {
 
     const table = await screen.findByRole('table', { name: 'Approval policies' });
     const row = await within(table).findByRole('row', { name: /Destructive changes in production/ });
-    expect(row).toHaveTextContent('Destroys or moves data');
+    expect(row).toHaveTextContent('Destructive changes');
     await waitFor(() => expect(within(row).getByText('production')).toBeInTheDocument());
     expect(row).toHaveTextContent('From 1,000 messages');
     expect(within(row).getByRole('link')).toHaveAttribute('href', `/admin/approvals/${POLICY_ID}`);
-    expect(screen.getByText(/Some changes need a second person/)).toHaveTextContent('3 people can approve');
+    expect(screen.getByText(/Some changes need a second person/)).toHaveTextContent(
+      '3 people can approve on every cluster.',
+    );
     expect(screen.getByRole('link', { name: 'New policy' })).toHaveAttribute('href', '/admin/approvals/new');
   });
 
@@ -111,8 +113,8 @@ describe('the Approvals section', () => {
     serve({ gate: OFF });
     renderAppAt(LIST);
 
-    expect(await screen.findByText('No change needs a second person')).toBeInTheDocument();
-    expect(screen.getByText(/^3 people could approve\./)).toBeInTheDocument();
+    expect(await screen.findByText(/No change needs a second person/)).toBeInTheDocument();
+    expect(screen.getByText('3 people could approve.')).toBeInTheDocument();
     const starts = screen.getByRole('list', { name: 'Policies to start from' });
     expect(within(starts).getAllByRole('link')).toHaveLength(3);
     expect(within(starts).getByRole('link', { name: /Everything destructive in production/ })).toHaveAttribute(
@@ -148,7 +150,7 @@ describe('the Approvals section', () => {
     expect(await screen.findByText(/2026\.11\.2 on node-b/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
     await waitFor(() => expect(screen.queryByText(/2026\.11\.2 on node-b/)).not.toBeInTheDocument());
-    expect(screen.getByText('No change needs a second person')).toBeInTheDocument();
+    expect(screen.getByText(/No change needs a second person/)).toBeInTheDocument();
   });
 
   it('says that a plugin decides and offers no policy to create', async () => {
@@ -175,7 +177,7 @@ describe('the Approvals section', () => {
     renderAppAt(LIST);
 
     expect(await screen.findByRole('alert')).toHaveTextContent('The database is away.');
-    expect(screen.queryByText('No change needs a second person')).not.toBeInTheDocument();
+    expect(screen.queryByText(/No change needs a second person/)).not.toBeInTheDocument();
   });
 
   it('shows the policies although the waiting changes cannot be read, and says so', async () => {
@@ -234,7 +236,7 @@ describe('a new policy', () => {
     );
     renderAppAt('/admin/approvals/new?from=destructive');
 
-    expect(await screen.findByRole('checkbox', { name: 'Destroys or moves data' })).toBeChecked();
+    expect(await screen.findByRole('checkbox', { name: 'Destructive changes' })).toBeChecked();
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Destructive changes in production');
     const verdict = screen.getByRole('status', { name: 'When you save' });
     await waitFor(() => expect(verdict).toHaveTextContent('It takes effect at once.'));
@@ -252,7 +254,7 @@ describe('a new policy', () => {
     const { router } = renderAppAt('/admin/approvals/new');
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('checkbox', { name: 'Changes who may do what' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Access changes' }));
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Access changes');
     await user.clear(screen.getByRole('textbox', { name: 'Waits at most' }));
     await user.type(screen.getByRole('textbox', { name: 'Waits at most' }), '2');
@@ -279,14 +281,14 @@ describe('a new policy', () => {
 
     await user.click(await screen.findByRole('button', { name: 'Create policy' }));
     expect(await screen.findByText('Choose at least one kind of change.')).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: 'Destroys or moves data' })).toHaveFocus();
+    expect(screen.getByRole('checkbox', { name: 'Destructive changes' })).toHaveFocus();
   });
 
   it('finds an action by what it does, without its type', async () => {
     renderAppAt('/admin/approvals/new');
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('radio', { name: 'Chosen actions' }));
+    await user.click(await screen.findByRole('radio', { name: 'Single actions' }));
     await user.type(screen.getByRole('combobox', { name: 'Actions' }), 'purge');
     await user.click(await screen.findByRole('option', { name: 'Purge a queue or subscription' }));
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Purge a queue or subscription');
@@ -323,7 +325,7 @@ describe('a new policy', () => {
     const { router } = renderAppAt('/admin/approvals/new');
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('checkbox', { name: 'Changes settings' }));
+    await user.click(await screen.findByRole('checkbox', { name: 'Settings changes' }));
     await user.click(screen.getByRole('button', { name: 'Cancel' }));
     const dialog = await screen.findByRole('dialog', { name: 'Discard changes?' });
     await user.click(within(dialog).getByRole('button', { name: 'Stay' }));
@@ -362,7 +364,7 @@ describe('changing a policy', () => {
 
     expect(await screen.findByRole('button', { name: 'Save policy' })).toBeDisabled();
     expect(screen.getByText('Nothing is changed yet.')).toBeInTheDocument();
-    await user.click(screen.getByRole('switch', { name: 'Approving needs a second factor' }));
+    await user.click(screen.getByRole('switch', { name: /^Approving needs a second factor/ }));
     expect(await screen.findByText('Was: Not required')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save policy' }));
 
@@ -383,14 +385,12 @@ describe('changing a policy', () => {
     renderAppAt(`/admin/approvals/${POLICY_ID}/edit`);
     const user = userEvent.setup();
 
-    await user.click(await screen.findByRole('switch', { name: 'Approving needs a second factor' }));
+    await user.click(await screen.findByRole('switch', { name: /^Approving needs a second factor/ }));
     await user.click(screen.getByRole('button', { name: 'Save policy' }));
     expect(await screen.findByText('Somebody changed this policy')).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: 'Load version 2' }));
-    await waitFor(() =>
-      expect(screen.getByRole('textbox', { name: 'From this many messages' })).toHaveValue('500'),
-    );
-    expect(screen.getByRole('switch', { name: 'Approving needs a second factor' })).not.toBeChecked();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: 'From this many messages' })).toHaveValue('500'));
+    expect(screen.getByRole('switch', { name: /^Approving needs a second factor/ })).not.toBeChecked();
   });
 });
 
@@ -425,7 +425,7 @@ describe('a policy’s page', () => {
     serve({ policies: [policy({ version: 2, deleted: true }), policy({ version: 1 })] });
     renderAppAt(`/admin/approvals/${POLICY_ID}`);
 
-    expect(await screen.findByRole('heading', { level: 2, name: 'What it held' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 2, name: 'What it did' })).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Delete…' })).not.toBeInTheDocument();
   });
@@ -493,9 +493,7 @@ describe('deleting a policy', () => {
 
   it('leaves approvals on when another policy stays, and is done from the keyboard alone', async () => {
     serve({ policies: [policy(), policy({ id: OTHER_ID, name: 'Access changes' })] });
-    server.use(
-      http.post('*/api/v1/operations/types/:type/preview', () => HttpResponse.json(plan({ outcome: 'RUN' }))),
-    );
+    server.use(http.post('*/api/v1/operations/types/:type/preview', () => HttpResponse.json(plan({ outcome: 'RUN' }))));
     const seen = remove(() => new HttpResponse(null, { status: 204 }));
     const { router } = renderAppAt(`/admin/approvals/${POLICY_ID}`);
     const user = userEvent.setup();

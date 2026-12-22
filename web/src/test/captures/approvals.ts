@@ -13,10 +13,13 @@ type S = components['schemas'];
 
 /** An answer that is no success. */
 export class Refusal {
-  constructor(
-    readonly status: number,
-    readonly body: Record<string, unknown>,
-  ) {}
+  readonly status: number;
+  readonly body: Record<string, unknown>;
+
+  constructor(status: number, body: Record<string, unknown>) {
+    this.status = status;
+    this.body = body;
+  }
 }
 /** The answer never comes: what the screen shows while it loads. */
 export const NEVER = Symbol('never');
@@ -99,6 +102,7 @@ const cursorPage = <T>(data: T[]) => ({ data, pageSize: 500, hasNext: false, nex
 
 const REQUEST = detail(
   {
+    mfaVerified: true,
     traits: ['DESTRUCTIVE'],
     display: [
       { label: 'Queue', from: null, to: 'ledger.postings' },
@@ -110,7 +114,7 @@ const REQUEST = detail(
     policyRule: {
       ttlSeconds: 14_400,
       tolerancePct: 10,
-      mfaRequired: false,
+      mfaRequired: true,
       policies: [
         { id: POLICY, version: 3, name: POLICIES[1].name },
         { id: POLICIES[2].id, version: 2, name: POLICIES[2].name },
@@ -153,7 +157,7 @@ function request(state: string): S['HeldOperationDetailView'] {
         ' approver permission on every cluster it acts on, or cancel it.',
     };
   }
-  if (state === 'factor') return { ...REQUEST, policyRule: { ...REQUEST.policyRule!, mfaRequired: true } };
+  if (state === 'factor') return { ...REQUEST, mfaVerified: false };
   // A plugin held it, so what it asks is not known here.
   if (state === 'plugin') return { ...REQUEST, policyRule: null, alsoActsOn: [] };
   return REQUEST;
@@ -237,7 +241,11 @@ export function approvalsAnswer(state: string, method: string, url: URL): unknow
     case `/approval-policies/${POLICY}/versions`:
       if (state === 'loading') return NEVER;
       if (state === 'error') return refuse('internal', 500, 'The policy could not be read from the database.');
-      if (state === 'deleted') return cursorPage([{ ...VERSIONS[0], version: 4, deleted: true }, ...VERSIONS]);
+      if (state === 'deleted')
+        return cursorPage([
+          { ...VERSIONS[0], version: 4, deleted: true, changedAt: '2026-12-16T10:20:00Z' },
+          ...VERSIONS,
+        ]);
       return cursorPage(VERSIONS);
     case `/operations/${WAITING_REQUEST}`:
       return operationDetail({ steps: [] }, { id: WAITING_REQUEST, held: true, state: 'HELD', endedAt: null });

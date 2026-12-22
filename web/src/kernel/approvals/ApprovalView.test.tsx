@@ -175,6 +175,8 @@ describe('ApprovalRequest', () => {
     expect(screen.getByRole('link', { name: 'orders-us' })).toBeInTheDocument();
     expect(screen.getByText('1 cluster you cannot see')).toBeInTheDocument();
     expect(screen.getByText('Approving needs a second factor')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approve…' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Reject…' })).toBeEnabled();
     // The policies have a section of their own, so the facts of the request do not name one again.
     expect(screen.queryByText('Two people for destructive changes')).not.toBeInTheDocument();
   });
@@ -182,7 +184,7 @@ describe('ApprovalRequest', () => {
   it('tells the requester that nobody can approve it, with what to do', async () => {
     serve(detail({ mine: true, canDecide: false, canCancel: true, noApprover: 'Nobody else may approve this now.' }));
     renderPage();
-    expect(await screen.findByText('Nobody can approve this')).toBeInTheDocument();
+    expect(await screen.findByText('No approver')).toBeInTheDocument();
     expect(screen.getByText('Nobody else may approve this now.')).toBeInTheDocument();
     expect(screen.queryByText('Someone else decides')).not.toBeInTheDocument();
     expect(await screen.findByRole('link', { name: 'Open users' })).toBeInTheDocument();

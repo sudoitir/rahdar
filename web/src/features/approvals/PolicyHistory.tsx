@@ -6,6 +6,7 @@ import { FieldRow } from '../../ui/FieldRow.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import type { Places, Policy } from './api.ts';
+import classes from './Policies.module.css';
 import { differenceColumns, versionColumns } from './columns.tsx';
 import { differences, draftOf } from './policy.ts';
 
@@ -30,22 +31,24 @@ function Compare({ versions, places }: Readonly<{ versions: Policy[]; places: Pl
 
   return (
     <Section title="Compare two versions" headingLevel={3}>
-      <FieldRow>
-        <Select
-          label="From"
-          allowDeselect={false}
-          data={options}
-          value={String(before.version)}
-          onChange={(value) => value && choose({ before: Number(value) })}
-        />
-        <Select
-          label="To"
-          allowDeselect={false}
-          data={options}
-          value={String(after.version)}
-          onChange={(value) => value && choose({ after: Number(value) })}
-        />
-      </FieldRow>
+      <div className={classes.versions}>
+        <FieldRow>
+          <Select
+            label="From"
+            allowDeselect={false}
+            data={options}
+            value={String(before.version)}
+            onChange={(value) => value && choose({ before: Number(value) })}
+          />
+          <Select
+            label="To"
+            allowDeselect={false}
+            data={options}
+            value={String(after.version)}
+            onChange={(value) => value && choose({ after: Number(value) })}
+          />
+        </FieldRow>
+      </div>
       <Text size="sm" role="status">
         {rows.length === 0 && (deletion ? 'Only the deletion is between them.' : 'They say the same.')}
         {rows.length > 0 && (rows.length === 1 ? '1 field differs.' : `${rows.length} fields differ.`)}

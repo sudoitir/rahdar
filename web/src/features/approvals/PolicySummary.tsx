@@ -22,9 +22,7 @@ function Actions({ draft }: Readonly<{ draft: Draft }>) {
   const covered = coveredActions(draft.types, types.data);
   return (
     <div>
-      <Text size="sm">
-        {covered.length === 1 ? '1 action here' : `${covered.length} actions here`}
-      </Text>
+      <Text size="sm">{covered.length === 1 ? '1 action here' : `${covered.length} actions here`}</Text>
       <ul className={classes.actions} aria-label="Actions it covers here">
         {covered.slice(0, SHOWN).map((action) => (
           <li key={action}>{action}</li>
@@ -40,9 +38,9 @@ function outcomeText(plan: OperationPlan): string {
 }
 
 /** What the server says would happen if the policy were saved as it stands. */
-function Verdict({ change }: Readonly<{ change: PolicyChange | null }>) {
+function Verdict({ change, wrong }: Readonly<{ change: PolicyChange | null; wrong?: string }>) {
   const preview = usePolicyPreview(change);
-  if (!change) return <Text size="sm">Choose what it covers to see what saving does.</Text>;
+  if (wrong) return <Text size="sm">{wrong}</Text>;
   if (preview.isPending) return <Text size="sm">Checking what saving does…</Text>;
   if (preview.isError) {
     if (problemSlug(preview.error) === 'stale-preview') {
@@ -88,8 +86,20 @@ export function PolicySummary({
   base,
   places,
   change,
-}: Readonly<{ draft: Draft; base?: Policy; places: Places; change: PolicyChange | null }>) {
-  const settled = useSettled(change);
+  wrong,
+  unchanged,
+}: Readonly<{
+  draft: Draft;
+  base?: Policy;
+  places: Places;
+  /** What saving would ask for; none while something is wrong. */
+  change: PolicyChange | null;
+  /** The first thing to put right before it can be saved. */
+  wrong?: string;
+  /** Nothing to save: the button says so. */
+  unchanged: boolean;
+}>) {
+  const settled = useSettled(unchanged ? null : change);
   const missing = gaps(draft, places);
   const changed = base ? differences(draftOf(base), draft, places) : [];
   return (
@@ -124,11 +134,13 @@ export function PolicySummary({
           />
         </Section>
       ) : null}
-      <Section title="When you save">
-        <div className={classes.verdict} role="status" aria-label="When you save">
-          <Verdict change={settled} />
-        </div>
-      </Section>
+      {unchanged ? null : (
+        <Section title="When you save">
+          <div className={classes.verdict} role="status" aria-label="When you save">
+            <Verdict change={settled} wrong={wrong} />
+          </div>
+        </Section>
+      )}
     </div>
   );
 }

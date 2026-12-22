@@ -23,21 +23,19 @@ import { SetupState } from './SetupState.tsx';
 function Lead({ status }: Readonly<{ status: GateStatus }>) {
   const { can } = useCan();
   if (!status.enforcing) return null;
-  const people = status.approvers === 1 ? '1 person can approve' : `${status.approvers} people can approve`;
+  const people = status.approvers === 1 ? '1 person' : `${status.approvers} people`;
   return (
     <p className={classes.lead}>
       Some changes need a second person.{' '}
       <span className={classes.leadMore}>
-        {people} on every cluster
         {can('user:admin') ? (
-          <>
-            , by their{' '}
-            <Anchor component={Link} to="/admin" search={{ tab: 'roles' } as never} inherit>
-              roles
-            </Anchor>
-          </>
-        ) : null}
-        .
+          <Anchor component={Link} to="/admin" search={{ tab: 'roles' } as never} inherit>
+            {people}
+          </Anchor>
+        ) : (
+          people
+        )}{' '}
+        can approve on every cluster.
       </span>
     </p>
   );
@@ -108,9 +106,8 @@ export function PoliciesPanel() {
   return (
     <Section
       title="Approvals"
-      description="Changes a policy covers wait until a second person approves them."
       // With no policy yet, the ways to make one are the page.
-      actions={plugin || (allowed && (none || policies.isPending)) ? undefined : create}
+      actions={plugin || (allowed && (none || (policies.isPending && !status?.enforcing))) ? undefined : create}
     >
       {gate.isError ? <ErrorState variant="inline" error={gate.error} onRetry={() => void gate.refetch()} /> : null}
       {status?.armed && !status.providerId ? (
@@ -140,15 +137,13 @@ export function PoliciesPanel() {
         <DataTable
           variant="static"
           label="Approval policies"
-          storageKey="approvals.policies"
+          columnsMenu={false}
           columns={policyColumns(places, waiting)}
           data={policies.data ?? []}
           rowKey={(policy) => policy.id}
           loading={policies.isPending}
           error={
-            policies.isError ? (
-              <ErrorState error={policies.error} onRetry={() => void policies.refetch()} />
-            ) : undefined
+            policies.isError ? <ErrorState error={policies.error} onRetry={() => void policies.refetch()} /> : undefined
           }
           empty={null}
         />

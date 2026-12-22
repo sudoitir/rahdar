@@ -5,7 +5,7 @@ import {
   Group,
   MultiSelect,
   NumberInput,
-  Radio,
+  SegmentedControl,
   Select,
   Stack,
   Switch,
@@ -180,7 +180,8 @@ export function PolicyForm({
   useRevalidatePairs(form, [['wait', 'unit']]);
   const { values } = form;
   const draft = complete(values);
-  const valid = Object.keys({ ...nothingChosen(values), ...problems(draft, taken) }).length === 0;
+  const chosen = Object.keys(nothingChosen(values)).length === 0;
+  const wrong = chosen ? Object.values(problems(draft, taken))[0] : 'Choose what to hold first.';
   const asked: PolicyChange = base
     ? { kind: 'update', policyId: base.id, baseVersion: base.version, policy: draft }
     : { kind: 'create', policy: draft };
@@ -268,17 +269,23 @@ export function PolicyForm({
           </Notice>
         ) : null}
 
-        <Section title="What">
-          <Radio.Group label="Hold changes by" {...form.getInputProps('by')}>
-            <Group gap="lg" mt="xs">
-              <Radio value="kinds" label="Kind of change" />
-              <Radio value="actions" label="Chosen actions" />
-            </Group>
-          </Radio.Group>
+        <Section title="What to hold">
+          <div>
+            <SegmentedControl
+              size="xs"
+              aria-label="Hold changes by"
+              data={[
+                { value: 'kinds', label: 'Kinds of change' },
+                { value: 'actions', label: 'Single actions' },
+              ]}
+              value={values.by}
+              onChange={(by) => form.setFieldValue('by', by as Values['by'])}
+            />
+          </div>
           {values.by === 'kinds' ? (
             <div ref={kindsRef}>
               {/* Leaving one box for the next is not leaving the group: it is checked when the form is sent. */}
-              <Checkbox.Group label="Kinds of change" {...form.getInputProps('kinds')} onBlur={undefined}>
+              <Checkbox.Group aria-label="Kinds of change" {...form.getInputProps('kinds')} onBlur={undefined}>
                 <div className={classes.kinds}>
                   {KINDS.map((kind) => (
                     <Checkbox key={kind.value} value={kind.value} label={kind.label} description={kind.about} />
@@ -288,19 +295,21 @@ export function PolicyForm({
             </div>
           ) : (
             <>
-              <MultiSelect
-                label="Actions"
-                description="Search by what it does, such as purge or offsets."
-                searchable
-                clearable
-                nothingFoundMessage="No action matches"
-                data={actionGroups(types.data ?? [], values.actions)}
-                {...form.getInputProps('actions')}
-                error={
-                  form.errors.actions ??
-                  (types.isError ? 'The actions could not be read. Reload the page to choose others.' : undefined)
-                }
-              />
+              <FieldRow>
+                <MultiSelect
+                  label="Actions"
+                  description="Search by what it does, such as purge or offsets."
+                  searchable
+                  clearable
+                  nothingFoundMessage="No action matches"
+                  data={actionGroups(types.data ?? [], values.actions)}
+                  {...form.getInputProps('actions')}
+                  error={
+                    form.errors.actions ??
+                    (types.isError ? 'The actions could not be read. Reload the page to choose others.' : undefined)
+                  }
+                />
+              </FieldRow>
               {start.types.length > 0 && start.traits.length > 0 ? (
                 <Checkbox.Group
                   label="Only those of these kinds"
@@ -383,6 +392,9 @@ export function PolicyForm({
             description="Only somebody who signed in with one can approve."
             {...form.getInputProps('mfaRequired', { type: 'checkbox' })}
           />
+        </Section>
+
+        <FieldRow>
           <TextInput
             label="Name"
             description="Approvers see it on each request."
@@ -394,7 +406,7 @@ export function PolicyForm({
               form.setFieldValue('name', event.currentTarget.value);
             }}
           />
-        </Section>
+        </FieldRow>
 
         <Stack gap="sm">
           {failed ? <Blocker error={failed} onRetry={() => change.reset()} /> : null}
@@ -407,11 +419,7 @@ export function PolicyForm({
             >
               {base ? 'Save policy' : 'Create policy'}
             </Button>
-            <Button
-              variant="default"
-              disabled={change.isPending}
-              onClick={cancel}
-            >
+            <Button variant="default" disabled={change.isPending} onClick={cancel}>
               Cancel
             </Button>
             {base && unchanged ? (
@@ -423,7 +431,14 @@ export function PolicyForm({
         </Stack>
       </form>
 
-      <PolicySummary draft={draft} base={base} places={places} change={valid && !(base && unchanged) ? asked : null} />
+      <PolicySummary
+        draft={draft}
+        base={base}
+        places={places}
+        change={wrong ? null : asked}
+        wrong={wrong}
+        unchanged={base !== undefined && unchanged}
+      />
 
       <ConfirmDialog
         opened={blocker.status === 'blocked'}

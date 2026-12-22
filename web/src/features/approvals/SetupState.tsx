@@ -1,7 +1,6 @@
-import { Button } from '@mantine/core';
+import { Button, Text } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
-import { EmptyState } from '../../ui/EmptyState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { useGatedTypes, usePlaces, usePolicyPreview } from './api.ts';
 import { Blocker } from './parts.tsx';
@@ -20,22 +19,20 @@ export function SetupState({ approvers }: Readonly<{ approvers?: number | null }
   // Access changes name no place and no type, so nothing but the installation itself can stand in the way.
   const probe = usePolicyPreview({ kind: 'create', policy: starts.find((start) => start.id === 'access')!.draft });
 
-  const people = approvers === 1 ? '1 person could approve. ' : `${approvers} people could approve. `;
+  const people = approvers === 1 ? '1 person could approve.' : `${approvers} people could approve.`;
 
   if (places.loading || probe.isPending) return <LoadingState label="Checking what is needed" blockSize="16rem" />;
   return (
     <>
+      <p className={classes.lead}>
+        No change needs a second person.
+        {/* What is missing says the number itself. */}
+        {approvers == null || probe.isError ? null : <span className={classes.leadMore}> {people}</span>}
+      </p>
       {probe.isError ? <Blocker error={probe.error} onRetry={() => void probe.refetch()} /> : null}
-      <EmptyState
-        kind="empty"
-        title="No change needs a second person"
-        description={`${approvers == null ? '' : people}Start from one of these and adjust it, or write your own.`}
-        action={
-          <Button component={Link} to="/admin/approvals/new" variant="default">
-            Write your own
-          </Button>
-        }
-      />
+      <Text size="sm" c="dimmed">
+        Start from one of these and adjust it.
+      </Text>
       <ul className={classes.starts} aria-label="Policies to start from">
         {starts.map((start) => (
           <li key={start.id}>
@@ -46,6 +43,11 @@ export function SetupState({ approvers }: Readonly<{ approvers?: number | null }
           </li>
         ))}
       </ul>
+      <div>
+        <Button component={Link} to="/admin/approvals/new" variant="default" size="xs">
+          Write your own
+        </Button>
+      </div>
     </>
   );
 }

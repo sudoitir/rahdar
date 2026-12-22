@@ -1,38 +1,33 @@
-import { waitLabel } from '../../kernel/approvals/words.ts';
+import { sentenceList, waitLabel } from '../../kernel/approvals/words.ts';
 import { actionLabel } from './actions.ts';
 import type { Draft, Places, Policy, Trait } from './api.ts';
 
-/** Each kind of change, as the form offers it, with examples of what the server counts as one. */
-export const KINDS: readonly { value: Trait; label: string; about: string; name: string }[] = [
+/** Each kind of change, with examples of what the server counts as one. */
+export const KINDS: readonly { value: Trait; label: string; about: string }[] = [
   {
     value: 'DESTRUCTIVE',
-    label: 'Destroys or moves data',
+    label: 'Destructive changes',
     about: 'Purging or deleting a queue or topic, moving messages, resetting offsets.',
-    name: 'Destructive changes',
-  },
-  {
-    value: 'BULK',
-    label: 'Acts on many resources',
-    about: 'Bulk runs, and closing many connections at once.',
-    name: 'Bulk changes',
   },
   {
     value: 'ACCESS_CONTROL',
-    label: 'Changes who may do what',
+    label: 'Access changes',
     about: 'Users, roles, teams, API keys, plugins and cluster connections.',
-    name: 'Access changes',
   },
   {
     value: 'SETTINGS',
-    label: 'Changes settings',
+    label: 'Settings changes',
     about: 'Settings, alert rules, notification channels and broker configuration.',
-    name: 'Settings changes',
+  },
+  {
+    value: 'BULK',
+    label: 'Bulk changes',
+    about: 'Bulk runs, and closing many connections at once.',
   },
   {
     value: 'GATE_INTEGRITY',
-    label: 'Changes the approval gate',
+    label: 'Changes to approvals',
     about: 'Held as soon as there is any policy. Choose it to set how.',
-    name: 'Changes to approvals',
   },
 ];
 
@@ -70,15 +65,15 @@ export const draftOf = (policy: Policy): Draft => ({
 });
 
 const listed = (items: string[], most = 3) =>
-  items.length > most ? `${items.slice(0, most).join(', ')} and ${items.length - most} more` : items.join(', ');
+  items.length > most ? `${sentenceList(items.slice(0, most))} and ${items.length - most} more` : sentenceList(items);
 
-const kindsText = (traits: readonly Trait[]) => traits.map((trait) => kindOf(trait)?.label ?? trait).join(', ');
+const kindsText = (traits: readonly Trait[]) => sentenceList(traits.map((trait) => kindOf(trait)?.label ?? trait));
 
 /** What a policy covers: the actions it names, the kinds of change, or both, which a change then has to meet. */
 export function whatText({ types, traits }: Pick<Draft, 'types' | 'traits'>, most?: number): string {
   if (types.length === 0) return kindsText(traits);
   const actions = listed(types.map(actionLabel), most);
-  return traits.length === 0 ? actions : `${actions}, if it ${kindsText(traits).toLowerCase()}`;
+  return traits.length === 0 ? actions : `${actions}: only ${kindsText(traits).toLowerCase()}`;
 }
 
 export function whereText(
@@ -117,7 +112,6 @@ export function templates(places: Pick<Places, 'environments'>, types: readonly 
       about: 'Purges, deletes, moves and offset resets.',
       draft: {
         ...EMPTY,
-        name: production ? `Destructive changes in ${production.name}` : 'Destructive changes',
         traits: ['DESTRUCTIVE'],
         environmentIds: production ? [production.id] : [],
       },
@@ -126,7 +120,7 @@ export function templates(places: Pick<Places, 'environments'>, types: readonly 
       id: 'access',
       title: 'Access changes',
       about: 'Users, roles, teams, API keys, plugins and clusters.',
-      draft: { ...EMPTY, name: 'Access changes', traits: ['ACCESS_CONTROL'], tolerancePct: 0 },
+      draft: { ...EMPTY, traits: ['ACCESS_CONTROL'], tolerancePct: 0 },
     },
     {
       id: 'large',
@@ -139,13 +133,16 @@ export function templates(places: Pick<Places, 'environments'>, types: readonly 
 
 /** A name that says what the policy covers, for as long as nobody has written one. */
 export function suggestedName(draft: Draft, places: Places, taken: readonly string[]): string {
-  const what =
-    draft.types.length > 0
-      ? listed(draft.types.map(actionLabel), 1)
-      : draft.traits.map((trait, i) => (i === 0 ? kindOf(trait)?.name : kindOf(trait)?.name.toLowerCase())).join(', ');
+  const what = draft.types.length > 0 ? listed(draft.types.map(actionLabel), 1) : kindsText(draft.traits);
   if (!what) return '';
   const where = whereText(draft, places);
-  const base = (where === 'Everywhere' ? what : `${what} in ${where}`).slice(0, MAX_NAME - 3).trim();
+  const base = where === 'Everywhere' ? what : `${what} in ${where}`;
+  return freeName(base, taken);
+}
+
+/** The name, or with a number after it when another policy has it already. */
+export function freeName(wanted: string, taken: readonly string[]): string {
+  const base = wanted.slice(0, MAX_NAME - 3).trim();
   const used = new Set(taken.map((name) => name.toLowerCase()));
   let name = base;
   for (let n = 2; used.has(name.toLowerCase()); n += 1) name = `${base} ${n}`;
@@ -179,7 +176,7 @@ export function gaps(draft: Draft, places: Places): string[] {
   const found: string[] = [];
   const placed = draft.environmentIds.length > 0 || draft.clusterIds.length > 0;
   if (placed) {
-    found.push('Changes of the whole installation, such as roles and users, are on no cluster and are not covered.');
+    found.push('Does not cover roles, users and other changes of the whole installation.');
   }
   if (draft.environmentIds.length > 0 && draft.clusterIds.length > 0 && !places.loading) {
     const reached = places.clusters.some(
@@ -205,7 +202,7 @@ export function differences(before: Draft, after: Draft, places: Places): Differ
   const rows: [string, (draft: Draft) => string][] = [
     ['Name', (d) => d.name],
     ['Kinds of change', (d) => (d.traits.length > 0 ? kindsText(d.traits) : 'Any')],
-    ['Actions', (d) => all(d.types.map(actionLabel), 'Any')],
+    ['Actions', (d) => (d.types.length > 0 ? sentenceList(d.types.map(actionLabel)) : 'Any')],
     ['Environments', (d) => all(d.environmentIds.map(places.environmentName), 'Any')],
     ['Clusters', (d) => all(d.clusterIds.map(places.clusterName), 'Any')],
     ['Size', sizeText],

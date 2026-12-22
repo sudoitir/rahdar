@@ -31,7 +31,7 @@ import { DecisionPanel } from './DecisionPanel.tsx';
 import { ExpiresIn } from './ExpiresIn.tsx';
 import { GateNotices } from './GateNotices.tsx';
 import { policyFacts } from './policyFacts.tsx';
-import { STATE, TRAIT, eventWord, signedInWith } from './words.ts';
+import { STATE, TRAIT, eventWord, sentenceList, signedInWith } from './words.ts';
 
 type EnvironmentView = components['schemas']['EnvironmentView'];
 
@@ -240,7 +240,7 @@ function NobodyCanApprove({ reason }: Readonly<{ reason: string }>) {
   return (
     <Notice
       tone="warning"
-      title="Nobody can approve this"
+      title="No approver"
       action={
         can('user:admin') ? (
           <Button component={Link} to="/admin" search={{ tab: 'users' } as never} variant="default" size="xs">
@@ -313,7 +313,7 @@ function scopeItems(detail: HeldOperationDetail): DescriptionItem[] {
     ),
   });
   if (detail.traits.length > 0) {
-    items.push({ term: 'Kind of change', value: detail.traits.map((t) => TRAIT[t] ?? t).join(', ') });
+    items.push({ term: 'Kind of change', value: sentenceList(detail.traits.map((t) => TRAIT[t] ?? t)) });
   }
   return items;
 }
@@ -325,16 +325,16 @@ function otherClusters({ alsoActsOn, operation, policyRule }: HeldOperationDetai
   return {
     term: 'Also acts on',
     value: (
-      <Group gap="xs">
+      <>
         {seen.map((other) => (
-          <ClusterName key={other.clusterId} id={other.clusterId!} name={other.name} />
+          <div key={other.clusterId}>
+            <ClusterName id={other.clusterId!} name={other.name} />
+          </div>
         ))}
         {unseen > 0 ? (
-          <Text span size="sm">
-            {unseen === 1 ? '1 cluster you cannot see' : `${unseen} clusters you cannot see`}
-          </Text>
+          <div>{unseen === 1 ? '1 cluster you cannot see' : `${unseen} clusters you cannot see`}</div>
         ) : null}
-      </Group>
+      </>
     ),
     hint:
       operation.state === 'HELD' && policyRule ? 'Approving it needs the approver permission on every one.' : undefined,

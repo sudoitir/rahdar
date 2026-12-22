@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Anchor, Button, Group } from '@mantine/core';
+import { Button, Group } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
 import { GateNotices } from '../../kernel/approvals/GateNotices.tsx';
@@ -89,9 +89,7 @@ export function PolicyPage() {
       <Page>
         <PageHeader title="Approval policy" parent={<AllPolicies />} />
         {!loading && !allowed ? <NotAllowed /> : null}
-        {(loading || allowed) && query.isPending ? (
-          <LoadingState label="Loading the policy" blockSize="24rem" />
-        ) : null}
+        {(loading || allowed) && query.isPending ? <LoadingState label="Loading the policy" blockSize="24rem" /> : null}
         {gone ? (
           <EmptyState
             kind="empty"
@@ -99,9 +97,7 @@ export function PolicyPage() {
             description="Check the address, or choose one from the list."
           />
         ) : null}
-        {query.isError && !gone ? (
-          <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-        ) : null}
+        {query.isError && !gone ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       </Page>
     );
   }
@@ -149,24 +145,27 @@ export function PolicyPage() {
         </Notice>
       ) : null}
       {pending.isError ? (
-        <Notice tone="warning" title="Waiting changes could not be read">
-          A change of this policy may wait for approval.{' '}
-          <Anchor component="button" type="button" size="sm" onClick={() => void pending.refetch()}>
-            Retry
-          </Anchor>
+        <Notice
+          tone="warning"
+          title="Waiting changes could not be read"
+          action={
+            <Button variant="default" size="xs" onClick={() => void pending.refetch()}>
+              Retry
+            </Button>
+          }
+        >
+          A change of this policy may wait for approval.
         </Notice>
       ) : null}
       {change ? <WaitingChange change={change} /> : null}
-      <Section title={policy.deleted ? 'What it held' : 'What it holds'}>
+      <Section title={policy.deleted ? 'What it did' : 'What it does'}>
         <DescriptionList items={facts(policy, places)} />
       </Section>
       <PolicyHistory
         versions={versions}
         places={places}
         more={
-          query.hasNextPage
-            ? { load: () => void query.fetchNextPage(), loading: query.isFetchingNextPage }
-            : undefined
+          query.hasNextPage ? { load: () => void query.fetchNextPage(), loading: query.isFetchingNextPage } : undefined
         }
       />
       {policy.deleted ? null : <DeletePolicy policy={policy} opened={deleting} onClose={() => setDeleting(false)} />}

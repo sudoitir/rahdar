@@ -51,12 +51,18 @@ export function signedInWith(authKind: HeldOperationSummary['authKind'], tokenNa
 
 /** A trait as an approver reads it. */
 export const TRAIT: Readonly<Record<string, string>> = {
-  DESTRUCTIVE: 'Destroys or moves data',
-  BULK: 'Acts on many resources',
-  SETTINGS: 'Changes settings',
-  ACCESS_CONTROL: 'Changes who may do what',
-  GATE_INTEGRITY: 'Changes the approval gate',
+  DESTRUCTIVE: 'Destructive',
+  BULK: 'Bulk',
+  SETTINGS: 'Settings',
+  ACCESS_CONTROL: 'Access',
+  GATE_INTEGRITY: 'Approvals',
 };
+
+/** "Delete messages, move messages": labels that start with a capital each, as one line of text. */
+export const sentenceList = (labels: readonly string[]): string =>
+  labels
+    .map((label, i) => (i === 0 || /^[A-Z]{2}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1)))
+    .join(', ');
 
 const WAITS = [
   [86_400, 'day'],

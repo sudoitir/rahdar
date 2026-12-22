@@ -104,11 +104,20 @@
   }
 }
 
+/* Two short choices, no wider than what they hold needs. */
+.versions {
+  max-inline-size: 28rem;
+}
+
+.name {
+  display: inline-block;
+}
+
 .kinds {
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-sm);
-  margin-block-start: var(--mantine-spacing-xs);
+  margin-block: var(--mantine-spacing-xs);
 }
 
 .actions {

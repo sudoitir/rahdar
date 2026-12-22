@@ -19,14 +19,13 @@ function HeldBy({ rule }: Readonly<{ rule: PolicyRule }>) {
   const { can } = useCan();
   return (
     <>
-      {rule.policies.map((policy, i) => {
+      {rule.policies.map((policy) => {
         const name =
           policy.id === INTEGRITY
             ? 'The built-in rule for changes to approvals'
             : `${policy.name}, version ${policy.version}`;
         return (
-          <span key={policy.id}>
-            {i > 0 ? '; ' : null}
+          <div key={policy.id}>
             {policy.id !== INTEGRITY && can('approval:manage') ? (
               <Anchor component={Link} to={`/admin/approvals/${policy.id}`} size="sm">
                 {name}
@@ -34,7 +33,7 @@ function HeldBy({ rule }: Readonly<{ rule: PolicyRule }>) {
             ) : (
               name
             )}
-          </span>
+          </div>
         );
       })}
     </>

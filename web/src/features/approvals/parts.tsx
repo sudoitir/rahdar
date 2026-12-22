@@ -75,7 +75,7 @@ export function Blocker({ error, onRetry }: Readonly<{ error: unknown; onRetry: 
       );
     case 'approval-releases-differ':
       return blocked(
-        'An older release still runs',
+        'The upgrade is not finished',
         <Group gap="xs">
           <AdminLink tab="updates">Open updates</AdminLink>
           {again}

@@ -35,20 +35,19 @@ interface State {
   window?: { width: number; height: number };
   /** The window is this many times smaller and each pixel as many times larger, which is what zoom does. */
   zoom?: number;
+  /** Shows all of the screen, however tall, instead of what the window holds. */
+  whole?: boolean;
   /** Brings the state up, by role and name as a reader would. */
   act?: (page: Page) => Promise<unknown>;
 }
 
 const EVERY = ['dashboard', 'overview', 'subscriptions', 'messages', 'queue', 'alert'] as const;
-const APPROVALS = [
-  'approvals',
-  'approvals-new',
-  'approvals-policy',
-  'approvals-edit',
-  'approvals-request',
-] as const;
+const APPROVALS = ['approvals', 'approvals-new', 'approvals-policy', 'approvals-edit', 'approvals-request'] as const;
 const LISTS = ['subscriptions', 'messages', 'queue'] as const;
 const rowNamed = (page: Page, n: number) => page.getByRole('grid').getByRole('row').nth(n);
+
+/** A state of the approval screens: all of it, in the narrowest window they are made for. */
+const approvals = (state: State): State => ({ window: { width: 1280, height: 800 }, whole: true, ...state });
 
 const STATES: Record<string, State> = {
   quiet: { screens: ['dashboard', 'overview', 'subscriptions'], quiet: true },
@@ -128,47 +127,55 @@ const STATES: Record<string, State> = {
     act: (page) => page.getByRole('button', { name: 'New subscription' }).click(),
   },
   // Approvals: each state of the list, the form, a policy and a request.
-  narrow: { screens: APPROVALS, window: { width: 1280, height: 800 } },
-  zoomed: { screens: APPROVALS, zoom: 2 },
-  empty: { screens: ['approvals', 'approvals-new'], case: 'empty' },
-  approver: { screens: ['approvals', 'approvals-new'], case: 'approver' },
-  release: { screens: ['approvals', 'approvals-new'], case: 'release' },
-  plugin: { screens: APPROVALS, case: 'plugin' },
-  ungated: { screens: ['approvals', 'approvals-policy', 'approvals-request'], case: 'ungated' },
-  waiting: { screens: ['approvals', 'approvals-policy'], case: 'waiting' },
-  partial: { screens: ['approvals', 'approvals-policy'], case: 'partial' },
-  forbidden: { screens: ['approvals', 'approvals-new', 'approvals-policy'], case: 'forbidden' },
-  loading: { screens: ['approvals', 'approvals-policy'], case: 'loading' },
-  error: { screens: ['approvals', 'approvals-policy'], case: 'error' },
-  deleted: { screens: ['approvals-policy'], case: 'deleted' },
-  nobody: { screens: ['approvals-request'], case: 'nobody' },
-  factor: { screens: ['approvals-request'], case: 'factor' },
-  chosen: {
+  narrow: approvals({ screens: APPROVALS }),
+  zoomed: approvals({ screens: APPROVALS, window: { width: 640, height: 400 }, zoom: 2 }),
+  empty: approvals({ screens: ['approvals', 'approvals-new'], case: 'empty' }),
+  approver: approvals({ screens: ['approvals', 'approvals-new'], case: 'approver' }),
+  release: approvals({ screens: ['approvals', 'approvals-new'], case: 'release' }),
+  plugin: approvals({ screens: APPROVALS, case: 'plugin' }),
+  ungated: approvals({ screens: ['approvals', 'approvals-policy', 'approvals-request'], case: 'ungated' }),
+  waiting: approvals({ screens: ['approvals', 'approvals-policy'], case: 'waiting' }),
+  partial: approvals({ screens: ['approvals', 'approvals-policy'], case: 'partial' }),
+  forbidden: approvals({ screens: ['approvals', 'approvals-new', 'approvals-policy'], case: 'forbidden' }),
+  loading: approvals({ screens: ['approvals', 'approvals-policy'], case: 'loading' }),
+  error: approvals({
+    screens: ['approvals', 'approvals-policy'],
+    case: 'error',
+    // A read that failed is asked again before the screen says so.
+    act: (page) => page.getByRole('alert').waitFor(),
+  }),
+  deleted: approvals({ screens: ['approvals-policy'], case: 'deleted' }),
+  nobody: approvals({ screens: ['approvals-request'], case: 'nobody' }),
+  factor: approvals({ screens: ['approvals-request'], case: 'factor' }),
+  chosen: approvals({
     screens: ['approvals-new'],
     act: async (page) => {
-      await page.getByRole('radio', { name: 'Chosen actions' }).click();
+      await page.getByText('Single actions').click();
       await page.getByRole('combobox', { name: 'Actions' }).fill('purge');
     },
-  },
-  invalid: {
+  }),
+  invalid: approvals({
     screens: ['approvals-new'],
     act: async (page) => {
-      await page.getByRole('checkbox', { name: 'Destroys or moves data' }).click();
+      await page.getByRole('checkbox', { name: 'Destructive changes' }).click();
       await page.getByRole('textbox', { name: 'Name' }).fill('Access changes');
       await page.getByRole('textbox', { name: 'Waits at most' }).fill('90');
       await page.getByRole('button', { name: 'Create policy' }).click();
     },
-  },
-  changed: {
+  }),
+  changed: approvals({
     screens: ['approvals-edit'],
-    act: (page) => page.getByText('Approving needs a second factor').click(),
-  },
-  remove: { screens: ['approvals-policy'], act: (page) => page.getByRole('button', { name: 'Delete…' }).click() },
-  last: {
+    act: (page) => page.getByRole('switch', { name: /second factor/ }).click(),
+  }),
+  remove: approvals({
+    screens: ['approvals-policy'],
+    act: (page) => page.getByRole('button', { name: 'Delete…' }).click(),
+  }),
+  last: approvals({
     screens: ['approvals-policy'],
     case: 'last',
     act: (page) => page.getByRole('button', { name: 'Delete…' }).click(),
-  },
+  }),
 };
 
 /** Every picture there is, by the name of its file. */
@@ -225,6 +232,17 @@ async function settle(page: Page): Promise<void> {
 /** How many pixels of the screen are out of sight. */
 const hidden = (page: Page) => page.evaluate<number>('harness.hidden()');
 
+/** Makes the window as tall as what it shows; whether it had to. */
+async function grow(page: Page, window: { width: number; height: number }): Promise<boolean> {
+  let { height } = window;
+  for (let more = await hidden(page); more > 1 && height < TALLEST; more = await hidden(page)) {
+    height = Math.min(TALLEST, height + more);
+    await page.setViewportSize({ width: window.width, height });
+    await settle(page);
+  }
+  return height > window.height;
+}
+
 const problems: string[] = [];
 await server.listen();
 const base = server.resolvedUrls?.local[0];
@@ -273,21 +291,16 @@ try {
         await state.act(page);
         await settle(page);
       }
+      if (state?.whole) await grow(page, window);
       await page.screenshot({ path: resolve(out, `${file}.webp`), animations: 'disabled', caret: 'hide' });
       console.log(`wrote ${file}.webp`);
 
-      // A state is a window as somebody sees it; only the screens themselves are photographed whole.
+      // Any other state is a window as somebody sees it; only the screens themselves are also photographed whole.
       if (state) {
         await context.close();
         continue;
       }
-      let height = WINDOW.height;
-      for (let more = await hidden(page); more > 1 && height < TALLEST; more = await hidden(page)) {
-        height = Math.min(TALLEST, height + more);
-        await page.setViewportSize({ width: WINDOW.width, height });
-        await settle(page);
-      }
-      if (height > WINDOW.height) {
+      if (await grow(page, window)) {
         await page.screenshot({ path: resolve(out, `${file}-full.webp`), animations: 'disabled', caret: 'hide' });
         console.log(`wrote ${file}-full.webp`);
       }

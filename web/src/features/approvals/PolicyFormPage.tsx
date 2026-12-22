@@ -21,7 +21,7 @@ import {
 } from './api.ts';
 import { policyPath } from './columns.tsx';
 import { AllPolicies, NotAllowed, PluginDecides } from './parts.tsx';
-import { draftOf, EMPTY, templates } from './policy.ts';
+import { draftOf, EMPTY, freeName, templates } from './policy.ts';
 import { PolicyForm } from './PolicyForm.tsx';
 
 function FormPage({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
@@ -55,10 +55,10 @@ export function NewPolicyPage() {
   // A ready-made policy names an environment and actions, so the form waits for both.
   else if (policies.isPending || gate.isPending || places.loading || types.isPending) body = <Loading />;
   else {
-    const start = templates(places, types.data).find((template) => template.id === from)?.draft ?? EMPTY;
-    body = (
-      <PolicyForm key={from ?? ''} start={start} taken={policies.data.map((policy) => policy.name)} places={places} />
-    );
+    const taken = policies.data.map((policy) => policy.name);
+    const draft = templates(places, types.data).find((template) => template.id === from)?.draft ?? EMPTY;
+    const start = draft.name ? { ...draft, name: freeName(draft.name, taken) } : draft;
+    body = <PolicyForm key={from ?? ''} start={start} taken={taken} places={places} />;
   }
   return <FormPage title="New policy">{body}</FormPage>;
 }

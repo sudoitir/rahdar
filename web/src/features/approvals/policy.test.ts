@@ -49,9 +49,9 @@ describe('actions', () => {
 
 describe('a policy in words', () => {
   it('says what, where and how large', () => {
-    expect(whatText(policy())).toBe('Destroys or moves data');
+    expect(whatText(policy())).toBe('Destructive changes');
     expect(whatText({ types: ['subscription.purge'], traits: ['DESTRUCTIVE'] })).toBe(
-      'Purge a queue or subscription, if it destroys or moves data',
+      'Purge a queue or subscription: only destructive changes',
     );
     expect(whereText(policy(), PLACES)).toBe('production');
     expect(whereText({ environmentIds: [PRODUCTION], clusterIds: [PAYMENTS] }, PLACES)).toBe(
