@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.platform.clusters;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -133,6 +134,21 @@ class ClusterFeatureServiceTest {
         storedLedger(FeatureState.AVAILABLE, false);
         service.assess(cluster, Cause.PERIODIC);
         assertThat(saved().getFirst().state()).isEqualTo(FeatureState.UNAVAILABLE);
+    }
+
+    @Test
+    void anAssessmentWithoutADatabaseEndsQuietlyAndTheNextOneRuns() {
+        reads(FeatureState.AVAILABLE, true);
+        when(store.load(cluster)).thenThrow(new IllegalStateException("no database"));
+        when(store.markStale(cluster)).thenThrow(new IllegalStateException("no database"));
+
+        // It runs on a thread of its own, where nothing would catch what it throws.
+        assertThatCode(() -> service.assess(cluster, Cause.EVENT)).doesNotThrowAnyException();
+
+        org.mockito.Mockito.reset(store);
+        when(store.load(cluster)).thenReturn(Optional.empty());
+        service.assess(cluster, Cause.EVENT);
+        assertThat(saved().getFirst().state()).isEqualTo(FeatureState.AVAILABLE);
     }
 
     @Test

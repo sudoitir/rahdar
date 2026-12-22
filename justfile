@@ -88,6 +88,17 @@ setup:
         echo "→ no release tag found; RAHDAR_IMAGE stays :latest"
     fi
 
+# Dumps, restores and compares with Rahdar stopped, and keeps the old database.
+# Move the HA stack's PostgreSQL 18 to 19, or back with `just postgres-upgrade --rollback`.
+[group('stack')]
+postgres-upgrade *rollback: mounts
+    bash scripts/postgres-upgrade.sh {{rollback}} deploy/compose/compose.ha.yaml deploy/compose/.env
+
+# Move the single-replica stack's PostgreSQL 18 to 19, or back with --rollback.
+[group('stack')]
+postgres-upgrade-single *rollback: mounts
+    bash scripts/postgres-upgrade.sh {{rollback}} deploy/compose/compose.prod.yaml deploy/compose/.env
+
 # ── develop ──────────────────────────────────────────────────────────────────
 
 # Full dev stack: Postgres + a real Artemis primary/backup pair + Rahdar, built locally.

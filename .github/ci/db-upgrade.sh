@@ -16,10 +16,12 @@
 # (./mvnw -B -DskipTests package). Runs on bash 3.2 and Linux bash.
 #   JAR      the jar to upgrade with (default target/rahdar-exec.jar)
 #   IMAGE    the release image repository (default sudoit1/rahdar)
+#   POSTGRES_VERSION  the major version to run on (default 19; 18 is the oldest supported)
 set -euo pipefail
 
 JAR="${JAR:-target/rahdar-exec.jar}"
 IMAGE="${IMAGE:-sudoit1/rahdar}"
+POSTGRES_VERSION="${POSTGRES_VERSION:-19}"
 CHANGELOG="src/main/resources/db/changelog"
 SELF=".github/ci/db-upgrade.sh"
 TAG_PATTERN='^[0-9]{4}\.[0-9]{2}\.[0-9]+$'
@@ -70,7 +72,7 @@ start_postgres() {
   docker network create "$NETWORK" >/dev/null
   docker run -d --name "$PG" --network "$NETWORK" --network-alias pg \
     -e POSTGRES_USER="$DB_USER" -e POSTGRES_PASSWORD="$DB_PASSWORD" -e POSTGRES_DB=postgres \
-    -p 127.0.0.1::5432 postgres:18 >/dev/null
+    -p 127.0.0.1::5432 "postgres:$POSTGRES_VERSION" >/dev/null
   local i=0
   until docker exec "$PG" pg_isready -U "$DB_USER" -d postgres >/dev/null 2>&1; do
     i=$((i + 1))

@@ -3,18 +3,27 @@ package io.github.sudoitir.rahdar.kernel.security.internal;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import com.sun.net.httpserver.HttpServer;
 import io.github.sudoitir.rahdar.kernel.security.SecretProviderProperties;
+import java.net.InetSocketAddress;
 import java.net.URI;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.springframework.vault.authentication.TokenAuthentication;
 import org.springframework.vault.client.VaultEndpoint;
 import org.springframework.vault.core.VaultTemplate;
 import org.springframework.vault.core.VaultVersionedKeyValueTemplate;
 import org.springframework.vault.support.Versioned;
+import org.testcontainers.containers.Container.ExecResult;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 import org.testcontainers.vault.VaultContainer;
@@ -25,7 +34,8 @@ class VaultKeyProviderTest {
     private static final String TOKEN = "root-token";
 
     @Container
-    static final VaultContainer<?> VAULT = new VaultContainer<>("hashicorp/vault:1.19").withVaultToken(TOKEN);
+    static final VaultContainer<?> VAULT =
+            new VaultContainer<>("hashicorp/vault:" + System.getProperty("vault.version", "2.2")).withVaultToken(TOKEN);
 
     static VaultVersionedKeyValueTemplate kv;
 
@@ -118,6 +128,82 @@ class VaultKeyProviderTest {
                 .hasMessageContaining("'vault'")
                 .hasMessageContaining("two-versions")
                 .hasMessageNotContaining("wrong-token");
+    }
+
+    private static String vault(String... args) throws Exception {
+        String[] command = new String[args.length + 1];
+        command[0] = "vault";
+        System.arraycopy(args, 0, command, 1, args.length);
+        ExecResult result = VAULT.execInContainer(command);
+        assertThat(result.getExitCode()).as(result.getStderr()).isZero();
+        return result.getStdout().trim();
+    }
+
+    @Test
+    void anAppRoleSignsInReadsTheKeyAndItsTokenIsRevokedOnShutdown() throws Exception {
+        kv.put("by-role", Map.of("kek", b64(3)));
+        vault("auth", "enable", "approle");
+        VAULT.execInContainer(
+                "sh",
+                "-c",
+                "echo 'path \"secret/*\" { capabilities = [\"read\", \"list\"] }' | vault policy write keys -");
+        vault("write", "auth/approle/role/console", "token_policies=keys", "token_ttl=10m");
+        String roleId = vault("read", "-field=role_id", "auth/approle/role/console/role-id");
+        String secretId = vault("write", "-f", "-field=secret_id", "auth/approle/role/console/secret-id");
+        int before = tokens();
+        var provider = new VaultKeyProvider(new SecretProviderProperties.Vault(
+                VAULT.getHttpHostAddress(), "secret", "by-role", null, "approle", null, roleId, secretId, null, null));
+
+        assertThat(provider.load().keys()).containsOnlyKeys(1);
+        assertThat(provider.secret("absent")).isEmpty();
+        assertThat(tokens()).as("both calls share one session").isEqualTo(before + 1);
+
+        provider.destroy();
+        assertThat(tokens()).as("the session's token is revoked").isEqualTo(before);
+    }
+
+    private static int tokens() throws Exception {
+        return (int) vault("list", "-format=json", "auth/token/accessors")
+                .lines()
+                .filter(l -> l.contains("\""))
+                .count();
+    }
+
+    @Test
+    void kubernetesSignsInWithTheServiceAccountTokenAndTheRole(@TempDir Path dir) throws Exception {
+        Path jwt = Files.writeString(dir.resolve("token"), "service-account-jwt\n");
+        List<String> logins = new CopyOnWriteArrayList<>();
+        HttpServer stub = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        stub.createContext("/", exchange -> {
+            logins.add(exchange.getRequestMethod() + " " + exchange.getRequestURI() + " "
+                    + new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            exchange.sendResponseHeaders(403, -1);
+            exchange.close();
+        });
+        stub.start();
+        try {
+            var provider = new VaultKeyProvider(new SecretProviderProperties.Vault(
+                    "http://127.0.0.1:" + stub.getAddress().getPort(),
+                    "secret",
+                    "any",
+                    null,
+                    "kubernetes",
+                    null,
+                    null,
+                    null,
+                    "console",
+                    jwt.toString()));
+
+            assertThatThrownBy(provider::load)
+                    .hasMessageContaining("'vault'")
+                    .hasMessageNotContaining("service-account-jwt");
+            assertThat(logins.getFirst())
+                    .startsWith("POST /v1/auth/kubernetes/login")
+                    .contains("\"role\":\"console\"")
+                    .contains("\"jwt\":\"service-account-jwt\"");
+        } finally {
+            stub.stop(0);
+        }
     }
 
     @Test

@@ -194,7 +194,7 @@ PostgreSQL, with the schema owned by Liquibase and migrated on startup. Rahdar
 validates the mapping against the migrated schema at boot rather than generating
 DDL, so a schema that has drifted fails loudly instead of quietly.
 
-Rahdar also runs on a managed or highly available PostgreSQL 18 that it does not administer, in a schema
+Rahdar also runs on a managed or highly available PostgreSQL (18 or later) that it does not administer, in a schema
 of your choosing (`currentSchema` in the JDBC URL), as a role that is not a superuser. At boot it checks the
 version, the privileges and that the connection keeps its session (so a pooler must be in session mode), and
 refuses to start with the fix named when something is missing. The guide

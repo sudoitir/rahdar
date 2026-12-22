@@ -140,7 +140,7 @@ Message search（`rahdar.sql.*`）的上限来自下列属性，可在部署层�
 
 使用 PostgreSQL，表结构由 Liquibase 管理，启动时自动迁移。Rahdar 在启动时对照已迁移的表结构校验映射，而不是生成 DDL，所以表结构一旦偏离，会明确报错，而不会悄悄出问题。
 
-Rahdar 也可以运行在托管的或高可用的 PostgreSQL 18 上，这个数据库不由它管理。Schema 由你指定（JDBC URL 中的 `currentSchema`），连接用的角色不需要是超级用户。启动时它会检查版本、权限，以及连接是否保持会话（所以连接池必须是会话模式），缺少任何一项都会拒绝启动，并指出修复方法。指南[在外部 PostgreSQL 上运行 Rahdar](/reference/external-database)（英文）涵盖权限、TLS、连接池、故障转移 URL（`targetServerType=primary`）和连接预算。
+Rahdar 也可以运行在托管的或高可用的 PostgreSQL（18 或更高版本）上，这个数据库不由它管理。Schema 由你指定（JDBC URL 中的 `currentSchema`），连接用的角色不需要是超级用户。启动时它会检查版本、权限，以及连接是否保持会话（所以连接池必须是会话模式），缺少任何一项都会拒绝启动，并指出修复方法。指南[在外部 PostgreSQL 上运行 Rahdar](/reference/external-database)（英文）涵盖权限、TLS、连接池、故障转移 URL（`targetServerType=primary`）和连接预算。
 
 可以选配一个只读副本：只要它落后主库不多，就由它处理繁重的历史读取和导出，否则由主库处理：
 

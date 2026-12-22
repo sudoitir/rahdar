@@ -55,6 +55,34 @@ jar نسخه‌ی جدید و فایل `.sha256` آن را از [انتشار Gi
 
 وارد شوید و Administration ← **Updates** را باز کنید: نسخه‌ی در حال اجرا را نشان می‌دهد. Settings ← **Rahdar health** همه‌ی replicaها و jobهایشان را نشان می‌دهد.
 
+## انتقال PostgreSQL همراه از 18 به 19 {#postgresql-19}
+
+نصب‌های جدید روی PostgreSQL 19 اجرا می‌شوند. نصب قدیمی‌تر تا وقتی خودتان منتقلش نکنید روی 18 می‌ماند، که PostgreSQL تا نوامبر 2030 از آن پشتیبانی می‌کند. Rahdar روی هر دو یکسان کار می‌کند و عجله‌ای نیست.
+
+اول `compose.prod.yaml` یا `compose.ha.yaml` فعلی را از مخزن بگیرید، سپس:
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/sudoitir/rahdar/main/scripts/postgres-upgrade.sh
+bash postgres-upgrade.sh deploy/compose/compose.prod.yaml .env
+```
+
+در یک clone، `just postgres-upgrade` همین کار را برای stack با دسترس‌پذیری بالا و `just postgres-upgrade-single` برای یک replica انجام می‌دهد.
+
+تا وقتی اسکریپت یک dump می‌گیرد، آن را در 19 بازیابی می‌کند و همه‌ی جدول‌ها را مقایسه می‌کند، Rahdar متوقف است. اگر چیزی شکست بخورد، 18 را برمی‌گرداند و Rahdar را دوباره اجرا می‌کند. به فضای خالی یک و نیم برابر پایگاه داده نیاز دارد. اگر خود ماشین وسط کار خاموش شد، اسکریپت را با `--rollback` اجرا کنید.
+
+برای برگشت به 18، بدون آنچه در این فاصله ذخیره شده است:
+
+```bash
+bash postgres-upgrade.sh --rollback deploy/compose/compose.prod.yaml .env
+```
+
+پایگاه داده‌ی قدیمی و dump نگه داشته می‌شوند و هرکدام همه‌ی داده‌های Rahdar را دارند. وقتی از به‌روزرسانی مطمئن شدید، dump را پاک کنید (`rahdar-postgres-18-*.dump` کنار `.env`) و فضای پایگاه داده‌ی قدیمی را آزاد کنید. نام volume با یک replica برابر `rahdar_pgdata` و با دسترس‌پذیری بالا `rahdar-ha_pgdata` است:
+
+```bash
+docker run --rm -v rahdar_pgdata:/data --entrypoint sh postgres:19 -c \
+  'test -s /data/18/docker/COMPARED && rm -rf /data/18/docker.before-19'
+```
+
 ## به‌روزرسانی پایگاه داده {#database-upgrades}
 
 از 2026.12.4 به بعد، هر نسخه پایگاه داده‌ای را که هر نسخه‌ای از 2026.12.4 به این سو ساخته باشد درجا به‌روز می‌کند و برای به‌روزرسانی چرخشی امن است. نصبی روی 2026.12.3 یا قدیمی‌تر، وقتی به نسخه‌ای جدیدتر برود با پایگاه داده‌ی خالی شروع می‌کند.
