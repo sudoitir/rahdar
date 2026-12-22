@@ -297,6 +297,8 @@ const resetRefused: Flow = {
     await t.open('/clusters/:kafka/kafka/groups/billing');
     await press(t, 'Reset offsets…');
     await dialog(t).waitFor();
+    await t.page.getByRole('combobox', { name: 'Move to' }).click();
+    await t.page.getByRole('option', { name: 'The earliest offset' }).click();
     await press(t, 'Preview the reset');
     await t.page.waitForTimeout(2500);
     const text = (await dialog(t).innerText()).replace(/\s+/g, ' ');

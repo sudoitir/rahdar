@@ -60,6 +60,12 @@ async function openReset(user: ReturnType<typeof userEvent.setup>) {
   return screen.findByRole('dialog', { name: 'Reset the offsets of billing' });
 }
 
+/** Nothing is chosen when the dialog opens, so a reset says where it moves to. */
+async function moveTo(user: ReturnType<typeof userEvent.setup>, dialog: HTMLElement, target: string) {
+  await user.click(within(dialog).getByRole('combobox', { name: 'Move to' }));
+  await user.click(await screen.findByRole('option', { name: target }));
+}
+
 describe('a consumer group', () => {
   it('shows every partition, a lag that could not be read with its reason, and a deleted topic as gone', async () => {
     serve(detail());
@@ -96,6 +102,12 @@ describe('a consumer group', () => {
     expect(within(dialog).getByRole('button', { name: 'Reset offsets' })).toBeDisabled();
     expect(within(dialog).getByText(/Preview the reset first/)).toBeInTheDocument();
 
+    // No position is chosen for the operator, and asking for a preview without one says so.
+    await user.click(within(dialog).getByRole('button', { name: 'Preview the reset' }));
+    expect(within(dialog).getByText('Choose where to move the offsets.')).toBeInTheDocument();
+    expect(calls).toHaveLength(0);
+
+    await moveTo(user, dialog, 'The earliest offset');
     await user.click(within(dialog).getByRole('button', { name: 'Preview the reset' }));
     const table = await within(dialog).findByRole('table', { name: 'Partitions the reset would move' });
     expect(within(table).getByText('Nothing was committed.')).toBeInTheDocument();
@@ -121,6 +133,7 @@ describe('a consumer group', () => {
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/groups/billing');
     const dialog = await openReset(user);
+    await moveTo(user, dialog, 'The earliest offset');
     await user.click(within(dialog).getByRole('button', { name: 'Preview the reset' }));
 
     expect(await within(dialog).findByText('This group cannot be reset right now')).toBeInTheDocument();
@@ -153,6 +166,7 @@ describe('a consumer group', () => {
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/groups/billing');
     const dialog = await openReset(user);
+    await moveTo(user, dialog, 'The earliest offset');
     await user.click(within(dialog).getByRole('button', { name: 'Preview the reset' }));
 
     const table = await within(dialog).findByRole('table', { name: 'Partitions the reset would move' });
@@ -182,6 +196,7 @@ describe('a consumer group', () => {
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/groups/billing');
     const dialog = await openReset(user);
+    await moveTo(user, dialog, 'The earliest offset');
     await user.click(within(dialog).getByRole('button', { name: 'Preview the reset' }));
     await holdButton(await within(dialog).findByRole('button', { name: 'Reset 2 partitions' }));
     expect(await within(dialog).findByText('The group changed since the preview')).toBeInTheDocument();
@@ -210,6 +225,7 @@ describe('a consumer group', () => {
     const user = userEvent.setup();
     renderAppAt('/clusters/k1/kafka/groups/billing');
     const dialog = await openReset(user);
+    await moveTo(user, dialog, 'The earliest offset');
     await user.click(within(dialog).getByRole('button', { name: 'Preview the reset' }));
     await holdButton(await within(dialog).findByRole('button', { name: 'Reset 2 partitions' }));
 
@@ -231,10 +247,13 @@ describe('a consumer group', () => {
     const trigger = await screen.findByRole('button', { name: 'Reset offsets…' });
     const dialog = await openReset(user);
 
-    await user.click(within(dialog).getByRole('combobox', { name: 'Move to' }));
-    await user.click(await screen.findByRole('option', { name: 'An offset' }));
+    await moveTo(user, dialog, 'An offset');
     await user.click(within(dialog).getByRole('button', { name: 'Preview the reset' }));
     expect(await within(dialog).findByText('Enter the offset as a whole number, such as 120.')).toBeInTheDocument();
+
+    await moveTo(user, dialog, 'A time');
+    await user.click(within(dialog).getByRole('button', { name: 'Preview the reset' }));
+    expect(await within(dialog).findByText('Choose the time to move to.')).toBeInTheDocument();
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());

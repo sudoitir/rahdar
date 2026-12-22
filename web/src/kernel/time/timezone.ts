@@ -169,3 +169,32 @@ export function zoneSuffix(ms: number, inZone = displayZone()): string {
     return '';
   }
 }
+
+/** How far `inZone` is ahead of UTC at `ms`, in milliseconds. */
+function zoneOffset(ms: number, inZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-GB', {
+    timeZone: inZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: 'numeric',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: 'numeric',
+    second: 'numeric',
+  }).formatToParts(new Date(ms));
+  const part = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  const shown = Date.UTC(part('year'), part('month') - 1, part('day'), part('hour'), part('minute'), part('second'));
+  return shown - Math.floor(ms / 1000) * 1000;
+}
+
+/**
+ * The instant a picker's wall-clock text (`YYYY-MM-DD HH:mm:ss`) names in the zone the UI renders in, so what an
+ * operator picks is what every timestamp on the screen would call it. Null when the text is not a date.
+ */
+export function instantOfWallClock(wallClock: string, inZone = displayZone()): Date | null {
+  const asUtc = Date.parse(`${wallClock.trim().replace(' ', 'T')}Z`);
+  if (Number.isNaN(asUtc)) return null;
+  // The offset is the one in force at the instant itself, which the first guess can miss by an hour around a change.
+  const guess = asUtc - zoneOffset(asUtc, inZone);
+  return new Date(asUtc - zoneOffset(guess, inZone));
+}
