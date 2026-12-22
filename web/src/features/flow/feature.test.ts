@@ -5,7 +5,7 @@ import { flowFeature } from './feature.ts';
 describe('flowFeature', () => {
   it('offers the Flow page on every broker system, Kafka and RabbitMQ included', () => {
     expect(flowFeature.nav).toHaveLength(1);
-    expect((flowFeature.nav?.[0] as { feature?: string }).feature).toBeUndefined();
+    expect((flowFeature.nav![0] as { feature?: string }).feature).toBeUndefined();
   });
 
   it('opens a subscription, a destination and a client in Flow on any system', () => {

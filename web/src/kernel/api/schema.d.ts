@@ -15771,7 +15771,10 @@ export interface operations {
     };
     mappings: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 clusterId: string;
@@ -15892,7 +15895,10 @@ export interface operations {
     };
     exclusions: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 clusterId: string;
@@ -24722,7 +24728,10 @@ export interface operations {
     };
     rules_1: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 clusterId: string;

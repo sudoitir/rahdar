@@ -12,7 +12,7 @@ beyond enabling those endpoints.
 
 - Backend: Java 25, Spring Boot 4.1.0, Maven.
 - Database: PostgreSQL, schema via Liquibase (XML master + SQL changesets).
-- Frontend: React 19 + Vite + TypeScript + Mantine 9 (TanStack Router/Query/Table,
+- Frontend: React 19 + Vite + TypeScript + Mantine 9 (TanStack Router/Query/Virtual,
   `@mantine/charts`, `@xyflow/react`).
 - Broker transport: Jolokia HTTP primary; Artemis Core client second (Phase 4+).
 - Realtime: SSE.

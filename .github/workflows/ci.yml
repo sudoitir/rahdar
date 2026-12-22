@@ -54,6 +54,9 @@ jobs:
           filters: |
             ci: &ci
               - '.github/workflows/ci.yml'
+              - '.github/actions/**'
+              - '.github/ci/**'
+              - 'scripts/ci/**'
             build: &build
               - 'src/**'
               - 'pom.xml'
@@ -106,6 +109,7 @@ jobs:
               - '.github/scripts/osv-gate*'
             workflows:
               - '.github/**'
+              - 'scripts/ci/**'
             observability:
               - *ci
               - 'deploy/observability/**'
@@ -117,7 +121,6 @@ jobs:
               - 'src/main/**'
               - 'pom.xml'
               - 'deploy/postgres/**'
-              - '.github/ci/db-upgrade.sh'
 
   # ---------------------------------------------------------------------------------------------
   # Pull requests: every check in parallel, each only when its inputs changed.
@@ -125,7 +128,7 @@ jobs:
 
   # Backend and frontend are coupled through the OpenAPI snapshot (web/openapi.json,
   # written by a backend test) and the schema generated from it, so a change on
-  # either side runs both. The tests that start no broker run as three shards on separate runners;
+  # either side runs both. The tests that start no broker run as four shards on separate runners;
   # each system's real-broker tests run on two more, one per end of its supported range (ADR-0142):
   # Artemis, Kafka (KRaft 3.9 and 4.x) and RabbitMQ (3.13 and 4.x). BrokerVersionTest keeps the two
   # Artemis images and BrokerVersion.MINIMUM / LATEST_TESTED in step.
@@ -140,10 +143,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Unit and Spring-context tests, a third each; none of them starts a broker.
+          # Unit and Spring-context tests, a quarter each; none of them starts a broker of the matrix.
           - { shard: "0" }
           - { shard: "1" }
           - { shard: "2" }
+          - { shard: "3" }
           # Every real-broker test, against both ends of each system's supported range.
           - { shard: artemis, artemis: "apache/artemis:2.57.0" }
           - { shard: artemis, artemis: "apache/activemq-artemis:2.33.0" }
@@ -156,15 +160,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
+      - uses: ./.github/actions/maven
       # Each system's real-broker tests run in that system's shards, once per end of its supported range: Artemis
       # through ArtemisIntegrationTest or ArtemisBrokers, Kafka through a Kafka container, RabbitMQ through
       # RabbitMqBrokers. Every other class runs in the numbered shards, packed by the class durations in
-      # .github/ci/backend-unit-weights.txt so the three shards finish together. A class missing from that file
+      # .github/ci/backend-unit-weights.txt so the four shards finish together. A class missing from that file
       # weighs the median. No broker image matters there. The shard goes in as -Dtest, which replaces the pom's
       # includes; an includesFile would be appended to them and every shard would run the whole suite.
       - name: Pick shard ${{ matrix.shard }}
@@ -209,6 +209,10 @@ jobs:
           scripts/ci/retry-resolution.sh ./mvnw -B verify -Dtest="$(paste -sd, "$RUNNER_TEMP/shard.txt")" -Dsurefire.failIfNoSpecifiedTests=false $images
       - name: Fail on unformatted sources or a stale snapshot (OpenAPI, manifest, docs/problems.json)
         run: git diff --exit-code
+      # The packing goes wrong in silence when a class grows: say so while it is one line to fix.
+      - name: Classes that outgrew their weight
+        if: matrix.artemis == '' && matrix.kafka == '' && matrix.rabbitmq == ''
+        run: python3 .github/ci/unit-weights.py check .github/ci/backend-unit-weights.txt target/surefire-reports >> "$GITHUB_STEP_SUMMARY"
       # This shard's coverage; the `coverage` job merges them all (ADR-0128).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -222,7 +226,7 @@ jobs:
       github.event_name == 'pull_request'
       && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.web == 'true')
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: web
@@ -232,33 +236,86 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
-      - run: npm run build
+      # The build uses the committed types, so they are generated here to compare.
       - name: Fail on a stale generated API schema
-        run: git diff --exit-code src/kernel/api/schema.d.ts
+        run: |
+          npm run gen:api
+          git diff --exit-code src/kernel/api/schema.d.ts
+      - run: npm run build
       # The published TypeScript client compiles against the schema just generated (ADR-0151).
       - name: Build the TypeScript client
         run: node packages/client/build.mjs 2026.01.0
       - run: npm run format:check
       - run: npm run lint
-      # The browser project (ADR-0164): layout, contrast and focus where they happen.
-      # Chromium is restored from the action cache. The key is the browser revision, so it refreshes only
-      # when Playwright's browsers change. Apt packages from --with-deps still install on every run.
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+
+  # Both Vitest projects, jsdom and Chromium (ADR-0165: layout, contrast and focus where they happen), split by file
+  # over three runners. Each keeps its results and coverage as a blob, which `web-coverage` merges.
+  web-test:
+    needs: changes
+    if: >-
+      github.event_name == 'pull_request'
+      && (needs.changes.outputs.backend == 'true' || needs.changes.outputs.web == 'true')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-ms-playwright-${{ hashFiles('web/node_modules/playwright-core/browsers.json') }}
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:coverage
-      - run: npm run test:browser
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - uses: ./.github/actions/playwright
+      - name: Vitest, shard ${{ matrix.shard }} of 3
+        working-directory: web
+        run: npx vitest run --coverage --reporter=default --reporter=blob --shard=${{ matrix.shard }}/3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: vitest-${{ matrix.shard }}
+          path: web/.vitest
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # The shards' coverage as one report, the one Sonar reads (ADR-0128, ADR-0140).
+  web-coverage:
+    needs: web-test
+    if: needs.web-test.result == 'success'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: vitest-*
+          merge-multiple: true
+          path: web/.vitest
+      - name: Merge the shards
+        working-directory: web
+        run: npx vitest run --merge-reports --coverage
       - name: Coverage summary
-        if: always()
+        working-directory: web
         run: |
-          [ -f coverage/coverage-summary.json ] || exit 0
           python3 - >> "$GITHUB_STEP_SUMMARY" <<'PY'
           import json
           total = json.load(open("coverage/coverage-summary.json"))["total"]
@@ -267,10 +324,11 @@ jobs:
               print(f"| {k} | {total[k]['pct']}% | {total[k]['covered']} / {total[k]['total']} |")
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
         with:
+          # Main's Sonar analysis downloads it by this name from the pull request's run.
           name: frontend-coverage
           path: web/coverage
+          if-no-files-found: error
           retention-days: 14
 
   # A break of the public API is refused unless a commit of the PR marks it (ADR-0149): oasdiff
@@ -302,13 +360,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
-          cache-dependency-path: clients/java/pom.xml
-      - run: ./mvnw -B -f clients/java/pom.xml verify
+      - uses: ./.github/actions/maven
+      - run: scripts/ci/retry-resolution.sh ./mvnw -B -f clients/java/pom.xml verify
 
   # The plugin kit, end to end (ADR-0102): build the template plugin against this Rahdar's API
   # jar and SDK, check it exactly as an upload would, then install, use, update, roll back and
@@ -323,7 +376,7 @@ jobs:
     timeout-minutes: 30
     services:
       postgres:
-        image: postgres:18
+        image: postgres:19
         env:
           POSTGRES_DB: rahdar
           POSTGRES_USER: rahdar
@@ -335,14 +388,10 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
+      - uses: ./.github/actions/maven
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
           cache: npm
           cache-dependency-path: web/package-lock.json
 
@@ -369,7 +418,7 @@ jobs:
           for V in 1.0.0 1.0.1; do
             rm -rf "$RUNNER_TEMP/tpl" && cp -r examples/plugin-template "$RUNNER_TEMP/tpl"
             sed -i "0,/<version>1.0.0<\/version>/s//<version>$V<\/version>/" "$RUNNER_TEMP/tpl/pom.xml"
-            ./mvnw -B -f "$RUNNER_TEMP/tpl/pom.xml" verify \
+            scripts/ci/retry-resolution.sh ./mvnw -B -f "$RUNNER_TEMP/tpl/pom.xml" verify \
               -Drahdar.version=0.1.0-SNAPSHOT -Drahdar.since=2026.01.0 -Drahdar.sdk="$SDK" \
               -Dplugin.signing.keystore="$RUNNER_TEMP/ci.p12" -Dplugin.signing.alias=ci \
               -Drahdar.plugin.certificate="$RUNNER_TEMP/publisher.pem"
@@ -390,16 +439,10 @@ jobs:
       - name: Install web dependencies
         working-directory: web
         run: npm ci
-      # Same Playwright cache as the frontend job. browsers.json exists only after npm ci.
-      - name: Cache Playwright browsers
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.cache/ms-playwright
-          key: ${{ runner.os }}-ms-playwright-${{ hashFiles('web/node_modules/playwright-core/browsers.json') }}
+      - uses: ./.github/actions/playwright
       - name: Install, use, update, roll back and remove the plugin
         working-directory: web
         run: |
-          npx playwright install --with-deps chromium
           RAHDAR=http://localhost:8080 NEW_PASSWORD="ci-$(openssl rand -hex 12)" \
           JAR_V1="$RUNNER_TEMP/acme-notes-1.0.0.jar" JAR_V2="$RUNNER_TEMP/acme-notes-1.0.1.jar" \
           PUBLISHER_CERT="$RUNNER_TEMP/publisher.pem" \
@@ -431,15 +474,12 @@ jobs:
           push: false
           load: true
           tags: rahdar:ci
-          # Warm from the release job's registry cache (anonymous pull); keep a
-          # per-branch GHA layer so successive PR pushes stay incremental.
-          cache-from: |
-            type=registry,ref=${{ env.BUILDCACHE }}
-            type=gha
-          cache-to: type=gha,mode=max
+          # Warm from the nightly's registry cache (anonymous pull). Nothing is written back: a layer cache per
+          # branch pushed the Maven and Chromium caches out of the repository's cache space.
+          cache-from: type=registry,ref=${{ env.BUILDCACHE }}
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
       # Two replicas behind HAProxy, one broker and Postgres, on the image just built: SIGKILL the owner of a
       # cluster under load, then stop the other replica gracefully. No request fails in the second, no event is
       # lost in either, and scraping resumes (web/scripts/ha-failover.ts).
@@ -489,6 +529,11 @@ jobs:
     if: github.event_name == 'pull_request' && needs.changes.outputs.db == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 30
+    # Both supported majors: older installs stay on 18 until their operator moves them (ADR-0279).
+    strategy:
+      fail-fast: false
+      matrix:
+        postgres: ["18", "19"]
     steps:
       # The whole history and every tag: the script reads the release tags and what they shipped.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -496,16 +541,14 @@ jobs:
           fetch-depth: 0
           fetch-tags: true
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
+      - uses: ./.github/actions/maven
       # The jar without the SPA: the upgrade needs the schema and the backend only.
       - name: Build the jar
-        run: ./mvnw -B -DskipTests -Dspotless.apply.skip package
+        run: scripts/ci/retry-resolution.sh ./mvnw -B -DskipTests -Dspotless.apply.skip package
       - name: Upgrade from the baseline and the newest release
         run: bash .github/ci/db-upgrade.sh
+        env:
+          POSTGRES_VERSION: ${{ matrix.postgres }}
 
   # The documentation site builds (ADR-0061 D5). pages.yml deploys it from main.
   site:
@@ -524,7 +567,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
           cache: npm
           cache-dependency-path: site/package-lock.json
       - run: npm ci
@@ -588,6 +631,8 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/repo" -w /repo \
             rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color
+      - name: Test the download retry
+        run: scripts/ci/retry-resolution.test.sh
 
   # Rahdar builds on released OpenBroker artifacts only (ADR-0203). A -SNAPSHOT exists only in the
   # ~/.m2 of whoever built it, so a pull request that pins one could never be built again from main.
@@ -643,11 +688,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
+      - uses: ./.github/actions/maven
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: jacoco-*
@@ -655,8 +696,8 @@ jobs:
       - name: Merge the shards and write the report
         run: |
           set -euo pipefail
-          ./mvnw -B -q compile -Dspotless.apply.skip
-          ./mvnw -B -q dependency:copy -Dartifact=org.jacoco:org.jacoco.cli:0.8.15:jar:nodeps \
+          scripts/ci/retry-resolution.sh ./mvnw -B -q compile -Dspotless.apply.skip
+          scripts/ci/retry-resolution.sh ./mvnw -B -q dependency:copy -Dartifact=org.jacoco:org.jacoco.cli:0.8.15:jar:nodeps \
             -DoutputDirectory="$RUNNER_TEMP" -Dmdep.stripVersion=true
           CLI="java -jar $RUNNER_TEMP/org.jacoco.cli-nodeps.jar"
           $CLI merge "$RUNNER_TEMP"/jacoco/*/jacoco.exec --destfile target/jacoco.exec
@@ -682,14 +723,14 @@ jobs:
           path: target/site/jacoco
           retention-days: 14
 
-  # SonarQube Cloud (ADR-0140): a PR is analysed with the coverage its own backend and frontend jobs
+  # SonarQube Cloud (ADR-0140): a PR is analysed with the coverage its own backend and web tests
   # just measured, and its quality gate is required through `ci-ok`. Main does not re-test
   # (ADR-0126), so its analysis reuses the coverage of the PR run that the merge commit came from,
   # which keeps the main dashboard and the README badges current. Fork PRs get no token and skip;
   # so do Dependabot PRs (ADR-0155): their runs get Dependabot secrets, not SONAR_TOKEN, and they
   # change only manifests, which the analysis of the main push after the merge covers.
   sonar:
-    needs: [changes, coverage, frontend]
+    needs: [changes, coverage, web-coverage]
     if: >-
       !cancelled() && (
         (github.event_name == 'push'
@@ -697,7 +738,7 @@ jobs:
         || (github.event_name == 'pull_request'
           && github.event.pull_request.head.repo.full_name == github.repository
           && github.event.pull_request.user.login != 'dependabot[bot]'
-          && needs.coverage.result == 'success' && needs.frontend.result == 'success'))
+          && needs.coverage.result == 'success' && needs.web-coverage.result == 'success'))
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
@@ -709,14 +750,10 @@ jobs:
         with:
           fetch-depth: 0 # blame and new-code detection need the history
           persist-credentials: false
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
+      - uses: ./.github/actions/maven
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "24"
+          node-version: "26"
           cache: npm
           cache-dependency-path: web/package-lock.json
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -763,7 +800,7 @@ jobs:
   # or cancelled one does not. Requiring this instead of each job keeps path filtering safe.
   ci-ok:
     if: always()
-    needs: [changes, backend, coverage, frontend, sonar, api-compat, client-java, plugin-template, image, db-upgrade, site, osv, osv-gate, actionlint, observability, openbroker-release]
+    needs: [changes, backend, coverage, frontend, web-test, web-coverage, sonar, api-compat, client-java, plugin-template, image, db-upgrade, site, osv, osv-gate, actionlint, observability, openbroker-release]
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -771,6 +808,64 @@ jobs:
         if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
       - run: echo "CI is green."
+
+  # What the pull requests restore: everything their Maven jobs download, and Chromium. A cache saved on a pull request
+  # is seen by that pull request alone, so main saves the one they all share, and only when its poms or its Playwright
+  # have none yet. The offline build proves that the Maven cache is whole before it is saved.
+  caches:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Not restored: the new cache starts empty, or it would carry every version the poms ever had.
+      - uses: ./.github/actions/maven
+        id: maven
+        with:
+          lookup-only: "true"
+      - name: The Playwright version
+        id: playwright
+        run: echo "version=$(jq -er '.packages["node_modules/playwright-core"].version' web/package-lock.json)" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: chromium
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ steps.playwright.outputs.version }}
+          lookup-only: true
+      - name: Fetch what the Maven jobs need
+        if: steps.maven.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          retry=scripts/ci/retry-resolution.sh
+          # One plain unit test: Surefire resolves its JUnit provider only when it runs one.
+          test=-Dtest=AlertStateMachineTest
+          $retry ./mvnw -B -Pfrontend verify "$test"
+          $retry ./mvnw -B dependency:copy -Dartifact=org.jacoco:org.jacoco.cli:0.8.15:jar:nodeps \
+            -DoutputDirectory="$RUNNER_TEMP" -Dmdep.stripVersion=true
+          $retry ./mvnw -B install:help sonar:help versions:help
+          $retry ./mvnw -B -f clients/java/pom.xml verify
+          ./mvnw -B -o verify "$test"
+          ./mvnw -B -o -f clients/java/pom.xml verify
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.maven.outputs.cache-hit != 'true'
+        with:
+          path: |
+            ~/.m2/repository
+            ~/.m2/wrapper/dists
+          key: ${{ steps.maven.outputs.key }}
+      - name: Fetch Chromium
+        if: steps.chromium.outputs.cache-hit != 'true'
+        working-directory: web
+        run: |
+          npm ci
+          npx playwright install chromium
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: steps.chromium.outputs.cache-hit != 'true'
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ steps.playwright.outputs.version }}
 
   # The Docker Hub landing page, whenever its source changes; no release needed for that. The
   # credential needs read, write AND delete scope: the description API rejects a repo-scoped PAT.

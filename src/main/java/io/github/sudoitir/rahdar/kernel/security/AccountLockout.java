@@ -33,10 +33,10 @@ public class AccountLockout {
     /**
      * A lock still running is left alone (a failure while locked neither extends it nor counts); a
      * lock that has passed starts the count again at this failure. Returns whether this statement
-     * set the lock: {@code now()} is the transaction's start, so only this transaction can have
-     * written a lock that equals it.
+     * set the lock, by the row's own before and after: the times cannot say, because {@code now()} is the
+     * transaction's start and two transactions can start in the same microsecond.
      */
-    private static final String RECORD_FAILURE = """
+    static final String RECORD_FAILURE = """
             UPDATE app_user SET
                 failed_login_count = CASE
                     WHEN locked_until > now() THEN failed_login_count
@@ -48,7 +48,7 @@ public class AccountLockout {
                         THEN now() + :seconds * interval '1 second'
                     END
             WHERE id = :id
-            RETURNING COALESCE(locked_until = now() + :seconds * interval '1 second', false)
+            RETURNING old.locked_until IS NULL AND new.locked_until IS NOT NULL
             """;
 
     private static final String RESET = """

@@ -152,7 +152,7 @@ function AuditFilters({ search, setParam }: Readonly<{ search: AuditSearch; setP
   const committed = search.user ?? '';
   useEffect(() => {
     if (debouncedUser.trim() !== committed) void setParam({ user: debouncedUser.trim() || undefined });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [debouncedUser]);
 
   // The Select commits to the URL immediately (a discrete choice needs no debounce); the

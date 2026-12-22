@@ -21,7 +21,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 
 /**
- * Sends what is due in {@code alert_delivery} (ADR-0036, ADR-0277). Each channel has its own worker, so one that does
+ * Sends what is due in {@code alert_delivery} (ADR-0036, ADR-0280). Each channel has its own worker, so one that does
  * not answer holds up nothing but itself, and no transaction is open while a message is on its way, so a slow
  * receiver cannot undo what another one already got.
  *

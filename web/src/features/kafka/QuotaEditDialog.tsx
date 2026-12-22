@@ -152,12 +152,12 @@ export function QuotaEditDialog({
       form.clearErrors();
     }
     // The form is rebuilt only when the dialog opens for another quota.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, quota]);
   useEffect(() => {
     const mine = serverErrors(error);
     if (Object.keys(mine).length > 0) form.setErrors(mine);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [error]);
 
   const v = form.values;

@@ -55,6 +55,34 @@ docker compose -f deploy/compose/compose.prod.yaml --env-file .env exec postgres
 
 登录后打开 Administration → **Updates**：它会显示正在运行的版本。Settings → **Rahdar health** 会列出每个副本及其任务。
 
+## 将自带的 PostgreSQL 从 18 升级到 19 {#postgresql-19}
+
+新安装使用 PostgreSQL 19。较早的安装会一直停留在 18，直到你主动升级；PostgreSQL 对 18 的支持持续到 2030 年 11 月。Rahdar 在两个版本上的表现相同，不必着急。
+
+先从仓库获取当前的 `compose.prod.yaml` 或 `compose.ha.yaml`，然后运行：
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/sudoitir/rahdar/main/scripts/postgres-upgrade.sh
+bash postgres-upgrade.sh deploy/compose/compose.prod.yaml .env
+```
+
+如果使用克隆的仓库，`just postgres-upgrade` 对高可用部署执行同样的操作，`just postgres-upgrade-single` 用于单副本。
+
+脚本会导出数据、恢复到 19 并逐表比较，期间 Rahdar 停止运行。任何一步失败，脚本都会恢复 18 并重新启动 Rahdar。需要的空闲空间为数据库大小的一倍半。如果机器在中途宕机，请用 `--rollback` 运行该脚本。
+
+要退回 18（不包含升级之后存储的内容）：
+
+```bash
+bash postgres-upgrade.sh --rollback deploy/compose/compose.prod.yaml .env
+```
+
+旧数据库和导出文件都会保留，各自都包含 Rahdar 存储的全部内容。确认升级无误后，删除导出文件（`.env` 旁边的 `rahdar-postgres-18-*.dump`），并释放旧数据库占用的空间。单副本的卷名为 `rahdar_pgdata`，高可用为 `rahdar-ha_pgdata`：
+
+```bash
+docker run --rm -v rahdar_pgdata:/data --entrypoint sh postgres:19 -c \
+  'test -s /data/18/docker/COMPARED && rm -rf /data/18/docker.before-19'
+```
+
 ## 数据库升级 {#database-upgrades}
 
 从 2026.12.4 起，每个版本都会原地升级由 2026.12.4 及之后任一版本创建的数据库，并且支持滚动升级。运行 2026.12.3 或更早版本的部署在升级到更新版本时会以空数据库启动。

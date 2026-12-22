@@ -316,6 +316,7 @@ class IdempotencyFilterIntegrationTest extends PostgresIntegrationTest {
             response.setStatus(201);
             response.setHeader("Location", "/api/v1/things/7");
             response.setHeader("ETag", "\"v1\"");
+            response.setHeader("X-Rahdar-Held-Operation", "held-1");
             response.setHeader("Set-Cookie", "SESSION=secret");
         };
         post(alice, key, null, "{}", creating);
@@ -325,6 +326,7 @@ class IdempotencyFilterIntegrationTest extends PostgresIntegrationTest {
         assertThat(replay.getHeader("Idempotent-Replayed")).isEqualTo("true");
         assertThat(replay.getHeader("Location")).isEqualTo("/api/v1/things/7");
         assertThat(replay.getHeader("ETag")).isEqualTo("\"v1\"");
+        assertThat(replay.getHeader("X-Rahdar-Held-Operation")).isEqualTo("held-1");
         assertThat(replay.getHeader("Set-Cookie")).isNull();
     }
 

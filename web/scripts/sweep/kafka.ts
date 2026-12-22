@@ -404,6 +404,8 @@ async function openReset(page: Page) {
 
 async function previewReset(page: Page) {
   await openReset(page);
+  await page.getByRole('combobox', { name: 'Move to' }).click();
+  await page.getByRole('option', { name: 'The earliest offset' }).click();
   await press(page, 'Preview the reset');
   await page.waitForTimeout(1200);
 }
@@ -1439,10 +1441,16 @@ async function typeRule(page: Page, pattern: string) {
 const FINDINGS = {
   warn: {
     kind: 'WARN',
-    code: 'partition-count-differs',
-    words: 'The topics have 3 and 6 partitions, so records follow their key.',
+    code: 'redrive-overlap',
+    words: 'Part of this span was re-driven before. Running it again sends those records a second time.',
   },
   refuse: { kind: 'REFUSE', code: 'target-missing', words: 'The topic orders-copy does not exist on this cluster.' },
+  partitions: {
+    kind: 'REFUSE',
+    code: 'partition-count-differs',
+    words:
+      'The source has 3 partitions and payments has 6, so partitions cannot be kept. Copy without keeping them and each record goes to the partition its key hashes to.',
+  },
 };
 
 /** A log run as the API answers one: a copy of orders to another topic of the same cluster. */
@@ -1560,9 +1568,19 @@ const KAFKA_COPY_SCENES: Scene[] = [
     },
   },
   {
-    id: 'copy-preview-warning-stub',
+    id: 'copy-preview-partitions-stub',
     act: async (page) => {
-      await stubCall(page, 'POST', /\/transfers\/preview$/, 201, logRunOf({ findings: [FINDINGS.warn] }));
+      await stubCall(
+        page,
+        'POST',
+        /\/transfers\/preview$/,
+        201,
+        logRunOf({
+          partitionRule: 'BY_KEY',
+          partitionRuleWords: 'Each record goes to the partition its key hashes to.',
+          findings: [FINDINGS.partitions],
+        }),
+      );
       await chooseCopyTarget(page);
       await press(page, 'Preview');
       await dialogOf(page)

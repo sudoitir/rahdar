@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.Authentication;
@@ -78,7 +79,8 @@ class McpToolCatalog {
 
     /** The tools offered to the current caller. */
     List<McpToolDef> visible() {
-        return entries.stream().filter(e -> offered(e.name())).toList();
+        Predicate<String> offered = offered();
+        return entries.stream().filter(e -> offered.test(e.name())).toList();
     }
 
     /**
@@ -86,12 +88,18 @@ class McpToolCatalog {
      * and, for a tool of one broker system, able to read a cluster that runs it (ADR-0207).
      */
     boolean offered(String tool) {
-        return allowedByToken(tool) && !refusedAsReadOnly(tool) && appliesToCaller(tool);
+        return offered().test(tool);
     }
 
-    private boolean appliesToCaller(String tool) {
+    /** {@link #offered(String)} for many tools at once: the caller's clusters are read once, not once per tool. */
+    Predicate<String> offered() {
+        Predicate<String> readable = systems.readable();
+        return tool -> allowedByToken(tool) && !refusedAsReadOnly(tool) && appliesToCaller(tool, readable);
+    }
+
+    private boolean appliesToCaller(String tool, Predicate<String> readable) {
         McpToolDef def = definition(tool);
-        return def == null || def.system() == null || systems.readsAny(def.system());
+        return def == null || def.system() == null || readable.test(def.system());
     }
 
     /** The tool error for calling {@code tool} on a cluster that runs another broker system, or {@code null}. */

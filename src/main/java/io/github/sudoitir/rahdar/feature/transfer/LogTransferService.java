@@ -71,6 +71,7 @@ import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.ObjectMapper;
@@ -244,9 +245,9 @@ public class LogTransferService {
         return view(run);
     }
 
-    private record Targets(List<LogTarget> targets, long unresolved, Set<ResourceId> topics) {}
+    record Targets(List<LogTarget> targets, long unresolved, Set<ResourceId> topics) {}
 
-    private record Rule(PartitionRule rule, String words, Map<Integer, Long> targetEnds) {}
+    record Rule(PartitionRule rule, String words, Map<Integer, Long> targetEnds) {}
 
     /** A copy to another topic carries the source's values, so the caller must read them unmasked. */
     private boolean carriesMasked(LogPurpose purpose, boolean cross, UUID clusterId, ResourceId source) {
@@ -365,35 +366,49 @@ public class LogTransferService {
     private record TargetKey(String topic, Resolution how) {}
 
     /** Keeping partitions needs the same count: a write to a partition the target lacks would fail mid-run. */
-    static Finding partitionCountDiffers(int source, int target) {
+    static Finding partitionCountDiffers(int source, SortedMap<String, Integer> targets) {
+        String differing = targets.entrySet().stream()
+                .map(t -> t.getKey() + " has " + t.getValue())
+                .collect(Collectors.joining(", "));
         return new Finding(
                 FindingKind.REFUSE,
                 "partition-count-differs",
-                "The topics have %d and %d partitions, so partitions cannot be kept. Copy without keeping them and each record goes to the partition its key hashes to."
-                        .formatted(source, target),
+                "The source has %d partitions and %s, so partitions cannot be kept. Copy without keeping them and each record goes to the partition its key hashes to."
+                        .formatted(source, differing),
                 null);
     }
 
-    private Rule rule(
+    /**
+     * How records find their partition on the target. A re-drive may write to several topics, so partitions are kept
+     * only when every one of them has as many as the source.
+     */
+    Rule rule(
             SortedMap<Integer, Bounds> ends,
             UUID targetCluster,
             LogTransferPreviewRequest request,
             Targets resolved,
             List<Finding> findings) {
         Map<Integer, Long> targetEnds = new LinkedHashMap<>();
-        ResourceId first = resolved.topics().stream().findFirst().orElse(null);
-        if (first == null || !exists(targetCluster, first)) {
-            return new Rule(PartitionRule.BY_KEY, "Each record goes to the partition its key hashes to.", targetEnds);
+        // A topic that does not exist is already a finding of its own.
+        List<ResourceId> existing =
+                resolved.topics().stream().filter(t -> exists(targetCluster, t)).toList();
+        SortedMap<String, Integer> differing = new TreeMap<>();
+        for (ResourceId topic : existing) {
+            SortedMap<Integer, Bounds> target =
+                    extensions.require(targetCluster, LogBounds.class).partitions(targetCluster, topic);
+            if (topic.equals(existing.getFirst())) {
+                target.forEach((p, b) -> targetEnds.put(p, b.end()));
+            }
+            if (target.size() != ends.size()) {
+                differing.put(topic.name(), target.size());
+            }
         }
-        SortedMap<Integer, Bounds> target =
-                extensions.require(targetCluster, LogBounds.class).partitions(targetCluster, first);
-        target.forEach((p, b) -> targetEnds.put(p, b.end()));
-        boolean same = target.size() == ends.size();
-        if (request.keepPartitions() && same) {
-            return new Rule(PartitionRule.KEEP, "Keeps partitions: both topics have " + ends.size() + ".", targetEnds);
+        if (request.keepPartitions() && !differing.isEmpty()) {
+            findings.add(partitionCountDiffers(ends.size(), differing));
         }
-        if (request.keepPartitions()) {
-            findings.add(partitionCountDiffers(ends.size(), target.size()));
+        if (request.keepPartitions() && !existing.isEmpty() && differing.isEmpty()) {
+            String topics = existing.size() == 1 ? "both topics have " : "all topics have ";
+            return new Rule(PartitionRule.KEEP, "Keeps partitions: " + topics + ends.size() + ".", targetEnds);
         }
         return new Rule(PartitionRule.BY_KEY, "Each record goes to the partition its key hashes to.", targetEnds);
     }
