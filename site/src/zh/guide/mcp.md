@@ -126,7 +126,7 @@ curl -s https://rahdar.example.com/mcp \
   （[ADR-0046](/reference/adr/0046-mcp-authenticates-with-existing-api-tokens)）。
 - **变更操作默认只做演练（dry run）。** 真正的破坏性执行还要求 `confirm` 等于订阅或目的地自己的名称。
   这与批量上限的 `override` 是两回事：二者回答不同的问题，`confirm` 永远不能代替 `override`。
-  开启审批关卡后，已确认的 `message_action` 删除或重试同样会被挂起等待审批
+  开启[审批关卡](/zh/guide/approvals)后，已确认的 `message_action` 删除或重试同样会被挂起等待审批
   （[ADR-0179](/reference/adr/0179-an-approval-gate-in-the-service-layer-asks-one-provider)）。
 - **Kafka 的变更先预览，再挂起。** `kafka_preview_offset_reset` 会返回每个分区
   将跳过或重读的内容、谁仍在占用该消费者组，以及一个 `etag`；`kafka_reset_offsets`、

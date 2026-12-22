@@ -223,7 +223,7 @@ public final class AlertViews {
             @Schema(requiredMode = REQUIRED) long sentLast24h) {}
 
     /** One entry of a channel's delivery log. {@code summary} is the notification's title line. A notice has a
-     * {@code source} (the plugin that sent it) and no rule. */
+     * {@code source} (the plugin that sent it, or {@code approvals} for one about an approval request) and no rule. */
     public record AlertDeliveryView(
             @Schema(requiredMode = REQUIRED) long seq,
             @Schema(nullable = true) UUID ruleId,

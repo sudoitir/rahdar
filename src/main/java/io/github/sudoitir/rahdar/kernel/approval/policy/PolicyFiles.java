@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policies;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.PolicyResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Result;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
@@ -52,6 +53,7 @@ public class PolicyFiles {
     private final ApprovalPolicyStore store;
     private final PolicyValidator validator;
     private final PolicyHandOver handOver;
+    private final HandedOverRoutes routes;
     private final PolicySafeguards safeguards;
     private final OperationGate gate;
     private final ApprovalProviderRegistry providers;
@@ -66,14 +68,14 @@ public class PolicyFiles {
     /**
      * @param staged whether the policies wait for the plugin that decides now to be disabled
      * @param stored false for a dry run
-     * @param routesPassedOver how many notification routes the file has, which are not read yet
+     * @param noticeRoutes what happens to each notification route of the file; empty when it says nothing about them
      */
     public record Imported(
             boolean staged,
             boolean stored,
             List<PolicyResult> policies,
             List<RoleGrant> grants,
-            int routesPassedOver) {}
+            List<RouteResult> noticeRoutes) {}
 
     /**
      * @param versions the versions that are added, oldest first within a policy
@@ -87,14 +89,18 @@ public class PolicyFiles {
     /** What an import is pinned to. */
     private record Standing(List<SeenVersion> newest, boolean none) {}
 
-    /** Every version of every policy, the deleted ones included. What a plugin handed over and still waits is not in it. */
+    /**
+     * Every version of every policy, the deleted ones included, and every notification route for whoever may see the
+     * channels. What a plugin handed over and still waits is not in it.
+     */
     @PreAuthorize(MAY_MANAGE)
     public ApprovalPolicyFile export() {
-        return ApprovalPolicyFile.of(store.all(), clock.instant());
+        return ApprovalPolicyFile.of(store.all(), routes.seen(), clock.instant());
     }
 
     /**
-     * @param managePermission of the plugin that decides now; its holders get to manage policies here. Not used without one
+     * @param managePermission of the plugin that decides now; its holders get to manage policies here. Not used without one.
+     *     {@code null} for the one the file names
      * @param leaveOutInvalid take the other policies when one cannot be taken
      */
     @PreAuthorize(MAY_MANAGE)
@@ -105,19 +111,25 @@ public class PolicyFiles {
             boolean leaveOutInvalid,
             boolean dryRun) {
         requireNoNull(operationTypes);
-        Policies offered = new Policies(file.read(), operationTypes, managePermission, leaveOutInvalid);
+        Policies offered = new Policies(
+                file.read(),
+                operationTypes,
+                managePermission == null ? file.managePermission() : managePermission,
+                leaveOutInvalid,
+                file.readRoutes());
         Optional<String> plugin =
                 providers.armed().filter(armed -> !armed.builtIn()).map(Armed::id);
         if (plugin.isPresent()) {
-            return stage(plugin.get(), offered, file.routes(), dryRun);
+            return stage(plugin.get(), offered, dryRun);
         }
         Plan plan = PolicyTransfer.plan(
                 PolicyTransfer.read(offered.policies(), offered.operationTypes(), validator, clock.instant()),
                 store.all(),
                 validator);
+        List<RouteResult> told = HandedOverRoutes.withoutPlugin(offered.noticeRoutes());
         boolean refused = !leaveOutInvalid && !plan.leftOut().isEmpty();
         if (dryRun) {
-            return new Imported(false, false, plan.results(), List.of(), file.routes());
+            return new Imported(false, false, plan.results(), List.of(), told);
         }
         if (refused) {
             throw PolicyHandOver.refusal(plan);
@@ -126,7 +138,7 @@ public class PolicyFiles {
             requireUsable(plan);
             gatedImport(params(plan));
         }
-        return new Imported(false, true, plan.results(), List.of(), file.routes());
+        return new Imported(false, true, plan.results(), List.of(), told);
     }
 
     /** Forgets what waits for the plugin that decides now, and takes back what roles got for it. */
@@ -158,10 +170,16 @@ public class PolicyFiles {
         return new NotFoundException("No policies wait to take over from a plugin.");
     }
 
-    /** It changes what roles hold, which is for whoever administers users to do. */
-    private Imported stage(String plugin, Policies offered, int routes, boolean dryRun) {
+    /**
+     * It changes what roles hold, which is for whoever administers users to do, and what channels are told, which is for
+     * whoever manages those.
+     */
+    private Imported stage(String plugin, Policies offered, boolean dryRun) {
         Result preview = handOver.preview(plugin, offered);
         if (!dryRun) {
+            if (HandedOverRoutes.change(preview.noticeRoutes())) {
+                routes.requireMayChange();
+            }
             if (handOver.changesRoles(plugin, offered) && !permissions.can(Permissions.USER_ADMIN)) {
                 throw new AccessDeniedException("This changes what roles hold, which needs " + Permissions.USER_ADMIN);
             }
@@ -172,9 +190,9 @@ public class PolicyFiles {
                         "Nothing was stored, because not every policy can be taken. "
                                 + new Plan(result.policies(), List.of(), Map.of()).problems());
             }
-            return new Imported(true, true, result.policies(), result.grants(), routes);
+            return new Imported(true, true, result.policies(), result.grants(), routes.shown(result.noticeRoutes()));
         }
-        return new Imported(true, false, preview.policies(), preview.grants(), routes);
+        return new Imported(true, false, preview.policies(), preview.grants(), routes.shown(preview.noticeRoutes()));
     }
 
     // ---- without a plugin ------------------------------------------------------------------------------

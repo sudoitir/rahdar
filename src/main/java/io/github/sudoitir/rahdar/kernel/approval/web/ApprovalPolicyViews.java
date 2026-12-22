@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicyRequest;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyFiles;
 import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyVersion;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.HandOverOutcome;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteOutcome;
 import io.github.sudoitir.rahdar.kernel.gate.HeldOperationView;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -87,7 +88,8 @@ public final class ApprovalPolicyViews {
                     nullable = true,
                     description =
                             "While a plugin decides: its permission whose holders manage policies. They get approval:manage where"
-                                    + " they hold it. The plugin's approvers get approval:decide in any case.")
+                                    + " they hold it. The one in the file when absent. The plugin's approvers get approval:decide"
+                                    + " in any case.")
             String managePermission,
 
             @Schema(description = "Take the other policies when one cannot be taken. False when absent.")
@@ -110,8 +112,11 @@ public final class ApprovalPolicyViews {
                     description = "The roles that get a permission because they hold the plugin's.")
             List<ImportedGrantView> grants,
 
-            @Schema(requiredMode = REQUIRED, description = "Entries of notificationRoutes, which are not read yet.")
-            int notificationRoutesPassedOver) {
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description =
+                            "What happens to each entry of notificationRoutes. One that is left out holds nothing back.")
+            List<ImportedRouteView> notificationRoutes) {
 
         static ApprovalPolicyImportView of(PolicyFiles.Imported imported) {
             return new ApprovalPolicyImportView(
@@ -125,7 +130,9 @@ public final class ApprovalPolicyViews {
                             .map(g -> new ImportedGrantView(
                                     g.roleId(), g.role(), g.heldPermission(), g.permission(), g.users()))
                             .toList(),
-                    imported.routesPassedOver());
+                    imported.noticeRoutes().stream()
+                            .map(r -> new ImportedRouteView(r.channelId(), r.channel(), r.outcome(), r.reason()))
+                            .toList());
         }
     }
 
@@ -154,6 +161,17 @@ public final class ApprovalPolicyViews {
 
             @Schema(requiredMode = REQUIRED, description = "How many users are granted the role directly.")
             int users) {}
+
+    public record ImportedRouteView(
+            @Schema(nullable = true) UUID channelId,
+
+            @Schema(nullable = true, description = "The channel's name; null when there is no such channel.")
+            String channel,
+
+            @Schema(requiredMode = REQUIRED) RouteOutcome outcome,
+
+            @Schema(nullable = true, description = "Why it is left out or not used.")
+            String reason) {}
 
     /** A change of a policy that waits for a second person. */
     public record PendingPolicyChangeView(

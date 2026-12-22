@@ -45,7 +45,7 @@ public class AlertDeliveryEntity {
     @Column(name = "kind", nullable = false, updatable = false)
     private String kind = ALERT;
 
-    /** The plugin that sent a notice; null for an alert. */
+    /** The plugin that sent a notice, or {@code approvals} for one about an approval request; null for an alert. */
     @Column(name = "source", updatable = false)
     private String source;
 

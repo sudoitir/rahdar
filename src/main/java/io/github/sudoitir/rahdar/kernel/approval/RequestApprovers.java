@@ -24,7 +24,8 @@ import tools.jackson.databind.json.JsonMapper;
  * built-in provider holds needs the permission in each, or somebody could let messages into a cluster they have no say
  * over. A plugin's API knows one place, so for a plugin nothing changes.
  *
- * <p>The other places are not stored. They are worked out again from the sealed parameters, which are what will run.
+ * <p>The other places are worked out again from the sealed parameters, which are what will run. The clusters that a row
+ * names beside them are only for telling people.
  */
 @Component
 @RequiredArgsConstructor

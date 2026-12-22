@@ -9,9 +9,11 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Policies;
-import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.PolicyResult;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.Result;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RouteResult;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.SwitchObstacle;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalNoticeRoutes.Described;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
@@ -34,9 +36,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Takes the policies of the plugin that decides now, from the plugin itself or from a file, and keeps them until it is
- * disabled (ADR-0301). It is audited and not gated: it changes nothing about what is held, and a provider that denies
- * everything would deny it too. What it leads to is held for a second person, and that request shows each policy.
+ * Takes the policies of the plugin that decides now, and the notification routes that come with them, from the plugin
+ * itself or from a file, and keeps them until it is disabled (ADR-0301). It is audited and not gated: it changes nothing
+ * about what is held, and a provider that denies everything would deny it too. What it leads to is held for a second
+ * person, and that request shows each policy.
  */
 @Component
 @RequiredArgsConstructor
@@ -51,6 +54,8 @@ class PolicyHandOver {
     private final ApprovalPolicyStore policies;
     private final PolicyValidator validator;
     private final HandOverGrants grants;
+    private final HandedOverRoutes routes;
+    private final PolicySwitch policySwitch;
     private final ApprovalProviderRegistry providers;
     private final ApproverHeadcount approvers;
     private final AuditService audit;
@@ -72,7 +77,8 @@ class PolicyHandOver {
             HandOverGrants.Change grants,
             Optional<HandOver> before,
             List<LeftOut> leftOut,
-            boolean leaveOutInvalid) {
+            boolean leaveOutInvalid,
+            List<RouteResult> noticeRoutes) {
 
         boolean refused() {
             return !leaveOutInvalid && !plan.leftOut().isEmpty();
@@ -83,29 +89,40 @@ class PolicyHandOver {
             return before.isPresent()
                     && plan.added().isEmpty()
                     && grants.isEmpty()
+                    && !HandedOverRoutes.change(noticeRoutes)
                     && before.map(HandOver::managePermission).equals(Optional.ofNullable(managePermission))
                     && leftOut.equals(before.get().leftOut());
         }
+    }
 
-        Result result(boolean stored) {
-            return new Result(stored, plan.results(), grants.give());
-        }
+    /** With what is in the way of the switch, from where whoever disables the plugin gets it too. */
+    private Result result(Work work, boolean stored) {
+        PolicySwitch.Standing standing = policySwitch.standing(work.plugin());
+        return new Result(
+                stored,
+                work.plan().results(),
+                work.grants().give(),
+                standing.given(),
+                work.noticeRoutes(),
+                standing.obstacles().stream()
+                        .map(obstacle -> new SwitchObstacle(obstacle.type().slug(), obstacle.detail()))
+                        .toList());
     }
 
     Result preview(String pluginId, Policies offered) {
-        return work(pluginId, offered).result(false);
+        return result(work(pluginId, offered), false);
     }
 
     Result stage(String pluginId, Policies offered, Source source) {
         Work first = work(pluginId, offered);
         if (first.refused()) {
-            return first.result(false);
+            return result(first, false);
         }
         if (first.changesNothing()) {
-            return first.result(true);
+            return result(first, true);
         }
         AuditEvent event = audit.begin(actor(), STAGE, TARGET_TYPE, pluginId, null, null, params(first, source), false);
-        return changes.run(
+        Work done = changes.run(
                 event,
                 () -> {
                     approvers.holdStill();
@@ -113,12 +130,12 @@ class PolicyHandOver {
                     if (now.refused()) {
                         throw refusal(now.plan());
                     }
-                    write(now);
-                    return now.result(true);
+                    write(now, offered);
+                    return now;
                 },
-                result -> result.policies().stream()
-                        .mapToLong(PolicyResult::added)
-                        .sum());
+                work -> work.plan().added().size());
+        // Once it is stored: a read that fails here must not undo it.
+        return result(done, true);
     }
 
     /** Whether {@link #stage} would change what a role holds, giving or taking. */
@@ -143,6 +160,7 @@ class PolicyHandOver {
             approvers.holdStill();
             requireDeciding(pluginId);
             grants.takeBack(store.grants());
+            routes.withdraw(pluginId);
             store.clear();
             return true;
         });
@@ -163,6 +181,12 @@ class PolicyHandOver {
                 "revoked",
                 grants.described(store.grants()).stream()
                         .map(PolicyHandOver::granted)
+                        .toList());
+        params.put(
+                "noticeRoutes",
+                routes.startingWithout(handOver.pluginId()).stream()
+                        .filter(Described::waits)
+                        .map(route -> route.channel() + ": " + route.says())
                         .toList());
         return params;
     }
@@ -204,7 +228,8 @@ class PolicyHandOver {
                 grants.plan(plugin.approverPermission(), manage),
                 before,
                 leftOut(before, offers, plan),
-                offered.leaveOutInvalid());
+                offered.leaveOutInvalid(),
+                routes.plan(pluginId, offered.noticeRoutes()));
     }
 
     /** The plugin's policies in force that are not here, from this call and from earlier ones it says nothing about. */
@@ -227,9 +252,10 @@ class PolicyHandOver {
                 .toList();
     }
 
-    private void write(Work work) {
+    private void write(Work work, Policies offered) {
         work.plan().added().forEach(store::add);
         grants.apply(work.grants());
+        routes.take(work.plugin().id(), offered.noticeRoutes(), actor().username());
         store.save(new HandOver(
                 clock.instant().truncatedTo(ChronoUnit.MICROS),
                 work.plugin().id(),
@@ -278,6 +304,12 @@ class PolicyHandOver {
                 "granted",
                 work.grants().give().stream().map(PolicyHandOver::granted).toList());
         params.put("revoked", work.grants().takeBack().size());
+        params.put(
+                "noticeRoutes",
+                work.noticeRoutes().stream()
+                        .map(route -> (route.channel() == null ? route.channelId() : route.channel()) + ": "
+                                + route.outcome())
+                        .toList());
         return params;
     }
 

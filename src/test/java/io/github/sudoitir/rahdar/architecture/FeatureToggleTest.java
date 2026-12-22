@@ -11,6 +11,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.tngtech.archunit.core.importer.ClassFileImporter;
 import com.tngtech.archunit.core.importer.ImportOption;
 import io.github.sudoitir.rahdar.RahdarApplication;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalNoticeRoutes;
 import io.github.sudoitir.rahdar.kernel.jobs.JobStatus;
 import io.github.sudoitir.rahdar.kernel.jobs.JobStatuses;
 import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
@@ -140,6 +141,12 @@ class FeatureToggleTest {
                         .andExpect(status().isNotFound())
                         .andExpect(content().string(containsString("feature-disabled")))
                         .andExpect(content().string(containsString("rahdar.features." + featureId + ".enabled")));
+            }
+
+            if (featureId.equals("alerting")) {
+                assertThat(context.getBeanProvider(ApprovalNoticeRoutes.class).getIfAvailable())
+                        .as("approvals work without it and tell no channel")
+                        .isNull();
             }
 
             assertThat(context.getBean(JobStatuses.class).all())

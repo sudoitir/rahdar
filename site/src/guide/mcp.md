@@ -135,7 +135,7 @@ boring and explicit. This one is:
 - **Mutations dry-run by default.** A real destructive run additionally requires
   `confirm` to equal the subscription's or destination's own name — separate from the bulk-cap
   `override`, which answers a different question and is never satisfied by
-  `confirm`. Where the approval gate is on, a confirmed `message_action` delete or retry is held for approval too
+  `confirm`. Where the [approval gate](/guide/approvals) is on, a confirmed `message_action` delete or retry is held for approval too
   ([ADR-0179](/reference/adr/0179-an-approval-gate-in-the-service-layer-asks-one-provider)).
 - **A Kafka change is previewed first, and held.** `kafka_preview_offset_reset` returns what each partition
   would skip or read again, who still holds the group and an `etag`; `kafka_reset_offsets`,
