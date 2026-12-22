@@ -28,10 +28,10 @@ import io.micrometer.core.instrument.Timer;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
@@ -95,6 +95,12 @@ public class ScrapeScheduler implements DisposableBean {
     /** The same for a sweep and for discovery, which read every page. */
     static final Duration SWEEP_LIMIT = Duration.ofMinutes(1);
 
+    /**
+     * How long any read or probe may run at all before it is interrupted. A request has a time limit until its answer
+     * begins, not until it ends, so a broker that dies half way through one would hold its cluster for ever.
+     */
+    static final Duration STUCK_LIMIT = Duration.ofMinutes(5);
+
     /** The kind of the read that says whether a cluster read as a whole answers. */
     private static final String NODES = "nodes";
 
@@ -103,17 +109,36 @@ public class ScrapeScheduler implements DisposableBean {
     /** Why each node's job last failed, by cluster, node and job, so a node that keeps failing the same way is logged once. */
     private final Map<String, String> lastFailures = new ConcurrentHashMap<>();
 
-    /** The nodes a tier A probe is running for on this replica. */
-    private final Set<UUID> probesInFlight = ConcurrentHashMap.newKeySet();
+    /** The tier A probes running on this replica, by node. */
+    private final Map<UUID, Running> probesInFlight = new ConcurrentHashMap<>();
 
     /** A test shortens it. */
     Duration readLimit = READ_LIMIT;
 
-    /** The reads running on this replica, by cluster and kind, so a slow one is never started twice. */
-    private final Map<String, RunningRead> readsInFlight = new ConcurrentHashMap<>();
+    /** A test shortens it. */
+    Duration stuckLimit = STUCK_LIMIT;
 
-    /** A read of one cluster on its way, and whether it was already reported to take too long. */
-    private record RunningRead(long startedNanos, AtomicBoolean reported) {}
+    /** The reads running on this replica, by cluster and kind, so a slow one is never started twice. */
+    private final Map<String, Running> readsInFlight = new ConcurrentHashMap<>();
+
+    /** A read or a probe on its way. */
+    private static final class Running {
+        private final long startedNanos = System.nanoTime();
+        private final AtomicBoolean reported = new AtomicBoolean();
+        private volatile Future<?> work;
+
+        boolean longerThan(Duration limit) {
+            return System.nanoTime() - startedNanos > limit.toNanos();
+        }
+
+        /** Interrupts it when it has run for so long that it cannot be expected to end. */
+        void endIfStuck(Duration limit) {
+            Future<?> running = work;
+            if (running != null && longerThan(limit)) {
+                running.cancel(true);
+            }
+        }
+    }
 
     /** Where every read runs: one virtual thread each, so a stalled node holds nothing but its own. */
     private final ExecutorService probes = Executors.newVirtualThreadPerTaskExecutor();
@@ -124,6 +149,9 @@ public class ScrapeScheduler implements DisposableBean {
      * no cluster waits for ever.
      */
     private final Semaphore database = new Semaphore(4, true);
+
+    /** Discovery can wait its turn, and all clusters at once would crowd out what cannot. */
+    private final Semaphore discovering = new Semaphore(8, true);
 
     private static final int PAGE_SIZE = 200;
 
@@ -187,27 +215,43 @@ public class ScrapeScheduler implements DisposableBean {
         long cycle = scrapeCycle.next(clusterId);
         Optional<ClusterScrape> own = systemScrape(clusterId);
         if (own.isPresent()) {
-            startRead(clusterId, NODES, () -> systemTierA(clusterId, own.get(), cycle), readLimit, reads);
+            startRead(
+                    clusterId,
+                    NODES,
+                    () -> systemNodes(clusterId, own.get(), cycle),
+                    () -> afterSystemNodes(clusterId),
+                    readLimit,
+                    reads);
             return;
         }
-        List<ClusterNode> targets = manageableNodes(clusterId).stream()
-                .filter(node -> probesInFlight.add(node.getId()))
-                .toList();
+        Map<ClusterNode, Running> targets = new LinkedHashMap<>();
+        for (ClusterNode node : manageableNodes(clusterId)) {
+            Running running = new Running();
+            Running last = probesInFlight.putIfAbsent(node.getId(), running);
+            if (last == null) {
+                targets.put(node, running);
+            } else {
+                last.endIfStuck(stuckLimit);
+            }
+        }
         if (targets.isEmpty()) {
             startRead(clusterId, NODES, () -> completeTierA(clusterId), readLimit, reads);
             return;
         }
         AtomicInteger pending = new AtomicInteger(targets.size());
-        targets.forEach(node -> reads.add(probes.submit(() -> {
-            try {
-                runIsolated(node, "HA read", n -> probe(clusterId, n, cycle));
-            } finally {
-                probesInFlight.remove(node.getId());
-                if (pending.decrementAndGet() == 0) {
-                    completeTierA(clusterId);
+        targets.forEach((node, running) -> {
+            running.work = probes.submit(() -> {
+                try {
+                    runIsolated(node, "HA read", n -> probe(clusterId, n, cycle));
+                } finally {
+                    probesInFlight.remove(node.getId(), running);
+                    if (pending.decrementAndGet() == 0) {
+                        completeTierA(clusterId);
+                    }
                 }
-            }
-        })));
+            });
+            reads.add(running.work);
+        });
     }
 
     /** The scrape of the cluster's system, for a system that is not probed node by node. */
@@ -242,17 +286,25 @@ public class ScrapeScheduler implements DisposableBean {
     }
 
     /** A tier A pass for a system that reads its cluster as a whole: one read, then the same signals. */
-    private void systemTierA(UUID clusterId, ClusterScrape scrape, long cycle) {
+    private void systemNodes(UUID clusterId, ClusterScrape scrape, long cycle) {
         String key = clusterId + "/cluster/nodes";
         try {
             scrape.nodes(clusterId, cycle);
             lastFailures.remove(key);
-            streamSignals.afterTierA(clusterId, inDatabase(() -> persist.endpoints(clusterId)));
         } catch (RuntimeException e) {
             String why = e.toString();
             if (!why.equals(lastFailures.put(key, why))) {
                 log.warn("The node scrape of cluster {} failed: {}", clusterId, why);
             }
+        }
+    }
+
+    /** Not part of the read: what waits here for its turn does not mean that the brokers do not answer. */
+    private void afterSystemNodes(UUID clusterId) {
+        try {
+            streamSignals.afterTierA(clusterId, inDatabase(() -> persist.endpoints(clusterId)));
+        } catch (RuntimeException e) {
+            log.warn("The changes of cluster {} were not announced: {}", clusterId, e.toString());
         }
         eventPublisher.publishEvent(new ScrapeTierCompleted(clusterId, ScrapeTierCompleted.Tier.A));
     }
@@ -361,25 +413,33 @@ public class ScrapeScheduler implements DisposableBean {
      * taken longer than {@code limit} by now is reported, once.
      */
     private void startRead(UUID clusterId, String kind, Runnable read, Duration limit, List<Future<?>> started) {
+        startRead(clusterId, kind, read, () -> {}, limit, started);
+    }
+
+    /** @param then what follows the read, which may already be started again by then */
+    private void startRead(
+            UUID clusterId, String kind, Runnable read, Runnable then, Duration limit, List<Future<?>> started) {
         String key = clusterId + "/" + kind;
-        RunningRead running = new RunningRead(System.nanoTime(), new AtomicBoolean());
-        RunningRead last = readsInFlight.putIfAbsent(key, running);
+        Running running = new Running();
+        Running last = readsInFlight.putIfAbsent(key, running);
         if (last != null) {
-            if (System.nanoTime() - last.startedNanos() > limit.toNanos()
-                    && last.reported().compareAndSet(false, true)) {
+            if (last.longerThan(limit) && last.reported.compareAndSet(false, true)) {
                 overdue(clusterId, kind, limit);
             }
+            last.endIfStuck(stuckLimit);
             return;
         }
-        started.add(probes.submit(() -> {
+        running.work = probes.submit(() -> {
             Timer.Sample timed = Timer.start(meters);
             try {
                 read.run();
             } finally {
                 timed.stop(meters.timer("rahdar.scrape.read", "kind", kind));
-                readsInFlight.remove(key);
+                readsInFlight.remove(key, running);
             }
-        }));
+            then.run();
+        });
+        started.add(running.work);
     }
 
     /** A cluster read as a whole has no probe of each node, so its nodes are marked here. */
@@ -430,10 +490,13 @@ public class ScrapeScheduler implements DisposableBean {
     }
 
     private void discover(UUID clusterId) {
+        discovering.acquireUninterruptibly();
         try {
             clusterService.rediscover(clusterId);
         } catch (RuntimeException e) {
             log.warn("Topology discovery failed for cluster {}: {}", clusterId, e.toString());
+        } finally {
+            discovering.release();
         }
         discoveryReads.read(clusterId);
     }
@@ -568,6 +631,7 @@ public class ScrapeScheduler implements DisposableBean {
             } catch (ExecutionException e) {
                 log.warn(SCRAPE_TASK_FAILED, e.getCause() != null ? e.getCause() : e, e);
             } catch (InterruptedException _) {
+                futures.forEach(future -> future.cancel(true));
                 Thread.currentThread().interrupt();
                 return;
             }

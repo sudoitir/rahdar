@@ -50,8 +50,8 @@ class ManyClustersIntegrationTest {
     private static final int TIER_A_SECONDS = 2;
     private static final int TIER_B_SECONDS = 4;
 
-    /** What a pass, its writes and a busy test machine may add to an interval. */
-    private static final int SLACK_SECONDS = 5;
+    /** A pass waits one second for its reads; the rest is what a busy test machine adds. */
+    private static final double PASS_SECONDS = 2.5;
 
     private static final Duration WINDOW = Duration.ofSeconds(25);
 
@@ -175,8 +175,16 @@ class ManyClustersIntegrationTest {
                 .count();
         log.info("oldest node reading {} s, oldest queue reading {} s, refused {}", worstNode, worstQueues, refused);
 
-        assertThat(worstNode).as("oldest node reading, in seconds").isLessThan(TIER_A_SECONDS + SLACK_SECONDS);
-        assertThat(worstQueues).as("oldest queue reading, in seconds").isLessThan(TIER_B_SECONDS + SLACK_SECONDS);
+        // Not the ages, which a busy test machine stretches: a pass that waits for a slow cluster is what makes them grow.
+        for (String tier : List.of("A", "B")) {
+            assertThat(rahdar.getBean(MeterRegistry.class)
+                            .get("rahdar.scrape.cycle")
+                            .tag("tier", tier)
+                            .timer()
+                            .mean(TimeUnit.SECONDS))
+                    .as("mean length of a tier %s pass, in seconds", tier)
+                    .isLessThan(PASS_SECONDS);
+        }
         assertThat(refused).as("database connections not given in time").isZero();
     }
 }

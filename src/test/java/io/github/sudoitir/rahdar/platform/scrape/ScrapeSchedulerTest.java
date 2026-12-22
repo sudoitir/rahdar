@@ -73,6 +73,7 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.stream.IntStream;
+import org.awaitility.Awaitility;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -844,6 +845,66 @@ class ScrapeSchedulerTest {
         read.clear();
         scheduler.tierB();
         assertThat(read).containsExactly("1", "2", "3", "4", "5");
+    }
+
+    @Test
+    void aReadThatNeverEndsIsInterruptedAndTheClusterIsReadAgain() {
+        ClusterEntity cluster = cluster("c");
+        BrokerNodeEntity n = node(cluster.getId(), "n", GOOD);
+        when(clusters.owned()).thenReturn(List.of(cluster));
+        when(clusters.nodes(cluster.getId())).thenReturn(List.of(n));
+        when(resources.read(any(ResourceQuery.class)))
+                .thenAnswer(call -> {
+                    new CountDownLatch(1).await(); // the broker died half way through its answer
+                    return null;
+                })
+                .thenReturn(queues(1, Optional.empty()));
+        when(nodes.describe(any()))
+                .thenAnswer(call -> {
+                    new CountDownLatch(1).await();
+                    return null;
+                })
+                .thenReturn(primary(n));
+        scheduler.stuckLimit = Duration.ofMillis(100);
+
+        scheduler.tierA();
+        scheduler.tierB();
+        scheduler.tierA(); // finds both still running, and ends them
+        scheduler.tierB();
+
+        Awaitility.await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
+            scheduler.tierA();
+            scheduler.tierB();
+            verify(upsert, atLeastOnce()).upsertBatch(any());
+            verify(persist, atLeastOnce()).applyTierA(eq(n.getId()), any(), anyLong());
+        });
+    }
+
+    @Test
+    void aClusterThatAnsweredIsNotMarkedWhileItsRulesWaitTheirTurn() {
+        ClusterEntity cluster = cluster("kafka");
+        ClusterNode node = mock(ClusterNode.class);
+        when(systems.idOf(cluster.getId())).thenReturn("kafka");
+        when(clusters.owned()).thenReturn(List.of(cluster));
+        Mockito.lenient().when(clusters.nodes(cluster.getId())).thenReturn(List.of(node));
+        CountDownLatch turn = new CountDownLatch(1);
+        doAnswer(call -> {
+                    turn.await();
+                    return null;
+                })
+                .when(eventPublisher)
+                .publishEvent(any(ScrapeTierCompleted.class));
+        scheduler.readLimit = Duration.ofMillis(100);
+
+        try {
+            scheduler.tierA();
+            scheduler.tierA();
+
+            verify(systemScrape, times(2)).nodes(eq(cluster.getId()), anyLong());
+            verify(persist, never()).recordNodeError(any(), anyString(), any());
+        } finally {
+            turn.countDown();
+        }
     }
 
     @Test
