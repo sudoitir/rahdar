@@ -217,10 +217,11 @@ export function TimeChart({
     }
   });
   // None stands lower than the axis: under it are the times.
-  names.reduceRight((floor, name) => {
+  let floor = MARGIN.top + inner.h;
+  for (const name of [...names].reverse()) {
     name.at = Math.min(name.at, floor);
-    return name.at - NAME_GAP;
-  }, MARGIN.top + inner.h);
+    floor = name.at - NAME_GAP;
+  }
 
   const move = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();

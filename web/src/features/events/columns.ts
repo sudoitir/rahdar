@@ -62,6 +62,8 @@ export function family(type: string): string {
   return FAMILIES[type.split('.')[1] ?? ''] ?? 'other';
 }
 
+const CARRY_ALL = { remote: true, summary: true };
+
 /**
  * The events grid's columns. The time identifies a row and is never hidden; the type and what the
  * event is about go next, and the family word and the remote address are the first to be hidden when
@@ -72,7 +74,7 @@ export function family(type: string): string {
  */
 export function eventColumns(
   zone: string,
-  { remote, summary }: Readonly<{ remote: boolean; summary: boolean }> = { remote: true, summary: true },
+  { remote, summary }: Readonly<{ remote: boolean; summary: boolean }> = CARRY_ALL,
 ): Column<BrokerEventView>[] {
   return [
     {
