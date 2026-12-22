@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
+import io.github.sudoitir.rahdar.platform.broker.InvalidResourceIdException;
 import io.github.sudoitir.rahdar.platform.broker.MessageKind;
 import io.github.sudoitir.rahdar.platform.broker.ReservedNames;
 import io.github.sudoitir.rahdar.platform.broker.SendInDoubtException;
@@ -216,7 +217,10 @@ public class PluginMessagingService implements PluginScopedBeans {
                 .ifPresent(why -> {
                     throw new RegistrationRefusedException(why);
                 });
-        ClusterNode node = servingWithCore(message.clusterId());
+        // A cluster read as one, such as Kafka, is sent to as a whole: there is no node to choose.
+        UUID node = kinds.readAsOne(message.clusterId())
+                ? null
+                : servingWithCore(message.clusterId()).getId();
         // A plugin's headers are plain string properties, never the message's standard headers.
         Map<String, Object> properties = new LinkedHashMap<>();
         if (message.headers() != null) {
@@ -237,21 +241,25 @@ public class PluginMessagingService implements PluginScopedBeans {
                 message.target().type().name(),
                 message.target().name(),
                 message.clusterId(),
-                node.getId(),
+                node,
                 Map.of(PLUGIN, pluginId, "bytes", body.length),
                 false);
         try {
-            messages.sendTo(
-                    message.clusterId(),
-                    node.getId(),
-                    message.target(),
-                    SentMessages.of(
-                            message.text() ? MessageKind.TEXT : MessageKind.BYTES,
-                            message.durable(),
-                            body,
-                            Map.of(),
-                            properties));
+            var sent = SentMessages.of(
+                    message.text() ? MessageKind.TEXT : MessageKind.BYTES,
+                    message.durable(),
+                    body,
+                    Map.of(),
+                    properties);
+            if (node == null) {
+                messages.sendToCluster(message.clusterId(), message.target(), sent);
+            } else {
+                messages.sendTo(message.clusterId(), node, message.target(), sent);
+            }
             audit.succeed(event, 1);
+        } catch (InvalidResourceIdException e) {
+            audit.fail(event, e.getMessage());
+            throw new RegistrationRefusedException(e.getMessage());
         } catch (SendInDoubtException e) {
             audit.inDoubt(event, e.getMessage());
             throw new MessageInDoubtException(e.getMessage());
