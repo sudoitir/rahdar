@@ -7,16 +7,22 @@ import static org.mockito.Mockito.doAnswer;
 
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.security.AdministrationAudit;
+import io.github.sudoitir.rahdar.kernel.security.ExternalIdentity;
+import io.github.sudoitir.rahdar.kernel.security.IdentityProvisioner;
 import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.GroupMappingEntity;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.GroupMappingRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleRepository;
 import io.github.sudoitir.rahdar.kernel.security.web.UserViews.GrantRequest;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.github.sudoitir.rahdar.support.RowRace;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CyclicBarrier;
@@ -27,6 +33,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** An installation always keeps an administrator, whatever two people do at once and however a grant was stored. */
 @ExtendWith(AdminAuthenticationExtension.class)
@@ -46,6 +53,18 @@ class AdministratorsIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    AccessChangeLock lock;
+
+    @Autowired
+    TransactionTemplate transactions;
+
+    @Autowired
+    GroupMappingRepository mappings;
+
+    @Autowired
+    IdentityProvisioner provisioner;
 
     @MockitoSpyBean
     AdministrationAudit audit;
@@ -119,6 +138,44 @@ class AdministratorsIntegrationTest extends PostgresIntegrationTest {
                     .extracting(AppUserEntity::isDisabled)
                     .containsExactlyInAnyOrder(true, false);
         });
+    }
+
+    /**
+     * Runs {@code change} against a transaction that holds the lock administrators' changes take first, and expects it
+     * to wait there without holding the row {@code rowOf} names.
+     */
+    private void waitsBeforeItHolds(String rowOf, UUID id, Runnable change) {
+        Throwable failed = RowRace.against(
+                transactions,
+                jdbc,
+                lock::take,
+                change,
+                () -> assertThat(jdbc.queryForList(
+                                "SELECT 1 FROM " + rowOf + " = ? FOR UPDATE SKIP LOCKED", Integer.class, id))
+                        .as("the row is free while the change waits")
+                        .hasSize(1));
+        assertThat(failed).isNull();
+    }
+
+    @Test
+    void aSignInThatTakesAGrantAwayWaitsForAnAccessChangeBeforeItHoldsARow() {
+        UUID viewer = roles.findByName("VIEWER").orElseThrow().getId();
+        String provider = "order-" + UUID.randomUUID();
+        String subject = "subject-" + UUID.randomUUID();
+        GroupMappingEntity mapping =
+                mappings.save(new GroupMappingEntity(provider, "eng", viewer, "GLOBAL", ScopeIds.GLOBAL));
+        provisioner.provision(new ExternalIdentity(provider, subject, subject, null, Set.of("eng")));
+        UUID userId = users.findByProviderIdAndExternalSubject(provider, subject)
+                .orElseThrow()
+                .getId();
+
+        waitsBeforeItHolds(
+                "user_group WHERE user_id",
+                userId,
+                () -> provisioner.provision(new ExternalIdentity(provider, subject, subject, null, Set.of())));
+
+        assertThat(userRoles.findByIdUserId(userId)).isEmpty();
+        mappings.delete(mapping);
     }
 
     @Test

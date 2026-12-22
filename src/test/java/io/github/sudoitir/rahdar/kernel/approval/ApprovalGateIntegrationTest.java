@@ -48,8 +48,10 @@ import io.github.sudoitir.rahdar.kernel.plugin.internal.persistence.PluginInstal
 import io.github.sudoitir.rahdar.kernel.plugin.internal.persistence.PluginInstallRepository;
 import io.github.sudoitir.rahdar.kernel.plugin.internal.store.PluginStore;
 import io.github.sudoitir.rahdar.kernel.security.AccessChanges;
+import io.github.sudoitir.rahdar.kernel.security.ExternalIdentity;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.GrantLoader;
+import io.github.sudoitir.rahdar.kernel.security.IdentityProvisioner;
 import io.github.sudoitir.rahdar.kernel.security.OperatorHandoff;
 import io.github.sudoitir.rahdar.kernel.security.OperatorHandoff.Operator;
 import io.github.sudoitir.rahdar.kernel.security.PermissionHolders;
@@ -64,6 +66,8 @@ import io.github.sudoitir.rahdar.kernel.security.TokenGrant;
 import io.github.sudoitir.rahdar.kernel.security.TokenPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.GroupMappingEntity;
+import io.github.sudoitir.rahdar.kernel.security.internal.persistence.GroupMappingRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RolePermissionEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RolePermissionRepository;
@@ -203,6 +207,12 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     AccessChanges accessChanges;
+
+    @Autowired
+    IdentityProvisioner provisioner;
+
+    @Autowired
+    GroupMappingRepository mappings;
 
     @Autowired
     PasswordEncoder passwordEncoder;
@@ -1361,6 +1371,61 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
         disable(unrelated);
 
         assertThat(users.findById(unrelated.id()).orElseThrow().isDisabled()).isTrue();
+    }
+
+    private String directory(UUID role) {
+        String directory = "dir-" + UUID.randomUUID();
+        mappings.save(new GroupMappingEntity(directory, "approvers", role, "GLOBAL", ScopeIds.GLOBAL));
+        return directory;
+    }
+
+    private Optional<RahdarPrincipal> arrive(String directory, String... groups) {
+        return provisioner.provision(
+                new ExternalIdentity(directory, "dana", directory + "-dana", null, Set.of(groups)));
+    }
+
+    @Test
+    void aSignInThatWouldLeaveOneApproverKeepsTheRoleAndIsNotRefused() {
+        startWithNoOneEnabled();
+        Person first = approver();
+        UUID role = userRoles.findByIdUserId(first.id()).getFirst().getRoleId();
+        String directory = directory(role);
+        UUID dana = arrive(directory, "approvers").orElseThrow().userId();
+
+        assertThat(arrive(directory)).isPresent();
+
+        assertThat(userRoles.findByIdUserId(dana))
+                .extracting(UserRoleEntity::getRoleId)
+                .containsExactly(role);
+        assertThat(jdbc.queryForObject(
+                        "SELECT count(*) FROM audit_event WHERE action = 'GRANT_KEPT' AND target_name = ?",
+                        Long.class,
+                        directory + "-dana"))
+                .isEqualTo(1);
+
+        approver();
+        assertThat(arrive(directory)).as("nothing gives them a role any more").isEmpty();
+        assertThat(userRoles.findByIdUserId(dana)).isEmpty();
+    }
+
+    @Test
+    void aSignInThatTakesNothingAwayDoesNotWaitForAnAccessChange() {
+        startWithNoOneEnabled();
+        approver();
+        Person second = approver();
+        String directory =
+                directory(userRoles.findByIdUserId(second.id()).getFirst().getRoleId());
+
+        tx.executeWithoutResult(status -> {
+            // What every administrator's change holds while it writes.
+            jdbc.query("SELECT pg_advisory_xact_lock(hashtext('access.change'))", rs -> {});
+            for (int i = 0; i < 2; i++) {
+                assertThat(CompletableFuture.supplyAsync(() -> arrive(directory, "approvers"))
+                                .orTimeout(15, TimeUnit.SECONDS)
+                                .join())
+                        .isPresent();
+            }
+        });
     }
 
     @Test
