@@ -43,7 +43,8 @@ export function deadLetterColumns(clusterId: string): Column<DeadLetterRow>[] {
       priority: 'essential',
     },
     { id: 'destination', header: 'Destination', accessor: (r) => r.destination, kind: 'identifier', priority: 'high' },
-    kindColumn<DeadLetterRow>((r) => r.subscription.kindLabel),
+    // Wide enough for its longest word, "Classic queue".
+    { ...kindColumn<DeadLetterRow>((r) => r.subscription.kindLabel), min: 12 },
     // The broker's purpose in words: "dead-letter" reads "Dead letter".
     { id: 'purpose', header: 'Purpose', accessor: (r) => purposeWords(r.kind), kind: 'status', priority: 'low' },
     {

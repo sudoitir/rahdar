@@ -53,7 +53,8 @@ export function estateSubscriptionColumns(
       priority: 'essential',
       sortKey: 'name',
     },
-    kindColumn<EstateSubscription>((r) => r.subscription.kindLabel),
+    // Wide enough for its longest word, "Classic queue".
+    { ...kindColumn<EstateSubscription>((r) => r.subscription.kindLabel), min: 12 },
     {
       id: 'destination',
       header: 'Destination',

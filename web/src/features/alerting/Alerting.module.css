@@ -6,6 +6,11 @@
   min-inline-size: 0;
 }
 
+/* The link gives way with the name in it, which then shortens in its middle instead of being cut at the cell's edge. */
+.named > a {
+  min-inline-size: 0;
+}
+
 /* A cell of several short lines. */
 .lines {
   display: flex;
