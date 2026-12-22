@@ -120,8 +120,8 @@ describe('WaitingRequests', () => {
   it('lists the requests waiting for the user, asking only for those still held', async () => {
     const asked = serveLists({ DECIDABLE: [summary({ requesterUsername: 'carol' })] });
     renderAt('/waiting', WaitingRequests);
-    const table = await screen.findByRole('table', { name: 'Requests waiting for your decision' });
-    expect(within(table).getByRole('link', { name: 'Purge subscription orders.dlq on prod-eu' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Purge subscription orders.dlq on prod-eu' })).toBeInTheDocument();
+    const table = screen.getByRole('table', { name: 'Requests waiting for your decision' });
     expect(within(table).getByText('carol')).toBeInTheDocument();
     expect(asked[0]?.get('scope')).toBe('DECIDABLE');
     expect(asked[0]?.get('state')).toBe('HELD');
