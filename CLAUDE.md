@@ -155,7 +155,7 @@ live in `deploy/compose/`: `compose.prod.yaml` and `compose.ha.yaml` for operato
 development, demos and tests in `deploy/compose/dev/`.
 
 Pull requests carry the verification: parallel, path-filtered jobs behind the one required
-`ci-ok` check, on a branch up to date with `main`; a ready PR is merged with `gh pr merge <n> --merge` once the gate and Sonar have passed (ADR-0170, amended).
+`ci-ok` check, on a branch up to date with `main`; a ready PR is merged with `gh pr merge <n> --merge` once the gate and Sonar have passed (ADR-0278).
 `main` does not re-test. Every push to `main`
 that changes a build input is published as `sudoit1/rahdar:nightly` by `nightly.yml` that night, which also
 writes the build cache (`sudoit1/rahdar-cache`). A stable release (CalVer tag, the month tag, `:latest`, the
