@@ -1,4 +1,4 @@
-import { Suspense, type ComponentType, type ReactNode } from 'react';
+import { lazy, Suspense, type ComponentType, type ReactNode } from 'react';
 import { lazyRouteComponent } from '@tanstack/react-router';
 
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -52,13 +52,15 @@ export function lazySlot<K extends string, P extends object>(
   blockSize = '12rem',
   fallback?: ReactNode,
 ): ComponentType<P> & { preload: () => void } {
-  const Contribution = namedExport(load, exportName);
+  // React's own lazy, not the router's: a slot has its own boundary, and the router's calls `use()` in one render and not
+  // in the next when the code arrives between them, which React reports as an error.
+  const Contribution = lazy(() => load().then((module) => ({ default: module[exportName] as ComponentType<P> })));
   const LazySlot = (props: P) => (
     <Suspense fallback={fallback ?? <LoadingState label="Loading" blockSize={blockSize} />}>
       <Contribution {...props} />
     </Suspense>
   );
   // A section list calls it when the pointer reaches a link, so the code is there when it is opened.
-  LazySlot.preload = () => void Contribution.preload?.();
+  LazySlot.preload = () => void load();
   return LazySlot;
 }

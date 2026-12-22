@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQueries, useQuery } from '@tanstack/react-query';
 
 import { accessQuery, resourceAccessQuery, type AccessSummary } from './api.ts';
@@ -66,12 +66,22 @@ export function useCan() {
     asked.map((a, i) => [a.id, a.resource ? undefined : (answers[i]?.data as AccessSummary | undefined)]),
   );
 
-  // Something is asked about while a component renders, so it is requested just after the render.
+  // Something is asked about while a component renders, so it is requested just after the render: from the mount on, in
+  // the next microtask, and for a first render that is not committed yet, once it is.
+  const mounted = useRef(false);
+  const waiting = useRef<Ask[]>([]);
   function ask(request: Ask) {
     if (knownAsked.current.has(request.id)) return;
     knownAsked.current.add(request.id);
-    queueMicrotask(() => setAsked((current) => [...current, request]));
+    if (mounted.current) queueMicrotask(() => setAsked((current) => [...current, request]));
+    else waiting.current.push(request);
   }
+  useEffect(() => {
+    mounted.current = true;
+    const first = waiting.current;
+    waiting.current = [];
+    if (first.length > 0) setAsked((current) => [...current, ...first]);
+  }, []);
 
   const summary = installation.data;
   const teamAdmin = summary?.teams.some((t) => t.teamAdmin) ?? false;
