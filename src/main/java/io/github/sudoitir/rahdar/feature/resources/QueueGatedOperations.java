@@ -100,7 +100,7 @@ class QueueGatedOperations {
                     return new Effect(whole.count(), "messages", whole.identity(), whole.detail());
                 }
                 Reach reach = lifecycle.reachOfQueueDelete(p.clusterId(), p.queue());
-                return new Effect(reach.count(), "messages", reach.identity(), null);
+                return new Effect(reach.count(), "messages", reach.identity(), reach.detail());
             }
 
             @Override

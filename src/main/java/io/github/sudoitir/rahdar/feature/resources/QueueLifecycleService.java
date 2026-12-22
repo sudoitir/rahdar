@@ -402,13 +402,12 @@ public class QueueLifecycleService {
         if (found.isEmpty()) {
             throw new NotFoundException("queue", queueName);
         }
+        // The sum of some nodes would pass for the whole. An unknown count is 0, as everywhere an effect is estimated.
+        boolean known = found.stream().map(QueueLocation::messageCount).allMatch(Objects::nonNull);
         return new Reach(
-                found.stream()
-                        .map(QueueLocation::messageCount)
-                        .filter(Objects::nonNull)
-                        .mapToLong(Long::longValue)
-                        .sum(),
-                messages.identity(clusterId, queueName));
+                known ? found.stream().mapToLong(QueueLocation::messageCount).sum() : 0,
+                messages.identity(clusterId, queueName),
+                known ? null : "How many messages it holds is not known: a node has not reported its count.");
     }
 
     private Attempt<LifecycleOutcome> runDeleteQueue(
