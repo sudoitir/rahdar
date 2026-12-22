@@ -25,6 +25,7 @@ export function ConfirmAction({
   danger,
   pending,
   error,
+  waiting = false,
   returnTo,
   onConfirm,
 }: Readonly<{
@@ -36,6 +37,8 @@ export function ConfirmAction({
   danger?: boolean;
   pending: boolean;
   error: ApiError | null;
+  /** What it affects is still being read, and `children` says so: it cannot be confirmed yet, only dismissed. */
+  waiting?: boolean;
   /** Where a sign-in at the identity provider comes back to; defaults to this page. */
   returnTo?: string;
   onConfirm: () => void;
@@ -57,6 +60,7 @@ export function ConfirmAction({
       confirmLabel={confirmLabel}
       tone={danger ? 'danger' : 'default'}
       pending={pending}
+      disarmed={waiting}
       blocked={fresh ? undefined : 'Confirm it is you above first.'}
       onConfirm={onConfirm}
     />

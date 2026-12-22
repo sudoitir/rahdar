@@ -206,15 +206,15 @@ class PluginGatingIntegrationTest extends GatedAccessTestBase {
         setUp();
         String other = installedPlugin();
 
-        hold(alice, () -> administration.disable(other, false));
+        hold(alice, () -> administration.disable(other, false, false));
         assertTraits("plugin.disable", Trait.ACCESS_CONTROL);
         assertThat(installs.findById(other).orElseThrow().status()).isEqualTo(PluginInstallStatus.ACTIVE);
 
-        hold(alice, () -> administration.disable(PROVIDER, false));
+        hold(alice, () -> administration.disable(PROVIDER, false, true));
         assertTraits("plugin.disable", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
         assertThat(installs.findById(PROVIDER).orElseThrow().status()).isEqualTo(PluginInstallStatus.ACTIVE);
 
-        hold(alice, () -> administration.uninstall(PROVIDER, false));
+        hold(alice, () -> administration.uninstall(PROVIDER, false, true));
         assertTraits("plugin.uninstall", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
         hold(alice, () -> administration.enable(PROVIDER, false));
         assertTraits("plugin.enable", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
@@ -230,7 +230,7 @@ class PluginGatingIntegrationTest extends GatedAccessTestBase {
         setUp();
         String other = installedPlugin();
 
-        hold(alice, () -> administration.disable(other, true));
+        hold(alice, () -> administration.disable(other, true, false));
 
         assertTraits("plugin.disable", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
     }
@@ -369,7 +369,7 @@ class PluginGatingIntegrationTest extends GatedAccessTestBase {
         String id = plugin("gate-enable");
         people();
         String sha = activated(id, "1.0.0");
-        administration.disable(id, false);
+        administration.disable(id, false, false);
         awaitStatus(id, PluginInstallStatus.DISABLED);
         arm();
 
@@ -414,7 +414,7 @@ class PluginGatingIntegrationTest extends GatedAccessTestBase {
         activated(id, "1.0.0");
         arm();
 
-        UUID uninstall = hold(alice, () -> administration.uninstall(id, false));
+        UUID uninstall = hold(alice, () -> administration.uninstall(id, false, false));
         assertThat(installs.findById(id).orElseThrow().status()).isEqualTo(PluginInstallStatus.ACTIVE);
         approve(bob, uninstall);
         awaitState(uninstall, HeldState.SUCCEEDED);

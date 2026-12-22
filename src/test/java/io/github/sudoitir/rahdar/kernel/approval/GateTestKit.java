@@ -133,11 +133,17 @@ class GateTestKit {
         volatile VoteCheck vote = VoteCheck.allow();
         volatile RunCheck run = RunCheck.allow();
         volatile boolean enforcing = true;
+        /** Runs while Rahdar asks whether it enforces, such as to keep it waiting. */
+        volatile Runnable duringEnforcing = () -> {};
+        /** Runs in the last question before an approved request runs, after Rahdar checked that nothing changed. */
+        volatile Runnable duringRunCheck = () -> {};
+
         final AtomicInteger decisions = new AtomicInteger();
         final List<GateRequest> requests = new CopyOnWriteArrayList<>();
 
         @Override
         public boolean enforcing() {
+            duringEnforcing.run();
             return enforcing;
         }
 
@@ -155,6 +161,7 @@ class GateTestKit {
 
         @Override
         public RunCheck checkRun(HeldOperationView held, Effect now) {
+            duringRunCheck.run();
             return run;
         }
 
@@ -163,6 +170,8 @@ class GateTestKit {
             vote = VoteCheck.allow();
             run = RunCheck.allow();
             enforcing = true;
+            duringEnforcing = () -> {};
+            duringRunCheck = () -> {};
             decisions.set(0);
             requests.clear();
         }

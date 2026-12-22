@@ -5,6 +5,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicies.PolicyCreateParams;
 import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicies.PolicyDeleteParams;
 import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicies.PolicyUpdateParams;
+import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyFiles.PolicyImportParams;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
@@ -20,8 +21,8 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * The three changes of an approval policy, for the gate, and as operations that can be previewed and run by their type
- * (ADR-0282). Each could weaken the gate, so each is held as soon as there is a policy.
+ * The changes of approval policies, for the gate, and as operations that can be previewed and run by their type
+ * (ADR-0282); an import comes with a file and has an endpoint of its own. Each could weaken the gate, so each is held as soon as there is a policy.
  */
 @Configuration(proxyBeanMethods = false)
 class PolicyOperations {
@@ -84,6 +85,27 @@ class PolicyOperations {
                                         + " request is cancelled."
                                 : null),
                 policies::replay);
+    }
+
+    @Bean
+    GatedOperation<PolicyImportParams> approvalPolicyImportOperation(PolicyFiles files) {
+        return new OperationDeclaration<>(
+                ApprovalPolicies.IMPORT,
+                PolicyImportParams.class,
+                _ -> ApprovalPolicies.TRAITS,
+                _ -> OperationScope.GLOBAL,
+                p -> "Import " + p.before().size()
+                        + (p.before().size() == 1 ? " approval policy" : " approval policies"),
+                files::rows,
+                p -> new Effect(
+                        p.before().size(),
+                        UNIT,
+                        files.stateNow(p),
+                        p.first()
+                                ? "These are the first policies. From now on, changes to policies, to who may approve and to"
+                                        + " approval providers need a second person too."
+                                : "Requests that are already open keep the version that held them."),
+                files::replay);
     }
 
     private static List<DisplayRow> deleted(PolicyDeleteParams p) {

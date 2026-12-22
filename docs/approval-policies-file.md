@@ -1,0 +1,72 @@
+# Approval policies as a file
+
+`GET /api/v1/approval-policies/export` writes this file and `POST /api/v1/approval-policies/import` reads it. Write it by hand
+or with a script to bring policies from an approval plugin that cannot hand them over itself. Both need `approval:manage`.
+
+```json
+{
+  "format": "approval-policies",
+  "formatVersion": 1,
+  "exportedAt": "2026-12-22T09:30:00Z",
+  "policies": [
+    {
+      "id": "0193f0a2-5c1e-7b3a-9d40-2f6b8c1e7a55",
+      "versions": [
+        {
+          "version": 1,
+          "deleted": false,
+          "changedAt": "2026-03-01T08:00:00Z",
+          "changedById": null,
+          "changedBy": "erin",
+          "policy": {
+            "name": "Purges in production",
+            "types": ["subscription.purge"],
+            "traits": [],
+            "environmentIds": [],
+            "clusterIds": [],
+            "minCount": 0,
+            "ttlSeconds": 86400,
+            "tolerancePct": 0,
+            "mfaRequired": false
+          }
+        }
+      ]
+    }
+  ],
+  "notificationRoutes": []
+}
+```
+
+| Field | Meaning |
+| --- | --- |
+| `formatVersion` | 1. A change that an earlier release could misread raises it, and an unknown one is refused |
+| `exportedAt` | For people. An import does not read it |
+| `policies[].id` | The id the policy keeps. Open requests and audit records name it |
+| `versions[]` | Every version, in any order. The highest number is the policy. The earlier ones are its history |
+| `deleted` | The version is the policy's deletion, and `policy` is what it said until then |
+| `changedAt`, `changedBy` | When and by whom. Kept as they are |
+| `changedById` | The id of that account, when this installation knows it |
+| `policy` | What the version says, as in `POST /api/v1/approval-policies` |
+| `notificationRoutes` | Reserved for which channels are told about requests. An import says how many it passed over |
+
+## Importing
+
+```json
+{
+  "file": { "format": "approval-policies", "formatVersion": 1, "policies": [] },
+  "operationTypes": { "acme-approvals:policy.*": "approval-policy.*" },
+  "managePermission": "acme-approvals:manage",
+  "leaveOutInvalid": false
+}
+```
+
+- **`?dryRun=true` says what would happen** to each policy and which roles would get a permission.
+- **While a plugin decides, the policies wait** until it is disabled or uninstalled. Roles with the plugin's approver permission
+  get `approval:decide`, and those with `managePermission` get `approval:manage`. That needs `user:admin` as well.
+  `DELETE /api/v1/approval-policies/hand-over` forgets all of it, and needs `user:admin` when roles got something.
+- **Without a plugin** it is a change of policies like any other. Once there is a policy, a second person approves it.
+- **`operationTypes`** translates what the plugin called its own operations. An entry replaces exactly that text in `types`.
+- **The same file again changes nothing.** A version that is here and says something else is refused.
+- **Limits:** 500 policies and 10,000 versions, with what waits already, and version numbers up to 1,000,000.
+- **One policy that cannot be taken holds back all,** unless `leaveOutInvalid` is true.
+- A request that waits for approval holds at most 64 KiB. Import a longer history in parts, the newest versions first.

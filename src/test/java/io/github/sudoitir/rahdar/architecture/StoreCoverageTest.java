@@ -102,6 +102,13 @@ class StoreCoverageTest extends PostgresIntegrationTest {
             Map.entry(
                     "approval_policy_version",
                     "configuration: one row per change of an approval policy, kept because requests name the version that held them"),
+            Map.entry(
+                    "approval_policy_staged",
+                    "configuration: what a plugin handed over, moved to the policies or deleted when that is over"),
+            Map.entry("approval_hand_over", "a single row while policies wait to take over from a plugin"),
+            Map.entry(
+                    "approval_hand_over_grant",
+                    "configuration: at most two rows per role, deleted when the hand-over is over"),
             Map.entry("commit_counter", "a single row: what a transaction id is raised by to make a position"),
             Map.entry("commit_counter_break", "written once, by the upgrade: one row per earlier restore it found"),
             Map.entry("audit_feed_state", "a single row: when the trail is complete from"),
