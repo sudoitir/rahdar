@@ -1,0 +1,81 @@
+.lane {
+  display: flex;
+  align-items: center;
+  block-size: var(--as-row-h);
+}
+
+.clock[data-loud='false'] {
+  color: var(--as-text-dimmed);
+}
+
+.clock[data-trouble] {
+  color: var(--as-warning);
+  font-weight: var(--as-font-weight-medium);
+}
+
+/* One line: what stands after the name wraps under it, out of sight, where no useful part of it fits. */
+.name {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.25rem;
+  max-block-size: var(--as-row-h);
+  overflow: hidden;
+  font-family: var(--as-font-name);
+  font-variant-numeric: slashed-zero;
+  font-weight: var(--as-font-weight-medium);
+}
+
+.dim {
+  color: var(--as-text-dimmed);
+  font-weight: var(--as-font-weight-regular);
+}
+
+.own,
+.dim[data-shrinks] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.own {
+  max-inline-size: 100%;
+}
+
+/* As wide as it is, and no narrower than a useful part of it: it wraps by its least width, not by its whole. */
+.dim[data-shrinks] {
+  flex: 1 1 0;
+  max-inline-size: max-content;
+}
+
+/* The owner reads as the other cells do, and as a link once it is pointed at. */
+.owner span,
+.owner a {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+}
+
+.owner a:is(:hover, :focus-visible) {
+  text-decoration: underline;
+}
+
+/* The scale of the drawn column, in the place of its name. */
+.scale {
+  display: flex;
+  align-items: center;
+  block-size: var(--as-row-h);
+}
+
+.scale > span {
+  flex: 1;
+}
+
+/* One bar of controls over the grid. */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+  inline-size: 100%;
+}

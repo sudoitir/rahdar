@@ -5,20 +5,18 @@ import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.MetricNodeSerie
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.MetricPoint;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.MetricSeries;
 import io.github.sudoitir.rahdar.feature.metrics.web.MetricViews.MetricSeriesResponse;
-import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleRegistry;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
-import io.github.sudoitir.rahdar.platform.scrape.MetricSampleStore;
-import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.Bucket;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.NodeBucket;
 import io.github.sudoitir.rahdar.platform.scrape.MetricWindow;
 import io.github.sudoitir.rahdar.platform.scrape.MetricWindow.Window;
 import io.github.sudoitir.rahdar.platform.scrape.PluginMetrics;
+import io.github.sudoitir.rahdar.platform.scrape.SeriesHistory;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -57,21 +55,18 @@ public class MetricQueryService {
     /** The one split there is. */
     public static final String SPLIT_BY_NODE = "NODE";
 
-    private final MetricSamples repository;
-    private final LifecycleRegistry lifecycle;
+    private final SeriesHistory history;
     private final ClusterAccessGuard clusterAccess;
     private final ClusterDirectory directory;
     private final PluginMetrics pluginMetrics;
 
     public MetricQueryService(
-            MetricSamples repository,
-            LifecycleRegistry lifecycle,
+            SeriesHistory history,
             ClusterAccessGuard clusterAccess,
             ClusterDirectory directory,
             PluginMetrics pluginMetrics) {
         this.pluginMetrics = pluginMetrics;
-        this.repository = repository;
-        this.lifecycle = lifecycle;
+        this.history = history;
         this.clusterAccess = clusterAccess;
         this.directory = directory;
     }
@@ -86,9 +81,9 @@ public class MetricQueryService {
         requireValid(metrics, query.resource(), splitBy);
         String subjectName = query.resource() == null ? null : query.resource().name();
 
-        Window requested = window(query.from(), to, query.requestedStep());
+        Window requested = history.window(query.from(), to, query.requestedStep());
         List<ClusterNode> nodes = splitBy == null ? List.of() : directory.nodes(clusterId);
-        Window window = splitBy == null ? requested : splitWindow(requested, to, nodes.size());
+        Window window = splitBy == null ? requested : splitWindow(query, nodes.size());
 
         List<MetricSeries> series = metrics.stream()
                 .map(metric -> buildSeries(clusterId, metric, subjectName, window.from(), to, window.step()))
@@ -142,17 +137,13 @@ public class MetricQueryService {
     }
 
     /** The step widens until every node's series together stays within the point bound. */
-    private static Window splitWindow(Window window, Instant to, int nodeCount) {
+    private Window splitWindow(MetricQuery query, int nodeCount) {
         int drawn = Math.clamp(nodeCount, 1, MAX_SPLIT_NODES);
-        long splitStep = Duration.between(window.from(), to)
-                .multipliedBy(drawn)
-                .dividedBy(MAX_SPLIT_POINTS)
-                .plusSeconds(1)
-                .getSeconds();
-        if (window.step().toSeconds() < splitStep) {
-            return new Window(window.from(), Duration.ofSeconds(splitStep), true);
-        }
-        return window;
+        return history.window(
+                query.from(),
+                query.to(),
+                query.requestedStep(),
+                Math.min(MetricWindow.MAX_POINTS, MAX_SPLIT_POINTS / drawn));
     }
 
     /**
@@ -173,9 +164,9 @@ public class MetricQueryService {
         if (subject == null || subject.isBlank()) {
             throw new IllegalArgumentException("subject is required");
         }
-        Window window = window(from, to, requestedStep);
+        Window window = history.window(from, to, requestedStep);
         List<MetricPoint> points =
-                repository.pluginSeries(clusterId, metric, subject, window.from(), to, window.step()).stream()
+                history.pluginSeries(clusterId, metric, subject, window.from(), to, window.step()).stream()
                         .map(b -> new MetricPoint(b.ts(), b.value(), b.peak()))
                         .toList();
         return new MetricSeriesResponse(
@@ -184,14 +175,6 @@ public class MetricQueryService {
                 window.step().toString(),
                 window.truncated(),
                 List.of(new MetricSeries(metric, GAUGE, declared.metric().unit(), points)));
-    }
-
-    private Window window(Instant from, Instant to, Duration requestedStep) {
-        return MetricWindow.clamp(
-                from,
-                to,
-                requestedStep,
-                lifecycle.retention(MetricSampleStore.ID).orElseThrow());
     }
 
     private record Split(List<MetricNodeSeries> nodes, boolean clamped) {}
@@ -242,9 +225,8 @@ public class MetricQueryService {
     /** In the order the nodes first appear, so equal names keep a stable order after the sort. */
     private Map<UUID, List<MetricPoint>> pointsByNode(
             UUID clusterId, String metric, String subjectName, Instant from, Instant to, Duration step) {
-        List<NodeBucket> buckets = GAUGE_METRICS.contains(metric)
-                ? repository.gaugeSeriesByNode(clusterId, metric, subjectName, from, to, step)
-                : repository.rateSeriesByNode(clusterId, metric, subjectName, from, to, step);
+        List<NodeBucket> buckets =
+                history.seriesByNode(GAUGE_METRICS.contains(metric), clusterId, metric, subjectName, from, to, step);
         Map<UUID, List<MetricPoint>> byNode = new LinkedHashMap<>();
         for (NodeBucket b : buckets) {
             byNode.computeIfAbsent(b.nodeId(), k -> new ArrayList<>())
@@ -261,9 +243,7 @@ public class MetricQueryService {
     private MetricSeries buildSeries(
             UUID clusterId, String metric, String subjectName, Instant from, Instant to, Duration step) {
         boolean isGauge = GAUGE_METRICS.contains(metric);
-        List<Bucket> buckets = isGauge
-                ? repository.gaugeSeries(clusterId, metric, subjectName, from, to, step)
-                : repository.rateSeries(clusterId, metric, subjectName, from, to, step);
+        List<Bucket> buckets = history.series(isGauge, clusterId, metric, subjectName, from, to, step);
         List<MetricPoint> points = buckets.stream()
                 .map(b -> new MetricPoint(b.ts(), b.value(), b.peak()))
                 .toList();

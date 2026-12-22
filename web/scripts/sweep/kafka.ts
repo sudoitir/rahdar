@@ -29,6 +29,13 @@ export async function clickShown(page: Page, name: string) {
 }
 export const dialogOf = (page: Page) => page.getByRole('dialog');
 
+/** Opens the menu over a subscription's messages, and presses the item of this name in it when one is given. */
+async function pressAction(page: Page, name?: string) {
+  await press(page, 'Actions');
+  await page.getByRole('menu', { name: 'Actions' }).waitFor();
+  if (name) await page.getByRole('menuitem', { name }).click();
+}
+
 /** Opens the produce dialog of the topic's message page. */
 const openProduce = async (page: Page) => {
   await press(page, 'Produce');
@@ -905,11 +912,11 @@ export const KAFKA_ROUTES: RouteSpec[] = [
           await settle(page);
         },
       },
-      { id: 'selector-disabled-actions', act: (page) => press(page, 'By selector…') },
+      { id: 'selector-disabled-actions', act: (page) => pressAction(page) },
       {
         id: 'purge-refused-members',
         act: async (page) => {
-          await press(page, 'Purge subscription');
+          await pressAction(page, 'Purge subscription…');
           await dialogOf(page).waitFor();
           await page.waitForTimeout(1000);
         },
@@ -941,7 +948,7 @@ export const KAFKA_ROUTES: RouteSpec[] = [
             {},
             isRun,
           );
-          await press(page, 'Purge subscription');
+          await pressAction(page, 'Purge subscription…');
           await dialogOf(page).waitFor();
           await page.waitForTimeout(1000);
           await holdConfirm(page, 'Skip 1,200 records');
@@ -962,7 +969,7 @@ export const KAFKA_ROUTES: RouteSpec[] = [
             isDryRun,
           );
           await stubCall(page, 'POST', /:purge$/, answer.status, answer.json, answer.headers, isRun);
-          await press(page, 'Purge subscription');
+          await pressAction(page, 'Purge subscription…');
           await dialogOf(page).waitFor();
           await page.waitForTimeout(1000);
           await holdConfirm(page, 'Skip 1,200 records');
@@ -1553,7 +1560,7 @@ const REDRIVE = {
 
 /** Opens the copy dialog of the topic's page and chooses a target, which the destinations list offers. */
 async function chooseCopyTarget(page: Page) {
-  await clickShown(page, 'Copy to topic…');
+  await pressAction(page, 'Copy to topic…');
   const dialog = dialogOf(page);
   await dialog.waitFor();
   await dialog.getByLabel(/Target topic/).click();
@@ -1564,14 +1571,14 @@ const KAFKA_COPY_SCENES: Scene[] = [
   {
     id: 'copy-dialog',
     act: async (page) => {
-      await clickShown(page, 'Copy to topic…');
+      await pressAction(page, 'Copy to topic…');
       await dialogOf(page).waitFor();
     },
   },
   {
     id: 'copy-needs-a-topic',
     act: async (page) => {
-      await clickShown(page, 'Copy to topic…');
+      await pressAction(page, 'Copy to topic…');
       await dialogOf(page).waitFor();
       await press(page, 'Preview');
       await page.waitForTimeout(500);

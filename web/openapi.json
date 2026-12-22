@@ -30561,7 +30561,7 @@
           "schema" : {
             "type" : "string",
             "default" : "1h",
-            "enum" : [ "15m", "1h", "6h", "24h", "7d" ]
+            "enum" : [ "15m", "1h", "6h", "24h", "7d", "30d", "90d", "13mo" ]
           }
         } ],
         "responses" : {
@@ -32326,6 +32326,24 @@
         }, {
           "name" : "partition",
           "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "description" : "The page of the browse the message was listed on, for a queue whose broker cannot find a message by its id. Without page and size only the first messages of the queue are searched.",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "description" : "The page size of that browse.",
           "required" : false,
           "schema" : {
             "type" : "integer",
@@ -53377,11 +53395,16 @@
           },
           "nodesPresent" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "How many nodes the figures cover: the ones that hold the subscription, or every node when clusterWide."
           },
           "nodesTotal" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "clusterWide" : {
+            "type" : "boolean",
+            "description" : "True when the system answers for the cluster as a whole, so the figures belong to no node in particular; perNode then names only the node they are filed under."
           },
           "paused" : {
             "type" : "boolean",
@@ -53413,7 +53436,7 @@
             "description" : "True when this is a known dead-letter queue, false when the cluster's dead-letter destinations are known and it is not one, absent while they are not known."
           }
         },
-        "required" : [ "allowedActions", "backlog", "durable", "id", "kind", "kindLabel", "name", "nativeAttributes", "nodesPresent", "nodesTotal", "paused", "perNode", "totalConsumerCount", "totalDeliveringCount", "totalScheduledCount" ]
+        "required" : [ "allowedActions", "backlog", "clusterWide", "durable", "id", "kind", "kindLabel", "name", "nativeAttributes", "nodesPresent", "nodesTotal", "paused", "perNode", "totalConsumerCount", "totalDeliveringCount", "totalScheduledCount" ]
       },
       "TeamRef" : {
         "type" : "object",
@@ -55206,7 +55229,7 @@
         "properties" : {
           "range" : {
             "type" : "string",
-            "enum" : [ "15m", "1h", "6h", "24h", "7d" ]
+            "enum" : [ "15m", "1h", "6h", "24h", "7d", "30d", "90d", "13mo" ]
           },
           "from" : {
             "type" : "string",
@@ -57905,7 +57928,8 @@
             "type" : [ "string", "null" ]
           },
           "bodyTruncated" : {
-            "type" : "boolean"
+            "type" : "boolean",
+            "description" : "Whether bodyPreview is only the start of the body: the list cut it, or the broker did."
           },
           "propertyCount" : {
             "type" : "integer",
@@ -59150,9 +59174,13 @@
           "truncated" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "clusterWide" : {
+            "type" : "boolean",
+            "description" : "True when the system answers for the cluster as a whole, so what waits belongs to no node in particular."
           }
         },
-        "required" : [ "items", "state", "truncated" ]
+        "required" : [ "clusterWide", "items", "state", "truncated" ]
       },
       "OverviewSourceStatus" : {
         "type" : "object",
@@ -61053,7 +61081,7 @@
           },
           "verdict" : {
             "type" : "string",
-            "description" : "One of INSUFFICIENT_DATA, PAUSED, NO_CONSUMERS, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY."
+            "description" : "One of PAUSED, NO_CONSUMERS, INSUFFICIENT_DATA, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY."
           },
           "severity" : {
             "type" : "integer",
@@ -61072,8 +61100,9 @@
             "type" : [ "string", "null" ]
           },
           "depth" : {
-            "type" : "integer",
-            "format" : "int64"
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "What waits; null when the system gave no backlog."
           },
           "consumers" : {
             "type" : "integer",

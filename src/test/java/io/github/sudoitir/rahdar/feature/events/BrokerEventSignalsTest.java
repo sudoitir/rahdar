@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.notification.EventTypes;
 import io.github.sudoitir.rahdar.feature.events.web.EventViews.BrokerEventPageView;
 import io.github.sudoitir.rahdar.feature.events.web.EventViews.BrokerEventView;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
@@ -74,6 +75,15 @@ class BrokerEventSignalsTest {
         verify(events).page(any(), query.capture());
         assertThat(query.getValue().size()).isEqualTo(10);
         assertThat(query.getValue().page()).isEqualTo(1);
+        // Left out by the read, not after it: a page of deliveries would otherwise hold no news at all.
+        assertThat(query.getValue().except())
+                .contains(EventTypes.MESSAGE_DELIVERED, EventTypes.MESSAGE_EXPIRED, EventTypes.CHANNEL_OPENED)
+                .doesNotContain(
+                        EventTypes.CLIENT_DISCONNECTED,
+                        EventTypes.CONSUMER_DETACHED,
+                        EventTypes.CONSUMER_SLOW,
+                        EventTypes.RESOURCE_CREATED,
+                        EventTypes.RESOURCE_DELETED);
     }
 
     @Test

@@ -45,11 +45,19 @@ export const keys = {
     node?: string,
     filter?: string,
     partition?: number,
-  ) => clusterKey(id, 'subscriptions', subscriptionName, 'messages', messageId, { node, filter, partition }),
+    listedOn?: ListedOn,
+  ) =>
+    clusterKey(id, 'subscriptions', subscriptionName, 'messages', messageId, { node, filter, partition, ...listedOn }),
   messages: (id: string, subscriptionName: string, params: MessageBrowseParams = {}) =>
     clusterKey(id, 'subscriptions', subscriptionName, 'messages', params),
   topic: (id: string, topic: string) => clusterKey(id, topic),
 };
+
+/** The page of a queue a message was listed on, which is where it is looked for when the broker cannot find it by its id. */
+export interface ListedOn {
+  page: number;
+  size: number;
+}
 
 export interface MessageBrowseParams {
   node?: string;
@@ -115,16 +123,21 @@ export function useMessageDetail(
    * cluster's subscription kind, which is the wrong resource for a topic.
    */
   resourceId?: string,
+  listedOn?: ListedOn,
 ): UseQueryResult<MessageDetailView, ApiError> {
   const ids = useRoleIds(clusterId);
   const addressed = resourceId || subscriptionName;
   return useQuery({
-    queryKey: keys.message(clusterId, addressed, messageId ?? 'none', node, filter, partition),
+    queryKey: keys.message(clusterId, addressed, messageId ?? 'none', node, filter, partition, listedOn),
     queryFn: () => {
       const sp = new URLSearchParams();
       if (node) sp.set('node', node);
       if (filter) sp.set('filter', filter);
       if (partition !== undefined) sp.set('partition', String(partition));
+      if (listedOn) {
+        sp.set('page', String(listedOn.page));
+        sp.set('size', String(listedOn.size));
+      }
       const qs = sp.toString();
       const query = qs ? `?${qs}` : '';
       const id = resourceId || ids.subscription(subscriptionName);

@@ -115,6 +115,8 @@ describe('how a subscription stands', () => {
     [{ verdict: 'STALLED', net: 0 }, 'Stalled'],
     [{ consumers: 0, kind: 'kafka.group-topic' }, 'No members'],
     [{ waiting: 0, consumers: 0 }, 'Empty'],
+    // A log keeps its records: a group with no lag has read them, and the topic is not empty.
+    [{ waiting: 0, consumers: 0, kind: 'kafka.group-topic' }, 'Caught up'],
     [{ paused: true }, 'Paused'],
   ])('%j is said as %s', (over, words) => {
     expect(clockOf(stand(over)).words).toBe(words);
@@ -232,6 +234,13 @@ describe('what needs the operator', () => {
       'payments has not been read yet',
       'Backlog growing, on payments',
     ]);
+  });
+
+  it('names a finding of the setup review in words, with the node it is on, and never by its code', () => {
+    const found = alert({ seq: 1, subjectKey: 'setup:CLUSTER_STRANDED_MESSAGES:node:n1', ruleName: 'Setup risk' });
+    const [trouble] = troubleOf([cluster({ nodeNames: new Map([['n1', 'a1']]) })], [found]);
+    expect(trouble).toMatchObject({ name: 'Cluster stranded messages', on: 'a1', fact: 'Setup risk' });
+    expect(trouble.silent).toBeUndefined();
   });
 
   it('names an alert on a node that answers, and one on a subscription no list holds', () => {

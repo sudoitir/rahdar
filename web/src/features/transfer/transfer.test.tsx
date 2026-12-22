@@ -1,10 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Menu } from '@mantine/core';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import { useActionHost } from '../../kernel/actions/hostContext.ts';
 import { notify } from '../../ui/notify.ts';
 import type { MessageSelection } from '../../kernel/slots.ts';
 import type { OrphanView, TransferRunView } from './api.ts';
@@ -29,22 +31,31 @@ const { TransfersView } = await import('./TransfersView.tsx');
 
 const ALL: MessageSelection = { kind: 'all' };
 
+/** The items in an open menu, as the messages screen shows them. */
 function Actions({ selection = ALL, total = 1200 }: { selection?: MessageSelection; total?: number | null }) {
+  const host = useActionHost();
   return (
-    <TransferActions
-      clusterId="c1"
-      subscription={{ id: 'artemis.queue/orders', kind: 'artemis.queue', name: 'orders' }}
-      node="n1"
-      selection={selection}
-      total={total}
-      clear={() => {}}
-    />
+    <Menu defaultOpened>
+      <Menu.Target>
+        <button type="button">Actions</button>
+      </Menu.Target>
+      <Menu.Dropdown>
+        <TransferActions
+          clusterId="c1"
+          subscription={{ id: 'artemis.queue/orders', kind: 'artemis.queue', name: 'orders' }}
+          node="n1"
+          selection={selection}
+          total={total}
+          clear={() => {}}
+          host={host}
+        />
+      </Menu.Dropdown>
+    </Menu>
   );
 }
 
 async function openDialog(user: ReturnType<typeof userEvent.setup>, label = 'Transfer…') {
-  await waitFor(() => expect(screen.getByRole('button', { name: label })).toBeEnabled());
-  await user.click(screen.getByRole('button', { name: label }));
+  await user.click(await screen.findByRole('menuitem', { name: label }));
   return screen.findByRole('dialog');
 }
 
@@ -54,19 +65,20 @@ describe('TransferActions', () => {
     const user = userEvent.setup();
     renderWithProviders(<Actions />);
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Transfer…' })).toBeDisabled());
-    await user.click(screen.getByRole('button', { name: 'Why transferring these messages is unavailable' }));
-    expect(await screen.findByText(/Browse messages/)).toBeInTheDocument();
+    const item = await screen.findByRole('menuitem', { name: /^Transfer…/ });
+    await waitFor(() => expect(item).toHaveAttribute('aria-disabled', 'true'));
+    await user.click(item);
+    const why = await screen.findByRole('dialog', { name: 'Why transferring these messages is unavailable' });
+    expect(why).toHaveTextContent('Browse messages');
   });
 
   it('says an empty subscription is why there is nothing to transfer', async () => {
     server.use(meHandler(), ...clusterHandlers());
     renderWithProviders(<Actions total={0} />);
 
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Transfer…' })).toBeDisabled());
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'Why transferring these messages is unavailable' }));
-    expect(await screen.findByText(/no messages to transfer/)).toBeInTheDocument();
+    const item = await screen.findByRole('menuitem', { name: /^Transfer…/ });
+    await waitFor(() => expect(item).toHaveAttribute('aria-disabled', 'true'));
+    expect(item).toHaveAccessibleDescription(/no messages to transfer/);
   });
 });
 
@@ -276,21 +288,16 @@ describe('TransferDialog', () => {
     expect(within(dialog).getByText(/Nothing was moved\./)).toBeInTheDocument();
   });
 
-  it('takes focus, closes on Escape and hands focus back to the button that opened it', async () => {
+  it('takes focus and closes on Escape', async () => {
     server.use(meHandler(), ...clusterHandlers());
     const user = userEvent.setup();
     renderWithProviders(<Actions />);
 
-    const trigger = await screen.findByRole('button', { name: 'Transfer…' });
-    await waitFor(() => expect(trigger).toBeEnabled());
-    await user.click(trigger);
-
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await openDialog(user);
     await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    await waitFor(() => expect(trigger).toHaveFocus());
   });
 });
 

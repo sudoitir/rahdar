@@ -8,7 +8,7 @@ import { createServer } from 'vite';
 import { NOW_ISO, type ScreenName } from '../src/test/captures/screens.ts';
 
 /**
- * Photographs four screens of the real application, in light and dark, over the one dataset of
+ * Photographs five screens of the real application, in light and dark, over the one dataset of
  * `src/test/captures/data.ts`, with no backend:
  *
  *   npm run captures -- <outDir> [screen | screen-state | states ...]
@@ -17,7 +17,7 @@ import { NOW_ISO, type ScreenName } from '../src/test/captures/screens.ts';
  * `<screen>-<scheme>-full.png` with all of it. It fails on a request the dataset does not answer, on an uncaught error
  * and on a console error.
  *
- * Besides the four screens it photographs their states (`STATES`): a healthy estate, narrow windows, 200% zoom, a
+ * Besides the five screens it photographs their states (`STATES`): a healthy estate, narrow windows, 200% zoom, a
  * paused page, and what the pointer and the keyboard bring up. A screen's name takes the screen, `<screen>-<state>` one
  * state, `states` all.
  */
@@ -34,8 +34,8 @@ interface State {
   act?: (page: Page) => Promise<unknown>;
 }
 
-const EVERY = ['dashboard', 'overview', 'subscriptions', 'messages'] as const;
-const LISTS = ['subscriptions', 'messages'] as const;
+const EVERY = ['dashboard', 'overview', 'subscriptions', 'messages', 'queue'] as const;
+const LISTS = ['subscriptions', 'messages', 'queue'] as const;
 const rowNamed = (page: Page, n: number) => page.getByRole('grid').getByRole('row').nth(n);
 
 const STATES: Record<string, State> = {
@@ -63,7 +63,7 @@ const STATES: Record<string, State> = {
       page.getByRole('heading', { name: 'Also waiting' }).evaluate((el) => el.scrollIntoView({ block: 'center' })),
   },
   paused: {
-    screens: ['subscriptions', 'messages'],
+    screens: LISTS,
     act: (page) => page.getByRole('button', { name: 'Pause auto-refresh' }).click(),
   },
   hover: { screens: LISTS, act: (page) => rowNamed(page, 7).hover() },
@@ -80,7 +80,7 @@ const STATES: Record<string, State> = {
       for (let i = 0; i < 3; i += 1) await page.keyboard.press('Tab');
     },
   },
-  row: { screens: ['messages'], act: (page) => rowNamed(page, 8).getByRole('rowheader').click() },
+  row: { screens: LISTS, act: (page) => rowNamed(page, 8).getByRole('rowheader').click() },
   selected: {
     screens: LISTS,
     act: async (page) => {
@@ -98,6 +98,18 @@ const STATES: Record<string, State> = {
         .getByRole('button', { name: /^Actions for/ })
         .click();
     },
+  },
+  actions: {
+    screens: ['messages', 'queue'],
+    act: (page) => page.getByRole('button', { name: 'Actions', exact: true }).click(),
+  },
+  filter: {
+    screens: ['messages'],
+    act: (page) => page.getByRole('textbox', { name: 'Filter (SQL WHERE)' }).focus(),
+  },
+  sorted: {
+    screens: ['subscriptions'],
+    act: (page) => page.getByRole('grid').getByRole('button', { name: 'Name' }).click(),
   },
   dialog: {
     screens: ['subscriptions'],

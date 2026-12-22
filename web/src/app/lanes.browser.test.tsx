@@ -33,6 +33,16 @@ afterEach(async () => {
   await page.viewport(1920, 1080);
 });
 
+/** Answers with other names in place of the captured ones: how long they are decides what a layout does with them. */
+function renamed(names: Record<string, string>) {
+  vi.stubGlobal('fetch', (input: RequestInfo | URL) => {
+    const body = answer(new URL(input instanceof Request ? input.url : String(input), location.origin));
+    let text = JSON.stringify(body);
+    for (const [from, to] of Object.entries(names)) text = text.replaceAll(from, to);
+    return Promise.resolve(new Response(text, { headers: { 'Content-Type': 'application/json' } }));
+  });
+}
+
 async function open(at: 'dashboard' | 'overview', width: number, scheme: Scheme = 'light') {
   await page.viewport(width, 900);
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -60,7 +70,7 @@ it('keeps the cluster and both rates of every row at 200% zoom', async () => {
   const words = seen(cluster.closest('li')!).map((t) => t.replaceAll('\u00a0', ' '));
   expect(words).toEqual(expect.arrayContaining(['ActiveMQ Artemis', '≥ 761.5', '≥ 633.8', '5 of 6 answer']));
   // What else waits says on which cluster, and what it reads.
-  expect(seen(rowOf('sessions'))).toContain('events, on page-views');
+  expect(seen(rowOf('sessions'))).toEqual(expect.arrayContaining(['events', ', on page-views']));
   expect(main.scrollWidth).toBeLessThanOrEqual(main.clientWidth);
 });
 
@@ -91,6 +101,51 @@ it('names the subscription in trouble once over the lanes of the nodes, and leav
 
   const inFlight = screen.getByText('in flight').closest('dl')!;
   expect(box(inFlight).top - box(nodes).bottom).toBeLessThan(16);
+});
+
+it('writes every name of a node whole, without the port they share, and clear of the lane', async () => {
+  renamed({
+    'payments-a1': 'artemis-primary:61616',
+    'payments-a2': 'artemis-primary-backup:61616',
+    'payments-b1': 'artemis-secondary:61616',
+    'payments-b2': 'artemis-secondary-backup:61616',
+    'payments-c1': 'artemis-tertiary:61616',
+    'payments-c2': 'artemis-tertiary-backup:61616',
+  });
+  await open('overview', WIDE);
+  const nodes = screen.getByRole('list', { name: 'Nodes' });
+  const link = within(nodes).getByRole('link', { name: 'artemis-secondary-backup:61616' });
+  expect(link.innerText).toBe('artemis-secondary-backup');
+  const node = link.parentElement!;
+  const lane = node.closest('li')!.querySelector('svg[role="img"]')!;
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  expect(node.innerText).toContain('no answer');
+  // Nothing is cut: every line of it is inside its box, and that ends before the lane.
+  for (const line of range.getClientRects()) expect(line.right).toBeLessThanOrEqual(box(lane).left - 8);
+  for (let el: HTMLElement | null = link; el && el !== nodes; el = el.parentElement) {
+    expect(getComputedStyle(el).overflow).toBe('visible');
+  }
+});
+
+it.each([
+  ['overview', WIDE],
+  ['overview', 1280],
+  ['dashboard', WIDE],
+  ['dashboard', 1280],
+] as const)('says beside a name a useful part of where it is, or nothing: %s at %i px', async (at, width) => {
+  renamed({ '"destination":"artemis.address/': '"destination":"artemis.address/ORDERS.events.' });
+  const main = await open(at, width);
+  const beside = [...main.querySelectorAll<HTMLElement>('li a + span[style*="ch"]')];
+  expect(beside.length).toBeGreaterThan(0);
+  for (const el of beside) {
+    const line = box(el.parentElement!);
+    const drawn = box(el).top < line.bottom - 2;
+    const enough = Math.min(el.scrollWidth, 40);
+    if (drawn) expect(Math.min(box(el).right, line.right) - box(el).left).toBeGreaterThanOrEqual(enough);
+    // Wherever it is not drawn whole, the line still says it.
+    expect(el.parentElement!.title).toContain(el.textContent);
+  }
 });
 
 it('draws the sign of a figure that is not exact lighter and smaller than the figure', async () => {

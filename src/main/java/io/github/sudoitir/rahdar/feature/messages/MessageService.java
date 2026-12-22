@@ -69,6 +69,7 @@ import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.LogPage;
 import io.github.sudoitir.rahdar.platform.broker.MessageExpiry;
 import io.github.sudoitir.rahdar.platform.broker.MessageKind;
+import io.github.sudoitir.rahdar.platform.broker.MessageLookup;
 import io.github.sudoitir.rahdar.platform.broker.SendInDoubtException;
 import io.github.sudoitir.rahdar.platform.broker.SendNames;
 import io.github.sudoitir.rahdar.platform.broker.SentMessages;
@@ -124,6 +125,9 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 public class MessageService {
 
     static final int BROKER_PAGE_CAP = BrokerMessages.PAGE_CAP;
+
+    /** The most characters of a body a list row carries; the message itself carries the rest. */
+    static final int PREVIEW_CHARS = 200;
 
     private static final String BROWSE_CAPABILITY = "messages.browse";
     private static final String LOG_NOTE =
@@ -1075,10 +1079,31 @@ public class MessageService {
                         : messages.queueId(clusterId, targetQueue).format());
     }
 
+    /** One message among the first the queue holds on the node. */
     public MessageDetailView detail(UUID clusterId, String queueName, String messageId, UUID nodeId, String filter) {
+        return detail(clusterId, queueName, messageId, nodeId, filter, 1, BROKER_PAGE_CAP);
+    }
+
+    /**
+     * One message, expanded. A system that can select a message by its id is asked for that message; on any other it is
+     * looked for on the page of the browse it was listed on. Either way one bounded page is read.
+     */
+    public MessageDetailView detail(
+            UUID clusterId,
+            String queueName,
+            String messageId,
+            UUID nodeId,
+            String filter,
+            int page,
+            int requestedSize) {
         clusterAccess.requireResource(clusterId, ResourceRef.subscription(queueName), MessagePermissions.MESSAGE_READ);
         ResolvedQueue resolved = resolve(clusterId, queueName, nodeId);
-        BrowsePage result = messages.browse(clusterId, resolved.node().getId(), queueName, 1, BROKER_PAGE_CAP, filter);
+        UUID node = resolved.node().getId();
+        BrowsePage result = extensions
+                .forCluster(clusterId, MessageLookup.class)
+                .map(lookup -> messages.browse(clusterId, node, queueName, 1, 1, lookup.selectorOf(messageId)))
+                .orElseGet(() -> messages.browse(
+                        clusterId, node, queueName, page, Math.min(requestedSize, BROKER_PAGE_CAP), filter));
         BrowsedMessage message = result.messages().stream()
                 .filter(m -> m.messageId().equals(messageId))
                 .findFirst()
@@ -1086,7 +1111,7 @@ public class MessageService {
         GovernContext context = contentPolicy.context(clusterId, resolved.address(), queueName);
         GovernedMessage governed = contentPolicy.govern(context, content(message));
         clearViews.recordClear(context, "MESSAGE", queueName + "/" + messageId, List.of(governed));
-        return toDetail(message, governed, resolved.node().getId());
+        return toDetail(message, governed, node);
     }
 
     /**
@@ -2103,7 +2128,7 @@ public class MessageService {
                 g.headers().get(GROUP_ID),
                 g.headers().get(CORRELATION_ID),
                 preview(body),
-                m.bodyTruncated(),
+                m.bodyTruncated() || (body != null && body.length() > PREVIEW_CHARS),
                 partition == null ? m.propertyCount() : 0,
                 GovernanceViews.redactions(g),
                 tombstone,
@@ -2139,10 +2164,10 @@ public class MessageService {
     }
 
     private static String preview(String body) {
-        if (body == null || body.length() <= 200) {
+        if (body == null || body.length() <= PREVIEW_CHARS) {
             return body;
         }
-        return body.substring(0, 200);
+        return body.substring(0, PREVIEW_CHARS);
     }
 
     private static MessageDetailView toDetail(BrowsedMessage m, GovernedMessage g, UUID node) {

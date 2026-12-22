@@ -1,39 +1,41 @@
-import { Button, Menu } from '@mantine/core';
 import { IconDownload } from '@tabler/icons-react';
 
+import { useActionHost } from '../../kernel/actions/hostContext.ts';
+import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { download } from '../../ui/download.ts';
-import { ICON } from '../../ui/icons.ts';
+import { MenuSection } from './ActionsMenu.tsx';
 import { exportName, toCsv, toJson, type ExportRecord } from './exportPage.ts';
 
-/** Export the records in view as CSV or JSON, and say what the file holds. The menu stays enabled so its reason can be read. */
-export function ExportMenu({ records, topic }: Readonly<{ records: ExportRecord[]; topic: string }>) {
-  const none = records.length === 0;
-  const shown = `${records.length.toLocaleString('en-US')} record${records.length === 1 ? '' : 's'}`;
+const NONE: GateVerdict = { kind: 'blocked', reason: 'No records are shown to export.' };
+
+/** Exports the records in view as CSV or JSON, and says what the file holds. With none the items stay and say why. */
+export function ExportItems({ records, topic }: Readonly<{ records: ExportRecord[]; topic: string }>) {
+  const host = useActionHost();
+  const count = records.length;
+  const formats = [
+    { name: 'CSV', extension: 'csv', type: 'text/csv;charset=utf-8', write: toCsv },
+    { name: 'JSON', extension: 'json', type: 'application/json;charset=utf-8', write: toJson },
+  ] as const;
   return (
-    <Menu position="bottom-end" withinPortal>
-      <Menu.Target>
-        <Button size="xs" variant="default" leftSection={<IconDownload size={ICON.sm} aria-hidden />}>
-          Export
-        </Button>
-      </Menu.Target>
-      <Menu.Dropdown>
-        <Menu.Label>
-          {none ? 'No records are shown to export.' : `Writes the ${shown} shown.`} Masked values stay masked in the
-          file.
-        </Menu.Label>
-        <Menu.Item
-          disabled={none}
-          onClick={() => download(exportName(topic, 'csv'), toCsv(records), 'text/csv;charset=utf-8')}
-        >
-          CSV
-        </Menu.Item>
-        <Menu.Item
-          disabled={none}
-          onClick={() => download(exportName(topic, 'json'), toJson(records), 'application/json;charset=utf-8')}
-        >
-          JSON
-        </Menu.Item>
-      </Menu.Dropdown>
-    </Menu>
+    <MenuSection
+      label="Export"
+      note={
+        count === 0
+          ? undefined
+          : `The ${count.toLocaleString('en-US')} ${count === 1 ? 'record' : 'records'} shown. Masked values stay masked in the file.`
+      }
+    >
+      {formats.map(({ name, extension, type, write }) => (
+        <ActionMenuItem
+          key={name}
+          label={name}
+          icon={<IconDownload size="1rem" aria-hidden />}
+          verdict={count === 0 ? NONE : undefined}
+          onExplain={(verdict) => host.explain(verdict, `exporting ${name}`)}
+          onSelect={() => download(exportName(topic, extension), write(records), type)}
+        />
+      ))}
+    </MenuSection>
   );
 }

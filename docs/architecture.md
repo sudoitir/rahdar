@@ -232,7 +232,8 @@ threads, one slow node never blocks its siblings, and it never runs inside a DB
 transaction — each node's result is handed to a short `@Transactional` persist
 step. Queue rows upsert into `subscription_snapshot` via a JDBC `INSERT … ON CONFLICT`
 batch (ADR-0016, a scoped exception to ADR-0011); metric points append to
-`metric_recent`, are packed into `metric_chunk` once their hour has passed (ADR-0287), and a
+`metric_recent`, are packed into `metric_chunk` once their hour has passed (ADR-0287) and folded into
+hourly values once their day has, which are kept for 13 months (ADR-0288), and a
 reaper trims past the retention window. Six
 metrics are recorded per queue per sweep, under the broker SDK's standard keys —
 `openbroker.backlog`, `openbroker.consumer.count`, `openbroker.in_flight`,
@@ -251,9 +252,10 @@ connection at once.
 ### Consumer health (derived read)
 
 One queue's verdict — why a backlog is not draining — is an ordered ladder
-evaluated in `feature/triage`: `INSUFFICIENT_DATA`, `PAUSED`, `NO_CONSUMERS`,
+evaluated in `feature/triage`: `PAUSED`, `NO_CONSUMERS`, `INSUFFICIENT_DATA`,
 `BROKER_SLOW`, `STALLED`, `STARVED`, `FALLING_BEHIND`, `DRAINING`, `HEALTHY`,
-first match wins (ADR-0089). It is derived from `subscription_snapshot` and windowed
+first match wins (ADR-0089, ADR-0290). The first two need no rate, so they hold for a
+system that reports none. It is derived from `subscription_snapshot` and windowed
 sample aggregates — a fixed number of queries per request whatever the
 queue count, and no broker call. `deliveringCount` is what separates a stalled
 consumer from a starved one; a `CONSUMER_SLOW` notification outranks any derived

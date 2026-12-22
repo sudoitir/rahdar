@@ -38,6 +38,7 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { useClusterOverview, useNodeBacklogs, type ClusterOverviewView } from './api.ts';
 import { ClusterRoad } from './ClusterRoad.tsx';
 import classes from './ClusterOverview.module.css';
+import { namedAsPaired } from './nodeNames.ts';
 import { candidatesOf, gapsOf, placeAt, troubledOf, uncovered } from './overviewTrouble.ts';
 import { activityLinks, clusterLink, sharedFigures, sourceNotes, systemFigures } from './words.ts';
 
@@ -99,6 +100,10 @@ function LastHour({
   const refused = state === 'RESTRICTED';
   const hour = useClusterHour(clusterId, rates ? [ADDED, TAKEN] : [WAITING], !refused);
   const { data } = hour;
+  // Room is kept for a chart that will come, and none for one that has nothing to draw.
+  const sampled = rates
+    ? figures.rate.points.length > 0
+    : figures.shared.some((f) => f.key === 'backlog' && f.value != null);
   const at = silent?.since ? Date.parse(silent.since) : null;
   let body;
   if (refused) body = <p className={classes.dim}>{reason}</p>;
@@ -129,7 +134,7 @@ function LastHour({
       />
     );
   } else if (hour.isError) body = <ErrorState error={hour.error} onRetry={() => void hour.refetch()} />;
-  else body = <div style={{ blockSize: height }} aria-busy />;
+  else body = <div style={{ blockSize: sampled ? height : undefined }} aria-busy />;
   return (
     <section aria-labelledby="overview-hour">
       <h2 id="overview-hour">{rates ? 'Messages a second' : 'Messages waiting'}</h2>
@@ -158,7 +163,7 @@ function Backlogs({
   candidates: readonly Candidate[];
   troubles: Trouble[];
   listing: ReturnType<typeof useNodeBacklogs>;
-  /** Whether every node answered, so that an empty list is an answer. */
+  /** Whether every node answered and every backlog was read, so that an empty list is an answer. */
   whole: boolean;
 }>) {
   const said = new Set(troubles.map((t) => t.key));
@@ -221,8 +226,8 @@ function NeedsYou({ clusterId, items }: Readonly<{ clusterId: string; items: Tro
   );
 }
 
-function Loaded({ overview, name }: Readonly<{ overview: ClusterOverviewView; name: string }>) {
-  const { clusterId, health, activity, attention, figures } = overview;
+function Loaded({ overview: read, name }: Readonly<{ overview: ClusterOverviewView; name: string }>) {
+  const { clusterId, health, activity, attention, figures } = read;
   const judged = useLaneHealth(clusterId);
   const listing = useNodeBacklogs(clusterId);
   const alertsOff = figures.shared.some((f) => f.key === 'firing-alerts' && f.accuracy === 'NOT_REPORTED');
@@ -230,6 +235,7 @@ function Loaded({ overview, name }: Readonly<{ overview: ClusterOverviewView; na
   const alerts = firing.data?.data ?? [];
   const topology = useNodePairs(clusterId);
   const pairs = topology.data?.nodes ?? [];
+  const overview = { ...read, nodes: namedAsPaired(read.nodes, pairs) };
   const rows = listing.data?.data;
   const candidates = useMemo(() => candidatesOf(rows ?? [], judged.data?.data ?? []), [rows, judged.data]);
   const cluster = troubledOf(overview, name, candidates, pairs);
@@ -316,7 +322,8 @@ function Loaded({ overview, name }: Readonly<{ overview: ClusterOverviewView; na
           candidates={candidates}
           troubles={troubles}
           listing={listing}
-          whole={answered === total}
+          // A cluster nobody has read yet lists nothing either.
+          whole={answered === total && backlog?.value != null}
         />
         <div className={classes.side}>
           <LastHour

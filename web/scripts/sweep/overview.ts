@@ -109,6 +109,7 @@ function overviewOf(over: Partial<Overview> = {}): Overview {
     },
     activity: { state: 'OK', items: [], sources: sources('changes', 'alerts', 'events') },
     nodes: {
+      clusterWide: false,
       state: 'OK',
       items: [node(1, { name: 'primary', state: 'Serving' }), node(2, { name: 'backup', state: 'Standing by' })],
       truncated: 0,
@@ -165,7 +166,7 @@ const ALL_UNAVAILABLE: Overview = overviewOf({
   attention: { state: 'UNAVAILABLE', items: [], truncated: 0, sources: [] },
   figures: UNAVAILABLE_FIGURES('No node has answered yet.'),
   activity: { state: 'UNAVAILABLE', items: [], sources: [] },
-  nodes: { state: 'UNAVAILABLE', reason: 'No node has answered yet.', items: [], truncated: 0 },
+  nodes: { clusterWide: false, state: 'UNAVAILABLE', reason: 'No node has answered yet.', items: [], truncated: 0 },
 });
 
 const overviewCall = (cluster: string): DataCall => ({
@@ -251,6 +252,7 @@ const DEGRADED = overviewOf({
     ),
   },
   nodes: {
+    clusterWide: false,
     state: 'OK',
     items: [
       node(1, { name: 'primary', state: 'Serving' }),
@@ -296,6 +298,7 @@ const UNREACHABLE = overviewOf({
     ),
   },
   nodes: {
+    clusterWide: false,
     state: 'UNAVAILABLE',
     reason: 'No node answered, so their state is not current.',
     items: [
@@ -384,6 +387,7 @@ const WITHHELD = overviewOf({
     ],
   },
   nodes: {
+    clusterWide: false,
     state: 'WITHHELD',
     reason: 'Node names need cluster:read on this cluster.',
     items: [],
@@ -444,6 +448,7 @@ const LONG = overviewOf({
   },
   // Fifty nodes as the health card counts them, the one that did not answer first, as the server sorts them.
   nodes: {
+    clusterWide: false,
     state: 'OK',
     items: Array.from({ length: 50 }, (_, i) =>
       node(
@@ -473,7 +478,12 @@ const CLASSIC = overviewOf({
       figure('store-usage', 'Store usage', { value: 0.42, unit: 'RATIO', path: 'topology' }),
     ],
   },
-  nodes: { state: 'OK', items: [node(1, { name: 'classic-1', version: '6.1.4', state: 'Running' })], truncated: 0 },
+  nodes: {
+    clusterWide: false,
+    state: 'OK',
+    items: [node(1, { name: 'classic-1', version: '6.1.4', state: 'Running' })],
+    truncated: 0,
+  },
 });
 
 export const OVERVIEW_FIXTURE_ROUTES: RouteSpec[] = [

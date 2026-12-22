@@ -142,6 +142,7 @@ describe('ClusterOverview', () => {
           ],
         },
         nodes: {
+          clusterWide: false,
           state: 'OK',
           truncated: 0,
           items: [
@@ -204,12 +205,99 @@ describe('ClusterOverview', () => {
     expect(within(nodes).getByText('900')).toBeInTheDocument();
   });
 
+  it('keeps the warning of a node that the overview calls by its number and Topology by its name', async () => {
+    await open(
+      overviewOf({
+        nodes: {
+          ...overviewOf().nodes,
+          items: [{ id: '1', name: '1', role: 'Broker', tone: 'WARN', state: 'Out of sync', answered: true }],
+        },
+      }),
+      { pairs: pairOf(endpoint('n1', 'broker-1', { artemisNodeId: '1' })) },
+    );
+    const nodes = await screen.findByRole('list', { name: 'Nodes' });
+    await within(nodes).findByText('broker-1');
+    expect(within(nodes).getByText('Out of sync')).toBeInTheDocument();
+  });
+
   it('gives each node of a split brain its own lane and calls neither a standby', async () => {
     await open(overviewOf(), { pairs: pairOf(endpoint('n1', 'pay-b1'), endpoint('n2', 'pay-b2')) });
     const nodes = await screen.findByRole('list', { name: 'Nodes' });
     await within(nodes).findByText('pay-b2');
     expect(within(nodes).getAllByRole('listitem')).toHaveLength(2);
     expect(within(nodes).queryByText('standby')).not.toBeInTheDocument();
+  });
+
+  const three = ['broker-1', 'broker-2', 'broker-3'];
+
+  it('draws no lane and no amount on a node where the system answers for the cluster as a whole', async () => {
+    const base = overviewOf({ system: KAFKA_SYSTEM });
+    // As the server files it: everything under the first member.
+    const row = queue('analytics', 5_600, { clusterWide: true, nodesPresent: 3, nodesTotal: 3 });
+    await open(overviewOf({ system: KAFKA_SYSTEM, nodes: { ...base.nodes, items: [], clusterWide: true } }), {
+      subscriptions: [{ ...row, perNode: [{ ...row.perNode[0], nodeName: 'broker-1' }] }],
+      pairs: three.flatMap((name) => pairOf(endpoint(name, name))),
+    });
+    const nodes = await screen.findByRole('list', { name: 'Nodes' });
+    await within(nodes).findByRole('link', { name: 'broker-3' });
+    expect(await screen.findByRole('link', { name: 'analytics' })).toBeInTheDocument();
+    expect(
+      within(nodes)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent.trim()),
+    ).toEqual(three);
+  });
+
+  it('leaves out a port that every node has, and keeps the whole name for its link', async () => {
+    await open(overviewOf({ nodes: { ...overviewOf().nodes, items: [] } }), {
+      pairs: pairOf(endpoint('n1', 'pay-b1:61616'), endpoint('n2', 'pay-b2:61616', { active: false })),
+    });
+    const nodes = await screen.findByRole('list', { name: 'Nodes' });
+    const link = await within(nodes).findByRole('link', { name: 'pay-b2:61616' });
+    expect(link).toHaveTextContent(/^pay-b2$/);
+    expect(link).toHaveAttribute('title', 'pay-b2:61616');
+  });
+
+  it('says once how many nodes answered, beside the figure that lacks the others', async () => {
+    const said = '5 of 6 nodes answered.';
+    const { health, nodes } = overviewOf();
+    await open(
+      overviewOf({
+        partial: true,
+        partialReasons: [said, 'Changes could not be read.'],
+        health: { ...health, reachability: 'PARTIAL', nodes: { answered: 5, total: 6 } },
+        nodes: { ...nodes, state: 'PARTIAL', reason: said },
+      }),
+    );
+    expect(screen.getByText('waiting, from 5 of 6 nodes')).toBeInTheDocument();
+    expect(within(missing()).getByText('Changes could not be read.')).toBeInTheDocument();
+    expect(screen.queryByText(said)).not.toBeInTheDocument();
+  });
+
+  it('claims nothing of a cluster whose subscriptions have not been read yet, and keeps no room for its chart', async () => {
+    const base = overviewOf().figures;
+    const reason = 'No subscription of this cluster has been read yet.';
+    shellWith(() =>
+      overviewOf({
+        figures: {
+          ...base,
+          shared: [figure('backlog', 'Messages waiting', { value: null, accuracy: 'UNAVAILABLE', reason })],
+          rate: { ...base.rate, state: 'UNAVAILABLE', points: [] },
+          arriving: { perSecond: null, state: 'INSUFFICIENT', reason, atLeast: false },
+          leaving: { perSecond: null, state: 'INSUFFICIENT', reason, atLeast: false },
+        },
+      }),
+    );
+    server.use(
+      http.get(`*/api/v1/clusters/${CLUSTER}/metrics`, () =>
+        HttpResponse.json({ from: '', to: '', step: 'PT1M', truncated: false, series: [] }),
+      ),
+    );
+    renderAppAt(ADDRESS);
+
+    expect(await screen.findByText('Nothing else is known to wait.')).toBeInTheDocument();
+    const empty = await screen.findByText('No samples');
+    expect(empty.parentElement!.style.blockSize).toBe('');
   });
 
   it('says how many dead letters there are even when a troubled queue holds as many', async () => {
@@ -265,6 +353,7 @@ describe('ClusterOverview', () => {
           leaving: unread,
         },
         nodes: {
+          clusterWide: false,
           state: 'OK',
           truncated: 0,
           items: [
@@ -308,7 +397,7 @@ describe('ClusterOverview', () => {
           },
           silentNodes: [],
         },
-        nodes: { state: 'OK', items: [], truncated: 0 },
+        nodes: { clusterWide: false, state: 'OK', items: [], truncated: 0 },
       }),
     );
 
@@ -384,7 +473,13 @@ describe('ClusterOverview', () => {
   it('says when the nodes could not be listed, and why', async () => {
     await open(
       overviewOf({
-        nodes: { state: 'WITHHELD', reason: 'Node names need destination:read.', items: [], truncated: 0 },
+        nodes: {
+          clusterWide: false,
+          state: 'WITHHELD',
+          reason: 'Node names need destination:read.',
+          items: [],
+          truncated: 0,
+        },
       }),
     );
 
@@ -666,6 +761,7 @@ describe('ClusterOverview', () => {
     await open(
       overviewOf({
         nodes: {
+          clusterWide: false,
           state: 'OK',
           truncated: 5,
           items: Array.from({ length: 12 }, (_, i) => ({

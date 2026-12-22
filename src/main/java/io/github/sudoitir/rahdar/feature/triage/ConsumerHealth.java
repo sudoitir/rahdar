@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.triage;
 
 import java.time.Duration;
 import java.time.Instant;
+import org.jspecify.annotations.Nullable;
 
 /**
  * One queue's consumer-health verdict and the evidence it rests on (ADR-0089).
@@ -27,7 +28,8 @@ public record ConsumerHealth(
         Source source,
         /** The consumer the broker named, when {@link Source#BROKER}; null otherwise. */
         String brokerConsumerName,
-        long depth,
+        /** What waits, or null when the system gave no backlog: an unknown one is not an empty one. */
+        @Nullable Long depth,
         long consumers,
         long delivering,
         long scheduled,
@@ -67,12 +69,12 @@ public record ConsumerHealth(
      * what an agent reports. Changing it needs a superseding ADR, not an edit.
      */
     public enum Verdict {
-        /** Too few samples to compute a rate. Never means healthy. */
-        INSUFFICIENT_DATA(0),
         /** Paused on at least one node — the backlog is by design. */
         PAUSED(1),
-        /** Nothing is attached to drain the backlog. */
+        /** Messages wait and nothing is attached to drain them; needs no rate (ADR-0290). */
         NO_CONSUMERS(4),
+        /** Something is attached and there is no rate to judge it by. Never means healthy. */
+        INSUFFICIENT_DATA(0),
         /** The broker's own slow-consumer detection fired. */
         BROKER_SLOW(4),
         /** Consumers hold messages and acknowledge none. */

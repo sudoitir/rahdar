@@ -24,7 +24,8 @@ can watch, stop, resume and undo.
 | **Redistribute to a node** | A move to the *same* queue name on another live node of the same cluster — for when a clustered queue's backlog has collected on one node. |
 
 The selection is whatever the Messages screen has in hand: the rows you ticked, every message
-matching the selector in the filter box, or the whole queue.
+matching the selector in the filter box, or the whole queue. **Transfer…** and **Redistribute to node…** are under
+**Actions** there.
 
 ## How a move keeps the messages safe
 

@@ -99,6 +99,10 @@ function handlers(permissions: string[], rows = [subscription('orders'), subscri
   ];
 }
 
+/** The row's own control: the open subscription's pane has one of the same name. */
+const rowActions = (name: string) =>
+  within(screen.getByRole('grid', { name: 'Subscriptions' })).getByRole('button', { name: `Actions for ${name}` });
+
 describe('the subscription row menu (ADR-0107)', () => {
   it('deletes a subscription from the keyboard alone, and hands focus back to the row', async () => {
     search = {};
@@ -123,7 +127,7 @@ describe('the subscription row menu (ADR-0107)', () => {
     );
     const user = userEvent.setup();
     renderWithProviders(<SubscriptionsView />);
-    await screen.findByRole('button', { name: 'Actions for orders' });
+    await waitFor(() => rowActions('orders'));
 
     // Into the grid (one tab stop), onto the first subscription, and open its menu.
     const grid = screen.getByRole('grid', { name: 'Subscriptions' });
@@ -151,7 +155,7 @@ describe('the subscription row menu (ADR-0107)', () => {
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete orders' })).not.toBeInTheDocument());
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Actions for orders' })).toHaveFocus());
+    await waitFor(() => expect(rowActions('orders')).toHaveFocus());
     expect(urls.every((u) => u.includes('dryRun=true'))).toBe(true);
   });
 
@@ -183,7 +187,7 @@ describe('the subscription row menu (ADR-0107)', () => {
     const user = userEvent.setup();
     renderWithProviders(<SubscriptionsView />);
 
-    await user.click(await screen.findByRole('button', { name: 'Actions for payments' }));
+    await user.click(await waitFor(() => rowActions('payments')));
     const menu = await screen.findByRole('menu', { name: 'Actions for payments' });
     const del = await within(menu).findByRole('menuitem', { name: /Delete subscription/ });
     await waitFor(() => expect(del).toHaveAttribute('aria-disabled', 'true'));
@@ -204,7 +208,7 @@ describe('the subscription row menu (ADR-0107)', () => {
     const user = userEvent.setup();
     renderWithProviders(<SubscriptionsView />);
 
-    await user.click(await screen.findByRole('button', { name: 'Actions for payments' }));
+    await user.click(await waitFor(() => rowActions('payments')));
     const menu = await screen.findByRole('menu', { name: 'Actions for payments' });
     await within(menu).findByRole('menuitem', { name: /Open details/ });
     await waitFor(() =>
@@ -238,7 +242,7 @@ describe('the subscription row menu (ADR-0107)', () => {
       const user = userEvent.setup();
       renderWithProviders(<SubscriptionsView />);
 
-      await user.click(await screen.findByRole('button', { name: 'Actions for orders' }));
+      await user.click(await waitFor(() => rowActions('orders')));
       await user.click(await screen.findByRole('menuitem', { name: item }));
       const dialog = await screen.findByRole('dialog', { name: /orders/ });
       if (path === 'patch') await user.click(await within(dialog).findByRole('switch', { name: /Exclusive/ }));
@@ -250,7 +254,7 @@ describe('the subscription row menu (ADR-0107)', () => {
   );
 
   it('opens a linked subscription that is not on the loaded page', async () => {
-    search = { subscription: 'archive.2019' };
+    search = { subscription: subscription('archive.2019').id };
     server.use(...handlers(['*'], [subscription('orders'), subscription('archive.2019')]));
     // The listing's first page does not hold it; the lookup by name does.
     server.use(
@@ -261,6 +265,7 @@ describe('the subscription row menu (ADR-0107)', () => {
       }),
     );
     renderWithProviders(<SubscriptionsView />);
-    expect(await screen.findByRole('dialog', { name: /archive\.2019/ })).toBeInTheDocument();
+    const pane = await screen.findByRole('region', { name: 'The open subscription' });
+    expect(within(pane).getByRole('heading', { name: 'archive.2019' })).toBeInTheDocument();
   });
 });

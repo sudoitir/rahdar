@@ -107,7 +107,7 @@ describe('the metric time axis', () => {
   });
 
   it('compacts a depth an axis tick could not otherwise carry', () => {
-    expect(formatCount(4200)).toBe('4.2K');
+    expect(formatCount(4200)).toBe('4.2k');
     expect(formatCount(1_500_000)).toBe('1.5M');
   });
 });
@@ -118,7 +118,7 @@ describe('the compact value axis', () => {
     expect(props.tickCount).toBe(5);
     expect(props.domain).toEqual([0, 'auto']);
     expect(props.tickFormatter?.(1_500_000)).toBe('1.5M');
-    expect(props.tickFormatter?.(4200)).toBe('4.2K');
+    expect(props.tickFormatter?.(4200)).toBe('4.2k');
     expect(props.padding?.top).toBeGreaterThan(0);
   });
 
@@ -160,6 +160,23 @@ describe('the bucket grid', () => {
     expect(rows).toHaveLength(grid.length);
     expect(rows.map((r) => r.ts)).toEqual(grid);
     expect(rows.map((r) => r.added)).toEqual([1, 2, undefined, undefined, 5]);
+  });
+
+  it('does not fill between wider buckets that sit on the grid', () => {
+    const rows = mergeByTimestamp(
+      [
+        {
+          name: 'added',
+          series: series([
+            { ts: '2026-09-04T09:00:00.000Z', value: 1 },
+            { ts: '2026-09-04T11:00:00.000Z', value: 2 },
+            { ts: '2026-09-04T13:00:00.000Z', value: 3 },
+          ]),
+        },
+      ],
+      { fill: bucketGrid(T0, T0 + 5 * 3_600_000, 3_600) },
+    );
+    expect(rows.map((r) => r.added)).toEqual([1, 2, 3]);
   });
 
   it('does not fill a window whose points are not on the grid, so a widened bucket leaves no false gaps', () => {

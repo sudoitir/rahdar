@@ -272,5 +272,11 @@ public final class OverviewViews {
             @Schema(requiredMode = REQUIRED, description = "Worst first; at most 50.")
             List<OverviewNode> items,
 
-            @Schema(requiredMode = REQUIRED) int truncated) {}
+            @Schema(requiredMode = REQUIRED) int truncated,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "True when the system answers for the cluster as a whole, so what waits belongs to no"
+                            + " node in particular.")
+            boolean clusterWide) {}
 }

@@ -226,7 +226,7 @@ export function TimeChart({
   const pattern = momentPattern(to - from, times.length > 1 ? times[1] - times[0] : HOUR);
 
   return (
-    <div ref={ref} className={classes.root} style={{ blockSize: height }}>
+    <div ref={ref} className={classes.root} style={{ blockSize: known.length > 0 ? height : undefined }}>
       {width > 0 && known.length > 0 ? (
         <svg
           width={width}

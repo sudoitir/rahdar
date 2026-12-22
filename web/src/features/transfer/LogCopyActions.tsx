@@ -3,9 +3,11 @@ import { featureGate } from '../../kernel/auth/featureGate.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { Button, Group } from '@mantine/core';
+import { IconCopy } from '@tabler/icons-react';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
 import type { SlotProps } from '../../kernel/slots.ts';
+import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { useSubscription } from '../resources/index.ts';
@@ -27,17 +29,17 @@ function useReadGate(clusterId: string): GateVerdict | null {
 }
 
 /**
- * "Copy to topic…" beside a topic's selection (`messages.selection`): the picked records, or the whole topic when
+ * "Copy to topic…" in the menu of a topic's messages (`messages.selection`): the picked records, or the whole topic when
  * none is picked, to another topic of the same system, on this cluster or another. Nothing acts from here; the
- * dialog previews first. It stays mounted, so a closed modal hands focus back to the button that opened it.
+ * dialog previews first.
  */
 export function LogCopySelection({
   clusterId,
   subscription,
   records,
   clear,
+  host,
 }: Readonly<SlotProps['messages.selection']>) {
-  const [opened, setOpened] = useState(false);
   const gate = useReadGate(clusterId);
   const topic = useSubscription(clusterId, subscription.id).subscription?.destination ?? subscription.id;
   const selection: LogSelection =
@@ -47,22 +49,15 @@ export function LogCopySelection({
 
   if (!gate) return null;
   return (
-    <>
-      <PermissionGate verdict={gate} what="copying these records">
-        <Button size="xs" variant="light" disabled={gate.kind === 'blocked'} onClick={() => setOpened(true)}>
-          Copy to topic…
-        </Button>
-      </PermissionGate>
-      <LogCopyDialog
-        clusterId={clusterId}
-        topicId={topic}
-        purpose="COPY"
-        selection={selection}
-        opened={opened}
-        onClose={() => setOpened(false)}
-        onStarted={clear}
-      />
-    </>
+    <ActionMenuItem
+      label="Copy to topic…"
+      icon={<IconCopy size="1rem" aria-hidden />}
+      verdict={gate}
+      onExplain={(verdict) => host.explain(verdict, 'copying these records')}
+      onSelect={() =>
+        host.open(LogCopyDialog, { clusterId, topicId: topic, purpose: 'COPY', selection, onStarted: clear })
+      }
+    />
   );
 }
 

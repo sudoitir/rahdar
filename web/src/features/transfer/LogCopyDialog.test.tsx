@@ -1,10 +1,13 @@
+import type { ComponentProps } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ledger } from '../../test/features.ts';
+import { Menu } from '@mantine/core';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import { Notifications, notifications } from '@mantine/notifications';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 
+import { useActionHost } from '../../kernel/actions/hostContext.ts';
 import { paged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
 import { renderWithProviders } from '../../test/render.tsx';
@@ -477,26 +480,38 @@ describe('LogCopyDialog preview and confirmation', () => {
   });
 });
 
+/** The contribution as the messages screen renders it, with the host of the menu it is in. */
+const Selection = (props: Omit<ComponentProps<typeof LogCopySelection>, 'host'>) => (
+  <LogCopySelection {...props} host={useActionHost()} />
+);
+
 describe('the entry points', () => {
   it('copies the picked records of a topic from "Copy to topic…"', async () => {
     mockWorld();
     server.use(http.get('*/api/v1/clusters/c1/subscriptions', () => HttpResponse.json(paged([]))));
     const user = userEvent.setup();
     renderWithProviders(
-      <LogCopySelection
-        clusterId="c1"
-        subscription={{ id: 'kafka.topic/orders', kind: 'kafka.topic', name: 'orders' }}
-        selection={{ kind: 'all' }}
-        records={[
-          { partition: 0, offset: 5 },
-          { partition: 1, offset: 9 },
-        ]}
-        total={2}
-        clear={() => {}}
-      />,
+      <Menu defaultOpened>
+        <Menu.Target>
+          <button type="button">Actions</button>
+        </Menu.Target>
+        <Menu.Dropdown>
+          <Selection
+            clusterId="c1"
+            subscription={{ id: 'kafka.topic/orders', kind: 'kafka.topic', name: 'orders' }}
+            selection={{ kind: 'all' }}
+            records={[
+              { partition: 0, offset: 5 },
+              { partition: 1, offset: 9 },
+            ]}
+            total={2}
+            clear={() => {}}
+          />
+        </Menu.Dropdown>
+      </Menu>,
     );
 
-    await user.click(await screen.findByRole('button', { name: 'Copy to topic…' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Copy to topic…' }));
 
     expect(await screen.findByText('From the 2 selected records of orders.')).toBeInTheDocument();
   });
