@@ -108,7 +108,8 @@ class PagedListServiceTest {
                         mock(SystemExtensions.class),
                         nodes,
                         mock(ClusterKindStore.class),
-                        Clock.systemUTC()));
+                        Clock.systemUTC()),
+                new SharedLists());
     }
 
     /** An agent that answers with these fixtures, in order. */
