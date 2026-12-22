@@ -13,6 +13,8 @@ import static org.mockito.Mockito.when;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.platform.broker.BrokerSystems;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureGuard;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.clusters.ClustersProblems;
 import java.util.UUID;
@@ -26,7 +28,8 @@ class ClusterFeatureInterceptorTest {
 
     private final ClusterFeatureService features = mock(ClusterFeatureService.class);
     private final ClusterAccessGuard access = mock(ClusterAccessGuard.class);
-    private final ClusterFeatureInterceptor interceptor = new ClusterFeatureInterceptor(features, access);
+    private final ClusterFeatureInterceptor interceptor =
+            new ClusterFeatureInterceptor(new ClusterFeatureGuard(features, access, mock(BrokerSystems.class)));
 
     private void call(String method, String path) {
         interceptor.preHandle(

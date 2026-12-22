@@ -17,7 +17,7 @@ import { CONTRACT, defineFeature, type RahdarFeature } from '../feature.ts';
 import { FeatureProvider } from '../FeatureProvider.tsx';
 import { server } from '../../test/setup.ts';
 import type { HeldDecision, HeldOperationDetail } from './api.ts';
-import { ApprovalView } from './ApprovalView.tsx';
+import { ApprovalRequest } from './ApprovalView.tsx';
 import { detail, HELD_ID } from './fixtures.ts';
 
 const PATH = `*/api/v1/held-operations/${HELD_ID}`;
@@ -57,17 +57,21 @@ function serve(...views: HeldOperationDetail[]) {
 
 function renderPage(features?: RahdarFeature[]) {
   const root = createRootRoute({ component: Outlet });
-  const list = createRoute({ getParentRoute: () => root, path: 'approvals', component: () => null });
-  const page = createRoute({ getParentRoute: () => root, path: 'approvals/$id', component: ApprovalView });
+  const list = createRoute({ getParentRoute: () => root, path: 'operations', component: () => null });
+  const page = createRoute({
+    getParentRoute: () => root,
+    path: 'operations/$id',
+    component: () => <ApprovalRequest id={HELD_ID} />,
+  });
   const router = createRouter({
     routeTree: root.addChildren([list, page]),
-    history: createMemoryHistory({ initialEntries: [`/approvals/${HELD_ID}`] }),
+    history: createMemoryHistory({ initialEntries: [`/operations/${HELD_ID}`] }),
   });
   const app = <RouterProvider router={router as never} />;
   return renderWithProviders(features ? <FeatureProvider features={features}>{app}</FeatureProvider> : app);
 }
 
-describe('ApprovalView', () => {
+describe('ApprovalRequest', () => {
   it('shows what will happen, the request and the timeline to an approver', async () => {
     serve(detail());
     renderPage();

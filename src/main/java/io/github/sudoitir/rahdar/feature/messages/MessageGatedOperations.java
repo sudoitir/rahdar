@@ -99,7 +99,8 @@ class MessageGatedOperations {
                 Reach reach = p.id() == null
                         ? messages.reachOfPurge(p.clusterId(), p.queue(), p.nodeId())
                         : messages.reachOfPurge(p.clusterId(), ResourceId.parse(p.id()));
-                return new Effect(reach.count(), "messages", reach.identity(), reach.detail());
+                String over = messages.overCap(reach.count(), p.override());
+                return new Effect(reach.count(), "messages", reach.identity(), over == null ? reach.detail() : over);
             }
 
             @Override
@@ -369,7 +370,7 @@ class MessageGatedOperations {
             MessageActionRequest request = p.request();
             Reach reach = messages.reach(p.clusterId(), p.queue(), p.nodeId(), action, request);
             String etag = request.byFilter() ? reach.identity() + "|" + request.filter() : reach.identity();
-            return new Effect(reach.count(), "messages", etag, null);
+            return new Effect(reach.count(), "messages", etag, messages.overCap(reach.count(), p.override()));
         }
 
         @Override

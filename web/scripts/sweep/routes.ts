@@ -491,31 +491,38 @@ export const ROUTES: RouteSpec[] = [
   { area: 'settings', id: 'settings-modified', path: '/settings?modified=true', data: [{ path: '/settings' }] },
   { area: 'settings', id: 'settings-pending', path: '/settings?tab=approvals', auth: 'requester' },
 
-  // Approval requests, the inbox and the bell
+  // Operations, approval requests, the inbox and the bell
+  {
+    area: 'approvals',
+    id: 'operations',
+    path: '/operations',
+    data: [{ path: '/operations', empty: { data: [], pageSize: 50, hasNext: false, next: null } }],
+    filter: '?show=wrong',
+  },
   {
     area: 'approvals',
     id: 'approvals',
-    path: '/approvals',
+    path: '/operations?tab=waiting',
     data: [heldList('/held-operations')],
     scenes: BELL_SCENES,
   },
   {
     area: 'approvals',
     id: 'approvals-mine',
-    path: '/approvals?tab=mine',
+    path: '/operations?tab=mine',
     auth: 'requester',
-    data: [heldList('/held-operations')],
+    data: [{ path: '/operations', empty: { data: [], pageSize: 50, hasNext: false, next: null } }],
   },
   ...HELD_STATES.flatMap((state): RouteSpec[] =>
     (['admin', 'requester'] as const).map((auth) => ({
       area: 'approvals',
       id: `approval-${state.toLowerCase()}-${auth}`,
-      path: `/approvals/:held:${state}`,
+      path: `/operations/:held:${state}`,
       auth,
       data: [{ path: '/held-operations/*' }],
     })),
   ),
-  stateless('approvals', 'approval-missing', '/approvals/00000000-0000-4000-8000-000000000000', {
+  stateless('approvals', 'approval-missing', '/operations/00000000-0000-4000-8000-000000000000', {
     expectedStatus: [404],
   }),
   {
@@ -535,7 +542,7 @@ export const ROUTES: RouteSpec[] = [
   { area: 'approvals', id: 'inbox-requester', path: '/inbox', auth: 'requester', scenes: BELL_SCENES },
   // Run with `rahdar.gate.break-glass` set in Rahdar's environment: every page shows the banner.
   { area: 'breakglass', id: 'break-glass-admin', path: cluster('subscriptions') },
-  { area: 'breakglass', id: 'break-glass-requester', path: '/approvals?tab=mine', auth: 'requester' },
+  { area: 'breakglass', id: 'break-glass-requester', path: '/operations?tab=mine', auth: 'requester' },
   {
     area: 'approvals',
     id: 'account-requests',

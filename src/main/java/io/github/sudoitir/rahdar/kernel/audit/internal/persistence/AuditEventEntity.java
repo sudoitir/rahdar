@@ -101,6 +101,10 @@ public class AuditEventEntity implements AuditEvent {
     @Column(name = "parent_id", updatable = false)
     private Long parentId;
 
+    /** The recorded operation this event is part of; null for an event outside one. */
+    @Column(name = "operation_id", updatable = false)
+    private UUID operationId;
+
     /** What an action is aimed at: the target, and the cluster and node it sits on. */
     public record Target(String type, String name, UUID clusterId, String clusterName, UUID nodeId) {}
 
@@ -121,6 +125,10 @@ public class AuditEventEntity implements AuditEvent {
 
     public void attachParent(Long parentId) {
         this.parentId = parentId;
+    }
+
+    public void attachOperation(UUID operationId) {
+        this.operationId = operationId;
     }
 
     @PrePersist

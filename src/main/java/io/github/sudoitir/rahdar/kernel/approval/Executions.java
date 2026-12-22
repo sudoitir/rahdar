@@ -60,6 +60,8 @@ class Executions {
     /** How many approved requests one replica runs at once. */
     static final int MAX_CONCURRENT = 4;
 
+    private static final String NOT_RECORDED = "Rahdar could not record the operation, so it was not run.";
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final HeldStore store;
@@ -75,6 +77,7 @@ class Executions {
     private final AuditService audit;
     private final ApprovalNotices notices;
     private final ReplicaRegistry replicas;
+    private final OperationRuns runs;
     private final TransactionTemplate tx;
     private final Semaphore slots = new Semaphore(MAX_CONCURRENT);
     private final ExecutorService runners = Executors.newVirtualThreadPerTaskExecutor();
@@ -91,6 +94,7 @@ class Executions {
             AuditService audit,
             ApprovalNotices notices,
             ReplicaRegistry replicas,
+            OperationRuns runs,
             PlatformTransactionManager transactions) {
         this.store = store;
         this.seals = seals;
@@ -103,6 +107,7 @@ class Executions {
         this.audit = audit;
         this.notices = notices;
         this.replicas = replicas;
+        this.runs = runs;
         this.tx = new TransactionTemplate(transactions);
     }
 
@@ -174,6 +179,13 @@ class Executions {
             refuse(row, refusal.getMessage());
             return;
         }
+        try {
+            record(row, checked.type(), checked.params());
+        } catch (RuntimeException e) {
+            log.warn("approval-run id={} could not be recorded", row.id(), e);
+            refuse(row, NOT_RECORDED);
+            return;
+        }
         GateTicket ticket = tickets.replay(row.id(), row.type(), row.paramsHashHex());
         Operator operator = new Operator(
                 checked.operator().principal(), checked.operator().actor(), new GateLease(ticket, () -> {}));
@@ -181,13 +193,17 @@ class Executions {
             ScopedValue.where(AuditScope.PARENT, row.requestAuditId())
                     .where(AuditScope.APPROVAL, approval(row))
                     .run(() -> handoff.runAs(operator, () -> checked.type().replay(checked.params())));
+            runs.returned(row.id());
         } catch (AccessDeniedException e) {
+            runs.failed(row.id(), e);
             refuse(row, "The requester no longer holds the permission this needs: " + e.getMessage());
             return;
         } catch (ReplayMismatchException e) {
+            runs.failed(row.id(), e);
             refuse(row, e.getMessage());
             return;
         } catch (RuntimeException e) {
+            runs.failed(row.id(), e);
             if (Thread.interrupted() || interrupted(e)) {
                 // Rahdar is stopping: the replay may have done part of its work, so nobody can say it failed.
                 log.warn("approval-run id={} type={} interrupted", row.id(), row.type());
@@ -197,6 +213,11 @@ class Executions {
             log.warn("approval-run id={} type={} failed", row.id(), row.type(), e);
             finish(row, HeldState.FAILED, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
             return;
+        } catch (Error e) {
+            // Such as a plugin built against classes that are gone: nobody else would end the request.
+            runs.failed(row.id(), e);
+            finish(row, HeldState.FAILED, e.toString());
+            throw e;
         }
         if (!tickets.consumed(ticket)) {
             log.warn("approval-run id={} type={}: the replay never passed the gate", row.id(), row.type());
@@ -217,30 +238,49 @@ class Executions {
         HeldRow row = claim(approved.id())
                 .orElseThrow(() -> new OperationDeniedException(
                         "This approved request is no longer waiting to be completed; it may have expired."));
+        Checked checked;
         try {
-            check(row, requester);
+            checked = check(row, requester);
         } catch (Refusal refusal) {
             refuse(row, refusal.getMessage());
             throw new OperationDeniedException(refusal.getMessage());
         }
-        GateTicket cover = tickets.covering(row.type());
+        try {
+            record(row, checked.type(), checked.params());
+        } catch (RuntimeException e) {
+            refuse(row, NOT_RECORDED);
+            throw e;
+        }
+        GateTicket cover = tickets.covering(row.type(), row.id());
         R result;
         try {
             result = ScopedValue.where(AuditScope.PARENT, row.requestAuditId())
                     .where(AuditScope.APPROVAL, approval(row))
                     .where(GateScope.COVERED, cover)
                     .call(action::get);
+            runs.returned(row.id());
         } catch (AccessDeniedException e) {
+            runs.failed(row.id(), e);
             refuse(row, "The requester no longer holds the permission this needs: " + e.getMessage());
             throw e;
         } catch (RuntimeException e) {
+            runs.failed(row.id(), e);
             finish(row, HeldState.FAILED, e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage());
+            throw e;
+        } catch (Error e) {
+            runs.failed(row.id(), e);
+            finish(row, HeldState.FAILED, e.toString());
             throw e;
         } finally {
             tickets.release(cover);
         }
         finish(row, HeldState.SUCCEEDED, "Completed by " + row.requesterUsername() + ".");
         return result;
+    }
+
+    /** Records the approved request as an operation under its own id, so one address shows both. */
+    private void record(HeldRow row, GatedOperation<Record> type, Record params) {
+        runs.start(row.id(), type, params, row.requester(), row.tokenName(), approval(row));
     }
 
     // ---- the checks --------------------------------------------------------------------------------
@@ -397,7 +437,7 @@ class Executions {
                 }));
     }
 
-    private static boolean interrupted(Throwable failure) {
+    static boolean interrupted(Throwable failure) {
         for (Throwable cause = failure; cause != null; cause = cause.getCause()) {
             if (cause instanceof InterruptedException) {
                 return true;

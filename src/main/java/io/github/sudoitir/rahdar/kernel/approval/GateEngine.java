@@ -59,10 +59,11 @@ import tools.jackson.databind.node.ObjectNode;
 /**
  * The one {@link OperationGate} (ADR-0179, design decision 4). In order: an issued replay ticket runs its approved
  * request once; an issued covering ticket runs the items of an operation the gate let through; with no provider armed
- * the action runs as it always did; break-glass runs it and audits the bypass; a provider that is armed but not
+ * the action runs without being asked about; break-glass runs it and audits the bypass; a provider that is armed but not
  * attached here fails closed. Otherwise the request is built as the requester sees it and the provider, bounded,
  * allows it (it runs, covered, with the policy on its audit row), denies it (refused and audited) or holds it (stored
- * with its seal, its audit row, its first event and the approvers' inbox items in one transaction).
+ * with its seal, its audit row, its first event and the approvers' inbox items in one transaction). Whatever runs is
+ * recorded as one operation, with or without a provider ({@link OperationRuns}, ADR-0281).
  */
 @Component
 @Slf4j
@@ -93,6 +94,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
     private final ActorResolver actors;
     private final BreakGlass breakGlass;
     private final Executions executions;
+    private final OperationRuns runs;
     private final TransactionTemplate newTransaction;
 
     GateEngine(
@@ -109,6 +111,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
             ActorResolver actors,
             BreakGlass breakGlass,
             Executions executions,
+            OperationRuns runs,
             PlatformTransactionManager transactions) {
         this.operations = operations;
         this.providers = providers;
@@ -123,6 +126,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         this.actors = actors;
         this.breakGlass = breakGlass;
         this.executions = executions;
+        this.runs = runs;
         this.newTransaction = new TransactionTemplate(transactions);
         this.newTransaction.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
     }
@@ -147,7 +151,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         }
         Optional<String> armed = providers.armedProviderId();
         if (armed.isEmpty()) {
-            return action.get();
+            return covered(type, params, null, action);
         }
         if (breakGlass.active()) {
             return bypass(type, params, action);
@@ -166,7 +170,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         GateDecision decision =
                 calls.call("decide", () -> provider.provider().decide(built.request(GateRequest.Mode.SUBMIT)));
         return switch (decision) {
-            case GateDecision.Allow(var policy) -> covered(type, approval(provider.pluginId(), policy), action);
+            case GateDecision.Allow(var policy) -> covered(type, params, approval(provider.pluginId(), policy), action);
             case GateDecision.Deny(var reason) -> throw deny(type, built, reason);
             case GateDecision.Hold hold -> throw hold(built, provider, hold);
         };
@@ -227,7 +231,8 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         if (!tickets.consume(ticket)) {
             throw new ReplayMismatchException("An approved request runs once; its replay reached the gate again.");
         }
-        GateTicket cover = tickets.covering(type.type());
+        // Whoever runs the approved request records it: a replay need not come through here.
+        GateTicket cover = tickets.covering(type.type(), ticket.operationId());
         try {
             return ScopedValue.where(GateScope.COVERED, cover).call(action::get);
         } finally {
@@ -235,12 +240,24 @@ class GateEngine implements OperationGate, PluginScopedBeans {
         }
     }
 
-    private <R> R covered(GatedOperation<Record> type, Map<String, String> approval, Supplier<R> action) {
-        GateTicket ticket = tickets.covering(type.type());
+    /**
+     * Runs the action as one recorded operation, whose items pass the gate without being asked about or recorded.
+     *
+     * @param approval what let it through, or null while approvals are off
+     */
+    private <R> R covered(
+            GatedOperation<Record> type, Record params, Map<String, String> approval, Supplier<R> action) {
+        UUID operation = runs.start(type, params, currentRequester().orElse(null), currentTokenName(), approval);
+        OperationHeader.set(operation);
+        GateTicket ticket = tickets.covering(type.type(), operation);
         try {
-            return ScopedValue.where(GateScope.COVERED, ticket)
-                    .where(AuditScope.APPROVAL, approval)
-                    .call(action::get);
+            ScopedValue.Carrier scope = ScopedValue.where(GateScope.COVERED, ticket);
+            R result = (approval == null ? scope : scope.where(AuditScope.APPROVAL, approval)).call(action::get);
+            runs.returned(operation);
+            return result;
+        } catch (RuntimeException | Error e) {
+            runs.failed(operation, e);
+            throw e;
         } finally {
             tickets.release(ticket);
         }
@@ -268,7 +285,7 @@ class GateEngine implements OperationGate, PluginScopedBeans {
                 false);
         audit.succeed(event, 1);
         log.warn("approval-gate bypassed type={} reason=\"break-glass\"", type.type());
-        return covered(type, Map.of("bypass", "break-glass"), action);
+        return covered(type, params, Map.of("bypass", "break-glass"), action);
     }
 
     private AttachedProvider attached(String providerId) {

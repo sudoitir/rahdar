@@ -33,6 +33,11 @@ public final class CanonicalJson {
 
     private CanonicalJson() {}
 
+    /** Forgets how each class is written, so that a plugin's classes are not kept after it is gone. */
+    static void clear() {
+        MAPPER.clearCaches();
+    }
+
     /**
      * The canonical form of {@code value}, usually an operation's parameter record.
      *
@@ -49,7 +54,7 @@ public final class CanonicalJson {
         int bytes = out.toString().getBytes(StandardCharsets.UTF_8).length;
         if (bytes > MAX_BYTES) {
             throw new IllegalArgumentException(
-                    "Parameters are " + bytes + " bytes, more than the " + MAX_BYTES + " a held request may carry");
+                    "Parameters are " + bytes + " bytes, more than the " + MAX_BYTES + " an operation may carry");
         }
         return out.toString();
     }

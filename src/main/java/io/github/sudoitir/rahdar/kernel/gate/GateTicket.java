@@ -12,11 +12,17 @@ import java.util.UUID;
  * @param heldId the approved held operation being replayed, or {@code null} for a covering parent
  * @param type the operation type it was issued for
  * @param paramsHash the hex hash a replay must match, or {@code null} for a covering parent
+ * @param operationId the recorded operation the work is part of, or {@code null} when none is
  */
-public record GateTicket(UUID heldId, String type, String paramsHash) {
+public record GateTicket(UUID heldId, String type, String paramsHash, UUID operationId) {
 
     public GateTicket {
         Objects.requireNonNull(type, "type");
+    }
+
+    /** A ticket for work that is part of no recorded operation. */
+    public GateTicket(UUID heldId, String type, String paramsHash) {
+        this(heldId, type, paramsHash, null);
     }
 
     /** Whether this ticket replays one held operation, rather than covering a parent's items. */

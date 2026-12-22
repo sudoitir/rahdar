@@ -37,6 +37,24 @@ Web 界面的所有操作都通过 `/api/v1` 下的 REST API 完成。OpenAPI �
 
 `page` 从 1 开始，`size` 默认为 50，最大 500。超出范围的值会返回 `400` `invalid-value`。在总数未知的场景（例如浏览消息），`count` 为 `null`，请用 `hasNext` 判断后面是否还有一页。过滤参数（`q`、`sort` 以及各端点自己的参数）与 `page`、`size` 并列传入。
 
+## 操作 {#operations}
+
+每次变更都记录为一个操作。变更的响应在 `X-Rahdar-Operation` 中给出它的 id，`GET /api/v1/operations/{id}` 说明改了什么、结果如何以及每一步的情况。响应之后仍在进行的工作（例如批量执行）在结束之前保持 `RUNNING`。
+
+`GET /api/v1/operations` 按时间从新到旧列出操作。取下一页时，把 `next` 作为 `cursor` 传回。`scope` 为 `MINE` 或 `ALL`，`state`、`type` 和 `clusterId` 用来缩小范围。使用 API 令牌时，`MINE` 指用该令牌执行的操作。
+
+有些变更也可以按类型执行，每种类型的方式都相同。`GET /api/v1/operations/types` 列出这些类型及其输入的 JSON Schema：
+
+```bash
+curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  -d '{"input": {"clusterId": "…", "group": "billing", "to": "latest"}}' \
+  https://rahdar.example.com/api/v1/operations/types/subscription.seek/preview
+```
+
+预览说明会改什么、改多少，以及是立即执行还是等待审批。要执行变更，把同样的 `input` 和预览的 `etag` 发送到 `…/run`。如果目标在此期间发生了变化，请求会以 `stale-preview` 被拒绝。
+
+等待审批的变更返回 `202`，并在 `X-Rahdar-Held-Operation` 中给出请求的 id。请求和它的执行共用这个 id。
+
 ## 错误 {#errors}
 
 所有错误都是 `application/problem+json`（[RFC 9457](https://www.rfc-editor.org/rfc/rfc9457)），包括 `401`、`403` 以及框架抛出的错误。`type` 是稳定的 URI：`https://rahdar.dev/problems/<slug>`，请根据它而不是错误消息来分支处理。

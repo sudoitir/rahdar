@@ -117,6 +117,7 @@ public class GatedOperationRegistry implements PluginBridge, SmartInitializingSi
         if (current != null && current.handle() == handle) {
             attached.remove(handle.id());
             index.set(indexOf(rahdar(), attached));
+            CanonicalJson.clear();
         }
     }
 

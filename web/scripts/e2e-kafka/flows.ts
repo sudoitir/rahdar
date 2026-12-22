@@ -731,7 +731,7 @@ const heldReset: Flow = {
     if (!held) return;
     // The second approver signs in afresh: an approval asks for it.
     const approver = await t.signedIn('qa-approver');
-    await approver.goto(`${BASE}/approvals/${held.id}`);
+    await approver.goto(`${BASE}/operations/${held.id}`);
     await approver.waitForTimeout(1500);
     const text = (await approver.locator('main').innerText()).replace(/\s+/g, ' ');
     t.note(`approval page (qa-approver): ${text.slice(0, 500)}`);
@@ -950,7 +950,7 @@ const heldTruncate: Flow = {
     t.check(Boolean(held), 'the held truncate is listed with the topic named');
     if (!held) return;
     const approver = await t.signedIn('qa-approver');
-    await approver.goto(`${BASE}/approvals/${held.id}`);
+    await approver.goto(`${BASE}/operations/${held.id}`);
     await approver
       .getByRole('button', { name: /^Approve/ })
       .first()

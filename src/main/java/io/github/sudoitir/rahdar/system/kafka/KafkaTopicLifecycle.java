@@ -176,8 +176,11 @@ public class KafkaTopicLifecycle {
 
     public Effect estimateDelete(DeleteParams p) {
         PreviewView preview = deleteView(p.clusterId(), p.topic());
-        return new Effect(
-                preview.estimate() == null ? 0 : preview.estimate(), "records", preview.etag(), preview.note());
+        String note = preview.overCap() && !p.override()
+                ? "More than the bulk limit of " + preview.cap()
+                        + ", so it is refused unless the request overrides the limit."
+                : preview.note();
+        return new Effect(preview.estimate() == null ? 0 : preview.estimate(), "records", preview.etag(), note);
     }
 
     public Effect estimatePartitions(PartitionsParams p) {

@@ -14,6 +14,7 @@ public final class ApprovalModule {
             .required(true)
             .apiPrefix("/api/v1/held-operations")
             .apiPrefix("/api/v1/gate")
+            .apiPrefix("/api/v1/operations")
             .settingKey(ApprovalSettings.DECIDE_TIMEOUT)
             .settingKey(ApprovalSettings.MAX_HOLD)
             .settingKey(ApprovalSettings.RUN_WINDOW)
