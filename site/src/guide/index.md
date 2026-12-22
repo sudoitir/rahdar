@@ -68,6 +68,6 @@ stated — an absence of evidence is not evidence of absence.
 
 ## Next
 
-- [Quickstart](/guide/quickstart) — running in about a minute
+- [Quickstart](/guide/quickstart): try it with sample brokers in one command, or install it
 - [Configuration](/guide/configuration) — the environment it needs
 - [Architecture](/reference/architecture) and the [decision records](/reference/adr/)

@@ -6,7 +6,7 @@ import { systems } from '../content';
   <section class="rd-section rd-systems" aria-labelledby="sb-h">
     <div class="rd-box">
       <h2 id="sb-h" class="rd-h2s rv">{{ systems.headline }}</h2>
-      <div class="rd-cols3">
+      <div class="rd-cols2">
         <article v-for="(s, i) in systems.items" :key="s.name" class="rv" :style="{ '--i': i }">
           <h3>{{ s.name }}</h3>
           <p class="rd-version">{{ s.version }}</p>
