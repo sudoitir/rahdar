@@ -18,6 +18,11 @@ import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleReposi
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleRepository;
 import io.github.sudoitir.rahdar.kernel.security.web.UserViews.GrantRequest;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
+import io.github.sudoitir.rahdar.platform.clusters.EnvironmentService;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
+import io.github.sudoitir.rahdar.platform.clusters.web.EnvironmentViews.EnvironmentRequest;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.RowRace;
@@ -59,6 +64,15 @@ class AdministratorsIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     TransactionTemplate transactions;
+
+    @Autowired
+    EnvironmentService environments;
+
+    @Autowired
+    ClusterService clusterService;
+
+    @Autowired
+    ClusterRepository clusters;
 
     @Autowired
     GroupMappingRepository mappings;
@@ -155,6 +169,20 @@ class AdministratorsIntegrationTest extends PostgresIntegrationTest {
                         .as("the row is free while the change waits")
                         .hasSize(1));
         assertThat(failed).isNull();
+    }
+
+    @Test
+    void deletingAnEnvironmentOrAClusterWaitsForAnAccessChangeBeforeItHoldsARow() {
+        UUID environment = environments
+                .create(new EnvironmentRequest("order-" + UUID.randomUUID(), null, 1))
+                .id();
+        UUID cluster = clusters.save(new ClusterEntity("artemis", "order-" + UUID.randomUUID(), null, null))
+                .getId();
+
+        waitsBeforeItHolds("environment WHERE id", environment, () -> environments.delete(environment));
+        waitsBeforeItHolds("cluster WHERE id", cluster, () -> clusterService.delete(cluster));
+
+        assertThat(clusters.existsById(cluster)).isFalse();
     }
 
     @Test

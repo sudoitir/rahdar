@@ -1567,6 +1567,7 @@ public class ClusterService {
     }
 
     private void deleteNow(UUID clusterId) {
+        grants.lock();
         ClusterEntity cluster = requireCluster(clusterId);
         AuditEvent event = audit.begin(
                 actorResolver.resolve(),
