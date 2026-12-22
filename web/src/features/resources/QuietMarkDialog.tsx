@@ -25,6 +25,8 @@ export function QuietMarkDialog({
   onClose,
 }: Readonly<{ clusterId: string; subscription: SubscriptionView; opened: boolean; onClose: () => void }>) {
   const mark = s.quietMark ?? null;
+  // Only these brokers name their dead-letter and expiry queues; elsewhere no mark means that consumers are expected.
+  const named = !s.kind.startsWith('kafka.') && !s.kind.startsWith('rabbitmq.');
   const save = useQuietMark(clusterId, s.id);
   const form = useForm<FormState>({
     initialValues: {
@@ -45,12 +47,11 @@ export function QuietMarkDialog({
     onClose();
   };
   const submit = form.onSubmit(({ quietUpTo, note }) => {
-    // Nothing to take away: the settings speak already.
-    if (answer === 'settings' && !mark) return close();
+    const unmarked = answer === 'settings' || (answer === 'never' && !named);
+    // Nothing to take away: it is judged that way already.
+    if (unmarked && !mark) return close();
     save.mutate(
-      answer === 'settings'
-        ? null
-        : { quietUpTo: answer === 'never' ? 0 : Number(quietUpTo), note: note.trim() || null },
+      unmarked ? null : { quietUpTo: answer === 'never' ? 0 : Number(quietUpTo), note: note.trim() || null },
       {
         onSuccess: () => {
           notify.succeeded({ action: SAVE, subject: s.name });
@@ -91,15 +92,17 @@ export function QuietMarkDialog({
                 ) : null}
               </Stack>
               <Radio value="never" label="Always a problem" />
-              <Radio
-                value="settings"
-                label="As the broker's settings say"
-                description="Only its dead-letter and expiry queues may rest."
-              />
+              {named ? (
+                <Radio
+                  value="settings"
+                  label="As the broker's settings say"
+                  description="Only its dead-letter and expiry queues may rest."
+                />
+              ) : null}
             </Stack>
           </Radio.Group>
 
-          {answer === 'settings' ? null : (
+          {answer === 'settings' || (answer === 'never' && !named) ? null : (
             <TextInput label="Note" placeholder="Why, for whoever looks next" {...form.getInputProps('note')} />
           )}
 

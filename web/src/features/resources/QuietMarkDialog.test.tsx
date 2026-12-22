@@ -75,6 +75,14 @@ describe('what it means that nobody consumes a subscription', () => {
     await waitFor(() => expect(marked.sent).toEqual([{ method: 'DELETE', body: null }]));
   });
 
+  it('offers no settings where the broker names no dead-letter queues: without a mark consumers are expected', async () => {
+    const { sent, user } = open(queue({ kind: 'kafka.group-topic', quietMark: mark(500) }));
+    await user.click(await screen.findByRole('radio', { name: 'Always a problem' }));
+    expect(screen.queryByRole('radio', { name: "As the broker's settings say" })).not.toBeInTheDocument();
+    await user.click(save());
+    await waitFor(() => expect(sent).toEqual([{ method: 'DELETE', body: null }]));
+  });
+
   it('closes without a request where the settings speak already', async () => {
     const { sent, onClose, user } = open();
     await user.click(await screen.findByRole('radio', { name: "As the broker's settings say" }));
