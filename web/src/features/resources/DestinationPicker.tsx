@@ -167,7 +167,7 @@ export function DestinationPicker({
   const labelOf = (row: SubscriptionView) => (pick === 'subscription' ? row.name : destinationLabelOf(row));
   const permitted = useMemo(
     () => (subscriptions.data?.data ?? []).filter((r) => r.id !== exclude && !barred.has(labelOf(r))),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
     [subscriptions.data, barred, pick, exclude],
   );
   const options = useMemo<Entry[]>(() => {
@@ -184,7 +184,7 @@ export function DestinationPicker({
       }
     }
     return [...entries.values()].sort((a, b) => a.label.localeCompare(b.label));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [permitted, types, pick]);
 
   // The chips are offered only where a loaded row has a routing type: data decides, not the system.

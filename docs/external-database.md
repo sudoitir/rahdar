@@ -1,6 +1,6 @@
 # Running Rahdar on an external PostgreSQL
 
-Rahdar runs against a PostgreSQL 18 it does not administer: a cloud service, a Patroni or in-house
+Rahdar runs against a PostgreSQL 18 or later that it does not administer: a cloud service, a Patroni or in-house
 cluster, or a server shared with other applications. It treats the server as a black box and needs
 nothing of it beyond what is on this page. The decision is
 [ADR-0199](/reference/adr/0199-studio-runs-on-an-external-postgresql).
@@ -10,8 +10,13 @@ needs none of this.
 
 ## Version
 
-PostgreSQL **18 or later**. Rahdar generates its keys with the built-in `uuidv7()`. It needs no extension:
-`pg_stat_statements` is optional and only feeds the storage view.
+PostgreSQL **18 or later**. Rahdar generates its keys with the built-in `uuidv7()`. It needs one
+extension, `pg_trgm`, which ships with PostgreSQL and which a role that may create objects in the database can create
+itself. `pg_stat_statements` is optional and only feeds the storage view.
+
+Moving your server from 18 to 19 with `pg_upgrade`: if the database uses an ICU or built-in locale provider, reindex
+the message search afterwards (`REINDEX TABLE message_index`), because 19 classifies characters by that provider.
+A dump and restore needs no reindex.
 
 ## Privileges and schema
 

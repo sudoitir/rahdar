@@ -1,4 +1,4 @@
-# ADR-0278: A quota removes data only when its policy says so
+# ADR-0284: A quota removes data only when its policy says so
 
 - **Status**: accepted (amends [0134](0134-one-data-lifecycle-for-every-store.md))
 - **Date**: 2026-12-21

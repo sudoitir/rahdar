@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
+import io.github.sudoitir.rahdar.support.PostgresImage;
 import java.time.Duration;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -25,8 +26,8 @@ class ReadRoutingTest {
 
     private static final Duration MAX_LAG = Duration.ofSeconds(30);
 
-    private static final PostgreSQLContainer<?> PRIMARY = new PostgreSQLContainer<>("postgres:18-alpine");
-    private static final PostgreSQLContainer<?> REPLICA = new PostgreSQLContainer<>("postgres:18-alpine");
+    private static final PostgreSQLContainer<?> PRIMARY = new PostgreSQLContainer<>(PostgresImage.NAME);
+    private static final PostgreSQLContainer<?> REPLICA = new PostgreSQLContainer<>(PostgresImage.NAME);
 
     private static DataSource primary;
     private static DataSource replica;

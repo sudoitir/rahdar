@@ -210,7 +210,7 @@ class JobRunnerTest {
 
         await().atMost(LONG).until(() -> status("timed").lastOutcome() == JobStatus.JobOutcome.TIMED_OUT);
 
-        assertThat(status("timed").timeouts()).isEqualTo(1);
+        assertThat(status("timed").timeouts()).isPositive(); // the next run may have timed out by now too
         assertThat(status("timed").lastError()).contains("Timed out");
     }
 

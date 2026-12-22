@@ -152,7 +152,7 @@ Rahdar 把**你运行的每一个集群放进同一个资产视图**，不论 Br
 - **状态只问 Broker，不看配置。** Artemis 的 HA 角色从每个节点轮询得到，Kafka 集群的健康状况则由它的 Broker 和仲裁形成。
 - **能力限制坦诚相告。** 某项功能不可用时会明确说明，并给出启用它所需的确切 `broker.xml` 配置。绝不让功能悄无声息地消失。
 
-Java 25 · Spring Boot 4.2 · PostgreSQL + Liquibase · React 19 + Vite + Mantine 9 · TanStack Router/Query/Table · React Flow · [OpenBroker](https://github.com/sudoitir/openbroker) SDK 及其 ActiveMQ Classic、Artemis、Kafka 与 RabbitMQ 驱动 · SSE · 单一容器镜像。详见[架构说明](https://rahdar.dev/reference/architecture)和[全部架构决策记录](https://rahdar.dev/reference/adr/)。
+Java 25 · Spring Boot 4.2 · PostgreSQL + Liquibase · React 19 + Vite + Mantine 9 · TanStack Router/Query/Virtual · React Flow · [OpenBroker](https://github.com/sudoitir/openbroker) SDK 及其 ActiveMQ Classic、Artemis、Kafka 与 RabbitMQ 驱动 · SSE · 单一容器镜像。详见[架构说明](https://rahdar.dev/reference/architecture)和[全部架构决策记录](https://rahdar.dev/reference/adr/)。
 
 ## 参与贡献
 

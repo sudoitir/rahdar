@@ -48,7 +48,7 @@ public abstract class PostgresIntegrationTest {
      * default 100 connections run out once enough test configurations exist.
      */
     protected static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:18-alpine").withCommand("postgres", "-c", "max_connections=400");
+            new PostgreSQLContainer<>(PostgresImage.NAME).withCommand("postgres", "-c", "max_connections=400");
 
     /** Base64 of exactly 32 bytes. */
     private static final String SECRET_KEY = "YXJ0ZW1pcy1zdHVkaW8tdGVzdC1rZXktMzJieXRlcyE=";
@@ -92,8 +92,26 @@ public abstract class PostgresIntegrationTest {
 
     /** What an application started outside the Spring test framework needs to use the shared database. */
     public static List<String> connectionProperties() {
+        return connectionProperties(POSTGRES.getJdbcUrl());
+    }
+
+    /**
+     * The same for an application that needs a database of its own: empty, in the shared container. The shared
+     * database holds every cluster the earlier classes registered, and an application reads them all.
+     */
+    public static List<String> freshDatabaseProperties(String database) {
+        JdbcTemplate jdbc = new JdbcTemplate(
+                new DriverManagerDataSource(POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
+        // The container may be a reused one, which still holds the last run's.
+        jdbc.execute("DROP DATABASE IF EXISTS " + database + " WITH (FORCE)");
+        jdbc.execute("CREATE DATABASE " + database);
+        return connectionProperties("jdbc:postgresql://" + POSTGRES.getHost() + ":"
+                + POSTGRES.getMappedPort(PostgreSQLContainer.POSTGRESQL_PORT) + "/" + database);
+    }
+
+    private static List<String> connectionProperties(String url) {
         return List.of(
-                "spring.datasource.url=" + POSTGRES.getJdbcUrl(),
+                "spring.datasource.url=" + url,
                 "spring.datasource.username=" + POSTGRES.getUsername(),
                 "spring.datasource.password=" + POSTGRES.getPassword(),
                 "rahdar.secret-key=" + SECRET_KEY,

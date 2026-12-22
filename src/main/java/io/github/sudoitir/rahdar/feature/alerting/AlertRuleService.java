@@ -100,6 +100,7 @@ public class AlertRuleService {
         SystemRules.requireOn(clusterKinds.systemId(clusterId), rule);
         requireMayWatch(clusterId, rule);
         rule.setClusterId(clusterId);
+        rule.setEnabled(request.enabled());
         rules.save(rule);
         bindChannels(rule.getId(), request.channelIds());
 
@@ -148,8 +149,10 @@ public class AlertRuleService {
         existing.setEnabled(request.enabled());
         rules.save(existing);
 
-        ruleChannels.deleteByRuleId(ruleId);
-        bindChannels(ruleId, request.channelIds());
+        if (request.channelIds() != null) {
+            ruleChannels.deleteByRuleId(ruleId);
+            bindChannels(ruleId, request.channelIds());
+        }
 
         audit.succeed(event, 1);
         return view(existing, channelIds(ruleId));

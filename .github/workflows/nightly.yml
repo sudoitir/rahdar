@@ -86,11 +86,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: "25"
-          cache: maven
+      - uses: ./.github/actions/maven
 
       # The working tree only. Nothing is committed, and no tag is pushed. The image's own version
       # names the night and the commit (nightly-20261206-1a2b3c4), which is not a CalVer, so a
@@ -101,7 +97,7 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="nightly-$(date -u +%Y%m%d)-$(git rev-parse --short=7 HEAD)"
-          ./mvnw -B versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
+          scripts/ci/retry-resolution.sh ./mvnw -B versions:set -DnewVersion="$VERSION" -DgenerateBackupPoms=false
           echo "date=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Assign unit-test classes to one of three shards by measured duration.
+"""Assign unit-test classes to one of four shards by measured duration.
 
-Usage: pick-unit-shard.py <shard 0|1|2> <tests-file> <weights-file>
+Usage: pick-unit-shard.py <shard 0-3> <tests-file> <weights-file>
 
 The tests file is one path per line. The weights file is `classname seconds`,
 with # comments. A class with no weight uses the median of the known weights.
@@ -12,7 +12,7 @@ import statistics
 import sys
 from pathlib import Path
 
-SHARDS = 3
+SHARDS = 4
 
 
 def classname(path: str) -> str:
@@ -26,13 +26,13 @@ def classname(path: str) -> str:
 def main() -> None:
     if len(sys.argv) != 4:
         print(
-            "usage: pick-unit-shard.py <shard 0|1|2> <tests-file> <weights-file>",
+            f"usage: pick-unit-shard.py <shard 0-{SHARDS - 1}> <tests-file> <weights-file>",
             file=sys.stderr,
         )
         sys.exit(2)
     shard = int(sys.argv[1])
     if shard not in range(SHARDS):
-        print(f"shard must be 0, 1 or 2, got {shard}", file=sys.stderr)
+        print(f"shard must be 0 to {SHARDS - 1}, got {shard}", file=sys.stderr)
         sys.exit(2)
 
     paths = [ln.strip() for ln in Path(sys.argv[2]).read_text().splitlines() if ln.strip()]

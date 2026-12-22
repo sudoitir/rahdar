@@ -295,7 +295,7 @@ export const close = {
   copy: 'Copy',
   copied: 'Copied',
   after: 'Open http://localhost:8080 and sign in as admin. The password is printed once. You choose your own at the first sign-in and set up two-step verification.',
-  size: 'Minimum 2 vCPU and 2 GB for ' + NAME + ', the same for PostgreSQL 18.',
+  size: 'Minimum 2 vCPU and 2 GB for ' + NAME + ', the same for PostgreSQL.',
   star: 'Star on GitHub',
   quickstart: { text: 'Quickstart, step by step', href: '/guide/quickstart' },
   again: 'Follow it again',

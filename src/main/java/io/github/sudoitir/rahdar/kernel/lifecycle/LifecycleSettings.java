@@ -11,7 +11,7 @@ import org.springframework.stereotype.Component;
 /**
  * The lifecycle's own schedule, and the settings a store's policy is made of (ADR-0134):
  * {@code lifecycle.<store>.retention}, {@code .quota}, {@code .quota-warn-percent} and, for a store that can remove its
- * oldest data, {@code .quota-trims} (ADR-0278).
+ * oldest data, {@code .quota-trims} (ADR-0284).
  */
 @Component
 public class LifecycleSettings implements SettingsContribution {

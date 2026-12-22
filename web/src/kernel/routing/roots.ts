@@ -139,6 +139,7 @@ export const shellRoutes = [
 /** A feature's view, or the page explaining that the feature is disabled on this installation (feature-modules spec). */
 export function featureView(feature: ModuleId, View: ComponentType): () => ReactElement {
   return function FeatureView() {
+    // oxlint-disable-next-line react/no-children-prop -- a .ts file has no JSX, and the gate requires its children
     return createElement(FeatureGate, { feature, children: createElement(View) });
   };
 }

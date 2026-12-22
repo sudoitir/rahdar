@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Button, Input, MultiSelect, Select, Stack, Text, TextInput } from '@mantine/core';
+import { DateTimePicker } from '@mantine/dates';
 
 import { ApiError } from '../../kernel/api/request.ts';
+import { displayZone, instantOfWallClock, useDisplayZone } from '../../kernel/time/timezone.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
@@ -34,11 +36,16 @@ const plural = (n: number, noun: string) => `${n.toLocaleString()} ${noun}${n ==
 function valueProblem(to: ResetTarget, value: string): string | null {
   if (to === 'offset') return /^\d+$/.test(value.trim()) ? null : 'Enter the offset as a whole number, such as 120.';
   if (to === 'time') {
-    return value.trim() && !Number.isNaN(Date.parse(value.trim()))
-      ? null
-      : 'Enter the time as ISO-8601, such as 2026-10-28T09:30:00Z.';
+    return instantOfWallClock(value) ? null : 'Choose the time to move to.';
   }
   return null;
+}
+
+/** What the API takes for the target: the offset, or the instant the picked wall-clock time names. */
+function targetValue(to: ResetTarget, value: string): string | undefined {
+  if (to === 'offset') return value.trim();
+  if (to === 'time') return instantOfWallClock(value)?.toISOString();
+  return undefined;
 }
 
 const COLUMNS: Column<ResetPartition>[] = [
@@ -108,14 +115,31 @@ function resetBlocked(
 }
 
 /** The offset or time the target needs, or the problem with a target that needs neither. */
-function resetValue(to: ResetTarget, value: string, problem: string | null, onValue: (value: string) => void) {
-  if (to === 'offset' || to === 'time') {
-    const label = to === 'offset' ? 'Offset' : 'Time (ISO-8601)';
+function resetValue(to: ResetTarget | null, value: string, problem: string | null, onValue: (value: string) => void) {
+  if (to === 'offset') {
     return (
-      <TextInput label={label} value={value} error={problem} onChange={(event) => onValue(event.currentTarget.value)} />
+      <TextInput
+        label="Offset"
+        value={value}
+        error={problem}
+        onChange={(event) => onValue(event.currentTarget.value)}
+      />
     );
   }
-  if (!problem) return null;
+  if (to === 'time') {
+    return (
+      <DateTimePicker
+        label={`Time (${displayZone()})`}
+        placeholder="DD MMM YYYY HH:mm:ss"
+        valueFormat="DD MMM YYYY HH:mm:ss"
+        withSeconds
+        value={value || null}
+        error={problem}
+        onChange={(next) => onValue(next ?? '')}
+      />
+    );
+  }
+  if (!to || !problem) return null;
   return <Input.Error role="alert">{problem}</Input.Error>;
 }
 
@@ -166,23 +190,25 @@ export function OffsetResetDialog({
   onClose,
 }: Readonly<{ clusterId: string; group: GroupDetail; opened: boolean; onClose: () => void }>) {
   const topics = group.topics.filter((t) => !t.deleted).map((t) => t.topic);
+  useDisplayZone();
   const preview = usePreviewOffsetReset(clusterId, group.id);
   const reset = useResetOffsets(clusterId, group.id);
   const [chosen, setChosen] = useState<string[]>(topics);
-  const [to, setTo] = useState<ResetTarget>('earliest');
+  // No target is chosen for the operator: each one skips or repeats work.
+  const [to, setTo] = useState<ResetTarget | null>(null);
   const [value, setValue] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const [shown, setShown] = useState<{ key: string; data: ResetPreview } | null>(null);
   const [stale, setStale] = useState(false);
   const [partial, setPartial] = useState<ResetOutcome | null>(null);
 
-  const request = (): ResetRequest => ({
+  const request = (target: ResetTarget): ResetRequest => ({
     topics: chosen.length === topics.length ? undefined : chosen,
-    to,
-    value: to === 'time' || to === 'offset' ? value.trim() : undefined,
+    to: target,
+    value: targetValue(target, value),
   });
-  const key = JSON.stringify(request());
-  const current = shown?.key === key ? shown.data : null;
+  const key = to && JSON.stringify(request(to));
+  const current = shown && shown.key === key ? shown.data : null;
 
   const forget = () => {
     setShown(null);
@@ -194,19 +220,21 @@ export function OffsetResetDialog({
   };
   const runPreview = () => {
     forget();
+    if (!to) return setProblem('Choose where to move the offsets.');
     const issue = valueProblem(to, value);
     if (issue) return setProblem(issue);
     if (chosen.length === 0) return setProblem('Choose at least one topic.');
-    preview.mutate(request(), { onSuccess: (data) => setShown({ key, data }) });
+    const asked = request(to);
+    preview.mutate(asked, { onSuccess: (data) => setShown({ key: JSON.stringify(asked), data }) });
   };
   const dismiss = () => {
     forget();
     onClose();
   };
   const run = () => {
-    if (!current) return;
+    if (!current || !to) return;
     reset.mutate(
-      { ...request(), etag: current.etag },
+      { ...request(to), etag: current.etag },
       {
         onSuccess: (outcome) => {
           if (outcome.failure) {
@@ -278,10 +306,13 @@ export function OffsetResetDialog({
           <Select
             label="Move to"
             data={TARGETS}
+            placeholder="Choose a position"
             allowDeselect={false}
+            error={to ? null : problem}
             value={to}
             onChange={(v) => {
-              setTo((v ?? 'earliest') as ResetTarget);
+              setTo(v as ResetTarget | null);
+              setValue('');
               forget();
             }}
           />

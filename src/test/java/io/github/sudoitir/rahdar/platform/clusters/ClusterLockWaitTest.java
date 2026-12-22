@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.platform.clusters;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.zaxxer.hikari.HikariDataSource;
+import io.github.sudoitir.rahdar.support.PostgresImage;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -16,7 +17,7 @@ import org.testcontainers.containers.PostgreSQLContainer;
 /** Work that must be done waits for a lock someone else holds, for as long as its caller allows and no longer. */
 class ClusterLockWaitTest {
 
-    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:18-alpine");
+    private static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>(PostgresImage.NAME);
 
     private static HikariDataSource dataSource;
 

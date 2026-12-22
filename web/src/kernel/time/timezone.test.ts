@@ -134,3 +134,28 @@ describe('absoluteLabel in a chosen zone', () => {
     expect(time.absoluteLabel(null)).toBe('—');
   });
 });
+
+describe('instantOfWallClock', () => {
+  it('reads the text in the given zone, with the offset in force on that day', async () => {
+    const { tz } = await fresh();
+
+    expect(tz.instantOfWallClock('2026-09-07 13:45:30', 'Asia/Tehran')?.toISOString()).toBe('2026-09-07T10:15:30.000Z');
+    expect(tz.instantOfWallClock('2026-01-10 12:00:00', 'Europe/Berlin')?.toISOString()).toBe(
+      '2026-01-10T11:00:00.000Z',
+    );
+    expect(tz.instantOfWallClock('2026-07-10 12:00:00', 'Europe/Berlin')?.toISOString()).toBe(
+      '2026-07-10T10:00:00.000Z',
+    );
+    // Hours after the clocks went forward, where the first guess still has the old offset.
+    expect(tz.instantOfWallClock('2026-03-08 03:30:00', 'America/New_York')?.toISOString()).toBe(
+      '2026-03-08T07:30:00.000Z',
+    );
+  });
+
+  it('is null for text that is not a date', async () => {
+    const { tz } = await fresh();
+
+    expect(tz.instantOfWallClock('', 'UTC')).toBeNull();
+    expect(tz.instantOfWallClock('soon', 'UTC')).toBeNull();
+  });
+});

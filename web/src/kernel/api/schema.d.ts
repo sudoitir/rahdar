@@ -5836,6 +5836,7 @@ export interface components {
             severity: string;
             scope?: string;
             enabled: boolean;
+            /** @description Where its alerts are sent. An update without it keeps the channels the rule has. */
             channelIds?: string[];
         };
         AlertRuleView: {
@@ -15771,7 +15772,10 @@ export interface operations {
     };
     mappings: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 clusterId: string;
@@ -15892,7 +15896,10 @@ export interface operations {
     };
     exclusions: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 clusterId: string;
@@ -24722,7 +24729,10 @@ export interface operations {
     };
     rules_1: {
         parameters: {
-            query?: never;
+            query?: {
+                page?: number;
+                size?: number;
+            };
             header?: never;
             path: {
                 clusterId: string;

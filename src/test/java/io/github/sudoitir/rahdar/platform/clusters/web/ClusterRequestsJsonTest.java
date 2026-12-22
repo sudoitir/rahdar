@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.platform.clusters.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.NodeOverrideRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RabbitMqCredentials;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.Connection;
@@ -54,6 +55,26 @@ class ClusterRequestsJsonTest {
         assertThat(connection.amqpEndpoints()).isNull();
         assertThat(connection.credentials().token()).isEqualTo("tkn");
         assertThat(validator.validate(request)).isEmpty();
+    }
+
+    @Test
+    void anAccountInAKafkaUrlOrANodesUrlIsRefusedBeforeTheRequestCanBeHeld() {
+        String register = """
+                {"system":"kafka","name":"prod","connection":{"system":"kafka","bootstrapServers":["k:9092"],
+                 "registryKind":"confluent","registryUrl":"http://u:s3cret@registry:8081"}}
+                """;
+        String edit = """
+                {"connection":{"system":"kafka","connectUrl":"http://u:s3cret@connect:8083"}}
+                """;
+
+        assertThat(validator.validate(mapper.readValue(register, RegisterClusterRequest.class)))
+                .extracting(v -> v.getMessage())
+                .contains("Put the account in the credentials, not in a URL.");
+        assertThat(validator.validate(mapper.readValue(edit, UpdateClusterRequest.class)))
+                .extracting(v -> v.getMessage())
+                .containsExactly("Put the account in the credentials, not in a URL.");
+        assertThat(validator.validate(new NodeOverrideRequest("http://u:s3cret@broker:8161/jolokia", null)))
+                .hasSize(1);
     }
 
     @Test

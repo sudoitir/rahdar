@@ -1,4 +1,4 @@
-# ADR-0277: Each channel sends its own notifications, outside a transaction
+# ADR-0285: Each channel sends its own notifications, outside a transaction
 
 - **Status**: accepted (amends [0036](0036-notification-delivery-queue-and-channel-signing.md))
 - **Date**: 2026-12-21

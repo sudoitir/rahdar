@@ -7,15 +7,21 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterConventions;
 import io.github.sudoitir.rahdar.feature.messages.DeadLetterMappings;
 import io.github.sudoitir.rahdar.feature.messages.FilterGovernance;
+import io.github.sudoitir.rahdar.feature.transfer.LogTransferService.Rule;
+import io.github.sudoitir.rahdar.feature.transfer.LogTransferService.Targets;
 import io.github.sudoitir.rahdar.feature.transfer.internal.persistence.TransferRunEntity;
 import io.github.sudoitir.rahdar.feature.transfer.internal.persistence.TransferRunRepository;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogPurpose;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogSelection;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.LogTransferPreviewRequest;
+import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.PartitionRule;
 import io.github.sudoitir.rahdar.feature.transfer.web.LogTransferViews.RecordId;
+import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.Finding;
+import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.FindingKind;
 import io.github.sudoitir.rahdar.feature.transfer.web.TransferViews.TransferExecuteRequest;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
@@ -27,12 +33,21 @@ import io.github.sudoitir.rahdar.kernel.security.OperatorHandoff;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.BrokerMessages;
 import io.github.sudoitir.rahdar.platform.broker.BrokerRelay;
+import io.github.sudoitir.rahdar.platform.broker.LogBounds;
+import io.github.sudoitir.rahdar.platform.broker.LogBounds.Bounds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.SortedMap;
+import java.util.TreeMap;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -47,6 +62,7 @@ class LogTransferServiceTest {
     private final BrokerMessages messages = mock(BrokerMessages.class);
     private final FilterGovernance governance = mock(FilterGovernance.class);
     private final ClusterEnvironmentIndex clusters = mock(ClusterEnvironmentIndex.class);
+    private final SystemExtensions extensions = mock(SystemExtensions.class);
     private final LogTransferService service = new LogTransferService(
             mock(TransferRunRepository.class),
             mock(LogCursors.class),
@@ -54,7 +70,7 @@ class LogTransferServiceTest {
             access,
             kinds,
             clusters,
-            mock(SystemExtensions.class),
+            extensions,
             messages,
             mock(BrokerRelay.class),
             mock(DeadLetterMappings.class),
@@ -147,6 +163,56 @@ class LogTransferServiceTest {
         assertThatThrownBy(() -> service.preview(source, request(TransferMode.COPY)))
                 .isInstanceOf(NotFoundException.class)
                 .satisfies(e -> assertThat(e.getMessage()).doesNotContain(target.toString()));
+    }
+
+    private static SortedMap<Integer, Bounds> partitions(int count) {
+        SortedMap<Integer, Bounds> bounds = new TreeMap<>();
+        for (int i = 0; i < count; i++) {
+            bounds.put(i, new Bounds(0, 10));
+        }
+        return bounds;
+    }
+
+    /** The partition rule for records of a three-partition topic going to every topic of {@code targets}. */
+    private Rule ruleFor(Map<String, Integer> targets, List<Finding> findings) {
+        LogBounds bounds = mock(LogBounds.class);
+        when(extensions.require(target, LogBounds.class)).thenReturn(bounds);
+        Set<ResourceId> topics = new LinkedHashSet<>();
+        targets.forEach((name, count) -> {
+            ResourceId topic = ResourceId.parse("kafka.topic/" + name);
+            topics.add(topic);
+            when(bounds.partitions(target, topic)).thenReturn(partitions(count));
+        });
+        return service.rule(
+                partitions(3), target, request(TransferMode.COPY), new Targets(List.of(), 0, topics), findings);
+    }
+
+    @Test
+    void partitionsAreKeptWhenEveryTargetHasAsManyAsTheSource() {
+        List<Finding> findings = new ArrayList<>();
+
+        assertThat(ruleFor(Map.of("orders", 3), findings).words()).isEqualTo("Keeps partitions: both topics have 3.");
+        Rule several = ruleFor(Map.of("orders", 3, "payments", 3), findings);
+
+        assertThat(several.rule()).isEqualTo(PartitionRule.KEEP);
+        assertThat(several.words()).isEqualTo("Keeps partitions: all topics have 3.");
+        assertThat(findings).isEmpty();
+    }
+
+    @Test
+    void oneOfSeveralTargetsWithAnotherPartitionCountRefusesKeepingPartitionsAndIsNamed() {
+        Map<String, Integer> targets = new LinkedHashMap<>();
+        targets.put("orders", 3);
+        targets.put("payments", 6);
+        List<Finding> findings = new ArrayList<>();
+
+        Rule rule = ruleFor(targets, findings);
+
+        assertThat(rule.rule()).isEqualTo(PartitionRule.BY_KEY);
+        assertThat(findings).singleElement().satisfies(finding -> {
+            assertThat(finding.kind()).isEqualTo(FindingKind.REFUSE);
+            assertThat(finding.words()).contains("payments has 6").doesNotContain("orders has");
+        });
     }
 
     @Test

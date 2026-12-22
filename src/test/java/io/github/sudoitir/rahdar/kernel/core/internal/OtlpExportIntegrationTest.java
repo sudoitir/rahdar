@@ -41,6 +41,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -208,6 +209,20 @@ class OtlpExportIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aLogCarriesOnlyTheNamedMdcFields() throws Exception {
+        probeRequest();
+        flush();
+
+        LogRecordData probe = LOGS.stream()
+                .filter(l -> String.valueOf(l.getBodyValue()).contains("otel-probe-log"))
+                .findFirst()
+                .orElseThrow();
+        assertThat(probe.getAttributes().asMap().keySet().stream().map(k -> k.getKey()))
+                .contains("console.kind")
+                .doesNotContain("not.exported");
+    }
+
+    @Test
     void theJsonLogLineCarriesTheExportedTraceId(CapturedOutput output) throws Exception {
         probeRequest();
         flush();
@@ -265,7 +280,10 @@ class OtlpExportIntegrationTest extends PostgresIntegrationTest {
             secret.error(new IllegalStateException("connect failed, password=" + SECRET));
             secret.stop();
 
-            log.error("otel-probe-log password={}", SECRET, new IllegalStateException("token=" + SECRET));
+            try (var _ = MDC.putCloseable("console.kind", "ROUTE");
+                    var _ = MDC.putCloseable("not.exported", "private")) {
+                log.error("otel-probe-log password={}", SECRET, new IllegalStateException("token=" + SECRET));
+            }
             return "ok";
         }
     }

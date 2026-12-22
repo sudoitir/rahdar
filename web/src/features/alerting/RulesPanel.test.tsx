@@ -278,6 +278,32 @@ describe('RulesPanel', () => {
     expect(screen.getByLabelText('Name')).toHaveFocus();
   });
 
+  it('keeps what a rule watches when it is switched or saved', async () => {
+    const scope = '{"destination":"orders.*"}';
+    const sent: unknown[] = [];
+    server.use(
+      http.get('*/api/v1/clusters/c1/alerts/rules', () => HttpResponse.json(paged([rule({ scope })]))),
+      http.get('*/api/v1/channels', () => HttpResponse.json(paged([]))),
+      http.put('*/api/v1/clusters/c1/alerts/rules/r1', async ({ request }) => {
+        sent.push(await request.json());
+        return HttpResponse.json(rule({ scope }));
+      }),
+    );
+    const user = userEvent.setup();
+    renderRules();
+
+    await user.click(await screen.findByRole('switch', { name: 'Disable Deep queue' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await user.click(screen.getByRole('button', { name: 'Edit Deep queue' }));
+    await user.click(await screen.findByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(sent).toHaveLength(2));
+
+    expect(sent).toEqual([
+      expect.objectContaining({ scope, enabled: false }),
+      expect.objectContaining({ scope, enabled: true }),
+    ]);
+  });
+
   it('says a rule was switched off, and says why and what next when it was not', async () => {
     let reply: Response = HttpResponse.json(rule({ enabled: false }));
     server.use(
