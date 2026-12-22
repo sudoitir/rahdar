@@ -24,6 +24,7 @@ import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.ApproverQuorumException;
 import io.github.sudoitir.rahdar.kernel.gate.AuthKind;
+import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
 import io.github.sudoitir.rahdar.kernel.gate.EventCursor;
 import io.github.sudoitir.rahdar.kernel.gate.GateContext;
 import io.github.sudoitir.rahdar.kernel.gate.GateDecision;
@@ -83,6 +84,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -113,6 +115,7 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -153,6 +156,9 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     HeldMaintenance maintenance;
+
+    @Autowired
+    BreakGlass breakGlass;
 
     @Autowired
     Executions executions;
@@ -958,6 +964,85 @@ class ApprovalGateIntegrationTest extends PostgresIntegrationTest {
                 .isInstanceOf(VoteRefusedException.class);
 
         assertThat(stateOf(id)).isEqualTo(HeldState.HELD);
+    }
+
+    /** What the previous release showed, and what anyone can work out for a guess of the parameters. */
+    private String storedHash(UUID id) {
+        return jdbc.queryForObject(
+                "SELECT encode(params_hash, 'hex') FROM held_operation WHERE id = ?", String.class, id);
+    }
+
+    @Test
+    void theStoredHashIsAsItWasAndNothingThatIsShownCanConfirmAGuess() {
+        Person alice = requester();
+        Person bob = approver();
+        approversAre(bob);
+        String guess = HexFormat.of()
+                .formatHex(
+                        CanonicalJson.hash("test.purge", 1, CanonicalJson.write(new PurgeParams("orders", "s3cret"))));
+        UUID id = hold(alice, "orders");
+        assertThat(storedHash(id)).isEqualTo(guess);
+        String shown = approvals.get(id).view().paramsHash();
+        provider.decide = request -> new GateDecision.Deny("no");
+        assertThatThrownBy(() -> service.purge(new PurgeParams("orders", "s3cret")))
+                .isInstanceOf(OperationDeniedException.class);
+        ReflectionTestUtils.setField(breakGlass, "reason", "INC-1");
+        try {
+            service.purge(new PurgeParams("orders", "s3cret"));
+        } finally {
+            ReflectionTestUtils.setField(breakGlass, "reason", null);
+        }
+
+        List<String> rows = jdbc.queryForList(
+                "SELECT params::text FROM audit_event WHERE user_id = ?"
+                        + " AND action IN ('OPERATION_HELD', 'OPERATION_DENIED', 'GATE_BYPASSED') ORDER BY id",
+                String.class,
+                alice.id());
+        assertThat(rows)
+                .hasSize(3)
+                .allSatisfy(row -> assertThat(row)
+                        .contains("\"requestDigest\": \"" + shown + "\"")
+                        .doesNotContain(guess));
+        assertThat(provider.requests).allSatisfy(request -> {
+            assertThat(request.paramsHash()).isEqualTo(shown);
+            assertThat(request.effect().etag()).doesNotContain("state-1");
+        });
+        assertThat(heldOperations.get(PROVIDER, id).orElseThrow().paramsHash()).isEqualTo(shown);
+        assertThat(shown).isNotEqualTo(guess);
+
+        // Asking for the same oneself must not tell whether that is what somebody else asked for.
+        provider.reset();
+        UUID other = hold(requester(), "orders");
+        assertThat(storedHash(other)).isEqualTo(guess);
+        assertThat(approvals.get(other).view().paramsHash()).isNotEqualTo(shown);
+    }
+
+    @Test
+    void aDecisionThatEchoesTheStoredHashIsRefusedAsNotTheRequestShown() {
+        Person alice = requester();
+        Person bob = approver();
+        approversAre(bob);
+        UUID id = hold(alice, "orders");
+        String raw = storedHash(id);
+        signIn(bob);
+        int version = approvals.get(id).version();
+
+        for (Vote vote : Vote.values()) {
+            assertThatThrownBy(() -> approvals.decide(id, vote, "why", raw, version))
+                    .isInstanceOfSatisfying(
+                            VoteRefusedException.class,
+                            e -> assertThat(e.type().slug()).isEqualTo("held-operation-changed"));
+        }
+        assertThat(stateOf(id)).isEqualTo(HeldState.HELD);
+
+        // Reloaded, the same page decides: one is approved and runs, another is rejected and does not.
+        decide(bob, id, Vote.APPROVE, null);
+        awaitState(id, HeldState.SUCCEEDED);
+        assertThat(service.purged).containsExactly("orders");
+        UUID second = hold(alice, "payments");
+        decide(bob, second, Vote.REJECT, "Wrong queue");
+        assertThat(stateOf(second)).isEqualTo(HeldState.REJECTED);
+        assertThat(service.purged).containsExactly("orders");
     }
 
     @Test

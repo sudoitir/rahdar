@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import javax.crypto.Cipher;
+import javax.crypto.Mac;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
@@ -50,6 +51,7 @@ public class SecretVault implements SmartInitializingSingleton {
     static final Duration RELOAD_BACKOFF = Duration.ofSeconds(30);
 
     private static final String TRANSFORMATION = "AES/GCM/NoPadding";
+    private static final String HMAC = "HmacSHA256";
     private static final byte FORMAT = 1;
     private static final int NONCE_BYTES = 12;
     private static final int TAG_BITS = 128;
@@ -213,6 +215,34 @@ public class SecretVault implements SmartInitializingSingleton {
         } catch (Exception e) {
             throw new SecretDecryptException("Failed to re-wrap secret", e);
         }
+    }
+
+    /**
+     * A keyed digest of {@code input}, the same on every replica: who does not hold the key can neither work out what it
+     * was taken of nor check a guess. {@code purpose} separates one use from another. It is not for storage, because it
+     * changes when the key is rotated.
+     *
+     * @throws IllegalStateException when the current version cannot be confirmed from the database, or the keyring
+     *     lacks it
+     */
+    public byte[] digest(String purpose, byte[] input) {
+        int version = confirmedVersion();
+        SecretKey kek = keyring.get(version)
+                .orElseThrow(() -> new IllegalStateException("Cannot make a digest: provider '" + provider.name()
+                        + "' does not hold the current key version " + version + "."));
+        try {
+            // A key of its own, so the one that wraps data keys is never used to answer a caller.
+            byte[] derived = hmac(kek.getEncoded(), ("digest|" + purpose).getBytes(StandardCharsets.UTF_8));
+            return hmac(derived, input);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException("HMAC-SHA256 is unavailable", e);
+        }
+    }
+
+    private static byte[] hmac(byte[] key, byte[] input) throws GeneralSecurityException {
+        Mac mac = Mac.getInstance(HMAC);
+        mac.init(new SecretKeySpec(key, HMAC));
+        return mac.doFinal(input);
     }
 
     /** The KEK version a blob is wrapped under. */

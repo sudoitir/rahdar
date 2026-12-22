@@ -13,13 +13,15 @@ class OpenHeldQueries implements HeldOperationQueries {
     static final int LIMIT = 500;
 
     private final HeldStore store;
+    private final Seals seals;
 
-    OpenHeldQueries(HeldStore store) {
+    OpenHeldQueries(HeldStore store, Seals seals) {
         this.store = store;
+        this.seals = seals;
     }
 
     @Override
     public List<HeldOperationView> openByType(String type) {
-        return store.openByType(type, LIMIT).stream().map(HeldRow::view).toList();
+        return store.openByType(type, LIMIT).stream().map(seals::view).toList();
     }
 }

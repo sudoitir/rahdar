@@ -72,6 +72,7 @@ record HeldRow(
         return "HeldRow[id=" + id + ", type=" + type + ", state=" + state + ", version=" + version + "]";
     }
 
+    /** The stored hash. It never leaves this server: {@link Seals#shownHash} stands for it. */
     String paramsHashHex() {
         return HexFormat.of().formatHex(paramsHash);
     }
@@ -89,7 +90,11 @@ record HeldRow(
         return "/operations/" + id;
     }
 
-    HeldOperationView view() {
+    /**
+     * @param shownHash what stands for {@link #paramsHashHex()} outside this server ({@link Seals#view})
+     * @param shownEffect the effect with what stands for its state key
+     */
+    HeldOperationView view(String shownHash, Effect shownEffect) {
         return new HeldOperationView(
                 id,
                 type,
@@ -101,8 +106,8 @@ record HeldRow(
                 summary,
                 display,
                 params,
-                paramsHashHex(),
-                effect,
+                shownHash,
+                shownEffect,
                 policy,
                 requester(),
                 approverId,

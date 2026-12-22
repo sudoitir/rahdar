@@ -93,6 +93,20 @@ class AuditControllerTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theHashOfARequestThatAnOlderReleaseWroteIsNotShown() throws Exception {
+        audit.save(new AuditEventEntity(
+                "OPERATION_HELD",
+                new Actor("anonymous", null, "req", null),
+                new AuditEventEntity.Target("HELD_OPERATION", "x", clusterId, "prod", null),
+                "{\"type\":\"message.produce\",\"paramsHash\":\"abc\"}",
+                false));
+
+        mvc.perform(get("/api/v1/clusters/{c}/audit", clusterId).param("action", "OPERATION_HELD"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[0].params").value("{\"type\": \"message.produce\"}"));
+    }
+
+    @Test
     void aCursorPagesWithoutOverlapOrATotal() throws Exception {
         String body = mvc.perform(get("/api/v1/clusters/{c}/audit", clusterId).param("size", "3"))
                 .andExpect(status().isOk())

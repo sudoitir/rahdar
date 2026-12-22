@@ -1,6 +1,6 @@
 # ADR-0180: Held operations are sealed, claimed once and replayed as the requester
 
-- **Status**: accepted
+- **Status**: accepted, amended 2026-12-22 (the hash stays on the server, see decision 1)
 - **Date**: 2026-10-07
 - **Deciders**: Mahdi Amirabdollahi
 
@@ -20,6 +20,10 @@ tell how far it got except from the audit row
 1. **Parameters are bound by a hash.** Parameters are written as canonical JSON (sorted keys, nulls
    dropped, floats refused, instants in UTC, lowercase UUIDs, NFC strings, at most 64 KB), and
    `params_hash = SHA-256(type ‖ LF ‖ version ‖ LF ‖ canonical)`.
+   Amended: the hash never leaves the server, because it lets whoever reads it test guesses of the redacted
+   parameters. The API, the audit trail and the provider get a keyed digest of the requester and the hash, under
+   a key derived from the installation's secret key. A decision echoes that digest, and the stored hash is refused
+   there. The digest changes when the key is rotated, and a page loaded before then has to be loaded again.
 2. **The request and the decision are sealed.** `sealed_payload` holds the canonical parameters,
    hash, requester, auth kind, token id, policy digest and state key; `sealed_decision` holds the
    approver, vote and time. Both are AES-GCM seals from `SecretVault` with the row id in the

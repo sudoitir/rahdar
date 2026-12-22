@@ -11,7 +11,8 @@ import java.util.UUID;
  * leaves Rahdar.
  *
  * @param params the canonical parameters with secrets redacted
- * @param paramsHash the hex SHA-256 the request is bound to
+ * @param paramsHash stands for the exact request, in hex, and is what a decision echoes: the same value as in its
+ *     {@link GateRequest}. A keyed digest, never the hash the request is bound to
  * @param approverId the approver once decided, or {@code null}
  * @param decisionReason the approver's reason, or {@code null}
  * @param outcomeDetail what happened when it ran or why it did not, or {@code null}

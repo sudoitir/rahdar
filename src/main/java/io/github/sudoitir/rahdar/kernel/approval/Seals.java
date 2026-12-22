@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.gate.AuthKind;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
+import io.github.sudoitir.rahdar.kernel.gate.Effect;
+import io.github.sudoitir.rahdar.kernel.gate.HeldOperationView;
 import io.github.sudoitir.rahdar.kernel.gate.PolicyRef;
 import io.github.sudoitir.rahdar.kernel.gate.Vote;
 import io.github.sudoitir.rahdar.kernel.security.SecretVault;
@@ -58,6 +60,30 @@ class Seals {
 
     byte[] sealDecision(UUID id, String paramsHash, Decision decision) {
         return vault.seal(decisionAad(id, paramsHash), JSON.writeValueAsString(decision));
+    }
+
+    /**
+     * What stands for a request's parameters outside this server: a keyed digest of their hash. The hash itself never
+     * leaves, because whoever holds it can try what the redacted parameters might be until one fits. It is bound to the
+     * requester, so asking for the same thing oneself does not tell whether somebody else did.
+     *
+     * @param paramsHash the stored hash, in hex, or a state key
+     */
+    String shownHash(UUID requesterId, String paramsHash) {
+        String bound = (requesterId == null ? "-" : requesterId.toString()) + '|' + paramsHash;
+        return HexFormat.of().formatHex(vault.digest("held-request", bound.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    /** The effect with its state key replaced the same way: a key may be a hash over secret parameters as well. */
+    Effect shown(UUID requesterId, Effect effect) {
+        return effect == null
+                ? null
+                : new Effect(effect.count(), effect.unit(), shownHash(requesterId, effect.etag()), effect.detail());
+    }
+
+    /** The request as a person or a provider sees it. */
+    HeldOperationView view(HeldRow row) {
+        return row.view(shownHash(row.requesterId(), row.paramsHashHex()), shown(row.requesterId(), row.effect()));
     }
 
     static String policyDigest(PolicyRef policy) {
