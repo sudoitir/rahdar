@@ -21,6 +21,17 @@ class AlertingJobs {
                 dispatcher::dispatch);
     }
 
+    /** Sends what still fires once maintenance is over. */
+    @Bean
+    ScheduledJob alertsAfterMaintenanceJob(AlertEvaluator evaluator) {
+        return ScheduledJob.fixedDelay(
+                "alerts-after-maintenance",
+                "alerting",
+                ScheduledJob.Scope.INSTALLATION,
+                () -> Duration.ofMinutes(1),
+                evaluator::sendHeld);
+    }
+
     /** Ends alerts whose rule is off or gone, wherever that happened. */
     @Bean
     ScheduledJob alertsLeftOpenJob(AlertEvaluator evaluator) {

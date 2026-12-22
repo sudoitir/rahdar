@@ -85,6 +85,9 @@ class GateCoverageTest extends PostgresIntegrationTest {
      */
     private static final Map<String, String> UNGATED = Map.ofEntries(
             Map.entry(
+                    "feature.alerting.web.MaintenanceController.end",
+                    "ends a silence: alerts are sent again; maintenance.start gates the silence itself"),
+            Map.entry(
                     "feature.alerting.web.AlertAnswersController.acknowledge",
                     "says who has an alert; it changes nothing the alert watches and silences nothing"),
             Map.entry(

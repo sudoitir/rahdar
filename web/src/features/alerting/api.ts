@@ -10,6 +10,8 @@ export type AlertFiringView = Schemas['AlertFiringView'];
 export type AlertDetailView = Schemas['AlertDetailView'];
 export type AuditEventView = Schemas['AuditEventView'];
 export type BrokerEventView = Schemas['BrokerEventView'];
+export type MaintenanceView = Schemas['MaintenanceView'];
+export type MaintenanceRequest = Schemas['MaintenanceRequest'];
 export type AlertRuleRequest = Schemas['AlertRuleRequest'];
 export type AlertRuleView = Schemas['AlertRuleView'];
 export type PluginMetricView = Schemas['PluginMetricView'];
@@ -24,6 +26,7 @@ export type ChannelTestResultView = Schemas['ChannelTestResultView'];
 export const keys = {
   alertFiring: (id: string) => clusterKey(id, 'alerts', 'firing'),
   alertHistory: (id: string, page: number, size: number) => clusterKey(id, 'alerts', 'history', page, size),
+  maintenance: (id: string) => clusterKey(id, 'alerts', 'maintenance'),
   alertRules: (id: string) => clusterKey(id, 'alerts', 'rules'),
   pluginMetrics: (id: string) => clusterKey(id, 'alerts', 'plugin-metrics'),
   channels: ['channels'] as const,
@@ -64,6 +67,32 @@ export function useAnswerAlert(seq: number) {
       void qc.invalidateQueries({ queryKey: ['alerts', 'firing'] });
       if (alert.alert.clusterId) void qc.invalidateQueries({ queryKey: clusterKey(alert.alert.clusterId, 'alerts') });
     },
+  });
+}
+
+/** The windows that are open or planned, and those that ended in the last week. */
+export function useMaintenance(clusterId: string): UseQueryResult<MaintenanceView[], ApiError> {
+  return useQuery({
+    queryKey: keys.maintenance(clusterId),
+    queryFn: () => requestAll<MaintenanceView>(`/clusters/${clusterId}/maintenance`),
+    refetchInterval: 60_000,
+  });
+}
+
+export function useStartMaintenance(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation<MaintenanceView, ApiError, MaintenanceRequest>({
+    mutationFn: (body) =>
+      request<MaintenanceView>(`/clusters/${clusterId}/maintenance`, { method: 'POST', body: JSON.stringify(body) }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.maintenance(clusterId) }),
+  });
+}
+
+export function useEndMaintenance(clusterId: string) {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => request<void>(`/clusters/${clusterId}/maintenance/${id}`, { method: 'DELETE' }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.maintenance(clusterId) }),
   });
 }
 

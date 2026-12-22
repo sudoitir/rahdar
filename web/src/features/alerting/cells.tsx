@@ -23,11 +23,14 @@ export function NameWithMark({
   name,
   clusterId,
   alert,
+  held = false,
 }: Readonly<{
   name: string;
   clusterId: string | null | undefined;
   /** The number of the alert the name leads to; none for a rule. */
   alert?: number;
+  /** Nobody was told of it, because of maintenance. */
+  held?: boolean;
 }>) {
   return (
     <span className={classes.inline}>
@@ -39,6 +42,7 @@ export function NameWithMark({
         </Link>
       )}
       <InstallationBadge clusterId={clusterId} />
+      {held ? <StatusBadge>not sent</StatusBadge> : null}
     </span>
   );
 }

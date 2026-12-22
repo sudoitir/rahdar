@@ -32,6 +32,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 class AlertEvaluatorConcurrencyTest extends PostgresIntegrationTest {
 
     @Autowired
+    MaintenanceWindows maintenance;
+
+    @Autowired
     ClusterRepository clusters;
 
     @Autowired
@@ -102,7 +105,8 @@ class AlertEvaluatorConcurrencyTest extends PostgresIntegrationTest {
                 hub,
                 payloads,
                 transactions,
-                jdbc);
+                jdbc,
+                maintenance);
     }
 
     private AlertRuleEntity rule(String name) {
