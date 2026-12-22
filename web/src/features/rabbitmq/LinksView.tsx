@@ -36,7 +36,7 @@ function shovelColumns(gate: GateVerdict, onDelete: (s: Shovel) => void): Column
     {
       id: 'delete',
       header: 'Change',
-      accessor: (s) => (isStatic(s) ? 'Defined in configuration' : ''),
+      accessor: (s) => (isStatic(s) ? 'Defined in configuration' : 'Delete'),
       cell: (s) =>
         isStatic(s) ? (
           <Text size="xs" c="dimmed">

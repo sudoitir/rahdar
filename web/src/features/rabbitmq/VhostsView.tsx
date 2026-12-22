@@ -87,7 +87,7 @@ function columns(
       header: 'Change',
       accessor: () => 'Edit Delete',
       cell: (v) => (
-        <Group gap="xs" wrap="nowrap">
+        <Group gap="sm" wrap="nowrap">
           <PermissionGate verdict={gate} what="changing a virtual host">
             <Button
               size="compact-xs"
@@ -252,6 +252,18 @@ export function VhostsView() {
           )
         }
         end={
+          vhosts.hasNextPage ? (
+            <Button
+              size="xs"
+              variant="default"
+              loading={vhosts.isFetchingNextPage}
+              onClick={() => void vhosts.fetchNextPage()}
+            >
+              Load more virtual hosts
+            </Button>
+          ) : null
+        }
+        primary={
           <PermissionGate verdict={gate} what="creating a virtual host">
             <Button size="xs" disabled={gate.kind === 'blocked'} onClick={() => open(null)}>
               Create a virtual host
@@ -276,16 +288,6 @@ export function VhostsView() {
           />
         }
       />
-      {vhosts.hasNextPage ? (
-        <Button
-          size="xs"
-          variant="default"
-          loading={vhosts.isFetchingNextPage}
-          onClick={() => void vhosts.fetchNextPage()}
-        >
-          Load more virtual hosts
-        </Button>
-      ) : null}
       <VhostDialog
         key={`${existing}/${editing?.name ?? ''}`}
         existing={existing}
