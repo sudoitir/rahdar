@@ -1,10 +1,11 @@
 package io.github.sudoitir.rahdar.feature.alerting;
 
 import io.github.sudoitir.openbroker.model.MetricKeys;
-import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
-import io.github.sudoitir.rahdar.platform.scrape.SampleGate;
-import io.github.sudoitir.rahdar.platform.scrape.ScrapeProperties;
-import java.time.Instant;
+import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
+import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
+import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -16,11 +17,12 @@ import org.springframework.stereotype.Component;
 import tools.jackson.databind.ObjectMapper;
 
 /**
- * Reads the current per-queue rate from {@code metric_sample} over two heartbeats, or two
- * tier-B intervals when the scrape is slower (ADR-0220) — one query per {@code (cluster, metric)}
- * per tick regardless of rule count. Uses {@link MetricSamples}'s
- * restart-safe, never-negative rate derivation; a subject with fewer than two
- * samples in the window is simply absent, not zero.
+ * Compares how fast each subscription's counter moves ({@link CurrentRates}), whichever tier samples it. A subscription
+ * on several nodes is judged on the sum, keyed {@code subscription:<name>}; a rule scoped to a node judges that node's
+ * own rate, keyed {@code node:<id>/subscription:<name>}, as {@link GaugeCondition} does.
+ *
+ * <p>A rate that cannot be told leaves the subject unknown. The one exception is a rule for a rate above a limit that
+ * the nodes which did answer already pass: what is missing could only add to it.
  */
 @Component
 @Order(40)
@@ -29,8 +31,10 @@ public class RateCondition implements AlertCondition {
 
     private static final Set<String> RATE_METRICS = Set.of(MetricKeys.ENQUEUED.name(), MetricKeys.ACKNOWLEDGED.name());
 
-    private final MetricSamples series;
-    private final ScrapeProperties properties;
+    static final String NO_RATE = "not sampled often enough to tell a rate";
+
+    private final CurrentRates rates;
+    private final QueueSnapshots snapshots;
     private final ObjectMapper mapper;
 
     @Override
@@ -44,22 +48,45 @@ public class RateCondition implements AlertCondition {
             return Evaluation.EMPTY;
         }
         AlertScope scope = AlertScope.parse(rule.scope(), mapper);
-        Instant to = Instant.now();
-        Instant from = to.minus(SampleGate.rateWindow(properties.tierBInterval()));
+        boolean nodeScoped = scope.node() != null && !scope.node().isBlank();
+        Map<String, Reading> readings = rates.read(clusterId, rule.metric());
 
-        Map<String, Double> ratesByQueue = series.latestRateBySubject(clusterId, rule.metric(), from, to);
         Set<String> universe = new HashSet<>();
         Map<String, Double> active = new HashMap<>();
-        ratesByQueue.forEach((queueName, rate) -> {
-            if (!scope.matchesSubscription(queueName)) {
-                return;
+        Map<String, String> unknown = new HashMap<>();
+        for (QueueSnapshot row : snapshots.forCluster(clusterId)) {
+            if (!scope.matchesDestination(row.address())
+                    || !scope.matchesSubscription(row.queueName())
+                    || !scope.matchesNode(row.nodeId().toString())) {
+                continue;
             }
-            String key = "subscription:" + queueName;
-            universe.add(key);
-            if (Comparators.test(rule.comparator(), rate, rule.threshold())) {
-                active.put(key, rate);
+            Reading reading = readings.get(row.queueName());
+            if (reading != null && reading.replaced().contains(row.nodeId())) {
+                continue;
             }
-        });
-        return new Evaluation(Set.copyOf(universe), Map.copyOf(active));
+            String key = nodeScoped
+                    ? "node:" + row.nodeId() + "/subscription:" + row.queueName()
+                    : "subscription:" + row.queueName();
+            SubjectRate rate = seen(reading, nodeScoped ? row.nodeId() : null);
+            boolean whole = rate != null && (nodeScoped || reading.complete());
+            if (rate != null
+                    && Comparators.test(rule.comparator(), rate.rate(), rule.threshold())
+                    && (whole || rule.comparator().startsWith("GT"))) {
+                universe.add(key);
+                active.put(key, rate.rate());
+            } else if (whole) {
+                universe.add(key);
+            } else {
+                unknown.put(key, NO_RATE);
+            }
+        }
+        return new Evaluation(Set.copyOf(universe), Map.copyOf(active), Map.copyOf(unknown));
+    }
+
+    private static SubjectRate seen(Reading reading, UUID node) {
+        if (reading == null) {
+            return null;
+        }
+        return node == null ? reading.seen() : reading.byNode().get(node);
     }
 }

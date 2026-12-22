@@ -76,6 +76,13 @@ public class LifecycleRegistry {
         return settings.intValue(key(id, LifecycleSettings.QUOTA_WARN_PERCENT));
     }
 
+    /** Whether housekeeping removes the store's oldest data over its quota; empty when the store can only warn. */
+    public Optional<Boolean> quotaTrims(String id) {
+        return require(id).canTrim()
+                ? Optional.of(settings.bool(key(id, LifecycleSettings.QUOTA_TRIMS)))
+                : Optional.empty();
+    }
+
     /** Adds a plugin's stores, replacing any it registered before (a new version attaches before the old detaches). */
     public synchronized void addPlugin(PluginHandle plugin, List<HousekeepingContributor> contributors) {
         removePlugin(plugin.id());

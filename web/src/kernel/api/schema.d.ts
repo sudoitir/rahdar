@@ -5521,6 +5521,7 @@ export interface components {
             quota: number;
             /** Format: int32 */
             quotaWarnPercent: number;
+            quotaTrims?: boolean;
         };
         UpdateExpectationRequest: {
             replyDestinations?: string[];
@@ -5915,6 +5916,7 @@ export interface components {
             severity: string;
             scope?: string;
             enabled: boolean;
+            /** @description Where its alerts are sent. An update without it keeps the channels the rule has. */
             channelIds?: string[];
         };
         AlertRuleView: {
@@ -10797,6 +10799,7 @@ export interface components {
             quota: number;
             /** Format: int32 */
             quotaWarnPercent: number;
+            quotaTrims?: boolean;
             /** Format: int64 */
             rows?: number;
             /** Format: int64 */

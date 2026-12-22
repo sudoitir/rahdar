@@ -46,6 +46,8 @@ public class PluginMetrics implements PluginBridge {
 
     private record Key(UUID clusterId, String metric) {}
 
+    private record Sampled(Instant at, Map<String, Double> values) {}
+
     static final Duration TIMEOUT = Duration.ofSeconds(2);
     private static final Duration WARN_EVERY = Duration.ofMinutes(1);
 
@@ -53,7 +55,7 @@ public class PluginMetrics implements PluginBridge {
     private final MeterRegistry registry;
     private final ExecutorService calls = Executors.newVirtualThreadPerTaskExecutor();
     private final Map<String, Attached> attached = new ConcurrentHashMap<>();
-    private final Map<Key, Map<String, Double>> latest = new ConcurrentHashMap<>();
+    private final Map<Key, Sampled> latest = new ConcurrentHashMap<>();
     private final Map<String, MultiGauge> gauges = new ConcurrentHashMap<>();
     private final Map<String, Instant> warned = new ConcurrentHashMap<>();
 
@@ -107,7 +109,16 @@ public class PluginMetrics implements PluginBridge {
 
     /** The values sampled on the last tier-B scrape of a cluster, by subject; empty when none. */
     public Map<String, Double> latest(UUID clusterId, String metric) {
-        return latest.getOrDefault(new Key(clusterId, metric), Map.of());
+        Sampled sampled = latest.get(new Key(clusterId, metric));
+        return sampled == null ? Map.of() : sampled.values();
+    }
+
+    /**
+     * When this replica last sampled the metric for a cluster. Empty on a replica that does not scrape the cluster and
+     * right after a start; old when the source stopped answering or the cluster moved to another replica.
+     */
+    public Optional<Instant> sampledAt(UUID clusterId, String metric) {
+        return Optional.ofNullable(latest.get(new Key(clusterId, metric))).map(Sampled::at);
     }
 
     @EventListener
@@ -134,7 +145,7 @@ public class PluginMetrics implements PluginBridge {
                         });
                     }
                     writer.appendPluginSamples(clusterId, metric, values);
-                    latest.put(new Key(clusterId, metric), Map.copyOf(values));
+                    latest.put(new Key(clusterId, metric), new Sampled(Instant.now(), Map.copyOf(values)));
                     export(a.handle().id(), metric);
                 } catch (RuntimeException e) {
                     warn(a.handle().id() + "/" + metric, e);
@@ -146,10 +157,11 @@ public class PluginMetrics implements PluginBridge {
     /** Replaces the metric's Prometheus rows with the latest values of every cluster. */
     private void export(String plugin, String metric) {
         List<MultiGauge.Row<?>> rows = new ArrayList<>();
-        latest.forEach((key, values) -> {
+        latest.forEach((key, sampled) -> {
             if (key.metric().equals(metric)) {
-                values.forEach((subject, value) -> rows.add(
-                        MultiGauge.Row.of(Tags.of("cluster", key.clusterId().toString(), "subject", subject), value)));
+                sampled.values()
+                        .forEach((subject, value) -> rows.add(MultiGauge.Row.of(
+                                Tags.of("cluster", key.clusterId().toString(), "subject", subject), value)));
             }
         });
         gauges.computeIfAbsent(

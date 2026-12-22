@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * Decides when a metric series may be stored (ADR-0220). A series is stored at most once per
@@ -16,6 +17,7 @@ public final class SampleGate {
     public static final Duration HEARTBEAT = Duration.ofSeconds(60);
 
     private final ConcurrentHashMap<Key, Instant> lastPersisted = new ConcurrentHashMap<>();
+    private final AtomicReference<Instant> evictedAt = new AtomicReference<>(Instant.EPOCH);
 
     /**
      * The window a rate is read over: two heartbeats, or two tier-B intervals when the scrape is slower than the
@@ -29,6 +31,7 @@ public final class SampleGate {
 
     /** True when this series has not been stored inside the current heartbeat. A clock step backwards stores again. */
     boolean due(String kind, UUID clusterId, UUID nodeId, String subject, String metric, Instant now) {
+        evict(now);
         Key key = new Key(kind, clusterId, nodeId, subject, metric);
         boolean[] store = {false};
         lastPersisted.compute(key, (ignored, previous) -> {
@@ -42,6 +45,20 @@ public final class SampleGate {
             return now;
         });
         return store[0];
+    }
+
+    /** Once per heartbeat, forgets the series whose heartbeat has passed: they are due with or without an entry. */
+    private void evict(Instant now) {
+        Instant last = evictedAt.get();
+        if (Duration.between(last, now).abs().compareTo(HEARTBEAT) < 0 || !evictedAt.compareAndSet(last, now)) {
+            return;
+        }
+        Instant passed = now.minus(HEARTBEAT);
+        lastPersisted.values().removeIf(at -> !at.isAfter(passed));
+    }
+
+    int size() {
+        return lastPersisted.size();
     }
 
     private record Key(String kind, UUID clusterId, UUID nodeId, String subject, String metric) {}

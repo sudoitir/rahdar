@@ -95,7 +95,7 @@ class RabbitMqSharedRoutesRealBrokerTest extends PostgresIntegrationTest {
                 .getResponse();
         assertThat(created.getStatus()).as(created.getContentAsString()).isEqualTo(201);
         cluster = UUID.fromString(JsonPath.read(created.getContentAsString(), "$.id"));
-        snapshotUpsert.upsertBatch(scrape.subscriptions(cluster));
+        snapshotUpsert.upsertBatch(scrape.subscriptions(cluster).rows());
     }
 
     @AfterEach

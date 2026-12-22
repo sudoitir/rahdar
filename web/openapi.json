@@ -42307,6 +42307,9 @@
             "format" : "int32",
             "maximum" : 100,
             "minimum" : 1
+          },
+          "quotaTrims" : {
+            "type" : "boolean"
           }
         },
         "required" : [ "quota", "quotaWarnPercent", "retention" ]
@@ -43271,6 +43274,7 @@
           },
           "channelIds" : {
             "type" : "array",
+            "description" : "Where its alerts are sent. An update without it keeps the channels the rule has.",
             "items" : {
               "type" : "string",
               "format" : "uuid"
@@ -55239,6 +55243,9 @@
           "quotaWarnPercent" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "quotaTrims" : {
+            "type" : "boolean"
           },
           "rows" : {
             "type" : "integer",

@@ -41,7 +41,7 @@ public class ScrapeSettings implements SettingsContribution {
                         TIER_B,
                         GROUP_SCRAPE,
                         "Tier B interval",
-                        "Fast re-read of the queues that were busy last sweep.",
+                        "Reads the first 200 queues of each Artemis node, and every queue of the other systems.",
                         Kind.DURATION,
                         () -> scrape.tierBInterval().toString(),
                         null),

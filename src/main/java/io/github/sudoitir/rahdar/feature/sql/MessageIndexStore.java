@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionSpec;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
@@ -81,5 +82,15 @@ public class MessageIndexStore implements HousekeepingContributor, ManagedStore 
     @Override
     public long purgeBatch(Instant cutoff, int limit) {
         return drops.dropOldest(PARTITIONS, cutoff);
+    }
+
+    @Override
+    public long trimOldestBytes(long excessBytes, int limit) {
+        return drops.trimOldest(PARTITIONS, DEF.minRetention());
+    }
+
+    /** Nothing older than this is in the index, whatever a subscription's own retention says. */
+    Optional<Instant> heldSince() {
+        return drops.heldSince(PARTITIONS);
     }
 }

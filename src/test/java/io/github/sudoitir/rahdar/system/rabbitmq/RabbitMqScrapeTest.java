@@ -426,7 +426,7 @@ class RabbitMqScrapeTest {
         // Another replica reads the same words from the stored node, and the sweep stops on them.
         when(a.getLastError()).thenReturn(words.getValue());
         assertThat(RabbitMqClusterIdentity.recorded(List.of(a))).hasValue(words.getValue());
-        assertThatThrownBy(() -> scrape.subscriptions(CLUSTER)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> scrape.subscriptions(CLUSTER).rows()).isInstanceOf(IllegalStateException.class);
 
         when(a.getLastError()).thenReturn(null);
         clusterReports(rabbit("rabbit@a", "rabbit"));
@@ -527,7 +527,7 @@ class RabbitMqScrapeTest {
                         member("rabbit@a", PlacementRole.FOLLOWER, true)),
                 queue("rabbitmq.classic-queue", "x", backlog(1)));
 
-        List<QueueRow> rows = scrape.subscriptions(CLUSTER);
+        List<QueueRow> rows = scrape.subscriptions(CLUSTER).rows();
 
         assertThat(rows).extracting(QueueRow::nodeId).containsExactly(b.getId(), b.getId(), a.getId());
         assertThat(rows).extracting(QueueRow::messageCount).containsExactly(4L, 9L, 1L);
@@ -541,7 +541,7 @@ class RabbitMqScrapeTest {
         clusterReports(rabbit("rabbit@a"));
         queuesAre(queue("rabbitmq.stream", "s", backlog(1_000_000), member("rabbit@a", PlacementRole.LEADER, true)));
 
-        QueueRow stream = scrape.subscriptions(CLUSTER).getFirst();
+        QueueRow stream = scrape.subscriptions(CLUSTER).rows().getFirst();
 
         assertThat(stream.messageCount()).isNull();
         assertThat(stream.backlogKnown()).isFalse();
@@ -619,7 +619,7 @@ class RabbitMqScrapeTest {
     @Test
     void theQueuesAreReadAPageAtATimeAndAClusterWithNoStoredNodeIsNotFound() {
         when(clusters.nodes(CLUSTER)).thenReturn(List.of());
-        assertThatThrownBy(() -> scrape.subscriptions(CLUSTER)).isInstanceOf(RuntimeException.class);
+        assertThatThrownBy(() -> scrape.subscriptions(CLUSTER).rows()).isInstanceOf(RuntimeException.class);
 
         storedAre(stored("rabbit@a"));
         clusterReports(rabbit("rabbit@a"));
@@ -635,7 +635,7 @@ class RabbitMqScrapeTest {
                                         List.of(queue("rabbitmq.classic-queue", "two", backlog(2))), Optional.empty()),
                                 List.of()));
 
-        assertThat(scrape.subscriptions(CLUSTER)).hasSize(2);
+        assertThat(scrape.subscriptions(CLUSTER).rows()).hasSize(2);
         assertThat(meters.get("rahdar.rabbitmq.scrape.rounds")
                         .tag("call", "subscription-pages")
                         .counter()

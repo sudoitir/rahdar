@@ -28,11 +28,8 @@ import tools.jackson.databind.ObjectMapper;
  * {@code alert_rule.metric} stays free text — no migration. The rank is an internal
  * encoding; the rule form renders a severity select, so no operator types one.
  *
- * <p>A queue whose verdict is {@link Verdict#INSUFFICIENT_DATA} is left out of the
- * universe entirely rather than reported inactive. A subject present in the universe but
- * absent from {@code active} <em>resolves</em> a firing, and a queue that merely stopped
- * being sampled must not resolve a stall that is still happening — the same rule the
- * other conditions apply to a subject with too few samples.
+ * <p>A queue whose verdict is {@link Verdict#INSUFFICIENT_DATA} is unknown rather than inactive: a queue that merely
+ * stopped being sampled must not resolve a stall that is still happening.
  */
 @Component
 @Order(25)
@@ -59,20 +56,26 @@ public class HealthVerdictCondition implements AlertCondition {
 
         Set<String> universe = new HashSet<>();
         Map<String, Double> active = new HashMap<>();
+        Map<String, String> unknown = new HashMap<>();
         for (ConsumerHealth health : consumerHealth.evaluate(clusterId)) {
-            // No verdict this tick is not healthy, and not a resolution either.
-            if (!scope.matchesDestination(health.destination())
-                    || !scope.matchesSubscription(health.subscription())
-                    || !health.verdict().known()) {
+            if (!scope.matchesDestination(health.destination()) || !scope.matchesSubscription(health.subscription())) {
                 continue;
             }
             String key = "subscription:" + health.subscription();
+            // No verdict this tick is not healthy, and not a resolution either.
+            if (!health.verdict().known()) {
+                unknown.put(key, "no health verdict yet");
+                continue;
+            }
             universe.add(key);
             double severity = health.verdict().severity();
             if (Comparators.test(rule.comparator(), severity, rule.threshold())) {
                 active.put(key, severity);
             }
         }
-        return new Evaluation(Set.copyOf(universe), Map.copyOf(active));
+        // One name can stand for several subscriptions; a verdict on one of them settles the name.
+        unknown.keySet().removeAll(active.keySet());
+        universe.removeAll(unknown.keySet());
+        return new Evaluation(Set.copyOf(universe), Map.copyOf(active), Map.copyOf(unknown));
     }
 }

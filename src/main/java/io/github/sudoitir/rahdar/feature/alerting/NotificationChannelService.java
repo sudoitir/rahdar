@@ -149,9 +149,11 @@ public class NotificationChannelService {
         audit.succeed(event, 1);
     }
 
-    /** Sends one test notification through a saved channel, synchronously — not queued. */
+    /**
+     * Sends one test notification through a saved channel, synchronously — not queued. Never in a transaction: a slow
+     * server would outlast it, and the audit entry would be lost with it.
+     */
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.feature.alerting.AlertPermissions).ALERT_WRITE)")
-    @Transactional
     public ChannelTestResultView test(UUID channelId) {
         NotificationChannelEntity channel = requireChannel(channelId);
         return send(channel.getName(), channel.getKind(), channel.getConfig(), storedSecret(channel));
@@ -162,7 +164,6 @@ public class NotificationChannelService {
      * channel's stored secret — only for the same kind, since the secret is sealed to it.
      */
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.feature.alerting.AlertPermissions).ALERT_WRITE)")
-    @Transactional
     public ChannelTestResultView test(ChannelTestRequest request) {
         boolean hasSecret = request.secret() != null && !request.secret().isBlank();
         NotificationChannelEntity stored = request.channelId() == null ? null : requireChannel(request.channelId());
@@ -243,8 +244,6 @@ public class NotificationChannelService {
             audit.fail(event, e.getMessage());
             return new ChannelTestResultView(false, true, e.getMessage(), 0);
         }
-        // The stored destination is checked again: a channel saved before the rule existed has never been.
-        validator.requireDestination(kind, config, secret);
         // A PagerDuty test opens an incident and resolves it at once, so no test leaves a page open.
         List<AlertPayloads.Item> items = "PAGERDUTY".equals(kind)
                 ? List.of(

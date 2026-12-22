@@ -21,7 +21,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
-import io.github.sudoitir.rahdar.platform.scrape.ScrapeProperties;
+import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import java.time.Instant;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -47,7 +47,7 @@ public class CrossNodeAggregator {
     private final QueueSnapshots snapshots;
     private final ClusterDirectory nodes;
     private final ResourceViewMapper mapper;
-    private final ScrapeProperties properties;
+    private final ScrapeCadence cadence;
     private final ClusterAccessGuard clusterAccess;
     private final PermissionResolver permissions;
     private final TeamIndex teams;
@@ -118,7 +118,7 @@ public class CrossNodeAggregator {
                 .map(CrossNodeAggregator::logicalKey)
                 .distinct()
                 .count();
-        Instant staleBefore = Instant.now().minus(properties.tierCInterval().multipliedBy(2));
+        Instant staleBefore = Instant.now().minus(cadence.staleAfter());
 
         // The kinds come from what the cluster registered, never from a broker connection, so this works for a reader
         // that has no caller and for a cluster nobody can reach.

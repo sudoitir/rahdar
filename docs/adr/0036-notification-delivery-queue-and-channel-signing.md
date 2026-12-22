@@ -1,6 +1,6 @@
 # ADR-0036: Notification delivery is a durable Postgres queue, batched per rule per tick
 
-- **Status**: accepted
+- **Status**: accepted, amended by [0285](0285-each-channel-sends-its-own-notifications-outside-a-transaction.md)
 - **Date**: 2026-09-05
 - **Deciders**: Mahdi Amirabdollahi
 

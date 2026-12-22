@@ -128,6 +128,7 @@ class HealthVerdictConditionTest extends PostgresIntegrationTest {
 
         assertThat(result.universe()).doesNotContain("subscription:new-queue");
         assertThat(result.active()).doesNotContainKey("subscription:new-queue");
+        assertThat(result.unknown()).containsKey("subscription:new-queue");
     }
 
     // ---- helpers ----------------------------------------------------------

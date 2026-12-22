@@ -311,11 +311,11 @@ class ScrapeSchedulerTest {
         CountDownLatch release = new CountDownLatch(1);
         doAnswer(call -> {
                     release.await();
-                    return List.of();
+                    return new ClusterScrape.Subscriptions(List.of(), true);
                 })
                 .when(systemScrape)
                 .subscriptions(stuck.getId());
-        when(systemScrape.subscriptions(fine.getId())).thenReturn(List.of());
+        when(systemScrape.subscriptions(fine.getId())).thenReturn(new ClusterScrape.Subscriptions(List.of(), true));
         scheduler.systemScrapeLimit = Duration.ofMillis(300);
 
         try {
@@ -332,11 +332,26 @@ class ScrapeSchedulerTest {
     }
 
     @Test
+    void aClusterReadAsAWholeLosesItsLastSubscriptionOnlyWhenEveryNodeAnswered() {
+        ClusterEntity whole = cluster("whole");
+        ClusterEntity partial = cluster("partial");
+        when(systems.idOf(any())).thenReturn("kafka");
+        when(clusters.owned()).thenReturn(List.of(whole, partial));
+        when(systemScrape.subscriptions(whole.getId())).thenReturn(new ClusterScrape.Subscriptions(List.of(), true));
+        when(systemScrape.subscriptions(partial.getId())).thenReturn(new ClusterScrape.Subscriptions(List.of(), false));
+
+        scheduler.tierB();
+
+        verify(upsert).reapStaleInCluster(eq(whole.getId()), any());
+        verify(upsert, never()).reapStaleInCluster(eq(partial.getId()), any());
+    }
+
+    @Test
     void aTierBTickReadsSubscriptionsOnce() {
         ClusterEntity cluster = cluster("kafka");
         when(systems.idOf(cluster.getId())).thenReturn("kafka");
         when(clusters.owned()).thenReturn(List.of(cluster));
-        when(systemScrape.subscriptions(cluster.getId())).thenReturn(List.of());
+        when(systemScrape.subscriptions(cluster.getId())).thenReturn(new ClusterScrape.Subscriptions(List.of(), true));
 
         scheduler.tierB();
 
@@ -697,6 +712,45 @@ class ScrapeSchedulerTest {
 
         verify(upsert, times(1)).upsertBatch(any());
         verify(upsert, never()).reapStale(any(), any());
+    }
+
+    @Test
+    void aSystemThatReadsItsClusterAsAWholeIsNotSweptNodeByNodeToo() {
+        ClusterEntity cluster = cluster("activemq");
+        BrokerNodeEntity n = node(cluster.getId(), "n", GOOD); // its nodes have a management address as well
+        when(systems.idOf(cluster.getId())).thenReturn("kafka");
+        when(clusters.clusters()).thenReturn(List.of(cluster));
+        when(clusters.nodes(cluster.getId())).thenReturn(List.of(n));
+
+        scheduler.tierC();
+
+        // Else a queue is stored under the node that was swept and under the one the whole read files it under.
+        verify(resources, never()).read(any(ResourceQuery.class));
+        verify(upsert, never()).upsertBatch(any());
+    }
+
+    @Test
+    void anInterruptedSweepDoesNotSayItIsComplete() throws Exception {
+        ClusterEntity read = cluster("read");
+        ClusterEntity unread = cluster("unread");
+        BrokerNodeEntity a = node(read.getId(), "a", GOOD);
+        BrokerNodeEntity b = node(unread.getId(), "b", GOOD);
+        when(clusters.clusters()).thenReturn(List.of(read, unread));
+        when(clusters.nodes(read.getId())).thenReturn(List.of(a));
+        when(clusters.nodes(unread.getId())).thenReturn(List.of(b));
+        CountDownLatch reading = new CountDownLatch(1);
+        when(resources.read(any(ResourceQuery.class))).thenAnswer(call -> {
+            reading.countDown();
+            new CountDownLatch(1).await();
+            return null;
+        });
+
+        Thread pass = Thread.ofVirtual().start(scheduler::tierC);
+        reading.await();
+        pass.interrupt(); // the job ran out of time
+        pass.join();
+
+        verify(eventPublisher, never()).publishEvent(any(ScrapeTierCompleted.class));
     }
 
     // The trigger itself — that a changed interval is honoured without a restart —

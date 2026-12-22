@@ -42,6 +42,7 @@ function withEnabled(r: AlertRuleView, enabled: boolean): AlertRuleRequest {
     stateCondition: r.stateCondition ?? undefined,
     forSeconds: r.forSeconds,
     severity: r.severity,
+    scope: r.scope ?? undefined,
     enabled,
     channelIds: r.channelIds,
   };
@@ -76,7 +77,8 @@ export function RulesPanel({ clusterId }: Readonly<{ clusterId: string }>) {
     const subject = `rule "${body.name}"`;
     if (editing) {
       update.mutate(
-        { ruleId: editing.id, body },
+        // The form has no field for what a rule watches, so it is sent back as it was.
+        { ruleId: editing.id, body: { ...body, scope: editing.scope ?? undefined } },
         {
           onSuccess: () => {
             setEditing(null);

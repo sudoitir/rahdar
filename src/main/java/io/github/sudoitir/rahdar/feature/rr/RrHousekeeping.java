@@ -14,7 +14,7 @@ class RrHousekeeping implements HousekeepingContributor {
     private final List<ManagedStore> stores;
 
     RrHousekeeping(JdbcTemplate jdbc, PartitionDrops drops) {
-        stores = List.of(new RrFlowStore(jdbc, drops), new CapturedPayloadStore(jdbc));
+        stores = List.of(new RrFlowStore(jdbc, drops), new CapturedPayloadStore(jdbc, drops));
     }
 
     @Override

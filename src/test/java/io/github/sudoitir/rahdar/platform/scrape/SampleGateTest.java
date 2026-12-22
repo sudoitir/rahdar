@@ -54,6 +54,20 @@ class SampleGateTest {
     }
 
     @Test
+    void aSeriesThatIsNoLongerReadIsForgotten() {
+        SampleGate gate = new SampleGate();
+        for (int i = 0; i < 1_000; i++) {
+            gate.due("QUEUE", CLUSTER, NODE, "temporary-" + i, "openbroker.backlog", T0);
+        }
+
+        gate.due("QUEUE", CLUSTER, NODE, "orders", "openbroker.backlog", T0.plusSeconds(120));
+
+        assertThat(gate.size()).isEqualTo(1);
+        assertThat(gate.due("QUEUE", CLUSTER, NODE, "orders", "openbroker.backlog", T0.plusSeconds(130)))
+                .isFalse();
+    }
+
+    @Test
     void theRateWindowIsTwoHeartbeatsUnlessTheScrapeIsSlower() {
         assertThat(SampleGate.rateWindow(Duration.ofSeconds(15))).isEqualTo(Duration.ofSeconds(120));
         assertThat(SampleGate.rateWindow(Duration.ofMinutes(5))).isEqualTo(Duration.ofMinutes(10));

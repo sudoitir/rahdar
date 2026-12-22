@@ -49,28 +49,34 @@ public class Housekeeper {
     }
 
     /** The most batches one housekeeping run removes to bring a store under its quota. */
-    static final int MAX_TRIM_BATCHES = 100;
+    static final int MAX_TRIM_BATCHES = 1_000;
+
+    private static final long MIB = 1024L * 1024;
 
     /**
-     * A store over its row quota loses its oldest data first, in batches, audited as one {@code TRIM_STORE} event. A
-     * store whose row estimate does not move after a batch stops there, and is looked at again by the next run.
+     * A store over its quota loses its oldest data first, in batches, audited as one {@code TRIM_STORE} event, when it
+     * can and its policy says so. What each batch removed is counted down rather than read again: neither the row
+     * estimate nor the size on disk moves when rows are deleted.
      */
     void trimToQuota(RegisteredStore store) {
         int quota = registry.quota(store.id());
-        if (quota <= 0 || store.def().quotaUnit() != StoreDef.QuotaUnit.ROWS) {
+        if (quota <= 0 || !registry.quotaTrims(store.id()).orElse(false)) {
             return;
         }
-        long allowed = quota * 1000L;
-        StoreUsage usage;
+        boolean bytes = store.def().quotaUnit() == StoreDef.QuotaUnit.BYTES;
+        long used;
         try {
-            usage = store.call(ManagedStore::usage);
+            StoreUsage usage = store.call(ManagedStore::usage);
+            used = bytes ? usage.bytes() : usage.rows();
         } catch (RuntimeException e) {
             log.warn("Reading the usage of store {} failed: {}", store.id(), e.toString());
             return;
         }
-        if (usage.rows() <= allowed) {
+        long excess = used - quota * (bytes ? MIB : 1000L);
+        if (excess <= 0) {
             return;
         }
+        String unit = bytes ? "bytes" : "rows";
         AuditEvent event = audit.begin(
                 Actor.ofSystem(),
                 "TRIM_STORE",
@@ -78,38 +84,31 @@ public class Housekeeper {
                 store.id(),
                 null,
                 null,
-                Map.of("quotaThousandRows", quota, "rowsBefore", usage.rows()),
+                bytes
+                        ? Map.of("quotaMiB", quota, "bytesBefore", used)
+                        : Map.of("quotaThousandRows", quota, "rowsBefore", used),
                 false);
         long trimmed = 0;
         try {
             for (int batches = 0;
-                    usage.rows() > allowed
+                    trimmed < excess
                             && batches < MAX_TRIM_BATCHES
                             && !Thread.currentThread().isInterrupted();
                     batches++) {
-                long excess = usage.rows() - allowed;
-                long batch = store.call(s -> s.trimOldest(excess, BATCH));
+                long left = excess - trimmed;
+                long batch = store.call(s -> bytes ? s.trimOldestBytes(left, BATCH) : s.trimOldest(left, BATCH));
                 if (batch <= 0) {
                     break;
                 }
                 trimmed += batch;
-                long before = usage.rows();
-                usage = store.call(ManagedStore::usage);
-                if (usage.rows() >= before) {
-                    break;
-                }
             }
             audit.succeed(event, trimmed);
             if (trimmed > 0) {
-                log.warn(
-                        "Store {} was over its quota of {} thousand rows: removed its oldest {} rows",
-                        store.id(),
-                        quota,
-                        trimmed);
+                log.warn("Store {} was over its quota: removed its oldest {} {}", store.id(), trimmed, unit);
             }
         } catch (RuntimeException e) {
             String error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-            log.warn("Trimming store {} to its quota failed after {} rows", store.id(), trimmed, e);
+            log.warn("Trimming store {} to its quota failed after {} {}", store.id(), trimmed, unit, e);
             audit.failPartial(event, trimmed, error);
         }
     }

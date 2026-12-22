@@ -329,7 +329,7 @@ class RabbitMqScrape implements ClusterScrape {
      * first stored node. The same pass counts the replicated queues that lost members for the next node verdict.
      */
     @Override
-    public List<QueueRow> subscriptions(UUID clusterId) {
+    public Subscriptions subscriptions(UUID clusterId) {
         List<ClusterNode> stored = clusters.nodes(clusterId);
         RabbitMqClusterIdentity.recorded(stored).ifPresent(change -> {
             throw new IllegalStateException(change);
@@ -340,6 +340,7 @@ class RabbitMqScrape implements ClusterScrape {
         Map<String, ClusterNode> byNode = new HashMap<>();
         stored.forEach(node -> byNode.put(node.getNativeNodeId(), node));
         List<QueueRow> rows = new ArrayList<>();
+        boolean complete = true;
         Found found = new Found();
         Optional<String> next = Optional.empty();
         try {
@@ -348,10 +349,11 @@ class RabbitMqScrape implements ClusterScrape {
                 round(clusterId, "subscription-pages");
                 ResourceQuery query =
                         ResourceQuery.of(ResourceClass.SUBSCRIPTION).limit(PAGE);
-                ResourcePage page = gateway.cluster(clusterId)
+                Partial<ResourcePage> answer = gateway.cluster(clusterId)
                         .resources()
-                        .read(next.map(query::continueFrom).orElse(query))
-                        .orThrow();
+                        .read(next.map(query::continueFrom).orElse(query));
+                complete &= Subscriptions.whole(answer);
+                ResourcePage page = answer.orThrow();
                 for (Resource queue : page.items()) {
                     rows.add(row(clusterId, queue, carrier(queue, byNode, first)));
                     found.add(queue, rows.getLast().queueName());
@@ -362,7 +364,7 @@ class RabbitMqScrape implements ClusterScrape {
             throw BrokerFailures.translate(failure);
         }
         queues.put(clusterId, found.queues());
-        return rows;
+        return new Subscriptions(rows, complete);
     }
 
     private static QueueRow row(UUID clusterId, Resource queue, ClusterNode carrier) {

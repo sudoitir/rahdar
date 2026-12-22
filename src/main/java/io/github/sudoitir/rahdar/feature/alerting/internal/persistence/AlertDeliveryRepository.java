@@ -9,20 +9,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/**
- * {@code alert_delivery} access. {@link #claimDue} is the dispatcher's only read —
- * {@code FOR UPDATE SKIP LOCKED} inside its caller's transaction so a concurrent
- * instance never double-sends the same row (design.md decision 5, ADR-0015's
- * multi-instance seam). The rest serve the channel screen's health and delivery log
- * (ADR-0105 D6).
- */
+/** What the channel screen shows of {@code alert_delivery} (ADR-0105 D6); sending is {@link AlertDeliveryQueue}. */
 public interface AlertDeliveryRepository extends JpaRepository<AlertDeliveryEntity, Long> {
-
-    @Query(
-            value = "SELECT * FROM alert_delivery WHERE state = 'PENDING' AND next_attempt_at <= now() "
-                    + "ORDER BY seq LIMIT :limit FOR UPDATE SKIP LOCKED",
-            nativeQuery = true)
-    List<AlertDeliveryEntity> claimDue(@Param("limit") int limit);
 
     /** How many notices {@code source} queued since {@code since}; served by {@code ix_alert_delivery_source_created}. */
     long countBySourceAndCreatedAtGreaterThanEqual(String source, Instant since);

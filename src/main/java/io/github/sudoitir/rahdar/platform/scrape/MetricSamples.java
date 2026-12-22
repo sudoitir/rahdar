@@ -4,7 +4,9 @@ import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -86,7 +88,111 @@ public class MetricSamples {
     }
 
     /**
-     * Like {@link #latestRateBySubject}, but computed per node and summed, divided by the
+     * The last two samples of one series.
+     *
+     * @param olderAt null when the series has only one, and {@code newerAt} too when it has none
+     * @param usualGap the longest time between two samples up to the older one; null when there is none before it
+     */
+    record SamplePair(UUID nodeId, Instant newerAt, double newer, Instant olderAt, double older, Duration usualGap) {}
+
+    private record Series(String subscription, UUID nodeId) {}
+
+    private record Sample(Instant at, double value) {}
+
+    /**
+     * Two samples closer than this are not a rate: each replica stores a series on its own clock, so two can land
+     * moments apart.
+     */
+    private static final Duration MIN_GAP = Duration.ofSeconds(10);
+
+    /** Enough for three samples when two replicas have stored each of them. */
+    private static final int LAST_SAMPLES = 5;
+
+    /**
+     * The last samples since {@code from} of every subscription in the cluster's snapshot on every node, as pairs. One
+     * index probe for each, so the cost does not grow with the window. A subscription without a sample has an entry
+     * with no time at all.
+     */
+    Map<String, List<SamplePair>> lastPairs(UUID clusterId, String metric, Instant from, Instant now) {
+        String sql = """
+                SELECT s.subscription, s.node_id, last.ts, last.value
+                  FROM subscription_snapshot s
+                  LEFT JOIN LATERAL (
+                       SELECT m.ts, m.value FROM metric_sample m
+                        WHERE m.cluster_id = :clusterId AND m.subject_kind = 'QUEUE'
+                          AND m.subject_path = s.subscription AND m.metric = :metric AND m.node_id = s.node_id
+                          AND m.ts >= :from AND m.ts < :to
+                        ORDER BY m.ts DESC LIMIT %d) last ON true
+                 WHERE s.cluster_id = :clusterId
+                """.formatted(LAST_SAMPLES);
+        // The database stamps samples with its own clock, which may run ahead of this one.
+        MapSqlParameterSource p = windowParams(clusterId, metric, from, now.plus(Duration.ofMinutes(5)));
+        Map<Series, List<Sample>> series = new HashMap<>();
+        jdbc.query(sql, p, rs -> {
+            List<Sample> samples = series.computeIfAbsent(
+                    new Series(rs.getString("subscription"), rs.getObject(NODE_ID, UUID.class)),
+                    k -> new ArrayList<>(LAST_SAMPLES));
+            Timestamp at = rs.getTimestamp("ts");
+            if (at != null) {
+                samples.add(new Sample(at.toInstant(), rs.getDouble("value")));
+            }
+        });
+        Map<String, List<SamplePair>> out = new HashMap<>();
+        series.forEach((key, samples) ->
+                out.computeIfAbsent(key.subscription(), k -> new ArrayList<>()).add(pair(key.nodeId(), samples)));
+        return out;
+    }
+
+    private static SamplePair pair(UUID nodeId, List<Sample> samples) {
+        samples.sort(Comparator.comparing(Sample::at).reversed());
+        Sample newer = samples.isEmpty() ? null : samples.getFirst();
+        Sample older = before(newer, samples);
+        return new SamplePair(
+                nodeId,
+                newer == null ? null : newer.at(),
+                newer == null ? 0 : newer.value(),
+                older == null ? null : older.at(),
+                older == null ? 0 : older.value(),
+                longestGap(older, samples));
+    }
+
+    /** The longest, not the last: a sweep may store a sample moments after the regular one. */
+    private static Duration longestGap(Sample upTo, List<Sample> newestFirst) {
+        Duration longest = null;
+        for (Sample later = upTo, earlier = before(upTo, newestFirst);
+                earlier != null;
+                later = earlier, earlier = before(earlier, newestFirst)) {
+            Duration gap = Duration.between(earlier.at(), later.at());
+            longest = longest == null || gap.compareTo(longest) > 0 ? gap : longest;
+        }
+        return longest;
+    }
+
+    /** The newest sample at least {@link #MIN_GAP} before {@code sample}; null when there is none. */
+    private static Sample before(Sample sample, List<Sample> newestFirst) {
+        if (sample == null) {
+            return null;
+        }
+        Instant latest = sample.at().minus(MIN_GAP);
+        return newestFirst.stream()
+                .filter(s -> !s.at().isAfter(latest))
+                .findFirst()
+                .orElse(null);
+    }
+
+    /**
+     * Each sample with how far its counter moved since the one before it on the same node. A counter that went
+     * backwards (the broker restarted) moved by nothing, as in {@link #rateSeries}.
+     */
+    private static final String MOVED = """
+            SELECT subject_path, node_id, ts,
+                   GREATEST(value - lag(value) OVER (PARTITION BY subject_path, node_id ORDER BY ts), 0) AS moved
+              FROM metric_sample
+             WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
+               AND ts >= :from AND ts < :to""";
+
+    /**
+     * Each subject's average rate over a window, computed per node and summed, divided by the
      * time each node's samples actually span rather than by the window, and carrying the
      * longest span and the newest sample's time. A subject with no node sampled twice in
      * the window is omitted, never zero.
@@ -101,16 +207,14 @@ public class MetricSamples {
                        max(as_of) AS as_of,
                        max(span_seconds) AS span_seconds
                   FROM (SELECT subject_path,
-                               GREATEST(max(value) - min(value), 0)::double precision AS delta,
+                               sum(moved)::double precision AS delta,
                                max(ts) AS as_of,
                                EXTRACT(EPOCH FROM max(ts) - min(ts))::double precision AS span_seconds
-                          FROM metric_sample
-                         WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
-                           AND ts >= :from AND ts < :to
+                          FROM (%s) samples
                          GROUP BY subject_path, node_id
                         HAVING count(*) >= 2 AND max(ts) > min(ts)) per_node
                  GROUP BY subject_path
-                """;
+                """.formatted(MOVED);
         MapSqlParameterSource p = windowParams(clusterId, metric, from, to);
         Map<String, SubjectRate> out = new HashMap<>();
         jdbc.query(sql, p, rs -> {
@@ -136,15 +240,13 @@ public class MetricSamples {
             UUID clusterId, String metric, Instant from, Instant to) {
         String sql = """
                 SELECT subject_path, node_id,
-                       GREATEST(max(value) - min(value), 0)::double precision AS delta,
+                       sum(moved)::double precision AS delta,
                        max(ts) AS as_of,
                        EXTRACT(EPOCH FROM max(ts) - min(ts))::double precision AS span_seconds
-                  FROM metric_sample
-                 WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE' AND metric = :metric
-                   AND ts >= :from AND ts < :to
+                  FROM (%s) samples
                  GROUP BY subject_path, node_id
                 HAVING count(*) >= 2 AND max(ts) > min(ts)
-                """;
+                """.formatted(MOVED);
         MapSqlParameterSource p = windowParams(clusterId, metric, from, to);
         Map<String, Map<UUID, SubjectRate>> out = new HashMap<>();
         jdbc.query(sql, p, rs -> {
@@ -475,23 +577,6 @@ public class MetricSamples {
                         rs.getTimestamp(BUCKET).toInstant(),
                         rs.getDouble("v"),
                         null));
-    }
-
-    /**
-     * The current rate per subject over one window (metrics spec) — used by
-     * alert rate-threshold rules, one query per {@code (cluster, metric)} per
-     * tick regardless of rule count, not one query per rule. Same restart-safe
-     * {@code GREATEST(...,0)} clamp as {@link #rateSeries}, but grouped over one
-     * window instead of {@code date_bin} buckets. A subject with fewer than two
-     * samples in the window has no computable rate and is omitted, never
-     * reported as zero — reporting zero would read as "throughput dropped" for
-     * a queue simply not sampled twice yet. Computed per node and summed, as
-     * {@link #latestRateWithTimeBySubject}: a queue on two nodes has two unrelated counters.
-     */
-    public Map<String, Double> latestRateBySubject(UUID clusterId, String metric, Instant from, Instant to) {
-        Map<String, Double> out = new HashMap<>();
-        latestRateWithTimeBySubject(clusterId, metric, from, to).forEach((subject, r) -> out.put(subject, r.rate()));
-        return out;
     }
 
     private MapSqlParameterSource params(

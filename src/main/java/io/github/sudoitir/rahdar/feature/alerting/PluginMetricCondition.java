@@ -1,6 +1,8 @@
 package io.github.sudoitir.rahdar.feature.alerting;
 
 import io.github.sudoitir.rahdar.platform.scrape.PluginMetrics;
+import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -24,6 +26,7 @@ import tools.jackson.databind.ObjectMapper;
 public class PluginMetricCondition implements AlertCondition {
 
     private final PluginMetrics metrics;
+    private final ScrapeCadence cadence;
     private final ObjectMapper mapper;
 
     @Override
@@ -53,6 +56,11 @@ public class PluginMetricCondition implements AlertCondition {
         var declared = metrics.declared(rule.metric());
         if (declared.isEmpty()) {
             return Evaluation.EMPTY;
+        }
+        // Only the replica that scrapes the cluster samples it, but a full sweep on another one evaluates too.
+        Instant oldest = Instant.now().minus(cadence.everyPassFreshFor());
+        if (metrics.sampledAt(clusterId, rule.metric()).filter(oldest::isBefore).isEmpty()) {
+            return Evaluation.UNDECIDED;
         }
         String kind = declared.get().metric().subject();
         AlertScope scope = AlertScope.parse(rule.scope(), mapper);

@@ -386,7 +386,7 @@ class KafkaScrapeTest {
         // Another replica reads the same words from the stored broker, and both health and the sweep stop on them.
         when(one.getLastError()).thenReturn(words.getValue());
         assertThat(KafkaClusterIdentity.recorded(List.of(one))).hasValue(words.getValue());
-        assertThatThrownBy(() -> scrape.subscriptions(CLUSTER)).isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> scrape.subscriptions(CLUSTER).rows()).isInstanceOf(IllegalStateException.class);
 
         when(one.getLastError()).thenReturn(null);
         clusterReports(brokerOf("1", "registered-id"));

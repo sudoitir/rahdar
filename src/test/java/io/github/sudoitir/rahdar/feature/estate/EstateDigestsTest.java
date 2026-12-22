@@ -25,7 +25,7 @@ import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.platform.clusters.SplitBrainStatus;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
-import io.github.sudoitir.rahdar.platform.scrape.ScrapeProperties;
+import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -63,8 +63,8 @@ class EstateDigestsTest {
     }
 
     private void build() {
-        ScrapeProperties scrape = mock(ScrapeProperties.class);
-        when(scrape.tierCInterval()).thenReturn(Duration.ofMinutes(5));
+        ScrapeCadence cadence = mock(ScrapeCadence.class);
+        when(cadence.staleAfter()).thenReturn(Duration.ofMinutes(10));
         when(cluster.getId()).thenReturn(id);
         when(cluster.getName()).thenReturn("prod");
         when(kinds.reports(any(), any())).thenReturn(true);
@@ -77,7 +77,7 @@ class EstateDigestsTest {
                 samples,
                 mock(DeadLetterCache.class),
                 mock(ScopeHierarchy.class),
-                scrape);
+                cadence);
     }
 
     private static ConsumerHealth verdict(String name, Verdict verdict, long depth) {

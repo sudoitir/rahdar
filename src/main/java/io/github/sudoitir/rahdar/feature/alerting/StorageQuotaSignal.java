@@ -28,13 +28,18 @@ class StorageQuotaSignal implements InstallationSignalSource {
     public AlertCondition.Evaluation evaluate() {
         Set<String> universe = new HashSet<>();
         Map<String, Double> active = new HashMap<>();
+        Map<String, String> unknown = new HashMap<>();
         for (StoreState state : lifecycle.states()) {
             String id = state.store().id();
+            if (state.usage() == null) {
+                unknown.put(id, "its usage could not be read");
+                continue;
+            }
             universe.add(id);
             if (state.overWarning()) {
                 active.put(id, state.quotaUsedPercent().doubleValue());
             }
         }
-        return new AlertCondition.Evaluation(Set.copyOf(universe), Map.copyOf(active));
+        return new AlertCondition.Evaluation(Set.copyOf(universe), Map.copyOf(active), Map.copyOf(unknown));
     }
 }

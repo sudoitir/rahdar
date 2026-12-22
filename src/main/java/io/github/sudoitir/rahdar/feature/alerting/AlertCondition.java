@@ -11,7 +11,7 @@ import java.util.UUID;
  * a subject that has vanished (e.g. a deleted queue) rather than leave it stuck
  * PENDING/FIRING forever — a subject present in {@code universe} but absent from
  * {@code active} has a condition that is simply false; a subject absent from
- * {@code universe} entirely no longer exists.
+ * {@code universe} and from {@code unknown} no longer exists.
  *
  * <p>Implementations are discovered as beans and asked in {@code @Order} sequence whether
  * they {@link #supports(AlertRuleSpec)} a rule; the first that does evaluates it. Derived
@@ -26,9 +26,17 @@ public interface AlertCondition {
      * @param active the subset meeting the condition, with the value to report
      * @param unknown subjects whose condition cannot be told this tick, each with the reason: their tracked state is
      *     kept as it is, neither fired nor resolved
+     * @param undecided nothing can be told this tick, not even which subjects exist: every tracked state is kept
      */
-    record Evaluation(Set<String> universe, Map<String, Double> active, Map<String, String> unknown) {
+    record Evaluation(
+            Set<String> universe, Map<String, Double> active, Map<String, String> unknown, boolean undecided) {
         public static final Evaluation EMPTY = new Evaluation(Set.of(), Map.of(), Map.of());
+
+        public static final Evaluation UNDECIDED = new Evaluation(Set.of(), Map.of(), Map.of(), true);
+
+        public Evaluation(Set<String> universe, Map<String, Double> active, Map<String, String> unknown) {
+            this(universe, active, unknown, false);
+        }
 
         public Evaluation(Set<String> universe, Map<String, Double> active) {
             this(universe, active, Map.of());

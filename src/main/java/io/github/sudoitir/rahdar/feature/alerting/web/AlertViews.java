@@ -59,6 +59,8 @@ public final class AlertViews {
             @NotBlank String severity,
             String scope,
             boolean enabled,
+
+            @Schema(description = "Where its alerts are sent. An update without it keeps the channels the rule has.")
             List<UUID> channelIds) {}
 
     public record AlertFiringView(

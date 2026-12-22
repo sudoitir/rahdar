@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
@@ -19,6 +19,11 @@ describe('HoldToConfirm', () => {
   });
 
   it('does nothing for a click, a double click or a press let go early', async () => {
+    // Longer than any stall of a busy machine: the few milliseconds the tests hold for can pass inside a click.
+    const root = document.documentElement.style;
+    const shortened = root.getPropertyValue('--as-hold-duration');
+    root.setProperty('--as-hold-duration', '60s');
+    onTestFinished(() => root.setProperty('--as-hold-duration', shortened));
     const onConfirm = vi.fn();
     const user = userEvent.setup();
     renderWithProviders(<HoldToConfirm label="Delete queue" onConfirm={onConfirm} />);

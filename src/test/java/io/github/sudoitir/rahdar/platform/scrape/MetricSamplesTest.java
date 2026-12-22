@@ -89,19 +89,6 @@ class MetricSamplesTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void latestRateBySubjectSumsPerNodeRatesSoAQueueOnTwoNodesDoesNotReadAsAHugeRate() {
-        // Across nodes, max - min would be 89,950 messages: a false rate-threshold alert, and an ack
-        // rate that hides a slow consumer.
-        Instant base = Instant.parse("2026-01-01T00:00:00Z");
-        sampleOnTwoNodes(base);
-
-        Map<String, Double> rates =
-                repository.latestRateBySubject(clusterId, "openbroker.enqueued", base, base.plusSeconds(60));
-
-        assertThat(rates).containsEntry("orders", 15.0); // 10/s on one node + 5/s on the other
-    }
-
-    @Test
     void rateSeriesSumsPerNodeDeltasSoAQueueOnTwoNodesDoesNotSpike() {
         Instant base = Instant.parse("2026-01-01T00:00:00Z");
         sampleOnTwoNodes(base);
@@ -233,19 +220,24 @@ class MetricSamplesTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void latestRateBySubjectNeverProducesANegativeRate() {
-        // max(value) - min(value) is never negative by construction — the same
-        // GREATEST(...,0) formula rateSeries uses — so a broker restart mid-window
-        // (100 then 40) still yields a non-negative, if imprecise, rate rather than
-        // a negative spike.
+    void aCounterResetCountsAsNothingMovedNotAsTheWholeCounter() {
         Instant base = Instant.parse("2026-01-01T00:00:00Z");
-        sample("openbroker.enqueued", "orders", base, 100.0);
-        sample("openbroker.enqueued", "orders", base.plusSeconds(30), 40.0);
+        sample("openbroker.enqueued", "orders", base, 1_000_000.0);
+        sample("openbroker.enqueued", "orders", base.plusSeconds(30), 5.0);
+        sample("openbroker.enqueued", "orders", base.plusSeconds(60), 605.0);
 
-        Map<String, Double> rates =
-                repository.latestRateBySubject(clusterId, "openbroker.enqueued", base, base.plusSeconds(60));
-
-        assertThat(rates.get("orders")).isNotNegative();
+        Instant end = base.plusSeconds(90);
+        assertThat(repository
+                        .latestRateWithTimeBySubject(clusterId, "openbroker.enqueued", base, end)
+                        .get("orders")
+                        .rate())
+                .isEqualTo(10.0); // 600 in the 60 s
+        assertThat(repository
+                        .latestRateWithTimeBySubjectAndNode(clusterId, "openbroker.enqueued", base, end)
+                        .get("orders")
+                        .get(nodeId)
+                        .rate())
+                .isEqualTo(10.0);
     }
 
     @Test
@@ -287,17 +279,6 @@ class MetricSamplesTest extends PostgresIntegrationTest {
                 .get("orders");
 
         assertThat(orders.rate()).isEqualTo(15.0); // 10/s on one node + 5/s on the other
-    }
-
-    @Test
-    void latestRateBySubjectOmitsAnUnderSampledSubject() {
-        Instant base = Instant.parse("2026-01-01T00:00:00Z");
-        sample("openbroker.enqueued", "fresh-queue", base, 5.0); // only one sample in the window
-
-        Map<String, Double> rates =
-                repository.latestRateBySubject(clusterId, "openbroker.enqueued", base, base.plusSeconds(60));
-
-        assertThat(rates).doesNotContainKey("fresh-queue");
     }
 
     @Test

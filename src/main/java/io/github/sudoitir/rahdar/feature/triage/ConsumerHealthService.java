@@ -20,10 +20,11 @@ import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
+import io.github.sudoitir.rahdar.platform.scrape.CurrentRates;
+import io.github.sudoitir.rahdar.platform.scrape.CurrentRates.Reading;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
-import io.github.sudoitir.rahdar.platform.scrape.SampleGate;
-import io.github.sudoitir.rahdar.platform.scrape.ScrapeProperties;
+import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Comparator;
@@ -65,7 +66,8 @@ public class ConsumerHealthService {
     private final CrossNodeAggregator queues;
     private final MetricSamples series;
     private final BrokerEventService brokerEvents;
-    private final ScrapeProperties scrape;
+    private final CurrentRates rates;
+    private final ScrapeCadence cadence;
     private final ConsumerHealthProperties properties;
     private final ClusterAccessGuard clusterAccess;
     private final PermissionResolver permissions;
@@ -106,9 +108,8 @@ public class ConsumerHealthService {
     /**
      * The ladder, applied to every queue in the cluster from one set of windowed reads.
      *
-     * <p>The window is two tier-B intervals, matching {@code RateCondition} and
-     * {@code SlowConsumerCondition} — wide enough that a queue swept on the slow tier has
-     * two samples in it, narrow enough that the rate still describes now.
+     * <p>The rates are the ones {@code RateCondition} and {@code SlowConsumerCondition} judge, so a queue only the full
+     * sweep reads has them too.
      */
     public List<ConsumerHealth> evaluate(UUID clusterId) {
         return evaluated(clusterId);
@@ -124,10 +125,10 @@ public class ConsumerHealthService {
         List<SubscriptionView> rows = queues.rollUp(clusterId);
 
         Instant to = Instant.now();
-        Instant from = to.minus(SampleGate.rateWindow(scrape.tierBInterval()));
+        Instant from = to.minus(cadence.slopeWindow());
 
-        Map<String, SubjectRate> addRates = series.latestRateWithTimeBySubject(clusterId, ADDED, from, to);
-        Map<String, SubjectRate> ackRates = series.latestRateWithTimeBySubject(clusterId, ACKED, from, to);
+        Map<String, Reading> addRates = rates.read(clusterId, ADDED);
+        Map<String, Reading> ackRates = rates.read(clusterId, ACKED);
         Map<String, Double> slopes = series.depthSlopeBySubject(clusterId, DEPTH, from, to);
         Map<String, BrokerEventView> brokerSlow = brokerSlowByAddress(clusterId, to);
 
@@ -138,13 +139,20 @@ public class ConsumerHealthService {
 
     private ConsumerHealth classify(
             SubscriptionView row,
-            Map<String, SubjectRate> addRates,
-            Map<String, SubjectRate> ackRates,
+            Map<String, Reading> addRates,
+            Map<String, Reading> ackRates,
             Map<String, Double> slopes,
             Map<String, BrokerEventView> brokerSlow) {
 
         String subject = subjectOf(row);
-        Builder b = new Builder(row, addRates.get(subject), ackRates.get(subject), slopes.get(subject));
+        Reading added = addRates.get(subject);
+        Reading acked = ackRates.get(subject);
+        Builder b = new Builder(
+                row,
+                added == null ? null : added.seen(),
+                acked == null ? null : acked.seen(),
+                added != null && added.complete() && acked != null && acked.complete(),
+                slopes.get(subject));
 
         // An unknown backlog is not an empty one: nothing below can say "caught up" about a figure it does not have.
         if (row.backlog().accuracy() == Backlog.Accuracy.UNAVAILABLE) {
@@ -230,6 +238,13 @@ public class ConsumerHealthService {
     private static ConsumerHealth notAcknowledging(Builder b, boolean backlog, boolean acking) {
         SubscriptionView row = b.row;
         if (row.totalConsumerCount() > 0 && backlog && !acking) {
+            // A node without a rate may be the one that acknowledges.
+            if (!b.whole) {
+                return b.verdict(
+                        Verdict.INSUFFICIENT_DATA,
+                        "A node that holds this subscription has not been sampled twice since it last started or"
+                                + " answered, so what it acknowledges is not known.");
+            }
             if (row.totalDeliveringCount() > 0) {
                 return b.verdict(
                         Verdict.STALLED,
@@ -350,6 +365,7 @@ public class ConsumerHealthService {
         private final Double addRate;
         private final Double ackRate;
         private final Double netRate;
+        private final boolean whole;
         private final Double perConsumer;
         private final Double slope;
         private final Instant asOf;
@@ -358,11 +374,13 @@ public class ConsumerHealthService {
         private String brokerConsumerName;
         private Duration eta;
 
-        private Builder(SubscriptionView row, SubjectRate add, SubjectRate ack, Double slope) {
+        private Builder(SubscriptionView row, SubjectRate add, SubjectRate ack, boolean whole, Double slope) {
             this.row = row;
             this.addRate = add == null ? null : add.rate();
             this.ackRate = ack == null ? null : ack.rate();
-            this.netRate = addRate != null && ackRate != null ? addRate - ackRate : null;
+            this.whole = whole;
+            // The difference of two sums means something only when both cover the same nodes.
+            this.netRate = whole ? addRate - ackRate : null;
             this.perConsumer =
                     ackRate != null && row.totalConsumerCount() > 0 ? ackRate / row.totalConsumerCount() : null;
             this.slope = slope;

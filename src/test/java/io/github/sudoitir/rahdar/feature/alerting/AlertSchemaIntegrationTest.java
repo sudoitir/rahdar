@@ -3,8 +3,6 @@ package io.github.sudoitir.rahdar.feature.alerting;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertDeliveryEntity;
-import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertDeliveryRepository;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleEntity.Condition;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleRepository;
@@ -14,7 +12,6 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterE
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -27,8 +24,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 /**
  * {@code 013-alerting.sql} against a real Postgres: the discriminated
- * {@code alert_rule} shape, the evaluator's index, and the dispatcher's
- * {@code FOR UPDATE SKIP LOCKED} claim query (ADR-0035, ADR-0036).
+ * {@code alert_rule} shape and the channel kinds (ADR-0035, ADR-0036).
  */
 class AlertSchemaIntegrationTest extends PostgresIntegrationTest {
 
@@ -40,9 +36,6 @@ class AlertSchemaIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     NotificationChannelRepository channels;
-
-    @Autowired
-    AlertDeliveryRepository deliveries;
 
     @Autowired
     NamedParameterJdbcTemplate jdbc;
@@ -125,22 +118,5 @@ class AlertSchemaIntegrationTest extends PostgresIntegrationTest {
         createdChannels.add(first.getId());
         NotificationChannelEntity duplicate = new NotificationChannelEntity(name, "WEBHOOK", "{}", null);
         assertThatThrownBy(() -> channels.save(duplicate)).isInstanceOf(DataIntegrityViolationException.class);
-    }
-
-    @Test
-    void claimDueOnlyReturnsPendingDeliveriesAtOrBeforeNow() {
-        UUID c = cluster();
-        AlertRuleEntity rule = rules.save(AlertRuleEntity.state(c, "Split-brain", "SPLIT_BRAIN", 0, "CRITICAL"));
-        NotificationChannelEntity channel = channel("ops", "SLACK");
-
-        AlertDeliveryEntity due = deliveries.save(new AlertDeliveryEntity(rule.getId(), channel.getId(), "{}"));
-        AlertDeliveryEntity notYetDue = deliveries.save(new AlertDeliveryEntity(rule.getId(), channel.getId(), "{}"));
-        notYetDue.setNextAttemptAt(Instant.now().plusSeconds(600));
-        deliveries.save(notYetDue);
-
-        List<AlertDeliveryEntity> claimed = deliveries.claimDue(10);
-
-        assertThat(claimed).extracting(AlertDeliveryEntity::getSeq).contains(due.getSeq());
-        assertThat(claimed).extracting(AlertDeliveryEntity::getSeq).doesNotContain(notYetDue.getSeq());
     }
 }

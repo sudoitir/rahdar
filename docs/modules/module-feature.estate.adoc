@@ -27,7 +27,7 @@ _Others_
 * `i.g.s.r.p.s.MetricSamples` (in Scraping)
 * `i.g.s.r.p.s.DeadLetterCache` (in Scraping)
 * `i.g.s.r.k.s.ScopeHierarchy` (in Security)
-* `i.g.s.r.p.s.ScrapeProperties` (in Scraping)
+* `i.g.s.r.p.s.ScrapeCadence` (in Scraping)
 * `i.g.s.r.k.s.PermissionResolver` (in Security)
 * `i.g.s.r.p.s.DestinationNames` (in Scraping)
 * `i.g.s.r.k.l.LifecycleRegistry` (in Data lifecycle)
