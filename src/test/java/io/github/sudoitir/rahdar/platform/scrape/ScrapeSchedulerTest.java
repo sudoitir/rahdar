@@ -284,7 +284,7 @@ class ScrapeSchedulerTest {
                 })
                 .when(systemScrape)
                 .nodes(eq(stuck.getId()), anyLong());
-        scheduler.systemScrapeLimit = Duration.ofMillis(300);
+        scheduler.readLimit = Duration.ofMillis(300);
 
         try {
             long started = System.nanoTime();
@@ -319,7 +319,7 @@ class ScrapeSchedulerTest {
                 .when(systemScrape)
                 .subscriptions(stuck.getId());
         when(systemScrape.subscriptions(fine.getId())).thenReturn(new ClusterScrape.Subscriptions(List.of(), true));
-        scheduler.systemScrapeLimit = Duration.ofMillis(300);
+        scheduler.readLimit = Duration.ofMillis(300);
 
         try {
             long started = System.nanoTime();
@@ -802,8 +802,7 @@ class ScrapeSchedulerTest {
             return stuckConnection;
         });
         when(resources.read(any(ResourceQuery.class))).thenReturn(queues(1, Optional.empty()));
-        scheduler.systemScrapeLimit = Duration.ofMillis(300);
-        scheduler.sweepLimit = Duration.ofMillis(300);
+        scheduler.readLimit = Duration.ofMillis(300);
 
         try {
             scheduler.tierB();
