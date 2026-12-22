@@ -28,7 +28,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Component
 @Slf4j
-class HeldMaintenance {
+public class HeldMaintenance {
 
     static final int BATCH = 100;
 
@@ -38,7 +38,8 @@ class HeldMaintenance {
 
     /**
      * Open and not yet running, of a provider that is no longer meant to run. The built-in provider has no install row
-     * and is never gone: what it held waits for it, also while it does not enforce or a plugin decides.
+     * and is never gone: what it held waits for it, also while a plugin decides. Turning it off cancels its requests at
+     * once ({@link #cancelBuiltIn}).
      */
     private static final String PROVIDER_GONE = "state IN ('HELD', 'APPROVED') AND provider_id <> '"
             + BuiltInApprovalProvider.ID + "' AND provider_id NOT IN (SELECT id FROM plugin_install WHERE"
@@ -171,6 +172,22 @@ class HeldMaintenance {
                     changed.actor(),
                     cancelled);
         }
+    }
+
+    /**
+     * Cancels every open request of the built-in provider, in the caller's transaction, which starts or stops its
+     * holding. Unlike the sweep it waits for one that is being decided right now, so none is missed. A request that
+     * already runs, such as the one for this very change, is left to finish.
+     *
+     * @return how many were cancelled
+     */
+    public int cancelBuiltIn(String detail) {
+        jdbc.query(
+                "SELECT id FROM held_operation WHERE provider_id = ? AND state IN ('HELD', 'APPROVED') ORDER BY id"
+                        + " FOR UPDATE",
+                rs -> {},
+                BuiltInApprovalProvider.ID);
+        return cancelOpen("provider_id = ?", BuiltInApprovalProvider.ID, detail);
     }
 
     /** Cancels every open request that matches, in the caller's transaction; how many. */

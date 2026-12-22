@@ -1,5 +1,8 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
+import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyFacts;
+import io.github.sudoitir.rahdar.kernel.approval.policy.RequestPolicies;
+import io.github.sudoitir.rahdar.kernel.approval.policy.UngatedReplicas;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
@@ -47,6 +50,8 @@ public class Approvals {
     private final BreakGlass breakGlass;
     private final SessionAuthentication sessions;
     private final ApproverPools pool;
+    private final RequestPolicies policies;
+    private final UngatedReplicas ungated;
 
     Approvals(
             HeldStore store,
@@ -58,7 +63,9 @@ public class Approvals {
             Executions executions,
             BreakGlass breakGlass,
             SessionAuthentication sessions,
-            ApproverPools pool) {
+            ApproverPools pool,
+            RequestPolicies policies,
+            UngatedReplicas ungated) {
         this.store = store;
         this.rules = rules;
         this.providers = providers;
@@ -69,6 +76,8 @@ public class Approvals {
         this.breakGlass = breakGlass;
         this.sessions = sessions;
         this.pool = pool;
+        this.policies = policies;
+        this.ungated = ungated;
     }
 
     /** Which requests a listing shows. */
@@ -84,6 +93,7 @@ public class Approvals {
      *
      * @param version what a decision must echo, with {@code view.paramsHash()}
      * @param link the request's page in the console
+     * @param policy what Rahdar's own policies ask of it; null when a plugin held it, or when they cannot be read
      * @param decideRefusal why the current user may not decide it, or null when they may
      * @param mfaVerified whether the current user's session verified a second factor, which a policy may need
      * @param requesterLacksPermission whether its requester could no longer run it; null when unknown or ended
@@ -93,6 +103,7 @@ public class Approvals {
             String tokenName,
             int version,
             String approverHint,
+            PolicyFacts policy,
             String link,
             List<HeldEvent> events,
             boolean mine,
@@ -108,6 +119,9 @@ public class Approvals {
     /**
      * Whether the gate is armed and by whom, whether its provider runs on this instance, and whether break-glass is
      * on, for the console's banner.
+     *
+     * @param ungatedReplicas how many live instances run a release that does not know the policies that decide, and so
+     *     runs changes without approval; 0 while a plugin decides
      */
     public record Status(
             boolean armed,
@@ -116,7 +130,8 @@ public class Approvals {
             boolean breakGlass,
             boolean enforcing,
             int approvers,
-            boolean quorate) {}
+            boolean quorate,
+            int ungatedReplicas) {}
 
     public Page list(Scope scope, Collection<HeldState> states, UUID before, int limit) {
         RahdarPrincipal me = principal();
@@ -178,7 +193,7 @@ public class Approvals {
                     .map(pool::holding)
                     .orElse(0);
             return new Status(
-                    true, null, false, breakGlass.active(), true, approvers, approvers >= ApproverPool.QUORUM);
+                    true, null, false, breakGlass.active(), true, approvers, approvers >= ApproverPool.QUORUM, 0);
         }
         int approvers = armed.map(Armed::approverPermission).map(pool::holding).orElse(0);
         return new Status(
@@ -188,7 +203,8 @@ public class Approvals {
                 breakGlass.active(),
                 armed.map(providers::enforcing).orElse(false),
                 approvers,
-                approvers >= ApproverPool.QUORUM);
+                approvers >= ApproverPool.QUORUM,
+                armed.filter(Armed::builtIn).isPresent() ? ungated.live().size() : 0);
     }
 
     private Detail detail(RahdarPrincipal me, HeldRow row) {
@@ -207,6 +223,7 @@ public class Approvals {
                 row.tokenName(),
                 row.version(),
                 row.approverHint(),
+                policies.of(row.providerId(), row.policy()).orElse(null),
                 row.link(),
                 store.timeline(row.id()),
                 mine,

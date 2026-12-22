@@ -1,0 +1,88 @@
+package io.github.sudoitir.rahdar.kernel.approval.web;
+
+import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicies;
+import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyInput;
+import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.ApprovalPolicyUpdateRequest;
+import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.ApprovalPolicyView;
+import io.github.sudoitir.rahdar.kernel.approval.web.ApprovalPolicyViews.PendingPolicyChangeView;
+import io.github.sudoitir.rahdar.kernel.core.Cursor;
+import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
+import io.github.sudoitir.rahdar.kernel.gate.HeldResponse;
+import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * Rahdar's own approval policies, for whoever holds {@code approval:manage}, which the service checks. Once there is a
+ * policy, each change waits for a second person. What a change would do is previewed by its operation type.
+ */
+@RestController
+@RequestMapping("/approval-policies")
+@RequiredArgsConstructor
+public class ApprovalPolicyController {
+
+    private final ApprovalPolicies policies;
+
+    /** The policies in force, by name. With none, nothing is held unless a plugin decides. */
+    @GetMapping
+    public CursorPage<ApprovalPolicyView> list(
+            @RequestParam(required = false) UUID cursor, @RequestParam(required = false) Integer size) {
+        return policies.list(cursor, CursorPage.size(size)).map(ApprovalPolicyView::of);
+    }
+
+    /** The changes of policies that wait for a second person, newest first. */
+    @GetMapping("/pending")
+    public PagedView<PendingPolicyChangeView> pending() {
+        return PagedView.whole(policies.pending()).map(PendingPolicyChangeView::of);
+    }
+
+    @GetMapping("/{policyId}")
+    public ApprovalPolicyView get(@PathVariable UUID policyId) {
+        return ApprovalPolicyView.of(policies.get(policyId));
+    }
+
+    /** Every version of a policy, newest first, also of one that was deleted. */
+    @GetMapping("/{policyId}/versions")
+    public CursorPage<ApprovalPolicyView> versions(
+            @PathVariable UUID policyId,
+            @RequestParam(required = false) String cursor,
+            @RequestParam(required = false) Integer size) {
+        return policies.versions(policyId, Cursor.decode(cursor), CursorPage.size(size))
+                .map(ApprovalPolicyView::of);
+    }
+
+    @HeldResponse
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public ApprovalPolicyView create(@RequestBody PolicyInput policy) {
+        return ApprovalPolicyView.of(policies.create(policy.toDraft()));
+    }
+
+    @HeldResponse
+    @PutMapping("/{policyId}")
+    public ApprovalPolicyView update(@PathVariable UUID policyId, @RequestBody ApprovalPolicyUpdateRequest request) {
+        if (request.baseVersion() == null || request.policy() == null) {
+            throw new IllegalArgumentException("A change needs baseVersion and policy.");
+        }
+        return ApprovalPolicyView.of(
+                policies.update(policyId, request.baseVersion(), request.policy().toDraft()));
+    }
+
+    @HeldResponse
+    @DeleteMapping("/{policyId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void delete(@PathVariable UUID policyId, @RequestParam int baseVersion) {
+        policies.delete(policyId, baseVersion);
+    }
+}
