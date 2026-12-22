@@ -49,6 +49,7 @@ import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
 import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
@@ -76,6 +77,9 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
 
     @Autowired
     ApprovalPolicies policies;
+
+    @Autowired
+    OperationTypes types;
 
     @Autowired
     UngatedReplicas ungated;
@@ -214,7 +218,13 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
     void nothingIsHeldWithoutAPolicyAndTheFirstOneHoldsWhatItCovers() {
         signIn(alice);
         service.purge(ORDERS);
-        assertThat(approvals.status().armed()).isFalse();
+        assertThat(approvals.status()).satisfies(status -> {
+            assertThat(status.armed()).isFalse();
+            assertThat(status.approvers()).isZero();
+            assertThat(status.policyApprovers())
+                    .as("who could approve is known before there is a policy")
+                    .isEqualTo(2);
+        });
 
         PolicyVersion policy = turnOn(policy("Purges", "test.purge", 10, false));
         UUID id = holdPurge();
@@ -226,6 +236,7 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
             assertThat(status.providerId()).isEqualTo(BuiltInApprovalProvider.ID);
             assertThat(status.enforcing()).isTrue();
             assertThat(status.approvers()).isEqualTo(2);
+            assertThat(status.policyApprovers()).isNull();
             assertThat(status.ungatedReplicas()).isZero();
         });
         assertThat(approvals.get(id).policy()).satisfies(facts -> {
@@ -535,6 +546,26 @@ class ApprovalPolicyIntegrationTest extends GatedAccessTestBase {
         service.purge(ORDERS);
         assertThat(service.purged).containsExactly("orders");
         assertThat(service.tokens).hasValue(0);
+    }
+
+    @Test
+    void thePreviewOfADeletionSaysHowManyRequestsItCancelsOnlyWhenItIsTheLast() {
+        PolicyVersion purges = turnOn(purges());
+        holdPurge();
+        signIn(bob);
+        assertThat(previewDeletion(purges).cancelsRequests()).isEqualTo(1);
+
+        approved(() -> policies.create(policy("Tokens", "test.token", 0, false)));
+        signIn(bob);
+        assertThat(previewDeletion(purges).cancelsRequests())
+                .as("another policy stays, so nothing is cancelled")
+                .isNull();
+    }
+
+    private OperationTypes.Plan previewDeletion(PolicyVersion policy) {
+        return types.preview(
+                "approval-policy.delete",
+                Map.of("policyId", policy.policyId().toString(), "baseVersion", policy.version()));
     }
 
     @Test

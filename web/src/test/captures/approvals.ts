@@ -92,6 +92,7 @@ const OFF: S['GateStatusView'] = {
   enforcing: false,
   approvers: 0,
   quorate: false,
+  policyApprovers: 4,
 };
 
 const cursorPage = <T>(data: T[]) => ({ data, pageSize: 500, hasNext: false, next: null });
@@ -160,8 +161,9 @@ function request(state: string): S['HeldOperationDetailView'] {
 
 function gate(state: string): S['GateStatusView'] {
   switch (state) {
-    case 'empty':
     case 'approver':
+      return { ...OFF, policyApprovers: 1 };
+    case 'empty':
     case 'release':
       return OFF;
     case 'plugin':
@@ -202,7 +204,7 @@ function preview(state: string, type: string): unknown {
       },
     });
   }
-  return plan({ type });
+  return plan({ type, cancelsRequests: state === 'last' ? 3 : null });
 }
 
 /** The answer in `state`, or `undefined` for what is not about approvals. */
@@ -237,8 +239,6 @@ export function approvalsAnswer(state: string, method: string, url: URL): unknow
       if (state === 'error') return refuse('internal', 500, 'The policy could not be read from the database.');
       if (state === 'deleted') return cursorPage([{ ...VERSIONS[0], version: 4, deleted: true }, ...VERSIONS]);
       return cursorPage(VERSIONS);
-    case '/operations':
-      return cursorPage([1, 2, 3].map((n) => operationDetail({}, { id: `held-${n}`, state: 'HELD' }).operation));
     case `/operations/${WAITING_REQUEST}`:
       return operationDetail({ steps: [] }, { id: WAITING_REQUEST, held: true, state: 'HELD', endedAt: null });
     case `/held-operations/${WAITING_REQUEST}`:

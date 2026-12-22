@@ -6,21 +6,18 @@ import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
-import { useChangePolicy, useDecider, useOpenRequests, usePolicies, usePolicyPreview, type Policy } from './api.ts';
+import { useChangePolicy, useDecider, usePolicyPreview, type Policy } from './api.ts';
 
 const DELETE: ActionVerb = { verb: 'Delete', past: 'Deleted', progressive: 'Deleting' };
 
-const requests = (count: number, atLeast: boolean) =>
-  `${atLeast ? 'at least ' : ''}${count.toLocaleString('en-US')} open ${count === 1 ? 'request' : 'requests'}`;
+const requests = (count: number) => `${count.toLocaleString('en-US')} open ${count === 1 ? 'request' : 'requests'}`;
 
 const sentence = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 /** What deleting the last policy does to the requests that are open. */
-function cancelled(open: ReturnType<typeof useOpenRequests>): string {
-  if (!open.data) return 'Every open request is cancelled. Their number is unavailable.';
-  if (open.data.count === 0 && !open.atLeast) return 'No request is open.';
-  if (open.data.count === 0) return 'Every open request is cancelled. You can see none.';
-  return `${sentence(requests(open.data.count, open.atLeast))} ${open.data.count === 1 ? 'is' : 'are'} cancelled.`;
+function cancelled(count: number): string {
+  if (count === 0) return 'No request is open.';
+  return `${requests(count)} ${count === 1 ? 'is' : 'are'} cancelled.`;
 }
 
 /**
@@ -35,11 +32,11 @@ export function DeletePolicy({
   const navigate = useNavigate();
   const change = useChangePolicy();
   const { plugin } = useDecider();
-  const policies = usePolicies(opened);
   const asked = { kind: 'delete', policyId: policy.id, baseVersion: policy.version } as const;
   const preview = usePolicyPreview(opened ? asked : null);
-  const last = !plugin && policies.data !== undefined && policies.data.every((other) => other.id === policy.id);
-  const open = useOpenRequests(opened && last);
+  // The server counts them only for the last policy, so having a number is also what says it is the last.
+  const count = plugin ? undefined : (preview.data?.cancelsRequests ?? undefined);
+  const last = count !== undefined;
   const held = preview.data?.outcome === 'HOLD';
 
   const close = () => {
@@ -70,18 +67,14 @@ export function DeletePolicy({
   else if (preview.isError && problemSlug(preview.error) === 'stale-preview') {
     blocked = 'Somebody changed this policy. Close this and read it again.';
   } else if (preview.isError) blocked = preview.error.message;
-  else if (policies.isError && !policies.data) {
-    blocked = 'Whether this is the last policy could not be read. Close this and try again.';
-  }
 
   let what = 'delete policy';
-  if (last) {
-    const count = open.data?.count ?? 0;
-    what = count > 0 ? `turn approvals off and cancel ${requests(count, open.atLeast)}` : 'turn approvals off';
-  }
+  if (last) what = count > 0 ? `turn approvals off and cancel ${requests(count)}` : 'turn approvals off';
   let consequence = 'What it covers runs at once, unless another policy holds it. Requests it holds keep waiting.';
   if (plugin) consequence = 'A plugin decides, so this policy holds nothing now.';
-  if (last) consequence = `It is the last policy: no change needs a second person any more. ${cancelled(open)}`;
+  // Without an answer it may be the last one, so nothing is claimed either way.
+  if (!preview.data) consequence = 'What this takes with it is not known yet.';
+  if (last) consequence = `It is the last policy: no change needs a second person any more. ${cancelled(count)}`;
 
   return (
     <ConfirmDialog
@@ -91,7 +84,7 @@ export function DeletePolicy({
       tone="danger"
       confirmLabel={held ? `Ask to ${what}` : sentence(what)}
       blocked={blocked}
-      pending={change.isPending || preview.isPending || policies.isPending || (last && open.isPending)}
+      pending={change.isPending || preview.isPending}
       consequence={
         <Stack gap="sm">
           <Text size="sm">{consequence}</Text>

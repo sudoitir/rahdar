@@ -6,7 +6,6 @@ import { notifications } from '@mantine/notifications';
 
 import { cursorPaged, paged } from '../../kernel/api/paging.ts';
 import type { GateStatus } from '../../kernel/approvals/api.ts';
-import { operation } from '../../kernel/operations/fixtures.ts';
 import { holding } from '../../test/access.ts';
 import { holdButton, holdByKeyboard } from '../../test/hold.ts';
 import { renderAppAt } from '../../test/render.tsx';
@@ -27,7 +26,15 @@ const GATE: GateStatus = {
   quorate: true,
   ungatedReplicas: 0,
 };
-const OFF: GateStatus = { ...GATE, armed: false, providerId: null, enforcing: false, approvers: 0, quorate: false };
+const OFF: GateStatus = {
+  ...GATE,
+  armed: false,
+  providerId: null,
+  enforcing: false,
+  approvers: 0,
+  quorate: false,
+  policyApprovers: 3,
+};
 
 function problem(slug: string, status: number, detail: string, more: object = {}) {
   return HttpResponse.json(
@@ -105,6 +112,7 @@ describe('the Approvals section', () => {
     renderAppAt(LIST);
 
     expect(await screen.findByText('No change needs a second person')).toBeInTheDocument();
+    expect(screen.getByText(/^3 people could approve\./)).toBeInTheDocument();
     const starts = screen.getByRole('list', { name: 'Policies to start from' });
     expect(within(starts).getAllByRole('link')).toHaveLength(3);
     expect(within(starts).getByRole('link', { name: /Everything destructive in production/ })).toHaveAttribute(
@@ -451,14 +459,7 @@ describe('deleting a policy', () => {
   it('says what the last one takes with it, and asks for it by holding', async () => {
     serve({ policies: [policy({ version: 2 })] });
     server.use(
-      http.get('*/api/v1/operations', () =>
-        HttpResponse.json({
-          data: [operation({ id: 'a', state: 'HELD' }), operation({ id: 'b', state: 'HELD' })],
-          pageSize: 500,
-          hasNext: false,
-          next: null,
-        }),
-      ),
+      http.post('*/api/v1/operations/types/:type/preview', () => HttpResponse.json(plan({ cancelsRequests: 2 }))),
     );
     const seen = remove(() => held('Delete approval policy'));
     renderAppAt(`/admin/approvals/${POLICY_ID}`);
@@ -479,13 +480,15 @@ describe('deleting a policy', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('says so when the number of open requests is unavailable, never that there is none', async () => {
+  it('cannot be confirmed while what it takes with it is unknown', async () => {
     serve({ policies: [policy()] });
-    server.use(http.get('*/api/v1/operations', () => problem('internal', 500, 'No.')));
+    refusePreviews('internal', 'The requests could not be counted.');
     renderAppAt(`/admin/approvals/${POLICY_ID}`);
 
     await userEvent.click(await screen.findByRole('button', { name: 'Delete…' }));
-    expect(await screen.findByText(/Their number is unavailable/)).toBeInTheDocument();
+    expect(await screen.findByText('The requests could not be counted.')).toBeInTheDocument();
+    expect(screen.getByText('What this takes with it is not known yet.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Delete policy' })).toBeDisabled();
   });
 
   it('leaves approvals on when another policy stays, and is done from the keyboard alone', async () => {
@@ -516,11 +519,8 @@ describe('deleting a policy', () => {
   it('cannot be asked for when nobody else could approve it', async () => {
     serve({ policies: [policy()] });
     server.use(
-      http.get('*/api/v1/operations', () =>
-        HttpResponse.json({ data: [], pageSize: 500, hasNext: false, next: null }),
-      ),
       http.post('*/api/v1/operations/types/:type/preview', () =>
-        HttpResponse.json(plan({ outcome: 'DENY', reason: 'Nobody else may approve this.' })),
+        HttpResponse.json(plan({ outcome: 'DENY', reason: 'Nobody else may approve this.', cancelsRequests: 0 })),
       ),
     );
     renderAppAt(`/admin/approvals/${POLICY_ID}`);

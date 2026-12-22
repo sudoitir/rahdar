@@ -10,14 +10,17 @@ import { templates } from './policy.ts';
 
 /**
  * No policy yet: what is missing before the first one can be created, then the policies to start from. The server is
- * asked whether it would take one, so what is missing is said before anybody writes anything.
+ * asked whether it would take one, so what is missing is said before anybody writes anything. `approvers` is how many
+ * people could approve then, when that is known.
  */
-export function SetupState() {
+export function SetupState({ approvers }: Readonly<{ approvers?: number | null }>) {
   const places = usePlaces();
   const types = useGatedTypes();
   const starts = templates(places, types.data);
   // Access changes name no place and no type, so nothing but the installation itself can stand in the way.
   const probe = usePolicyPreview({ kind: 'create', policy: starts.find((start) => start.id === 'access')!.draft });
+
+  const people = approvers === 1 ? '1 person could approve. ' : `${approvers} people could approve. `;
 
   if (places.loading || probe.isPending) return <LoadingState label="Checking what is needed" blockSize="16rem" />;
   return (
@@ -26,7 +29,7 @@ export function SetupState() {
       <EmptyState
         kind="empty"
         title="No change needs a second person"
-        description="Start from one of these and adjust it, or write your own."
+        description={`${approvers == null ? '' : people}Start from one of these and adjust it, or write your own.`}
         action={
           <Button component={Link} to="/admin/approvals/new" variant="default">
             Write your own

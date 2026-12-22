@@ -5,8 +5,7 @@ import { MAX_PAGE_SIZE } from '../../kernel/api/paging.ts';
 import { heldOperationsKey, request, type ApiError } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 import { BUILT_IN_PROVIDER, heldKeys, useGateStatus } from '../../kernel/approvals/api.ts';
-import { useCan } from '../../kernel/auth/useCan.ts';
-import type { OperationPage, OperationPlan } from '../../kernel/operations/api.ts';
+import type { OperationPlan } from '../../kernel/operations/api.ts';
 import { useClusters, useEnvironments } from '../clusters/index.ts';
 
 type Schemas = components['schemas'];
@@ -35,7 +34,6 @@ export const keys = {
   versions: (id: string) => ['approval-policies', 'versions', id] as const,
   /** Not under `all`: a dialog must not ask again what a change would do while that change is being made. */
   preview: (change: PolicyChange | null) => ['approval-policy-preview', change] as const,
-  openRequests: ['approval-policies', 'open-requests'] as const,
   /** Under the held operations, so a request that is made or decided refreshes it. */
   pending: [...heldOperationsKey, 'policy-changes'] as const,
   types: ['gate', 'operations'] as const,
@@ -149,24 +147,6 @@ export function useChangePolicy() {
       for (const queryKey of [keys.all, heldKeys.all, heldKeys.gate]) void qc.invalidateQueries({ queryKey });
     },
   });
-}
-
-/** How many requests are open, which deleting the last policy cancels. */
-export function useOpenRequests(enabled: boolean) {
-  const { can } = useCan();
-  const query = useQuery<{ count: number; more: boolean }, ApiError>({
-    queryKey: keys.openRequests,
-    queryFn: () =>
-      request<OperationPage>(`/operations?scope=ALL&state=HELD&state=APPROVED&size=${MAX_PAGE_SIZE}`).then((page) => ({
-        count: page.data.length,
-        more: page.hasNext,
-      })),
-    enabled,
-    gcTime: 0,
-  });
-  // The list leaves out what the reader may not see, so for them the number is a floor.
-  const seesAll = can('user:admin') && can('cluster:read');
-  return { ...query, atLeast: query.data !== undefined && (query.data.more || !seesAll) };
 }
 
 /** Who decides which changes need a second person. */

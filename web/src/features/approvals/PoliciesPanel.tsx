@@ -135,7 +135,7 @@ export function PoliciesPanel() {
         </Notice>
       ) : null}
       <WaitingPolicies changes={changes.filter((change) => !change.policyId)} />
-      {none && !plugin ? <SetupState /> : null}
+      {none && !plugin ? <SetupState approvers={status?.policyApprovers} /> : null}
       {allowed && !none ? (
         <DataTable
           variant="static"
