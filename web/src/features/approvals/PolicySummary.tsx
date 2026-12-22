@@ -136,9 +136,9 @@ export function PolicySummary({
       ) : null}
       {unchanged ? null : (
         <Section title="When you save">
-          <div className={classes.verdict} role="status" aria-label="When you save">
+          <output className={classes.verdict} aria-label="When you save">
             <Verdict change={settled} wrong={wrong} />
-          </div>
+          </output>
         </Section>
       )}
     </div>

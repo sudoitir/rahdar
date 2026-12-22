@@ -163,5 +163,6 @@
 
 /* What the server says of the change as it stands holds its line, so an answer moves nothing. */
 .verdict {
+  display: block;
   min-block-size: 3rem;
 }

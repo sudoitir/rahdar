@@ -145,7 +145,11 @@ export function freeName(wanted: string, taken: readonly string[]): string {
   const base = wanted.slice(0, MAX_NAME - 3).trim();
   const used = new Set(taken.map((name) => name.toLowerCase()));
   let name = base;
-  for (let n = 2; used.has(name.toLowerCase()); n += 1) name = `${base} ${n}`;
+  let n = 1;
+  while (used.has(name.toLowerCase())) {
+    n += 1;
+    name = `${base} ${n}`;
+  }
   return name;
 }
 
@@ -220,7 +224,9 @@ export function sameDraft(a: Draft, b: Draft): boolean {
   const key = (draft: Draft) =>
     JSON.stringify([
       draft.name.trim(),
-      ...[draft.types, draft.traits, draft.environmentIds, draft.clusterIds].map((list) => [...list].sort()),
+      ...[draft.types, draft.traits, draft.environmentIds, draft.clusterIds].map((list) =>
+        [...list].sort((x, y) => x.localeCompare(y)),
+      ),
       draft.minCount,
       draft.ttlSeconds,
       draft.tolerancePct,
