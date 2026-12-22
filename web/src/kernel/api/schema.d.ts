@@ -10462,7 +10462,7 @@ export interface components {
         };
         EstateSeries: {
             /** @enum {string} */
-            range: "15m" | "1h" | "6h" | "24h" | "7d";
+            range: "15m" | "1h" | "6h" | "24h" | "7d" | "30d" | "90d" | "13mo";
             /** Format: date-time */
             from: string;
             /**
@@ -31871,7 +31871,7 @@ export interface operations {
     estateSeries: {
         parameters: {
             query?: {
-                range?: "15m" | "1h" | "6h" | "24h" | "7d";
+                range?: "15m" | "1h" | "6h" | "24h" | "7d" | "30d" | "90d" | "13mo";
             };
             header?: never;
             path?: never;

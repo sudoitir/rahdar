@@ -16,7 +16,10 @@ public enum EstateRange {
     ONE_HOUR("1h", Duration.ofHours(1), Duration.ofSeconds(60)),
     SIX_HOURS("6h", Duration.ofHours(6), Duration.ofMinutes(5)),
     ONE_DAY("24h", Duration.ofHours(24), Duration.ofMinutes(15)),
-    SEVEN_DAYS("7d", Duration.ofDays(7), Duration.ofHours(1));
+    SEVEN_DAYS("7d", Duration.ofDays(7), Duration.ofHours(1)),
+    THIRTY_DAYS("30d", Duration.ofDays(30), Duration.ofHours(3)),
+    NINETY_DAYS("90d", Duration.ofDays(90), Duration.ofHours(12)),
+    THIRTEEN_MONTHS("13mo", Duration.ofDays(396), Duration.ofDays(1));
 
     /** The range read when none is asked for. */
     public static final EstateRange DEFAULT = ONE_HOUR;

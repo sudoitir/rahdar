@@ -1,6 +1,6 @@
 # ADR-0245: The estate charts read history in one cached per-caller read
 
-- **Status**: accepted
+- **Status**: accepted; amended by [ADR-0288](0288-each-hour-of-a-series-is-kept-for-thirteen-months.md)
 - **Date**: 2026-12-05
 - **Deciders**: Mahdi Amirabdollahi
 - **Supersedes**: decisions 1 (the first health note as the cause) and 4 (one request) of [ADR-0238](0238-the-estate-overview-is-a-digest-of-the-scrape-cache-filtered-per-caller.md); its decisions 2, 3 and 5 remain

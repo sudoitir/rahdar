@@ -19,13 +19,18 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.Bucket;
+import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.ClusterBucket;
 import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.NodeBucket;
 import io.github.sudoitir.rahdar.platform.scrape.PluginMetrics;
 import io.github.sudoitir.rahdar.platform.scrape.SampleGate;
+import io.github.sudoitir.rahdar.platform.scrape.SeriesHistory;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
@@ -35,6 +40,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 
 @ExtendWith(MockitoExtension.class)
 @MockitoSettings(strictness = Strictness.LENIENT)
@@ -64,7 +72,17 @@ class MetricQueryServiceTest {
     @BeforeEach
     void setUp() {
         when(lifecycle.retention("metrics")).thenReturn(Optional.of(Duration.ofDays(7)));
-        service = new MetricQueryService(repository, lifecycle, clusterAccess, directory, pluginMetrics);
+        when(lifecycle.retention("metric-history")).thenReturn(Optional.of(Duration.ofDays(20)));
+        service = new MetricQueryService(
+                new SeriesHistory(
+                        repository,
+                        new StaticListableBeanFactory(Map.of("lifecycle", lifecycle))
+                                .getBeanProvider(LifecycleRegistry.class),
+                        new NamedParameterJdbcTemplate(mock(JdbcTemplate.class)),
+                        Clock.systemUTC()),
+                clusterAccess,
+                directory,
+                pluginMetrics);
     }
 
     @Test
@@ -72,9 +90,10 @@ class MetricQueryServiceTest {
         // A broker restart resets the messagesAdded counter within one bucket. The clamp lives in
         // the repository's own SQL, so the service must pass the already-clamped value straight
         // through and never introduce a negative number of its own.
-        Instant bucket = Instant.parse("2026-01-01T00:00:00Z");
-        when(repository.rateSeries(eq(clusterId), eq("openbroker.enqueued"), any(), any(), any(), any()))
-                .thenReturn(List.of(new Bucket(bucket, 0.0, null)));
+        Instant bucket = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(120);
+        when(repository.rateSeriesByCluster(
+                        eq(List.of(clusterId)), eq(List.of("openbroker.enqueued")), any(), any(), any(), any()))
+                .thenReturn(List.of(new ClusterBucket(clusterId, "openbroker.enqueued", bucket, 0.0)));
 
         MetricSeriesResponse response = service.query(
                 clusterId,
@@ -255,7 +274,7 @@ class MetricQueryServiceTest {
     @Test
     void aPluginSeriesIsReadAsGaugeBucketsInTheDeclaredUnit() {
         when(pluginMetrics.declared("acme-notes:edits")).thenReturn(Optional.of(editsMetric()));
-        Instant bucket = Instant.parse("2026-01-01T00:00:00Z");
+        Instant bucket = Instant.now().truncatedTo(ChronoUnit.MINUTES).minusSeconds(120);
         when(repository.pluginSeries(eq(clusterId), eq("acme-notes:edits"), eq("daily"), any(), any(), any()))
                 .thenReturn(List.of(new Bucket(bucket, 3.0, 4.0)));
         Instant to = Instant.now();

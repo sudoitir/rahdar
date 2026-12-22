@@ -50,6 +50,9 @@ const TICK_FORMAT: Record<MetricRange, string> = {
   '6h': 'HH:mm',
   '24h': 'ddd HH:mm',
   '7d': 'MMM D',
+  '30d': 'MMM D',
+  '90d': 'MMM D',
+  '13mo': 'MMM YYYY',
 };
 
 /** The tooltip is read deliberately, so it always carries the date as well. */
@@ -59,6 +62,9 @@ const TOOLTIP_FORMAT: Record<MetricRange, string> = {
   '6h': 'MMM D HH:mm',
   '24h': 'MMM D HH:mm',
   '7d': 'MMM D HH:mm',
+  '30d': 'MMM D HH:mm',
+  '90d': 'MMM D HH:mm',
+  '13mo': 'MMM D YYYY',
 };
 
 export function tickFormatter(range: MetricRange): (ms: number) => string {

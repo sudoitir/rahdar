@@ -10,6 +10,9 @@ const LABEL: Record<MetricRange, string> = {
   '6h': '6h',
   '24h': '24h',
   '7d': '7d',
+  '30d': '30d',
+  '90d': '90d',
+  '13mo': '13mo',
 };
 
 /** Writes the chosen window to the URL (non-negotiable #9) — shareable, bookmarkable. */

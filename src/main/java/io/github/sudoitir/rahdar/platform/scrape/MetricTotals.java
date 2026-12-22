@@ -39,9 +39,9 @@ class MetricTotals {
 
     private static final Duration SLICE = Duration.ofMinutes(10);
 
-    private static final List<String> GAUGES =
+    static final List<String> GAUGES =
             List.of(MetricKeys.BACKLOG.name(), MetricKeys.CONSUMER_COUNT.name(), MetricKeys.IN_FLIGHT.name());
-    private static final List<String> COUNTERS =
+    static final List<String> COUNTERS =
             List.of(MetricKeys.ENQUEUED.name(), MetricKeys.ACKNOWLEDGED.name(), MetricKeys.EXPIRED.name());
 
     private static final String LAST = """
@@ -122,7 +122,7 @@ class MetricTotals {
                 keys.stream().mapToLong(ids::get).toArray());
     }
 
-    private static MetricSeriesIds.Key key(ClusterBucket total) {
+    static MetricSeriesIds.Key key(ClusterBucket total) {
         return new MetricSeriesIds.Key(MetricSamples.TOTAL, "", total.metric(), total.clusterId(), null);
     }
 }
