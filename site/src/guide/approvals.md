@@ -111,7 +111,8 @@ Granting `approval:decide` may itself be held. If nobody can approve it, use bre
 **Break-glass.** It runs every change without approval. Only whoever runs the deployment can turn it on:
 
 1. Set `RAHDAR_GATE_BREAK_GLASS` to your reason in the environment of every Rahdar instance, and restart. With the compose files,
-   add it where the other `RAHDAR_` variables are, under `environment`: a line in `.env` is not passed on.
+   write it in `.env` and run `docker compose up -d`. A compose file from an earlier release needs the line added under
+   `environment` first.
 2. Repair what was wrong: grant `approval:decide`, or change the policy.
 3. Remove it and restart.
 
@@ -145,7 +146,8 @@ wait, and Rahdar decides from the moment the plugin is disabled. At no moment is
 
 3. Decide the open requests. Those still open at the switch are cancelled, and their requesters are told.
 4. Open the plugin under **Administration → Plugins** and choose **Disable**. The dialog names the policies that decide afterwards,
-   those that were not taken over, and what is in the way. **Let changes run without approval** appears when something that is held
+   those that were not taken over, and what is in the way. It also says how many roles gain or lose the right to approve, and which
+   channels hear about requests from then on. **Let changes run without approval** appears when something that is held
    today would not be: read why before you tick it. Disabling the plugin can itself need a second person.
 5. Check **Administration → Approvals**.
 

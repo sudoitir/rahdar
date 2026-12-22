@@ -95,7 +95,7 @@ Rahdar 可以把一项变更挂起，等第二个人批准后再执行，例如�
 
 **Break-glass。** 开启后，所有变更都不经审批直接执行。只有管理部署的人才能开启：
 
-1. 在每个 Rahdar 实例的环境变量中，把 `RAHDAR_GATE_BREAK_GLASS` 设为你的理由，然后重启。使用 compose 文件时，请加到 `environment` 下，和其他 `RAHDAR_` 变量放在一起；只写在 `.env` 里不会传入容器。
+1. 在每个 Rahdar 实例的环境变量中，把 `RAHDAR_GATE_BREAK_GLASS` 设为你的理由，然后重启。使用 compose 文件时，把它写入 `.env`，然后运行 `docker compose up -d`。如果 compose 文件来自较早的版本，需要先在 `environment` 下加上这一行。
 2. 解决问题：授予 `approval:decide`，或修改策略。
 3. 删除这个变量并重启。
 
@@ -122,7 +122,7 @@ Rahdar 可以把一项变更挂起，等第二个人批准后再执行，例如�
    ```
 
 3. 处理完未决的请求。切换时仍未处理的请求会被取消，发起人会收到通知。
-4. 在 **Administration → Plugins** 中打开该插件，点击 **Disable**。对话框会列出之后由哪些策略负责、哪些没有移交成功，以及有什么阻碍。如果有些变更现在会挂起、之后却不会，就会出现 **Let changes run without approval**：勾选之前请先看清原因。停用插件本身也可能需要第二个人批准。
+4. 在 **Administration → Plugins** 中打开该插件，点击 **Disable**。对话框会列出之后由哪些策略负责、哪些没有移交成功，以及有什么阻碍，还会说明有多少角色得到或失去批准的权限，以及之后哪些渠道会收到请求通知。如果有些变更现在会挂起、之后却不会，就会出现 **Let changes run without approval**：勾选之前请先看清原因。停用插件本身也可能需要第二个人批准。
 5. 检查 **Administration → Approvals**。
 
 导入需要 `approval:manage`；由于会改动角色，还需要 `user:admin`：在插件中可以批准的角色会得到 `approval:decide`。策略的历史会保留。移交之后又在插件里做的修改不会带过来，除非插件再次移交。
