@@ -149,16 +149,7 @@ public final class RestoredDatabase {
                 run(from, List.of("pg_dump", "-U", from.getUsername(), "-Fc", "-f", "/tmp/out.dump", name));
                 from.copyFileFromContainer("/tmp/out.dump", dump.toString());
                 to.copyFileToContainer(MountableFile.forHostPath(dump, 0644), "/tmp/in.dump");
-                run(
-                        to,
-                        List.of(
-                                "pg_restore",
-                                "-U",
-                                to.getUsername(),
-                                "-d",
-                                target,
-                                "--exit-on-error",
-                                "/tmp/in.dump"));
+                run(to, List.of("pg_restore", "-U", to.getUsername(), "-d", target, "--exit-on-error", "/tmp/in.dump"));
             } finally {
                 Files.deleteIfExists(dump);
             }

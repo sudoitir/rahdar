@@ -261,15 +261,10 @@ class AuditPositionsAfterRestoreTest {
     }
 
     private static void receiverAt(DataSource database, AuditPosition position) {
-        new JdbcTemplate(database)
-                .update(
-                        """
+        new JdbcTemplate(database).update("""
                         INSERT INTO audit_receiver (plugin_id, acked_at, pos_txid, pos_seq)
                         SELECT ?, ts, pos_txid, pos_seq FROM audit_event WHERE pos_txid = ?::text::xid8 AND pos_seq = ?
-                        ON CONFLICT (plugin_id) DO UPDATE SET pos_txid = excluded.pos_txid, pos_seq = excluded.pos_seq""",
-                        RECEIVER,
-                        Long.toString(position.txid()),
-                        position.seq());
+                        ON CONFLICT (plugin_id) DO UPDATE SET pos_txid = excluded.pos_txid, pos_seq = excluded.pos_seq""", RECEIVER, Long.toString(position.txid()), position.seq());
     }
 
     private static List<String> actionsAfter(DataSource database, AuditPosition position) {
@@ -281,7 +276,8 @@ class AuditPositionsAfterRestoreTest {
 
     /** What the feed of the previous release returns, word for word but for the columns. */
     private static List<String> previousReleaseReads(DataSource database, AuditPosition position) {
-        return new JdbcTemplate(database).queryForList("""
+        return new JdbcTemplate(database)
+                .queryForList("""
                 SELECT action FROM audit_event
                 WHERE (pos_txid, pos_seq) > (?::text::xid8, ?)
                   AND pos_txid < pg_snapshot_xmin(pg_current_snapshot())
@@ -293,10 +289,7 @@ class AuditPositionsAfterRestoreTest {
         AuditRetentionGuard guard = new AuditRetentionGuard(
                 jdbc, mock(AuditReceivers.class), null, settings(Duration.ofDays(30)), Clock.systemUTC());
         AuditStore store = new AuditStore(
-                jdbc,
-                new TransactionTemplate(new JdbcTransactionManager(database)),
-                guard,
-                mock(PartitionDrops.class));
+                jdbc, new TransactionTemplate(new JdbcTransactionManager(database)), guard, mock(PartitionDrops.class));
         return store.preview(Instant.now().plusSeconds(60)).rows();
     }
 
