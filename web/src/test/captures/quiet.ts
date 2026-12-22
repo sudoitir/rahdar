@@ -26,7 +26,7 @@ const CALM: Record<string, { depth: number; consumers: number; rate?: number }> 
   DLQ: { depth: 412, consumers: 0, rate: 0 },
   analytics: { depth: 36, consumers: 4 },
 };
-const PAYMENTS = 'payments';
+const PAYMENTS = 'eu-west-artemis';
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
 function health(h: S['ConsumerHealthView']): S['ConsumerHealthView'] {

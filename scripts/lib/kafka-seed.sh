@@ -7,6 +7,9 @@
 # The stack has either the demo's three brokers (kafka-1 to kafka-3) or the dev stack's single `kafka`
 # (which also answers to kafka-1), and the seed adapts: the replication factor is the number of brokers.
 
+# shellcheck source=estate.sh
+. "$(dirname "${BASH_SOURCE[0]}")/estate.sh"
+
 # Sets KAFKA_BOOTSTRAP (as Rahdar reaches the brokers), KAFKA_RF and the services the seed's tools run in.
 kafka_init() {
   if grep -qx kafka-1 <<<"$($COMPOSE config --services 2>/dev/null || true)"; then
@@ -27,7 +30,7 @@ kafka() { # tool args…, run in the first broker
   $COMPOSE exec -T "${KAFKA_JVM[@]}" "$KAFKA_A" "/opt/kafka/bin/$tool" "$@"
 }
 
-# Registers the cluster as "events" through Rahdar's API, replacing a previous registration of that name.
+# Registers the cluster as KAFKA_NAME through Rahdar's API, replacing a previous registration of that name.
 kafka_register() {
   local servers
   servers=$(printf '%s' "$KAFKA_BOOTSTRAP" | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split(",")))')
@@ -41,10 +44,10 @@ kafka_register() {
   if grep -qx connect <<<"$($COMPOSE config --services 2>/dev/null || true)"; then
     registry="$registry, \"connectUrl\": \"http://connect:8083\""
   fi
-  kafka_cluster=$(register_cluster events "{
+  kafka_cluster=$(register_cluster "$KAFKA_NAME" "{
     \"system\": \"kafka\",
-    \"name\": \"events\",
-    \"description\": \"Kafka — topics, consumer groups, a share group and a transaction left open\",
+    \"name\": \"$KAFKA_NAME\",
+    \"description\": \"Order, payment and inventory events of the shop\",
     \"connection\": {\"system\": \"kafka\", \"bootstrapServers\": $servers, \"securityProtocol\": \"PLAINTEXT\"$registry}
   }") || return 1
   echo "registered: $kafka_cluster"
@@ -170,7 +173,7 @@ kafka_seed_long() {
 # API, so a stack whose cluster has no registry seeds nothing and says so.
 kafka_seed_schemas() {
   local cluster base body
-  cluster=$(find_id /clusters name events)
+  cluster=$(find_id /clusters name "$KAFKA_NAME")
   if [ -z "$cluster" ]; then
     echo "  no Kafka cluster to seed schemas into" >&2
     return 0
@@ -235,7 +238,7 @@ kafka_seed_schemas() {
 # does. A stack with no Connect worker seeds nothing and says so.
 kafka_seed_connect() {
   local cluster base
-  cluster=$(find_id /clusters name events)
+  cluster=$(find_id /clusters name "$KAFKA_NAME")
   base="/clusters/$cluster/kafka/connect/connectors"
   if [ -z "$cluster" ] || ! grep -qx connect <<<"$($COMPOSE config --services 2>/dev/null || true)"; then
     echo "  the stack has no Connect worker: no connectors to seed" >&2
@@ -277,17 +280,17 @@ PY
   }
 
   local file=org.apache.kafka.connect.file
-  connector qa-orders-sink "$file.FileStreamSinkConnector" topics=orders file=/tmp/orders.out tasks.max=1 \
+  connector orders-archive-sink "$file.FileStreamSinkConnector" topics=orders file=/tmp/orders.out tasks.max=1 \
     connection.password=qa-secret-value
-  connector qa-audit-source "$file.FileStreamSourceConnector" topic=audit-log file=/etc/hostname tasks.max=1
-  connector qa-hostname-paused "$file.FileStreamSourceConnector" topic=inventory file=/etc/hostname tasks.max=1
-  connector qa-payments-sink-failing "$file.FileStreamSinkConnector" topics=payments file=/proc/qa/no/such/dir/out tasks.max=1
+  connector audit-log-source "$file.FileStreamSourceConnector" topic=audit-log file=/etc/hostname tasks.max=1
+  connector inventory-source "$file.FileStreamSourceConnector" topic=inventory file=/etc/hostname tasks.max=1
+  connector payments-ledger-sink "$file.FileStreamSinkConnector" topics=payments file=/proc/qa/no/such/dir/out tasks.max=1
 
   # One connector paused, so the list shows a state that is neither running nor failed.
   local etag
-  etag=$(api POST "$base/qa-hostname-paused:preview" -d '{"action":"pause","includeTasks":true}' \
+  etag=$(api POST "$base/inventory-source:preview" -d '{"action":"pause","includeTasks":true}' \
     | python3 -c 'import json,sys; print(json.load(sys.stdin)["etag"])' 2>/dev/null) || etag=''
   if [ -n "$etag" ]; then
-    api POST "$base/qa-hostname-paused:apply" -d "{\"action\":\"pause\",\"includeTasks\":true,\"etag\":\"$etag\"}" -o /dev/null || true
+    api POST "$base/inventory-source:apply" -d "{\"action\":\"pause\",\"includeTasks\":true,\"etag\":\"$etag\"}" -o /dev/null || true
   fi
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Register the two ActiveMQ Classic brokers that compose.qa-activemq-network.yaml starts, joined by a network of
-# brokers, as one cluster "activemq-network" with no shared store declared, and give it queues, a topic, messages
+# brokers, as one cluster (ACTIVEMQ_NETWORK_NAME of lib/estate.sh) with no shared store declared, and give it queues, a topic, messages
 # and two dead-lettered messages. Queues, topic and messages go through Rahdar's own API; the dead letters are made
 # with the broker's Jolokia, because Rahdar's send cannot set an expiry.
 #
@@ -17,14 +17,16 @@ ADMIN_TOTP_SECRET=${ADMIN_TOTP_SECRET:-}
 COOKIES=$(mktemp)
 trap 'rm -f "$COOKIES"' EXIT
 
+# shellcheck source=lib/estate.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/estate.sh"
 # shellcheck source=lib/signin.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/signin.sh"
 rahdar_sign_in "" || exit 1
 
-cluster=$(register_cluster activemq-network '{
+cluster=$(register_cluster "$ACTIVEMQ_NETWORK_NAME" '{
   "system": "activemq",
-  "name": "activemq-network",
-  "description": "Two independent ActiveMQ Classic brokers joined by a duplex network connector",
+  "name": "'"$ACTIVEMQ_NETWORK_NAME"'",
+  "description": "Store and warehouse messaging: two brokers joined by a network connector",
   "connection": {
     "system": "activemq",
     "nodes": [

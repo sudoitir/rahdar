@@ -1,9 +1,9 @@
 /**
  * Client quotas, Kafka Connect and the Connect endpoint of a Kafka cluster, for the screenshot sweep (change 122).
  *
- * They run against the Kafka cluster "events" that `scripts/qa-seed.sh` registers with the stack's Connect worker
+ * They run against the seeded Kafka cluster that `scripts/qa-seed.sh` registers with the stack's Connect worker
  * (compose.qa-connect.yaml): quotas for user app, client id loader, both, the default for users and one address; four
- * connectors, qa-orders-sink (a secret), qa-audit-source, qa-hostname-paused and qa-payments-sink-failing (its task
+ * connectors, orders-archive-sink (a secret), audit-log-source, inventory-source and payments-ledger-sink (its task
  * fails at once). `:kafka` is that cluster's id.
  *
  * A change is never applied for real: a scene that reaches the hold answers the apply itself (-stub), so one capture
@@ -384,16 +384,16 @@ const CONNECTOR_SCENES: Scene[] = [
       await page.waitForTimeout(800);
     },
   },
-  { id: 'pause-review', act: control('Pause', 'Pause connector qa-orders-sink') },
-  { id: 'restart-review', act: control('Restart', 'Restart connector qa-orders-sink') },
-  { id: 'delete-review', act: control('Delete', 'Delete connector qa-orders-sink') },
+  { id: 'pause-review', act: control('Pause', 'Pause connector orders-archive-sink') },
+  { id: 'restart-review', act: control('Restart', 'Restart connector orders-archive-sink') },
+  { id: 'delete-review', act: control('Delete', 'Delete connector orders-archive-sink') },
   {
     id: 'pause-held-stub',
     act: async (page) => {
-      const h = held('Pause connector qa-orders-sink');
+      const h = held('Pause connector orders-archive-sink');
       await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, h.status, h.json, h.headers);
-      await control('Pause', 'Pause connector qa-orders-sink')(page);
-      await holdConfirm(page, 'Pause connector qa-orders-sink');
+      await control('Pause', 'Pause connector orders-archive-sink')(page);
+      await holdConfirm(page, 'Pause connector orders-archive-sink');
       await page.waitForTimeout(500);
     },
   },
@@ -403,8 +403,8 @@ const CONNECTOR_SCENES: Scene[] = [
     unanswered: true,
     act: async (page) => {
       await hang(page, /\/connect\/connectors\/[^/]+:apply$/);
-      await control('Pause', 'Pause connector qa-orders-sink')(page);
-      await holdConfirm(page, 'Pause connector qa-orders-sink');
+      await control('Pause', 'Pause connector orders-archive-sink')(page);
+      await holdConfirm(page, 'Pause connector orders-archive-sink');
     },
   },
   {
@@ -412,12 +412,12 @@ const CONNECTOR_SCENES: Scene[] = [
     act: async (page) => {
       await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {
         action: 'restart',
-        connector: 'qa-orders-sink',
+        connector: 'orders-archive-sink',
         outcome: 'applied',
         notes: [],
       });
-      await control('Restart', 'Restart connector qa-orders-sink')(page);
-      await holdConfirm(page, 'Restart connector qa-orders-sink');
+      await control('Restart', 'Restart connector orders-archive-sink')(page);
+      await holdConfirm(page, 'Restart connector orders-archive-sink');
       await page.waitForTimeout(500);
     },
   },
@@ -434,7 +434,7 @@ const CONNECTOR_SCENES: Scene[] = [
           trace: 'org.apache.kafka.connect.errors.ConnectException: Cannot connect to the sink database at db:5432',
         },
       ];
-      await patchGet(page, /\/connect\/connectors\/qa-orders-sink$/, (body) => ({
+      await patchGet(page, /\/connect\/connectors\/orders-archive-sink$/, (body) => ({
         ...body,
         tasksTotal: 2,
         tasksRunning: 1,
@@ -443,13 +443,13 @@ const CONNECTOR_SCENES: Scene[] = [
       }));
       await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {
         action: 'restart',
-        connector: 'qa-orders-sink',
+        connector: 'orders-archive-sink',
         outcome: 'partial',
         notes: ['Task 1 is still failed: Cannot connect to the sink database at db:5432.'],
-        result: { name: 'qa-orders-sink', tasks },
+        result: { name: 'orders-archive-sink', tasks },
       });
-      await control('Restart', 'Restart connector qa-orders-sink')(page);
-      await holdConfirm(page, 'Restart connector qa-orders-sink');
+      await control('Restart', 'Restart connector orders-archive-sink')(page);
+      await holdConfirm(page, 'Restart connector orders-archive-sink');
       await page.waitForTimeout(600);
     },
   },
@@ -457,8 +457,8 @@ const CONNECTOR_SCENES: Scene[] = [
     id: 'restart-failed-stub',
     act: async (page) => {
       await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 409, REFUSED_BY_CONNECT);
-      await control('Restart', 'Restart connector qa-orders-sink')(page);
-      await holdConfirm(page, 'Restart connector qa-orders-sink');
+      await control('Restart', 'Restart connector orders-archive-sink')(page);
+      await holdConfirm(page, 'Restart connector orders-archive-sink');
       await page.waitForTimeout(500);
     },
     expectedStatus: [409],
@@ -466,9 +466,9 @@ const CONNECTOR_SCENES: Scene[] = [
   {
     id: 'hold-focus',
     act: async (page) => {
-      await control('Pause', 'Pause connector qa-orders-sink')(page);
+      await control('Pause', 'Pause connector orders-archive-sink')(page);
       await page.keyboard.press('Shift+Tab');
-      await expect(dialogOf(page).getByRole('button', { name: 'Pause connector qa-orders-sink' })).toBeFocused();
+      await expect(dialogOf(page).getByRole('button', { name: 'Pause connector orders-archive-sink' })).toBeFocused();
     },
   },
   {
@@ -486,8 +486,8 @@ const CONNECTOR_SCENES: Scene[] = [
     id: 'pause-stale-stub',
     act: async (page) => {
       await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 412, STALE);
-      await control('Pause', 'Pause connector qa-orders-sink')(page);
-      await holdConfirm(page, 'Pause connector qa-orders-sink');
+      await control('Pause', 'Pause connector orders-archive-sink')(page);
+      await holdConfirm(page, 'Pause connector orders-archive-sink');
     },
     expectedStatus: [412],
   },
@@ -500,24 +500,24 @@ const CONNECTOR_SCENES: Scene[] = [
 const FAILING_SCENES: Scene[] = [
   {
     id: 'restart-failed-review',
-    act: control('Restart failed tasks', 'Restart the failed tasks of qa-payments-sink-failing'),
+    act: control('Restart failed tasks', 'Restart the failed tasks of payments-ledger-sink'),
   },
-  { id: 'delete-review', act: control('Delete', 'Delete connector qa-payments-sink-failing') },
+  { id: 'delete-review', act: control('Delete', 'Delete connector payments-ledger-sink') },
 ];
 
 const PAUSED_SCENES: Scene[] = [
-  { id: 'resume-review', act: control('Resume', 'Resume connector qa-hostname-paused') },
+  { id: 'resume-review', act: control('Resume', 'Resume connector inventory-source') },
   {
     id: 'resume-succeeded-stub',
     act: async (page) => {
       await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {
         action: 'resume',
-        connector: 'qa-hostname-paused',
+        connector: 'inventory-source',
         outcome: 'applied',
         notes: [],
       });
-      await control('Resume', 'Resume connector qa-hostname-paused')(page);
-      await holdConfirm(page, 'Resume connector qa-hostname-paused');
+      await control('Resume', 'Resume connector inventory-source')(page);
+      await holdConfirm(page, 'Resume connector inventory-source');
       await page.waitForTimeout(500);
     },
   },
@@ -536,7 +536,7 @@ const PAUSED_SCENES: Scene[] = [
       // Models Connect: paused until the resume is sent, then running with the task failed.
       let resumed = false;
       await page.route(
-        (url) => /\/connect\/connectors\/qa-hostname-paused$/.test(url.pathname),
+        (url) => /\/connect\/connectors\/inventory-source$/.test(url.pathname),
         async (route) => {
           if (route.request().method() !== 'GET' || !resumed) return route.fallback();
           const response = await route.fetch();
@@ -549,10 +549,10 @@ const PAUSED_SCENES: Scene[] = [
       );
       await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 200, {
         action: 'resume',
-        connector: 'qa-hostname-paused',
+        connector: 'inventory-source',
         outcome: 'partial',
         notes: ['Task 0 is still failed: Hostname resolution failed for source-db.'],
-        result: { name: 'qa-hostname-paused', tasks },
+        result: { name: 'inventory-source', tasks },
       });
       // Registered after the stub, so it runs first: it notes the resume was sent, then lets the stub answer.
       await page.route(
@@ -562,8 +562,8 @@ const PAUSED_SCENES: Scene[] = [
           return route.fallback();
         },
       );
-      await control('Resume', 'Resume connector qa-hostname-paused')(page);
-      await holdConfirm(page, 'Resume connector qa-hostname-paused');
+      await control('Resume', 'Resume connector inventory-source')(page);
+      await holdConfirm(page, 'Resume connector inventory-source');
       await page.waitForTimeout(600);
     },
   },
@@ -571,8 +571,8 @@ const PAUSED_SCENES: Scene[] = [
     id: 'resume-failed-stub',
     act: async (page) => {
       await stubCall(page, 'POST', /\/connect\/connectors\/[^/]+:apply$/, 409, REFUSED_BY_CONNECT);
-      await control('Resume', 'Resume connector qa-hostname-paused')(page);
-      await holdConfirm(page, 'Resume connector qa-hostname-paused');
+      await control('Resume', 'Resume connector inventory-source')(page);
+      await holdConfirm(page, 'Resume connector inventory-source');
       await page.waitForTimeout(500);
     },
     expectedStatus: [409],
@@ -813,7 +813,7 @@ export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
   {
     area: 'kafka-reader',
     id: 'connector-reader',
-    path: kafka('kafka/connect/qa-orders-sink'),
+    path: kafka('kafka/connect/orders-archive-sink'),
     auth: 'reader',
     scenes: READER_SCENES,
   },
@@ -855,7 +855,7 @@ export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
   {
     area: 'kafka-connect',
     id: 'connector-sink',
-    path: kafka('kafka/connect/qa-orders-sink'),
+    path: kafka('kafka/connect/orders-archive-sink'),
     forbidden: true,
     strictForbidden: true,
     scenes: CONNECTOR_SCENES,
@@ -863,13 +863,13 @@ export const KAFKA_CHANGE_ROUTES: RouteSpec[] = [
   {
     area: 'kafka-connect',
     id: 'connector-failing',
-    path: kafka('kafka/connect/qa-payments-sink-failing'),
+    path: kafka('kafka/connect/payments-ledger-sink'),
     scenes: FAILING_SCENES,
   },
   {
     area: 'kafka-connect',
     id: 'connector-paused',
-    path: kafka('kafka/connect/qa-hostname-paused'),
+    path: kafka('kafka/connect/inventory-source'),
     scenes: PAUSED_SCENES,
   },
   {

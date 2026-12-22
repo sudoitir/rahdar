@@ -1,11 +1,12 @@
 /**
- * Sign in to a running Rahdar the way an operator does, and find the demo cluster.
+ * Sign in to a running Rahdar the way an operator does, and find the seeded Artemis cluster.
  *
- * Shared by `shots.ts` and `demo.ts` so the two cannot drift: a change to the
- * login screen should break both captures at once, in one place.
+ * Shared by `shots.ts` and the `verify-*.ts` scripts so they cannot drift: a change to the
+ * login screen should break them all at once, in one place.
  */
 import type { Browser, BrowserContext, Page } from '@playwright/test';
 
+import { CLUSTERS } from './estate.ts';
 import { nextTotp } from './totp.ts';
 
 export const BASE = process.env.RAHDAR ?? 'http://localhost:8080';
@@ -65,10 +66,10 @@ export async function login(page: Page, user: string, passphrase: string, secret
   else if (next === 'stuck') throw new Error(`still on the login page: ${page.url()}`);
 }
 
-/** Signs in, through the second step when the account has one, and returns the id of the cluster the demo seed registered. */
+/** Signs in, through the second step when the account has one, and returns the id of the Artemis cluster the seed registered. */
 export async function signIn(page: Page): Promise<string> {
   await login(page, USER, password());
-  await page.getByRole('link', { name: /demo/i }).first().click();
+  await page.getByRole('link', { name: CLUSTERS.artemis }).first().click();
   await page.waitForURL(/\/clusters\/[0-9a-f-]+/, { timeout: 30_000 });
   return new URL(page.url()).pathname.split('/')[2]!;
 }

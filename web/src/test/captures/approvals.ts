@@ -33,7 +33,7 @@ const POLICIES: S['ApprovalPolicyView'][] = [
     tolerancePct: 0,
     mfaRequired: true,
     changedAt: '2026-12-02T11:05:00Z',
-    changedBy: 'tomas.berg',
+    changedBy: 'jonas.weber',
   }),
   policy({ version: 3, ttlSeconds: 14_400, mfaRequired: true, changedBy: 'nadia.rahimi' }),
   policy({
@@ -43,17 +43,17 @@ const POLICIES: S['ApprovalPolicyView'][] = [
     types: ['message.delete', 'message.move', 'subscription.purge', 'transfer.execute'],
     traits: [],
     environmentIds: [],
-    clusterIds: [CLUSTER_IDS.payments, CLUSTER_IDS.events],
+    clusterIds: [CLUSTER_IDS['eu-west-artemis'], CLUSTER_IDS['us-east-kafka']],
     minCount: 1000,
     ttlSeconds: 28_800,
     changedAt: '2026-12-15T16:42:00Z',
-    changedBy: 'tomas.berg',
+    changedBy: 'jonas.weber',
   }),
 ];
 const VERSIONS = [
   POLICIES[1],
-  policy({ version: 2, ttlSeconds: 14_400, changedAt: '2026-12-08T08:12:00Z', changedBy: 'tomas.berg' }),
-  policy({ version: 1, environmentIds: [], changedAt: '2026-12-01T15:30:00Z', changedBy: 'tomas.berg' }),
+  policy({ version: 2, ttlSeconds: 14_400, changedAt: '2026-12-08T08:12:00Z', changedBy: 'jonas.weber' }),
+  policy({ version: 1, environmentIds: [], changedAt: '2026-12-01T15:30:00Z', changedBy: 'jonas.weber' }),
 ];
 const PENDING = [
   pendingChange({
@@ -61,9 +61,9 @@ const PENDING = [
     type: 'approval-policy.create',
     policyId: null,
     summary: 'Create approval policy "Settings changes"',
-    requestedBy: 'tomas.berg',
+    requestedBy: 'jonas.weber',
   }),
-  pendingChange({ requestedBy: 'tomas.berg', requestedAt: '2026-12-18T12:51:00Z' }),
+  pendingChange({ requestedBy: 'jonas.weber', requestedAt: '2026-12-18T12:51:00Z' }),
 ];
 
 const TYPES = [
@@ -101,7 +101,7 @@ const REQUEST = detail(
     traits: ['DESTRUCTIVE'],
     display: [
       { label: 'Queue', from: null, to: 'ledger.postings' },
-      { label: 'To', from: null, to: 'orders on events' },
+      { label: 'To', from: null, to: 'orders on us-east-kafka' },
     ],
     effect: { count: 61_218, unit: 'messages', detail: null },
     environmentId: policy().environmentIds[0],
@@ -115,14 +115,14 @@ const REQUEST = detail(
         { id: POLICIES[2].id, version: 2, name: POLICIES[2].name },
       ],
     },
-    alsoActsOn: [{ clusterId: CLUSTER_IDS.events, name: 'events' }],
+    alsoActsOn: [{ clusterId: CLUSTER_IDS['us-east-kafka'], name: 'us-east-kafka' }],
     approverHint: 'Anyone who may approve on each of its clusters',
     events: [
       {
         seq: 1,
         kind: 'REQUESTED',
-        actorId: 'u-tomas',
-        actorUsername: 'tomas.berg',
+        actorId: 'u-jonas',
+        actorUsername: 'jonas.weber',
         detail: null,
         at: '2026-12-18T13:58:00Z',
       },
@@ -131,9 +131,9 @@ const REQUEST = detail(
   {
     id: WAITING_REQUEST,
     type: 'transfer.execute',
-    summary: 'Move 61,218 messages of ledger.postings to orders on events',
-    requesterUsername: 'tomas.berg',
-    clusterId: CLUSTER_IDS.payments,
+    summary: 'Move 61,218 messages of ledger.postings to orders on us-east-kafka',
+    requesterUsername: 'jonas.weber',
+    clusterId: CLUSTER_IDS['eu-west-artemis'],
     requestedAt: '2026-12-18T13:58:00Z',
     expiresAt: '2026-12-18T17:58:00Z',
   },

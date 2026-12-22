@@ -2,7 +2,7 @@
  * The Topology screen of the seeded clusters, for the screenshot sweep (Observe -> Topology, one screen for every system).
  *
  * They run against the clusters `scripts/qa-seed.sh` registers: the Artemis cluster (`:cluster`), the Kafka cluster
- * "events" (`:kafka`) and the RabbitMQ cluster "rabbit" (`:rabbit`). Every scene is real: the page is read from the live
+ * (`:kafka`) and the RabbitMQ cluster (`:rabbit`). Every scene is real: the page is read from the live
  * stack, nothing is stubbed. Each route is captured as a plain page (the graph with its health strip, notes and the
  * attention list below it), then loading, error and empty from its `data` call, and the scenes below.
  *
@@ -44,6 +44,7 @@ import {
   RABBIT_9_MIXED,
 } from '../../src/test/topologyGraphs.ts';
 import { settle } from './kafka.ts';
+import { CLUSTERS } from '../estate.ts';
 import type { DataCall, RouteSpec, Scene } from './routes.ts';
 
 /** The graph a cluster answers when no node has answered: every field present, nothing to draw. */
@@ -235,7 +236,7 @@ export const TOPOLOGY_FIXTURE_ROUTES: RouteSpec[] = [
         status: 403,
         detail: 'You need the cluster read permission on this cluster to see its topology.',
         permission: 'cluster:read',
-        resource: { kind: 'cluster', name: 'events' },
+        resource: { kind: 'cluster', name: CLUSTERS.kafka },
       },
       403,
     ),

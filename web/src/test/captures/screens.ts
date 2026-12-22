@@ -7,10 +7,10 @@
 export const NOW_ISO = '2026-12-18T14:07:20Z';
 
 export const CLUSTER_IDS = {
-  payments: '0198c1a0-0000-7000-8000-000000000001',
-  events: '0198c1a0-0000-7000-8000-000000000002',
-  checkout: '0198c1a0-0000-7000-8000-000000000003',
-  backoffice: '0198c1a0-0000-7000-8000-000000000004',
+  'eu-west-artemis': '0198c1a0-0000-7000-8000-000000000001',
+  'us-east-kafka': '0198c1a0-0000-7000-8000-000000000002',
+  'ap-south-rabbitmq': '0198c1a0-0000-7000-8000-000000000003',
+  'eu-north-activemq': '0198c1a0-0000-7000-8000-000000000004',
 } as const;
 
 /** The group on the topic whose messages are browsed. */
@@ -25,10 +25,10 @@ export const WAITING_REQUEST = '0198c1a0-0000-7000-8000-0000000000d2';
 
 export const SCREENS = {
   dashboard: '/',
-  overview: `/clusters/${CLUSTER_IDS.payments}`,
-  subscriptions: `/clusters/${CLUSTER_IDS.payments}/subscriptions?sort=-depth`,
-  messages: `/clusters/${CLUSTER_IDS.events}/subscriptions/${encodeURIComponent(BROWSED)}/messages?from=latest`,
-  queue: `/clusters/${CLUSTER_IDS.payments}/subscriptions/DLQ/messages`,
+  overview: `/clusters/${CLUSTER_IDS['eu-west-artemis']}`,
+  subscriptions: `/clusters/${CLUSTER_IDS['eu-west-artemis']}/subscriptions?sort=-depth`,
+  messages: `/clusters/${CLUSTER_IDS['us-east-kafka']}/subscriptions/${encodeURIComponent(BROWSED)}/messages?from=latest`,
+  queue: `/clusters/${CLUSTER_IDS['eu-west-artemis']}/subscriptions/DLQ/messages`,
   alert: '/alerts/9041',
   approvals: '/admin?tab=approvals',
   'approvals-new': '/admin/approvals/new?from=destructive',

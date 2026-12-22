@@ -13,9 +13,12 @@ import { NOW_ISO, type ScreenName } from '../src/test/captures/screens.ts';
  *
  *   npm run captures -- <outDir> [screen | screen-state | states ...]
  *
- * Writes `<screen>-<scheme>.png` as a 1440 by 900 window shows it and, when the screen holds more than that,
- * `<screen>-<scheme>-full.png` with all of it. It fails on a request the dataset does not answer, on an uncaught error
+ * Writes `<screen>-<scheme>.webp` as a 1440 by 900 window shows it and, when the screen holds more than that,
+ * `<screen>-<scheme>-full.webp` with all of it. It fails on a request the dataset does not answer, on an uncaught error
  * and on a console error.
+ *
+ * The pictures are lossless. The README and the site show `dashboard` and `overview`, made smaller with
+ * `cwebp -q 82 <outDir>/<name>.webp -o docs/img/readme/<name>.webp`.
  *
  * Besides the screens it photographs their states (`STATES`): a healthy estate, narrow windows, 200% zoom, a
  * paused page, and what the pointer and the keyboard bring up. A screen's name takes the screen, `<screen>-<state>` one
@@ -77,7 +80,7 @@ const STATES: Record<string, State> = {
   },
   hover: { screens: LISTS, act: (page) => rowNamed(page, 7).hover() },
   // What one node holds, by subscription.
-  load: { screens: ['overview'], act: (page) => page.getByRole('img', { name: /^payments-b1: / }).hover() },
+  load: { screens: ['overview'], act: (page) => page.getByRole('img', { name: /^artemis-b1: / }).hover() },
   focus: {
     screens: EVERY,
     act: async (page) => {
@@ -270,8 +273,8 @@ try {
         await state.act(page);
         await settle(page);
       }
-      await page.screenshot({ path: resolve(out, `${file}.png`), animations: 'disabled', caret: 'hide' });
-      console.log(`wrote ${file}.png`);
+      await page.screenshot({ path: resolve(out, `${file}.webp`), animations: 'disabled', caret: 'hide' });
+      console.log(`wrote ${file}.webp`);
 
       // A state is a window as somebody sees it; only the screens themselves are photographed whole.
       if (state) {
@@ -285,8 +288,8 @@ try {
         await settle(page);
       }
       if (height > WINDOW.height) {
-        await page.screenshot({ path: resolve(out, `${file}-full.png`), animations: 'disabled', caret: 'hide' });
-        console.log(`wrote ${file}-full.png`);
+        await page.screenshot({ path: resolve(out, `${file}-full.webp`), animations: 'disabled', caret: 'hide' });
+        console.log(`wrote ${file}-full.webp`);
       }
       await context.close();
     }

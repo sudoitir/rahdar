@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 #
 # Make the topic and the ACLs of the cluster compose.qa-kafka-acl.yaml starts, then register it in Rahdar as
-# "kafka-acl", as the account "nova": Describe, Read and Write on the topic orders.acl, Read on every group, and
+# KAFKA_ACL_NAME (lib/estate.sh), as the account "nova": Describe, Read and Write on the topic orders.acl, Read on every group, and
 # nothing on the Cluster resource. Rahdar then shows what an account without a cluster-level describe sees.
 # The topic and the ACLs are made with the broker image's own tools against ZooKeeper (that release has no other
 # way); Rahdar never touches ZooKeeper.
@@ -18,6 +18,8 @@ ADMIN_TOTP_SECRET=${ADMIN_TOTP_SECRET:-}
 COOKIES=$(mktemp)
 trap 'rm -f "$COOKIES"' EXIT
 
+# shellcheck source=lib/estate.sh
+. "$(dirname "${BASH_SOURCE[0]}")/lib/estate.sh"
 # shellcheck source=lib/signin.sh
 . "$(dirname "${BASH_SOURCE[0]}")/lib/signin.sh"
 
@@ -34,10 +36,10 @@ broker kafka-acls --authorizer-properties "zookeeper.connect=$zk" --add --force 
 
 rahdar_sign_in "" || exit 1
 
-acl=$(register_cluster kafka-acl '{
+acl=$(register_cluster "$KAFKA_ACL_NAME" '{
   "system": "kafka",
-  "name": "kafka-acl",
-  "description": "Kafka 2.1 with ACLs: the account may use one topic and describe nothing at cluster level",
+  "name": "'"$KAFKA_ACL_NAME"'",
+  "description": "Shared Kafka 2.1 with ACLs: our account may use one topic",
   "connection": {
     "system": "kafka",
     "bootstrapServers": ["kafka-acl:9092"],
