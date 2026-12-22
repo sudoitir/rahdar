@@ -415,6 +415,23 @@
   --input-padding-y-md: 0.25rem;
 }
 
+/* A field that holds what was picked is as tall with one pill as with none; more pills take more lines. */
+.mantine-Input-wrapper:has(.mantine-PillGroup-group) {
+  --input-padding-y-xs: 0.1875rem;
+  --input-padding-y-sm: 0.1875rem;
+  --input-padding-y-md: 0.1875rem;
+}
+
+/* A pill is one step from the page and from a field in both schemes; Mantine's own is the page's colour on dark. */
+:root .mantine-Pill-root {
+  background-color: var(--mantine-color-default-hover);
+}
+
+/* A frame round fields stands on the edges of the fields before and after it; the browser insets it by two pixels. */
+:root .mantine-Fieldset-root {
+  margin-inline: 0;
+}
+
 .mantine-SegmentedControl-root {
   --sc-padding-xs: 0.0625rem 0.625rem;
   --sc-padding-sm: 0.0625rem 0.625rem;
@@ -473,6 +490,12 @@
 
 /* The label stands one step above its field. */
 .mantine-InputWrapper-label {
+  margin-block-end: var(--as-space-label);
+}
+
+/* A hint stands as near to the field under it as the label does to the hint: Mantine leaves half of that, on the field,
+   and the two margins are one. */
+.mantine-InputWrapper-description:has(+ .mantine-Input-wrapper) {
   margin-block-end: var(--as-space-label);
 }
 

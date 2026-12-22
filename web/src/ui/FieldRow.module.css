@@ -40,7 +40,7 @@
 
 .row > :global(.mantine-InputWrapper-root) > :global(.mantine-InputWrapper-description) {
   order: 2;
-  margin-block-start: calc(var(--mantine-spacing-xs) / 2);
+  margin-block: calc(var(--mantine-spacing-xs) / 2) 0;
 }
 
 .row > :global(.mantine-InputWrapper-root) > :global(.mantine-InputWrapper-error) {

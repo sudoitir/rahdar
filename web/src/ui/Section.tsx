@@ -5,6 +5,18 @@ import classes from './Section.module.css';
 import { TableControlsHost } from './table/TableControlsHost.tsx';
 
 /**
+ * The line under a section's heading. `Section` draws its own `description`; content put in a section it does not open
+ * itself (a settings section, an account section) starts with this one, on the same height.
+ */
+export function SectionDescription({ children }: Readonly<{ children: ReactNode }>) {
+  return (
+    <Text size="sm" component="div" className={classes.description}>
+      {children}
+    </Text>
+  );
+}
+
+/**
  * A titled block of a page. It is a region named by its heading, so a screen reader can jump to it.
  *
  * <p>The heading is an h2 by default, or an h3 inside another section; a page never skips a level.
@@ -52,11 +64,7 @@ export function Section({
           <Title id={titleId} order={headingLevel} className={classes.title}>
             {title}
           </Title>
-          {description ? (
-            <Text size="sm" component="div" className={classes.description}>
-              {description}
-            </Text>
-          ) : null}
+          {description ? <SectionDescription>{description}</SectionDescription> : null}
         </div>
         <div className={classes.actions}>
           <TableControlsHost />

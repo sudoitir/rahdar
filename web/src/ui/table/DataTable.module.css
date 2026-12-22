@@ -622,9 +622,10 @@
   outline-offset: var(--as-focus-offset);
 }
 
-/* An identifier shortened in the middle: the start shrinks and is clipped at its box, the tail stays. While
-   the start is clipped the tail leads with an ellipsis, and the start fades out over the last character, so
-   a half-drawn glyph never sits against it. */
+/* An identifier shortened in the middle: the start shrinks and is clipped at its box, the tail stays. While the start is
+   clipped the tail leads with an ellipsis. `--middle-cut` is what the box shows of a character it has no room for
+   (MiddleTruncate.tsx measures it): that sliver is not drawn, and the tail closes up to the last whole character. Both are
+   drawn only, so neither box changes its size and the measure cannot move what it measures. */
 .middle {
   display: flex;
   min-inline-size: 0;
@@ -638,16 +639,21 @@
 }
 
 .middleStart[data-clipped] {
-  mask-image: linear-gradient(to right, currentcolor calc(100% - 1ch), transparent);
+  clip-path: inset(0 var(--middle-cut, 0) 0 0);
 }
 
 .middleStart[data-clipped]:dir(rtl) {
-  mask-image: linear-gradient(to left, currentcolor calc(100% - 1ch), transparent);
+  clip-path: inset(0 0 0 var(--middle-cut, 0));
 }
 
 .middleTail {
   flex: none;
   white-space: pre;
+}
+
+.middleTail[data-ellipsis] {
+  position: relative;
+  inset-inline-end: var(--middle-cut, 0);
 }
 
 /* The whole value for assistive technology, out of sight and out of the layout; a selection or a copy takes
@@ -756,10 +762,21 @@
   padding-block: 0;
 }
 
+/* Every row has its rule, the header's and the last one too, as in a grid; Mantine leaves both out. */
+.staticTable tr {
+  border-block-end: var(--as-border-w) solid var(--as-border);
+}
+
 .staticClip {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Text of two lines, such as a name over its key, stands clear of the rules above and below it. A row's own controls
+   have their edges for that, and keep the row at the density's height. */
+.staticClip:not(:has(:global(:is(.mantine-Button-root, .mantine-ActionIcon-root, .mantine-Switch-root)))) {
+  padding-block: var(--mantine-spacing-xs);
 }
 
 .staticWrapText {

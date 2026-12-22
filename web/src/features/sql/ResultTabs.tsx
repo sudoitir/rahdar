@@ -4,6 +4,7 @@ import { Tabs } from '@mantine/core';
 import type { SearchClusterEvent } from './api.ts';
 import classes from './ResultTabs.module.css';
 import { formatNumber } from '../../ui/number.ts';
+import { TabsRow } from '../../ui/TabsRow.tsx';
 
 export type ResultTab = 'messages' | 'chart' | 'outcome' | 'plan';
 
@@ -68,7 +69,7 @@ export function ResultTabs({
       keepMounted={false}
       className={classes.tabs}
     >
-      <Tabs.List aria-label="Result views">
+      <TabsRow label="Result views">
         {count ? (
           <Tabs.Tab value="chart">Chart</Tabs.Tab>
         ) : (
@@ -88,7 +89,7 @@ export function ResultTabs({
           {problems > 0 ? <span className={classes.dot} aria-hidden /> : null}
         </Tabs.Tab>
         <Tabs.Tab value="plan">Plan</Tabs.Tab>
-      </Tabs.List>
+      </TabsRow>
       <Tabs.Panel value="messages" className={classes.panel}>
         {messages}
       </Tabs.Panel>

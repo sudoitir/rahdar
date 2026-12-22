@@ -188,6 +188,15 @@ export const GALLERY = [
     states('default|Default', 'arrow-navigation|Arrow navigation', 'over-a-table|Over a table'),
   ),
   part(
+    'tabs-row',
+    'TabsRow',
+    'Page structure',
+    'ui',
+    ['TabsRow'],
+    "A page's tabs, with the count and Columns of the table under them at the end of the same row.",
+    states('over-a-table|Over a table'),
+  ),
+  part(
     'description-list',
     'DescriptionList',
     'Page structure',
@@ -690,6 +699,7 @@ export const NON_VISUAL: Readonly<Record<string, string>> = {
   TableControlsHost:
     'Where a title, a heading or a toolbar takes the controls of the table under it; shown by toolbar/over-a-table.',
   Measurer: 'Measures column widths off screen; draws nothing.',
+  SectionDescription: 'The line under a heading, drawn by Section for its description; shown by section/plain.',
   MiddleTruncate: 'A cell and DescriptionList one-line value, shown through them.',
   FocusableScroll: 'A scroll area that takes focus for a dialog or drawer, shown inside the dialogs.',
   AnchoredMenu: 'The one menu a grid opens at a row, shown through DataTable and ActionMenuItem.',

@@ -12,6 +12,8 @@
 .list {
   display: grid;
   grid-template-columns: minmax(0, max-content) minmax(0, 1fr);
+  /* A value in the monospace or in a badge stands on its term's line too. */
+  align-items: baseline;
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
   min-inline-size: 0;
   margin: 0;

@@ -12,8 +12,9 @@
 
 .title {
   font-weight: var(--as-font-weight-strong);
-  font-size: var(--mantine-font-size-lg);
-  line-height: var(--mantine-line-height-lg);
+  /* A section's heading is this size: what stands under one is never louder than it. */
+  font-size: var(--mantine-h2-font-size);
+  line-height: var(--mantine-h2-line-height);
   overflow-wrap: anywhere;
 }
 

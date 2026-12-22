@@ -10,10 +10,12 @@
 }
 
 .band {
+  --band-cell-max: 26rem;
+
   display: grid;
   grid-template-columns: repeat(var(--band-columns, 1), minmax(0, 1fr));
-  /* A short band keeps cells of a figure's width instead of stretching one number across the page. */
-  max-inline-size: calc(var(--band-columns, 1) * 18rem);
+  /* One or two figures keep a cell's width instead of stretching a number across the page; three or more fill the row. */
+  max-inline-size: calc(var(--band-columns, 1) * var(--band-cell-max));
   gap: var(--as-border-w);
   overflow: clip;
   border: var(--as-border-w) solid var(--as-border);
@@ -22,9 +24,9 @@
 }
 
 /* A short band under a longer one: cells of the longer band's width, so the dividers of both line up. The longer band
-   is as wide as the room, up to 18 rem a track; this one is its own cells' share of that. */
+   is as wide as the room, up to --band-cell-max a track; this one is its own cells' share of that. */
 .band[data-aligned] {
-  --band-room: min(100%, calc(var(--band-tracks) * 18rem));
+  --band-room: min(100%, calc(var(--band-tracks) * var(--band-cell-max)));
 
   max-inline-size: none;
   inline-size: calc(

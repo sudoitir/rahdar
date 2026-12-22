@@ -77,6 +77,50 @@ async function mount(columns: Column<Q>[], data: Q[], onSortChange?: (sort: stri
   return { container, grid, scroller, heads };
 }
 
+describe('a static table', () => {
+  const twoLines: Column<Q> = {
+    ...identifier,
+    cell: (r) => (
+      <>
+        <div data-first>{r.name}</div>
+        <div data-last style={{ fontSize: '0.75rem' }}>
+          {r.type}
+        </div>
+      </>
+    ),
+  };
+
+  async function mountStatic(columns: Column<Q>[]) {
+    renderThemed(
+      <Frame width={960}>
+        <DataTable variant="static" label="Queues" columns={columns} data={rows} rowKey={(r) => r.name} empty={null} />
+      </Frame>,
+      'light',
+    );
+    const table = await screen.findByRole('table');
+    await settle(() => String(table.getBoundingClientRect().height));
+    return [...table.querySelectorAll('tr')];
+  }
+
+  it('draws a rule under its header and under every row, the last one too', async () => {
+    for (const row of await mountStatic([identifier, depth])) {
+      expect(getComputedStyle(row).borderBlockEndWidth).toBe('1px');
+    }
+  });
+
+  it('gives a row of two lines air above and below them', async () => {
+    const [, first] = await mountStatic([twoLines, depth]);
+    const edge = first.getBoundingClientRect();
+    expect(first.querySelector('[data-first]')!.getBoundingClientRect().top - edge.top).toBeGreaterThanOrEqual(3.5);
+    expect(edge.bottom - first.querySelector('[data-last]')!.getBoundingClientRect().bottom).toBeGreaterThanOrEqual(4);
+  });
+
+  it('keeps a row of one line at the height of the density', async () => {
+    const [, first] = await mountStatic([identifier, depth]);
+    expect(first.getBoundingClientRect().height).toBeLessThanOrEqual(29);
+  });
+});
+
 const header = (heads: () => HTMLElement[], name: string) => heads().find((h) => h.textContent.trim() === name)!;
 
 /** What `ch` and a cell's padding come to in the table's own typeface. */

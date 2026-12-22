@@ -57,6 +57,35 @@ describe('DescriptionList', () => {
     expect(second.left).toBeGreaterThan(first.right);
   });
 
+  it('stands a value in the monospace on the line of its term', () => {
+    renderThemed(
+      <Frame width={960}>
+        <DescriptionList
+          items={[
+            { term: 'Name', value: <b>ORDERS</b> },
+            { term: 'Key', value: <code style={{ fontSize: '0.75rem' }}>as_gMNu</code> },
+          ]}
+        />
+      </Frame>,
+      'light',
+    );
+    // An empty inline block stands on the baseline of the line it is in.
+    const baseline = (element: HTMLElement) => {
+      const mark = document.createElement('span');
+      mark.style.display = 'inline-block';
+      element.append(mark);
+      const { bottom } = mark.getBoundingClientRect();
+      mark.remove();
+      return bottom;
+    };
+    for (const [term, value] of [
+      ['Name', 'ORDERS'],
+      ['Key', 'as_gMNu'],
+    ]) {
+      expect(baseline(screen.getByText(value))).toBeCloseTo(baseline(screen.getByText(term)), 0);
+    }
+  });
+
   it('puts a hint under its value', () => {
     renderThemed(
       <Frame width={960}>

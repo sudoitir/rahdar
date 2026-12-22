@@ -31,7 +31,7 @@ export function AdminView() {
       <Page>
         <PageHeader
           title="Administration"
-          description="What applies to the whole installation: who can sign in and what they may do, the environments, and what is installed."
+          description="Access, data, plugins and support for the whole installation."
         />
         <ApproverQuorumNotice />
         <SectionNav label="Administration sections" groups={groups} />

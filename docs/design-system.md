@@ -147,13 +147,21 @@ a capture whose controls or blocks touch.
 - **One height.** `--as-control-h` (1.875rem) is the height of every button, field, select and segmented control, whatever
   size a call site asks for, and `--as-radius-control` its one radius. A compact button is for a table's row; in a row of
   controls or beside a heading it takes the one height.
-- **The title stands on one height on every page**, with or without actions, with one line of status or two.
+- **The title stands on one height on every page**, with or without actions, with one line of status or two. So does a
+  section's heading: a control beside it stands out over the heading's line and moves no words. The line under a heading is
+  `Section`'s `description`, or `SectionDescription` where the section is opened by another file.
 - **One start edge.** A heading, its text, its filters, the column's header and the first value share it, on a page, in a
   section and in a card. The cells' padding and the selection boxes stand outside it. A first column of numbers starts there
   too. An empty state starts where the rows would. The rules of a table end on the end edge of its heading's actions.
 - **One row of controls above a table.** Filters at the start (`toolbar.start`); a count and a pager (`end`), Columns, then the
   page's action (`primary`) at the end. A table with no filters of its own puts the rest in the line right above it: a
   `Toolbar`, a section's heading or the page's title. With anything between them, the controls stay with the table.
+- **One place for the action that adds to a table**: the end of that row, through `primary`, never `PageHeader`'s `actions`.
+  The title line takes an action of its own only on a page with no table.
+- **A row of a table is at least `--as-row-h` tall, and text of two lines has 0.25rem above and below.** Every row has its rule,
+  the header's and the last one too.
+- **A long name shortens in its middle, on whole characters** (`MiddleTruncate`), and never pushes out the place it is found
+  in: its cluster or its system stays whole beside it.
 
 ### Icons
 
@@ -202,6 +210,7 @@ it honest.
 | `Split`, `DetailHead` | A list and, beside it, what its open row holds; each scrolls on its own. |
 | `Section` | A titled region named by its heading, h2 by default and h3 inside another; `card` is a raised bordered panel. |
 | `Toolbar` | The labelled row of controls above a view: `start`, `end`, and `primary` last. A table right under it adds its count and Columns to the row. `arrowNavigation` only for a row of several. |
+| `TabsRow` | A page's tabs, with the count and Columns of the table under them at the end of the same row. |
 | `EmptyState` | Says what the resource is, why there are none and what to do; `filtered` offers to clear, `unreachable` names the nodes. |
 | `ErrorState` | Names the cause and the next step, is announced as an alert, and offers Retry only where trying again can help. |
 | `LoadingState` | Names what loads and reserves its size, so nothing moves when it arrives; never a bare spinner. |
@@ -221,7 +230,7 @@ it honest.
 | `NodeOutcomeSummary` | A cluster-wide result as one object, the verdict first, every node in words. |
 | `CodeEditor`, `DiagramView` | A labelled editor, and a named diagram whose node states are said in words. |
 | `NavItem`, `NavGroup`, `SectionNav` | The one navigation row, its group heading and the list of a page's sections; a blocked row stays focusable and says why. |
-| Buttons and inputs | One primary per view; the `danger` variant is the tone, never a solid fill; every field has a visible label and a reserved message line. |
+| Buttons and inputs | One primary per view; the `danger` variant is the tone, never a solid fill, and every button of a page that starts a removal wears it (in a table's row it is a quiet one); every field has a visible label and a reserved message line. |
 
 ## Do and don't
 

@@ -15,9 +15,12 @@ const BOUNDARY =
 /** Elements that take no room, so what is under them is still right under what is before them. */
 const UNSEEN = 'style, script, [hidden], [style*="display: none"], .mantine-VisuallyHidden-root';
 
+/** A drawing of the table's own rows, such as a histogram: the two are one thing, and the controls stand above both. */
+const SAME_ROWS = '[data-as-drawn-rows]';
+
 function seenBefore(element: Element): Element | null {
   let previous = element.previousElementSibling;
-  while (previous?.matches(UNSEEN)) previous = previous.previousElementSibling;
+  while (previous?.matches(`${UNSEEN}, ${SAME_ROWS}`)) previous = previous.previousElementSibling;
   return previous;
 }
 
