@@ -143,6 +143,10 @@ class ReplicaRegistryTest extends PostgresIntegrationTest {
                     .extracting(ReplicaRegistry.Replica::id)
                     .contains(older, draining)
                     .doesNotContain(running.id(), stopped, silent);
+            assertThat(running.without(ReplicaRegistry.LEGAL_HOLDS))
+                    .extracting(ReplicaRegistry.Replica::id)
+                    .contains(older, draining)
+                    .doesNotContain(running.id());
         } finally {
             jdbc.update("DELETE FROM rahdar_replica WHERE id IN (?, ?, ?, ?)", older, draining, stopped, silent);
         }

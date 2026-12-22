@@ -613,6 +613,30 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "Retention is deleting old audit records at this moment, and a hold cannot be placed or released in between, so nothing was changed. Try again in a minute.",
+    "module" : "kernel.auditfeed",
+    "slug" : "legal-hold-busy",
+    "statuses" : [ 409 ],
+    "title" : "Old audit records are being deleted"
+  }, {
+    "description" : "The audit trail has the most active legal holds allowed, so none was placed. Release one that is no longer needed, or cover the records with a wider hold.",
+    "module" : "kernel.auditfeed",
+    "slug" : "legal-hold-limit",
+    "statuses" : [ 409 ],
+    "title" : "Too many legal holds"
+  }, {
+    "description" : "The legal hold was released before, so it cannot be released again. Read the hold to see who released it and when.",
+    "module" : "kernel.auditfeed",
+    "slug" : "legal-hold-released",
+    "statuses" : [ 409 ],
+    "title" : "Released already"
+  }, {
+    "description" : "An instance of an older release does not know legal holds and could be deleting old audit records at this moment, so the first hold was not placed. Finish the upgrade on every instance, then try again.",
+    "module" : "kernel.auditfeed",
+    "slug" : "legal-hold-releases-differ",
+    "statuses" : [ 409 ],
+    "title" : "An older release still runs"
+  }, {
     "description" : "Rahdar could not keep reading the topic and stopped the tail. Follow the topic again; if it repeats, check the cluster's connection.",
     "module" : "feature.messages",
     "slug" : "log-tail-failed",

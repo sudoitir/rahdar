@@ -2,12 +2,14 @@ package io.github.sudoitir.rahdar.kernel.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.api.Assertions.catchThrowable;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditHold;
 import io.github.sudoitir.rahdar.kernel.audit.AuditReceiver;
 import io.github.sudoitir.rahdar.kernel.audit.AuditRetentionHold;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFeedProblems;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFeedSettings;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditPurgeRefused;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceiverFixtures;
@@ -17,11 +19,16 @@ import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceiverFixtures.TestRece
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceivers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditRetentionGuard;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditRetentionGuard.Plan;
+import io.github.sudoitir.rahdar.kernel.auditfeed.HeldRecords;
+import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHold;
+import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHolds;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.SqlIdentifier;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import io.github.sudoitir.rahdar.support.RowRace;
 import io.github.sudoitir.rahdar.support.TestPartitions;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -37,13 +44,17 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
 import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -83,10 +94,19 @@ class AuditStoreTest extends PostgresIntegrationTest {
     PartitionDrops drops;
 
     @Autowired
+    LegalHolds holds;
+
+    @Autowired
+    AuditRetentionGuard guard;
+
+    @Autowired
     LifecycleService lifecycle;
 
     @BeforeEach
     void events() {
+        // The first hold is refused while a replica of an older release runs, and other tests leave some behind.
+        jdbc.update("UPDATE rahdar_replica SET state = 'stopped', stopped_at = now()"
+                + " WHERE NOT ('legal-holds' = ANY (capabilities))");
         jdbc.update("DELETE FROM audit_event WHERE action = 'PURGE_STORE' AND target_name = 'audit'");
         for (int i = 0; i < 5; i++) {
             insert(OLD, i == 0 ? null : 1L, "60 days");
@@ -96,6 +116,8 @@ class AuditStoreTest extends PostgresIntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        // The row trigger does not see this.
+        jdbc.execute("TRUNCATE audit_legal_hold_release, audit_legal_hold");
         ReflectionTestUtils.setField(store, "noDropBefore", Instant.EPOCH);
         settings.reset(RETENTION);
         settings.reset(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE);
@@ -295,14 +317,15 @@ class AuditStoreTest extends PostgresIntegrationTest {
         AuditRetentionGuard answers = mock(AuditRetentionGuard.class);
         when(answers.plan())
                 .thenReturn(
-                        new Plan(null, Instant.EPOCH, List.of(hold)), new Plan(null, Instant.EPOCH, List.of()));
+                        new Plan(null, Instant.EPOCH, List.of(hold), List.of()),
+                        new Plan(null, Instant.EPOCH, List.of(), List.of()));
         TimeZone before = TimeZone.getDefault();
         TimeZone.setDefault(TimeZone.getTimeZone("Europe/Berlin"));
         try {
             // Its own connections, because one takes the zone the JVM has when it is opened.
             JdbcTemplate inBerlin = new JdbcTemplate(new DriverManagerDataSource(
                     POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword()));
-            AuditStore own = new AuditStore(inBerlin, tx, answers, mock(PartitionDrops.class));
+            AuditStore own = new AuditStore(inBerlin, answers, mock(PartitionDrops.class));
             Instant cutoff = Instant.now().minus(Duration.ofDays(30));
 
             long purgedWithHold = own.preview(cutoff).rows();
@@ -532,5 +555,220 @@ class AuditStoreTest extends PostgresIntegrationTest {
         whileTheTrailIsRead(this::purgeAll);
 
         assertThat(count(OLD)).isZero();
+    }
+
+    // ---- legal holds ---------------------------------------------------------------------------------
+
+    private static AuditHold holdOn(String action) {
+        return new AuditHold(null, null, null, null, action, null, null);
+    }
+
+    /** Leaves only the given expired records, so that one purge batch gets to them. */
+    private void onlyExpired(String... actions) {
+        jdbc.update("DELETE FROM audit_event WHERE ts < now() - interval '30 days' AND action <> ALL (?)", (Object)
+                actions);
+    }
+
+    @Test
+    void aLegalHoldKeepsItsRecordsUntilItIsReleased() {
+        insert(ANCIENT, null, "60 days");
+        LegalHold hold = holds.place("Case 7", holdOn(OLD));
+
+        purgeAll();
+        assertThat(count(OLD)).isEqualTo(5);
+        assertThat(count(ANCIENT)).as("the hold does not cover it").isZero();
+
+        holds.release(hold.id(), "Case closed");
+        purgeAll();
+        assertThat(count(OLD)).isZero();
+    }
+
+    @Test
+    void aMonthWithAHeldRecordIsNotDroppedUntilTheHoldIsReleased() {
+        String month = ancient();
+        LegalHold hold = holds.place("Case 7", holdOn(ANCIENT));
+
+        purgeAll();
+        assertThat(stateOf(month)).isEqualTo("attached");
+        assertThat(count(ANCIENT)).isEqualTo(1);
+
+        holds.release(hold.id(), "Case closed");
+        purgeAll();
+        assertThat(exists(month)).isFalse();
+    }
+
+    @Test
+    void aBatchChecksItsCandidatesAgainForAHoldPlacedSinceTheyWereChosen() {
+        String kept = ANCIENT;
+        insert(kept, null, "60 days");
+        // A record that is held already keeps its month from being dropped whole, so the batch deletes row by row.
+        holds.place("Case 6", holdOn(kept));
+        onlyExpired(OLD, kept);
+
+        Throwable failure = RowRace.against(
+                tx, jdbc, () -> holds.place("Case 7", holdOn(OLD)), () -> store.purgeBatch(thirtyDaysAgo(), 100));
+
+        assertThat(failure).isNull();
+        assertThat(count(OLD)).isEqualTo(5);
+    }
+
+    @Test
+    void aMonthThatWasFoundDueIsKeptForAHoldPlacedBeforeItIsDropped() {
+        String month = ancient();
+
+        Throwable failure = RowRace.against(
+                tx, jdbc, () -> holds.place("Case 7", holdOn(ANCIENT)), () -> store.purgeBatch(thirtyDaysAgo(), 100));
+
+        assertThat(failure).isNull();
+        assertThat(stateOf(month)).isEqualTo("attached");
+        assertThat(count(ANCIENT)).isEqualTo(1);
+    }
+
+    @Test
+    void whileThePurgeHasTheLockNoHoldIsPlacedAndItSaysSo() {
+        guard.purging(guard.plan(), plan -> {
+            // Another thread, because the transaction that has the lock may take it again.
+            CompletableFuture<Throwable> refusal = new CompletableFuture<>();
+            Thread.ofVirtual()
+                    .start(new DelegatingSecurityContextRunnable(() ->
+                            refusal.complete(catchThrowable(() -> holds.place("Case 7", holdOn(OLD))))));
+            assertThat(refusal)
+                    .succeedsWithin(Duration.ofSeconds(20))
+                    .isInstanceOfSatisfying(
+                            ConflictException.class,
+                            e -> assertThat(e.type()).isEqualTo(AuditFeedProblems.LEGAL_HOLD_BUSY));
+            return null;
+        });
+
+        assertThat(holds.list(true, null, 50).data()).isEmpty();
+        assertThat(holds.place("Case 7", holdOn(OLD)).active()).isTrue();
+    }
+
+    @Test
+    void aMonthWhoseDropWasInterruptedComesBackWhenALegalHoldCoversARecordInIt() throws SQLException {
+        String month = ancient();
+        interruptTheDetachOf(month);
+        LegalHold hold = holds.place("Case 7", holdOn(ANCIENT));
+
+        assertThat(purgeAll()).isZero();
+        assertThat(stateOf(month)).isEqualTo("attached");
+        assertThat(count(ANCIENT)).isEqualTo(1);
+
+        holds.release(hold.id(), "Case closed");
+        assertThat(purgeAll()).isEqualTo(1);
+        assertThat(exists(month)).isFalse();
+    }
+
+    @Test
+    void legalHoldsAndThoseOfAPluginHoldSideBySide() {
+        insert(ANCIENT, null, "60 days");
+        TestHold ofPlugin = new TestHold();
+        ofPlugin.holds = List.of(holdOn(ANCIENT));
+        FakeHandle handle = holder(ofPlugin);
+        try {
+            LegalHold hold = holds.place("Case 7", holdOn(OLD));
+            purgeAll();
+            assertThat(count(OLD)).isEqualTo(5);
+            assertThat(count(ANCIENT)).isEqualTo(1);
+
+            holds.release(hold.id(), "Case closed");
+            purgeAll();
+            assertThat(count(OLD)).isZero();
+            assertThat(count(ANCIENT)).as("the plugin still holds it").isEqualTo(1);
+        } finally {
+            release(handle);
+        }
+    }
+
+    @Test
+    void whenTheLegalHoldsCannotBeReadNothingIsDeleted() {
+        jdbc.execute("ALTER TABLE audit_legal_hold RENAME TO audit_legal_hold_away");
+        try {
+            assertThatThrownBy(this::purgeAll)
+                    .isInstanceOf(AuditPurgeRefused.class)
+                    .hasMessageContaining("legal holds could not be read");
+        } finally {
+            jdbc.execute("ALTER TABLE audit_legal_hold_away RENAME TO audit_legal_hold");
+        }
+        assertThat(count(OLD)).isEqualTo(5);
+    }
+
+    /** An older release deletes a batch and moves the start of the trail in one transaction. */
+    @Test
+    void theDatabaseRollsBackABatchOfAnOlderReleaseWhileThereIsAHold() {
+        Runnable olderBatch = () -> tx.executeWithoutResult(_ -> {
+            jdbc.update("DELETE FROM audit_event WHERE action = ?", OLD);
+            jdbc.update(OLDER_RELEASE_MOVES_THE_START);
+        });
+        LegalHold hold = holds.place("Case 7", holdOn(OLD));
+
+        assertThatThrownBy(olderBatch::run)
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("legal holds, which this release does not know");
+        assertThat(count(OLD)).isEqualTo(5);
+
+        holds.release(hold.id(), "Case closed");
+        olderBatch.run();
+        assertThat(count(OLD)).isZero();
+    }
+
+    /** It moves the start of the trail in a transaction of its own first, and only then takes the month out. */
+    @Test
+    void theDatabaseStopsAnOlderReleaseBeforeItDropsAMonthWhileThereIsAHold() {
+        String month = ancient();
+        Runnable olderDrop = () -> {
+            tx.executeWithoutResult(_ -> jdbc.update(OLDER_RELEASE_MOVES_THE_START));
+            jdbc.execute("ALTER TABLE audit_event DETACH PARTITION " + month + " CONCURRENTLY");
+            jdbc.execute("DROP TABLE " + month);
+        };
+        LegalHold hold = holds.place("Case 7", holdOn(ANCIENT));
+
+        assertThatThrownBy(olderDrop::run)
+                .isInstanceOf(DataAccessException.class)
+                .hasMessageContaining("legal holds, which this release does not know");
+        assertThat(stateOf(month)).isEqualTo("attached");
+        assertThat(count(ANCIENT)).isEqualTo(1);
+
+        holds.release(hold.id(), "Case closed");
+        olderDrop.run();
+        assertThat(exists(month)).isFalse();
+    }
+
+    private static final String OLDER_RELEASE_MOVES_THE_START =
+            "UPDATE audit_feed_state SET retained_from = greatest(coalesce(retained_from, now()), now())";
+
+    @Test
+    void theAuditStoreOffersNothingToAQuotaOrToTheLimitOfTheDatabase() {
+        assertThat(registry.require("audit").canTrim()).isFalse();
+        assertThat(store.reclaimOrder()).isZero();
+        assertThat(store.trimOldest(1_000_000, 100)).isZero();
+        assertThat(store.trimOldestBytes(1_000_000_000, 100)).isZero();
+        assertThat(count(OLD)).isEqualTo(5);
+    }
+
+    @Test
+    void thePreviewSaysHowManyRecordsHoldsKeepBack() {
+        holds.place("Case 7", holdOn(OLD));
+        holds.place("Case 8", holdOn(RECENT));
+
+        assertThat(lifecycle.preview("audit", "30d").held())
+                .as("the recent record is held too, but no purge would take it")
+                .isEqualTo(new HeldRecords.Count(5, false));
+        assertThat(lifecycle.preview("access-change-log", registry.retentionValue("access-change-log")).held()).isNull();
+    }
+
+    @Test
+    void aPreviewAsksEachPluginOnce() {
+        AtomicInteger asked = new AtomicInteger();
+        TestHold ofPlugin = new TestHold();
+        ofPlugin.holds = List.of(holdOn(OLD));
+        ofPlugin.beforeAnswer = asked::incrementAndGet;
+        FakeHandle handle = holder(ofPlugin);
+        try {
+            assertThat(lifecycle.preview("audit", "30d").held()).isEqualTo(new HeldRecords.Count(5, false));
+            assertThat(asked).hasValue(1);
+        } finally {
+            release(handle);
+        }
     }
 }

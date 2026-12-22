@@ -2,9 +2,10 @@ package io.github.sudoitir.rahdar.kernel.lifecycle.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.kernel.auditfeed.HeldRecords;
 import io.github.sudoitir.rahdar.kernel.lifecycle.DatabaseLimit;
+import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleService.Preview;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleService.StoreState;
-import io.github.sudoitir.rahdar.kernel.lifecycle.PurgeEstimate;
 import io.github.sudoitir.rahdar.kernel.lifecycle.StorageHealthService;
 import io.github.sudoitir.rahdar.kernel.lifecycle.StoreDef;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.DetachedPartition;
@@ -131,9 +132,25 @@ public final class DataViews {
 
     public record PreviewResponse(
             @Schema(requiredMode = REQUIRED) long rows,
-            @Schema(requiredMode = REQUIRED) long bytes) {
-        static PreviewResponse of(PurgeEstimate estimate) {
-            return new PreviewResponse(estimate.rows(), estimate.bytes());
+            @Schema(requiredMode = REQUIRED) long bytes,
+
+            @Schema(
+                    nullable = true,
+                    description = "How many records are old enough and stay because a hold covers them; null when nothing"
+                            + " can hold records of this store.")
+            Long heldRows,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Counting heldRows stopped early, so there are at least that many.")
+            boolean heldRowsAtLeast) {
+        static PreviewResponse of(Preview preview) {
+            HeldRecords.Count held = preview.held();
+            return new PreviewResponse(
+                    preview.estimate().rows(),
+                    preview.estimate().bytes(),
+                    held == null ? null : held.rows(),
+                    held != null && held.atLeast());
         }
     }
 

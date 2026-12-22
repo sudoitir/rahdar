@@ -11,6 +11,8 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditRecord;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditDeliveryHealth;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceivers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditRetentionGuard;
+import io.github.sudoitir.rahdar.kernel.auditfeed.HeldRecords;
+import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHoldStore;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.support.RestoredDatabase;
@@ -373,10 +375,17 @@ class AuditPositionsAfterRestoreTest {
 
     private static long purgeable(DataSource database) {
         JdbcTemplate jdbc = new JdbcTemplate(database);
+        TransactionTemplate transactions = new TransactionTemplate(new JdbcTransactionManager(database));
         AuditRetentionGuard guard = new AuditRetentionGuard(
-                jdbc, mock(AuditReceivers.class), null, settings(Duration.ofDays(30)), Clock.systemUTC());
-        AuditStore store = new AuditStore(
-                jdbc, new TransactionTemplate(new JdbcTransactionManager(database)), guard, mock(PartitionDrops.class));
+                jdbc,
+                mock(AuditReceivers.class),
+                null,
+                settings(Duration.ofDays(30)),
+                Clock.systemUTC(),
+                new LegalHoldStore(jdbc),
+                new HeldRecords(jdbc, transactions),
+                transactions);
+        AuditStore store = new AuditStore(jdbc, guard, mock(PartitionDrops.class));
         return store.preview(Instant.now().plusSeconds(60)).rows();
     }
 

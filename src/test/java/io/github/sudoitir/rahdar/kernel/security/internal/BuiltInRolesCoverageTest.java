@@ -36,6 +36,9 @@ class BuiltInRolesCoverageTest extends PostgresIntegrationTest {
             Map.entry("approval:decide", "approves other people's changes: whoever turns approvals on chooses who may"),
             Map.entry("approval:manage", "chooses which changes need a second person"),
             Map.entry("audit:export", "takes the whole audit trail out of Rahdar as a file"),
+            Map.entry(
+                    "audit:hold",
+                    "ends what keeps evidence from being deleted, and reads why it was kept: whoever is responsible for that is not an operator"),
             Map.entry("data:write", "changes retention and quotas"),
             Map.entry("environment:write", "changes how clusters are grouped and granted"),
             Map.entry("governance:write", "changes masking rules and findings"),

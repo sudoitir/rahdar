@@ -112,6 +112,10 @@ class StoreCoverageTest extends PostgresIntegrationTest {
             Map.entry("commit_counter", "a single row: what a transaction id is raised by to make a position"),
             Map.entry("commit_counter_break", "written once, by the upgrade: one row per earlier restore it found"),
             Map.entry("audit_feed_state", "a single row: when the trail is complete from"),
+            Map.entry(
+                    "audit_legal_hold",
+                    "configuration: at most 200 active ones, and the released ones are kept to show what was held"),
+            Map.entry("audit_legal_hold_release", "configuration: at most one row per legal hold"),
             Map.entry("audit_receiver", "one row per audit receiver plugin, removed when it is uninstalled"),
             Map.entry(
                     "audit_receiver_gap",

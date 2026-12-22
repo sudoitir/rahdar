@@ -119,6 +119,9 @@ class GateCoverageTest extends PostgresIntegrationTest {
                     "feature.plugins.web.PluginAdminController.upload",
                     "stores a pending upload; plugin.activate-upload installs it"),
             Map.entry(
+                    "kernel.auditfeed.web.LegalHoldController.place",
+                    "only keeps records, which could be deleted while it waited; legal-hold.release gates the way back"),
+            Map.entry(
                     "kernel.lifecycle.web.JobRunsController.run",
                     "does now what the job's schedule does anyway, under the settings that were allowed or approved"),
             Map.entry(
