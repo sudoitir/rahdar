@@ -35,7 +35,8 @@ public class AlertDeliveryQueue {
 
     /**
      * A delivery waits while an older one of the same rule and channel does, so a resolution never overtakes its alert, nor
-     * the end of a request the notice that it was made.
+     * the end of a request the notice that it was made. Only an alert has a rule and only a notice a subject, so one
+     * expression says what it is about; {@code ix_alert_delivery_about} is on that same expression.
      */
     private static final String CLAIM =
             """
@@ -46,10 +47,9 @@ public class AlertDeliveryQueue {
                            WHERE d.state = 'PENDING' AND d.next_attempt_at <= now() AND d.channel_id = ?
                              AND NOT EXISTS (SELECT 1 FROM alert_delivery older
                                               WHERE older.state = 'PENDING' AND older.channel_id = d.channel_id
-                                                AND older.rule_id = d.rule_id AND older.seq < d.seq)
-                             AND NOT EXISTS (SELECT 1 FROM alert_delivery older
-                                              WHERE older.state = 'PENDING' AND older.channel_id = d.channel_id
-                                                AND older.subject_id = d.subject_id AND older.seq < d.seq)
+                                                AND COALESCE(older.subject_id, older.rule_id)
+                                                    = COALESCE(d.subject_id, d.rule_id)
+                                                AND older.seq < d.seq)
                            ORDER BY d.seq LIMIT 1
                              FOR UPDATE SKIP LOCKED)
             RETURNING seq, channel_id, payload, attempts, next_attempt_at,
