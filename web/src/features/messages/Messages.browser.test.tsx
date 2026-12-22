@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { page as browserPage, userEvent } from 'vitest/browser';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import { QueryClient } from '@tanstack/react-query';
 
 import { renderApp } from '../../test/appShell.tsx';
@@ -32,6 +32,8 @@ async function open(which: 'messages' | 'queue', scheme: (typeof SCHEMES)[number
   renderApp(SCREENS[which], client, scheme);
   const grid = await screen.findByRole('grid', { name: 'Messages' });
   await within(grid).findAllByRole('rowheader');
+  // What stands above the table comes with reads of its own, and moves it when it arrives.
+  await waitFor(() => expect(client.isFetching()).toBe(0), { timeout: 10_000 });
   await settle(() => `${box(grid).top}:${box(grid).height}`);
   return grid;
 }
