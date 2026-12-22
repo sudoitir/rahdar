@@ -40,6 +40,9 @@ class StoreCoverageTest extends PostgresIntegrationTest {
                     "cluster_feature_ledger",
                     "current state: one row per cluster, rewritten in place by its owner's assessment and removed with its cluster"),
             Map.entry(
+                    "cluster_feature_refusal",
+                    "current state: at most one row per cluster and feature, deleted when the feature works or is checked again"),
+            Map.entry(
                     "cluster_kind",
                     "configuration: the kinds of the cluster's system, a few rows per cluster, removed with its cluster"),
             Map.entry(

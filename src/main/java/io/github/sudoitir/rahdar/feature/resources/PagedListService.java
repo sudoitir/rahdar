@@ -11,6 +11,9 @@ import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.ConnectionV
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.ConsumerView;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.DestinationView;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.ProducerView;
+import io.github.sudoitir.rahdar.kernel.core.BoundedFanOut;
+import io.github.sudoitir.rahdar.kernel.core.BoundedFanOut.Outcome;
+import io.github.sudoitir.rahdar.kernel.core.BoundedFanOut.Token;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
@@ -27,7 +30,6 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerProblems;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
@@ -36,9 +38,6 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CompletionException;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -48,7 +47,7 @@ import org.springframework.stereotype.Service;
  * Live-through fan-out for the five point-in-time resource views (destinations,
  * consumers, channels, connections, producers) — ADR-0017.
  *
- * <p>One list per serving node (the whole list, never a page), rows tagged
+ * <p>One list per serving node (the whole list, never a page), read side by side and shared ({@link SharedLists}), rows tagged
  * with their logical node, then merged / filtered / sorted / paged in memory. A
  * node that errors contributes nothing and is reflected only by a shorter list —
  * it is not an error unless <em>every</em> node failed, in which case the first
@@ -71,6 +70,10 @@ public class PagedListService {
     private final TeamIndex teams;
     private final BrokerGateway gateway;
     private final ClusterKinds kinds;
+    private final SharedLists shared;
+
+    /** How many nodes of a cluster are read at once for one list. */
+    private static final int NODES_AT_ONCE = 8;
 
     public PagedView<DestinationView> destinations(UUID clusterId, ResourceQuery query) {
         clusterAccess.requireVisible(clusterId);
@@ -241,53 +244,33 @@ public class PagedListService {
         requireKind(connection, kind);
         List<T> merged = new ArrayList<>();
         BrokerConnectionException firstError = null;
-        for (ClusterNode node : servingNodes) {
-            try {
-                NodeRef ref = new NodeRef(node.getId(), node.getName());
-                fetch(clusterId, node, kind, whole)
-                        .forEach(resource -> merged.add(rowMapper.map(resource, ref, connection)));
-            } catch (BrokerConnectionException e) {
-                if (firstError == null) {
-                    firstError = e;
-                }
+        boolean wholeCluster = whole;
+        for (Outcome<ClusterNode, List<Resource>> read : BoundedFanOut.run(
+                servingNodes,
+                NODES_AT_ONCE,
+                null,
+                new Token(),
+                (node, _) -> shared.get(
+                        new SharedLists.Key(clusterId, node.getId(), kind),
+                        () -> list(clusterId, node, kind, wholeCluster)))) {
+            if (read.done()) {
+                NodeRef ref = new NodeRef(read.item().getId(), read.item().getName());
+                read.value().forEach(resource -> merged.add(rowMapper.map(resource, ref, connection)));
+            } else if (read.failure() instanceof BrokerConnectionException e) {
+                firstError = firstError == null ? e : firstError;
+            } else if (read.failure() instanceof RuntimeException e) {
+                throw e;
+            } else if (read.failure() instanceof Error e) {
+                throw e;
+            } else {
+                // Stopped halfway: what is there would look like the whole list.
+                throw new IllegalStateException("The list of this cluster was interrupted.");
             }
         }
         if (merged.isEmpty() && firstError != null) {
             throw firstError;
         }
         return merged;
-    }
-
-    /**
-     * One node's full list of one kind, shared by every request for it within {@link #FRESH}.
-     *
-     * <p>Every open tab re-reads these views on each stream signal, and each read is a node's
-     * whole list. Concurrent and near-simultaneous reads of the same list therefore wait for
-     * one broker call rather than each making their own. A failed read is not kept, so the
-     * next request tries again.
-     */
-    private List<Resource> fetch(UUID clusterId, ClusterNode node, ResourceClass kind, boolean whole) {
-        ListKey key = new ListKey(clusterId, node.getId(), kind);
-        long now = System.nanoTime();
-        CompletableFuture<List<Resource>> mine = new CompletableFuture<>();
-        RecentList winner = recent.compute(
-                key,
-                (k, current) -> current != null && current.freshUntil() > now
-                        ? current
-                        : new RecentList(mine, now + FRESH.toNanos()));
-        if (winner.page() == mine) {
-            try {
-                mine.complete(list(clusterId, node, kind, whole));
-            } catch (RuntimeException e) {
-                recent.remove(key, winner);
-                mine.completeExceptionally(e);
-            }
-        }
-        try {
-            return winner.page().join();
-        } catch (CompletionException e) {
-            throw e.getCause() instanceof RuntimeException cause ? cause : e;
-        }
     }
 
     /**
@@ -329,16 +312,6 @@ public class PagedListService {
                     "This cluster's system has no " + kind.name().toLowerCase(Locale.ROOT) + " resources to list.");
         }
     }
-
-    /** How long a node's list is shared between requests. Short enough that a view is never visibly stale. */
-    private static final Duration FRESH = Duration.ofSeconds(2);
-
-    private record ListKey(UUID clusterId, UUID nodeId, ResourceClass kind) {}
-
-    private record RecentList(CompletableFuture<List<Resource>> page, long freshUntil) {}
-
-    /** At most one entry per (cluster, node, kind), so bounded by the estate, not by traffic. */
-    private final Map<ListKey, RecentList> recent = new ConcurrentHashMap<>();
 
     /** One manageable endpoint per NodeID — the active one when the pair reports one. */
     private List<ClusterNode> servingManageableNodes(UUID clusterId) {

@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.support;
 import static io.github.sudoitir.rahdar.support.ArtemisIntegrationTest.BROKER_PASSWORD;
 import static io.github.sudoitir.rahdar.support.ArtemisIntegrationTest.BROKER_USER;
 
+import io.github.sudoitir.rahdar.platform.broker.BrokerVersion;
 import io.github.sudoitir.rahdar.support.wire.WireRecorder;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisNode;
 import io.github.sudoitir.rahdar.system.artemis.MBeanNames;
@@ -45,6 +46,9 @@ import tools.jackson.databind.JsonNode;
 public final class ArtemisBrokers {
 
     private static final String OVERRIDE = "/var/lib/artemis-instance/etc-override/broker.xml";
+
+    /** The broker release under test. Here, where reading it starts no container. */
+    static final String IMAGE = System.getProperty("artemis.image", "apache/artemis:" + BrokerVersion.LATEST_TESTED);
 
     private ArtemisBrokers() {}
 
@@ -241,6 +245,38 @@ public final class ArtemisBrokers {
         return Second.BROKER;
     }
 
+    /** The role a broker of {@link #withoutDiverts()} asks of an account that creates a divert. */
+    private static final String DIVERTERS = "diverters";
+
+    /**
+     * A broker of the caller's own, which stops it: its management lets the test account do everything but create a
+     * divert, for which it wants a role of its own ({@link #mayCreateDiverts}).
+     */
+    public static Broker withoutDiverts() {
+        return start(container()
+                .withCopyFileToContainer(
+                        MountableFile.forClasspathResource("artemis/management-without-diverts.xml", 0644),
+                        "/var/lib/artemis-instance/etc-override/management.xml"));
+    }
+
+    /** Gives the test account the role a divert needs, or takes it away. The broker reads its roles again by itself. */
+    public static void mayCreateDiverts(Broker broker, boolean may) {
+        String roles = "/var/lib/artemis-instance/etc/artemis-roles.properties";
+        String without = "grep -v '^" + DIVERTERS + "' " + roles + " > /tmp/roles; cat /tmp/roles > " + roles;
+        String with = "; echo '" + DIVERTERS + " = " + BROKER_USER + "' >> " + roles;
+        try {
+            var result = broker.container().execInContainer("sh", "-c", may ? without + with : without);
+            if (result.getExitCode() != 0) {
+                throw new IllegalStateException("the roles could not be changed: " + result.getStderr());
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
     /** Node 1 and node 2 of one live-live cluster. */
     public static List<Broker> clusterPair() {
         return Pair.NODES;
@@ -274,7 +310,7 @@ public final class ArtemisBrokers {
     }
 
     private static GenericContainer<?> container() {
-        return new GenericContainer<>(ArtemisIntegrationTest.IMAGE)
+        return new GenericContainer<>(IMAGE)
                 .withEnv("ARTEMIS_USER", BROKER_USER)
                 .withEnv("ARTEMIS_PASSWORD", BROKER_PASSWORD)
                 .withEnv("ANONYMOUS_LOGIN", "false")

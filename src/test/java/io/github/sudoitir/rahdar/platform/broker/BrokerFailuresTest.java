@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Every SDK reason lands on the one Rahdar kind an operator saw for it before. */
 class BrokerFailuresTest {
@@ -47,6 +48,22 @@ class BrokerFailuresTest {
         assertThat(translated).isInstanceOf(BrokerConnectionException.class);
         assertThat(((BrokerConnectionException) translated).kind()).isEqualTo(kind);
         assertThat(translated).hasMessage("message for " + reason);
+    }
+
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                "java.lang.Exception : User not authorized to access operation: createDivert",
+                "java.lang.SecurityException : not allowed",
+                "org.apache.activemq.artemis.api.core.ActiveMQSecurityException : AMQ229032: no permission"
+            })
+    void aCallTheBrokersRolesOrTheAgentsPolicyRefuseIsNotAnUnreadableAnswer(String error) {
+        RuntimeException translated = BrokerFailures.translate(
+                failure(ErrorReasons.BAD_RESPONSE, Map.of(BrokerFailures.NATIVE_ERROR, error)));
+
+        BrokerConnectionException refused = (BrokerConnectionException) translated;
+        assertThat(refused.kind()).isEqualTo(BrokerConnectionException.Kind.NOT_AUTHORIZED);
+        assertThat(refused.refusedOperation()).isTrue();
     }
 
     @Test

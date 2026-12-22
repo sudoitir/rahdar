@@ -33,6 +33,7 @@ import type { SubscriptionSelection } from '../../kernel/slots.ts';
 import { ResourceActions } from '../../kernel/actions/ResourceActions.tsx';
 import { useTitlePart } from '../../kernel/shell/pageTitle.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
+import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
 import { Split } from '../../ui/Split.tsx';
 import type { SubscriptionsSearch } from './feature.ts';
@@ -113,7 +114,7 @@ function SubscriptionsEmpty({
   filterText,
   unreachable,
   reach,
-  mayCreate,
+  createGate,
   one,
   many,
   kafka,
@@ -125,7 +126,8 @@ function SubscriptionsEmpty({
   unreachable: string[];
   /** How the caller reaches subscriptions on this cluster; a team member sees only theirs, and may see none. */
   reach: 'grant' | 'teams' | 'none' | 'unknown';
-  mayCreate: boolean;
+  /** What the header's button is offered with; null when nothing can be created here. */
+  createGate: GateVerdict | null;
   /** The row's name, mid-sentence. */
   one: string;
   many: string;
@@ -195,10 +197,12 @@ function SubscriptionsEmpty({
         )
       }
       action={
-        mayCreate && !kafka ? (
-          <Button size="xs" variant="light" onClick={onCreate}>
-            Create the first subscription
-          </Button>
+        createGate && !kafka ? (
+          <PermissionGate verdict={createGate} what="creating the first subscription">
+            <Button size="xs" variant="light" disabled={createGate.kind === 'blocked'} onClick={onCreate}>
+              Create the first subscription
+            </Button>
+          </PermissionGate>
         ) : undefined
       }
     />
@@ -308,7 +312,7 @@ export function SubscriptionsView() {
   const cluster = useCluster(clusterId);
   // Offered while grants load, and never hidden for want of a grant: an operator without it sees why (non-negotiable
   // #5). What the cluster cannot do is not offered at all (ADR-0258).
-  const manageStatus = featureStatus(cluster.data?.features, FEATURE.subscriptionsManage);
+  const manageStatus = featureStatus(cluster.data?.features, FEATURE.subscriptionsManage, clusterId);
   const capabilityGate = featureGate(manageStatus, mayCreate, 'Create subscriptions and destinations', {
     loading: grantsLoading,
   });
@@ -559,7 +563,7 @@ export function SubscriptionsView() {
                 filterText={search.q ?? ''}
                 unreachable={unreachable}
                 reach={reach('subscription:read', clusterId)}
-                mayCreate={mayCreate}
+                createGate={mayCreate ? createGate : null}
                 one={one}
                 many={many}
                 kafka={kafka}

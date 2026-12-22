@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService;
+import io.github.sudoitir.rahdar.platform.clusters.WriteEvidence;
 import io.github.sudoitir.rahdar.system.artemis.BrokerAccountRoles;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +41,7 @@ public class BrokerConfigRecommendationService {
     private final BrokerAccountRoles accountRoles;
     private final BrokerConfigService config;
     private final ClusterAccessGuard clusterAccess;
+    private final WriteEvidence writeEvidence;
 
     /**
      * What the probe suggests, seeded from the first readable live node. Not transactional: the node is read
@@ -49,7 +51,11 @@ public class BrokerConfigRecommendationService {
         clusterAccess.requireCluster(clusterId, Permissions.CLUSTER_READ);
         BrokerCapabilities capabilities = clusters.brokerCapabilities(clusterId);
         Seed seed = seed(clusterId);
-        return BrokerConfigRecommendations.from(capabilities, seed.observed(), accountRoles(clusterId, seed.node()));
+        return BrokerConfigRecommendations.from(
+                capabilities,
+                seed.observed(),
+                accountRoles(clusterId, seed.node()),
+                !writeEvidence.refusals(clusterId).isEmpty());
     }
 
     /**

@@ -170,6 +170,13 @@ final class ArtemisChecks {
     }
 
     private static AccessFinding finding(String id, BrokerCapabilities.CapabilityAssessment a) {
-        return new AccessFinding(id, a.status().name(), a.reason(), a.brokerXmlSnippet(), null);
+        return new AccessFinding(
+                id,
+                a.status().name(),
+                a.reason(),
+                a.brokerXmlSnippet(),
+                null,
+                true,
+                a.refused() ? FeatureLedger.ACCOUNT : null);
     }
 }

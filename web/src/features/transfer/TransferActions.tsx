@@ -45,7 +45,7 @@ export function TransferActions({
     total,
   );
   const live = endpointsOf(cluster.data?.topology).filter(serving).length;
-  const moveStatus = featureStatus(cluster.data?.features, FEATURE.messagesMove);
+  const moveStatus = featureStatus(cluster.data?.features, FEATURE.messagesMove, clusterId);
   const moveGate = featureGate(moveStatus, canAnywhere('message:move', clusterId), 'Move or retry messages', {
     loading: pending,
   });

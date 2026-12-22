@@ -12,12 +12,11 @@ import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.security.AccessOperation;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
-import io.github.sudoitir.rahdar.platform.broker.BrokerCapabilities.CapabilityStatus;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterService.CheckFeaturesParams;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService.ClusterDeleteParams;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService.ClusterUpdateParams;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterService.NodeOverrideParams;
-import io.github.sudoitir.rahdar.platform.clusters.ClusterService.ResetWriteEvidenceParams;
 import io.github.sudoitir.rahdar.platform.clusters.EnvironmentService.ClusterAssignParams;
 import io.github.sudoitir.rahdar.platform.clusters.EnvironmentService.EnvironmentCreateParams;
 import io.github.sudoitir.rahdar.platform.clusters.EnvironmentService.EnvironmentDeleteParams;
@@ -36,7 +35,7 @@ import org.springframework.context.annotation.Configuration;
 
 /**
  * The gated cluster and environment operations (ADR-0179): {@code environment.create/update/delete}, {@code
- * cluster.register/update/node-override/delete/assign-environment} and {@code cluster.reset-write-evidence}, which is
+ * cluster.register/update/node-override/delete/assign-environment} and {@code cluster.check-features}, which is
  * never held (ADR-0283). The others change what Rahdar manages and who sees it, so each is
  * access control, and a delete is destructive too. The secrets in a registration or an edit, and the addresses, which can carry one, are redacted for those who
  * read it. A cluster's state key is its id and creation time, so a cluster deleted and registered again is refused; an edit is
@@ -427,39 +426,38 @@ class ClusterGatedOperations {
     }
 
     @Bean
-    GatedOperation<ResetWriteEvidenceParams> clusterResetWriteEvidenceOperation(
-            ClusterService service, WriteEvidence evidence, ClusterEnvironmentIndex clusters) {
+    GatedOperation<CheckFeaturesParams> clusterCheckFeaturesOperation(
+            ClusterService service, ClusterEnvironmentIndex clusters) {
         return new ClusterOperation<>(
-                "cluster.reset-write-evidence",
-                ResetWriteEvidenceParams.class,
-                ResetWriteEvidenceParams::clusterId,
+                "cluster.check-features",
+                CheckFeaturesParams.class,
+                CheckFeaturesParams::clusterId,
                 _ -> Set.of(Trait.SETTINGS),
-                _ -> "Let changes be tried again",
-                p -> List.of(new DisplayRow(
-                        "Management writes",
-                        evidence.managementWrite(p.clusterId())
-                                .map(now ->
-                                        now.status() == CapabilityStatus.AVAILABLE ? "worked" : "refused by the broker")
-                                .orElse("not tried yet"),
-                        "not tried yet")),
-                p -> new Effect(1, UNIT_CLUSTERS, service.writeEvidenceState(p.clusterId()), null),
-                p -> service.resetWriteEvidence(p.clusterId()),
+                _ -> "Check again what the cluster can do",
+                p -> {
+                    List<String> refused = service.refusedFeatures(p.clusterId());
+                    return List.of(new DisplayRow(
+                            "Refused by the broker",
+                            refused.isEmpty() ? "nothing" : String.join(", ", refused),
+                            "not tried yet"));
+                },
+                p -> new Effect(1, UNIT_CLUSTERS, String.join("|", service.refusedFeatures(p.clusterId())), null),
+                p -> service.checkFeatures(p.clusterId()),
                 clusters);
     }
 
-    record ResetWriteEvidenceInput(
+    record CheckFeaturesInput(
             @Schema(requiredMode = REQUIRED, description = "The id of the cluster.")
             UUID clusterId) {}
 
     @Bean
-    PublishedOperation<ResetWriteEvidenceInput, ResetWriteEvidenceParams> publishedClusterResetWriteEvidence(
-            ClusterService service) {
+    PublishedOperation<CheckFeaturesInput, CheckFeaturesParams> publishedClusterCheckFeatures(ClusterService service) {
         return new ClusterOperationInput<>(
-                ResetWriteEvidenceParams.class,
-                ResetWriteEvidenceInput.class,
-                "Lets changes be tried again on a cluster whose broker refused one, after its account was fixed."
-                        + " It is never held for approval.",
-                i -> service.planResetWriteEvidence(i.clusterId()));
+                CheckFeaturesParams.class,
+                CheckFeaturesInput.class,
+                "Reads the brokers of a cluster again and forgets what they refused the connection's account, after its"
+                        + " rights were changed. It is never held for approval.",
+                i -> service.planCheckFeatures(i.clusterId()));
     }
 
     /** The cluster as the gate pins it: its id and when it was registered, so one registered again is a different one. */

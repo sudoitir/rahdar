@@ -67,6 +67,25 @@ the group, in milliseconds. "Pool" is the peak of `hikaricp_connections_pending`
 | 60, ramp over 60 s | 599 | 7,814 | 890 | 0.13% | 0 | 1.9 s | 460 MB |
 | 100 in a 20 s ramp | 4,187 | 11,507 | 13,598 | 33% (sign-ins) | 47 | 26.7 s | 473 MB |
 
+### Reads of a very large installation
+
+Measured 2026-12-22 by the two scale tests of the build (`SubscriptionListScaleTest`, `EstateScaleTest`), not by the load
+test: 100 clusters of two nodes, one of them with 10,000 queues on each node, written straight into Postgres 19, with
+no broker and no metric history. Ten readers at once, a pool of 8 connections, on a developer machine that was busy with
+other work. In milliseconds.
+
+| Read | p50 | p95 | Before |
+| --- | ---: | ---: | --- |
+| Subscriptions of the large cluster, deepest first | 307 | 431 | no connection within 5 s |
+| The same, searched | 266 | 435 | not measured |
+| Subscriptions of the whole estate, deepest first | 1,167 | 2,217 | not measured |
+| Consumer health of the large cluster | 364 | 694 | no connection within 5 s |
+| The estate's first screen | 376 | 679 | p95 22,825 |
+| The estate's first screen, nothing summed up yet (one read) | 6,391 | | 12,531 |
+
+The runs above are from before these changes: their ceiling for queues per node (3,000) has not been measured again with
+real brokers.
+
 ### Ceilings and what degrades first
 
 | Dimension | Tested ceiling (service levels hold) | Beyond it, what degrades first |

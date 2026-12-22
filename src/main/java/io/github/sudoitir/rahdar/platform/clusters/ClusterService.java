@@ -61,6 +61,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AdoptionPrev
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConnectionDetail;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterConnectionView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetail;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterFeatureCheckView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterFeaturesView;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterSummary;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
@@ -811,55 +812,59 @@ public class ClusterService {
     }
 
     /**
-     * Lets management writes be tried again: the operator fixed the account on the broker, and what a refused write
-     * showed no longer holds. The next write settles it. It needs the right to edit the cluster, and is recorded but
-     * never held (ADR-0283): until it runs, nobody can change anything on the broker.
+     * Checks what the cluster can do anew, for an operator who changed something on the broker, such as the account's
+     * rights. What the broker refused is forgotten, and the next attempt settles it. It needs the right to edit the
+     * cluster, and is recorded but never held (ADR-0283): until it runs, the refused features stay blocked in the console.
      */
-    public ClusterFeaturesView resetWriteEvidence(UUID clusterId) {
-        return gatedReset(planResetWriteEvidence(clusterId));
+    public ClusterFeatureCheckView checkFeatures(UUID clusterId) {
+        return gatedCheck(planCheckFeatures(clusterId));
     }
 
-    /** What {@link #resetWriteEvidence} would change. */
-    ResetWriteEvidenceParams planResetWriteEvidence(UUID clusterId) {
+    /** What {@link #checkFeatures} would check. */
+    CheckFeaturesParams planCheckFeatures(UUID clusterId) {
         clusterAccess.requireCluster(clusterId, ClusterPermissions.CLUSTER_WRITE);
         requireCluster(clusterId);
-        return new ResetWriteEvidenceParams(clusterId);
+        return new CheckFeaturesParams(clusterId);
     }
 
-    /** What is recorded now, and when it was observed, as the gate pins it. */
-    String writeEvidenceState(UUID clusterId) {
+    /** The features the broker refuses the account now, by name, which a check forgets. */
+    List<String> refusedFeatures(UUID clusterId) {
         clusterAccess.requireCluster(clusterId, ClusterPermissions.CLUSTER_WRITE);
-        ClusterEntity cluster = requireCluster(clusterId);
-        return cluster.getManagementWriteStatus() + "|" + cluster.getManagementWriteObservedAt();
+        return featureService.current(clusterId).entries().stream()
+                .filter(e -> e.state() == FeatureLedger.FeatureState.REFUSED)
+                .map(FeatureLedger.Entry::label)
+                .sorted()
+                .toList();
     }
 
-    /** What the gate records of forgetting whether management writes work. */
-    record ResetWriteEvidenceParams(UUID clusterId) {}
+    /** What the gate records of a new check. */
+    record CheckFeaturesParams(UUID clusterId) {}
 
-    @Gated("cluster.reset-write-evidence")
-    private ClusterFeaturesView gatedReset(ResetWriteEvidenceParams p) {
-        return gate.run(Operation.of(p), () -> resetNow(p.clusterId()));
+    @Gated("cluster.check-features")
+    private ClusterFeatureCheckView gatedCheck(CheckFeaturesParams p) {
+        return gate.run(Operation.of(p), () -> checkNow(p.clusterId()));
     }
 
-    private ClusterFeaturesView resetNow(UUID clusterId) {
+    private ClusterFeatureCheckView checkNow(UUID clusterId) {
         ClusterEntity cluster = requireCluster(clusterId);
         AuditEvent event = audit.begin(
                 actorResolver.resolve(),
-                "RESET_WRITE_EVIDENCE",
+                "CHECK_CLUSTER_FEATURES",
                 CLUSTER,
                 cluster.getName(),
                 clusterId,
                 null,
                 Map.of(),
                 false);
+        boolean answered;
         try {
-            writeEvidence.reset(clusterId);
+            answered = featureService.check(clusterId);
         } catch (RuntimeException e) {
             audit.fail(event, e.getMessage());
             throw e;
         }
         audit.succeed(event, 1);
-        return features(clusterId);
+        return new ClusterFeatureCheckView(answered, features(clusterId));
     }
 
     /** The cluster's shared probe result, for a feature that reads the raw capabilities. */
@@ -1218,6 +1223,9 @@ public class ClusterService {
         return gate.run(Operation.of(params), () -> {
             systemRegistration.update(
                     params.clusterId(), request, () -> requireUnchanged(params.clusterId(), params.seen()));
+            // As for Artemis: an edited connection may be a different account.
+            writeEvidence.reset(params.clusterId());
+            capabilityAssessments.invalidate(params.clusterId());
             applyEnvironment(params.clusterId(), request.environmentId());
             ClusterEntity saved = requireCluster(params.clusterId());
             return new ClusterConnectionView(

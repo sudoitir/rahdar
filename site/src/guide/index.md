@@ -49,9 +49,10 @@ nodes, asked on every poll.
 
 **Honest capability gating.** A screen shows only what the connected cluster can do. What it cannot do is left
 out everywhere and listed in the cluster's Settings, under **Supported features**, with the reason and how to turn
-it on: a release to upgrade to, a configuration snippet (on Artemis the exact `broker.xml`), a broker plugin or
-the rights the connection's account needs. A permission you lack leaves the control visible and disabled with its
-reason, and a feature that has not been established *yet* stays shown and enabled with the uncertainty
+it on: a release to upgrade to, a configuration snippet (on Artemis the exact `broker.xml`) or a broker plugin.
+A permission you lack leaves the control visible and disabled with its reason. So does a feature the broker refuses
+the connection's account: Supported features shows what to grant, and **Check again** there reads the brokers anew.
+A feature that has not been established *yet* stays shown and enabled with the uncertainty
 stated — an absence of evidence is not evidence of absence.
 
 ## What it deliberately is not

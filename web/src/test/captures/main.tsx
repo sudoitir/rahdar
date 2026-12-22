@@ -7,6 +7,7 @@ import { SCHEMES, type Scheme } from '../browser.tsx';
 import { answer } from './answers.ts';
 import { quietAnswer } from './quiet.ts';
 import { SCREENS, type ScreenName } from './screens.ts';
+import { SilentEventSource } from './stream.ts';
 
 /**
  * One screen of the real application over the one dataset, for `scripts/captures.ts` to photograph:
@@ -68,16 +69,6 @@ window.fetch = async (input, init) => {
   }
 };
 
-/** A stream that opens and says nothing. */
-class SilentEventSource extends EventTarget {
-  onopen: (() => void) | null = null;
-  onerror: (() => void) | null = null;
-  constructor() {
-    super();
-    queueMicrotask(() => this.onopen?.());
-  }
-  close() {}
-}
 window.EventSource = SilentEventSource as unknown as typeof EventSource;
 
 const screen = params.get('screen') as ScreenName;

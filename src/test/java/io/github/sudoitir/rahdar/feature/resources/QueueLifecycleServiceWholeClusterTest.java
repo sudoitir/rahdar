@@ -42,6 +42,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
@@ -114,6 +115,7 @@ class QueueLifecycleServiceWholeClusterTest {
                 Optional.empty(),
                 Optional.empty(),
                 sse,
+                new SharedLists(mock(RahdarBus.class)),
                 commands,
                 mock(ClusterAccessGuard.class),
                 mock(PermissionResolver.class),
