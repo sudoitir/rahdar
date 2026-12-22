@@ -79,9 +79,7 @@ class OperationRuns {
                 id,
                 type,
                 described(type, () -> type.scope(params)).orElse(OperationScope.GLOBAL),
-                described(type, () -> type.summary(params))
-                        .filter(text -> !text.isBlank())
-                        .orElse(type.type()),
+                described(type, () -> type.summary(params)).orElse(null),
                 described(type, () -> type.display(params)).orElse(List.of()),
                 requester,
                 tokenName,
@@ -111,7 +109,8 @@ class OperationRuns {
             Requester requester,
             String tokenName,
             Map<String, String> approval) {
-        String summary = readable(described);
+        String text = readable(described);
+        String summary = text == null || text.isBlank() ? type.type() : text;
         store.insert(new OperationStore.NewRun(
                 id,
                 type.type(),
