@@ -171,13 +171,21 @@ class ConsumerHealthServiceTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void anExpiryQueueRestsUnlessSomethingUsedToConsumeIt() {
+    void anExpiryQueueRests() {
         givenCluster();
         declares("ExpiryQueue", "expiry");
         queue("ExpiryQueue", 0, 955, 0, false);
-        assertThat(verdictFor("ExpiryQueue").verdict()).isEqualTo(Verdict.NO_CONSUMERS_EXPECTED);
 
+        assertThat(verdictFor("ExpiryQueue").verdict()).isEqualTo(Verdict.NO_CONSUMERS_EXPECTED);
+    }
+
+    @Test
+    void anExpiryQueueThatSomethingUsedToConsumeDoesNotRest() {
+        givenCluster();
+        declares("ExpiryQueue", "expiry");
+        queue("ExpiryQueue", 0, 955, 0, false);
         sample("ExpiryQueue", "openbroker.consumer.count", 1, Instant.now().minusSeconds(30));
+
         assertThat(verdictFor("ExpiryQueue").verdict()).isEqualTo(Verdict.NO_CONSUMERS);
     }
 
