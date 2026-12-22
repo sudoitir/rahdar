@@ -523,7 +523,7 @@ class AccessGatingIntegrationTest extends GatedAccessTestBase {
                         .endAllOf(user.getId(), new MockHttpServletRequest())
                         .ended())
                 .isEqualTo(2);
-        clusterService.resetWriteEvidence(cluster);
+        clusterService.checkFeatures(cluster);
 
         assertThat(store.findByPrincipalName(user.getUsername())).isEmpty();
         assertThat(provider.decisions.get()).isZero();
@@ -531,7 +531,7 @@ class AccessGatingIntegrationTest extends GatedAccessTestBase {
                 .containsExactly(
                         "user.session.end SUCCEEDED",
                         "user.session.end-all SUCCEEDED",
-                        "cluster.reset-write-evidence SUCCEEDED");
+                        "cluster.check-features SUCCEEDED");
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM held_operation WHERE requester_id = ?", Long.class, admin.id()))
                 .isZero();
@@ -580,7 +580,7 @@ class AccessGatingIntegrationTest extends GatedAccessTestBase {
         assertThatThrownBy(() -> sessionService.endAllOf(userId, request)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> types.preview("user.session.end-all", input))
                 .isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> clusterService.resetWriteEvidence(cluster)).isInstanceOf(NotFoundException.class);
+        assertThatThrownBy(() -> clusterService.checkFeatures(cluster)).isInstanceOf(NotFoundException.class);
 
         assertThat(store.findByPrincipalName(user.getUsername())).hasSize(1);
         assertThat(recorded(nobody)).isEmpty();

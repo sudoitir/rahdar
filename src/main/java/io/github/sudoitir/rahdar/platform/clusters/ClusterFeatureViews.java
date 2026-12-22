@@ -89,6 +89,7 @@ final class ClusterFeatureViews {
         return switch (state) {
             case AVAILABLE -> "";
             case UNAVAILABLE -> "This cluster cannot do this.";
+            case REFUSED -> "The broker refused this for the connection's account.";
             case UNKNOWN -> "Not established yet.";
             case NOT_APPLICABLE -> "This kind of cluster does not have it.";
         };

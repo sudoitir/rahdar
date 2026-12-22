@@ -1,0 +1,17 @@
+<!-- Everything the test account needs (role amq), but creating a divert, which wants a role of its own. -->
+<management-context xmlns="http://activemq.apache.org/schema">
+   <authorisation>
+      <allowlist>
+         <entry domain="hawtio"/>
+      </allowlist>
+      <default-access>
+         <access method="*" roles="amq"/>
+      </default-access>
+      <role-access>
+         <match domain="org.apache.activemq.artemis">
+            <access method="createDivert" roles="diverters"/>
+            <access method="*" roles="amq"/>
+         </match>
+      </role-access>
+   </authorisation>
+</management-context>

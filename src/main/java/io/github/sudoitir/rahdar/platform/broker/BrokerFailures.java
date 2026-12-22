@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.Plane;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Supplier;
@@ -33,6 +34,19 @@ public final class BrokerFailures {
     private static final String NATIVE_CODE = "artemis.code";
     private static final String DIFFERING = "differing";
     private static final String MBEAN_ABSENT = "InstanceNotFoundException";
+
+    /**
+     * What an Artemis broker answers when its rights do not allow the account a call; the driver has no reason for it.
+     * The guard of {@code management.xml} says so in words: Jolokia reports its exception as a plain
+     * {@code java.lang.Exception} (measured on 2.33.0 and 2.57.0). The codes are those of a missing permission on an
+     * address and on a queue, which the broker's own security check gives.
+     */
+    private static final List<String> NOT_ALLOWED = List.of(
+            "User not authorized to access",
+            "java.lang.SecurityException",
+            "ActiveMQSecurityException",
+            "AMQ229032",
+            "AMQ229213");
 
     private BrokerFailures() {}
 
@@ -122,7 +136,12 @@ public final class BrokerFailures {
                 metadata.containsKey(GUARD)
                         ? new IllegalStateException(e.getMessage(), e)
                         : connection(BrokerConnectionException.Kind.UNREACHABLE, e);
-            default -> connection(BrokerConnectionException.Kind.BAD_RESPONSE, e);
+            default ->
+                connection(
+                        NOT_ALLOWED.stream().anyMatch(nativeError::contains)
+                                ? BrokerConnectionException.Kind.NOT_AUTHORIZED
+                                : BrokerConnectionException.Kind.BAD_RESPONSE,
+                        e);
         };
     }
 

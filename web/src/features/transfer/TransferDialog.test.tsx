@@ -241,6 +241,14 @@ describe('TransferDialog destination', () => {
               environmentId: null,
               features: { 'transfers.queues': 'UNAVAILABLE' },
             },
+            {
+              id: 'c3',
+              name: 'archive',
+              nodeCount: 1,
+              updatedAt: '2026-09-21T10:00:00Z',
+              environmentId: null,
+              features: { 'messages.send': 'REFUSED' },
+            },
           ]),
         ),
       ),
@@ -254,6 +262,10 @@ describe('TransferDialog destination', () => {
 
     expect(await screen.findByRole('option', { name: 'primary' })).toBeVisible();
     expect(screen.queryByRole('option', { name: 'dr-site' })).toBeNull();
+    // One whose broker refuses the account is not missing: it is listed with why.
+    expect(screen.getByRole('option', { name: /archive: the broker refuses this/ })).toHaveAttribute(
+      'data-combobox-disabled',
+    );
   });
 
   it('asks for a subscription name when it is emptied, focuses it, and clears the complaint once one is typed', async () => {

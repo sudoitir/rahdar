@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router'
 
 import { useCluster, useRoleIds } from '../clusters/index.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
+import { FeatureRefusedNotice } from '../../kernel/shell/FeatureRefusedNotice.tsx';
 import { FeatureUnavailable } from '../../kernel/shell/FeatureUnavailable.tsx';
 import { featureStatus, useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
 import { kindOf, nameOf, refOf, subscriptionRefWords } from '../../kernel/api/resourceId.ts';
@@ -718,7 +719,7 @@ export function MessagesView() {
 
   // Block only on a known refusal. Since ADR-0049 D5 a feature is UNKNOWN until it has been tried, and blocking on
   // absence of evidence would lock every operator out of a working broker until something else happened to use it first.
-  const browseFeature = featureStatus(cluster.data?.features, FEATURE.messagesBrowse);
+  const browseFeature = featureStatus(cluster.data?.features, FEATURE.messagesBrowse, clusterId);
   const gated = browseFeature.known && !browseFeature.visible;
   const messages = useMessages(
     clusterId,
@@ -790,7 +791,9 @@ export function MessagesView() {
     />
   );
 
-  const uncertainty = unproven ? (
+  const uncertainty = browseFeature.refusal ? (
+    <FeatureRefusedNotice status={browseFeature} />
+  ) : unproven ? (
     <Notice tone="info" title="Not yet established for this connection">
       No change to messages has been tried here yet. The first one shows whether this account may make it.
     </Notice>

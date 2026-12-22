@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
@@ -36,6 +37,7 @@ import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Command;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.Estimate;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.NodeAction;
 import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.NodePreflight;
+import io.github.sudoitir.rahdar.platform.clusters.BrokerCommands.StepFailure;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
@@ -580,7 +582,7 @@ public class QueueLifecycleService {
                     throw new ManagementRefusal(e.kind(), divertFailed(d, e, removed));
                 }
             } catch (BrokerConnectionException e) {
-                throw new BrokerConnectionException(e.kind(), divertFailed(d, e, removed));
+                throw new StepFailure(ClusterFeatureIds.ROUTING_MANAGE, e, divertFailed(d, e, removed));
             }
             removed.add(d);
         }

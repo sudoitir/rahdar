@@ -4,7 +4,7 @@ import { changesWords } from '../featureEffects.ts';
 import { Section } from '../../../ui/Section.tsx';
 import { RemedyBlock } from '../../../ui/RemedyBlock.tsx';
 import type { FeatureEntryView } from '../api.ts';
-import { stateWord } from '../supportedFeatures.ts';
+import { remedyTitle, stateWord } from '../supportedFeatures.ts';
 import classes from '../SupportedFeatures.module.css';
 
 type Group = { title: string; entries: FeatureEntryView[]; explain: 'none' | 'reason' | 'remedy' };
@@ -27,7 +27,7 @@ function Row({ entry, explain }: Readonly<{ entry: FeatureEntryView; explain: Gr
           <Text size="sm">{entry.reason}</Text>
           {explain === 'remedy' ? (
             <>
-              <div className={classes.remedyTitle}>How to turn it on</div>
+              <div className={classes.remedyTitle}>{remedyTitle(entry)}</div>
               <RemedyBlock remedy={entry.remedy} />
             </>
           ) : null}
@@ -44,7 +44,7 @@ function Row({ entry, explain }: Readonly<{ entry: FeatureEntryView; explain: Gr
 
 /**
  * What the check found each feature to be, before anything is saved: the ones that will light up, the ones this
- * cluster cannot do with the reason and how to turn them on, and the ones not known until the cluster has been
+ * cluster cannot do with the reason and how to turn them on, the ones the account lacks a right for, and the ones not known until the cluster has been
  * used. A feature that belongs to another system is left out; it is not a fact about this cluster. The rows are
  * Supported features' own, so the words match the page the cluster gets once it is registered.
  */
@@ -52,6 +52,7 @@ export function FeaturePreview({ features }: Readonly<{ features: FeatureEntryVi
   const groups: Group[] = [
     { title: 'Will light up', entries: features.filter((e) => e.state === 'AVAILABLE'), explain: 'reason' },
     { title: 'Not on this cluster', entries: features.filter((e) => e.state === 'UNAVAILABLE'), explain: 'remedy' },
+    { title: 'Refused by the broker', entries: features.filter((e) => e.state === 'REFUSED'), explain: 'remedy' },
     { title: 'Not known yet', entries: features.filter((e) => e.state === 'UNKNOWN'), explain: 'reason' },
   ];
   if (groups.every((g) => g.entries.length === 0)) return null;

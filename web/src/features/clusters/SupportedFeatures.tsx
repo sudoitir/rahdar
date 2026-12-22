@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { changesWords } from './featureEffects.ts';
-import { Button, Collapse, SegmentedControl, Text, TextInput, UnstyledButton } from '@mantine/core';
+import { Button, Collapse, SegmentedControl, Text, TextInput, UnstyledButton, VisuallyHidden } from '@mantine/core';
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
@@ -17,10 +17,12 @@ import linkClasses from '../../ui/InlineLink.module.css';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
+import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { RemedyBlock } from '../../ui/RemedyBlock.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
-import { useCluster, useResetWriteEvidence } from './api.ts';
-import { expandable, isGap, partlyReported, stateWord, type StateWord } from './supportedFeatures.ts';
+import { permissionGate } from '../../ui/permissionGate.ts';
+import { useCheckFeatures, useCluster } from './api.ts';
+import { expandable, isGap, partlyReported, remedyTitle, stateWord, type StateWord } from './supportedFeatures.ts';
 import classes from './SupportedFeatures.module.css';
 
 type Search = { filter?: string; q?: string; feature?: string };
@@ -50,7 +52,6 @@ function FeatureRow({
   open,
   highlight,
   redacted,
-  clusterId,
   onToggle,
 }: Readonly<{
   entry: FeatureEntry;
@@ -59,13 +60,10 @@ function FeatureRow({
   open: boolean;
   highlight: boolean;
   redacted: boolean;
-  clusterId: string;
   onToggle: () => void;
 }>) {
   const word = given ?? stateWord(entry);
   const more = expandable(entry);
-  const { can } = useCan();
-  const reset = useResetWriteEvidence(clusterId);
   const partly = partlyReported(entry);
   return (
     <li className={classes.item} data-highlight={highlight || undefined}>
@@ -106,26 +104,8 @@ function FeatureRow({
             entry.state !== 'NOT_APPLICABLE' &&
             !givesNothingToDo(entry.remedy, redacted) ? (
               <>
-                <div className={classes.remedyTitle}>
-                  {entry.remedy?.cause === 'mode' ? 'What it depends on' : 'How to turn it on'}
-                </div>
-                <RemedyBlock
-                  remedy={entry.remedy}
-                  redacted={redacted}
-                  action={
-                    entry.remedy?.kind === 'CREDENTIALS' && can('cluster:write', clusterId) ? (
-                      <Button
-                        size="xs"
-                        variant="default"
-                        loading={reset.isPending}
-                        onClick={() => reset.mutate()}
-                        aria-label="Allow a new attempt at changing the broker"
-                      >
-                        Allow a new attempt
-                      </Button>
-                    ) : undefined
-                  }
-                />
+                <div className={classes.remedyTitle}>{remedyTitle(entry)}</div>
+                <RemedyBlock remedy={entry.remedy} redacted={redacted} />
               </>
             ) : null}
             {partly && !entry.reason ? <Text size="sm">Some nodes do not report this yet.</Text> : null}
@@ -153,6 +133,11 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
 
   const filter = search.filter === 'unavailable' ? 'unavailable' : 'all';
   const q = search.q ?? '';
+  const check = useCheckFeatures(clusterId);
+  const { can, loading: grantsLoading } = useCan();
+  const checkGate = permissionGate(can('cluster:write', clusterId), 'Change the connection', {
+    loading: grantsLoading,
+  });
   const setParam = (patch: Partial<Search>) =>
     void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...patch }), replace: true });
 
@@ -216,7 +201,6 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
               open={open.has(e.id)}
               highlight={highlighted === e.id}
               redacted={features.redacted}
-              clusterId={clusterId}
               onToggle={() => toggle(e.id)}
             />
           ))}
@@ -227,6 +211,14 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
   const mode = features.entries.some((e) => e.id === FEATURE.kafkaQuorum && e.state !== 'NOT_APPLICABLE')
     ? modeWords(features.mode)
     : null;
+
+  const assessedAt = features.assessedAt ?? null;
+  // Until a later assessment replaces the one the check was answered with.
+  const unanswered = check.isSuccess && !check.data.answered && (check.data.features.assessedAt ?? null) === assessedAt;
+  let checked = '';
+  if (check.isPending) checked = 'Reading the brokers…';
+  else if (unanswered) checked = 'Nothing was checked';
+  else if (check.isSuccess && check.data.answered) checked = 'Checked';
 
   let body;
   if (shown.length > 0) {
@@ -244,7 +236,6 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
                 open={open.has(e.id)}
                 highlight={highlighted === e.id}
                 redacted={features.redacted}
-                clusterId={clusterId}
                 onToggle={() => toggle(e.id)}
               />
             ))}
@@ -286,7 +277,13 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
           Features show as unknown until it has finished.
         </Notice>
       ) : null}
-      {features.stale && features.assessedAt ? (
+      {unanswered ? (
+        <Notice tone="warning" title="The brokers did not answer, so nothing was checked">
+          {assessedAt ? `This list is as of ${whenWords(assessedAt) ?? timesInWords(assessedAt)}. ` : ''}
+          Check again once they can be reached.
+        </Notice>
+      ) : null}
+      {features.stale && features.assessedAt && !unanswered ? (
         <Notice tone="warning" title="This list is from the last time Rahdar reached the cluster">
           As of {whenWords(features.assessedAt) ?? timesInWords(features.assessedAt)}.
         </Notice>
@@ -320,13 +317,31 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
           </>
         }
         end={
-          features.assessedAt ? (
+          <>
             <Text size="xs" c="dimmed">
-              Assessed {whenWords(features.assessedAt) ?? timesInWords(features.assessedAt)}
+              {assessedAt ? `Assessed ${whenWords(assessedAt) ?? timesInWords(assessedAt)}` : null}
             </Text>
-          ) : undefined
+            {/* Only what a check someone asked for came to: the line beside it is rewritten by every assessment. */}
+            <VisuallyHidden role="status">{checked}</VisuallyHidden>
+            <PermissionGate verdict={checkGate} what="checking this cluster again">
+              <Button
+                size="xs"
+                variant="default"
+                disabled={checkGate.kind === 'blocked'}
+                loading={check.isPending}
+                onClick={() => check.mutate()}
+              >
+                Check again
+              </Button>
+            </PermissionGate>
+          </>
         }
       />
+      {check.isError ? (
+        <Notice tone="danger" title="The cluster was not checked">
+          {check.error.message} Try again.
+        </Notice>
+      ) : null}
       {body}
       {modeGroup}
       {elsewhere.length > 0 ? (

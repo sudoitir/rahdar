@@ -135,7 +135,7 @@ public class CapabilityProbe implements BrokerCapabilityProbe {
     private CapabilityAssessment assessFailedSubscription(SubscriptionVerdict.Failed failed, String preconditions) {
         return switch (failed.kind()) {
             case PERMISSION_DENIED ->
-                CapabilityAssessment.unavailable(
+                CapabilityAssessment.refused(
                         "The broker refused the subscription: " + failed.reason()
                                 + ". A Core subscriber needs both consume AND createNonDurableQueue on "
                                 + NOTIFICATIONS_ADDRESS + "; Artemis matches the single most-specific"
@@ -148,7 +148,7 @@ public class CapabilityProbe implements BrokerCapabilityProbe {
                                 + " Core URL on the node. " + preconditions,
                         BrokerXmlSnippets.CORE_ACCEPTOR);
             case UNAUTHORIZED ->
-                CapabilityAssessment.unavailable(
+                CapabilityAssessment.refused(
                         "The broker rejected the Core credentials for the notification subscription. " + preconditions,
                         null);
             case TLS_FAILED ->

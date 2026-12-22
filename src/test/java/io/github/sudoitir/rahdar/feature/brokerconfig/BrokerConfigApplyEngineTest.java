@@ -44,6 +44,7 @@ import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
+import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -73,6 +74,8 @@ import java.util.function.Function;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mockito;
 import org.springframework.data.domain.PageImpl;
@@ -307,7 +310,10 @@ class BrokerConfigApplyEngineTest {
         assertThat(owns.getAllValues())
                 .extracting(BrokerConfigOwnedItemEntity::getKind)
                 .containsOnly("ADDRESS_SETTING", "SECURITY_SETTING", "DIVERT");
-        verify(capabilities, Mockito.atLeastOnce()).recordWriteSucceeded(CLUSTER);
+        verify(capabilities, Mockito.atLeastOnce())
+                .recordWriteApplied(CLUSTER, NODE_A, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
+        verify(capabilities, Mockito.atLeastOnce())
+                .recordWriteApplied(CLUSTER, NODE_B, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
         // Each node's drift state records a verified apply.
         ArgumentCaptor<BrokerConfigNodeStateEntity> states = ArgumentCaptor.forClass(BrokerConfigNodeStateEntity.class);
         verify(nodeStates, times(2)).save(states.capture());
@@ -552,6 +558,10 @@ class BrokerConfigApplyEngineTest {
         assertThat(canary.steps()).extracting(StepApply::status).containsOnly(StepStatus.NOT_ATTEMPTED);
         // An unreachable canary is not a write failure, so the run moves on to the next node.
         assertThat(of(outcome, NODE_B).steps()).extracting(StepApply::status).containsOnly(StepStatus.APPLIED);
+        // Nor has it accepted anything, so it may still refuse: only the other node's refusal ends.
+        verify(capabilities, Mockito.atLeastOnce())
+                .recordWriteApplied(CLUSTER, NODE_B, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
+        verify(capabilities, never()).recordWriteApplied(eq(CLUSTER), eq(NODE_A), anyString());
     }
 
     @Test
@@ -568,7 +578,10 @@ class BrokerConfigApplyEngineTest {
                 .extracting(StepApply::status)
                 .containsOnly(StepStatus.ALREADY);
         assertThat(outcome.outcome()).isEqualTo(Outcome.APPLIED);
-        verify(capabilities, Mockito.atLeastOnce()).recordWriteSucceeded(CLUSTER);
+        verify(capabilities, Mockito.atLeastOnce())
+                .recordWriteApplied(CLUSTER, NODE_A, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
+        verify(capabilities, Mockito.atLeastOnce())
+                .recordWriteApplied(CLUSTER, NODE_B, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY);
     }
 
     @Test
@@ -597,28 +610,31 @@ class BrokerConfigApplyEngineTest {
     }
 
     @Test
-    void aWriteTheBrokerRefusedForItsCredentialsIsRecordedOnTheWriteEvidence() {
+    void aWriteTheBrokerDoesNotAllowTheAccountIsRecordedOnTheWriteEvidence() {
         document = fullDocument();
-        doThrow(new BrokerConnectionException(BrokerConnectionException.Kind.CREDENTIALS_REJECTED, "403"))
+        doThrow(new BrokerConnectionException(BrokerConnectionException.Kind.NOT_AUTHORIZED, "403"))
                 .when(ops)
                 .createAddress(any(), anyString(), anyString(), any());
 
         BrokerConfigApplyOutcome outcome = applyConfirmed();
 
         assertThat(outcome.outcome()).isEqualTo(Outcome.HALTED);
-        verify(capabilities).recordWriteRefused(CLUSTER, "403");
+        verify(capabilities).recordWriteRefused(CLUSTER, NODE_A, ClusterFeatureIds.ARTEMIS_CONFIGURATION_APPLY, "403");
     }
 
-    @Test
-    void aWriteThatFailsForAnotherReasonIsNotBlamedOnTheCredentials() {
+    @ParameterizedTest
+    @EnumSource(
+            value = BrokerConnectionException.Kind.class,
+            names = {"UNREACHABLE", "CREDENTIALS_REJECTED"})
+    void aWriteThatFailsForAnotherReasonIsNotBlamedOnTheAccountsRights(BrokerConnectionException.Kind kind) {
         document = fullDocument();
-        doThrow(new BrokerConnectionException(BrokerConnectionException.Kind.UNREACHABLE, "reset"))
+        doThrow(new BrokerConnectionException(kind, "reset"))
                 .when(ops)
                 .createAddress(any(), anyString(), anyString(), any());
 
         applyConfirmed();
 
-        verify(capabilities, never()).recordWriteRefused(any(), anyString());
+        verify(capabilities, never()).recordWriteRefused(any(), any(), anyString(), anyString());
     }
 
     @Test

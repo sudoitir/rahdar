@@ -143,6 +143,7 @@ function serve({
   permissions = ['*'],
   nodes = [],
   readOnly,
+  refused,
 }: {
   subscriptions?: ReturnType<typeof subscription>[];
   count?: number;
@@ -150,6 +151,8 @@ function serve({
   nodes?: object[];
   /** The connection's account may not change the broker: the feature that does is not available. */
   readOnly?: string;
+  /** The broker refuses the change to the connection's account. */
+  refused?: string;
 } = {}) {
   server.use(
     http.get('*/api/v1/auth/me', () =>
@@ -167,13 +170,13 @@ function serve({
         topology: { nodes },
         kinds: ARTEMIS_KINDS,
         features: ledger(
-          readOnly
+          (readOnly ?? refused)
             ? {
                 'subscriptions.manage': {
-                  state: 'UNAVAILABLE',
+                  state: refused ? 'REFUSED' : 'UNAVAILABLE',
                   access: 'WRITE',
                   label: 'Change subscriptions',
-                  reason: readOnly,
+                  reason: readOnly ?? refused,
                 },
               }
             : {},
@@ -679,6 +682,30 @@ describe('SubscriptionsView empty grid', () => {
     expect(await screen.findByText('No subscriptions yet')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Create the first subscription' }));
     expect(await screen.findByRole('dialog', { name: 'New subscription form' })).toBeInTheDocument();
+  });
+
+  it('keeps creating the first subscription visible and disabled, with why, when the broker refuses the account', async () => {
+    search = {};
+    serve({ refused: 'The broker refused this for the account.' });
+    const user = userEvent.setup();
+    renderWithProviders(<SubscriptionsView />);
+
+    await waitFor(async () =>
+      expect(await screen.findByRole('button', { name: 'Create the first subscription' })).toBeDisabled(),
+    );
+    await user.click(screen.getByRole('button', { name: 'Why creating the first subscription is unavailable' }));
+    expect(await screen.findByText('The broker refused this for the account.')).toBeInTheDocument();
+  });
+
+  it('does not offer to create the first subscription where the cluster cannot', async () => {
+    search = {};
+    serve({ readOnly: 'Not on this cluster.' });
+    renderWithProviders(<SubscriptionsView />);
+
+    expect(await screen.findByText('No subscriptions yet')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Create the first subscription' })).not.toBeInTheDocument(),
+    );
   });
 
   it('does not offer to create the first subscription to someone who may not', async () => {

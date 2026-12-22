@@ -53,6 +53,7 @@ class BrokerCommandsReleaseTest {
     private Command.CommandBuilder command(boolean dryRun) {
         return Command.builder()
                 .clusterId(CLUSTER)
+                .feature("x.manage")
                 .permission("x:write")
                 .auditAction("X")
                 .targetType("X")

@@ -34,7 +34,7 @@ class BrokerConfigRecommendationsTest {
 
     private static Recommendations from(
             BrokerCapabilities capabilities, ObservedNodeConfig observed, BrokerAccountRoles.Read account) {
-        return BrokerConfigRecommendations.from(capabilities, observed, account);
+        return BrokerConfigRecommendations.from(capabilities, observed, account, false);
     }
 
     private static BrokerCapabilities allGaps() {
@@ -176,12 +176,18 @@ class BrokerConfigRecommendationsTest {
     void theGapsRahdarCannotCloseAreNamedRatherThanOmitted() {
         BrokerCapabilities refusedWrite = new BrokerCapabilities(
                 CapabilityAssessment.available("read ok"),
-                CapabilityAssessment.unavailable("refused"),
+                CapabilityAssessment.unknown("not tried", null),
                 CapabilityAssessment.unavailable("no"),
                 CapabilityAssessment.available("ok"),
                 CapabilityAssessment.available("ok"));
 
-        List<Recommendation> manual = from(refusedWrite, observed(Map.of(), Map.of())).recommendations().stream()
+        List<Recommendation> manual = BrokerConfigRecommendations.from(
+                        refusedWrite,
+                        observed(Map.of(), Map.of()),
+                        BrokerAccountRoles.Read.unreadable("not under test"),
+                        true)
+                .recommendations()
+                .stream()
                 .filter(x -> !x.appliable())
                 .toList();
 

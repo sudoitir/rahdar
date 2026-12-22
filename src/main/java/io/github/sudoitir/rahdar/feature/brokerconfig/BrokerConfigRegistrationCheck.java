@@ -35,8 +35,8 @@ class BrokerConfigRegistrationCheck implements RegistrationCheckContributor {
     @Override
     public RecommendationsView contribute(BrokerCapabilities capabilities, BrokerTarget target, String coreUsername) {
         ArtemisNode seed = artemisNodes.on(target);
-        return RecommendationsView.of(
-                BrokerConfigRecommendations.from(capabilities, observe(seed), accountRoles.read(seed, coreUsername)));
+        return RecommendationsView.of(BrokerConfigRecommendations.from(
+                capabilities, observe(seed), accountRoles.read(seed, coreUsername), false));
     }
 
     /**

@@ -8,7 +8,7 @@ import type { components } from '../../kernel/api/schema.d.ts';
 
 type Schemas = components['schemas'];
 
-export type ClusterFeaturesView = Schemas['ClusterFeaturesView'];
+export type ClusterFeatureCheckView = Schemas['ClusterFeatureCheckView'];
 export type FeatureEntryView = Schemas['FeatureEntryView'];
 export type ClusterDetail = Schemas['ClusterDetail'];
 export type ClusterSummary = Schemas['ClusterSummary'];
@@ -170,11 +170,14 @@ export function useRegisterCluster() {
   });
 }
 
-/** Lets management writes be tried again after the account was fixed on the broker (ADR-0258). */
-export function useResetWriteEvidence(clusterId: string) {
+/**
+ * Has the brokers read again and the cluster assessed at once, after something changed on the broker (ADR-0294). The
+ * server says whether the brokers answered.
+ */
+export function useCheckFeatures(clusterId: string) {
   const qc = useQueryClient();
-  return useMutation<ClusterFeaturesView, ApiError, void>({
-    mutationFn: () => request(`/clusters/${clusterId}/features/write-evidence/reset`, { method: 'POST' }),
+  return useMutation<ClusterFeatureCheckView, ApiError, void>({
+    mutationFn: () => request(`/clusters/${clusterId}/features/check`, { method: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: clusterKey(clusterId) }),
   });
 }
