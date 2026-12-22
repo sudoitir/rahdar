@@ -52,26 +52,26 @@ class SubscriptionListScaleTest extends PostgresIntegrationTest {
 
     @Test
     void aPageOfALargeClusterCostsAPage() throws Exception {
-        assertThat(lists.subscriptions(large, query(null, 1, "-backlog")).count())
+        assertThat(lists.subscriptions(large, query(null, 1, "-backlog"), null).count())
                 .isEqualTo(SyntheticEstate.QUEUES);
 
-        assertThat(p95("deepest first", () -> lists.subscriptions(large, query(null, 1, "-backlog"))))
+        assertThat(p95("deepest first", () -> lists.subscriptions(large, query(null, 1, "-backlog"), null)))
                 .isLessThan(Duration.ofSeconds(2));
-        assertThat(p95("search", () -> lists.subscriptions(large, query("queue.77", 1, "name"))))
+        assertThat(p95("search", () -> lists.subscriptions(large, query("queue.77", 1, "name"), null)))
                 .isLessThan(Duration.ofSeconds(2));
-        assertThat(p95("page 150", () -> lists.subscriptions(large, query(null, 150, "name"))))
+        assertThat(p95("page 150", () -> lists.subscriptions(large, query(null, 150, "name"), null)))
                 .isLessThan(Duration.ofSeconds(2));
     }
 
     @Test
     void aPageOfTheEstateCostsAPage() throws Exception {
-        assertThat(p95("estate, deepest first", () -> estate.list(query(null, 1, "-backlog"), null)))
+        assertThat(p95("estate, deepest first", () -> estate.list(query(null, 1, "-backlog"), null, null)))
                 .isLessThan(Duration.ofSeconds(4));
     }
 
     @Test
     void theEstateListsItsClustersByName() {
-        List<String> names = estate.list(ResourceQuery.of("scale-", 1, 500, null), null).data().stream()
+        List<String> names = estate.list(ResourceQuery.of("scale-", 1, 500, null), null, null).data().stream()
                 .map(row -> row.cluster().name())
                 .toList();
 

@@ -32,6 +32,7 @@ class SubscriptionViewTest {
                 List.of(),
                 List.of(),
                 null,
+                null,
                 null);
     }
 
