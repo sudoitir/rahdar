@@ -87,6 +87,16 @@ public final class ResourceIds {
                 .orElse(false);
     }
 
+    /**
+     * The name a subscription is owned by, which the lists show and its permissions are checked against: the group's rather
+     * than the topic's, and the queue's rather than its virtual host's.
+     */
+    public static String ownerName(List<KindInfo> kinds, ResourceId subscription) {
+        return inNamespace(kinds, subscription)
+                ? subscription.name()
+                : subscription.path().segments().getFirst();
+    }
+
     /** The id of a resource of this class named by these segments, outermost first. */
     public static ResourceId of(ClusterConnection connection, ResourceClass resourceClass, String... segments) {
         return new ResourceId(kind(connection, resourceClass), ResourcePath.of(segments));
@@ -128,6 +138,16 @@ public final class ResourceIds {
     /** The name of the resource a canonical id text names, or {@code null} for no id. */
     public static String nameOf(String id) {
         return id == null ? null : ResourceId.parse(id).name();
+    }
+
+    /**
+     * The name a subscription's rows, samples and marks are kept under, unique in its cluster whatever its kind: its own
+     * name, or the whole path, encoded as the id shows it, when that has several segments.
+     */
+    public static String subjectOf(ResourceId id) {
+        return id.path().segments().size() > 1
+                ? id.format().substring(id.kind().value().length() + 1)
+                : id.name();
     }
 
     /** The connection's system's kind of this id, or a 400 when the system has no such kind. */

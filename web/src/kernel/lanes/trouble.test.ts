@@ -123,6 +123,8 @@ describe('how a subscription stands', () => {
     [{ consumers: 0, verdict: 'DEAD_LETTERS_ARRIVING', holds: 'DEAD_LETTERS' }, 'New dead letters'],
     [{ consumers: 0, verdict: 'NO_CONSUMERS_EXPECTED', holds: 'DEAD_LETTERS' }, 'Dead letters'],
     [{ consumers: 0, verdict: 'NO_CONSUMERS_EXPECTED', holds: 'EXPIRED' }, 'Expired'],
+    // An operator marked it.
+    [{ consumers: 0, verdict: 'NO_CONSUMERS_EXPECTED' }, 'None expected'],
     // Whether they arrive is not measured yet, and what it holds is known.
     [{ consumers: 0, verdict: 'INSUFFICIENT_DATA', holds: 'DEAD_LETTERS' }, 'Dead letters'],
     // More waits than may.

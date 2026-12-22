@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import java.time.Duration;
 import java.time.Instant;
@@ -73,7 +74,8 @@ class CrossNodeAggregatorWholeClusterTest {
                         mock(PermissionResolver.class),
                         mock(TeamIndex.class),
                         mock(ClusterKinds.class),
-                        mock(ObjectProvider.class))
+                        mock(ObjectProvider.class),
+                        mock(QuietMarks.class))
                 .rollUp(CLUSTER)
                 .getFirst();
     }

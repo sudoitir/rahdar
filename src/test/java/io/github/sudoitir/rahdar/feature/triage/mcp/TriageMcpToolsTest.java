@@ -40,6 +40,7 @@ import io.github.sudoitir.rahdar.platform.mcp.McpErrors;
 import io.github.sudoitir.rahdar.platform.mcp.McpProperties;
 import io.github.sudoitir.rahdar.platform.mcp.McpResourcesFixture;
 import io.github.sudoitir.rahdar.platform.mcp.McpViews;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Purpose;
 import io.modelcontextprotocol.spec.McpError;
@@ -102,7 +103,8 @@ class TriageMcpToolsTest {
                 perm,
                 clocks,
                 McpResourcesFixture.resolving(),
-                unattended);
+                unattended,
+                mock(QuietMarks.class));
 
         RegisteredCluster registered = mock(RegisteredCluster.class);
         when(registered.getName()).thenReturn("prod");

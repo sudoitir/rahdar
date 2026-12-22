@@ -102,7 +102,7 @@ public class ResourcesMcpReadTools {
             // Subscriptions keep their own snapshot-backed path — they are aggregated from
             // subscription_snapshot, not fanned out live, and that is the cheap read.
             case SUBSCRIPTION ->
-                subscriptions.subscriptions(clusterId, query).data().stream()
+                subscriptions.subscriptions(clusterId, query, null).data().stream()
                         .map(q -> new McpViews.ResourceRow(
                                 q.id(),
                                 q.kind(),
@@ -110,7 +110,10 @@ public class ResourcesMcpReadTools {
                                 q.name(),
                                 q.nodesPresent() + "/" + q.nodesTotal() + " nodes",
                                 null,
-                                "destination=" + q.destination() + " consumers=" + q.totalConsumerCount(),
+                                "destination=" + q.destination() + " consumers=" + q.totalConsumerCount()
+                                        + (q.quietMark() == null
+                                                ? ""
+                                                : " quietUpTo=" + q.quietMark().quietUpTo()),
                                 q.backlog().value()))
                         .toList();
             case DESTINATION ->

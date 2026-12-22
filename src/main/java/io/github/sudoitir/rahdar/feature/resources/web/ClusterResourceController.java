@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Subscriptio
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.platform.broker.BacklogBreakdown.Breakdown;
+import io.swagger.v3.oas.annotations.Parameter;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springdoc.core.annotations.ParameterObject;
@@ -40,8 +41,15 @@ public class ClusterResourceController {
 
     @GetMapping("/subscriptions")
     public PagedView<SubscriptionView> subscriptions(
-            @PathVariable UUID clusterId, @ParameterObject ResourceQuery query) {
-        return aggregator.subscriptions(clusterId, query);
+            @PathVariable UUID clusterId,
+            @ParameterObject ResourceQuery query,
+            @Parameter(
+                            description =
+                                    "True for the subscriptions an operator marked with how many messages may wait"
+                                            + " without consumers, false for the others.")
+                    @RequestParam(required = false)
+                    Boolean marked) {
+        return aggregator.subscriptions(clusterId, query, marked);
     }
 
     /** Where a subscription's backlog sits by partition, slowest first; for a partitioned log only. */

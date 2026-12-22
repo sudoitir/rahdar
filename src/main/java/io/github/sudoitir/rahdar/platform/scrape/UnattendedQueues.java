@@ -6,12 +6,14 @@ import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.scrape.Arrivals.Arrived;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks.Mark;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -31,6 +33,9 @@ import org.springframework.stereotype.Component;
  * <p>It speaks only of what a broker's own settings name. A queue it leaves out is judged as any other: one that
  * settings nobody has read yet might name, and every one of a system that keeps no such settings per node. A Kafka group
  * on a dead-letter topic is such a case: somebody built that reader, so its absence is a fault.
+ *
+ * <p>An operator's mark on one subscription comes before all of that, on every system and in both directions (ADR-0299):
+ * so many messages may wait there, or none may.
  *
  * <p>It checks no permission, because alerts are evaluated with no user. It never calls a broker.
  */
@@ -91,12 +96,14 @@ public class UnattendedQueues {
     private record Known(Queue queue, Purpose purpose, long waiting) {}
 
     /**
+     * @param purpose what the broker sends there; null for a queue only an operator's mark speaks of
      * @param arrived how many dead letters came in the last day; null when that is not known or not asked
      * @param atLeast whether a node could not be counted, so that {@code arrived} is a floor
      * @param cause the judgement in words, at most two sentences
      */
     public record Judgement(Purpose purpose, Standing standing, Long arrived, boolean atLeast, String cause) {}
 
+    private final QuietMarks marks;
     private final DeadLetterCache deadLetters;
     private final SystemExtensions extensions;
     private final Arrivals arrivals;
@@ -111,43 +118,73 @@ public class UnattendedQueues {
     }
 
     /**
-     * The judgement of each queue that has messages, no consumers and no pause, and that the broker's settings name.
-     * Every other queue is left out, whatever the reason.
+     * The judgement of each queue that has messages, no consumers and no pause, and that a mark or the broker's settings
+     * name. Every other queue is left out, whatever the reason, and so is one whose mark says that consumers are expected.
+     * Queues of one name under two addresses share a mark, so what waits in them is counted together.
      */
     public Map<String, Judgement> judge(UUID clusterId, Collection<Queue> queues) {
         List<Queue> unattended = queues.stream()
                 .filter(q -> q.consumers() == 0 && !q.paused())
                 .filter(q -> q.nodes().stream().anyMatch(n -> n.waiting() != null && n.waiting() > 0))
                 .toList();
-        Names names = unattended.isEmpty() ? null : namesOf(clusterId).orElse(null);
-        if (names == null) {
+        if (unattended.isEmpty()) {
             return Map.of();
         }
+        Map<String, Mark> marked = marks.of(clusterId);
+        Names names = namesOf(clusterId).orElse(null);
+        if (names == null && marked.isEmpty()) {
+            return Map.of();
+        }
+        Map<String, Judgement> judged = new HashMap<>();
         Map<UUID, String> identities = CurrentRates.identities(clusters.nodes(clusterId));
         List<Known> known = new ArrayList<>();
+        Map<String, List<OnNode>> bySubject = unattended.stream()
+                .collect(Collectors.groupingBy(
+                        Queue::subject, Collectors.flatMapping(q -> q.nodes().stream(), Collectors.toList())));
         for (Queue q : unattended) {
-            Purpose purpose = names.purposeOf(q.name(), q.destination());
-            if (purpose != null) {
-                known.add(new Known(q, purpose, waiting(q, identities)));
+            Purpose purpose = names == null ? null : names.purposeOf(q.name(), q.destination());
+            Mark mark = marked.get(q.subject());
+            if (mark != null) {
+                if (mark.quietUpTo() > 0) {
+                    judged.put(
+                            q.id(), byMark(mark.quietUpTo(), purpose, waiting(bySubject.get(q.subject()), identities)));
+                }
+            } else if (purpose != null) {
+                known.add(new Known(q, purpose, waiting(q.nodes(), identities)));
             }
         }
         Set<String> consumed = consumedBefore(clusterId, known);
         known.removeIf(k ->
                 k.purpose() == Purpose.EXPIRED && consumed.contains(k.queue().subject()));
         Map<String, Arrived> arrived = arrivedIn(clusterId, known);
-        return known.stream()
-                .collect(Collectors.toMap(
-                        k -> k.queue().id(),
-                        k -> judged(k, arrived.get(k.queue().subject()), clock.instant()),
-                        (_, b) -> b));
+        Instant now = clock.instant();
+        known.forEach(
+                k -> judged.put(k.queue().id(), judged(k, arrived.get(k.queue().subject()), now)));
+        return judged;
+    }
+
+    private static Judgement byMark(long quietUpTo, Purpose purpose, long waiting) {
+        return waiting > quietUpTo
+                ? new Judgement(purpose, Standing.TOO_MANY, null, false, tooMany(waiting, "messages", quietUpTo))
+                : new Judgement(
+                        purpose,
+                        Standing.EXPECTED,
+                        null,
+                        false,
+                        "Marked as needing no consumers while up to %s messages wait.".formatted(figure(quietUpTo)));
+    }
+
+    private static String tooMany(long waiting, String words, long limit) {
+        return "%s %s wait, more than the %s that may without consumers. Clear them or attach a consumer."
+                .formatted(figure(waiting), words, figure(limit));
     }
 
     /**
      * What waits, by what the newer of a pair says. After a failover the lost node's last reading stays beside its
      * partner's, and both are of the one journal they share.
      */
-    private static long waiting(Queue q, Map<UUID, String> identities) {
-        return q.nodes().stream()
+    private static long waiting(List<OnNode> nodes, Map<UUID, String> identities) {
+        return nodes.stream()
                 .filter(n -> n.waiting() != null)
                 .collect(Collectors.toMap(
                         n -> CurrentRates.identity(identities, n.node()),
@@ -191,8 +228,7 @@ public class UnattendedQueues {
                     Standing.TOO_MANY,
                     null,
                     false,
-                    "%s %s wait, more than the %s that may without consumers. Clear them or attach a consumer."
-                            .formatted(figure(k.waiting()), purpose.words, figure(properties.quietUpTo())));
+                    tooMany(k.waiting(), purpose.words, properties.quietUpTo()));
         }
         if (purpose == Purpose.EXPIRED) {
             return new Judgement(

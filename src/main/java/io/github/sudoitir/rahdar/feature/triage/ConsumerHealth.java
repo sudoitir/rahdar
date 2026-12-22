@@ -122,7 +122,7 @@ public record ConsumerHealth(
         NO_CONSUMERS(4),
         /** Nobody is meant to consume it, and new dead letters came in the last day (ADR-0293). */
         DEAD_LETTERS_ARRIVING(4),
-        /** Nobody is meant to consume it, and nothing is wrong: dead letters at rest, or expired messages. */
+        /** Nobody is meant to consume it: dead letters at rest, expired messages, or an operator said so (ADR-0299). */
         NO_CONSUMERS_EXPECTED(1),
         /** Something is attached and there is no rate to judge it by. Never means healthy. */
         INSUFFICIENT_DATA(0),
