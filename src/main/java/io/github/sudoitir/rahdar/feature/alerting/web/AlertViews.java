@@ -3,6 +3,8 @@ package io.github.sudoitir.rahdar.feature.alerting.web;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import java.time.Instant;
@@ -121,7 +123,13 @@ public final class AlertViews {
             @Schema(
                     nullable = true,
                     description = "Why it ended without its condition ending: RULE_DISABLED or RULE_DELETED.")
-            String closedBecause) {
+            String closedBecause,
+
+            @Schema(
+                    nullable = true,
+                    description =
+                            "Since when it is not sent, because of maintenance; absent once it was, or when it never was held.")
+            Instant heldSince) {
 
         public AlertFiringView(
                 long seq,
@@ -143,6 +151,7 @@ public final class AlertViews {
                     value,
                     startedAt,
                     resolvedAt,
+                    null,
                     null,
                     null,
                     null);
@@ -264,4 +273,29 @@ public final class AlertViews {
                     nullable = true,
                     description = "When the earliest open firing started; null when the caller sees only some of them")
             Instant since) {}
+
+    /** Planned work on a cluster. {@code subscriptionPattern} is null when it covers every alert of the cluster. */
+    public record MaintenanceView(
+            @Schema(requiredMode = REQUIRED) UUID id,
+            @Schema(requiredMode = REQUIRED) UUID clusterId,
+            @Schema(requiredMode = REQUIRED) Instant startsAt,
+            @Schema(requiredMode = REQUIRED) Instant endsAt,
+            @Schema(nullable = true) String subscriptionPattern,
+            @Schema(requiredMode = REQUIRED) String reason,
+            @Schema(requiredMode = REQUIRED) String createdBy,
+            @Schema(requiredMode = REQUIRED) Instant createdAt) {}
+
+    public record MaintenanceRequest(
+            @Schema(description = "When it starts. Now when absent or in the past.")
+            Instant startsAt,
+
+            @Min(1) @Max(43_200) @Schema(requiredMode = REQUIRED, description = "How many minutes it lasts, at most 30 days.")
+            long minutes,
+
+            @Size(max = 500) @Schema(
+                    description =
+                            "The subscriptions it covers; * is any run of characters. Every alert of the cluster when absent.")
+            String subscriptionPattern,
+
+            @NotBlank @Size(max = 500) String reason) {}
 }

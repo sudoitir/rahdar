@@ -107,7 +107,13 @@ export function firingColumns(zone: string): Column<AlertFiringView>[] {
       id: 'rule',
       header: 'Rule',
       accessor: (f) => f.ruleName,
-      cell: (f) => createElement(NameWithMark, { name: f.ruleName, clusterId: f.clusterId, alert: f.seq }),
+      cell: (f) =>
+        createElement(NameWithMark, {
+          name: f.ruleName,
+          clusterId: f.clusterId,
+          alert: f.seq,
+          held: Boolean(f.heldSince),
+        }),
       kind: 'text',
       wrap: true,
       priority: 'essential',

@@ -16,8 +16,10 @@ const alertsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'alerts',
   component: lazyFeatureView('alerting', () => import('./AlertsView.tsx'), 'AlertsView'),
-  validateSearch: (raw: Record<string, unknown>): { tab?: 'firing' | 'history' | 'rules' } =>
-    raw.tab === 'firing' || raw.tab === 'history' || raw.tab === 'rules' ? { tab: raw.tab } : {},
+  validateSearch: (raw: Record<string, unknown>): { tab?: 'firing' | 'history' | 'rules' | 'maintenance' } =>
+    raw.tab === 'firing' || raw.tab === 'history' || raw.tab === 'rules' || raw.tab === 'maintenance'
+      ? { tab: raw.tab }
+      : {},
 });
 
 /** The estate's Alerts: what is firing across every cluster the viewer may read (ADR-0235). */

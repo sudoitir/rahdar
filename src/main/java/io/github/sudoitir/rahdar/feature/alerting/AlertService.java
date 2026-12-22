@@ -160,7 +160,7 @@ public class AlertService {
         JdbcClient.StatementSpec spec = client.sql(
                         "SELECT f.seq, f.rule_id, f.cluster_id, coalesce(r.name, f.rule_name) AS rule_name,"
                                 + " f.subject_key, f.severity, f.value, f.started_at, f.resolved_at, f.acknowledged_at,"
-                                + " f.acknowledged_by, f.closed_because FROM alert_firing f"
+                                + " f.acknowledged_by, f.closed_because, f.held_since FROM alert_firing f"
                                 + " LEFT JOIN alert_rule r ON r.id = f.rule_id WHERE " + visible
                                 + (after == null ? "" : " AND f.seq < :afterSeq")
                                 + " ORDER BY f.seq DESC LIMIT :limit OFFSET :offset")
@@ -187,6 +187,7 @@ public class AlertService {
 
     private static AlertFiringView row(ResultSet rs, int i) throws SQLException {
         OffsetDateTime resolved = rs.getObject("resolved_at", OffsetDateTime.class);
+        OffsetDateTime held = rs.getObject("held_since", OffsetDateTime.class);
         OffsetDateTime acknowledged = rs.getObject("acknowledged_at", OffsetDateTime.class);
         return new AlertFiringView(
                 rs.getLong("seq"),
@@ -200,7 +201,8 @@ public class AlertService {
                 resolved == null ? null : resolved.toInstant(),
                 acknowledged == null ? null : acknowledged.toInstant(),
                 rs.getString("acknowledged_by"),
-                rs.getString("closed_because"));
+                rs.getString("closed_because"),
+                held == null ? null : held.toInstant());
     }
 
     /**

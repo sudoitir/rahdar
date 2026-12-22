@@ -53,7 +53,8 @@ public class AlertViewMapper {
                 e.getResolvedAt(),
                 e.getAcknowledgedAt(),
                 e.getAcknowledgedBy(),
-                e.getClosedBecause());
+                e.getClosedBecause(),
+                e.getHeldSince());
     }
 
     /** The name a firing kept of its rule; one from before names were kept has none once its rule is gone. */

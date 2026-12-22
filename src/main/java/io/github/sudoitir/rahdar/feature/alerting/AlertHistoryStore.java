@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.kernel.lifecycle.PurgeEstimate;
 import io.github.sudoitir.rahdar.kernel.lifecycle.StoreDef;
 import io.github.sudoitir.rahdar.kernel.lifecycle.StoreUsage;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
+import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -33,7 +34,7 @@ class AlertHistoryStore implements HousekeepingContributor, ManagedStore {
     private static final StoreDef DEF = new StoreDef(
             "alert-history",
             "Alert history",
-            List.of(FIRING_TABLE, DELIVERY_TABLE, "alert_note"),
+            List.of(FIRING_TABLE, DELIVERY_TABLE, "alert_note", "alert_maintenance"),
             StoreDef.QuotaUnit.ROWS,
             Duration.ofDays(90),
             Duration.ofDays(1),
@@ -76,6 +77,8 @@ class AlertHistoryStore implements HousekeepingContributor, ManagedStore {
 
     @Override
     public long purgeBatch(Instant cutoff, int limit) {
+        // A handful of rows, kept as long as the alerts they explain.
+        jdbc.update("DELETE FROM alert_maintenance WHERE ends_at < ?", Timestamp.from(cutoff));
         long firings = LifecycleSql.deleteBatch(jdbc, FIRING_TABLE, FIRINGS, cutoff, limit);
         return firings > 0 ? firings : LifecycleSql.deleteBatch(jdbc, DELIVERY_TABLE, DELIVERIES, cutoff, limit);
     }

@@ -226,6 +226,7 @@ function Alert({
             <SeverityBadge severity={alert.severity} />
             <span className={classes.state}>{ended ? `Ended after ${lasted}` : `Firing for ${lasted}`}</span>
             {holder ? <span>Acknowledged by {holder}</span> : null}
+            {alert.heldSince ? <span>Not sent, because of maintenance</span> : null}
           </>
         }
         actions={

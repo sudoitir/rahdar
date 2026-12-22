@@ -81,6 +81,10 @@ public class AlertFiringEntity {
         this.startedAt = startedAt;
     }
 
+    /** Since when it is not sent because of maintenance; null once it was sent, or when it never was held. */
+    @Column(name = "held_since")
+    private Instant heldSince;
+
     public void close(Instant at, String because) {
         this.resolvedAt = at;
         this.closedBecause = because;
