@@ -75,7 +75,7 @@ export function ReviewApplyDrawer({
   const title = scope?.label ? `Review & apply ${scope.label}` : `Review & apply revision ${flow.revision}`;
 
   return (
-    <Drawer opened={opened} onClose={onClose} title={title} position="right" size="xl" padding="md">
+    <Drawer opened={opened} onClose={onClose} title={title} position="right" size="xl">
       {/* Only the stage sentence is announced: a live region around the whole
           form re-reads the plan every time a checkbox moves, which buries the
           outcome it exists to carry. */}
@@ -686,7 +686,7 @@ function ResultStage({
           are attempted again.
         </Text>
       ) : null}
-      <Group>
+      <Group gap="sm">
         <Button size="xs" variant="default" onClick={flow.runPlan}>
           Plan again
         </Button>

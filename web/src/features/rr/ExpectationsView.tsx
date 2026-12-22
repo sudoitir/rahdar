@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Checkbox, NumberInput, Stack, Text } from '@mantine/core';
+import { Button, Checkbox, NumberInput, Text } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
@@ -183,7 +183,7 @@ export function ExpectationsView({ clusterId }: Readonly<{ clusterId: string }>)
   return (
     <Section
       title="Traced destinations"
-      description="Declare which request-reply destinations Rahdar should reconstruct flows for. Tracing is sampled — see the Latency tab for what that means for reported numbers."
+      description="Only these are traced, and by sampling: a fast request may not be seen."
     >
       {denied ? (
         <Text size="sm" role="status">
@@ -216,14 +216,14 @@ export function ExpectationsView({ clusterId }: Readonly<{ clusterId: string }>)
             {...form.getInputProps('deadlineMs')}
           />
           <NumberInput label="Samples/min" allowDecimal={false} min={1} {...form.getInputProps('samplePerMin')} />
+          <div className={classes.help}>
+            <ReplyDestinationsHelp clusterId={clusterId} value={form.values.replyDestinations} />
+          </div>
           <div className={classes.actions}>
             <Checkbox label="Capture payload" {...form.getInputProps('capturePayload', { type: 'checkbox' })} />
             <Button type="submit" loading={create.isPending} disabled={denied}>
               Add
             </Button>
-          </div>
-          <div className={classes.help}>
-            <ReplyDestinationsHelp clusterId={clusterId} value={form.values.replyDestinations} />
           </div>
         </form>
       </Section>
@@ -237,29 +237,27 @@ export function ExpectationsView({ clusterId }: Readonly<{ clusterId: string }>)
       />
 
       <Section headingLevel={3} title="Declared destinations">
-        <Stack gap="sm">
-          <DataTable
-            variant="static"
-            label="Traced destinations"
-            storageKey="rr.expectations"
-            columns={columns}
-            data={expectations.data ?? []}
-            rowKey={rowKey}
-            loading={expectations.isPending}
-            error={
-              expectations.isError ? (
-                <ErrorState error={expectations.error} onRetry={() => void expectations.refetch()} />
-              ) : undefined
-            }
-            empty={
-              <EmptyState
-                kind="empty"
-                title="No destinations declared yet"
-                description="Traffic on this cluster is not being traced. A declared destination is a request destination Rahdar reconstructs request-reply flows for; add one with the form above."
-              />
-            }
-          />
-        </Stack>
+        <DataTable
+          variant="static"
+          label="Traced destinations"
+          storageKey="rr.expectations"
+          columns={columns}
+          data={expectations.data ?? []}
+          rowKey={rowKey}
+          loading={expectations.isPending}
+          error={
+            expectations.isError ? (
+              <ErrorState error={expectations.error} onRetry={() => void expectations.refetch()} />
+            ) : undefined
+          }
+          empty={
+            <EmptyState
+              kind="empty"
+              title="No destinations declared yet"
+              description="Traffic on this cluster is not being traced. Add a destination with the form above."
+            />
+          }
+        />
       </Section>
 
       <ConfirmDialog

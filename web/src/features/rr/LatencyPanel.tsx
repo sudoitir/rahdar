@@ -41,7 +41,7 @@ export function LatencyPanel({ clusterId }: Readonly<{ clusterId: string }>) {
       <EmptyState
         kind="empty"
         title="No completed flows yet"
-        description="Latency is the time between a traced request and its reply. It appears once at least one traced request has been answered."
+        description="Latency appears once a traced request has been answered."
       />
     );
   }
@@ -58,14 +58,14 @@ export function LatencyPanel({ clusterId }: Readonly<{ clusterId: string }>) {
   const listed = allCoverage ? destinations : destinations.slice(0, COVERAGE_VISIBLE);
 
   return (
-    <Stack gap="md">
+    <Stack gap="lg">
       <Section
         variant="card"
         headingLevel={3}
         title="Sampled, not exhaustive"
-        description="Latency is measured only on requests Rahdar happened to observe — a request that completes faster than the sample interval is never seen, which biases these numbers toward slower flows."
+        description="A request that completes faster than the sample interval is never seen, so these numbers lean towards slower flows."
       >
-        <List size="xs" spacing={2} aria-label="Coverage per destination">
+        <List size="xs" spacing="xs" aria-label="Coverage per destination">
           {listed.map((a) => (
             <List.Item key={a.destination}>
               {a.destination}:{' '}

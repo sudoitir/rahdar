@@ -472,7 +472,7 @@ describe('TransfersView', () => {
     expect(bodies).toHaveLength(0);
   });
 
-  it('teaches what a transfer is when there are none', async () => {
+  it('says how a transfer is made when there are none', async () => {
     server.use(
       meHandler(),
       ...clusterHandlers(),
@@ -482,7 +482,9 @@ describe('TransfersView', () => {
     renderWithProviders(<TransfersView />);
 
     expect(await screen.findByText('No transfers yet')).toBeInTheDocument();
-    expect(screen.getByText(/checks the target can accept them/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Select messages in a subscription to move or copy them elsewhere\. A preview comes first/),
+    ).toBeInTheDocument();
   });
 
   it('lists staging with no run, and returns it to a named subscription', async () => {

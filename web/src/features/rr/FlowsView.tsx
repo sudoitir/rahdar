@@ -54,7 +54,7 @@ function FlowsResult({
           <EmptyState
             kind="filtered"
             title="No flow matches these filters"
-            description="Request-reply flows are being traced on this cluster, but none has this state or destination. Clear the filters to see them all."
+            description="Clear the filters to see every traced flow."
             onClearFilters={onClearFilters}
           />
         ) : (
@@ -110,7 +110,7 @@ export function FlowsView() {
   const header = (
     <PageHeader
       title="Request-reply tracing"
-      description="Which requests were answered, which are still waiting and which were never answered, reconstructed from the traffic on the destinations you trace."
+      description="Which requests were answered, which still wait and which never were."
     />
   );
 
@@ -140,7 +140,7 @@ export function FlowsView() {
           <Tabs.Tab value="expectations">Expectations</Tabs.Tab>
         </Tabs.List>
 
-        <Tabs.Panel value="flows" pt="md">
+        <Tabs.Panel value="flows" pt="lg">
           <Section title="Flows">
             <Toolbar
               label="Flow filters"
@@ -193,19 +193,17 @@ export function FlowsView() {
           </Section>
         </Tabs.Panel>
 
-        <Tabs.Panel value="stuck" pt="md">
-          <Section title="Stuck flows">
-            <StuckPanel clusterId={clusterId} onSelect={setSelectedFlow} />
-          </Section>
+        <Tabs.Panel value="stuck" pt="lg">
+          <StuckPanel clusterId={clusterId} onSelect={setSelectedFlow} />
         </Tabs.Panel>
 
-        <Tabs.Panel value="latency" pt="md">
+        <Tabs.Panel value="latency" pt="lg">
           <Section title="Latency">
             <LatencyPanel clusterId={clusterId} />
           </Section>
         </Tabs.Panel>
 
-        <Tabs.Panel value="expectations" pt="md">
+        <Tabs.Panel value="expectations" pt="lg">
           <ExpectationsView clusterId={clusterId} />
         </Tabs.Panel>
       </Tabs>

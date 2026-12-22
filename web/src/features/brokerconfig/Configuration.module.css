@@ -13,14 +13,14 @@
   z-index: calc(var(--as-z-sticky) + 3);
   display: flex;
   flex-wrap: wrap;
-  gap: var(--mantine-spacing-xs) var(--mantine-spacing-lg);
+  gap: var(--as-space-control) var(--mantine-spacing-lg);
   justify-content: space-between;
   align-items: center;
-  padding-block: var(--mantine-spacing-sm);
-  padding-inline: var(--mantine-spacing-md);
+  padding-block: var(--as-space-controls);
+  padding-inline: var(--as-space-card);
   background: var(--as-surface);
   border: var(--as-border-w) solid var(--as-border);
-  border-radius: var(--mantine-radius-md);
+  border-radius: var(--as-radius-surface);
 }
 
 .barActions {
@@ -97,9 +97,14 @@
   background: var(--as-surface-raised);
 }
 
+/* What belongs to a checkbox starts under its label: the box and the gap beside it. */
+.underBox {
+  margin-inline-start: 1.75rem;
+}
+
 /* Room for the counts an adoption would declare, held while the nodes are read. */
 .reading {
-  min-block-size: 10rem;
+  min-block-size: 7rem;
 }
 
 /* A drawer's title is a name that can be longer than the drawer: it shortens instead of widening it. */

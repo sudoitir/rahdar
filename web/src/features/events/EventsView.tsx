@@ -97,7 +97,7 @@ function EventsEmpty({
       <EmptyState
         kind="filtered"
         title="No event matches these filters"
-        description="Events are recorded on this cluster, but none has this type or destination. Clear the filters to see them all."
+        description="Clear the filters to see every event."
         onClearFilters={onClearFilters}
       />
     );
@@ -111,7 +111,7 @@ function EventsEmpty({
             ? `${unreachable[0]} could not be reached`
             : `${unreachable.length} nodes could not be reached`
         }
-        description="Events from a node that does not answer are missing, so this is an incomplete view rather than a quiet cluster."
+        description="Events from a node that does not answer are missing here."
         nodes={unreachable}
       />
     );
@@ -120,7 +120,7 @@ function EventsEmpty({
     <EmptyState
       kind="empty"
       title="No broker events yet"
-      description="A broker event is a notification a broker raises when a consumer, channel, connection or binding is created or closed. Rahdar records them as they arrive and keeps them for a limited time, so the first appears here as soon as a client connects or consumes. Leave Live on to watch them as they happen."
+      description="The first appears as soon as a client connects or consumes."
     />
   );
 }
@@ -263,7 +263,7 @@ export function EventsView() {
     <Page fill>
       <PageHeader
         title="Events"
-        description="This cluster's broker notifications, newest first. Rahdar keeps them for a limited time."
+        description="Broker notifications, newest first, kept for a limited time."
         actions={<Switch label="Live" checked={live} onChange={(e) => setLive(e.currentTarget.checked)} />}
       />
 
@@ -285,7 +285,7 @@ export function EventsView() {
             <TextInput
               ref={filterRef}
               label="Filter by destination"
-              placeholder="Filter by destination"
+              placeholder="Destination name"
               value={destination}
               onChange={(e) => setDestination(e.currentTarget.value)}
               onBlur={() => setParam({ destination: debouncedDestination || undefined })}

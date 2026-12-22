@@ -386,7 +386,7 @@ export function DestinationPicker({
           {hasRoutingTypes ? (
             <div className={styles.filters}>
               <Chip.Group multiple value={types} onChange={(v) => setTypes(v as RoutingType[])}>
-                <Group gap="xs" wrap="nowrap" role="group" aria-labelledby={chipsId}>
+                <Group gap="sm" wrap="nowrap" role="group" aria-labelledby={chipsId}>
                   <Text size="xs" c="dimmed" component="span" id={chipsId}>
                     Routing type
                   </Text>

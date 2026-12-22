@@ -111,7 +111,7 @@ describe('TracingDiagnostics', () => {
 
     const table = await screen.findByRole('table', { name: 'What the sampler did for each traced destination' });
     expect(within(table).getByRole('rowheader', { name: 'orders.request' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 3, name: /here is what Rahdar did/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: /No flows to show/ })).toBeInTheDocument();
   });
 
   it('says it cannot say why when the diagnostics cannot be read, with the cause and a retry', async () => {
@@ -129,7 +129,7 @@ describe('TracingDiagnostics', () => {
     server.use(http.get('*/api/v1/clusters/c1/rr/diagnostics', () => HttpResponse.json(diagnostics())));
     renderWithProviders(<TracingDiagnostics clusterId="c1" />);
 
-    const link = await screen.findByRole('link', { name: 'ADR-0030' });
+    const link = await screen.findByRole('link', { name: 'How much sampling covers' });
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
     expect(link.className).toMatch(/link/);

@@ -224,7 +224,7 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
       <Page>
         <PageHeader
           title="Dead letters"
-          description="Topics that hold the records consumers could not handle: declared by the broker, added by an operator, or matched by a naming rule. Records are never removed from them: a re-drive and a copy only write."
+          description="Records consumers could not handle. A re-drive or a copy never removes them."
         />
 
         {notice}

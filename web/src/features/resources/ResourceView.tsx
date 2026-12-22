@@ -82,7 +82,7 @@ const CONFIG: {
     rowKey: (r) => `${r.nodeId}:${r.name}`,
     filter: 'Destination name',
     noun: 'destination',
-    summary: 'Every destination on the cluster, with its subscriptions and messages, read live from each node.',
+    summary: 'Every destination with its subscriptions and messages, read live from each node.',
     about:
       'A destination is a named place that producers send to; the broker routes each message to the subscriptions bound to it. One appears when a subscription is created or a producer first sends to it.',
     menu: {
@@ -350,12 +350,11 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
         description={
           kindLabel ? (
             <>
-              {kindLabel.plural} on this cluster, read live from{' '}
-              {nodeCount > 1 ? `its ${nodeCount} brokers, one row for each broker that holds one` : 'its broker'}.
+              {kindLabel.plural}, read live{nodeCount > 1 ? ', one row for each broker that holds one' : ''}.
               {subscriptionKinds.length > 0 ? (
                 <>
                   {' '}
-                  {joinedPlurals(subscriptionKinds.map((k) => k.label))} are listed under{' '}
+                  {joinedPlurals(subscriptionKinds.map((k) => k.label))} are under{' '}
                   <Link to={`/clusters/${clusterId}/subscriptions`} className={linkClasses.link}>
                     Subscriptions
                   </Link>
@@ -381,7 +380,7 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
             size="xs"
           />
         }
-        end={
+        primary={
           offerCreate ? (
             <PermissionGate verdict={createGate} what={`creating a ${noun}`}>
               <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreateOpen(true)}>

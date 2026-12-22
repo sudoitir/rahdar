@@ -57,6 +57,6 @@
   gap: var(--mantine-spacing-xs);
   padding-block: var(--mantine-spacing-sm);
   margin-block-end: calc(-1 * var(--mantine-spacing-md));
-  background: var(--as-surface);
+  background: var(--mantine-color-body);
   border-block-start: var(--as-border-w) solid var(--as-border);
 }

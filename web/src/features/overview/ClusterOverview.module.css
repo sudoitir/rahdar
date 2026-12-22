@@ -37,6 +37,11 @@
   font-size: var(--as-font-size-sm);
 }
 
+/* What could not be read, clear of the list under it. */
+.dim + ul {
+  margin-block-start: var(--as-space-control);
+}
+
 /* Where the rest of a list is. */
 .more {
   display: flex;
@@ -57,10 +62,11 @@
   gap: 0.5rem 3rem;
 }
 
+/* A heading's line is a list row, taller than its words: with it the space between the two is a group's. */
 .side {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
+  gap: calc(var(--as-space-group) - var(--as-space-control));
 }
 
 .columns h2 {

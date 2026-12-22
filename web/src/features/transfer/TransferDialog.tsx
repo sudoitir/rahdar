@@ -409,7 +409,7 @@ function FindingsPanel({
               onConfirm={onStart}
             />
           ) : (
-            <Group>
+            <Group gap="sm">
               <Button size="xs" loading={execute.isPending} disabled={unacked > 0} onClick={onStart}>
                 {confirmLabel}
               </Button>
@@ -418,7 +418,7 @@ function FindingsPanel({
         </Stack>
       )}
 
-      <Group>
+      <Group gap="sm">
         <Button size="xs" variant="subtle" onClick={onChangeDestination}>
           Change the destination
         </Button>

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Button, Chip, Group, Switch, Text } from '@mantine/core';
+import { Button, SegmentedControl, Switch, Text } from '@mantine/core';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
@@ -31,8 +31,7 @@ import {
 
 const RUN: ActionVerb = { verb: 'Run', past: 'Ran', progressive: 'Running' };
 
-const DESCRIPTION =
-  'This cluster’s HA, clustering, durability and message-safety configuration, checked against known mistakes. Read-only: one batched read per node, every 15 minutes or on demand. Nothing is changed on a broker.';
+const DESCRIPTION = 'Known setup mistakes, checked every 15 minutes. Nothing is changed on a broker.';
 
 /** Why no finding is listed: the filter hides them, or nothing was found (which is not proof of a sound setup). */
 function NoFindings({
@@ -67,7 +66,7 @@ function UnreviewedNodes({ review: v, unreviewed }: Readonly<{ review: Review; u
       description={
         v.clusterEvaluated
           ? 'Cluster-wide rules still ran: every live node answered.'
-          : 'Cluster-wide rules — quorum, version skew — were not evaluated, because a live node did not answer. Its earlier findings are kept and marked as not re-checked.'
+          : 'Cluster-wide rules, such as quorum and version skew, were not evaluated. Earlier findings are marked as not re-checked.'
       }
     >
       <DescriptionList
@@ -93,7 +92,10 @@ function ReviewSummary({ review: v }: Readonly<{ review: Review }>) {
   const tone = v.open.critical > 0 ? 'danger' : v.open.warning > 0 ? 'warning' : 'neutral';
   const notes = [
     v.notice,
-    v.clusterEvaluated ? null : 'Cluster-wide rules were not evaluated, because a live node did not answer.',
+    // Said under the nodes that did not answer, when they are listed.
+    v.clusterEvaluated || v.nodes.some((n) => !n.reviewed)
+      ? null
+      : 'Cluster-wide rules were not evaluated, because a live node did not answer.',
     v.accepted > 0 ? `${plural(v.accepted, 'finding')} accepted as a known risk.` : null,
   ].filter((note): note is string => Boolean(note));
   return (
@@ -191,7 +193,7 @@ export function SetupReviewView() {
         <EmptyState
           kind="empty"
           title="Not reviewed yet"
-          description={`Rahdar reviews every cluster shortly after it starts and then every 15 minutes, checking ${v.rulesInCatalogue} rules — among them a single replication pair that cannot win a quorum vote, redistribution left disabled, a connector advertising localhost, and a missing dead-letter address. Run it now to see this cluster’s result.`}
+          description={`${v.rulesInCatalogue} rules run every 15 minutes. Review now to see this cluster’s result.`}
         />
       </Page>
     );
@@ -236,23 +238,18 @@ export function SetupReviewView() {
         label="Review filters"
         start={
           <>
-            <Chip.Group
+            <SegmentedControl
+              size="xs"
+              aria-label="Severity"
               value={search.severity ?? 'ALL'}
               onChange={(value) =>
                 setSearch({ severity: value === 'ALL' ? undefined : (value as SetupReviewSearch['severity']) })
               }
-            >
-              <Group gap="xs" role="radiogroup" aria-label="Severity">
-                <Chip value="ALL" size="xs">
-                  All
-                </Chip>
-                {SEVERITY_FILTERS.map((s) => (
-                  <Chip key={s} value={s} size="xs">
-                    {SEVERITY_WORDS[s]}
-                  </Chip>
-                ))}
-              </Group>
-            </Chip.Group>
+              data={[
+                { value: 'ALL', label: 'All' },
+                ...SEVERITY_FILTERS.map((s) => ({ value: s, label: SEVERITY_WORDS[s] ?? s })),
+              ]}
+            />
             <Switch
               size="xs"
               label="Hide accepted risks"

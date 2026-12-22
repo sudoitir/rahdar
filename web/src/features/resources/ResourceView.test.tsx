@@ -332,7 +332,7 @@ describe('ResourceView page structure', () => {
       const link = await screen.findByRole('link', { name: 'Subscriptions' });
       expect(link).toHaveAttribute('href', expect.stringContaining('/clusters/c1/subscriptions'));
       expect(link.parentElement).toHaveTextContent(
-        'Topics on this cluster, read live from its 2 brokers, one row for each broker that holds one. Queues and Durable subscriptions are listed under Subscriptions.',
+        'Topics, read live, one row for each broker that holds one. Queues and Durable subscriptions are under Subscriptions.',
       );
     });
 

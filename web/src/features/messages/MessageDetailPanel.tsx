@@ -106,7 +106,7 @@ function MessageBody({
       headingLevel={3}
       title="Body"
       description={
-        <Group gap="xs">
+        <Group gap="sm">
           <StatusBadge>{detected.label}</StatusBadge>
           {detected.source === 'declared' ? <span>declared by the producer</span> : null}
         </Group>
@@ -269,7 +269,7 @@ function RecordHeaders({ m }: Readonly<{ m: MessageDetailView }>) {
   const items: DescriptionItem[] = headers.map((h) => ({
     term: h.name,
     value: (
-      <Group gap="xs" wrap="nowrap">
+      <Group gap="sm" wrap="nowrap">
         <span>{h.value}</span>
         <StatusBadge>{h.encoding === 'TEXT' ? 'Text' : 'Base64'}</StatusBadge>
         {h.masked ? <StatusBadge tone="info">Masked</StatusBadge> : null}

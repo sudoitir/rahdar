@@ -47,7 +47,7 @@ type Drawer = 'adopt' | 'import' | 'export' | null;
 
 const EVALUATE: ActionVerb = { verb: 'Evaluate', past: 'Evaluated', progressive: 'Evaluating' };
 
-const LEAD = 'What this cluster should run, what each live node runs, and the apply that closes the difference.';
+const LEAD = 'What this cluster should run, and what each live node runs.';
 
 /**
  * A cluster's declared configuration on one screen (ADR-0087 D1): what it should
@@ -247,18 +247,10 @@ function DeclarePrompt({
         kind="empty"
         title="Declare what this cluster should run"
         description={
-          <Stack gap="xs">
-            <Text size="sm">
-              A declaration is the configuration Rahdar can apply over the management API and measure every live node
-              against: addresses and queues, address settings, security settings, diverts and bridges. Nothing is
-              declared for this cluster yet, so there is nothing to compare the nodes with.
-            </Text>
-            <Text size="sm">
-              Start with <b>Adopt from cluster</b> to take what the brokers run today, <b>Import XML</b> to paste a
-              broker.xml, or open a section below and add an entry. Static settings — the rest of broker.xml — cannot be
-              applied over management and are not part of a declaration.
-            </Text>
-          </Stack>
+          <>
+            Adopt what the brokers run, import a broker.xml, or add an entry below. Static settings of broker.xml cannot
+            be applied over management and are not declared.
+          </>
         }
       />
     </>

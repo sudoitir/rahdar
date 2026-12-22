@@ -358,7 +358,7 @@ describe('ConfigurationView', () => {
     expect(await screen.findAllByText('slowConsumerThreshold')).not.toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Show the 1 key it keeps as they are' }));
     expect(await screen.findByText('maxDeliveryAttempts')).toBeInTheDocument();
-    expect(screen.getByText(/as broker-1 runs it today/)).toBeInTheDocument();
+    expect(screen.getByText(/replaces the whole entry: what broker-1 runs today/)).toBeInTheDocument();
 
     // A gap Rahdar cannot close is named with its snippet, never omitted.
     expect(screen.getByText('Emit connection and session events')).toBeInTheDocument();

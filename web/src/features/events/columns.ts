@@ -57,7 +57,8 @@ export function eventColumns(zone: string): Column<BrokerEventView>[] {
       kind: 'time',
       priority: 'essential',
     },
-    { id: 'type', header: 'Type', accessor: (e) => e.type, kind: 'code', priority: 'high' },
+    // Wide enough for the longest standard type: they share a prefix, so a cut one names nothing.
+    { id: 'type', header: 'Type', accessor: (e) => e.type, kind: 'code', priority: 'high', min: 30 },
     { id: 'family', header: 'Family', accessor: (e) => family(e.type), kind: 'status', priority: 'low' },
     {
       id: 'destination',
@@ -75,6 +76,6 @@ export function eventColumns(zone: string): Column<BrokerEventView>[] {
       wrap: true,
       priority: 'high',
     },
-    { id: 'remote', header: 'Remote', accessor: (e) => e.remoteAddress ?? '—', kind: 'code', priority: 'low' },
+    { id: 'remote', header: 'Remote', accessor: (e) => e.remoteAddress ?? '—', kind: 'code', priority: 'low', min: 17 },
   ];
 }

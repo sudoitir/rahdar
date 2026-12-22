@@ -66,7 +66,7 @@ export function kafkaDeadLetterColumns(clusterId: string): Column<DeadLetterDest
       accessor: () => 'Re-drive Copy',
       cell: (d) => createElement(RowActions, { clusterId, destination: d }),
       kind: 'status',
-      min: 22,
+      min: 24,
       priority: 'essential',
     },
   ];

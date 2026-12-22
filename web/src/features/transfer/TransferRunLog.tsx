@@ -202,7 +202,7 @@ function RunActions({
     reason: run.returnableReason ?? 'A copy on a log cannot be returned: the target keeps its records.',
   };
   return (
-    <Group gap="xs">
+    <Group gap="sm">
       {active ? (
         <PermissionGate verdict={gate} what="stopping this copy">
           <Button size="xs" variant="default" loading={stopping} disabled={gate.kind === 'blocked'} onClick={onStop}>

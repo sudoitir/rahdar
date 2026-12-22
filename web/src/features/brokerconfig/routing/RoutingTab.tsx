@@ -167,7 +167,7 @@ export function RoutingTab({
         <EmptyState
           kind="empty"
           title="Nothing to draw yet"
-          description="The builder draws this cluster's declared routing — addresses, their queues, and the diverts and bridges between them — beside what the brokers report. Nothing is declared yet, and no node has reported anything that is not. Add a queue to start, or adopt what the cluster runs from the Configuration screen."
+          description="Nothing is declared, and no node reports more. Add a queue, or adopt what the cluster runs under Configuration."
           action={addQueueButton}
         />
         {editors}

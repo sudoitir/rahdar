@@ -86,7 +86,7 @@ export function SubscriptionLifecycleActions({
 
   return (
     <Stack gap="xs">
-      <Group gap="xs">
+      <Group gap="sm">
         {pause.hidden ? null : (
           <PermissionGate
             verdict={pauseGate}

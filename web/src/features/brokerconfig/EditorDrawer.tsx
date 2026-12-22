@@ -55,7 +55,6 @@ export function EditorDrawer({
       classNames={{ title: classes.drawerTitle }}
       position="right"
       size="lg"
-      padding="md"
       closeOnEscape={closeOnEscape}
     >
       <form noValidate onSubmit={onSubmit}>
@@ -78,7 +77,7 @@ export function EditorDrawer({
             <Text size="sm" c="dimmed">
               {hint ?? ''}
             </Text>
-            <Group gap="xs">
+            <Group gap="sm">
               {secondary}
               <Button variant="default" size="xs" onClick={onClose}>
                 Cancel

@@ -89,7 +89,7 @@ function SelectionBar({
 }>) {
   return (
     <Group gap="sm" justify="space-between" role="region" aria-label={`Selected ${many}`}>
-      <Group gap="xs">
+      <Group gap="sm">
         <Text size="sm" fw="strong" role="status">
           {selectionWords(count, total, matching, allMatching, one, many)}
         </Text>
@@ -102,7 +102,7 @@ function SelectionBar({
           Clear selection
         </Button>
       </Group>
-      <Group gap="xs">{children}</Group>
+      <Group gap="sm">{children}</Group>
     </Group>
   );
 }

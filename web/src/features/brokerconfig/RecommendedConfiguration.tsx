@@ -8,6 +8,7 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Section } from '../../ui/Section.tsx';
+import classes from './Configuration.module.css';
 import { XmlBlock } from './XmlBlock.tsx';
 
 const DECLARE: ActionVerb = { verb: 'Declare', past: 'Declared', progressive: 'Declaring' };
@@ -96,15 +97,14 @@ export function RecommendedConfiguration({
     );
 
   return (
-    <Stack gap="xl">
+    <Stack gap="xxl">
       {appliable.length > 0 ? (
         <Section
           title="Rahdar can apply these"
           description={
             recommendations.seededFrom
-              ? `Each entry below is the whole setting as ${recommendations.seededFrom} runs it today, with the` +
-                ' recommended keys changed. A runtime write replaces the entry rather than merging into it, so' +
-                ' what is listed is exactly what the node will hold afterwards.'
+              ? `Each write replaces the whole entry: what ${recommendations.seededFrom} runs today, with the` +
+                ' recommended keys changed.'
               : 'No node could be read, so these entries carry only the recommended keys. Applying one would' +
                 ' replace whatever else the match holds — read a node first if you can.'
           }
@@ -114,10 +114,10 @@ export function RecommendedConfiguration({
               {appliable.map((r) => (
                 <Stack key={r.capability} gap="xs">
                   <Checkbox value={r.capability} label={r.title} />
-                  <Text size="sm" c="dimmed" ml="xl">
+                  <Text size="sm" c="dimmed" className={classes.underBox}>
                     {r.rationale}
                   </Text>
-                  <Group gap="xs" ml="xl" wrap="wrap">
+                  <Group gap="sm" className={classes.underBox} wrap="wrap">
                     <Text size="sm">
                       {r.section === 'SECURITY_SETTING' ? 'security-setting' : 'address-setting'} <Code>{r.match}</Code>
                     </Text>
@@ -128,7 +128,7 @@ export function RecommendedConfiguration({
 
                   {r.section === 'SECURITY_SETTING' && r.match ? (
                     <TagsInput
-                      ml="xl"
+                      className={classes.underBox}
                       size="xs"
                       label="Roles that get these permissions"
                       description={rolesDescription(r)}
@@ -141,11 +141,11 @@ export function RecommendedConfiguration({
                       onChange={(next) => setRoles((prev) => ({ ...prev, [r.match as string]: next }))}
                     />
                   ) : (
-                    <ValuePreview recommendation={r} ml />
+                    <ValuePreview recommendation={r} />
                   )}
 
                   {r.manualSnippet ? (
-                    <Text size="sm" c="dimmed" ml="xl">
+                    <Text size="sm" c="dimmed" className={classes.underBox}>
                       Its verdict only reaches Rahdar once the broker-plugin below is installed too.
                     </Text>
                   ) : null}
@@ -206,7 +206,7 @@ export function RecommendedConfiguration({
  * changes, and behind one disclosure the keys it writes back as they are. The broker answers in its own
  * order, which would bury the one key this is about among seventeen it is not changing.
  */
-function ValuePreview({ recommendation, ml }: Readonly<{ recommendation: ConfigRecommendationView; ml?: boolean }>) {
+function ValuePreview({ recommendation }: Readonly<{ recommendation: ConfigRecommendationView }>) {
   const [open, { toggle }] = useDisclosure(false);
   const byKey = ([a]: [string, unknown], [b]: [string, unknown]) => a.localeCompare(b);
   const entries = Object.entries(recommendation.values);
@@ -215,7 +215,7 @@ function ValuePreview({ recommendation, ml }: Readonly<{ recommendation: ConfigR
   if (entries.length === 0) return null;
   const keptLabel = `${kept.length} key${kept.length === 1 ? '' : 's'} it keeps as they are`;
   return (
-    <Stack gap="xs" ml={ml ? 'xl' : undefined}>
+    <Stack gap="xs" align="flex-start" className={classes.underBox}>
       {changed.map(([key, value]) => (
         <ValueLine key={key} name={key} value={value} changed />
       ))}
@@ -239,7 +239,7 @@ function ValuePreview({ recommendation, ml }: Readonly<{ recommendation: ConfigR
 
 function ValueLine({ name, value, changed }: Readonly<{ name: string; value: unknown; changed: boolean }>) {
   return (
-    <Group gap="xs" wrap="wrap">
+    <Group gap="sm" wrap="wrap">
       <Text size="sm" c={changed ? undefined : 'dimmed'} fw={changed ? 600 : undefined}>
         {name}
       </Text>

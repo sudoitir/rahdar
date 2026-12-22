@@ -56,14 +56,13 @@ export function AdoptionSuggestion({
     <Section variant="card" title="Adopt what this cluster runs as revision 1">
       <Stack gap="sm">
         <Text size="sm">
-          This cluster was registered without adopting its configuration. {live.length} live node
-          {live.length === 1 ? '' : 's'} can be read. Adopting declares what they run today, so the first revision
-          starts in sync and every later change shows as a difference from it. Nothing is written to a broker.
+          Declares what the {live.length === 1 ? 'live node runs' : `${live.length} live nodes run`} today, so every
+          later change shows as a difference. Nothing is written to a broker.
         </Text>
 
         {/* The result's room is held while the nodes are read, so what is below the card does not move. */}
         <div aria-live="polite" className={classes.reading}>
-          {adopt.isPending ? <LoadingState label="Reading the live nodes" blockSize="10rem" /> : null}
+          {adopt.isPending ? <LoadingState label="Reading the live nodes" blockSize="7rem" /> : null}
           {adopt.isError ? (
             <Stack gap="xs">
               <ErrorState variant="inline" error={adopt.error} onRetry={() => read()} />
@@ -99,7 +98,7 @@ export function AdoptionSuggestion({
           </Button>
           <Popover width="22.5rem" position="bottom-start" withArrow shadow="md">
             <Popover.Target>
-              <Button variant="subtle" size="compact-sm">
+              <Button variant="subtle" size="xs">
                 Why does Rahdar not do this for me?
               </Button>
             </Popover.Target>

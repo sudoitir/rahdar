@@ -166,7 +166,7 @@ export function ApplyResult({
     <Stack gap="md">
       <OutcomeSummary verdict={verdict.text} verdictTone={verdict.tone} rows={outcome.nodes.map(nodeRow)} />
       {allKeys.length > 1 || alreadyCount > 0 ? (
-        <Group gap="xs" align="center" wrap="wrap">
+        <Group gap="sm" align="center" wrap="wrap">
           <Text size="sm" c="dimmed">
             Show
           </Text>

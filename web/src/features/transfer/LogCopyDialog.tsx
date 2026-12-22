@@ -185,12 +185,12 @@ function DestinationForm({
           onChange={(e) => form.setFieldValue('keepPartitions', e.currentTarget.checked)}
         />
         {blockedReason ? <Text size="sm">{blockedReason}</Text> : null}
-        <Group>
+        <Group gap="sm" justify="flex-end">
+          <Button size="xs" variant="default" onClick={onCancel}>
+            Cancel
+          </Button>
           <Button type="submit" size="xs" loading={previewing}>
             Preview
-          </Button>
-          <Button size="xs" variant="subtle" onClick={onCancel}>
-            Cancel
           </Button>
         </Group>
       </Stack>
@@ -249,7 +249,7 @@ function PreviewPanel({
               term:
                 purpose === 'REDRIVE' ? `To ${nameOf(t.topic)} · ${RESOLUTION_BASIS[basis]}` : `To ${nameOf(t.topic)}`,
               value: guessed ? (
-                <Group gap="xs" component="span">
+                <Group gap="sm" component="span">
                   {plural(t.count, 'record')}
                   <StatusBadge tone="warning">Guessed from the name</StatusBadge>
                 </Group>
@@ -343,7 +343,7 @@ function PreviewPanel({
         </Stack>
       )}
 
-      <Group>
+      <Group gap="sm">
         <Button size="xs" variant="default" onClick={onChangeDestination}>
           {purpose === 'REDRIVE' ? 'Back' : 'Change the destination'}
         </Button>

@@ -125,7 +125,7 @@ describe('Setup review', () => {
     renderView();
 
     expect(await screen.findByText('Not reviewed yet')).toBeInTheDocument();
-    expect(screen.getByText(/checking 22 rules/)).toBeInTheDocument();
+    expect(screen.getByText(/22 rules run every 15 minutes/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Review now' })).toBeEnabled();
   });
 
@@ -168,7 +168,9 @@ describe('Setup review', () => {
 
     expect(await screen.findByText('1 node not reviewed')).toBeInTheDocument();
     expect(screen.getByText(/Nothing answered at this address/)).toBeInTheDocument();
-    expect(screen.getByText(/Cluster-wide rules — quorum, version skew — were not evaluated/)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Cluster-wide rules, such as quorum and version skew, were not evaluated/),
+    ).toBeInTheDocument();
     expect(screen.getByText(/That is not proof of a sound setup/)).toBeInTheDocument();
   });
 

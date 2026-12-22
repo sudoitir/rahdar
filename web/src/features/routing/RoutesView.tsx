@@ -85,10 +85,7 @@ export function RoutesView() {
   return (
     // A contributed tab (the builder) sizes itself; the listing fills the window.
     <Page fill={!slot}>
-      <PageHeader
-        title="Routes"
-        description="What copies or takes this cluster's traffic, and what carries it to another broker."
-      />
+      <PageHeader title="Routes" description="What copies, takes or carries this cluster's messages elsewhere." />
       <Tabs value={tab} onChange={setTab}>
         <Tabs.List>
           <Tabs.Tab value="routes">Routes</Tabs.Tab>
@@ -163,7 +160,7 @@ function RoutesListing({ clusterId, hasBuilder }: Readonly<{ clusterId: string; 
             size="xs"
           />
         }
-        end={mayCreateRoute ? <CreateDivertAction clusterId={clusterId} /> : undefined}
+        primary={mayCreateRoute ? <CreateDivertAction clusterId={clusterId} /> : undefined}
       />
 
       <DataTable
