@@ -262,6 +262,9 @@ public class PagedListService {
                 throw e;
             } else if (read.failure() instanceof Error e) {
                 throw e;
+            } else {
+                // Stopped halfway: what is there would look like the whole list.
+                throw new IllegalStateException("The list of this cluster was interrupted.");
             }
         }
         if (merged.isEmpty() && firstError != null) {

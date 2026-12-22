@@ -15,15 +15,13 @@ import org.springframework.data.repository.query.Param;
  */
 public interface QueueSnapshotRepository extends JpaRepository<QueueSnapshotEntity, QueueSnapshotEntity.Key> {
 
-    List<QueueSnapshotEntity> findByClusterId(UUID clusterId);
-
     List<QueueSnapshotEntity> findByNodeId(UUID nodeId);
 
     List<QueueSnapshotEntity> findByNodeIdInAndQueueNameIn(Collection<UUID> nodeIds, Collection<String> queueNames);
 
     /**
      * Distinct addresses seen on a cluster, for reply-address pattern resolution.
-     * A projection rather than {@link #findByClusterId}: the resolver wants names
+     * A projection rather than whole rows: the resolver wants names
      * only, and a cluster's snapshot can be thousands of rows wide.
      */
     @Query("select distinct s.address from QueueSnapshotEntity s where s.clusterId = :clusterId")

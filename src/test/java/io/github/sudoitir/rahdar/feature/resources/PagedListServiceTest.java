@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Destination
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
+import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
@@ -109,7 +110,7 @@ class PagedListServiceTest {
                         nodes,
                         mock(ClusterKindStore.class),
                         Clock.systemUTC()),
-                new SharedLists());
+                new SharedLists(mock(RahdarBus.class)));
     }
 
     /** An agent that answers with these fixtures, in order. */

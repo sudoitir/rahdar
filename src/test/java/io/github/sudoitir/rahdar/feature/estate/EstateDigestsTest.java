@@ -36,6 +36,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import org.junit.jupiter.api.Test;
@@ -149,6 +150,35 @@ class EstateDigestsTest {
         now.addAndGet(EstateDigests.SERVED_FOR.toNanos());
         assertThat(digests.of(cluster)).isNotSameAs(next);
         assertThat(builds).hasValue(3);
+    }
+
+    @Test
+    void aFailedBuildNeitherReplacesAGoodDigestNorIsServedOnceItIsOld() {
+        build();
+        AtomicLong now = new AtomicLong();
+        digests.clock = now::get;
+        AtomicInteger builds = new AtomicInteger();
+        AtomicBoolean broken = new AtomicBoolean();
+        when(aggregator.rollUp(id)).thenAnswer(_ -> {
+            builds.incrementAndGet();
+            if (broken.get()) {
+                throw new IllegalStateException("cache unreadable");
+            }
+            return List.of();
+        });
+        EstateDigests.Digest good = digests.of(cluster);
+
+        broken.set(true);
+        now.addAndGet(EstateDigests.TTL.toNanos() + 1);
+        digests.of(cluster);
+        await().until(() -> builds.get() >= 2);
+        assertThat(digests.of(cluster)).isSameAs(good);
+
+        now.addAndGet(EstateDigests.SERVED_FOR.toNanos());
+        assertThat(digests.of(cluster).readable()).isFalse();
+        broken.set(false);
+        now.addAndGet(EstateDigests.TTL.toNanos() + 1);
+        assertThat(digests.of(cluster).readable()).isTrue();
     }
 
     @Test

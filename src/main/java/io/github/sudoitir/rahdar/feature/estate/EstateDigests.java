@@ -148,6 +148,7 @@ public class EstateDigests {
         boolean servable(long now) {
             return digest.isDone()
                     && !digest.isCompletedExceptionally()
+                    && digest.join().readable()
                     && now - freshUntil < SERVED_FOR.minus(TTL).toNanos();
         }
     }
@@ -224,6 +225,9 @@ public class EstateDigests {
                 turns.acquire();
                 try {
                     Digest next = buildWithoutCaller(cluster);
+                    if (!next.readable()) {
+                        return; // the last one still says more, for as long as it is served
+                    }
                     // Not put back for a cluster that was removed in the meantime.
                     held.computeIfPresent(
                             id,

@@ -133,17 +133,13 @@ public class QueueSnapshots {
     /** Every queue on every node of a cluster. */
     @Transactional(readOnly = true)
     public List<QueueSnapshot> forCluster(UUID clusterId) {
-        return repository.findByClusterId(clusterId).stream()
-                .map(QueueSnapshots::toSnapshot)
-                .toList();
+        return rows("cluster_id = ?", clusterId);
     }
 
     /** Every queue on one node. */
     @Transactional(readOnly = true)
     public List<QueueSnapshot> forNode(UUID nodeId) {
-        return repository.findByNodeId(nodeId).stream()
-                .map(QueueSnapshots::toSnapshot)
-                .toList();
+        return rows("node_id = ?", nodeId);
     }
 
     /**
