@@ -1,18 +1,92 @@
-/* The page's regions: the same geometry as the loading skeleton, so nothing moves when the figures arrive. */
+.lead {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 16rem;
+  column-gap: 3rem;
+}
 
-.root {
+.lead[data-alone] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* The rest of the cluster, on one line. */
+.quiet {
   display: flex;
-  flex-direction: column;
-  gap: var(--mantine-spacing-lg);
-  min-inline-size: 0;
+  flex-wrap: wrap;
+  gap: 0.25rem 2rem;
+  margin: 0.25rem 0 0;
+}
+
+.quiet > div {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+}
+
+.quiet dd {
+  margin: 0;
+  font-weight: var(--as-font-weight-strong);
+}
+
+.quiet dt {
+  color: var(--as-text-dimmed);
+}
+
+.dim {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
+}
+
+/* Where the rest of a list is. */
+.more {
+  display: flex;
+  gap: 1.25rem;
+  margin: 0;
+  padding-block: 0.375rem;
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
+}
+
+.more > a {
+  color: inherit;
 }
 
 .columns {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  gap: var(--mantine-spacing-lg);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem 3rem;
 }
 
-.more {
-  margin-block-start: var(--mantine-spacing-xs);
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.columns h2 {
+  margin: 0;
+  font-size: var(--mantine-h2-font-size);
+  font-weight: var(--as-font-weight-strong);
+  line-height: var(--as-list-row-h);
+}
+
+/* A list of lanes needs more room than a list of lines. */
+@container page (inline-size < 66rem) {
+  .lead {
+    column-gap: 2rem;
+  }
+
+  .columns {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+    column-gap: 2rem;
+  }
+}
+
+/* A narrow window, or 200% zoom: one column. */
+@container page (inline-size < 52rem) {
+  .lead,
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1rem;
+  }
 }

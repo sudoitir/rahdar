@@ -22,29 +22,9 @@ export function validateEstateSearch(raw: Record<string, unknown>): EstateSearch
 export interface DashboardSearch {
   /** The window of the history charts; `1h` when the URL names none. */
   range: MetricRange;
-  /** `cluster`: the charts' largest contributors. */
-  split?: 'cluster';
-  /** How the clusters are shown; cards when the URL names none. */
-  view: 'cards' | 'table';
-  /** A system id and an environment id that narrow the clusters panel only. */
-  system?: string;
-  env?: string;
-  health?: 'attention' | 'healthy';
-  /** Forces the healthy clusters open or folded, over the default of folding above 96. */
-  healthy?: 'show' | 'hide';
 }
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const SYSTEM_ID = /^[a-z][a-z0-9-]*$/;
 
 /** Reads the Dashboard's search strictly: a value it does not know is ignored, never an error. */
-export function parseDashboardSearch(raw: Record<string, unknown>): DashboardSearch {
-  const range = METRIC_RANGES.find((r) => r === raw.range) ?? '1h';
-  const out: DashboardSearch = { range, view: raw.view === 'table' ? 'table' : 'cards' };
-  if (raw.split === 'cluster') out.split = 'cluster';
-  if (typeof raw.system === 'string' && SYSTEM_ID.test(raw.system)) out.system = raw.system;
-  if (typeof raw.env === 'string' && UUID.test(raw.env)) out.env = raw.env;
-  if (raw.health === 'attention' || raw.health === 'healthy') out.health = raw.health;
-  if (raw.healthy === 'show' || raw.healthy === 'hide') out.healthy = raw.healthy;
-  return out;
-}
+export const parseDashboardSearch = (raw: Record<string, unknown>): DashboardSearch => ({
+  range: METRIC_RANGES.find((r) => r === raw.range) ?? '1h',
+});

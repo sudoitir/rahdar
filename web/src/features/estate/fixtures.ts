@@ -5,6 +5,7 @@ import type {
   EstateOverview,
   EstateSeries,
   EstateSeriesPoint,
+  EstateTopBacklog,
 } from './api.ts';
 
 /** Test builders for the Dashboard's two reads, typed by the generated schema so a field the API adds fails here. */
@@ -47,6 +48,9 @@ export function row(id: string, name: string, over: Partial<EstateClusterRow> = 
     deadLetters: { state: 'OK', count: 0, reason: null },
     firingAlerts: 0,
     needsAttention: false,
+    arriving: { perSecond: 6, state: 'OK', reason: null, atLeast: false },
+    leaving: { perSecond: 5.5, state: 'OK', reason: null, atLeast: false },
+    silentNodes: [],
     ...over,
   };
   // As the server decides it, unless a test says otherwise.
@@ -85,6 +89,48 @@ export function overview(over: Partial<EstateOverview> = {}): EstateOverview {
     recentChanges: { state: 'OK', reason: null, items: [] },
     alertingEnabled: true,
     consumerHealthEnabled: true,
+    troubled: { items: [], truncated: 0 },
+    ...over,
+  };
+}
+
+/** How a subscription stands, unless a test says otherwise: it keeps up. */
+export const STANDING: NonNullable<EstateTopBacklog['standing']> = {
+  verdict: 'HEALTHY',
+  cause: 'Keeping up with what arrives.',
+  paused: false,
+  arriving: 4,
+  leaving: 4,
+  net: 0,
+  drainEtaSeconds: null,
+};
+
+/** One of the largest backlogs, on `c1`. */
+export function backlogRow(id: string, name: string, over: Partial<EstateTopBacklog> = {}): EstateTopBacklog {
+  return {
+    cluster: { id: 'c1', name: 'prod-emea', system: 'Apache ActiveMQ Artemis' },
+    subscriptionId: id,
+    name,
+    kind: 'artemis.queue',
+    destination: name,
+    backlog: measure(9_000),
+    consumers: 2,
+    standing: STANDING,
+    ...over,
+  };
+}
+
+/** A node that stopped answering, seven minutes ago. */
+export function silentNode(name: string, over: Partial<EstateClusterRow['silentNodes'][number]> = {}) {
+  return {
+    id: `id-${name}`,
+    name,
+    state: 'NO_ANSWER' as const,
+    since: new Date(Date.now() - 7 * MINUTE - 5_000).toISOString(),
+    sinceKind: 'EXACT' as const,
+    reason: null,
+    peers: [],
+    role: null,
     ...over,
   };
 }

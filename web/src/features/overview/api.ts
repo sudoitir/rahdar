@@ -1,5 +1,6 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 
+import type { PagedView } from '../../kernel/api/paging.ts';
 import { ApiError, clusterKey, request } from '../../kernel/api/request.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 
@@ -17,6 +18,16 @@ export type OverviewNodes = Schemas['OverviewNodes'];
 export type OverviewNode = Schemas['OverviewNode'];
 export type OverviewSourceStatus = Schemas['OverviewSourceStatus'];
 export type Rate = Schemas['Rate'];
+export type SubscriptionRow = Schemas['SubscriptionView'];
+
+/** What waits on each node, by subscription. */
+export function useNodeBacklogs(clusterId: string) {
+  return useQuery({
+    queryKey: clusterKey(clusterId, 'subscriptions', { sort: '-depth', size: 200 }),
+    queryFn: () => request<PagedView<SubscriptionRow>>(`/clusters/${clusterId}/subscriptions?sort=-depth&size=200`),
+    refetchInterval: 15_000,
+  });
+}
 
 export const keys = {
   overview: (id: string) => clusterKey(id, 'overview'),

@@ -1,5 +1,5 @@
 import type { components } from '../../kernel/api/schema.d.ts';
-import { resourceId } from '../../kernel/api/resourceId.ts';
+import { nameOf, resourceId } from '../../kernel/api/resourceId.ts';
 import { ledger } from '../features.ts';
 import { figure } from '../overview.ts';
 import {
@@ -134,7 +134,7 @@ const BACKOFFICE: Row[] = [
   row('reports.nightly', 310, 1, 0, 0),
   row('exports.finance', 24, 1, 0.4, 0.4, { delivering: 5 }),
   row('documents.scan', 11, 2, 1.1, 1.1, { delivering: 4 }),
-  row('ActiveMQ.DLQ', 3, 0, 0, 0),
+  row('ActiveMQ.DLQ', 0, 0, 0, 0),
 ];
 
 /** The messages waiting on a row at an instant: level until `since`, then moving at the net rate to today's depth. */
@@ -250,8 +250,10 @@ const isDown = (node: string) => node === NODE_DOWN;
 const standsBy = (c: Cluster, node: string) => c.ledger === 'artemis' && node.endsWith('2');
 const serving = (c: Cluster) => c.nodes.filter((node) => !standsBy(c, node));
 const answering = (c: Cluster) => c.nodes.filter((node) => !isDown(node)).length;
+/** Kafka and RabbitMQ report what waits and not what moves. */
+const reportsRates = (c: Cluster) => c.ledger === 'artemis' || c.ledger === 'activemq';
 const nodeId = (c: Cluster, node: string) => `${c.id.slice(0, -4)}${c.id.slice(-1)}0${c.nodes.indexOf(node)}0`;
-const CAUSE = `${NODE_DOWN} has not answered for 7 min.`;
+const CAUSE = `${NODE_DOWN} is unreachable.`;
 const NODE_ERROR = 'Connection timed out after 5 s.';
 
 function health(c: Cluster): S['HealthView'] {
@@ -274,7 +276,8 @@ function endpoint(c: Cluster, node: string): S['NodeEndpointView'] {
     name: node,
     haRole: c.ledger !== 'artemis' ? 'STANDALONE' : backup ? 'BACKUP' : 'PRIMARY',
     state: down ? 'UNREACHABLE' : 'STARTED',
-    active: !down && !backup,
+    // The server keeps the last role of a node that no longer answers.
+    active: !backup,
     replicaSync: backup && !down ? true : null,
     version: c.version,
     versionSupport: 'SUPPORTED',
@@ -466,10 +469,10 @@ export function consumerHealth(c: Cluster): S['ConsumerHealthView'][] {
         scheduled: s.totalScheduledCount,
         paused: s.paused,
         depthSlopePerSecond: net,
-        addRate: r.add,
-        ackRate: r.ack,
-        netRate: net,
-        ackRatePerConsumer: r.consumers > 0 ? round(r.ack / r.consumers, 2) : null,
+        addRate: reportsRates(c) ? r.add : null,
+        ackRate: reportsRates(c) ? r.ack : null,
+        netRate: reportsRates(c) ? net : null,
+        ackRatePerConsumer: reportsRates(c) && r.consumers > 0 ? round(r.ack / r.consumers, 2) : null,
         drainEtaSeconds: net < 0 ? Math.round(r.depth / -net) : null,
         asOf: ago(0, 9),
         sampleSpanSeconds: 60,
@@ -483,6 +486,46 @@ export function consumerHealth(c: Cluster): S['ConsumerHealthView'][] {
 
 /** The subscriptions the server calls stalled: none of them is being consumed while messages wait. */
 const stalledRows = (c: Cluster) => consumerHealth(c).filter((h) => h.verdict === 'NO_CONSUMERS');
+
+const standing = (c: Cluster, id: string): S['SubscriptionStanding'] | null => {
+  const h = consumerHealth(c).find((x) => x.subscription === id);
+  return h
+    ? {
+        verdict: h.verdict,
+        cause: h.cause,
+        paused: h.paused,
+        arriving: h.addRate,
+        leaving: h.ackRate,
+        net: h.netRate ?? h.depthSlopePerSecond,
+        drainEtaSeconds: h.drainEtaSeconds,
+      }
+    : null;
+};
+
+/** A subscription as the estate's own lists give it. */
+export const estateRow = (c: Cluster, s: S['SubscriptionView']): S['TopBacklog'] => ({
+  cluster: refOf(c),
+  subscriptionId: s.id,
+  name: s.name,
+  kind: s.kind,
+  destination: s.destination ? nameOf(s.destination) : null,
+  backlog: { value: s.backlog.value, accuracy: s.backlog.accuracy, reason: s.backlog.reason },
+  consumers: s.totalConsumerCount,
+  standing: standing(c, s.id),
+});
+
+/** The broker that stopped answering, as the server names it. */
+const silentNodes = (c: Cluster): S['SilentNode'][] =>
+  c.nodes.filter(isDown).map((node) => ({
+    id: nodeId(c, node),
+    name: node,
+    state: 'NO_ANSWER',
+    since: iso(OUTAGE),
+    sinceKind: 'EXACT',
+    reason: null,
+    peers: [{ name: node.replace(/2$/, '1'), serving: true }],
+    role: 'BACKUP',
+  }));
 
 // ── History ────────────────────────────────────────────────────────────────
 
@@ -516,6 +559,9 @@ function valueAt(c: Cluster, metric: Metric, at: number): number {
 const minutes = (count: number, end: number) =>
   Array.from({ length: count }, (_, i) => end - (count - i) * MINUTE).filter((at) => !MISSED.includes(at));
 
+/** The clusters that report a metric: every one its backlog, some their rates. */
+const reporting = (metric: Metric) => CLUSTERS.filter((c) => metric === 'openbroker.backlog' || reportsRates(c));
+
 const pointsOf = (clusters: Cluster[], metric: Metric, times: number[]): S['SeriesPoint'][] =>
   times.map((at) => ({
     ts: iso(at),
@@ -532,16 +578,22 @@ function metricSeries(metric: Metric): S['EstateMetricSeries'] {
     unit: gauge ? 'messages' : 'messages/s',
     accuracy: gauge ? 'ESTIMATE' : 'EXACT',
     reason: gauge ? 'includes backlogs the system estimates (Apache Kafka)' : null,
-    total: pointsOf(CLUSTERS, metric, now),
-    previous: pointsOf(CLUSTERS, metric, before),
+    total: pointsOf(reporting(metric), metric, now),
+    previous: pointsOf(reporting(metric), metric, before),
     coverage: now.length / WINDOW,
     previousCoverage: before.length / WINDOW,
-    top: CLUSTERS.map((c) => {
-      const points = pointsOf([c], metric, now);
-      return { cluster: refOf(c), mean: round(sum(points.map((p) => p.value)) / points.length), points };
-    }).sort((a, b) => b.mean - a.mean),
+    top: reporting(metric)
+      .map((c) => {
+        const points = pointsOf([c], metric, now);
+        return { cluster: refOf(c), mean: round(sum(points.map((p) => p.value)) / points.length), points };
+      })
+      .sort((a, b) => b.mean - a.mean),
     others: null,
-    leftOut: [],
+    leftOut: CLUSTERS.filter((c) => !reporting(metric).includes(c)).map((c) => ({
+      cluster: refOf(c),
+      cause: 'NOT_REPORTED',
+      reason: `${c.system.name} does not report it.`,
+    })),
     leftOutTruncated: 0,
   };
 }
@@ -571,15 +623,43 @@ export function subscriptionHour(c: Cluster, id: string): S['MetricSeriesRespons
   };
 }
 
+/** What moves through a cluster now: the newest complete minute. */
+export function flowOf(c: Cluster, metric: 'openbroker.enqueued' | 'openbroker.acknowledged'): S['FlowRate'] {
+  if (!reportsRates(c))
+    return { perSecond: null, state: 'NOT_REPORTED', reason: `${c.system.name} does not report it.`, atLeast: false };
+  return {
+    perSecond: pointsOf([c], metric, [SERIES_TO - MINUTE])[0].value,
+    state: 'OK',
+    reason: null,
+    atLeast: c.nodes.some(isDown),
+  };
+}
+
+/** A cluster's own last hour of the metrics asked for. */
+export function clusterHour(c: Cluster, metrics: string[]): S['MetricSeriesResponse'] {
+  return {
+    from: iso(SERIES_TO - WINDOW * MINUTE),
+    to: iso(SERIES_TO),
+    step: 'PT1M',
+    truncated: false,
+    series: metrics.map((metric) => ({
+      metric,
+      kind: metric === 'openbroker.backlog' ? 'GAUGE' : 'RATE',
+      unit: metric === 'openbroker.backlog' ? 'messages' : 'messages/s',
+      points: pointsOf([c], metric as Metric, minutes(WINDOW, SERIES_TO)),
+    })),
+  };
+}
+
 /** A cluster's messages added over the last hour, in two-minute buckets. */
 function rateOf(c: Cluster): S['Rate'] {
   const times = minutes(WINDOW, SERIES_TO).filter((at) => (SERIES_TO - MINUTE - at) % (2 * MINUTE) === 0);
   return {
-    state: 'OK',
-    reason: null,
+    state: reportsRates(c) ? 'OK' : 'NOT_REPORTED',
+    reason: reportsRates(c) ? null : `${c.system.name} does not report messages added.`,
     windowSeconds: 3_600,
     stepSeconds: 120,
-    points: pointsOf([c], 'openbroker.enqueued', times),
+    points: reportsRates(c) ? pointsOf([c], 'openbroker.enqueued', times) : [],
   };
 }
 
@@ -589,13 +669,27 @@ export const firing: S['AlertFiringView'][] = [
   {
     seq: 9_041,
     ruleName: 'Backlog growing',
-    subjectKey: 'ledger.postings',
+    subjectKey: 'subscription:ledger.postings',
     severity: 'WARNING',
     value: 61_218,
     at: 5.2,
   },
-  { seq: 9_040, ruleName: 'Dead letters above 100', subjectKey: 'DLQ', severity: 'WARNING', value: 137, at: 2.1 },
-  { seq: 9_039, ruleName: 'Node down', subjectKey: NODE_DOWN, severity: 'CRITICAL', value: null, at: 6.6 },
+  {
+    seq: 9_040,
+    ruleName: 'Dead letters above 100',
+    subjectKey: 'subscription:DLQ',
+    severity: 'WARNING',
+    value: 137,
+    at: 2.1,
+  },
+  {
+    seq: 9_039,
+    ruleName: 'Node down',
+    subjectKey: `node:${nodeId(payments, NODE_DOWN)}`,
+    severity: 'CRITICAL',
+    value: null,
+    at: 6.6,
+  },
 ]
   .map(({ at, ...alert }) => ({
     ...alert,
@@ -734,6 +828,9 @@ function clusterRow(c: Cluster): S['ClusterRow'] {
     firingAlerts: alerts,
     stalledSubscriptions: stalled,
     needsAttention: degraded(c) || alerts > 0 || stalled > 0,
+    arriving: flowOf(c, 'openbroker.enqueued'),
+    leaving: flowOf(c, 'openbroker.acknowledged'),
+    silentNodes: silentNodes(c),
   };
 }
 
@@ -822,13 +919,7 @@ export const estateOverview: S['Overview'] = {
     truncated: 0,
   },
   topBacklogs: {
-    items: byDepth.slice(0, TOP).map(({ c, subscription: s }) => ({
-      cluster: refOf(c),
-      subscriptionId: s.id,
-      name: s.name,
-      destination: s.destination,
-      backlog: { value: s.backlog.value, accuracy: s.backlog.accuracy, reason: s.backlog.reason },
-    })),
+    items: byDepth.slice(0, TOP).map(({ c, subscription }) => estateRow(c, subscription)),
     truncated: byDepth.filter(({ subscription: s }) => (s.backlog.value ?? 0) > 0).length - TOP,
   },
   stalled: {
@@ -861,6 +952,17 @@ export const estateOverview: S['Overview'] = {
   },
   alertingEnabled: true,
   consumerHealthEnabled: true,
+  troubled: {
+    items: byDepth
+      .map(({ c, subscription }) => ({
+        ...estateRow(c, subscription),
+        alerts: firing
+          .filter((a) => a.clusterId === c.id && a.subjectKey === `subscription:${subscription.name}`)
+          .map((a) => a.seq),
+      }))
+      .filter((t) => t.alerts.length > 0 || t.standing?.verdict === 'NO_CONSUMERS'),
+    truncated: 0,
+  },
 };
 
 export const estateSubscriptions: S['EstateSubscriptionView'][] = everyRow.map(({ c, subscription }) => ({
@@ -905,6 +1007,8 @@ const activity: S['OverviewActivityItem'][] = [
     actor: change.who,
     outcome: change.outcome ? OUTCOME[change.outcome] : 'SUCCEEDED',
     path: `audit?event=${change.id}`,
+    action: change.action,
+    target: change.target,
   })),
   ...firing.map((a): S['OverviewActivityItem'] => ({
     id: `alerts:${a.seq}:fired`,
@@ -951,6 +1055,7 @@ export const paymentsOverview: S['ClusterOverviewView'] = {
     freshness: { asOf: ago(0, 4), state: 'LIVE', reason: null },
     action: { key: 'TOPOLOGY', label: 'Open Topology', path: 'topology' },
     credentialRejections: [],
+    silentNodes: silentNodes(payments),
   },
   attention: {
     state: 'OK',
@@ -1030,6 +1135,8 @@ export const paymentsOverview: S['ClusterOverviewView'] = {
       figure('unmanaged', 'Without a management URL', { path: 'topology' }),
     ],
     rate: paymentsRate,
+    arriving: flowOf(payments, 'openbroker.enqueued'),
+    leaving: flowOf(payments, 'openbroker.acknowledged'),
   },
   activity: {
     state: 'OK',

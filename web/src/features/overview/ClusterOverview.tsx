@@ -1,42 +1,45 @@
-import { Button, Text } from '@mantine/core';
-import { useParams } from '@tanstack/react-router';
+import { useMemo, type ReactNode } from 'react';
+import { Button } from '@mantine/core';
+import { Link, useParams } from '@tanstack/react-router';
 
-import { useClusterKinds } from '../../kernel/shell/useClusterSystem.ts';
+import { useClusterFiring, useClusterHour, useLaneHealth, useNodePairs } from '../../kernel/lanes/api.ts';
+import { Calm, Cause, Gaps } from '../../kernel/lanes/Cause.tsx';
+import { happeningsOf } from '../../kernel/lanes/happenings.ts';
+import { Happenings, HappeningsHead } from '../../kernel/lanes/Happenings.tsx';
+import { LaneListHead, LaneRow } from '../../kernel/lanes/LaneRow.tsx';
+import rowClasses from '../../kernel/lanes/LaneRows.module.css';
+import { clockOf, count, floorEnd, rate, readingOf, signOf } from '../../kernel/lanes/readings.ts';
+import { Signed } from '../../kernel/lanes/Signed.tsx';
+import { TroubleNotes } from '../../kernel/lanes/TroubleRows.tsx';
+import {
+  causeOf,
+  ranked,
+  silenceBegan,
+  troubleOf,
+  unwellOf,
+  type Candidate,
+  type SilentNode,
+  type Trouble,
+} from '../../kernel/lanes/trouble.ts';
+import { formatCount } from '../../kernel/metrics/axis.ts';
+import { TimeChart } from '../../kernel/metrics/TimeChart.tsx';
+import { useTitleParts } from '../../kernel/shell/pageTitle.ts';
 import { clockLabel } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
-import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { followInApp } from '../../ui/inAppNavigation.ts';
+import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
+import type { Figure } from '../../ui/overview/FigureBand.tsx';
 import { overviewHref, type OverviewLink } from '../../ui/overview/links.ts';
+import { OverviewAnchor } from '../../ui/overview/OverviewLink.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
-import { Section } from '../../ui/Section.tsx';
-import { ActivityList } from '../../ui/overview/ActivityList.tsx';
-import { AttentionList } from '../../ui/overview/AttentionList.tsx';
-import { FigureBand } from '../../ui/overview/FigureBand.tsx';
-import { HealthSummary } from '../../ui/overview/HealthSummary.tsx';
-import { OverviewAnchor } from '../../ui/overview/OverviewLink.tsx';
-import { OverviewSkeleton } from '../../ui/overview/OverviewSkeleton.tsx';
-import { DataTable } from '../../ui/table/index.ts';
-import { useClusterOverview, type ClusterOverviewView, type OverviewNode } from './api.ts';
+import { useClusterOverview, useNodeBacklogs, type ClusterOverviewView } from './api.ts';
+import { ClusterRoad } from './ClusterRoad.tsx';
 import classes from './ClusterOverview.module.css';
-import { nodeColumns } from './nodeColumns.tsx';
-import {
-  activityLinks,
-  activityRows,
-  attentionRows,
-  clusterLink,
-  healthProps,
-  sharedFigures,
-  sourceNotes,
-  systemFigures,
-} from './words.ts';
-
-const nodeKey = (node: OverviewNode) => node.id;
-
-const answeredState = (node: OverviewNode): OverviewNode =>
-  node.answered ? node : { ...node, state: 'Did not answer', tone: 'DANGER' };
+import { candidatesOf, gapsOf, placeAt, troubledOf, uncovered } from './overviewTrouble.ts';
+import { activityLinks, clusterLink, sharedFigures, sourceNotes, systemFigures } from './words.ts';
 
 /** A next step of the error state: a button that is a link, so a modified click opens a new tab. */
 function ActionLink({ link }: Readonly<{ link: OverviewLink }>) {
@@ -48,109 +51,293 @@ function ActionLink({ link }: Readonly<{ link: OverviewLink }>) {
   );
 }
 
-/**
- * The nodes the section lists beside Recent activity, worst first as the server sorts them; the rest are counted and
- * left to Topology, so a large cluster does not make the page a node list.
- */
-const NODES_SHOWN = 10;
+/** The figures the page says elsewhere: over the lane, on the lines of its nodes, or in the list of what needs the operator. */
+const SAID = new Set(['nodes', 'backlog', 'rate', 'firing-alerts', 'serving']);
 
-/** The nodes: a table, or the sentence that says why there is none. A missing list is never an empty one. */
-function Nodes({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
-  const { clusterId, health, nodes } = overview;
-  let body;
-  if (health.verdict === 'NOT_CONTACTED') {
-    body = (
-      <EmptyState
-        kind="empty"
-        title="No nodes yet"
-        description="The nodes are listed here once Rahdar reaches the cluster."
-      />
-    );
-  } else if (nodes.items.length === 0 && nodes.state !== 'OK') {
-    body = (
-      <EmptyState
-        kind="empty"
-        title="Nodes not shown"
-        description={`${nodes.reason ?? 'The nodes could not be read.'}${
-          nodes.state === 'WITHHELD' ? '' : ' They are read again with the next refresh.'
-        }`}
-      />
-    );
-  } else {
-    // A node that did not answer is listed with that state, not with the last one it reported.
-    const shown = nodes.items.slice(0, NODES_SHOWN).map(answeredState);
-    const more = nodes.truncated + nodes.items.length - shown.length;
-    body = (
-      <>
-        <DataTable
-          variant="static"
-          columnsMenu={false}
-          label="Nodes"
-          columns={nodeColumns(clusterId)}
-          data={shown}
-          rowKey={nodeKey}
-          height={{ maxRows: Math.max(1, shown.length) }}
-          empty={<EmptyState kind="empty" title="No nodes" description="This cluster has not reported a node yet." />}
-        />
-        {more > 0 ? (
-          <Text size="sm" c="dimmed" className={classes.more}>
-            and {more} more in{' '}
-            <OverviewAnchor link={clusterLink(clusterId, 'Topology', 'topology')}>Topology</OverviewAnchor>
-          </Text>
-        ) : null}
-        {nodes.reason || health.verdict === 'UNREACHABLE' ? (
-          <Text size="sm" c="dimmed" className={classes.more}>
-            {nodes.reason ?? 'No node answered, so their state is not current.'}
-          </Text>
-        ) : null}
-      </>
-    );
-  }
+function figureWords(f: Figure): ReactNode {
+  if (f.value !== null) return <Signed sign={signOf({ partial: f.atLeast })}>{f.value}</Signed>;
+  if (f.state === 'withheld') return 'Withheld';
+  return f.state === 'not-reported' ? 'Not reported' : 'Unavailable';
+}
+
+/** The figures beside the lane's own three, on one quiet line; a figure that says nothing is wrong by being 0 is left out. */
+function QuietFigures({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
+  const figures = [
+    ...sharedFigures(overview).filter((f) => {
+      if (SAID.has(f.key)) return false;
+      if (f.key !== 'dead-letters') return true;
+      // Dead letters are news when there are some.
+      return f.state !== 'not-reported' && f.value !== '0';
+    }),
+    ...systemFigures(overview).filter((f) => !SAID.has(f.key) && f.value !== '0'),
+  ];
   return (
-    <Section title="Nodes" description={`${health.nodes.answered} of ${health.nodes.total} answered`}>
-      {body}
-    </Section>
+    <dl className={classes.quiet}>
+      {figures.map((f) => (
+        <div key={f.key}>
+          <dd title={f.value === null ? (f.reason ?? undefined) : undefined}>{figureWords(f)}</dd>
+          <dt>{f.label.toLowerCase()}</dt>
+        </div>
+      ))}
+    </dl>
   );
 }
 
-function Loaded({ overview }: Readonly<{ overview: ClusterOverviewView }>) {
-  const { clusterId, attention, activity, system } = overview;
-  const own = systemFigures(overview);
-  const shared = sharedFigures(overview);
-  const rows = attentionRows(clusterId, attention.items);
+const ADDED = 'openbroker.enqueued';
+const TAKEN = 'openbroker.acknowledged';
+const WAITING = 'openbroker.backlog';
+
+/** The cluster's last hour: what came in and went out, or, where the system reports no rates, what waited. */
+function LastHour({
+  overview,
+  height,
+  silent,
+}: Readonly<{ overview: ClusterOverviewView; height: number; silent: SilentNode | undefined }>) {
+  const { clusterId, figures } = overview;
+  const { state, reason } = figures.arriving;
+  const rates = state !== 'NOT_REPORTED' || figures.leaving.state !== 'NOT_REPORTED';
+  const refused = state === 'RESTRICTED';
+  const hour = useClusterHour(clusterId, rates ? [ADDED, TAKEN] : [WAITING], !refused);
+  const { data } = hour;
+  const at = silent?.since ? Date.parse(silent.since) : null;
+  let body;
+  if (refused) body = <p className={classes.dim}>{reason}</p>;
+  else if (data) {
+    const partial = figures.arriving.atLeast || figures.leaving.atLeast;
+    const [arriving, leaving] = [data.values[ADDED] ?? [], data.values[TAKEN] ?? []];
+    body = (
+      <TimeChart
+        label={rates ? 'Messages in and out a second, last hour' : 'Messages waiting, last hour'}
+        height={height}
+        times={data.times}
+        format={rates ? rate : formatCount}
+        fromZero
+        between={rates}
+        mark={
+          at !== null && at >= data.times[0]
+            ? { at, label: `${silent!.name} ${silenceBegan(silent!.sinceKind)}` }
+            : undefined
+        }
+        series={
+          rates
+            ? [
+                { key: 'in', label: 'In', values: arriving, end: floorEnd(arriving, partial), weight: 'quiet' },
+                { key: 'out', label: 'Out', values: leaving, end: floorEnd(leaving, partial), weight: 'strong' },
+              ]
+            : [{ key: 'waiting', label: '', values: data.values[WAITING] ?? [], weight: 'strong' }]
+        }
+      />
+    );
+  } else if (hour.isError) body = <ErrorState error={hour.error} onRetry={() => void hour.refetch()} />;
+  else body = <div style={{ blockSize: height }} aria-busy />;
   return (
-    <div className={classes.root}>
-      <HealthSummary
-        {...healthProps(clusterId, overview.health, {
-          rows,
-          more: attention.truncated,
-          complete: attention.state === 'OK',
-        })}
-      />
-      <AttentionList
-        rows={rows}
-        more={attention.truncated}
-        complete={attention.state === 'OK'}
-        notes={sourceNotes(attention.sources)}
-      />
-      <Section title="Key figures">
-        <FigureBand label="Key figures" figures={shared} />
-      </Section>
-      {own.length > 0 ? (
-        <Section title={`${system.name} figures`}>
-          <FigureBand label={`${system.name} figures`} figures={own} alignWith={shared} />
-        </Section>
-      ) : null}
-      <div className={classes.columns}>
-        <ActivityList
-          rows={activityRows(clusterId, activity.items)}
-          complete={activity.state === 'OK'}
-          notes={sourceNotes(activity.sources)}
-          links={activityLinks(clusterId, activity.sources)}
+    <section aria-labelledby="overview-hour">
+      <h2 id="overview-hour">{rates ? 'Messages a second' : 'Messages waiting'}</h2>
+      {body}
+    </section>
+  );
+}
+
+/** How many of the largest backlogs the page lists. */
+const LISTED = 14;
+/** How many lines of what happened the page has room for, and the chart above a full list of them. */
+const HAPPENED = 7;
+const CHART = 180;
+/** How many lines of trouble stand beside the lane; past them the alerts and the health have their own pages. */
+const NOTED = 6;
+
+/** The largest backlogs that nothing above has said, each with its lane. */
+function Backlogs({
+  clusterId,
+  candidates,
+  troubles,
+  listing,
+  whole,
+}: Readonly<{
+  clusterId: string;
+  candidates: readonly Candidate[];
+  troubles: Trouble[];
+  listing: ReturnType<typeof useNodeBacklogs>;
+  /** Whether every node answered, so that an empty list is an answer. */
+  whole: boolean;
+}>) {
+  const said = new Set(troubles.map((t) => t.key));
+  const waiting = candidates.filter((s) => s.stand.waiting !== 0 && !said.has(`${clusterId}:${s.id}`));
+  const shown = waiting.slice(0, LISTED);
+  const left = Math.max(0, waiting.length - shown.length);
+  let empty;
+  if (listing.isError) {
+    empty = <ErrorState error={listing.error} onRetry={() => void listing.refetch()} />;
+  } else if (shown.length === 0 && !listing.isPending) {
+    empty = <p className={classes.dim}>{whole ? 'Nothing else waits.' : 'Nothing else is known to wait.'}</p>;
+  }
+  return (
+    <section aria-labelledby="overview-waiting">
+      <div className={rowClasses.rows} data-form="lanes">
+        <LaneListHead
+          title={<h2 id="overview-waiting">{troubles.some((t) => t.lane) ? 'Also waiting' : 'Largest backlogs'}</h2>}
         />
-        <Nodes overview={overview} />
       </div>
-    </div>
+      <ul className={rowClasses.rows} data-form="lanes">
+        {shown.map(({ id, name, destination, estimate, stand }) => (
+          <LaneRow
+            key={id}
+            name={name}
+            beside={destination && `on ${destination}`}
+            to={`/clusters/${clusterId}/subscriptions`}
+            search={{ subscription: id }}
+            reading={readingOf(stand, 'quiet')}
+            sign={signOf({ estimate })}
+            clock={stand.verdict === undefined ? undefined : clockOf(stand)}
+          />
+        ))}
+      </ul>
+      {empty}
+      {left > 0 ? (
+        <p className={classes.more}>
+          <Link to={`/clusters/${clusterId}/subscriptions`} search={{ sort: '-depth' } as never}>
+            {/* The listing holds the largest of them; how many more wait past it is not known. */}
+            {count(left)}
+            {listing.data?.hasNext ? '+' : ''} more
+          </Link>
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+/** What needs the operator besides the cause. */
+function NeedsYou({ clusterId, items }: Readonly<{ clusterId: string; items: Trouble[] }>) {
+  const left = items.length - NOTED;
+  return (
+    <section aria-label="Needs you">
+      <TroubleNotes items={left > 1 ? items.slice(0, NOTED) : items} />
+      {left > 1 ? (
+        <p className={classes.more}>
+          <Link to={`/clusters/${clusterId}/alerts`}>{count(left)} more</Link>
+        </p>
+      ) : null}
+    </section>
+  );
+}
+
+function Loaded({ overview, name }: Readonly<{ overview: ClusterOverviewView; name: string }>) {
+  const { clusterId, health, activity, attention, figures } = overview;
+  const judged = useLaneHealth(clusterId);
+  const listing = useNodeBacklogs(clusterId);
+  const alertsOff = figures.shared.some((f) => f.key === 'firing-alerts' && f.accuracy === 'NOT_REPORTED');
+  const firing = useClusterFiring(clusterId, !alertsOff);
+  const alerts = firing.data?.data ?? [];
+  const topology = useNodePairs(clusterId);
+  const pairs = topology.data?.nodes ?? [];
+  const rows = listing.data?.data;
+  const candidates = useMemo(() => candidatesOf(rows ?? [], judged.data?.data ?? []), [rows, judged.data]);
+  const cluster = troubledOf(overview, name, candidates, pairs);
+  const named = troubleOf([cluster], alerts);
+  const troubles = ranked([...named, ...uncovered(overview, named)]);
+  const cause = causeOf(troubles);
+  const rest = troubles.filter((t) => t !== cause);
+  const { answered, total } = health.nodes;
+  const backlog = figures.shared.find((f) => f.key === 'backlog');
+  // Read from some nodes, or without a subscription whose backlog nobody knows, a total is a floor; otherwise the
+  // system's own estimate.
+  const floor = answered < total || candidates.some((c) => c.stand.waiting === null);
+  // Refused to this account, which the page says as that and not as a failure.
+  const alertsWithheld = attention.sources.some((s) => s.id === 'alerts' && s.state === 'WITHHELD');
+  const incomplete = attention.state !== 'OK' || firing.isError;
+  const unwell =
+    unwellOf(cluster) ??
+    (incomplete ? { words: `What needs attention on ${name} is not all known`, tone: 'warning' as const } : undefined);
+  const silent = health.silentNodes[0];
+  const happened = happeningsOf({
+    alerts,
+    clusters: [cluster],
+    changes: activity.items
+      .filter((i) => i.kind !== 'ALERT_FIRED' || firing.isError)
+      .map((i) => ({
+        id: i.id,
+        at: i.at,
+        kind: i.kind === 'CHANGE' ? ('change' as const) : ('event' as const),
+        action: i.action,
+        subject: i.target,
+        words: i.words,
+        actor: i.actor,
+        outcome: i.outcome,
+        ...placeAt(clusterId, i.path ?? 'events'),
+      })),
+  }).slice(0, HAPPENED);
+  const settings = health.action?.key === 'CONNECTION_SETTINGS' ? health.action : undefined;
+  return (
+    <>
+      <div>
+        {cause ? (
+          <Cause trouble={cause} />
+        ) : (
+          <Calm unwell={unwell} beside={`${answered} of ${total} nodes answer, read at ${clockLabel(overview.asOf)}`}>
+            {`${name} is healthy.`}
+          </Calm>
+        )}
+        <Gaps
+          said={gapsOf(overview, candidates, {
+            listing: listing.isError,
+            health: judged.isError,
+            alerts: firing.isError && !alertsWithheld,
+            pairs: topology.isError,
+          })}
+        >
+          {settings ? <OverviewAnchor link={clusterLink(clusterId, settings.label, settings.path)} /> : null}
+        </Gaps>
+      </div>
+      <div className={classes.lead} data-alone={rest.length === 0 || undefined}>
+        <div>
+          <ClusterRoad
+            clusterId={clusterId}
+            pairs={pairs}
+            nodes={overview.nodes}
+            silentNodes={health.silentNodes}
+            subscriptions={rows ?? []}
+            some={listing.data?.hasNext}
+            worst={troubles.find((t) => t.lane?.waiting)}
+            arriving={figures.arriving.perSecond ?? null}
+            leaving={figures.leaving.perSecond ?? null}
+            without={figures.arriving.state === 'NOT_REPORTED' ? undefined : 'Rates unknown'}
+            rateSign={signOf({ partial: figures.arriving.atLeast || figures.leaving.atLeast })}
+            sign={signOf({ partial: backlog?.atLeast && floor, estimate: backlog?.accuracy === 'ESTIMATE' })}
+            waiting={backlog?.value ?? null}
+            waitingWord={answered < total ? `waiting, from ${answered} of ${total} nodes` : 'waiting'}
+          />
+          <QuietFigures overview={overview} />
+        </div>
+        {rest.length > 0 ? <NeedsYou clusterId={clusterId} items={rest} /> : null}
+      </div>
+      <div className={classes.columns}>
+        <Backlogs
+          clusterId={clusterId}
+          candidates={candidates}
+          troubles={troubles}
+          listing={listing}
+          whole={answered === total}
+        />
+        <div className={classes.side}>
+          <LastHour
+            overview={overview}
+            // The column ends with the list beside it: what the shorter history leaves, the chart takes.
+            height={CHART + (HAPPENED - happened.length) * 32}
+            silent={silent}
+          />
+          <section aria-labelledby="overview-happened">
+            <HappeningsHead id="overview-happened" />
+            {activity.state === 'OK' ? null : <p className={classes.dim}>{sourceNotes(activity.sources).join(' ')}</p>}
+            <Happenings items={happened} complete={activity.state === 'OK'} />
+            <p className={classes.more}>
+              {activityLinks(clusterId, activity.sources).map((link) => (
+                <OverviewAnchor key={link.to} link={link} />
+              ))}
+            </p>
+          </section>
+        </div>
+      </div>
+    </>
   );
 }
 
@@ -163,22 +350,21 @@ export function ClusterOverview() {
   // Times in the page are shown in the display zone, and repainted when it changes.
   useDisplayZone();
   const query = useClusterOverview(clusterId);
-  const systemName = useClusterKinds(clusterId)?.system?.name;
+  const { cluster } = useTitleParts();
   const { data, error, isPending, isError, errorUpdatedAt, refetch, isFetching } = query;
 
   if (isPending) {
     return (
       <Page>
-        {/* The subtitle's line is held, so the page does not move when it arrives. */}
-        <PageHeader title="Overview" meta={'\u00a0'} />
-        <OverviewSkeleton systemName={systemName} />
+        <PageHeader title="Overview" />
+        <LoadingState label="Loading the cluster's overview" blockSize="48rem" />
       </Page>
     );
   }
   if (isError && !data) {
     return (
       <Page>
-        <PageHeader title="Overview" meta={'\u00a0'} />
+        <PageHeader title="Overview" />
         <ErrorState
           error={error}
           onRetry={() => void refetch()}
@@ -197,7 +383,7 @@ export function ClusterOverview() {
   if (!data) return null;
   return (
     <Page>
-      <PageHeader title="Overview" meta={`${data.system.name} · as of ${clockLabel(data.asOf)}`} />
+      <PageHeader title="Overview" />
       {isError ? (
         <Notice
           tone="warning"
@@ -212,7 +398,7 @@ export function ClusterOverview() {
           {clockLabel(data.asOf)}.
         </Notice>
       ) : null}
-      <Loaded overview={data} />
+      <Loaded overview={data} name={cluster ?? data.system.name} />
     </Page>
   );
 }

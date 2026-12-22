@@ -6,65 +6,50 @@ description: See what needs attention across every broker, compare clusters side
 
 # The Dashboard
 
-The Dashboard is the first page. It tells you which cluster to open first, whether you run one broker or twenty. It is read from what Rahdar's scrape already stored, so opening it never sends a request to a broker. It refreshes every 15 seconds while the tab is visible, and says when it was last updated.
+The Dashboard is the first page. It tells you which cluster to open first, whether you run one broker or twenty. It is read from what Rahdar's scrape already stored, so opening it never sends a request to a broker. It refreshes every 15 seconds while the tab is visible.
 
 Everything on it is limited to what you may see. A cluster you have no access to is not named anywhere on the page. The totals and lists count only the subscriptions and destinations you may read.
 
-## Needs attention
+## What it opens with
 
-The first list holds what needs someone now:
+One sentence names the worst thing first: a critical cluster such as a split brain, then a node that does not answer, then a subscription. "payments-b2 has not answered for 7 min" is exact. "for at least 7 min" means Rahdar found the node silent and did not see it begin. The name opens the place to look.
 
-- **Alerts firing** on a cluster, with the count. *Open* goes to Alerts for that cluster.
-- **Unreachable** clusters, where no node answers, with when they were last seen.
-- **Degraded** or critical clusters that still answer, with the cause in words.
-- **Approvals** waiting for you to decide. *Open* goes to the held operation.
+"All 4 clusters are healthy." appears only after every cluster was read and found well. What could not be read, is withheld from you or was left out is said in small words under the sentence.
 
-"Nothing needs attention" appears only after every cluster was read. If a cluster could not be read, the list says which one instead.
+## The lanes
 
-## Totals
+Every row is a lane: messages arrive at its start, wait in the middle and leave at its end. The middle is a scale of powers of ten, so each step is ten times the one before it.
 
-Seven tiles show the estate in figures:
+- The large lane is the troubled subscription that grows fastest.
+- The rows under it are the others that need you: an alert fires on them, or messages wait and nobody takes them.
+- **Clusters** has a lane for each cluster, with what comes in and goes out a second, what waits, and how many nodes answer. Dots in place of a rate mean that the system reports none.
 
-| Tile | What it counts |
+In a narrow window, or at 200% zoom, a row takes two lines and keeps every figure.
+
+## How sure a figure is
+
+| It reads | It means |
 | --- | --- |
-| **Clusters** | The clusters you may see, with how many are OK, Degraded, Critical, Unknown or Unreachable. |
-| **Nodes reachable** | Nodes that answered, "11 of 12", and how many did not. |
-| **Backlog** | Messages waiting across your subscriptions. |
-| **In flight** | Messages delivered and not yet acknowledged. |
-| **Consumers** | Consumers attached across the clusters. |
-| **Dead letters** | Messages sitting in dead-letter destinations. |
-| **Firing alerts** | Alerts firing now, and in how many clusters. It reads *Off* when alerting is turned off, and *Withheld* when you lack the `alert:read` permission. |
+| **12,400** | Exact. |
+| **≈ 12,400** | An estimate, such as Kafka lag. |
+| **≥ 12,400** | At least this many: a node that does not answer is left out. |
+| **Unavailable**, **Unknown** | It could not be read. It is never written as 0. |
+| **Withheld** | Your account may not read all of it. |
 
-Each figure says whether it is **exact** or an **estimate**, and why. A total is an estimate when a cluster could not be read, or when a backlog is itself an estimate (a Kafka group with a partition that has no committed offset). An estimate is marked with ≈ and has a line under it that starts "Estimate:" with the reason. A figure that cannot be read reads *Unavailable*, never 0.
+A figure with a dotted line under it opens its reason.
 
-A system that does not report a figure is named under it, not counted as zero. In flight prints "Excludes N clusters whose system does not report messages in flight", and Dead letters prints "Excludes N clusters whose system keeps no default dead-letter destinations".
+## Over time
 
-## Clusters
+**Messages a second** and **Messages waiting** cover the range you choose, from 15 minutes to 7 days. "3 of 4 clusters" opens the names of the clusters left out, each with its reason. The line of waiting messages ends on the current total only when both count the same clusters. A hatched stretch has no samples.
 
-Clusters are grouped by system. Each row shows:
+## Also waiting, and what happened
 
-- health, with its cause;
-- nodes reachable out of the total;
-- backlog;
-- messages in flight;
-- consumers;
-- dead letters, where the system has them;
-- alerts firing;
-- a one-hour sparkline of messages added.
-
-A cluster whose last read is old keeps its figures, marked stale with their age. The sparkline leaves a gap where Rahdar has no samples. It is withheld if you may read only some of the cluster's subscriptions, because a cluster's rate cannot be split by queue.
-
-## Top backlogs, stalled subscriptions, recent changes
-
-The Dashboard also shows three lists:
-
-- **Top backlogs** lists the deepest subscriptions across every cluster.
-- **Stalled subscriptions** lists those whose consumers stopped taking messages, or that have messages and no consumers.
-- **Recent changes** lists the latest audited operations, from the clusters whose audit you may read. Each entry opens that event in its cluster's audit.
+- **Also waiting** lists the largest backlogs that no lane above shows, and how each stands: growing, clearing, paused or steady.
+- **What happened** lists alerts, silent nodes and people's changes, newest first. A change opens in its cluster's audit.
 
 ## Find across clusters
 
-Press **⌘ K** / **Ctrl K** on any page, or **Find across clusters** on the Dashboard, and type at least two characters. The search covers every destination (topics, addresses, exchanges) and subscription (queues, groups) on the clusters you can see. New names appear within a minute of being created.
+Press **⌘ K** / **Ctrl K** on any page and type at least two characters. The search covers every destination (topics, addresses, exchanges) and subscription (queues, groups) on the clusters you can see. New names appear within a minute of being created.
 
 ## The estate's Subscriptions
 
