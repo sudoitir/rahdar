@@ -219,7 +219,7 @@ it honest.
 | `Lane`, `WideLane`, `LaneAxis` | What arrives, waits and leaves, on one scale. |
 | `NodeGlyph` | A node as a tile: full, an outline or crossed out, with its words beside it. |
 | `Stat` | A labelled figure in tabular numerals; `null` reads Unavailable with its reason, never 0. |
-| `DescriptionList` | Terms and values in a native description list, never a key and value table. |
+| `DescriptionList` | Terms and values in a native description list, never a key and value table; `aligned` where a page stacks several. |
 | `FieldRow` | Fields that belong on one line keep their input boxes aligned. |
 | `ConfirmDialog` | States the consequence first and names the action on its button; `danger` renders `HoldToConfirm`. |
 | `HoldToConfirm` | An irreversible action is armed by pressing and holding. |

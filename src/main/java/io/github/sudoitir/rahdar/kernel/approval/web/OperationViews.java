@@ -226,7 +226,13 @@ public final class OperationViews {
             String reason,
 
             @Schema(requiredMode = REQUIRED, description = "Pins what this shows. Send it to run the operation.")
-            String etag) {
+            String etag,
+
+            @Schema(
+                    nullable = true,
+                    description = "How many open requests it cancels, because it deletes the last approval policy. Null"
+                            + " for every other change.")
+            Integer cancelsRequests) {
 
         static OperationPlanView of(OperationTypes.Plan p) {
             return new OperationPlanView(
@@ -240,7 +246,8 @@ public final class OperationViews {
                     p.decision().outcome(),
                     HeldPolicyView.of(p.decision().policy()),
                     p.decision().reason(),
-                    p.etag());
+                    p.etag(),
+                    p.cancelsRequests());
         }
     }
 }

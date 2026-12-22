@@ -1,5 +1,6 @@
 import { alertingFeature } from '../features/alerting/feature.ts';
 import { apitokensFeature } from '../features/apitokens/feature.ts';
+import { approvalsFeature } from '../features/approvals/feature.ts';
 import { auditFeature } from '../features/audit/feature.ts';
 import { bulkFeature } from '../features/bulk/feature.ts';
 import { brokerconfigFeature } from '../features/brokerconfig/feature.ts';
@@ -60,6 +61,7 @@ export const FEATURES: RahdarFeature[] = [
   eventsFeature,
   auditFeature,
   securityFeature,
+  approvalsFeature,
   governanceFeature,
   identityLocalFeature,
   apitokensFeature,

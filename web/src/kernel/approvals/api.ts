@@ -14,6 +14,9 @@ export type HeldDecision = Schemas['HeldDecisionRequest'];
 export type HeldState = HeldOperationSummary['state'];
 export type GateStatus = Schemas['GateStatusView'];
 
+/** What the gate's status calls the policies that are part of the product; any other provider is a plugin. */
+export const BUILT_IN_PROVIDER = 'builtin';
+
 /** Whose requests a list shows: the caller's own, or those waiting for the caller's decision. */
 export type HeldScope = 'MINE' | 'DECIDABLE';
 

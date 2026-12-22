@@ -1,0 +1,144 @@
+/* The way back to the list, before a policy's name. */
+.parent {
+  color: var(--as-text-dimmed);
+  text-decoration: none;
+}
+
+.parent:hover {
+  color: var(--as-text);
+}
+
+/* What is true here in one sentence, before any table: whether changes wait, and for whom. */
+.lead {
+  margin: 0;
+  max-inline-size: 70ch;
+  font-size: var(--mantine-font-size-lg);
+  font-weight: var(--as-font-weight-medium);
+}
+
+.leadMore {
+  color: var(--as-text-dimmed);
+  font-weight: var(--as-font-weight-regular);
+}
+
+/* The policies to start from, side by side while they keep a readable width. */
+.starts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: var(--mantine-spacing-md);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.start {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  block-size: 100%;
+  padding: var(--mantine-spacing-md);
+  border: var(--as-border-w) solid var(--as-border-strong);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-surface-raised);
+  color: var(--as-text);
+  text-decoration: none;
+  transition: background-color var(--as-duration-fast) var(--as-ease-out);
+}
+
+.start:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .start:hover {
+    border-color: var(--as-accent);
+    background: var(--as-row-hover);
+  }
+}
+
+.startTitle {
+  font-weight: var(--as-font-weight-strong);
+}
+
+.startAbout {
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}
+
+/* The form, with what it adds up to beside it; below it where the two would squeeze each other. */
+.writing {
+  display: grid;
+  grid-template-columns: minmax(0, 40rem) minmax(16rem, 22rem);
+  gap: var(--mantine-spacing-xxl);
+  align-items: start;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xl);
+  min-inline-size: 0;
+}
+
+.sum {
+  position: sticky;
+  inset-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-md));
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+  min-inline-size: 0;
+  padding: var(--mantine-spacing-lg);
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-surface-raised);
+}
+
+@container page (max-width: 56rem) {
+  .writing {
+    grid-template-columns: minmax(0, 40rem);
+  }
+
+  .sum {
+    position: static;
+  }
+}
+
+/* Two short choices, no wider than what they hold needs. */
+.versions {
+  max-inline-size: 28rem;
+}
+
+.name {
+  display: inline-block;
+}
+
+.kinds {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  margin-block: var(--mantine-spacing-xs);
+}
+
+.actions {
+  margin: 0;
+  padding-inline-start: var(--mantine-spacing-lg);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.gaps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  margin: 0;
+  padding: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+  list-style: none;
+}
+
+/* What the server says of the change as it stands holds its line, so an answer moves nothing. */
+.verdict {
+  display: block;
+  min-block-size: 3rem;
+}

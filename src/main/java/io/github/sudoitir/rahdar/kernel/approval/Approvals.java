@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.kernel.gate.HeldEvent;
 import io.github.sudoitir.rahdar.kernel.gate.HeldOperationView;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.gate.Vote;
+import io.github.sudoitir.rahdar.kernel.security.ApproverHeadcount;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
@@ -55,6 +56,7 @@ public class Approvals {
     private final RequestPolicies policies;
     private final UngatedReplicas ungated;
     private final ScopeHierarchy clusters;
+    private final ApproverHeadcount headcount;
 
     Approvals(
             HeldStore store,
@@ -69,7 +71,8 @@ public class Approvals {
             ApproverPools pool,
             RequestPolicies policies,
             UngatedReplicas ungated,
-            ScopeHierarchy clusters) {
+            ScopeHierarchy clusters,
+            ApproverHeadcount headcount) {
         this.store = store;
         this.approvers = approvers;
         this.providers = providers;
@@ -83,6 +86,7 @@ public class Approvals {
         this.policies = policies;
         this.ungated = ungated;
         this.clusters = clusters;
+        this.headcount = headcount;
     }
 
     /** Which requests a listing shows. */
@@ -134,6 +138,8 @@ public class Approvals {
      *
      * @param ungatedReplicas how many live instances run a release that does not know the policies that decide, and so
      *     runs changes without approval; 0 while a plugin decides
+     * @param policyApprovers while nothing decides, how many people could approve what a first policy would hold,
+     *     counted as creating it counts them; null otherwise, when {@code approvers} says who may
      */
     public record Status(
             boolean armed,
@@ -143,7 +149,8 @@ public class Approvals {
             boolean enforcing,
             int approvers,
             boolean quorate,
-            int ungatedReplicas) {}
+            int ungatedReplicas,
+            Integer policyApprovers) {}
 
     public Page list(Scope scope, Collection<HeldState> states, UUID before, int limit) {
         RahdarPrincipal me = principal();
@@ -205,7 +212,7 @@ public class Approvals {
                     .map(pool::holding)
                     .orElse(0);
             return new Status(
-                    true, null, false, breakGlass.active(), true, approvers, approvers >= ApproverPool.QUORUM, 0);
+                    true, null, false, breakGlass.active(), true, approvers, approvers >= ApproverPool.QUORUM, 0, null);
         }
         int approvers = armed.map(Armed::approverPermission).map(pool::holding).orElse(0);
         return new Status(
@@ -216,7 +223,8 @@ public class Approvals {
                 armed.map(providers::enforcing).orElse(false),
                 approvers,
                 approvers >= ApproverPool.QUORUM,
-                armed.filter(Armed::builtIn).isPresent() ? ungated.live().size() : 0);
+                armed.filter(Armed::builtIn).isPresent() ? ungated.live().size() : 0,
+                armed.isPresent() ? null : headcount.holding(ApprovalPermissions.DECIDE));
     }
 
     private Detail detail(RahdarPrincipal me, HeldRow row) {
