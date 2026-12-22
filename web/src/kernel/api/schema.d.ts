@@ -9731,10 +9731,15 @@ export interface components {
             totalDeliveringCount: number;
             /** Format: int64 */
             totalScheduledCount: number;
-            /** Format: int32 */
+            /**
+             * Format: int32
+             * @description How many nodes the figures cover: the ones that hold the subscription, or every node when clusterWide.
+             */
             nodesPresent: number;
             /** Format: int32 */
             nodesTotal: number;
+            /** @description True when the system answers for the cluster as a whole, so the figures belong to no node in particular; perNode then names only the node they are filed under. */
+            clusterWide: boolean;
             /** @description True when the subscription is paused on at least one node. One paused on some nodes and not others is a divergence the operator needs to see, so this is deliberately 'any', not 'all' — perNode says which. */
             paused: boolean;
             perNode: components["schemas"]["SubscriptionNodeCell"][];
@@ -12180,6 +12185,8 @@ export interface components {
             items: components["schemas"]["OverviewNode"][];
             /** Format: int32 */
             truncated: number;
+            /** @description True when the system answers for the cluster as a whole, so what waits belongs to no node in particular. */
+            clusterWide: boolean;
         };
         OverviewSourceStatus: {
             id: string;
@@ -12978,7 +12985,7 @@ export interface components {
             kind: string;
             /** @description The kind's name for people, singular and plural. */
             kindLabel: components["schemas"]["KindName"];
-            /** @description One of INSUFFICIENT_DATA, PAUSED, NO_CONSUMERS, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY. */
+            /** @description One of PAUSED, NO_CONSUMERS, INSUFFICIENT_DATA, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY. */
             verdict: string;
             /**
              * Format: int32

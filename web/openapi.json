@@ -53394,11 +53394,16 @@
           },
           "nodesPresent" : {
             "type" : "integer",
-            "format" : "int32"
+            "format" : "int32",
+            "description" : "How many nodes the figures cover: the ones that hold the subscription, or every node when clusterWide."
           },
           "nodesTotal" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "clusterWide" : {
+            "type" : "boolean",
+            "description" : "True when the system answers for the cluster as a whole, so the figures belong to no node in particular; perNode then names only the node they are filed under."
           },
           "paused" : {
             "type" : "boolean",
@@ -53430,7 +53435,7 @@
             "description" : "True when this is a known dead-letter queue, false when the cluster's dead-letter destinations are known and it is not one, absent while they are not known."
           }
         },
-        "required" : [ "allowedActions", "backlog", "durable", "id", "kind", "kindLabel", "name", "nativeAttributes", "nodesPresent", "nodesTotal", "paused", "perNode", "totalConsumerCount", "totalDeliveringCount", "totalScheduledCount" ]
+        "required" : [ "allowedActions", "backlog", "clusterWide", "durable", "id", "kind", "kindLabel", "name", "nativeAttributes", "nodesPresent", "nodesTotal", "paused", "perNode", "totalConsumerCount", "totalDeliveringCount", "totalScheduledCount" ]
       },
       "TeamRef" : {
         "type" : "object",
@@ -59168,9 +59173,13 @@
           "truncated" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "clusterWide" : {
+            "type" : "boolean",
+            "description" : "True when the system answers for the cluster as a whole, so what waits belongs to no node in particular."
           }
         },
-        "required" : [ "items", "state", "truncated" ]
+        "required" : [ "clusterWide", "items", "state", "truncated" ]
       },
       "OverviewSourceStatus" : {
         "type" : "object",
@@ -61071,7 +61080,7 @@
           },
           "verdict" : {
             "type" : "string",
-            "description" : "One of INSUFFICIENT_DATA, PAUSED, NO_CONSUMERS, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY."
+            "description" : "One of PAUSED, NO_CONSUMERS, INSUFFICIENT_DATA, BROKER_SLOW, STALLED, STARVED, FALLING_BEHIND, DRAINING, HEALTHY."
           },
           "severity" : {
             "type" : "integer",

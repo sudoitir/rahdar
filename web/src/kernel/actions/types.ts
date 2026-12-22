@@ -84,6 +84,8 @@ export interface MessageTarget {
   node?: string;
   /** The partition this record was read from. An offset belongs to that partition, including partition 0. */
   partition?: number;
+  /** The page of a queue it was listed on: a broker that cannot find a message by its id is asked for that page. */
+  listedOn?: { page: number; size: number; filter?: string };
 }
 
 export interface RouteTarget extends ResourceRef {

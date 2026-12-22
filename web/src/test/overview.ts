@@ -73,6 +73,7 @@ export function overviewOf(over: Over = {}): ClusterOverviewView {
     },
     activity: { state: 'OK', items: [], sources: SOURCES_OK('changes', 'alerts', 'events') },
     nodes: {
+      clusterWide: false,
       state: 'OK',
       items: [
         { id: 'n1', name: 'primary', role: 'Broker', tone: 'OK', state: 'Serving', version: '2.42.0', answered: true },

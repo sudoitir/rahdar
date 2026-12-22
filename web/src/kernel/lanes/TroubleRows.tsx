@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 
 import { WideLane } from '../../ui/lane/Lane.tsx';
 import { NodeGlyph } from '../../ui/lane/NodeGlyph.tsx';
+import { Beside } from './Beside.tsx';
 import classes from './LaneRows.module.css';
 import { TABLE_ROAD } from './LaneTable.tsx';
 import table from './LaneTable.module.css';
@@ -55,16 +56,12 @@ export function TroubleRows({ items }: Readonly<{ items: readonly Trouble[] }>) 
 
 function NodeName({ t, beside }: Readonly<{ t: Trouble; beside?: string }>) {
   return (
-    <span className={classes.name}>
+    <span className={classes.name} title={beside && `${t.name} ${beside}`}>
       {t.silent ? <NodeGlyph state="silent" /> : null}
       <Link to={t.to} search={t.search as never} className={classes.link}>
         {t.name}
       </Link>
-      {beside ? (
-        <span className={classes.dim} title={beside}>
-          {beside}
-        </span>
-      ) : null}
+      <Beside words={beside} />
     </span>
   );
 }
@@ -77,7 +74,7 @@ export function TroubleNotes({ items }: Readonly<{ items: readonly Trouble[] }>)
         <li key={t.key} className={`${classes.row} ${classes.stacked}`} data-tone={t.tone}>
           <NodeName t={t} beside={t.on && `on ${t.on}`} />
           <span className={classes.number}>{t.lane ? waitingOf(t) : ''}</span>
-          <span className={`${classes.clock} ${classes.second}`}>
+          <span className={`${classes.clock} ${classes.second}`} title={t.fact || undefined}>
             {t.lane ? (t.lane.clock?.words ?? t.fact) : t.fact}
             {t.lane?.clock && t.fact ? <span className={classes.dim}>{t.fact}</span> : null}
           </span>

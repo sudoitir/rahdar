@@ -1,23 +1,42 @@
 package io.github.sudoitir.rahdar.feature.events;
 
+import io.github.sudoitir.openbroker.notification.EventTypes;
 import io.github.sudoitir.rahdar.feature.events.web.EventViews.BrokerEventView;
+import io.github.sudoitir.rahdar.kernel.core.Cursor;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterSignalSource;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
-/** A cluster's newest broker events on its Overview, newest first. A cluster without live events has none. */
+/** A cluster's newest broker events on its Overview, without its traffic. A cluster without live events has none. */
 @Component
 @RequiredArgsConstructor
 class BrokerEventSignals implements ClusterSignalSource {
 
     private final BrokerEventService events;
     private final ClusterFeatureService features;
+
+    /**
+     * What clients do all day, which would push everything else off a short list: what happens to single messages, and a
+     * client, a session or a consumer that opens in the usual way, or a session that closes. News is kept: a client or
+     * a consumer that left, a slow consumer, a resource made or removed, and every type a system names itself.
+     */
+    static final Set<String> TRAFFIC = Set.of(
+            EventTypes.MESSAGE_DELIVERED,
+            EventTypes.MESSAGE_EXPIRED,
+            EventTypes.CHANNEL_OPENED,
+            EventTypes.CHANNEL_CLOSED,
+            EventTypes.CLIENT_CONNECTED,
+            EventTypes.CONSUMER_ATTACHED);
+
+    /** After every event there is: the newest page, without counting the whole history for a total nobody shows. */
+    private static final Cursor NEWEST = new Cursor(Long.MAX_VALUE, 0);
 
     @Override
     public String id() {
@@ -44,7 +63,7 @@ class BrokerEventSignals implements ClusterSignalSource {
             return SignalRead.notApplicable();
         }
         List<BrokerEventView> page = events.page(
-                        clusterId, new BrokerEventQuery(null, null, null, null, null, 1, limit, null))
+                        clusterId, new BrokerEventQuery(null, TRAFFIC, null, null, null, null, 1, limit, NEWEST))
                 .data();
         return SignalRead.ok(
                 page.stream().limit(limit).map(BrokerEventSignals::signal).toList(), 0);

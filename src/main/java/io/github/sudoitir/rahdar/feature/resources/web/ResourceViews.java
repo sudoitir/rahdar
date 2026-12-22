@@ -133,8 +133,20 @@ public final class ResourceViews {
             @Schema(requiredMode = REQUIRED) long totalConsumerCount,
             @Schema(requiredMode = REQUIRED) long totalDeliveringCount,
             @Schema(requiredMode = REQUIRED) long totalScheduledCount,
-            @Schema(requiredMode = REQUIRED) int nodesPresent,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many nodes the figures cover: the ones that hold the subscription, or every node"
+                            + " when clusterWide.")
+            int nodesPresent,
+
             @Schema(requiredMode = REQUIRED) int nodesTotal,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "True when the system answers for the cluster as a whole, so the figures belong to no"
+                            + " node in particular; perNode then names only the node they are filed under.")
+            boolean clusterWide,
 
             @Schema(
                     requiredMode = REQUIRED,
@@ -174,6 +186,7 @@ public final class ResourceViews {
                     totalScheduledCount,
                     nodesPresent,
                     nodesTotal,
+                    clusterWide,
                     paused,
                     perNode,
                     actions,

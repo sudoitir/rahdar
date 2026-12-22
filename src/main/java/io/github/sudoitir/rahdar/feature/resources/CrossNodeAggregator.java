@@ -119,6 +119,7 @@ public class CrossNodeAggregator {
                 .map(CrossNodeAggregator::logicalKey)
                 .distinct()
                 .count();
+        boolean clusterWide = ClusterKinds.readAsOne(nodeRows);
         Instant staleBefore = Instant.now().minus(cadence.staleAfter());
 
         // The kinds come from what the cluster registered, never from a broker connection, so this works for a reader
@@ -142,6 +143,7 @@ public class CrossNodeAggregator {
                         e.getValue(),
                         nodeNames,
                         nodesTotal,
+                        clusterWide,
                         staleBefore))
                 .toList();
     }
