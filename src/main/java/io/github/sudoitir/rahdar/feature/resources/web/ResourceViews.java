@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.security.TeamRef;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -66,6 +67,10 @@ public final class ResourceViews {
             ESTIMATE,
             UNAVAILABLE
         }
+
+        /** The shortest first; one the system did not give is below them all, and not the same as an empty one. */
+        public static final Comparator<Backlog> SHORTEST_FIRST =
+                Comparator.comparing(Backlog::value, Comparator.nullsFirst(Comparator.naturalOrder()));
 
         public static Backlog exact(long value) {
             return new Backlog(value, Accuracy.EXACT, null, false);

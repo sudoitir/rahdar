@@ -166,6 +166,11 @@ class CrossNodeAggregatorTest extends PostgresIntegrationTest {
                 .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, "-backlog"))
                 .data();
         assertThat(byDepthDesc).extracting(SubscriptionView::name).containsExactly("beta", "gamma", "alpha");
+        assertThat(aggregator
+                        .subscriptions(clusterId, ResourceQuery.of(null, 1, 50, "-depth"))
+                        .data())
+                .extracting(SubscriptionView::name)
+                .containsExactly("beta", "gamma", "alpha");
 
         List<SubscriptionView> filtered = aggregator
                 .subscriptions(clusterId, ResourceQuery.of("bet", 1, 50, null))
