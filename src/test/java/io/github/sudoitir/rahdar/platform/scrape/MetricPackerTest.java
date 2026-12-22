@@ -145,7 +145,7 @@ class MetricPackerTest extends PostgresIntegrationTest {
                         .map(m -> m.at() + " " + m.nodeId() + " " + m.metric() + " " + m.value())
                         .sorted()
                         .toList());
-        out.put("ever above zero", samples.everAboveZero(cluster, BACKLOG, List.of("payments", "other")));
+        out.put("ever above zero", samples.everAboveZero(cluster, BACKLOG, List.of("orders", "payments", "other")));
         return out;
     }
 
@@ -156,7 +156,7 @@ class MetricPackerTest extends PostgresIntegrationTest {
         reads(now)
                 .forEach((read, value) ->
                         assertThat(value).as("%s, %s", read, when).isEqualTo(expected.get(read)));
-        assertThat(expected).containsEntry("ever above zero", Set.of("payments"));
+        assertThat(expected).containsEntry("ever above zero", Set.of("orders", "payments"));
     }
 
     private List<Long> held(String table) {
