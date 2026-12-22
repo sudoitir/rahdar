@@ -3,8 +3,13 @@ package io.github.sudoitir.rahdar.kernel.lifecycle.partition;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.sudoitir.rahdar.kernel.core.SqlIdentifier;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.TestPartitions;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
@@ -14,13 +19,17 @@ import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.Status;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /** The partition maintainer and the drops against a real Postgres (ADR-0193). */
+@ExtendWith(OutputCaptureExtension.class)
 class PartitionMaintainerIntegrationTest extends PostgresIntegrationTest {
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyyMMdd");
@@ -202,6 +211,88 @@ class PartitionMaintainerIntegrationTest extends PostgresIntegrationTest {
         assertThat(dropped).isGreaterThanOrEqualTo(2);
         assertThat(drops.expired(spec, cutoff)).isEmpty();
         assertThat(partitions("rr_event")).contains(day("rr_event", 0)).doesNotContain(day("rr_event", -9));
+    }
+
+    @Test
+    void anInterruptedDropIsFinishedAndATableOfItsOwnIsLeftAlone() throws SQLException {
+        PartitionSpec spec = spec("rr_event");
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        String detached = day("rr_event", -9);
+        String pending = day("rr_event", -8);
+        TestPartitions.ensure(jdbc, "rr_event", today.minusDays(9));
+        TestPartitions.ensure(jdbc, "rr_event", today.minusDays(8));
+        jdbc.execute("ALTER TABLE rr_event DETACH PARTITION " + detached);
+        try (Connection reader = DriverManager.getConnection(
+                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                Connection own = DriverManager.getConnection(
+                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                Statement read = reader.createStatement();
+                Statement detach = own.createStatement()) {
+            reader.setAutoCommit(false);
+            read.execute("SELECT count(*) FROM rr_event");
+            detach.execute("SET lock_timeout = '200ms'");
+            assertThatThrownBy(
+                            () -> detach.execute("ALTER TABLE rr_event DETACH PARTITION " + pending + " CONCURRENTLY"))
+                    .hasMessageContaining("lock timeout");
+            reader.rollback();
+        }
+        assertThat(drops.interrupted(spec)).containsExactly(pending);
+        try {
+            drops.dropOldest(spec, Instant.now().minus(Duration.ofDays(7)));
+            drops.trimOldest(spec, Duration.ofDays(7));
+
+            assertThat(drops.interrupted(spec)).isEmpty();
+            assertThat(jdbc.queryForObject("SELECT to_regclass(?) IS NULL", Boolean.class, pending))
+                    .isTrue();
+            assertThat(drops.detached(List.of("rr_event")))
+                    .extracting(DetachedPartition::name)
+                    .containsExactly(detached);
+        } finally {
+            jdbc.execute("DROP TABLE " + detached);
+        }
+    }
+
+    @Test
+    void aTableOfItsOwnIsReportedOncePerStartAndNotAttachedAgain(CapturedOutput output) {
+        String archive = day("rr_event", -9);
+        LocalDate then = LocalDate.now(ZoneOffset.UTC).minusDays(9);
+        TestPartitions.ensure(jdbc, "rr_event", then);
+        jdbc.execute("ALTER TABLE rr_event DETACH PARTITION " + archive);
+        try {
+            maintainer.start();
+            maintainer.maintain();
+
+            assertThat(output.getAll().split("The table " + archive, -1)).hasSize(2);
+            assertThat(output).contains("DROP TABLE " + SqlIdentifier.quote(archive) + ";");
+            assertThatThrownBy(() ->
+                            maintainer.ensureFor("rr_event", then.atStartOfDay().toInstant(ZoneOffset.UTC)))
+                    .isInstanceOf(IllegalStateException.class)
+                    .hasMessageContaining(archive);
+            assertThat(partitions("rr_event")).doesNotContain(archive);
+        } finally {
+            jdbc.execute("DROP TABLE " + archive);
+        }
+    }
+
+    @Test
+    void aDropGivesUpSoonWhileTheTableIsReadAndChangesNothing() throws SQLException {
+        PartitionSpec spec = spec("rr_event");
+        String partition = day("rr_event", -9);
+        TestPartitions.ensure(jdbc, "rr_event", LocalDate.now(ZoneOffset.UTC).minusDays(9));
+        try (Connection reader = DriverManager.getConnection(
+                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                Statement read = reader.createStatement()) {
+            reader.setAutoCommit(false);
+            read.execute("SELECT count(*) FROM rr_event");
+
+            assertThatThrownBy(() -> drops.drop(spec, partition)).isInstanceOf(PartitionInUseException.class);
+
+            reader.rollback();
+        }
+        assertThat(partitions("rr_event")).contains(partition);
+        assertThat(drops.interrupted(spec)).isEmpty();
+        drops.drop(spec, partition);
+        assertThat(partitions("rr_event")).doesNotContain(partition);
     }
 
     private String comment(String partition) {

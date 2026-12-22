@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleService.StoreState;
 import io.github.sudoitir.rahdar.kernel.lifecycle.PurgeEstimate;
 import io.github.sudoitir.rahdar.kernel.lifecycle.StorageHealthService;
 import io.github.sudoitir.rahdar.kernel.lifecycle.StoreDef;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.DetachedPartition;
 import io.github.sudoitir.rahdar.kernel.settings.SettingDef;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Max;
@@ -55,7 +56,13 @@ public final class DataViews {
             @Schema(requiredMode = REQUIRED) boolean overWarning,
             Instant lastPurgeAt,
             Long lastPurged,
-            String lastPurgeError) {
+            String lastPurgeError,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Tables that were partitions of this store and are none now. Nothing shows their data or"
+                            + " removes them.")
+            List<DetachedPartitionView> detachedPartitions) {
 
         static StoreView of(StoreState state) {
             StoreDef def = state.store().def();
@@ -79,7 +86,8 @@ public final class DataViews {
                     state.overWarning(),
                     state.lastPurge() == null ? null : state.lastPurge().at(),
                     state.lastPurge() == null ? null : state.lastPurge().purged(),
-                    state.lastPurge() == null ? null : state.lastPurge().error());
+                    state.lastPurge() == null ? null : state.lastPurge().error(),
+                    state.detached().stream().map(DetachedPartitionView::of).toList());
         }
 
         private static String format(Duration d) {
@@ -90,6 +98,22 @@ public final class DataViews {
                 return d.toHours() + "h";
             }
             return d.toMinutes() + "m";
+        }
+    }
+
+    public record DetachedPartitionView(
+            @Schema(requiredMode = REQUIRED) String name,
+
+            @Schema(requiredMode = REQUIRED, description = "Its size on disk, indexes included.")
+            long bytes,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The SQL statement that removes it, for whoever knows that nobody needs it.")
+            String removeStatement) {
+
+        static DetachedPartitionView of(DetachedPartition table) {
+            return new DetachedPartitionView(table.name(), table.bytes(), table.removal());
         }
     }
 

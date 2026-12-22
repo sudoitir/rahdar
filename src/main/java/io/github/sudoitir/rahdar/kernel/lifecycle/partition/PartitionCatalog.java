@@ -10,7 +10,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
  * What the catalog says about a partitioned table's children, and the one way to run a statement that
- * cannot sit in a transaction ({@code VACUUM}, {@code DETACH ... CONCURRENTLY}) with a long timeout.
+ * cannot sit in a transaction, {@code VACUUM}, with a long timeout.
  * Table names are never qualified: they resolve in the current schema.
  */
 final class PartitionCatalog {
@@ -26,6 +26,14 @@ final class PartitionCatalog {
              WHERE i.inhparent = to_regclass(?)
              ORDER BY c.relname""".formatted(FROZEN);
 
+    private static final String DETACHED = """
+            SELECT c.relname, pg_total_relation_size(c.oid)
+              FROM pg_class c
+             WHERE c.relkind = 'r' AND c.relnamespace = current_schema()::regnamespace
+               AND starts_with(c.relname::text, ?)
+               AND NOT EXISTS (SELECT 1 FROM pg_inherits i WHERE i.inhrelid = c.oid)
+             ORDER BY c.relname""";
+
     private PartitionCatalog() {}
 
     static List<Child> children(JdbcTemplate jdbc, PartitionSpec spec) {
@@ -37,6 +45,29 @@ final class PartitionCatalog {
                         rs.getBoolean(2),
                         rs.getBoolean(3)),
                 spec.table());
+    }
+
+    /** The partitions whose detach was interrupted. No query of the table sees their rows. */
+    static List<String> interrupted(JdbcTemplate jdbc, PartitionSpec spec) {
+        return children(jdbc, spec).stream()
+                .filter(child -> child.start() != null && child.detachPending())
+                .map(Child::name)
+                .toList();
+    }
+
+    /**
+     * The tables that are named like a partition of {@code spec} and are none. One that is being created is not among
+     * them, because it is attached in the transaction that creates it.
+     */
+    static List<DetachedPartition> detached(JdbcTemplate jdbc, PartitionSpec spec) {
+        return jdbc
+                .query(
+                        DETACHED,
+                        (rs, i) -> new DetachedPartition(rs.getString(1), rs.getLong(2)),
+                        spec.table() + "_p")
+                .stream()
+                .filter(table -> spec.grain().start(spec.table(), table.name()) != null)
+                .toList();
     }
 
     static boolean attached(JdbcTemplate jdbc, PartitionSpec spec, String name) {

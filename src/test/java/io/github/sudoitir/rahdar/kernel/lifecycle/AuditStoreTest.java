@@ -17,15 +17,22 @@ import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceiverFixtures.TestRece
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceivers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditRetentionGuard;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditRetentionGuard.Plan;
+import io.github.sudoitir.rahdar.kernel.core.SqlIdentifier;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.TestPartitions;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
+import java.time.format.DateTimeFormatter;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
@@ -37,6 +44,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /** The audit trail is kept forever until an administrator sets a retention, and its purge is itself recorded. */
@@ -71,6 +79,12 @@ class AuditStoreTest extends PostgresIntegrationTest {
     @Autowired
     TransactionTemplate tx;
 
+    @Autowired
+    PartitionDrops drops;
+
+    @Autowired
+    LifecycleService lifecycle;
+
     @BeforeEach
     void events() {
         jdbc.update("DELETE FROM audit_event WHERE action = 'PURGE_STORE' AND target_name = 'audit'");
@@ -82,10 +96,11 @@ class AuditStoreTest extends PostgresIntegrationTest {
 
     @AfterEach
     void cleanUp() {
+        ReflectionTestUtils.setField(store, "noDropBefore", Instant.EPOCH);
         settings.reset(RETENTION);
         settings.reset(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE);
         jdbc.update("DELETE FROM audit_receiver WHERE plugin_id LIKE 'audit-store-test-%'");
-        jdbc.update("DELETE FROM audit_event WHERE action IN (?, ?, 'PURGE_STORE')", OLD, RECENT);
+        jdbc.update("DELETE FROM audit_event WHERE action IN (?, ?, ?, 'PURGE_STORE')", OLD, RECENT, ANCIENT);
     }
 
     private void insert(String action, Long parentId, String age) {
@@ -330,5 +345,192 @@ class AuditStoreTest extends PostgresIntegrationTest {
         } finally {
             receivers.detach(handle);
         }
+    }
+
+    // ---- dropping a month ------------------------------------------------------------------------------
+
+    private static final String ANCIENT = "AUDIT_STORE_TEST_ANCIENT";
+
+    private static Instant thirtyDaysAgo() {
+        return Instant.now().minus(Duration.ofDays(30));
+    }
+
+    /** One record in a month that ended before every cutoff here, whatever today is; the name of its partition. */
+    private String ancient() {
+        LocalDate day = LocalDate.now(ZoneOffset.UTC).minusDays(100);
+        // Months are dropped from the oldest on, so this has to be the only one that is due.
+        drops.expired(AuditStore.PARTITIONS, thirtyDaysAgo())
+                .forEach(month -> drops.drop(AuditStore.PARTITIONS, month));
+        jdbc.update("DELETE FROM audit_event WHERE ts < now() - interval '30 days'");
+        TestPartitions.ensure(jdbc, "audit_event", day);
+        jdbc.update(
+                "INSERT INTO audit_event (ts, action) VALUES (?, ?)",
+                Timestamp.from(day.atStartOfDay().toInstant(ZoneOffset.UTC)),
+                ANCIENT);
+        return "audit_event_p" + DateTimeFormatter.ofPattern("yyyyMM").format(day);
+    }
+
+    private boolean exists(String partition) {
+        return jdbc.queryForObject("SELECT to_regclass(?) IS NOT NULL", Boolean.class, partition);
+    }
+
+    /** {@code attached}, {@code pending} or {@code alone}. */
+    private String stateOf(String partition) {
+        return jdbc.queryForObject("""
+                SELECT coalesce((SELECT CASE WHEN inhdetachpending THEN 'pending' ELSE 'attached' END
+                                 FROM pg_inherits WHERE inhrelid = to_regclass(?)), 'alone')""", String.class, partition);
+    }
+
+    /** Runs {@code meanwhile} while another connection has read the trail and not ended its transaction, as an export does. */
+    private void whileTheTrailIsRead(Runnable meanwhile) throws SQLException {
+        try (Connection reader = DriverManager.getConnection(
+                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                Statement read = reader.createStatement()) {
+            reader.setAutoCommit(false);
+            read.execute("SELECT count(*) FROM audit_event");
+            meanwhile.run();
+            reader.rollback();
+        }
+    }
+
+    /** What an earlier release leaves when something reads the trail while it drops a month. */
+    private void interruptTheDetachOf(String partition) throws SQLException {
+        whileTheTrailIsRead(() -> {
+            try (Connection own = DriverManager.getConnection(
+                            POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                    Statement detach = own.createStatement()) {
+                detach.execute("SET lock_timeout = '200ms'");
+                assertThatThrownBy(() -> detach.execute(
+                                "ALTER TABLE audit_event DETACH PARTITION " + partition + " CONCURRENTLY"))
+                        .hasMessageContaining("lock timeout");
+            } catch (SQLException e) {
+                throw new IllegalStateException(e);
+            }
+        });
+        assertThat(stateOf(partition)).isEqualTo("pending");
+        assertThat(count(ANCIENT)).as("no query sees its records").isZero();
+    }
+
+    private FakeHandle receiverThatIsBehind() {
+        TestReceiver receiver = new TestReceiver();
+        receiver.failure = new IllegalStateException("not acknowledging");
+        FakeHandle handle =
+                new FakeHandle("audit-store-test-receiver", true, false, Map.of(AuditReceiver.class, receiver));
+        receivers.attach(handle);
+        return handle;
+    }
+
+    private long gaps() {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM audit_receiver_gap WHERE plugin_id = 'audit-store-test-receiver'", Long.class);
+    }
+
+    @Test
+    void aDropThatCannotHaveTheTrailLeavesTheMonthAndTellsNoGap() throws SQLException {
+        String month = ancient();
+        FakeHandle handle = receiverThatIsBehind();
+        try {
+            settings.put(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE, "45d");
+            // No rows to purge in batches, so that a gap could only come from the drop.
+            whileTheTrailIsRead(() -> store.purgeBatch(thirtyDaysAgo(), 0));
+
+            assertThat(stateOf(month)).isEqualTo("attached");
+            assertThat(count(ANCIENT)).isEqualTo(1);
+            assertThat(gaps()).isZero();
+
+            ReflectionTestUtils.setField(store, "noDropBefore", Instant.EPOCH);
+            assertThat(purgeAll()).isEqualTo(1);
+            assertThat(exists(month)).isFalse();
+            assertThat(gaps()).isEqualTo(1);
+        } finally {
+            receivers.detach(handle);
+        }
+    }
+
+    @Test
+    void whileAMonthCannotBeDroppedItsRecordsArePurgedInBatches() throws SQLException {
+        String month = ancient();
+
+        whileTheTrailIsRead(() -> assertThat(purgeAll()).isEqualTo(1));
+
+        assertThat(count(ANCIENT)).isZero();
+        assertThat(stateOf(month)).isEqualTo("attached");
+        assertThat(ReflectionTestUtils.getField(store, "noDropBefore"))
+                .as("it does not hold everybody up again with the next batch")
+                .isInstanceOfSatisfying(Instant.class, at -> assertThat(at).isAfter(Instant.now()));
+
+        ReflectionTestUtils.setField(store, "noDropBefore", Instant.EPOCH);
+        purgeAll();
+        assertThat(exists(month)).isFalse();
+    }
+
+    @Test
+    void aMonthWhoseDropWasInterruptedIsDropped() throws SQLException {
+        String month = ancient();
+        interruptTheDetachOf(month);
+
+        assertThat(purgeAll()).as("its record is counted").isEqualTo(1);
+
+        assertThat(exists(month)).isFalse();
+    }
+
+    @Test
+    void aMonthWhoseDropWasInterruptedComesBackWhenAHoldCoversARecordInIt() throws SQLException {
+        String month = ancient();
+        interruptTheDetachOf(month);
+
+        comesBackWhileHeld(month);
+    }
+
+    @Test
+    void aMonthThatIsATableOfItsOwnIsReportedAndLeftAlone() {
+        String month = ancient();
+        jdbc.execute("ALTER TABLE audit_event DETACH PARTITION " + month);
+        try {
+            assertThat(purgeAll()).isZero();
+
+            assertThat(stateOf(month)).isEqualTo("alone");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + month, Long.class))
+                    .isEqualTo(1);
+            assertThat(lifecycle.stores())
+                    .filteredOn(state -> state.store().id().equals("audit"))
+                    .singleElement()
+                    .satisfies(state -> assertThat(state.detached()).singleElement().satisfies(table -> {
+                        assertThat(table.name()).isEqualTo(month);
+                        assertThat(table.bytes()).isPositive();
+                        assertThat(table.removal()).isEqualTo("DROP TABLE " + SqlIdentifier.quote(month) + ";");
+                    }));
+        } finally {
+            jdbc.execute("DROP TABLE " + month);
+        }
+    }
+
+    private void comesBackWhileHeld(String month) {
+        TestHold hold = new TestHold();
+        hold.holds = List.of(new AuditHold(null, null, null, null, ANCIENT, null, null));
+        FakeHandle handle = holder(hold);
+        try {
+            assertThat(purgeAll()).isZero();
+
+            assertThat(stateOf(month)).isEqualTo("attached");
+            assertThat(count(ANCIENT)).isEqualTo(1);
+
+            hold.holds = List.of();
+            assertThat(purgeAll()).isEqualTo(1);
+            assertThat(exists(month)).isFalse();
+        } finally {
+            release(handle);
+        }
+    }
+
+    @Test
+    void anInterruptedDropDoesNotKeepOtherMonthsFromBeingPurged() throws SQLException {
+        String month = ancient();
+        interruptTheDetachOf(month);
+        insert(OLD, null, "60 days");
+
+        whileTheTrailIsRead(this::purgeAll);
+
+        assertThat(count(OLD)).isZero();
     }
 }

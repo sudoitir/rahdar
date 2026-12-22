@@ -29,8 +29,23 @@ traffic as well, and were purged row by row: bloat, vacuum load and a long tail 
    frozen and analyzed once (marked by a table comment); each parent is analyzed daily, because
    autovacuum never analyzes a partitioned parent.
 4. **Retention drops partitions.** A store's `purgeBatch` calls `PartitionDrops.dropOldest`, which
-   finishes any detach a crash left pending, then runs `DETACH ... CONCURRENTLY` and `DROP`. The
-   housekeeper and the store SPI are unchanged.
+   drops the oldest expired partition. The housekeeper and the store SPI are unchanged.
+
+   *Changed in December 2026.* It ran `DETACH ... CONCURRENTLY` and then `DROP`. The detach commits before it waits for
+   older readers, and gave up after `lock_timeout`, 5 seconds, behind any export. The rows were then out of every query, and
+   the audit purge failed at the next month before it deleted anything, on every run. Now it is one `DROP TABLE` in one
+   transaction, for the audit trail together with the gaps it records. It either happens or not. It needs the whole table for
+   a moment: it waits at most a second for each of its two locks, readers and writers of the table wait behind it as long, and
+   the next run tries again. A month of the audit trail that cannot be dropped is purged in batches meanwhile.
+
+   A detach that an earlier release left pending is settled by the next purge. In the audit trail a month that still has a
+   record to keep, because of a hold or a receiver that is behind, becomes a partition again. Otherwise the drop is finished.
+   PostgreSQL finishes a detach and attaches the partition again in one transaction (tried on 18 and 19).
+
+   A table that has the name of a partition and is none is never dropped, and for a past period never attached: an earlier
+   release may have failed to drop it, or somebody may keep it, and nothing tells the two apart. It is logged once per start
+   and shown with its store, with its size and the statement that removes it. If such a table has the name of the current or
+   a coming period, it is attached, because nothing could be written otherwise.
 5. **Writes never use broker time as the partition column.** The columns are the database's clock or
    the writer's. A write that still finds no partition fails with SQLState `23514`; the writer calls
    `ensureAhead()` and retries once, in a new transaction. The `partitions` health contributor is DOWN
@@ -46,7 +61,7 @@ traffic as well, and were purged row by row: bloat, vacuum load and a long tail 
 
 ## Consequences
 
-- Retention is a catalog operation: no bloat, no vacuum debt and no blocked writer.
+- Retention is a catalog operation: no bloat, no vacuum debt, and writers wait two seconds at most.
 - Writes outside the maintained window fail until the maintainer runs. That is deliberate and visible
   in health, and the retry covers a missed run; the cost is that a partition column must never come from
   a broker's clock.

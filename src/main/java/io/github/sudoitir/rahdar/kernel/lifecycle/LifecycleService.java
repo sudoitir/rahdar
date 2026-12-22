@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.lifecycle;
 
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.DetachedPartition;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
 import io.github.sudoitir.rahdar.kernel.settings.SettingChange;
 import io.github.sudoitir.rahdar.kernel.settings.SettingDef;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
@@ -26,6 +28,7 @@ public class LifecycleService {
      * @param quotaTrims whether housekeeping removes the oldest data over the quota; {@code null} when the store can
      *     only warn
      * @param lastPurge {@code null} before the first purge
+     * @param detached tables that were partitions of the store's tables and are none now; nothing removes them
      */
     public record StoreState(
             RegisteredStore store,
@@ -35,7 +38,8 @@ public class LifecycleService {
             Boolean quotaTrims,
             StoreUsage usage,
             String usageError,
-            PurgeStatus.Last lastPurge) {
+            PurgeStatus.Last lastPurge,
+            List<DetachedPartition> detached) {
 
         /** Usage as a share of the quota, in percent; {@code null} without a quota or usage. */
         public Integer quotaUsedPercent() {
@@ -57,6 +61,7 @@ public class LifecycleService {
     private final LifecycleRegistry registry;
     private final SettingsService settings;
     private final PurgeStatus status;
+    private final PartitionDrops drops;
     private final Clock clock;
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.lifecycle.DataPermissions).DATA_READ)")
@@ -71,8 +76,10 @@ public class LifecycleService {
                 .map(store -> {
                     StoreUsage usage = null;
                     String error = null;
+                    List<DetachedPartition> detached = List.of();
                     try {
                         usage = store.call(ManagedStore::usage);
+                        detached = drops.detached(store.def().tables());
                     } catch (RuntimeException e) {
                         error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                     }
@@ -84,7 +91,8 @@ public class LifecycleService {
                             registry.quotaTrims(store.id()).orElse(null),
                             usage,
                             error,
-                            last.get(store.id()));
+                            last.get(store.id()),
+                            detached);
                 })
                 .toList();
     }

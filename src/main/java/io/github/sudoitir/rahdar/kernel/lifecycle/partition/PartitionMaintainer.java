@@ -124,6 +124,7 @@ public class PartitionMaintainer implements PartitionProvisioner, SmartLifecycle
         for (int i = 0; i <= ahead; i++) {
             LocalDate next = spec.grain().next(start);
             String name = spec.grain().name(spec.table(), start);
+            requireNotDetached(spec, name, next);
             // Identifiers cannot be bound: the name is the spec's table plus a formatted date, and the
             // bounds are formatted dates, so nothing here carries caller-supplied text.
             String partition = SqlIdentifier.quote(name);
@@ -137,6 +138,34 @@ public class PartitionMaintainer implements PartitionProvisioner, SmartLifecycle
                 log.info("Created {} partition {}", spec.table(), name);
             }
             start = next;
+        }
+    }
+
+    /**
+     * A table of a past period that is none of the partitions may be somebody's archive. Attached, retention would drop
+     * it. For the current and coming periods there is no choice: without that partition nothing could be written.
+     */
+    private void requireNotDetached(PartitionSpec spec, String name, LocalDate next) {
+        if (!next.isAfter(today())
+                && PartitionCatalog.detached(jdbc, spec).stream()
+                        .anyMatch(table -> table.name().equals(name))) {
+            throw new IllegalStateException("The table " + name + " was taken out of " + spec.table()
+                    + " and is not attached again by itself. Rename it, move it to another schema or drop it");
+        }
+    }
+
+    /** Once per start: the tables that were partitions and are none now, which nothing here removes. */
+    private void reportDetached() {
+        for (PartitionSpec spec : specs.orderedStream().toList()) {
+            for (DetachedPartition table : PartitionCatalog.detached(jdbc, spec)) {
+                log.warn(
+                        "The table {} ({} bytes) was a partition of {} and is not part of it any more. Nothing removes it."
+                                + " If nobody keeps it on purpose, remove it with: {}",
+                        table.name(),
+                        table.bytes(),
+                        spec.table(),
+                        table.removal());
+            }
         }
     }
 
@@ -197,6 +226,11 @@ public class PartitionMaintainer implements PartitionProvisioner, SmartLifecycle
         } catch (RuntimeException e) {
             // Rahdar still starts: the health check reports the missing partition, and the hourly run retries.
             log.error("Start-up could not create every partition", e);
+        }
+        try {
+            reportDetached();
+        } catch (RuntimeException e) {
+            log.warn("Could not look for tables that were partitions", e);
         }
         running = true;
     }
