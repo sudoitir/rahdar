@@ -271,7 +271,7 @@ Four rules hold everywhere in the product:
   `broker.xml` that enables it. Nothing silently disappears.
 
 Java 25 · Spring Boot 4.2 · PostgreSQL with Liquibase · React 19 + Vite + Mantine 9 ·
-TanStack Router/Query/Table · React Flow · the [OpenBroker](https://github.com/sudoitir/openbroker)
+TanStack Router/Query/Virtual · React Flow · the [OpenBroker](https://github.com/sudoitir/openbroker)
 SDK and its ActiveMQ Classic, Artemis, Kafka and RabbitMQ drivers · SSE · one container image. Read the
 [architecture](https://rahdar.dev/reference/architecture) and
 [every recorded decision](https://rahdar.dev/reference/adr/).

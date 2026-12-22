@@ -119,7 +119,7 @@ export function ConnectConfigDialog({
       form.clearErrors();
     }
     // The form is rebuilt only when the dialog opens for another connector.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [opened, connector]);
 
   const submit = form.onSubmit((values) => {

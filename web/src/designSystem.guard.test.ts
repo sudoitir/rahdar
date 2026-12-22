@@ -1,7 +1,22 @@
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import ts from 'typescript';
-import { describe, expect, it } from 'vitest';
+import {
+  isJsxAttribute,
+  isJsxExpression,
+  isJsxOpeningElement,
+  isJsxSelfClosingElement,
+  isNumericLiteral,
+  isObjectLiteralExpression,
+  isPrefixUnaryExpression,
+  isPropertyAssignment,
+  isStringLiteral,
+  isStringLiteralLikeNode,
+  SyntaxKind,
+  type JsxAttribute,
+  type Node,
+} from 'typescript/ast';
+import { API } from 'typescript/sync';
+import { afterAll, describe, expect, it } from 'vitest';
 
 import { EXEMPTIONS, GUARD_RULES, type GuardRule } from './designSystem.exemptions.ts';
 
@@ -90,34 +105,39 @@ const STRING_LENGTH = /^-?(?:\d*\.\d+|[1-9]\d*)(?:px|rem|em)$/;
 const COLOUR_NAMES =
   /^(?:dark|gray|grey|red|pink|grape|violet|indigo|blue|cyan|teal|green|lime|yellow|orange|ink|iris|amber|signal|lagoon|orchid|graphite|cobalt)(?:\.\d)?$/;
 
-function attributeText(attribute: ts.JsxAttribute): string | undefined {
+function attributeText(attribute: JsxAttribute): string | undefined {
   const init = attribute.initializer;
   if (init === undefined) return undefined;
-  if (ts.isStringLiteral(init)) return init.text;
-  if (ts.isJsxExpression(init) && init.expression && ts.isStringLiteralLike(init.expression)) {
+  if (isStringLiteral(init)) return init.text;
+  if (isJsxExpression(init) && init.expression && isStringLiteralLikeNode(init.expression)) {
     return init.expression.text;
   }
   return undefined;
 }
 
-function numericValue(attribute: ts.JsxAttribute): number | undefined {
+function numericValue(attribute: JsxAttribute): number | undefined {
   const init = attribute.initializer;
-  if (init === undefined || !ts.isJsxExpression(init) || init.expression === undefined) return undefined;
+  if (init === undefined || !isJsxExpression(init) || init.expression === undefined) return undefined;
   let expr = init.expression;
   let sign = 1;
-  if (ts.isPrefixUnaryExpression(expr) && expr.operator === ts.SyntaxKind.MinusToken) {
+  if (isPrefixUnaryExpression(expr) && expr.operator === SyntaxKind.MinusToken) {
     sign = -1;
     expr = expr.operand;
   }
-  return ts.isNumericLiteral(expr) ? sign * Number(expr.text) : undefined;
+  return isNumericLiteral(expr) ? sign * Number(expr.text) : undefined;
 }
 
-function tsxViolations(path: string): Violation[] {
-  const text = readFileSync(path, 'utf8');
-  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+/** TypeScript's parser is a process of its own: one for the whole run, stopped at its end. */
+const typescript = new API();
+afterAll(() => typescript.close());
+
+function tsxViolations(path: string, text = readFileSync(path, 'utf8')): Violation[] {
+  // The parser drops a byte order mark from its text but not from its positions, which would shift every name.
+  using parsed = typescript.createSourceFile(path, text.replace(/^\uFEFF/, ''));
+  const source = parsed.sourceFile;
   const inUi = rel(path).startsWith('src/ui/');
   const found: Violation[] = [];
-  const add = (rule: GuardRule, node: ts.Node): void => {
+  const add = (rule: GuardRule, node: Node): void => {
     const at = node.getStart(source);
     found.push({
       path: rel(path),
@@ -126,13 +146,12 @@ function tsxViolations(path: string): Violation[] {
       text: node.getText(source).slice(0, 120),
     });
   };
-  const visit = (node: ts.Node): void => {
-    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+  const visit = (node: Node): void => {
+    if (isJsxOpeningElement(node) || isJsxSelfClosingElement(node)) {
       const tag = node.tagName.getText(source);
       if (!inUi && (tag === 'Skeleton' || tag === 'Loader')) add('tsx-skeleton-loader', node);
-      const attributes = node.attributes.properties.filter(ts.isJsxAttribute);
-      const named = (name: string): ts.JsxAttribute | undefined =>
-        attributes.find((a) => a.name.getText(source) === name);
+      const attributes = node.attributes.properties.filter(isJsxAttribute);
+      const named = (name: string): JsxAttribute | undefined => attributes.find((a) => a.name.getText(source) === name);
       for (const attribute of attributes) {
         const name = attribute.name.getText(source);
         if (SIZE_PROPS.test(name)) {
@@ -146,10 +165,10 @@ function tsxViolations(path: string): Violation[] {
         }
         if (name === 'style') {
           const init = attribute.initializer;
-          const literal = init && ts.isJsxExpression(init) ? init.expression : undefined;
-          if (literal && ts.isObjectLiteralExpression(literal)) {
+          const literal = init && isJsxExpression(init) ? init.expression : undefined;
+          if (literal && isObjectLiteralExpression(literal)) {
             for (const member of literal.properties) {
-              if (!ts.isPropertyAssignment(member) || !ts.isStringLiteralLike(member.initializer)) continue;
+              if (!isPropertyAssignment(member) || !isStringLiteralLikeNode(member.initializer)) continue;
               const v = member.initializer.text;
               if (/(?:px|rem)$/.test(v) && STRING_LENGTH.test(v)) add('tsx-numeric-prop', member);
               else if (COLOUR_LITERAL.test(v)) add('tsx-colour-name', member);
@@ -161,11 +180,11 @@ function tsxViolations(path: string): Violation[] {
           if (value !== undefined && COLOUR_NAMES.test(value)) add('tsx-colour-name', attribute);
         }
       }
-      if (attributeText(named('role') ?? ({} as ts.JsxAttribute)) === 'alert' && (named('c') || named('color'))) {
+      if (attributeText(named('role') ?? ({} as JsxAttribute)) === 'alert' && (named('c') || named('color'))) {
         add('tsx-coloured-alert', node);
       }
     }
-    ts.forEachChild(node, visit);
+    node.forEachChild(visit);
   };
   visit(source);
   return found;
@@ -177,13 +196,42 @@ function scan(): Violation[] {
   const css = files(SRC, (name) => name.endsWith('.module.css')).flatMap(cssViolations);
   const tsx = TSX_DIRS.flatMap((dir) =>
     files(join(SRC, dir), (name) => name.endsWith('.tsx') && !/\.(?:browser\.)?test\.tsx$/.test(name)),
-  ).flatMap(tsxViolations);
+  ).flatMap((path) => tsxViolations(path));
   return [...css, ...tsx];
 }
 
 const exempt = (v: Violation): boolean => EXEMPTIONS.some((e) => e.path === v.path && e.rule === v.rule);
 
 describe('the design-system guard', () => {
+  it('reads a file that starts with a byte order mark', () => {
+    const found = tsxViolations(join(SRC, 'features/seeded.tsx'), '\uFEFFexport const A = () => <Box w={3} />;');
+    expect(found.map((v) => v.text)).toEqual(['w={3}']);
+  });
+
+  it('finds each kind of violation in TSX, at its line, after text that is not ASCII', () => {
+    const seeded = [
+      "const note = 'über → 日本語 🚦';",
+      'export const A = () => (',
+      '  <Box w={12} m={-4} fz="0.8rem" p={0} title="Größe → 🚦">',
+      '    <Text c="red" style={{ width: "12px", color: "#fff", height: "0px" }} />',
+      '    <Skeleton />',
+      '    <Text role="alert" color="var(--as-danger)">…</Text>',
+      '  </Box>',
+      ');',
+    ].join('\n');
+    const found = tsxViolations(join(SRC, 'features/seeded.tsx'), seeded).map((v) => `${v.line} ${v.rule} ${v.text}`);
+    expect(found).toEqual([
+      '3 tsx-numeric-prop w={12}',
+      '3 tsx-numeric-prop m={-4}',
+      '3 tsx-numeric-prop fz="0.8rem"',
+      '4 tsx-colour-name c="red"',
+      '4 tsx-numeric-prop width: "12px"',
+      '4 tsx-colour-name color: "#fff"',
+      '5 tsx-skeleton-loader <Skeleton />',
+      '6 tsx-coloured-alert <Text role="alert" color="var(--as-danger)">',
+    ]);
+  });
+
   const violations = scan();
   const open = violations.filter((v) => !exempt(v));
   const stale = EXEMPTIONS.filter((e) => !violations.some((v) => v.path === e.path && v.rule === e.rule));

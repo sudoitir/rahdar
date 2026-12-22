@@ -1,6 +1,6 @@
 # ADR-0168: XSS is defended at output and in the browser, in layers
 
-- **Status**: accepted
+- **Status**: accepted; the lint layer is amended by [ADR-0277](0277-the-web-is-linted-by-oxlint-and-type-tools-stand-alone.md) (the same rules, in `web/oxlint.config.ts`)
 - **Date**: 2026-10-06
 - **Deciders**: Mahdi Amirabdollahi
 - **Supersedes**: [ADR-0122](0122-studio-sends-a-content-security-policy.md)
