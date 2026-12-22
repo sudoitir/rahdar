@@ -96,6 +96,8 @@ RAHDAR_FEATURES_SQL_ENABLED=false        # rahdar.features.sql.enabled
 |---|---|---|
 | `rahdar.consumer-health.quiet-up-to` | 100000 | 死信队列或过期消息队列在没有消费者时最多可以存放多少条消息，超过后会报告它没有消费者。这类队列在 Artemis 和 ActiveMQ Classic 上没有保留期限，会一直增长，直到 broker 阻塞生产者 |
 
+对任何系统上的单个队列或 Kafka 消费组，可以自己指定：`PUT /api/v1/clusters/{id}/subscriptions/{kind}/{path}/quiet-mark`，内容为 `{"quietUpTo": 50000, "note": "Kept for the auditors"}`。没有消费者时最多可以有这么多消息等待，死信也算在内。`0` 表示应当有消费者。`DELETE` 移除该标记。需要 `subscription:update` 权限。
+
 ## Message search {#message-search}
 
 Message search（`rahdar.sql.*`）的上限来自下列属性，可在部署层设置，或写成 `RAHDAR_SQL_<NAME>`。每项的含义和默认值见 [ADR-0274](/reference/adr/0274-message-search-spans-the-estate)。

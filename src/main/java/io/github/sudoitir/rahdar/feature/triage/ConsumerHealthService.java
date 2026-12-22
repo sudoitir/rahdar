@@ -34,6 +34,7 @@ import io.github.sudoitir.rahdar.platform.scrape.MetricSamples.SubjectRate;
 import io.github.sudoitir.rahdar.platform.scrape.OldestWaiting;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Counted;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarkChanges.QuietMarksChanged;
 import io.github.sudoitir.rahdar.platform.scrape.ScrapeCadence;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues.Judgement;
@@ -51,6 +52,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * The consumer-health verdict ladder (ADR-0089) — the one place it is evaluated.
@@ -135,10 +137,17 @@ public class ConsumerHealthService {
      */
     public Optional<ConsumerHealth> forSubscription(UUID clusterId, String subscriptionId) {
         clusterAccess.requireResource(
-                clusterId, ResourceRef.subscription(ResourceIds.nameOf(subscriptionId)), Permissions.SUBSCRIPTION_READ);
+                clusterId,
+                ResourceRef.subscription(ownerName(clusterId, subscriptionId)),
+                Permissions.SUBSCRIPTION_READ);
         return shared(clusterId).stream()
                 .filter(h -> h.subscriptionId().equals(subscriptionId))
                 .findFirst();
+    }
+
+    /** The name the lists filter on: a group's, not its topic's. */
+    private String ownerName(UUID clusterId, String subscriptionId) {
+        return ResourceIds.ownerName(kinds.registered(clusterId), ResourceId.parse(subscriptionId));
     }
 
     /**
@@ -160,9 +169,15 @@ public class ConsumerHealthService {
         return shared.get(clusterId, () -> {
             Map<String, OldestWaiting.Reading> waits = oldestWaiting.of(clusterId);
             return evaluated(clusterId).stream()
-                    .map(h -> h.waiting(waits.get(subjectOf(h.subscriptionId(), h.subscription()))))
+                    .map(h -> h.waiting(waits.get(subjectOf(h.subscriptionId()))))
                     .toList();
         });
+    }
+
+    /** An operator marked a subscription, on whichever replica: the next answer has it. */
+    @TransactionalEventListener(fallbackExecution = true)
+    void onMarksChanged(QuietMarksChanged changed) {
+        shared.forget(changed.clusterId()::equals);
     }
 
     private List<ConsumerHealth> evaluated(UUID clusterId) {
@@ -300,20 +315,13 @@ public class ConsumerHealthService {
         };
     }
 
-    /**
-     * The key the scrape sampled this subscription under: its path when the id has several segments (a queue in a
-     * virtual host), else its name.
-     */
+    /** The key the scrape sampled this subscription under. */
     private static String subjectOf(SubscriptionView row) {
-        return subjectOf(row.id(), row.name());
+        return subjectOf(row.id());
     }
 
-    /** What the samples and the snapshot call a subscription: its whole path when it has one, or its name. */
-    private static String subjectOf(String subscriptionId, String name) {
-        ResourceId id = ResourceId.parse(subscriptionId);
-        return id.path().segments().size() > 1
-                ? subscriptionId.substring(id.kind().value().length() + 1)
-                : name;
+    private static String subjectOf(String subscriptionId) {
+        return ResourceIds.subjectOf(ResourceId.parse(subscriptionId));
     }
 
     /**

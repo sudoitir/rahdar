@@ -21,7 +21,7 @@ interface VerdictCopy {
 const COPY: Record<string, VerdictCopy> = {
   NO_CONSUMERS: { label: 'No consumers', headline: 'Nothing is draining this subscription', tone: 'danger' },
   DEAD_LETTERS_ARRIVING: { label: 'New dead letters', headline: 'New dead letters arrived', tone: 'warning' },
-  NO_CONSUMERS_EXPECTED: { label: 'Dead letters', headline: 'No consumers are expected here', tone: null },
+  NO_CONSUMERS_EXPECTED: { label: 'None expected', headline: 'No consumers are expected here', tone: null },
   STALLED: { label: 'Stalled', headline: 'Consumers are holding messages and acknowledging none', tone: 'danger' },
   BROKER_SLOW: { label: 'Slow consumer', headline: 'The broker reported a slow consumer', tone: 'danger' },
   STARVED: { label: 'Starved', headline: 'Consumers are attached but receiving nothing', tone: 'warning' },
@@ -47,7 +47,9 @@ const UNKNOWN: VerdictCopy = {
 export function verdictCopy({ verdict, holds }: Pick<ConsumerHealthView, 'verdict' | 'holds'>): VerdictCopy {
   const copy = COPY[verdict] ?? UNKNOWN;
   // What rests there says more than that it does.
-  return verdict === 'NO_CONSUMERS_EXPECTED' && holds === 'EXPIRED' ? { ...copy, label: 'Expired' } : copy;
+  return verdict === 'NO_CONSUMERS_EXPECTED' && holds
+    ? { ...copy, label: holds === 'EXPIRED' ? 'Expired' : 'Dead letters' }
+    : copy;
 }
 
 /** The verdict as the plain text a cell shows, copies and is measured by, with its staleness. */

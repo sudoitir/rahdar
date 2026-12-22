@@ -131,6 +131,9 @@ class StoreCoverageTest extends PostgresIntegrationTest {
             Map.entry("broker_tls", "configuration"),
             Map.entry("cluster", "configuration"),
             Map.entry("environment", "configuration"),
+            Map.entry(
+                    "subscription_quiet_mark",
+                    "configuration: one row per subscription an operator marked, removed with its cluster"),
             Map.entry("subscription_snapshot", "current state: stale rows are reaped on every scrape sweep"),
             Map.entry("api_token", "configuration"),
             Map.entry("api_token_grant", "configuration"),
