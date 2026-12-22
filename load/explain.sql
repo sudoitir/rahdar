@@ -1,52 +1,47 @@
 -- Run by scripts/load.sh against Rahdar's database after the simulation (psql, output in the report).
--- It answers two questions the HTTP load cannot: how the history queries without a node filter are planned over
--- uq_metric_sample, and how many events per second the single writer under the broker_event write lock can flush.
+-- It answers two questions the HTTP load cannot: how the history queries are planned over the samples (ADR-0287), and how
+-- many events per second the single writer under the broker_event write lock can flush.
 \set ON_ERROR_STOP off
 \pset pager off
 
-SELECT cluster_id AS cid FROM metric_sample ORDER BY ts DESC LIMIT 1 \gset
+SELECT cluster_id AS cid FROM metric_series WHERE subject_kind = 'QUEUE' LIMIT 1 \gset
 
-\echo == cluster total of a gauge over one hour, summed over every queue with no node filter (MetricSamples.clusterGaugeTotal)
+\echo == the last samples of every queue, one metric (the rate read of the alert rules, MetricSamples.lastPairs)
 EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, SUMMARY ON)
-WITH samples AS (
-  SELECT ts, value, lead(ts) OVER w AS next_ts, ts - lag(ts) OVER w AS gap
-    FROM metric_sample
-   WHERE cluster_id = :'cid' AND subject_type = 'QUEUE' AND metric = 'messageCount'
-     AND ts >= now() - interval '70 minutes' AND ts < now()
-  WINDOW w AS (PARTITION BY subject_name, node_id ORDER BY ts)
-), spans AS (
-  SELECT value, date_bin(interval '1 minute', ts, TIMESTAMPTZ '2000-01-01') + interval '1 minute' AS first_end,
-         LEAST(COALESCE(next_ts, 'infinity'), ts + COALESCE(gap, interval '10 minutes') * 1.5, now() + interval '1 minute') AS last_end
-    FROM samples
-)
-SELECT bucket_end, sum(value)
-  FROM spans, generate_series(first_end, last_end, interval '1 minute') AS bucket_end
- GROUP BY bucket_end ORDER BY bucket_end;
+SELECT s.subscription, s.node_id, last.ts, last.value
+  FROM subscription_snapshot s
+  LEFT JOIN metric_series e ON e.cluster_id = :'cid' AND e.subject_kind = 'QUEUE' AND e.metric = 'openbroker.enqueued'
+                           AND e.subject_path = s.subscription AND e.node_id = s.node_id
+  LEFT JOIN LATERAL (SELECT ts, value FROM metric_recent
+                      WHERE series_id = e.id AND ts >= now() - interval '15 minutes'
+                      ORDER BY ts DESC LIMIT 5) last ON true
+ WHERE s.cluster_id = :'cid';
 
-\echo == one queue over one hour, no node filter
+\echo == a cluster's total of each minute over one day (MetricSamples.clusterGaugeTotal)
 EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, SUMMARY ON)
-SELECT date_bin(interval '1 minute', ts, TIMESTAMPTZ '2000-01-01') AS bucket, avg(value)
-  FROM metric_sample
- WHERE cluster_id = :'cid' AND subject_type = 'QUEUE' AND subject_name = 'load.q.1' AND metric = 'messageCount'
-   AND ts >= now() - interval '1 hour' AND ts < now()
+SELECT c.hour + u.at * interval '1 millisecond' AS ts, u.value
+  FROM metric_series s JOIN metric_chunk c ON c.series_id = s.id, unnest(c.offsets, c.samples) AS u(at, value)
+ WHERE s.cluster_id = :'cid' AND s.subject_kind = 'CLUSTER' AND s.metric = 'openbroker.backlog'
+   AND c.hour > now() - interval '25 hours';
+
+\echo == one queue over one day
+EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, SUMMARY ON)
+SELECT date_bin(interval '3 minutes', c.hour + u.at * interval '1 millisecond', TIMESTAMPTZ '2000-01-01') AS bucket, avg(u.value)
+  FROM metric_series s JOIN metric_chunk c ON c.series_id = s.id, unnest(c.offsets, c.samples) AS u(at, value)
+ WHERE s.cluster_id = :'cid' AND s.subject_kind = 'QUEUE' AND s.subject_path = 'load.q.1' AND s.metric = 'openbroker.backlog'
+   AND c.hour > now() - interval '25 hours'
  GROUP BY 1 ORDER BY 1;
 
-\echo == every queue of a cluster, one metric, no node filter (the rate query)
-EXPLAIN (ANALYZE, BUFFERS, COSTS OFF, SUMMARY ON)
-SELECT subject_name, node_id, GREATEST(max(value) - min(value), 0)
-  FROM metric_sample
- WHERE cluster_id = :'cid' AND subject_type = 'QUEUE' AND metric = 'messagesAdded'
-   AND ts >= now() - interval '10 minutes' AND ts < now()
- GROUP BY subject_name, node_id;
-
-\echo == rows in metric_sample and broker_event
-SELECT (SELECT count(*) FROM metric_sample) AS metric_samples, (SELECT count(*) FROM broker_event) AS broker_events;
+\echo == what is stored
+SELECT (SELECT count(*) FROM metric_series) AS series, (SELECT count(*) FROM metric_recent) AS recent_samples,
+       (SELECT coalesce(sum(cardinality(samples)), 0) FROM metric_chunk) AS packed_samples,
+       (SELECT count(*) FROM broker_event) AS broker_events;
 
 \echo == flush throughput under the write lock: 200 batches of 500 rows, one writer, one commit per batch
 DO $$
 DECLARE
   started timestamptz;
-  cluster uuid := (SELECT cluster_id FROM metric_sample LIMIT 1);
+  cluster uuid := (SELECT cluster_id FROM metric_series LIMIT 1);
   batches int := 200;
   seconds double precision;
 BEGIN

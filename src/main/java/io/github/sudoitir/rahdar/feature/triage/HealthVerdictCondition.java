@@ -33,7 +33,7 @@ import tools.jackson.databind.ObjectMapper;
  * <p>A queue whose verdict is {@link Verdict#INSUFFICIENT_DATA} is unknown rather than inactive: a queue that merely
  * stopped being sampled must not resolve a stall that is still happening. Where the system reports no rates at all that
  * verdict is as far as the ladder ever goes, and the only fault it can find there is a backlog with no consumers: once
- * that is over the alert must end, so such a queue is settled as soon as its backlog is known (ADR-0287).
+ * that is over the alert must end, so such a queue is settled as soon as its backlog is known (ADR-0290).
  */
 @Component
 @Order(25)

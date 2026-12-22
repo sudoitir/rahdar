@@ -71,7 +71,7 @@ public record ConsumerHealth(
     public enum Verdict {
         /** Paused on at least one node — the backlog is by design. */
         PAUSED(1),
-        /** Messages wait and nothing is attached to drain them; needs no rate (ADR-0287). */
+        /** Messages wait and nothing is attached to drain them; needs no rate (ADR-0290). */
         NO_CONSUMERS(4),
         /** Something is attached and there is no rate to judge it by. Never means healthy. */
         INSUFFICIENT_DATA(0),

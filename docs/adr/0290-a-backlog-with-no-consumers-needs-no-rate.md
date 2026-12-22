@@ -1,4 +1,4 @@
-# ADR-0287: A backlog with no consumers needs no rate
+# ADR-0290: A backlog with no consumers needs no rate
 
 - **Status**: accepted; supersedes the order of the first three rungs of
   [ADR-0089](0089-consumer-health-verdict-ladder.md)

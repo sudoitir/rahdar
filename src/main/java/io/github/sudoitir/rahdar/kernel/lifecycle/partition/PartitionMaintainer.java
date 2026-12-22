@@ -103,16 +103,34 @@ public class PartitionMaintainer implements PartitionProvisioner, SmartLifecycle
     private void createAhead(PartitionSpec spec) {
         jdbc.execute(StatementTimeout.setLocal(StatementTimeout.LONG));
         jdbc.query("SELECT pg_advisory_xact_lock(hashtext(?))", rs -> {}, LOCK);
-        LocalDate start = spec.grain().startOf(today());
-        for (int i = 0; i <= spec.ahead(); i++) {
+        create(spec, spec.grain().startOf(today()), spec.ahead());
+    }
+
+    @Override
+    public void ensureFor(String table, Instant at) {
+        PartitionSpec spec = specs.stream()
+                .filter(s -> s.table().equals(table))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("no partitions are kept for " + table));
+        transactions.executeWithoutResult(status -> {
+            jdbc.execute(StatementTimeout.setLocal(StatementTimeout.LONG));
+            jdbc.query("SELECT pg_advisory_xact_lock(hashtext(?))", rs -> {}, LOCK);
+            create(spec, spec.grain().startOf(at.atZone(ZoneOffset.UTC).toLocalDate()), 0);
+        });
+    }
+
+    private void create(PartitionSpec spec, LocalDate first, int ahead) {
+        LocalDate start = first;
+        for (int i = 0; i <= ahead; i++) {
             LocalDate next = spec.grain().next(start);
             String name = spec.grain().name(spec.table(), start);
             // Identifiers cannot be bound: the name is the spec's table plus a formatted date, and the
             // bounds are formatted dates, so nothing here carries caller-supplied text.
             String partition = SqlIdentifier.quote(name);
             String parent = SqlIdentifier.quote(spec.table());
-            jdbc.execute("CREATE TABLE IF NOT EXISTS %s (LIKE %s INCLUDING DEFAULTS INCLUDING CONSTRAINTS)%s"
-                    .formatted(partition, parent, with(spec)));
+            jdbc.execute(
+                    "CREATE TABLE IF NOT EXISTS %s (LIKE %s INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING COMPRESSION)%s"
+                            .formatted(partition, parent, with(spec)));
             if (!PartitionCatalog.attached(jdbc, spec, name)) {
                 jdbc.execute("ALTER TABLE %s ATTACH PARTITION %s FOR VALUES FROM ('%s') TO ('%s')"
                         .formatted(parent, partition, BOUND.format(start), BOUND.format(next)));

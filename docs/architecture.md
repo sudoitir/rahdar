@@ -37,7 +37,7 @@ startup toggle and the manifest entry.
 | | `stream` | `SseHub`, `GET /api/v1/stream`, the topic registry |
 | platform | `broker` | the OpenBroker gateway (`BrokerGateway`: one `ClusterConnection` per cluster), `RahdarCallInterceptor` with `NodeCallLimiter`, notifications, messages, the transfer relay |
 | | `clusters` | registration, nodes, credentials, TLS, environments, discovery, HA and split-brain, serving nodes, the feature ledger, `BrokerCommands` |
-| | `scrape` | the tiered scrape, `subscription_snapshot`, `metric_sample` |
+| | `scrape` | the tiered scrape, `subscription_snapshot`, the metric samples |
 | | `mcp` | the MCP server, the tool catalogue, help, resources and runbook prompts (optional) |
 | system | `artemis` | what only Artemis has: the one use of the SDK's `ArtemisManagement` extension, MBean operations, the capability probe and its `broker.xml` remedies (ADR-0203) |
 | feature | `overview` | a cluster's Overview, `GET /api/v1/clusters/{id}/overview`: health, attention, key figures, recent activity and nodes, assembled in one time-boxed read from the estate digest, the topology graph, audit and every `ClusterSignalSource` (ADR-0272) |
@@ -231,8 +231,9 @@ tier B reads page 1 and then up to four of the others in turn, tier C is the cov
 threads, one slow node never blocks its siblings, and it never runs inside a DB
 transaction — each node's result is handed to a short `@Transactional` persist
 step. Queue rows upsert into `subscription_snapshot` via a JDBC `INSERT … ON CONFLICT`
-batch (ADR-0016, a scoped exception to ADR-0011); metric points append to the
-partitioned `metric_sample`, and a reaper trims past the retention window. Six
+batch (ADR-0016, a scoped exception to ADR-0011); metric points append to
+`metric_recent`, are packed into `metric_chunk` once their hour has passed (ADR-0287), and a
+reaper trims past the retention window. Six
 metrics are recorded per queue per sweep, under the broker SDK's standard keys —
 `openbroker.backlog`, `openbroker.consumer.count`, `openbroker.in_flight`,
 `openbroker.enqueued`, `openbroker.acknowledged` and `openbroker.expired` — all
@@ -252,9 +253,9 @@ connection at once.
 One queue's verdict — why a backlog is not draining — is an ordered ladder
 evaluated in `feature/triage`: `PAUSED`, `NO_CONSUMERS`, `INSUFFICIENT_DATA`,
 `BROKER_SLOW`, `STALLED`, `STARVED`, `FALLING_BEHIND`, `DRAINING`, `HEALTHY`,
-first match wins (ADR-0089, ADR-0287). The first two need no rate, so they hold for a
+first match wins (ADR-0089, ADR-0290). The first two need no rate, so they hold for a
 system that reports none. It is derived from `subscription_snapshot` and windowed
-`metric_sample` aggregates — a fixed number of queries per request whatever the
+sample aggregates — a fixed number of queries per request whatever the
 queue count, and no broker call. `deliveringCount` is what separates a stalled
 consumer from a starved one; a `CONSUMER_SLOW` notification outranks any derived
 verdict (ADR-0044).
@@ -589,5 +590,4 @@ package, and each foreign key to an allowed dependency edge. Rows another module
 about a cluster go with it through `ON DELETE CASCADE` along those edges.
 
 Columns are ordered by alignment to cut row padding; high-churn tables carry
-`autovacuum`/`fillfactor` storage parameters; `metric_sample` is range-partitioned with
-BRIN on `ts`. Server tuning is in `deploy/postgres/postgresql.conf`.
+`autovacuum`/`fillfactor` storage parameters; history is range-partitioned by day. Server tuning is in `deploy/postgres/postgresql.conf`.

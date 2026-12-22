@@ -18,7 +18,7 @@
 # the cluster live), WARMUP (default 3), WINDOW (seconds the scrape is observed, default 120), and the tier intervals
 # TIER_A, TIER_B (seconds, default 5 and 15; set them to the installation's settings if they were changed).
 # DRY_RUN=1 prints the plan (the calls and the budgets) and signs in to nothing.
-# HOURS (default 0) keeps a producer running for that many hours and then records metric_sample and
+# HOURS (default 0) keeps a producer running for that many hours and then records the metric samples and
 # broker_event growth. COMPOSE is the stack's docker compose invocation; Postgres is not published.
 # SSE_BUDGET (default 8192) is the most bytes one subscriptions tick may be. A tick that names every
 # subscription fails it: past 100 names the frame is a signal about the cluster, and the client refetches.
@@ -210,6 +210,16 @@ fi
 
 # ---- one scrape tick, and storage over an hour of traffic ---------------------------------------------------------
 
+# The samples of the hours not packed yet, and those inside the packed ones (ADR-0287).
+sample_count() {
+  if [ -z "$COMPOSE" ]; then
+    echo "n/a"
+    return
+  fi
+  # shellcheck disable=SC2086
+  $COMPOSE exec -T postgres psql -U rahdar -d rahdar -tAc "select (select count(*) from metric_recent, metric_packing where ts >= packed_until) + (select coalesce(sum(cardinality(samples)), 0) from metric_chunk)" | tr -d '[:space:]'
+}
+
 row_count() {
   if [ -z "$COMPOSE" ]; then
     echo "n/a"
@@ -236,12 +246,12 @@ fi
 if [ "$HOURS" != 0 ]; then
   say "storage over $HOURS hour(s) of traffic"
   if [ "$DRY_RUN" = 1 ]; then
-    echo "  count metric_sample and broker_event, produce for the hour, count again"
+    echo "  count the metric samples and broker_event, produce for the hour, count again"
   elif [ -z "$COMPOSE" ]; then
     echo "  COMPOSE is unset, so the unpublished Postgres cannot be counted"
     FAILED=1
   else
-    before_m=$(row_count metric_sample)
+    before_m=$(sample_count)
     before_e=$(row_count broker_event)
     subs=$(api GET "/clusters/$C/subscriptions?size=1" | json "d.get('count') or 0")
     seconds=$((HOURS * 3600))
@@ -261,18 +271,18 @@ if [ "$HOURS" != 0 ]; then
       --record-size 100 \
       --throughput 1000 \
       --producer-props "bootstrap.servers=$boot" >/dev/null
-    after_m=$(row_count metric_sample)
+    after_m=$(sample_count)
     after_e=$(row_count broker_event)
     grew_m=$((after_m - before_m))
     grew_e=$((after_e - before_e))
-    # One stored row per metric per subscription per minute.
-    budget_m=$((subs * METRICS_PER_SUBSCRIPTION * HOURS * 60))
+    # One sample per metric per subscription per minute, and the totals of the cluster beside them.
+    budget_m=$(((subs + 1) * METRICS_PER_SUBSCRIPTION * HOURS * 60))
     [ "$budget_m" -lt 1 ] && budget_m=1
     vm=$(awk -v n="$grew_m" -v budget="$budget_m" 'BEGIN { print (n <= budget) ? "ok" : "OVER BUDGET" }')
     ve=$(awk -v n="$after_e" 'BEGIN { print (n <= 20000000) ? "ok" : "OVER BUDGET" }')
     [ "$vm" != ok ] && FAILED=1
     [ "$ve" != ok ] && FAILED=1
-    printf '%-44s %12s %10s  %s\n' "metric_sample rows gained" "$grew_m" "$budget_m" "$vm"
+    printf '%-44s %12s %10s  %s\n' "metric samples gained" "$grew_m" "$budget_m" "$vm"
     printf '%-44s %12s %10s  %s\n' "broker_event rows now" "$after_e" "20000000" "$ve"
     echo "broker_event gained $grew_e rows; subscriptions counted for the budget: $subs"
   fi

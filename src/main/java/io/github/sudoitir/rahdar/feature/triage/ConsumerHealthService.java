@@ -212,7 +212,7 @@ public class ConsumerHealthService {
         }
 
         // 2. Nothing attached at all. Before any rate is asked for: messages that wait and nobody to take them are
-        //    the whole verdict, and a system that reports no rates would otherwise never get it (ADR-0287).
+        //    the whole verdict, and a system that reports no rates would otherwise never get it (ADR-0290).
         if (row.totalConsumerCount() == 0 && backlog) {
             return b.verdict(
                     Verdict.NO_CONSUMERS,
