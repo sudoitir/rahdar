@@ -55,7 +55,7 @@ class Decisions {
 
     private final HeldStore store;
     private final Seals seals;
-    private final ApproverRules rules;
+    private final RequestApprovers approvers;
     private final ApprovalProviderRegistry providers;
     private final ProviderCalls calls;
     private final ApprovalNotices notices;
@@ -69,7 +69,7 @@ class Decisions {
     Decisions(
             HeldStore store,
             Seals seals,
-            ApproverRules rules,
+            RequestApprovers approvers,
             ApprovalProviderRegistry providers,
             ProviderCalls calls,
             ApprovalNotices notices,
@@ -81,7 +81,7 @@ class Decisions {
             PlatformTransactionManager transactions) {
         this.store = store;
         this.seals = seals;
-        this.rules = rules;
+        this.approvers = approvers;
         this.providers = providers;
         this.calls = calls;
         this.notices = notices;
@@ -235,10 +235,7 @@ class Decisions {
     /** Rahdar's rules say whether this person may vote, then the provider's check does. */
     private void requireVotePermitted(
             HeldRow row, RahdarPrincipal me, Vote vote, SessionFacts session, AttachedProvider provider) {
-        ApproverRules.Subject subject =
-                new ApproverRules.Subject(row.requesterId(), row.requestedAt(), row.clusterId());
-        Optional<String> refusal =
-                rules.refusal(me.userId(), me.getUsername(), subject, provider.approverPermission(), vote);
+        Optional<String> refusal = approvers.refusal(me.userId(), me.getUsername(), row, provider, vote);
         if (refusal.isPresent()) {
             throw refuse(row, me, vote, ApprovalProblems.VOTE_REFUSED, refusal.get());
         }

@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
+import io.github.sudoitir.rahdar.kernel.approval.policy.UngatedReplicas;
 import io.github.sudoitir.rahdar.kernel.jobs.ScheduledJob;
 import java.time.Duration;
 import org.springframework.context.annotation.Bean;
@@ -34,6 +35,17 @@ class ApprovalJobs {
                 ScheduledJob.Scope.INSTALLATION,
                 () -> INTERVAL,
                 maintenance::sweep);
+    }
+
+    /** Reports a replica of an older release, which runs changes the policies would hold. */
+    @Bean
+    ScheduledJob ungatedReplicasJob(UngatedReplicas ungated) {
+        return ScheduledJob.fixedDelay(
+                "approval-ungated-replicas",
+                ApprovalModule.ID,
+                ScheduledJob.Scope.INSTALLATION,
+                () -> INTERVAL,
+                ungated::report);
     }
 
     /** Ends the operations of instances that are gone, and those of this one whose outcome was missed. */

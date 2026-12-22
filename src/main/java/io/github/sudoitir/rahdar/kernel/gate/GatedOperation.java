@@ -31,6 +31,17 @@ public interface GatedOperation<P extends Record> {
 
     OperationScope scope(P params);
 
+    /**
+     * Where else this request acts, when it touches more than its {@link #scope}, such as the cluster messages are
+     * copied to. Rahdar's own approval policies cover a change by any of these, and approving it needs the approver
+     * permission on each. A provider plugin is told of the scope alone. Asked again when the request is read and decided,
+     * for whoever does that, so it must follow from the parameters and not from who asks. Nothing unless the operation
+     * says so.
+     */
+    default Set<OperationScope> alsoActsOn(P params) {
+        return Set.of();
+    }
+
     /** One line for lists and notices, such as "Purge queue orders on prod-eu". Never a secret. */
     String summary(P params);
 

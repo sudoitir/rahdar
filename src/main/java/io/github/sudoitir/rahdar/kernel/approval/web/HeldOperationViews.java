@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.approval.web;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.github.sudoitir.rahdar.kernel.approval.Approvals;
+import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyFacts;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperationInfo;
@@ -47,6 +48,49 @@ public final class HeldOperationViews {
 
         static HeldPolicyView of(PolicyRef policy) {
             return policy == null ? null : new HeldPolicyView(policy.id(), policy.version(), policy.name());
+        }
+    }
+
+    public record HeldByPolicyView(
+            @Schema(requiredMode = REQUIRED, description = "The policy, or integrity for the built-in rule.")
+            String id,
+
+            @Schema(requiredMode = REQUIRED) int version,
+            @Schema(requiredMode = REQUIRED) String name) {}
+
+    public record OtherClusterView(
+            @Schema(nullable = true, description = "Null when the caller may not see the cluster.")
+            UUID clusterId,
+
+            @Schema(nullable = true) String name) {}
+
+    public record HeldPolicyRuleView(
+            @Schema(requiredMode = REQUIRED, description = "How long it waits for its decision.")
+            int ttlSeconds,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How much more than approved it may affect when it runs, in percent.")
+            int tolerancePct,
+
+            @Schema(requiredMode = REQUIRED, description = "Whether approving it needs a second factor.")
+            boolean mfaRequired,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The versions that held it. A later version does not change what it needs.")
+            List<HeldByPolicyView> policies) {
+
+        static HeldPolicyRuleView of(PolicyFacts facts) {
+            return facts == null
+                    ? null
+                    : new HeldPolicyRuleView(
+                            facts.ttlSeconds(),
+                            facts.tolerancePct(),
+                            facts.mfaRequired(),
+                            facts.policies().stream()
+                                    .map(policy -> new HeldByPolicyView(policy.id(), policy.version(), policy.name()))
+                                    .toList());
         }
     }
 
@@ -163,6 +207,24 @@ public final class HeldOperationViews {
 
             @Schema(requiredMode = REQUIRED) HeldEffectView effect,
             @Schema(requiredMode = REQUIRED) HeldPolicyView policy,
+
+            @Schema(
+                    nullable = true,
+                    description = "What the built-in policies ask of it; null when a plugin held it, or when they"
+                            + " cannot be read.")
+            HeldPolicyRuleView policyRule,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "The clusters it acts on besides its own, while it is open. Approving what a built-in"
+                            + " policy holds needs the permission on each.")
+            List<OtherClusterView> alsoActsOn,
+
+            @Schema(
+                    nullable = true,
+                    description = "For its requester: why it would wait in vain, when nobody else may approve it now.")
+            String noApprover,
+
             @Schema(nullable = true) String approverHint,
             @Schema(nullable = true) UUID approverId,
             @Schema(nullable = true) String decisionReason,
@@ -205,6 +267,11 @@ public final class HeldOperationViews {
                     detail.tokenName(),
                     HeldEffectView.of(view.effect()),
                     HeldPolicyView.of(view.policy()),
+                    HeldPolicyRuleView.of(detail.policy()),
+                    detail.alsoActsOn().stream()
+                            .map(other -> new OtherClusterView(other.clusterId(), other.name()))
+                            .toList(),
+                    detail.noApprover(),
                     detail.approverHint(),
                     view.approverId(),
                     view.decisionReason(),
@@ -264,5 +331,11 @@ public final class HeldOperationViews {
                     requiredMode = REQUIRED,
                     description = "Whether there are enough approvers (two) for a request to be decided by"
                             + " someone other than its requester.")
-            boolean quorate) {}
+            boolean quorate,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many live instances run an older release that ignores the built-in policies and"
+                            + " runs changes without approval.")
+            int ungatedReplicas) {}
 }

@@ -49,6 +49,18 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "A plugin decides which changes need approval, so a built-in approval policy would hold nothing and was not created. The detail names the plugin. Change its policies, or disable it first.",
+    "module" : "kernel.approval",
+    "slug" : "approval-provider-decides",
+    "statuses" : [ 409 ],
+    "title" : "Another provider decides"
+  }, {
+    "description" : "An instance of an older release does not know approval policies and would run changes without approval, so the first policy was not created. Finish the upgrade on every instance, then create it.",
+    "module" : "kernel.approval",
+    "slug" : "approval-releases-differ",
+    "statuses" : [ 409 ],
+    "title" : "An older release still runs"
+  }, {
     "description" : "The operation needs approval and the approval provider cannot take requests now, so it was not held and not run. Retry later or ask an administrator to check the provider.",
     "module" : "kernel.approval",
     "slug" : "approval-unavailable",

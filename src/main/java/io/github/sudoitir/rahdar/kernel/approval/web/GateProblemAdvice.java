@@ -3,6 +3,8 @@ package io.github.sudoitir.rahdar.kernel.approval.web;
 import io.github.sudoitir.rahdar.kernel.approval.ApprovalProblems;
 import io.github.sudoitir.rahdar.kernel.approval.TooManyHeldOperationsException;
 import io.github.sudoitir.rahdar.kernel.approval.VoteRefusedException;
+import io.github.sudoitir.rahdar.kernel.approval.policy.PolicyInvalidException;
+import io.github.sudoitir.rahdar.kernel.core.CoreProblems;
 import io.github.sudoitir.rahdar.kernel.core.Problems;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.ApproverQuorumException;
@@ -11,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.gate.HeldOutcome;
 import io.github.sudoitir.rahdar.kernel.gate.OperationDeniedException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationHeldException;
 import java.net.URI;
+import java.util.Map;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.ProblemDetail;
@@ -48,6 +51,18 @@ public class GateProblemAdvice {
     @ExceptionHandler(ApproverQuorumException.class)
     ProblemDetail onQuorum(ApproverQuorumException e) {
         return Problems.of(ApprovalProblems.APPROVER_QUORUM, e.getMessage());
+    }
+
+    /** A policy that is not acceptable names each field, like any invalid form. */
+    @ExceptionHandler(PolicyInvalidException.class)
+    ProblemDetail onInvalidPolicy(PolicyInvalidException e) {
+        ProblemDetail problem = Problems.of(CoreProblems.VALIDATION, "One or more fields are invalid.");
+        problem.setProperty(
+                "errors",
+                e.violations().stream()
+                        .map(violation -> Map.of("field", violation.field(), "message", violation.message()))
+                        .toList());
+        return problem;
     }
 
     @ExceptionHandler(TooManyHeldOperationsException.class)

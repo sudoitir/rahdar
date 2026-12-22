@@ -54,6 +54,7 @@ const GATE: S['GateStatusView'] = {
   enforcing: false,
   approvers: 0,
   quorate: false,
+  ungatedReplicas: 0,
 };
 
 /** No topic of the estate is bound to a schema: the records are plain JSON. */

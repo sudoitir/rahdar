@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.kernel.approval;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.BuiltInApprovalProvider;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.plugin.PluginInstallStatus;
@@ -9,6 +11,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.PluginStatusChanged;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
+import io.github.sudoitir.rahdar.kernel.security.ApproverHeadcount;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -29,7 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  */
 @Component
 @Slf4j
-class HeldMaintenance {
+public class HeldMaintenance {
 
     static final int BATCH = 100;
 
@@ -39,7 +42,8 @@ class HeldMaintenance {
 
     /**
      * Open and not yet running, of a provider that is no longer meant to run. The built-in provider has no install row
-     * and is never gone: what it held waits for it, also while it does not enforce or a plugin decides.
+     * and is never gone: what it held waits for it, also while a plugin decides. Turning it off cancels its requests at
+     * once ({@link #cancelBuiltIn}), and {@link #endWhatNobodyDecides} what that missed.
      */
     private static final String PROVIDER_GONE = "state IN ('HELD', 'APPROVED') AND provider_id <> '"
             + BuiltInApprovalProvider.ID + "' AND provider_id NOT IN (SELECT id FROM plugin_install WHERE"
@@ -60,11 +64,23 @@ class HeldMaintenance {
 
     static final String PLUGIN_REMOVED = "The plugin this request depended on was removed, so it was cancelled.";
 
+    static final String APPROVALS_OFF =
+            "Approvals were turned off, so this request was cancelled. Make the change again if it is still needed.";
+
+    /**
+     * Held by the built-in provider, open, and not made just now: one that is a moment old may belong to a policy that is
+     * only just there.
+     */
+    private static final String BUILT_IN_OPEN = "provider_id = '" + BuiltInApprovalProvider.ID
+            + "' AND state IN ('HELD', 'APPROVED') AND requested_at < now() - interval '1 minute'";
+
     private final HeldStore store;
     private final ApprovalNotices notices;
     private final AuditService audit;
     private final ReplicaRegistry replicas;
     private final GateBounds bounds;
+    private final ApprovalProviderRegistry providers;
+    private final ApproverHeadcount access;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
     private final TransactionTemplate own;
@@ -75,6 +91,8 @@ class HeldMaintenance {
             AuditService audit,
             ReplicaRegistry replicas,
             GateBounds bounds,
+            ApprovalProviderRegistry providers,
+            ApproverHeadcount access,
             JdbcTemplate jdbc,
             PlatformTransactionManager transactions) {
         this.store = store;
@@ -82,6 +100,8 @@ class HeldMaintenance {
         this.audit = audit;
         this.replicas = replicas;
         this.bounds = bounds;
+        this.providers = providers;
+        this.access = access;
         this.jdbc = jdbc;
         this.tx = new TransactionTemplate(transactions);
         this.own = new TransactionTemplate(transactions);
@@ -107,6 +127,34 @@ class HeldMaintenance {
         drain(PROVIDER_GONE, List.of(), HeldState.CANCELLED, PROVIDER_REMOVED);
         drain(PLUGIN_GONE, List.of(), HeldState.CANCELLED, PLUGIN_REMOVED);
         drain(CLUSTER_GONE, List.of(), HeldState.CANCELLED, CLUSTER_DELETED);
+        endWhatNobodyDecides();
+    }
+
+    /**
+     * Turning approvals off cancels what is open in the same transaction. A request that was being stored at that moment
+     * is not seen by it, and nobody could decide it. Whether anybody decides is asked under the lock that a new policy
+     * takes, and not being able to tell never counts as nobody.
+     */
+    private void endWhatNobodyDecides() {
+        Boolean open = jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM held_operation WHERE " + BUILT_IN_OPEN + ")", Boolean.class);
+        if (!Boolean.TRUE.equals(open)) {
+            return;
+        }
+        try {
+            int ended;
+            do {
+                ended = tx.execute(status -> {
+                    access.holdStill();
+                    return providers.armed().isPresent()
+                            ? 0
+                            : endAll(BUILT_IN_OPEN, List.of(), HeldState.CANCELLED, APPROVALS_OFF)
+                                    .size();
+                });
+            } while (ended == BATCH);
+        } catch (ApprovalUnavailableException e) {
+            log.warn("approval-gate kept the open requests of the policies: {}", e.getMessage());
+        }
     }
 
     /** A cluster was deleted on any replica, once its transaction committed: its open requests end now. */
@@ -177,6 +225,24 @@ class HeldMaintenance {
                     changed.actor(),
                     cancelled);
         }
+    }
+
+    /**
+     * Cancels every open request of the built-in provider, in the caller's transaction, which starts or stops its
+     * holding. Unlike the sweep it waits for one that is being decided right now, so none is missed. A request that
+     * already runs, such as the one for this very change, is left to finish. The audit event of the change has to be
+     * committed before: the events written here may be the first after a PostgreSQL start, and would hold it back
+     * (ADR-0296).
+     *
+     * @return how many were cancelled
+     */
+    public int cancelBuiltIn(String detail) {
+        jdbc.query(
+                "SELECT id FROM held_operation WHERE provider_id = ? AND state IN ('HELD', 'APPROVED') ORDER BY id"
+                        + " FOR UPDATE",
+                rs -> {},
+                BuiltInApprovalProvider.ID);
+        return cancelOpen("provider_id = ?", BuiltInApprovalProvider.ID, detail);
     }
 
     /** Cancels every open request that matches, in the caller's transaction; how many. */

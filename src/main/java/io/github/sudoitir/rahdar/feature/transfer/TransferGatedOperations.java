@@ -73,6 +73,12 @@ class TransferGatedOperations {
                 return OperationScope.cluster(p.clusterId(), clusters.environmentOf(p.clusterId()));
             }
 
+            /** The messages arrive there, so a policy for the target covers the transfer as one for the source does. */
+            @Override
+            public Set<OperationScope> alsoActsOn(TransferExecuteParams p) {
+                return Set.of(OperationScope.cluster(p.targetClusterId(), clusters.environmentOf(p.targetClusterId())));
+            }
+
             @Override
             public String summary(TransferExecuteParams p) {
                 return transfers.logSummary(p.clusterId(), p.runId()).orElseGet(() -> relaySummary(p));
@@ -108,8 +114,9 @@ class TransferGatedOperations {
 
             @Override
             public Set<String> redactedPaths() {
-                // A hash of the plan, the message filter included, which the request does not show.
-                return Set.of("/planHash");
+                // A hash of the plan, the message filter included, which the request does not show; and the id of a
+                // cluster the reader may have no access to, which the request names only to whoever may see it.
+                return Set.of("/planHash", "/targetClusterId");
             }
 
             @Override

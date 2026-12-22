@@ -29,6 +29,18 @@ public final class ApprovalProblems {
             "Fewer than two people could approve this request, so holding it would lock the gate. Give another user the approval permission first.",
             CONFLICT);
 
+    public static final ProblemType APPROVAL_PROVIDER_DECIDES = ProblemType.define(
+            "approval-provider-decides",
+            "Another provider decides",
+            "A plugin decides which changes need approval, so a built-in approval policy would hold nothing and was not created. The detail names the plugin. Change its policies, or disable it first.",
+            CONFLICT);
+
+    public static final ProblemType APPROVAL_RELEASES_DIFFER = ProblemType.define(
+            "approval-releases-differ",
+            "An older release still runs",
+            "An instance of an older release does not know approval policies and would run changes without approval, so the first policy was not created. Finish the upgrade on every instance, then create it.",
+            CONFLICT);
+
     public static final ProblemType TOO_MANY_HELD_OPERATIONS = ProblemType.define(
             "too-many-held-operations",
             "Too many open requests",

@@ -33,9 +33,14 @@ class ApprovalNotices {
         this.signals = signals;
     }
 
-    /** A request was held: every eligible approver is asked to decide it. */
-    void held(HeldRow row, Collection<UUID> approvers, Instant now) {
-        String body = "Requested by " + row.requesterUsername() + ".";
+    /**
+     * A request was held: every eligible approver is asked to decide it.
+     *
+     * @param alsoOn the names of the other clusters it acts on, which its summary leaves out
+     */
+    void held(HeldRow row, Collection<UUID> approvers, List<String> alsoOn, Instant now) {
+        String body = "Requested by " + row.requesterUsername() + "."
+                + (alsoOn.isEmpty() ? "" : " It also acts on " + String.join(", ", alsoOn) + ".");
         Duration ttl = Duration.between(now, row.expiresAt());
         inbox.post(
                 SOURCE,
@@ -43,7 +48,7 @@ class ApprovalNotices {
                         "approval.requested",
                         Severity.WARNING,
                         title("Approval needed: ", row.summary()),
-                        body,
+                        truncate(body, Notice.MAX_BODY),
                         row.link(),
                         approverKey(row.id()),
                         Map.of("heldOperation", row.id().toString()),

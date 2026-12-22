@@ -26,8 +26,9 @@ class SecondFactorServiceTest {
             new Entry("local", "CREDENTIAL", "Password", null),
             new Entry("acme:corp", "CREDENTIAL", "Corporate directory", null),
             new Entry("oidc-corp", "REDIRECT", "Corporate SSO", "/oauth2/authorization/corp"));
+    private final TotpStore totp = mock(TotpStore.class);
     private final SecondFactorService factors = new SecondFactorService(
-            mock(TotpStore.class),
+            totp,
             mock(Passkeys.class),
             mock(RecoveryCodes.class),
             mock(TrustedDevices.class),
@@ -68,6 +69,19 @@ class SecondFactorServiceTest {
         account("oidc-corp", true);
 
         assertThat(factors.required(id)).isFalse();
+    }
+
+    @Test
+    void onlyAPasswordAccountWithAFactorCanProveOne() {
+        account("acme:corp", false);
+        assertThat(factors.canProve(id)).as("nothing set up").isFalse();
+        when(totp.hasActive(id)).thenReturn(true);
+        assertThat(factors.canProve(id)).as("a directory account signs in here").isTrue();
+
+        account("oidc-corp", false);
+        assertThat(factors.canProve(id))
+                .as("nothing here ever asks a single sign-on account")
+                .isFalse();
     }
 
     @Test
