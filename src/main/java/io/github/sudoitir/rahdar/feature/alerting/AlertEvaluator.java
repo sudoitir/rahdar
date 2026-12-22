@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.alerting;
 import io.github.sudoitir.rahdar.feature.alerting.AlertCondition.Evaluation;
 import io.github.sudoitir.rahdar.feature.alerting.AlertStateMachine.Transition;
 import io.github.sudoitir.rahdar.feature.alerting.AlertStateMachine.TransitionKind;
+import io.github.sudoitir.rahdar.feature.alerting.MaintenanceWindows.Covered;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertDeliveryEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertDeliveryRepository;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertFiringEntity;
@@ -19,12 +20,16 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -62,6 +67,13 @@ public class AlertEvaluator {
     private final AlertPayloads payloads;
     private final TransactionTemplate transactions;
     private final JdbcTemplate jdbc;
+    private final MaintenanceWindows maintenance;
+
+    /** Why an alert ended without its condition ending. */
+    public enum ClosedBecause {
+        RULE_DISABLED,
+        RULE_DELETED
+    }
 
     public void evaluate(UUID clusterId, String kind) {
         boolean anyTransition = false;
@@ -105,8 +117,7 @@ public class AlertEvaluator {
             anyTransition |= alone(rule, () -> evaluation);
         }
         if (anyTransition) {
-            // The stream is per cluster and an installation alert shows in every cluster's view.
-            clusters.clusters().forEach(c -> hub.publish(c.getId(), "alerts"));
+            changed(null);
         }
     }
 
@@ -123,7 +134,8 @@ public class AlertEvaluator {
                         "SELECT pg_try_advisory_xact_lock(hashtextextended(?, 0))",
                         Boolean.class,
                         "alert_rule|" + rule.getId());
-                return Boolean.TRUE.equals(locked) && advance(rule, condition.get());
+                // Read again under the lock: a rule switched off, or gone, since it was listed must not page anybody.
+                return Boolean.TRUE.equals(locked) && stillEnabled(rule.getId()) && advance(rule, condition.get());
             }));
         } catch (RuntimeException e) {
             log.warn("Alert rule {} was not evaluated: {}", rule.getId(), e.toString());
@@ -131,14 +143,116 @@ public class AlertEvaluator {
         }
     }
 
+    private boolean stillEnabled(UUID ruleId) {
+        return jdbc.queryForList("SELECT enabled FROM alert_rule WHERE id = ?", Boolean.class, ruleId)
+                .contains(true);
+    }
+
+    /**
+     * Ends what a rule has firing because the rule itself ends: nothing would judge it any more, so it would stay open
+     * for ever, here and at whoever was paged. Runs in the caller's transaction, with the change of the rule.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void close(AlertRuleEntity rule, ClosedBecause because) {
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", _ -> {}, "alert_rule|" + rule.getId());
+        if (because == ClosedBecause.RULE_DELETED) {
+            jdbc.update(
+                    "UPDATE alert_firing SET rule_name = ? WHERE rule_id = ? AND rule_name IS NULL",
+                    rule.getName(),
+                    rule.getId());
+        }
+        Instant now = Instant.now();
+        List<Change> closed = new ArrayList<>();
+        for (AlertFiringEntity firing : firings.findByRuleIdAndResolvedAtIsNull(rule.getId())) {
+            firing.close(now, because.name());
+            firings.save(firing);
+            closed.add(new Change(
+                    new AlertPayloads.Item(
+                            firing.getSubjectKey(), TransitionKind.RESOLVED, firing.getValue(), firing.getSeq()),
+                    firing.getHeldSince() != null));
+        }
+        states.deleteAll(states.findByRuleId(rule.getId()));
+        if (!closed.isEmpty()) {
+            send(rule, closed);
+            changed(rule.getClusterId());
+        }
+    }
+
+    /**
+     * Ends what is still open of rules that are off or gone: from before a rule's end closed its alerts, or of a rule that
+     * was being judged at the moment it was switched off.
+     */
+    public void closeLeftOpen() {
+        List<UUID> disabled = jdbc.queryForList("""
+                SELECT DISTINCT r.id FROM alert_firing f JOIN alert_rule r ON r.id = f.rule_id
+                 WHERE f.resolved_at IS NULL AND NOT r.enabled
+                """, UUID.class);
+        for (UUID id : disabled) {
+            transactions.executeWithoutResult(_ -> rules.findWithLockById(id)
+                    .filter(rule -> !rule.isEnabled())
+                    .ifPresent(rule -> close(rule, ClosedBecause.RULE_DISABLED)));
+        }
+        jdbc.update("""
+                UPDATE alert_firing f SET resolved_at = now(), closed_because = ?
+                 WHERE f.resolved_at IS NULL AND NOT EXISTS (SELECT 1 FROM alert_rule r WHERE r.id = f.rule_id)
+                """, ClosedBecause.RULE_DELETED.name());
+    }
+
+    /** Sends the alerts that maintenance held back, that still fire, and that no window covers any more. */
+    public void sendHeld() {
+        List<UUID> ruleIds = jdbc.queryForList(
+                "SELECT DISTINCT rule_id FROM alert_firing WHERE resolved_at IS NULL AND held_since IS NOT NULL",
+                UUID.class);
+        for (UUID ruleId : ruleIds) {
+            try {
+                transactions.executeWithoutResult(_ -> rules.findById(ruleId).ifPresent(this::sendHeld));
+            } catch (RuntimeException e) {
+                log.warn("The alerts of rule {} held by maintenance were not sent: {}", ruleId, e.toString());
+            }
+        }
+    }
+
+    /** Under the rule's lock, so that an alert that ends at this moment is told of once, in order, or not at all. */
+    private void sendHeld(AlertRuleEntity rule) {
+        jdbc.query("SELECT pg_advisory_xact_lock(hashtextextended(?, 0))", _ -> {}, "alert_rule|" + rule.getId());
+        Covered covered = maintenance.now(rule.getClusterId());
+        // Its condition is over and only the wait before it counts as ended is not: nobody is woken for that. It ends
+        // unsent, or reads as active again and is sent the next time.
+        Set<String> ending = states.findByRuleId(rule.getId()).stream()
+                .filter(s -> s.getSince() != null)
+                .map(AlertStateEntity::getSubjectKey)
+                .collect(Collectors.toSet());
+        List<AlertPayloads.Item> due = new ArrayList<>();
+        for (AlertFiringEntity firing : firings.findByRuleIdAndResolvedAtIsNull(rule.getId())) {
+            if (firing.getHeldSince() != null
+                    && !ending.contains(firing.getSubjectKey())
+                    && !covered.covers(firing.getSubjectKey())) {
+                firing.setHeldSince(null);
+                firings.save(firing);
+                due.add(new AlertPayloads.Item(
+                        firing.getSubjectKey(), TransitionKind.FIRED, firing.getValue(), firing.getSeq()));
+            }
+        }
+        if (!due.isEmpty()) {
+            enqueueDelivery(rule, due);
+            changed(rule.getClusterId());
+        }
+    }
+
+    /** The stream is per cluster, and an installation's alert shows in every cluster's view. */
+    private void changed(UUID clusterId) {
+        if (clusterId != null) {
+            hub.publish(clusterId, "alerts");
+        } else {
+            clusters.clusters().forEach(c -> hub.publish(c.getId(), "alerts"));
+        }
+    }
+
     /** Runs one rule's evaluation through state, history and delivery; whether anything changed. */
     private boolean advance(AlertRuleEntity rule, Evaluation evaluation) {
-        List<Transition> transitions = process(rule, evaluation);
-        if (transitions.isEmpty()) {
-            return false;
-        }
-        enqueueDelivery(rule, transitions);
-        return true;
+        List<Change> changes = process(rule, evaluation);
+        send(rule, changes);
+        return !changes.isEmpty();
     }
 
     private AlertCondition conditionFor(AlertRuleSpec rule) {
@@ -163,7 +277,18 @@ public class AlertEvaluator {
                 rule.getStateCondition());
     }
 
-    private List<Transition> process(AlertRuleEntity rule, Evaluation evaluation) {
+    /** What changed on an alert, and whether nobody is told: it is held back by maintenance, or was until it ended. */
+    private record Change(AlertPayloads.Item item, boolean silent) {}
+
+    private void send(AlertRuleEntity rule, List<Change> changes) {
+        List<AlertPayloads.Item> told =
+                changes.stream().filter(c -> !c.silent()).map(Change::item).toList();
+        if (!told.isEmpty()) {
+            enqueueDelivery(rule, told);
+        }
+    }
+
+    private List<Change> process(AlertRuleEntity rule, Evaluation evaluation) {
         if (evaluation.undecided()) {
             return List.of();
         }
@@ -175,7 +300,7 @@ public class AlertEvaluator {
 
         // A subject that cannot be judged this tick keeps its state: it neither fires nor resolves.
         evaluation.unknown().keySet().forEach(bySubject::remove);
-        List<Transition> transitions = new ArrayList<>();
+        List<Change> transitions = new ArrayList<>();
         for (String subject : evaluation.universe()) {
             AlertStateEntity state = bySubject.remove(subject);
             boolean isNew = state == null;
@@ -193,8 +318,7 @@ public class AlertEvaluator {
                 states.delete(state);
             }
             if (t != null) {
-                transitions.add(t);
-                recordHistory(rule, t, now);
+                transitions.add(recordHistory(rule, t, now));
             }
         }
 
@@ -203,8 +327,7 @@ public class AlertEvaluator {
         for (AlertStateEntity orphan : bySubject.values()) {
             if ("FIRING".equals(orphan.getState())) {
                 Transition t = new Transition(orphan.getSubjectKey(), TransitionKind.RESOLVED, orphan.getLastValue());
-                transitions.add(t);
-                recordHistory(rule, t, now);
+                transitions.add(recordHistory(rule, t, now));
             }
             states.delete(orphan);
         }
@@ -221,21 +344,28 @@ public class AlertEvaluator {
                 : 0;
     }
 
-    private void recordHistory(AlertRuleEntity rule, Transition t, Instant now) {
+    private Change recordHistory(AlertRuleEntity rule, Transition t, Instant now) {
         if (t.kind() == TransitionKind.FIRED) {
-            firings.save(new AlertFiringEntity(
-                    rule.getClusterId(), rule.getId(), t.subjectKey(), rule.getSeverity(), t.value(), now));
-        } else {
-            firings.findFirstByRuleIdAndSubjectKeyAndResolvedAtIsNull(rule.getId(), t.subjectKey())
-                    .ifPresent(f -> {
-                        f.resolve(now);
-                        firings.save(f);
-                    });
+            AlertFiringEntity firing = new AlertFiringEntity(
+                    rule.getClusterId(), rule.getId(), t.subjectKey(), rule.getSeverity(), t.value(), now);
+            firing.setRuleName(rule.getName());
+            boolean held = maintenance.now(rule.getClusterId()).covers(t.subjectKey());
+            if (held) {
+                firing.setHeldSince(now);
+            }
+            return new Change(AlertPayloads.Item.of(t, firings.save(firing).getSeq()), held);
         }
+        return firings.findFirstByRuleIdAndSubjectKeyAndResolvedAtIsNull(rule.getId(), t.subjectKey())
+                .map(f -> {
+                    f.resolve(now);
+                    // Whoever never heard of it does not hear that it is over.
+                    return new Change(AlertPayloads.Item.of(t, firings.save(f).getSeq()), f.getHeldSince() != null);
+                })
+                .orElseGet(() -> new Change(AlertPayloads.Item.of(t, null), false));
     }
 
     /** One delivery row per bound channel, carrying every transition this tick produced for the rule. */
-    private void enqueueDelivery(AlertRuleEntity rule, List<Transition> transitions) {
+    private void enqueueDelivery(AlertRuleEntity rule, List<AlertPayloads.Item> transitions) {
         List<UUID> channelIds = ruleChannels.findByRuleId(rule.getId()).stream()
                 .map(rc -> rc.getChannelId())
                 .toList();
@@ -243,12 +373,7 @@ public class AlertEvaluator {
             return;
         }
         String json = payloads.build(
-                rule.getId(),
-                rule.getName(),
-                rule.getSeverity(),
-                rule.getClusterId(),
-                transitions.stream().map(AlertPayloads.Item::of).toList(),
-                Instant.now());
+                rule.getId(), rule.getName(), rule.getSeverity(), rule.getClusterId(), transitions, Instant.now());
         for (UUID channelId : channelIds) {
             deliveries.save(new AlertDeliveryEntity(rule.getId(), channelId, json));
         }

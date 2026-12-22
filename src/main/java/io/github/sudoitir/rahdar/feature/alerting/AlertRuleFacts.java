@@ -15,6 +15,8 @@ import tools.jackson.databind.ObjectMapper;
  * @param scope the stored JSON, or {@code null} when it watches everything
  * @param channelIds sorted, so the same channels are the same facts; {@code null} in what a change asks for when the
  *     rule keeps the channels it has
+ * @param runbookUrl {@code null} when it has none; in what a change asks for, {@code null} keeps the one it has and an
+ *     empty one removes it
  */
 record AlertRuleFacts(
         String name,
@@ -27,7 +29,8 @@ record AlertRuleFacts(
         String severity,
         String scope,
         boolean enabled,
-        List<UUID> channelIds) {
+        List<UUID> channelIds,
+        String runbookUrl) {
 
     static AlertRuleFacts of(AlertRuleEntity rule, boolean enabled, List<UUID> channelIds) {
         return new AlertRuleFacts(
@@ -47,7 +50,8 @@ record AlertRuleFacts(
                 enabled,
                 channelIds == null
                         ? null
-                        : channelIds.stream().distinct().sorted().toList());
+                        : channelIds.stream().distinct().sorted().toList(),
+                rule.getRunbookUrl());
     }
 
     AlertRuleRequest toRequest() {
@@ -62,7 +66,8 @@ record AlertRuleFacts(
                 severity,
                 scope,
                 enabled,
-                channelIds);
+                channelIds,
+                runbookUrl);
     }
 
     /** What makes the rule fire, and for what. */
@@ -127,6 +132,7 @@ record AlertRuleFacts(
                 severity,
                 scope == null || stored.scope == null ? scope : Spelling.keepJson(scope, stored.scope, json),
                 enabled,
-                channelIds);
+                channelIds,
+                runbookUrl);
     }
 }

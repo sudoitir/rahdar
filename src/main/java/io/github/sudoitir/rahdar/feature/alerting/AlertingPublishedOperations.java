@@ -5,16 +5,19 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 import io.github.sudoitir.rahdar.feature.alerting.AlertRuleService.AlertRuleCreateParams;
 import io.github.sudoitir.rahdar.feature.alerting.AlertRuleService.AlertRuleDeleteParams;
 import io.github.sudoitir.rahdar.feature.alerting.AlertRuleService.AlertRuleUpdateParams;
+import io.github.sudoitir.rahdar.feature.alerting.MaintenanceWindows.MaintenanceStartParams;
 import io.github.sudoitir.rahdar.feature.alerting.NotificationChannelService.ChannelCreateParams;
 import io.github.sudoitir.rahdar.feature.alerting.NotificationChannelService.ChannelDeleteParams;
 import io.github.sudoitir.rahdar.feature.alerting.NotificationChannelService.ChannelUpdateParams;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertRuleRequest;
+import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.MaintenanceRequest;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.NotificationChannelRequest;
 import io.github.sudoitir.rahdar.kernel.gate.InputRules;
 import io.github.sudoitir.rahdar.kernel.gate.PublishedDeclaration;
 import io.github.sudoitir.rahdar.kernel.gate.PublishedOperation;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Validator;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -87,7 +90,30 @@ class AlertingPublishedOperations {
             @Schema(
                     description = "The ids of the channels it notifies. When absent, a new rule notifies none and a"
                             + " changed one keeps those it has.")
-            List<UUID> channelIds) {}
+            List<UUID> channelIds,
+
+            @Schema(
+                    description =
+                            "The http or https address of what to do about its alerts. When absent, a changed rule"
+                                    + " keeps the one it has; an empty one removes it.")
+            String runbookUrl) {}
+
+    record MaintenanceStartInput(
+            @Schema(requiredMode = REQUIRED, description = "The id of the cluster.")
+            UUID clusterId,
+
+            @Schema(description = "When it starts. Now when absent.")
+            Instant startsAt,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "How many minutes it lasts, at most 43200, which is 30 days.")
+            long minutes,
+
+            @Schema(description = "The subscriptions it covers; * is any run of characters. Every alert when absent.")
+            String subscriptionPattern,
+
+            @Schema(requiredMode = REQUIRED) String reason) {}
 
     record RuleCreateInput(
             @Schema(requiredMode = REQUIRED, description = "The id of the cluster.")
@@ -175,8 +201,23 @@ class AlertingPublishedOperations {
         return new PublishedDeclaration<>(
                 AlertRuleDeleteParams.class,
                 RuleDeleteInput.class,
-                "Deletes an alert rule and the history of its alerts.",
+                "Deletes an alert rule. What it has firing ends; the history of its alerts stays.",
                 i -> rules.planDelete(i.clusterId(), i.ruleId()));
+    }
+
+    @Bean
+    PublishedOperation<MaintenanceStartInput, MaintenanceStartParams> publishedMaintenanceStart(
+            MaintenanceWindows windows) {
+        return new PublishedDeclaration<>(
+                MaintenanceStartParams.class,
+                MaintenanceStartInput.class,
+                "Starts maintenance on a cluster: its alerts are recorded and not sent until it ends.",
+                i -> windows.planStart(
+                        i.clusterId(),
+                        InputRules.checked(
+                                validator,
+                                new MaintenanceRequest(
+                                        i.startsAt(), i.minutes(), i.subscriptionPattern(), i.reason()))));
     }
 
     @Bean
@@ -231,6 +272,7 @@ class AlertingPublishedOperations {
                         rule.severity().name(),
                         rule.scope() == null ? null : json.writeValueAsString(rule.scope()),
                         enabled,
-                        rule.channelIds()));
+                        rule.channelIds(),
+                        rule.runbookUrl()));
     }
 }

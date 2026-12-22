@@ -91,6 +91,7 @@ Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplic
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Eventstream, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.MCPserver, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Replicas, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Scraping, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Scraping, "uses", $techn="", $tags="", $link="")

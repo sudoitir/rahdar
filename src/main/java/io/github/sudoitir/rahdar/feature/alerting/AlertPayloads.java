@@ -38,22 +38,21 @@ public class AlertPayloads {
     private final ObjectMapper mapper;
 
     /** A transition as the payload carries it. */
-    public record Item(String subject, TransitionKind kind, Double value) {
-        static Item of(Transition t) {
-            return new Item(t.subjectKey(), t.kind(), t.value());
+    public record Item(String subject, TransitionKind kind, Double value, Long alert) {
+
+        /** One that belongs to no alert, such as a test. */
+        public Item(String subject, TransitionKind kind, Double value) {
+            this(subject, kind, value, null);
+        }
+
+        static Item of(Transition t, Long alert) {
+            return new Item(t.subjectKey(), t.kind(), t.value(), alert);
         }
     }
 
     public String build(UUID ruleId, String ruleName, String severity, UUID clusterId, List<Item> items, Instant at) {
-        String clusterName = clusterId == null
-                ? null
-                : clusters.cluster(clusterId).map(RegisteredCluster::getName).orElse(null);
-        Map<String, String> nodeNames = new HashMap<>();
-        if (clusterId != null) {
-            for (ClusterNode node : clusters.nodes(clusterId)) {
-                nodeNames.put(node.getId().toString(), node.getName());
-            }
-        }
+        String clusterName = clusterName(clusterId);
+        Map<String, String> nodeNames = nodeNames(clusterId);
 
         List<Map<String, Object>> transitions = new ArrayList<>();
         long fired = 0;
@@ -64,6 +63,9 @@ public class AlertPayloads {
             t.put("value", item.value());
             t.put("subjectLabel", label(item.subject(), clusterName, nodeNames));
             t.put("at", at.toString());
+            if (item.alert() != null && rahdar.hasPublicUrl()) {
+                t.put("url", alertUrl(item.alert()));
+            }
             transitions.add(t);
             if (item.kind() == TransitionKind.FIRED) {
                 fired++;
@@ -80,12 +82,40 @@ public class AlertPayloads {
         payload.put("clusterName", clusterName);
         payload.put("firedCount", fired);
         payload.put("resolvedCount", items.size() - fired);
-        String url = rahdarUrl(clusterId);
+        // One alert leads to its own page; several lead to the list they are on.
+        String url = items.size() == 1 && items.getFirst().alert() != null && rahdar.hasPublicUrl()
+                ? alertUrl(items.getFirst().alert())
+                : rahdarUrl(clusterId);
         if (url != null) {
             payload.put("rahdarUrl", url);
         }
         payload.put("transitions", transitions);
         return mapper.writeValueAsString(payload);
+    }
+
+    /** What an alert is about, in the words a notification uses. */
+    String labelOf(UUID clusterId, String subject) {
+        return label(subject, clusterName(clusterId), nodeNames(clusterId));
+    }
+
+    private String clusterName(UUID clusterId) {
+        return clusterId == null
+                ? null
+                : clusters.cluster(clusterId).map(RegisteredCluster::getName).orElse(null);
+    }
+
+    private Map<String, String> nodeNames(UUID clusterId) {
+        Map<String, String> names = new HashMap<>();
+        if (clusterId != null) {
+            for (ClusterNode node : clusters.nodes(clusterId)) {
+                names.put(node.getId().toString(), node.getName());
+            }
+        }
+        return names;
+    }
+
+    private String alertUrl(long alert) {
+        return rahdar.publicUrl() + "/alerts/" + alert;
     }
 
     /** {@code <public-url>/clusters/<id>/alerts}, or null when no public URL is configured. */

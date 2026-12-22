@@ -4,6 +4,7 @@ import io.github.sudoitir.rahdar.kernel.core.ShutdownPhases;
 import io.github.sudoitir.rahdar.kernel.core.ShutdownStep;
 import io.github.sudoitir.rahdar.kernel.jobs.ScheduledJob;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
+import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -18,6 +19,28 @@ class AlertingJobs {
                 ScheduledJob.Scope.INSTANCE,
                 () -> settings.duration(AlertingSettings.DISPATCH_INTERVAL),
                 dispatcher::dispatch);
+    }
+
+    /** Sends what still fires once maintenance is over. */
+    @Bean
+    ScheduledJob alertsAfterMaintenanceJob(AlertEvaluator evaluator) {
+        return ScheduledJob.fixedDelay(
+                "alerts-after-maintenance",
+                "alerting",
+                ScheduledJob.Scope.INSTALLATION,
+                () -> Duration.ofMinutes(1),
+                evaluator::sendHeld);
+    }
+
+    /** Ends alerts whose rule is off or gone, wherever that happened. */
+    @Bean
+    ScheduledJob alertsLeftOpenJob(AlertEvaluator evaluator) {
+        return ScheduledJob.fixedDelay(
+                "alerts-left-open",
+                "alerting",
+                ScheduledJob.Scope.INSTALLATION,
+                () -> Duration.ofMinutes(10),
+                evaluator::closeLeftOpen);
     }
 
     /** The dispatcher's workers outlive the job that starts them, so they are stopped on their own. */

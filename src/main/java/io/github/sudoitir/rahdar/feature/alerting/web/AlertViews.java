@@ -3,7 +3,10 @@ package io.github.sudoitir.rahdar.feature.alerting.web;
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Size;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -37,7 +40,10 @@ public final class AlertViews {
             boolean sourceAvailable,
 
             @Schema(requiredMode = REQUIRED) Instant createdAt,
-            @Schema(requiredMode = REQUIRED) Instant updatedAt) {}
+            @Schema(requiredMode = REQUIRED) Instant updatedAt,
+
+            @Schema(nullable = true, description = "Where the people it pages find what to do.")
+            String runbookUrl) {}
 
     /** A metric a running plugin publishes, which a threshold rule may watch (ADR-0113). */
     public record PluginMetricView(
@@ -61,7 +67,40 @@ public final class AlertViews {
             boolean enabled,
 
             @Schema(description = "Where its alerts are sent. An update without it keeps the channels the rule has.")
-            List<UUID> channelIds) {}
+            List<UUID> channelIds,
+
+            @Size(max = 2000) @Schema(
+                    description =
+                            "An http or https address. An update without it keeps the one the rule has; an empty one removes it.")
+            String runbookUrl) {
+
+        public AlertRuleRequest(
+                String name,
+                String kind,
+                String metric,
+                String comparator,
+                Double threshold,
+                String stateCondition,
+                int forSeconds,
+                String severity,
+                String scope,
+                boolean enabled,
+                List<UUID> channelIds) {
+            this(
+                    name,
+                    kind,
+                    metric,
+                    comparator,
+                    threshold,
+                    stateCondition,
+                    forSeconds,
+                    severity,
+                    scope,
+                    enabled,
+                    channelIds,
+                    null);
+        }
+    }
 
     public record AlertFiringView(
             @Schema(requiredMode = REQUIRED) long seq,
@@ -75,7 +114,84 @@ public final class AlertViews {
             @Schema(requiredMode = REQUIRED) String severity,
             @Schema(nullable = true) Double value,
             @Schema(requiredMode = REQUIRED) Instant startedAt,
-            @Schema(nullable = true) Instant resolvedAt) {}
+            @Schema(nullable = true) Instant resolvedAt,
+            @Schema(nullable = true) Instant acknowledgedAt,
+
+            @Schema(nullable = true, description = "Who has it: the last one who acknowledged it.")
+            String acknowledgedBy,
+
+            @Schema(
+                    nullable = true,
+                    description = "Why it ended without its condition ending: RULE_DISABLED or RULE_DELETED.")
+            String closedBecause,
+
+            @Schema(
+                    nullable = true,
+                    description =
+                            "Since when it is not sent, because of maintenance; absent once it was, or when it never was held.")
+            Instant heldSince) {
+
+        public AlertFiringView(
+                long seq,
+                UUID ruleId,
+                UUID clusterId,
+                String ruleName,
+                String subjectKey,
+                String severity,
+                Double value,
+                Instant startedAt,
+                Instant resolvedAt) {
+            this(
+                    seq,
+                    ruleId,
+                    clusterId,
+                    ruleName,
+                    subjectKey,
+                    severity,
+                    value,
+                    startedAt,
+                    resolvedAt,
+                    null,
+                    null,
+                    null,
+                    null);
+        }
+    }
+
+    /** What an alert is about, as far as its key says: a subscription, a node, both, or something else in words. */
+    public record AlertSubjectView(
+            @Schema(requiredMode = REQUIRED, description = "It in words.")
+            String label,
+
+            @Schema(nullable = true) String subscription,
+            @Schema(nullable = true) UUID nodeId) {}
+
+    /** One thing somebody did with an alert. {@code kind} is NOTE, ACKNOWLEDGED or RELEASED. */
+    public record AlertNoteView(
+            @Schema(requiredMode = REQUIRED) long id,
+            @Schema(requiredMode = REQUIRED) Instant at,
+            @Schema(requiredMode = REQUIRED) String kind,
+            @Schema(requiredMode = REQUIRED) String author,
+            @Schema(nullable = true) String text) {}
+
+    /**
+     * One alert with what the person it woke needs first.
+     *
+     * @param rule null when the rule is deleted
+     * @param owner the team that owns the subscription, or null
+     * @param earlier the last times the rule fired for the same subject, newest first
+     */
+    public record AlertDetailView(
+            @Schema(requiredMode = REQUIRED) AlertFiringView alert,
+            @Schema(requiredMode = REQUIRED) AlertSubjectView subject,
+            @Schema(nullable = true) AlertRuleView rule,
+            @Schema(nullable = true) String owner,
+            @Schema(requiredMode = REQUIRED) List<AlertNoteView> notes,
+            @Schema(requiredMode = REQUIRED) List<AlertFiringView> earlier) {}
+
+    public record AcknowledgeRequest(@Size(max = 4000) String note) {}
+
+    public record NoteRequest(@NotBlank @Size(max = 4000) String text) {}
 
     /**
      * @param boundRuleCount how many rules route to this channel — what deleting it would silence
@@ -157,4 +273,29 @@ public final class AlertViews {
                     nullable = true,
                     description = "When the earliest open firing started; null when the caller sees only some of them")
             Instant since) {}
+
+    /** Planned work on a cluster. {@code subscriptionPattern} is null when it covers every alert of the cluster. */
+    public record MaintenanceView(
+            @Schema(requiredMode = REQUIRED) UUID id,
+            @Schema(requiredMode = REQUIRED) UUID clusterId,
+            @Schema(requiredMode = REQUIRED) Instant startsAt,
+            @Schema(requiredMode = REQUIRED) Instant endsAt,
+            @Schema(nullable = true) String subscriptionPattern,
+            @Schema(requiredMode = REQUIRED) String reason,
+            @Schema(requiredMode = REQUIRED) String createdBy,
+            @Schema(requiredMode = REQUIRED) Instant createdAt) {}
+
+    public record MaintenanceRequest(
+            @Schema(description = "When it starts. Now when absent or in the past.")
+            Instant startsAt,
+
+            @Min(1) @Max(43_200) @Schema(requiredMode = REQUIRED, description = "How many minutes it lasts, at most 30 days.")
+            long minutes,
+
+            @Size(max = 500) @Schema(
+                    description =
+                            "The subscriptions it covers; * is any run of characters. Every alert of the cluster when absent.")
+            String subscriptionPattern,
+
+            @NotBlank @Size(max = 500) String reason) {}
 }

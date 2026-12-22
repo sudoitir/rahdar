@@ -85,6 +85,18 @@ class GateCoverageTest extends PostgresIntegrationTest {
      */
     private static final Map<String, String> UNGATED = Map.ofEntries(
             Map.entry(
+                    "feature.alerting.web.MaintenanceController.end",
+                    "ends a silence: alerts are sent again; maintenance.start gates the silence itself"),
+            Map.entry(
+                    "feature.alerting.web.AlertAnswersController.acknowledge",
+                    "says who has an alert; it changes nothing the alert watches and silences nothing"),
+            Map.entry(
+                    "feature.alerting.web.AlertAnswersController.note",
+                    "adds words to an alert and changes nothing else"),
+            Map.entry(
+                    "feature.alerting.web.AlertAnswersController.release",
+                    "takes one's name off an alert; it changes nothing the alert watches"),
+            Map.entry(
                     "feature.apitokens.web.TokensController.revoke",
                     "revoking one's own token only takes access away from oneself; token.revoke-any gates another's"),
             Map.entry(

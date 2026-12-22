@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.feature.alerting;
 import io.github.sudoitir.rahdar.feature.alerting.AlertRuleService.AlertRuleCreateParams;
 import io.github.sudoitir.rahdar.feature.alerting.AlertRuleService.AlertRuleDeleteParams;
 import io.github.sudoitir.rahdar.feature.alerting.AlertRuleService.AlertRuleUpdateParams;
+import io.github.sudoitir.rahdar.feature.alerting.MaintenanceWindows.MaintenanceStartParams;
 import io.github.sudoitir.rahdar.feature.alerting.NotificationChannelService.ChannelCreateParams;
 import io.github.sudoitir.rahdar.feature.alerting.NotificationChannelService.ChannelDeleteParams;
 import io.github.sudoitir.rahdar.feature.alerting.NotificationChannelService.ChannelUpdateParams;
@@ -17,6 +18,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.GatedOperation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationDeclaration;
 import io.github.sudoitir.rahdar.kernel.gate.OperationScope;
+import io.github.sudoitir.rahdar.kernel.gate.SeenState;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterEnvironmentIndex;
 import java.net.URI;
@@ -126,8 +128,40 @@ class AlertingGatedOperations {
                 p -> scope(p.clusterId(), p.installation()),
                 p -> "Delete alert rule " + p.before().name() + where(p.clusterId(), p.installation()),
                 p -> ruleRows(p.clusterId(), p.installation(), p.before(), null),
-                p -> new Effect(1, "alert rules", rules.stateNow(p), "The history of its alerts is deleted with it."),
+                p -> new Effect(
+                        1,
+                        "alert rules",
+                        rules.stateNow(p),
+                        "What it has firing ends. The history of its alerts stays."),
                 rules::replay);
+    }
+
+    // ---- maintenance ---------------------------------------------------------------------------
+
+    @Bean
+    GatedOperation<MaintenanceStartParams> maintenanceStartOperation(MaintenanceWindows windows) {
+        return new OperationDeclaration<>(
+                "maintenance.start",
+                MaintenanceStartParams.class,
+                _ -> traits(true),
+                p -> scope(p.clusterId(), false),
+                p -> "Start maintenance" + where(p.clusterId(), false),
+                p -> List.of(
+                        DisplayRow.of("Applies to", clusters.labelOf(p.clusterId())),
+                        DisplayRow.of("Covers", p.pattern() == null ? "every alert" : "subscriptions " + p.pattern()),
+                        DisplayRow.of(
+                                "Starts",
+                                p.startsAt() == null
+                                        ? "when it is allowed"
+                                        : p.startsAt().toString()),
+                        DisplayRow.of("Lasts", lasts(p.minutes())),
+                        DisplayRow.of("Reason", p.reason())),
+                p -> new Effect(
+                        1,
+                        "clusters",
+                        SeenState.key(null),
+                        "Alerts it covers are recorded and not sent. What still fires when it ends is sent then."),
+                windows::replay);
     }
 
     // ---- channels ------------------------------------------------------------------------------
@@ -216,6 +250,18 @@ class AlertingGatedOperations {
         return silences(p) ? "An alert it delivers today may no longer arrive." : null;
     }
 
+    /** A length as people say it: "2 hours", "90 minutes". */
+    private static String lasts(long minutes) {
+        if (minutes % 1440 == 0) {
+            return counted(minutes / 1440, "day");
+        }
+        return minutes % 60 == 0 ? counted(minutes / 60, "hour") : counted(minutes, "minute");
+    }
+
+    private static String counted(long n, String unit) {
+        return n + " " + unit + (n == 1 ? "" : "s");
+    }
+
     private static Set<Trait> traits(boolean silences) {
         return silences ? Set.of(Trait.SETTINGS, Trait.DESTRUCTIVE) : Set.of(Trait.SETTINGS);
     }
@@ -252,8 +298,22 @@ class AlertingGatedOperations {
         addChange(rows, "Severity", of(before, r -> words(r.severity())), of(after, r -> words(r.severity())));
         List<UUID> kept = before == null ? List.of() : before.channelIds();
         addChange(rows, "Notifies", of(before, r -> notified(kept)), of(after, r -> notified(r.channelsOr(kept))));
+        String runbook = before == null ? null : runbook(before.runbookUrl(), "none");
+        addChange(
+                rows,
+                "Runbook",
+                runbook,
+                of(
+                        after,
+                        r -> r.runbookUrl() == null
+                                ? runbook
+                                : runbook(r.runbookUrl(), before == null ? null : "none")));
         addChange(rows, "State", of(before, r -> onOff(r.enabled())), of(after, r -> onOff(r.enabled())));
         return rows;
+    }
+
+    private static String runbook(String url, String none) {
+        return url == null || url.isBlank() ? none : url;
     }
 
     private static String of(AlertRuleFacts rule, Function<AlertRuleFacts, String> words) {

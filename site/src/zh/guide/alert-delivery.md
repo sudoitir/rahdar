@@ -52,10 +52,10 @@ description: "把 broker 告警发送到 Slack、Microsoft Teams、PagerDuty、�
   "version": 2,
   "ruleId": "…", "ruleName": "Split-brain", "severity": "CRITICAL",
   "clusterId": "…", "clusterName": "prod-eu",
-  "rahdarUrl": "https://rahdar.example.com/clusters/…/alerts",
+  "rahdarUrl": "https://rahdar.example.com/alerts/9041",
   "firedCount": 1, "resolvedCount": 0,
   "transitions": [
-    { "subject": "cluster", "subjectLabel": "cluster prod-eu", "kind": "FIRED", "value": 1, "at": "2026-09-24T10:00:00Z" }
+    { "subject": "cluster", "subjectLabel": "cluster prod-eu", "kind": "FIRED", "value": 1, "at": "2026-09-24T10:00:00Z", "url": "https://rahdar.example.com/alerts/9041" }
   ]
 }
 ```

@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import type { ReactNode } from 'react';
+import { describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import { Button } from '@mantine/core';
 
@@ -6,6 +7,16 @@ import { axeViolations, contentWidth, Frame, renderThemed, SCHEMES, settle } fro
 import { DataTable } from '../../ui/table/index.ts';
 import type { AlertDeliveryView, AlertFiringView, AlertRuleView, NotificationChannelView } from './api.ts';
 import { channelColumns, deliveryColumns, firingColumns, historyColumns, ruleColumns } from './columns.ts';
+
+// The names lead to an alert's page; what is measured here is the link as it is drawn, not where it leads.
+vi.mock('@tanstack/react-router', async (original) => ({
+  ...(await original<object>()),
+  Link: ({ to, className, children }: { to: string; className?: string; children: ReactNode }) => (
+    <a href={to} className={className}>
+      {children}
+    </a>
+  ),
+}));
 
 /**
  * The alerting tables as Chromium lays them out, with values as long as a real queue or channel name

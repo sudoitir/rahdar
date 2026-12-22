@@ -158,14 +158,14 @@ class ApprovalProviderIntegrationTest extends PostgresIntegrationTest {
         assertThat(installs.findById(id))
                 .get()
                 .satisfies(e -> assertThat(e.isApprovalProvider()).isTrue());
-        ApprovalProvider provider = providers.attached().orElseThrow();
+        ApprovalProvider provider = providers.attached(id).orElseThrow().provider();
         assertThat(provider.decide(null)).isInstanceOf(GateDecision.Allow.class);
         assertThat(operations.forType(id + ":thing")).isPresent();
 
         host.disable(id, false, "tester");
 
         assertThat(providers.armedProviderId()).isEmpty();
-        assertThat(providers.attached()).isEmpty();
+        assertThat(providers.attached(id)).isEmpty();
         assertThat(operations.forType(id + ":thing")).isEmpty();
     }
 
@@ -288,6 +288,6 @@ class ApprovalProviderIntegrationTest extends PostgresIntegrationTest {
                 .get()
                 .satisfies(e -> assertThat(e.getFailure()).contains("ApprovalProvider"));
         assertThat(providers.armedProviderId()).contains(id);
-        assertThat(providers.attached()).isEmpty();
+        assertThat(providers.attached(id)).isEmpty();
     }
 }

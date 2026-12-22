@@ -718,6 +718,80 @@ export const firing: S['AlertFiringView'][] = [
   }))
   .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 
+/** The alert whose page is captured: taken by somebody, on a queue that is still filling. */
+export function alertDetail(seq: number): S['AlertDetailView'] | undefined {
+  const alert = firing.find((f) => f.seq === seq);
+  if (!alert) return undefined;
+  const queue = alert.subjectKey.replace(/^.*subscription:/, '');
+  return {
+    alert: { ...alert, acknowledgedAt: ago(3.5), acknowledgedBy: 'nadia.rahimi' },
+    subject: { label: `subscription ${queue}`, subscription: queue },
+    rule: {
+      id: alert.ruleId,
+      clusterId: alert.clusterId,
+      name: alert.ruleName,
+      kind: 'METRIC_THRESHOLD',
+      metric: 'openbroker.backlog',
+      comparator: 'GT',
+      threshold: 50_000,
+      forSeconds: 60,
+      severity: alert.severity,
+      enabled: true,
+      channelIds: [],
+      sourceAvailable: true,
+      createdAt: ago(40_000),
+      updatedAt: ago(40_000),
+      runbookUrl: 'https://wiki.example.org/runbooks/ledger-backlog',
+    },
+    owner: 'Ledger',
+    notes: [
+      { id: 1, at: ago(3.5), kind: 'ACKNOWLEDGED', author: 'nadia.rahimi', text: 'Looking at the consumers first.' },
+      {
+        id: 2,
+        at: ago(1.4),
+        kind: 'NOTE',
+        author: 'nadia.rahimi',
+        text: 'The posting service restarted with one worker instead of eight. Scaling it back.',
+      },
+    ],
+    earlier: [
+      { ...alert, seq: 8_812, startedAt: ago(8_700), resolvedAt: ago(8_683) },
+      { ...alert, seq: 8_390, startedAt: ago(21_500), resolvedAt: ago(21_409) },
+    ],
+  };
+}
+
+/** What people changed on a cluster, as its audit trail lists it. */
+export const auditOf = (name: string): S['AuditEventView'][] =>
+  CHANGES.filter((c) => c.cluster === name).map((c) => ({
+    id: c.id,
+    ts: c.at,
+    username: c.who,
+    action: c.action,
+    targetType: 'SUBSCRIPTION',
+    targetName: c.target,
+    outcome: c.outcome ?? 'SUCCESS',
+    dryRun: false,
+  }));
+
+/** Broker notifications around the captured alert. */
+export const NOTICES: S['BrokerEventView'][] = [
+  {
+    seq: 2,
+    occurredAt: ago(6.4),
+    receivedAt: ago(6.4),
+    type: 'openbroker.consumer.created',
+    destination: 'ledger.postings',
+  },
+  {
+    seq: 1,
+    occurredAt: ago(7.1),
+    receivedAt: ago(7.1),
+    type: 'openbroker.consumer.closed',
+    destination: 'ledger.postings',
+  },
+];
+
 const oldestFiring = firing[firing.length - 1].startedAt;
 
 export const firingCounts: S['ClusterFiringCountView'][] = [

@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.kernel.security.internal;
 
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalUnavailableException;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RolePermissionEntity;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RolePermissionRepository;
@@ -15,7 +16,8 @@ import org.springframework.stereotype.Component;
 /**
  * Whether an access change touches the permission the armed approval provider's approvers hold. Such a change
  * could leave the gate without approvers, so it carries {@code GATE_INTEGRITY} (ADR-0179, threat 22). Without an
- * armed provider nothing is touched.
+ * armed provider nothing is touched. When nobody can tell which provider is armed, it counts as touched instead of
+ * failing, so that a change can still be previewed under break-glass.
  */
 @Component
 @RequiredArgsConstructor
@@ -27,10 +29,14 @@ class ApproverAccess {
 
     /** Whether holding exactly these permissions makes someone an approver. */
     boolean grantsApproval(Collection<String> permissions) {
-        return providers
-                .armedApproverPermission()
-                .map(approver -> Grant.covers(new HashSet<>(permissions), approver))
-                .orElse(false);
+        try {
+            return providers
+                    .armedApproverPermission()
+                    .map(approver -> Grant.covers(new HashSet<>(permissions), approver))
+                    .orElse(false);
+        } catch (ApprovalUnavailableException _) {
+            return true;
+        }
     }
 
     /**
@@ -38,7 +44,11 @@ class ApproverAccess {
      * which these checks do not follow, so a change that could take one away is tagged whenever the gate is armed.
      */
     boolean armed() {
-        return providers.armedProviderId().isPresent();
+        try {
+            return providers.armed().isPresent();
+        } catch (ApprovalUnavailableException _) {
+            return true;
+        }
     }
 
     boolean roleGrantsApproval(UUID roleId) {
