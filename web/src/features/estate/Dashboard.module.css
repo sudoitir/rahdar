@@ -144,6 +144,24 @@
   color: inherit;
 }
 
+/* What needs nobody: under the clusters it is in, quieter than their rows. */
+.resting {
+  margin: 0;
+  padding-block-start: 0.75rem;
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.resting strong {
+  color: var(--as-text);
+  font-weight: var(--as-font-weight-medium);
+}
+
+.resting a {
+  color: inherit;
+}
+
 /* Half the window, or 200% zoom: one column. */
 @container page (inline-size < 52rem) {
   .charts {

@@ -97,6 +97,14 @@ const bySystem = (item: OverviewAttentionItem) => item.source !== 'alerts' && !o
 const TONE = { CRITICAL: 'danger', WARNING: 'warning', INFO: 'quiet' } as const;
 const withoutStop = (words: string) => words.replace(/\.$/, '');
 
+/** The longest a fact may be to stand in the sentence a page opens with; an explanation goes beside it. */
+const IN_SENTENCE = 60;
+
+function headlineOf(subject: string, words: string): Pick<Trouble, 'sentence' | 'why'> {
+  const fact = withoutStop(words);
+  return fact.length > IN_SENTENCE ? { sentence: subject, why: fact } : { sentence: `${subject}: ${fact}` };
+}
+
 /** What the id of an item says after its source: an alert's number, a subscription's id. */
 const idOf = (item: OverviewAttentionItem) => item.id.slice(item.source.length + 1);
 
@@ -140,7 +148,7 @@ export function uncovered(overview: ClusterOverviewView, named: readonly Trouble
       clusterName: '',
       tone: TONE[item.severity],
       fact: withoutStop(item.words),
-      sentence: `${item.subject}: ${withoutStop(item.words)}`,
+      ...headlineOf(item.subject, item.words),
       since: item.since ?? null,
       ...opens(clusterId, item),
     }));
