@@ -20,8 +20,8 @@ class UnusedRulesTest {
         return NOW.minus(Duration.ofDays(days));
     }
 
-    private static Judged queue(Instant arrived, Instant read, boolean counted, int since, int days) {
-        return UnusedRules.subscription(new Use("q", arrived, read, counted, ago(since), days), 0, false, NOW);
+    private static Judged queue(Instant used, boolean arrivals, boolean consumers, int since, int read) {
+        return UnusedRules.subscription(new Use("q", used, ago(since), ago(read), arrivals, consumers), 0, false, NOW);
     }
 
     private static LogEnd end(int since, Integer moved, int read) {
@@ -30,36 +30,35 @@ class UnusedRulesTest {
 
     @Test
     void aQueueIsUnusedFromItsLastUseOrFromTheStartOfTheWatch() {
-        assertThat(queue(ago(50), ago(40), true, 60, 60)).isEqualTo(new Judged(Verdict.UNUSED, ago(40), true));
-        assertThat(queue(null, null, true, 60, 60)).isEqualTo(new Judged(Verdict.UNUSED, ago(60), false));
+        assertThat(queue(ago(40), true, true, 60, 0)).isEqualTo(new Judged(Verdict.UNUSED, ago(40), true));
+        assertThat(queue(null, true, true, 60, 0)).isEqualTo(new Judged(Verdict.UNUSED, ago(60), false));
     }
 
     @Test
     void anyUseWithinTheTimeOrAConsumerNowKeepsItInUse() {
-        assertThat(queue(ago(34), null, true, 60, 60).verdict()).isEqualTo(Verdict.USED);
-        assertThat(queue(null, ago(34), true, 60, 60).verdict()).isEqualTo(Verdict.USED);
-        assertThat(queue(ago(1), null, true, 2, 2).verdict()).isEqualTo(Verdict.USED);
+        assertThat(queue(ago(34), true, true, 60, 0).verdict()).isEqualTo(Verdict.USED);
+        assertThat(queue(ago(1), false, false, 2, 1).verdict()).isEqualTo(Verdict.USED);
         assertThat(UnusedRules.subscription(null, 1, false, NOW).verdict()).isEqualTo(Verdict.USED);
     }
 
     @Test
     void whatWasNotWatchedIsNotKnown() {
-        assertThat(queue(null, null, true, 20, 20).verdict()).as("too short").isEqualTo(Verdict.NOT_KNOWN);
-        assertThat(queue(null, null, true, 60, 57).verdict())
-                .as("three days missed")
+        assertThat(queue(null, true, true, 20, 0).verdict()).as("too short").isEqualTo(Verdict.NOT_KNOWN);
+        assertThat(queue(null, true, true, 60, 2).verdict())
+                .as("a node is silent")
                 .isEqualTo(Verdict.NOT_KNOWN);
-        assertThat(queue(null, null, true, 60, 58).verdict())
-                .as("two days missed")
-                .isEqualTo(Verdict.UNUSED);
-        assertThat(queue(null, null, false, 60, 60).verdict())
+        assertThat(queue(null, false, true, 60, 0).verdict())
                 .as("arrivals not counted")
+                .isEqualTo(Verdict.NOT_KNOWN);
+        assertThat(queue(null, true, false, 60, 0).verdict())
+                .as("consumers not counted")
                 .isEqualTo(Verdict.NOT_KNOWN);
         assertThat(UnusedRules.subscription(null, 0, false, NOW).verdict()).isEqualTo(Verdict.NOT_KNOWN);
     }
 
     @Test
     void aGroupNeedsNoCountOfArrivals() {
-        assertThat(UnusedRules.subscription(new Use("g", null, null, false, ago(60), 60), 0, true, NOW)
+        assertThat(UnusedRules.subscription(new Use("g", null, ago(60), NOW, false, true), 0, true, NOW)
                         .verdict())
                 .isEqualTo(Verdict.UNUSED);
     }
@@ -112,9 +111,14 @@ class UnusedRulesTest {
                         "orders.dead-letter",
                         "ActiveMQ.DLQ",
                         "%2F/orders.dlq",
-                        "DeadLetterQueue"))
+                        "DeadLetterQueue",
+                        "ordersDLQ",
+                        "OrdersDlq",
+                        "ordersDeadLetter",
+                        "orders_error",
+                        "orders:dlq"))
                 .allMatch(UnusedRules::namedForDeadLetters);
-        assertThat(List.of("orders", "deadline.reminders", "expirydates", "adlqx", "dltools"))
+        assertThat(List.of("orders", "deadline.reminders", "expirydates", "mirrors", "adlqx", "dltools"))
                 .noneMatch(UnusedRules::namedForDeadLetters);
     }
 }

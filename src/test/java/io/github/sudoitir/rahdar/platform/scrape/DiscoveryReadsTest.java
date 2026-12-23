@@ -48,7 +48,7 @@ import org.mockito.ArgumentCaptor;
 class DiscoveryReadsTest {
 
     private static final Instant NOW = Instant.parse("2026-12-23T12:00:00Z");
-    private static final Map<String, Ends> ENDS = Map.of("orders", new Ends("a", List.of(7L), false));
+    private static final Map<String, Ends> ENDS = Map.of("orders", new Ends("a", List.of(7L), false, false));
 
     private final UUID clusterId = UUID.randomUUID();
     private final ClusterDirectory directory = mock(ClusterDirectory.class);
@@ -68,7 +68,8 @@ class DiscoveryReadsTest {
     void wire() {
         when(clock.instant()).thenReturn(NOW);
         when(logEnds.now()).thenReturn(NOW);
-        reads = new DiscoveryReads(directory, kinds, gateway, extensions, deadLetters, names, logEnds, clock);
+        reads = new DiscoveryReads(
+                directory, kinds, gateway, extensions, deadLetters, names, logEnds, mock(LastUse.class), clock);
         ClusterConnection connection = mock(ClusterConnection.class);
         when(gateway.cluster(clusterId)).thenReturn(connection);
         when(connection.resources()).thenReturn(resources);

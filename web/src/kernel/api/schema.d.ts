@@ -12042,6 +12042,7 @@ export interface components {
             at: string;
             /** Format: int64 */
             quietDays: number;
+            topics: boolean;
             /** Format: int32 */
             judged: number;
             /** Format: int32 */

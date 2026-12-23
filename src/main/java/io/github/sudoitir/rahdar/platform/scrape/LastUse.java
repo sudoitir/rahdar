@@ -1,12 +1,14 @@
 package io.github.sudoitir.rahdar.platform.scrape;
 
 import io.github.sudoitir.openbroker.model.MetricKeys;
+import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -16,93 +18,112 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * When each subscription of a cluster was last used, from its stored history: the days that are folded, the hours packed
- * since, and the samples of the last hours, so that nothing up to now is left out. The nodes that hold it are taken
- * together. It says how much of the time was watched too, because no sign of use means nothing where nobody looked.
+ * When each subscription was last used. Its counters are compared with those recorded before, however long ago that was: any
+ * difference is a use, a smaller value included, because a counter that started again hides what came in between.
  */
 @Component
 @RequiredArgsConstructor
 public class LastUse {
 
-    /**
-     * The newest samples are read once for all series. What is older is searched only for a series they show no use of, from
-     * its newest day back, so an idle one costs the most.
-     */
-    private static final String SQL = """
-            WITH mark AS (SELECT packed_until, coalesce(folded_until, '-infinity') AS folded_until FROM metric_packing),
-            series AS (SELECT id, subject_path, metric, metric IN (:arrivals, :reads) AS counts
-                         FROM metric_series
-                        WHERE cluster_id = :clusterId AND subject_kind = 'QUEUE'
-                          AND metric IN (:arrivals, :reads, :consumers)),
-            latest AS (SELECT r.series_id, max(r.ts) AS at, max(r.value) AS most, min(r.value) AS least
-                         FROM metric_recent r JOIN series s ON s.id = r.series_id
-                        WHERE r.ts >= (SELECT packed_until FROM mark) - interval '1 hour'
-                        GROUP BY r.series_id),
-            fresh AS (SELECT s.*, l.at AS at
-                        FROM series s
-                        LEFT JOIN latest l ON l.series_id = s.id
-                             AND CASE WHEN s.counts THEN l.most > l.least ELSE l.most > 0 END),
-            used AS (SELECT f.subject_path, f.metric, w.watched_since, w.days, coalesce(f.at, c.at, d.at) AS at
-                       FROM fresh f CROSS JOIN mark
-                       LEFT JOIN LATERAL (
-                            SELECT k.hour AS at FROM metric_chunk k
-                             WHERE f.at IS NULL AND k.series_id = f.id
-                               AND k.hour >= greatest(mark.folded_until, :from)
-                               AND CASE WHEN f.counts THEN k.growth > 0 ELSE k.peak > 0 END
-                             ORDER BY k.hour DESC LIMIT 1) c ON true
-                       LEFT JOIN LATERAL (
-                            SELECT m.day + (SELECT max(u.at) - 1 FROM unnest(m.hours) WITH ORDINALITY AS u(value, at)
-                                             WHERE u.value > 0) * interval '1 hour' AS at
-                              FROM metric_day m
-                             WHERE f.at IS NULL AND c.at IS NULL AND m.series_id = f.id AND m.day >= :from
-                               AND 0 < ANY (m.hours)
-                             ORDER BY m.day DESC LIMIT 1) d ON true
-                       LEFT JOIN LATERAL (
-                            SELECT min(day) AS watched_since, count(*) AS days FROM metric_day
-                             WHERE series_id = f.id AND day >= :from AND f.metric = :consumers) w ON true)
-            SELECT subject_path,
-                   max(at) FILTER (WHERE metric = :arrivals) AS arrived_at,
-                   max(at) FILTER (WHERE metric IN (:reads, :consumers)) AS read_at,
-                   bool_or(metric = :arrivals) AS arrivals_counted,
-                   min(watched_since) AS watched_since,
-                   coalesce(max(days), 0) AS days
-              FROM used GROUP BY subject_path ORDER BY subject_path
+    /** How exact a time is. A row is written no more often, though the counters are compared at every read. */
+    static final Duration EVERY = Duration.ofHours(1);
+
+    /** How long a row is kept after its last read: a cluster forgets a group soon after its last member. */
+    private static final Duration GONE = Duration.ofDays(40);
+
+    private static final String RECORD = """
+            INSERT INTO subscription_use AS u (watched_since, read_at, used_at, enqueued, acknowledged, backlog,
+                                               subscription, cluster_id, holder, arrivals_counted, consumers_counted)
+            SELECT n.ts, n.ts, CASE WHEN n.busy THEN n.ts END, n.enqueued, n.acknowledged, n.backlog,
+                   n.subscription, n.cluster_id, n.holder, n.enqueued IS NOT NULL, n.consumers IS NOT NULL
+              FROM (SELECT DISTINCT ON (s.subscription, h.holder) s.ts, s.backlog, s.subscription, s.cluster_id, h.holder,
+                           s.consumer_count > 0 OR s.in_flight > 0 AS busy,
+                           CASE WHEN NOT :enqueued = ANY (m.missing) THEN s.enqueued END AS enqueued,
+                           CASE WHEN NOT :acknowledged = ANY (m.missing) THEN s.acknowledged END AS acknowledged,
+                           CASE WHEN NOT :consumers = ANY (m.missing) THEN s.consumer_count END AS consumers
+                      FROM subscription_snapshot s
+                     CROSS JOIN LATERAL (SELECT CASE WHEN :asOne THEN s.cluster_id ELSE s.node_id END AS holder) h
+                     CROSS JOIN LATERAL (
+                            SELECT string_to_array(coalesce(s.native_attributes ->> :uncounted, ''), ',') AS missing) m
+                     WHERE s.cluster_id = :clusterId
+                     ORDER BY s.subscription, h.holder, s.ts DESC) n
+            ON CONFLICT (cluster_id, subscription, holder) DO UPDATE SET
+               read_at           = EXCLUDED.read_at,
+               used_at           = CASE WHEN EXCLUDED.used_at IS NOT NULL
+                                          OR (EXCLUDED.enqueued, EXCLUDED.acknowledged, EXCLUDED.backlog)
+                                             IS DISTINCT FROM (u.enqueued, u.acknowledged, u.backlog)
+                                        THEN EXCLUDED.read_at ELSE u.used_at END,
+               enqueued          = EXCLUDED.enqueued,
+               acknowledged      = EXCLUDED.acknowledged,
+               backlog           = EXCLUDED.backlog,
+               arrivals_counted  = EXCLUDED.arrivals_counted,
+               consumers_counted = EXCLUDED.consumers_counted
+             WHERE EXCLUDED.read_at > u.read_at
+               AND (EXCLUDED.read_at > u.read_at + make_interval(secs => :every)
+                    OR (u.used_at IS NULL OR EXCLUDED.read_at > u.used_at + make_interval(secs => :every))
+                       AND (EXCLUDED.used_at IS NOT NULL
+                            OR (EXCLUDED.enqueued, EXCLUDED.acknowledged, EXCLUDED.backlog)
+                               IS DISTINCT FROM (u.enqueued, u.acknowledged, u.backlog)))
+            """;
+
+    private static final String REAP =
+            "DELETE FROM subscription_use WHERE cluster_id = :clusterId AND read_at < now() - make_interval(secs => :gone)";
+
+    /** The nodes together: used when any was, and known only as far as the one that was watched least. */
+    private static final String OF_CLUSTER = """
+            SELECT subscription, max(used_at) AS used_at, max(watched_since) AS watched_since, min(read_at) AS read_at,
+                   bool_and(arrivals_counted) AS arrivals_counted, bool_and(consumers_counted) AS consumers_counted
+              FROM subscription_use WHERE cluster_id = :clusterId GROUP BY subscription ORDER BY subscription
             """;
 
     /**
-     * @param arrivedAt the last hour in which a message came; null when none has in the time asked about
-     * @param readAt the last hour in which one was read or a consumer was attached; null when neither was
-     * @param arrivalsCounted false when the system counts no arrivals, so that a null {@code arrivedAt} says nothing
-     * @param watchedSince the first whole day of the time asked about that was watched; null when none was
-     * @param daysWatched how many days since then have samples
+     * @param usedAt the last read that found it used; null when none has since {@code watchedSince}
+     * @param watchedSince the first read, on the node that was watched for the shortest time
+     * @param readAt the last read, of the node that was silent longest; nothing is known of the time after it
+     * @param arrivalsCounted false when the system does not say how many messages came
+     * @param consumersCounted false when it does not say whether anybody is attached
      */
     public record Use(
             String subscription,
-            @Nullable Instant arrivedAt,
-            @Nullable Instant readAt,
+            @Nullable Instant usedAt,
+            Instant watchedSince,
+            Instant readAt,
             boolean arrivalsCounted,
-            @Nullable Instant watchedSince,
-            int daysWatched) {}
+            boolean consumersCounted) {}
 
     private final NamedParameterJdbcTemplate jdbc;
 
-    /** The use of every subscription over the last days. */
     @Transactional(readOnly = true)
-    public List<Use> of(UUID clusterId, Instant now, Duration back) {
+    public List<Use> ofCluster(UUID clusterId) {
         return jdbc.query(
-                SQL,
-                new MapSqlParameterSource("clusterId", clusterId)
-                        .addValue("from", Timestamp.from(now.minus(back)))
-                        .addValue("arrivals", MetricKeys.ENQUEUED.name())
-                        .addValue("reads", MetricKeys.ACKNOWLEDGED.name())
-                        .addValue("consumers", MetricKeys.CONSUMER_COUNT.name()),
+                OF_CLUSTER,
+                Map.of("clusterId", clusterId),
                 (rs, _) -> new Use(
-                        rs.getString("subject_path"),
-                        at(rs, "arrived_at"),
-                        at(rs, "read_at"),
+                        rs.getString("subscription"),
+                        at(rs, "used_at"),
+                        rs.getTimestamp("watched_since").toInstant(),
+                        rs.getTimestamp("read_at").toInstant(),
                         rs.getBoolean("arrivals_counted"),
-                        at(rs, "watched_since"),
-                        rs.getInt("days")));
+                        rs.getBoolean("consumers_counted")));
+    }
+
+    /**
+     * Compares what was last read of every subscription with what is recorded.
+     *
+     * @param asOne whether the cluster answers for all its nodes, so that the node a row is under means nothing
+     */
+    @Transactional
+    void record(UUID clusterId, boolean asOne) {
+        MapSqlParameterSource params = new MapSqlParameterSource("clusterId", clusterId)
+                .addValue("asOne", asOne)
+                .addValue("uncounted", QueueRow.UNCOUNTED)
+                .addValue("enqueued", MetricKeys.ENQUEUED.name())
+                .addValue("acknowledged", MetricKeys.ACKNOWLEDGED.name())
+                .addValue("consumers", MetricKeys.CONSUMER_COUNT.name())
+                .addValue("every", (double) EVERY.toSeconds())
+                .addValue("gone", (double) GONE.toSeconds());
+        jdbc.update(RECORD, params);
+        jdbc.update(REAP, params);
     }
 
     private static @Nullable Instant at(ResultSet rs, String column) throws SQLException {

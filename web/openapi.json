@@ -61299,6 +61299,9 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "topics" : {
+            "type" : "boolean"
+          },
           "judged" : {
             "type" : "integer",
             "format" : "int32"
@@ -61314,7 +61317,7 @@
             }
           }
         },
-        "required" : [ "at", "clusterId", "judged", "notKnown", "quietDays", "unused" ]
+        "required" : [ "at", "clusterId", "judged", "notKnown", "quietDays", "topics", "unused" ]
       },
       "PagedViewUnownedView" : {
         "type" : "object",

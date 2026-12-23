@@ -12,7 +12,16 @@ function answer(over: object) {
   mockKafkaCluster();
   server.use(
     http.get('*/api/v1/clusters/k1/unused', () =>
-      HttpResponse.json({ clusterId: 'k1', at: ago(0), quietDays: 35, judged: 9, notKnown: 0, unused: [], ...over }),
+      HttpResponse.json({
+        clusterId: 'k1',
+        at: ago(0),
+        quietDays: 35,
+        topics: true,
+        judged: 9,
+        notKnown: 0,
+        unused: [],
+        ...over,
+      }),
     ),
   );
   renderAppAt('/clusters/k1/unused');

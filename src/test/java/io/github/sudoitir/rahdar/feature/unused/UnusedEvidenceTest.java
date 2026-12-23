@@ -30,7 +30,7 @@ class UnusedEvidenceTest {
     }
 
     private static Use idle(String name) {
-        return new Use(name, null, null, true, ago(60), 60);
+        return new Use(name, null, ago(60), NOW, true, true);
     }
 
     private static UnusedEvidence evidence(List<Totals> rows, List<Use> uses) {
@@ -59,8 +59,8 @@ class UnusedEvidenceTest {
                                 row("b", "b", null, 0),
                                 row("c", "c", 0L, 1),
                                 row("d", "d", 0L, 0)),
-                        List.of(new Use("a", ago(50), null, true, ago(60), 60), idle("b"), idle("c")))
-                .queues();
+                        List.of(new Use("a", ago(50), ago(60), NOW, true, true), idle("b"), idle("c")))
+                .queues(true);
 
         assertThat(result.unused())
                 .containsExactly(
@@ -75,7 +75,7 @@ class UnusedEvidenceTest {
         Result result = evidence(
                         List.of(row("x", "DLQ.x", 3L, 0), row("y", "__own", 0L, 0)),
                         List.of(idle("DLQ.x"), idle("__own")))
-                .queues();
+                .queues(true);
 
         assertThat(result).isEqualTo(new Result(List.of(), 0, 0));
     }
@@ -83,7 +83,7 @@ class UnusedEvidenceTest {
     @Test
     void aConsumerOnOneOfTwoQueuesOfANameKeepsBoth() {
         assertThat(evidence(List.of(row("a", "q", 0L, 0), row("b", "q", 0L, 1)), List.of(idle("q")))
-                        .queues()
+                        .queues(true)
                         .unused())
                 .isEmpty();
     }
@@ -116,10 +116,15 @@ class UnusedEvidenceTest {
 
     @Test
     void aGroupTheClusterForgotStillCountsAsAReader() {
-        assertThat(topic(List.of(), List.of(new Use("billing/orders", null, ago(20), false, ago(60), 40)), true)
+        assertThat(topic(List.of(), List.of(new Use("billing/orders", ago(20), ago(60), ago(13), false, true)), true)
                         .unused())
                 .isEmpty();
-        assertThat(topic(List.of(), List.of(new Use("billing/orders", null, ago(40), false, ago(60), 20)), true)
+        assertThat(topic(
+                                List.of(),
+                                List.of(
+                                        new Use("billing/orders", ago(40), ago(60), ago(33), false, true),
+                                        idle("other/topic")),
+                                true)
                         .unused())
                 .containsExactly(new Found("topic/orders", "orders", null, ago(40), true));
     }
@@ -129,5 +134,18 @@ class UnusedEvidenceTest {
         assertThat(topic(List.of(row("orders", "billing/orders", 0L, 1)), List.of(), true)
                         .unused())
                 .isEmpty();
+    }
+
+    @Test
+    void noQueueIsNamedWhileANodeWasNotRead() {
+        assertThat(evidence(List.of(row("a", "a", 0L, 0)), List.of(idle("a"))).queues(false))
+                .isEqualTo(new Result(List.of(), 1, 1));
+    }
+
+    @Test
+    void noTopicIsNamedWhileTheGroupsCannotBeRead() {
+        Use old = new Use("billing/payments", null, ago(60), ago(2), false, true);
+
+        assertThat(topic(List.of(), List.of(old), true)).isEqualTo(new Result(List.of(), 1, 1));
     }
 }

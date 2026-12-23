@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -101,6 +102,7 @@ class KafkaLogBounds implements LogBounds {
     @Override
     public Optional<Map<String, Ends>> ends(UUID clusterId) {
         try {
+            Set<String> read = topicsRead(clusterId);
             Map<String, Ends> ends = new HashMap<>();
             Optional<String> next = Optional.empty();
             do {
@@ -115,7 +117,12 @@ class KafkaLogBounds implements LogBounds {
                     topic.attributes()
                             .raw(KafkaKinds.LOG_ENDS)
                             .ifPresent(of -> ends.put(
-                                    topic.id().name(), new Ends(topicId(topic), numbers(of), compacted(topic))));
+                                    topic.id().name(),
+                                    new Ends(
+                                            topicId(topic),
+                                            numbers(of),
+                                            compacted(topic),
+                                            read.contains(topic.id().name()))));
                 }
                 next = page.continueToken();
             } while (next.isPresent());
@@ -123,6 +130,26 @@ class KafkaLogBounds implements LogBounds {
         } catch (BrokerException e) {
             throw BrokerFailures.translate(e);
         }
+    }
+
+    /** What the running groups read, asked of the groups: that of a Kafka Streams application is no subscription. */
+    private Set<String> topicsRead(UUID clusterId) {
+        Set<String> read = new HashSet<>();
+        Optional<String> next = Optional.empty();
+        do {
+            ResourceQuery query = ResourceQuery.of(KafkaKinds.GROUP).project(Set.of(KafkaKinds.GROUP_TOPICS));
+            var page = gateway.cluster(clusterId)
+                    .resources()
+                    .read(next.map(query::continueFrom).orElse(query))
+                    .orThrow();
+            for (Resource group : page.items()) {
+                group.attributes()
+                        .raw(KafkaKinds.GROUP_TOPICS)
+                        .ifPresent(topics -> ((List<?>) topics).forEach(topic -> read.add(String.valueOf(topic))));
+            }
+            next = page.continueToken();
+        } while (next.isPresent());
+        return read;
     }
 
     private static @Nullable String topicId(Resource topic) {

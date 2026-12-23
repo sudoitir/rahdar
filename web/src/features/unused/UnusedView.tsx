@@ -16,9 +16,7 @@ import { DataTable, type Column } from '../../ui/table/index.ts';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { useUnused, type UnusedItem, type UnusedView as Unused } from './api.ts';
 
-const TOPIC = 'kafka.topic/';
-
-function columns(now: number): Column<UnusedItem>[] {
+function columns(now: number, topics: boolean): Column<UnusedItem>[] {
   return [
     {
       id: 'name',
@@ -26,7 +24,7 @@ function columns(now: number): Column<UnusedItem>[] {
       accessor: (i) => i.name,
       cell: (i) =>
         i.id ? (
-          <ResourceLink kind={i.id.startsWith(TOPIC) ? 'destination' : 'subscription'} target={refOf(i.id)}>
+          <ResourceLink kind={topics ? 'destination' : 'subscription'} target={refOf(i.id)}>
             {i.name}
           </ResourceLink>
         ) : (
@@ -93,12 +91,13 @@ export function UnusedView() {
   useDisplayZone();
   const now = useServerNow(60_000);
   const unused = useUnused(clusterId);
-  const cols = useMemo(() => columns(now), [now]);
   const v = unused.data;
+  const topics = v?.topics ?? false;
+  const cols = useMemo(() => columns(now, topics), [now, topics]);
   return (
     <Page fill>
       <PageHeader title="Unused" description="Nothing sent, read or attached for 35 days or more." />
-      {v?.unused.some((i) => i.id?.startsWith(TOPIC)) && (
+      {v?.topics && v.unused.length > 0 && (
         <Notice tone="warning" title="Readers without a consumer group are not seen">
           Ask the owner before you delete a topic.
         </Notice>

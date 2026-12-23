@@ -55,8 +55,12 @@ record UnusedEvidence(
         }
     }
 
-    /** The queues of a system whose queues hold the messages. */
-    Result queues() {
+    /**
+     * The queues of a system whose queues hold the messages.
+     *
+     * @param whole whether every node that may hold a queue was read, and what goes to dead letters is known
+     */
+    Result queues(boolean whole) {
         Map<String, Use> bySubject = uses.stream().collect(Collectors.toMap(Use::subscription, Function.identity()));
         // One name under two addresses shares its history, so what is attached to either counts for both.
         Map<String, List<Totals>> byName = subscriptions.stream().collect(Collectors.groupingBy(Totals::subscription));
@@ -65,16 +69,17 @@ record UnusedEvidence(
         int notKnown = 0;
         for (Map.Entry<String, List<Totals>> e : byName.entrySet()) {
             List<Totals> rows = e.getValue();
-            if (own.test(e.getKey()) || rows.stream().anyMatch(left)) {
+            if (rows.stream().anyMatch(r -> own.test(name.apply(r)))
+                    || rows.stream().anyMatch(left)) {
                 continue;
             }
             judged++;
             long consumers = rows.stream().mapToLong(Totals::consumers).sum();
             Judged of = UnusedRules.subscription(bySubject.get(e.getKey()), consumers, false, now);
-            if (of.verdict() == Verdict.UNUSED) {
+            if (of.verdict() == Verdict.UNUSED && whole) {
                 unused.add(new Found(
                         id(rows.getFirst()), name.apply(rows.getFirst()), waiting(rows), of.since(), of.everUsed()));
-            } else if (of.verdict() == Verdict.NOT_KNOWN) {
+            } else if (of.verdict() != Verdict.USED) {
                 notKnown++;
             }
         }
@@ -90,6 +95,9 @@ record UnusedEvidence(
      */
     Result topics(Collection<LogEnd> ends, Map<String, String> listed, boolean everyReader) {
         Map<String, List<Judged>> readers = readers();
+        // While the groups cannot be read, a new one is not seen.
+        boolean groupsRead =
+                uses.isEmpty() || uses.stream().anyMatch(u -> u.readAt().isAfter(now.minus(UnusedRules.FRESH)));
         List<Found> unused = new ArrayList<>();
         int judged = 0;
         int notKnown = 0;
@@ -101,7 +109,7 @@ record UnusedEvidence(
             judged++;
             Judged of = UnusedRules.topic(end, readers.getOrDefault(end.topic(), List.of()), now);
             if (of.verdict() == Verdict.NOT_KNOWN
-                    || of.verdict() == Verdict.UNUSED && !(everyReader && end.compacted() != null)) {
+                    || of.verdict() == Verdict.UNUSED && !(everyReader && groupsRead && end.compacted() != null)) {
                 notKnown++;
             } else if (of.verdict() == Verdict.UNUSED) {
                 // How many records are left is not read here: retention may have removed them all.
@@ -125,9 +133,9 @@ record UnusedEvidence(
         }
         for (Use use : gone.values()) {
             int topic = use.subscription().lastIndexOf('/');
-            if (topic >= 0 && use.readAt() != null) {
+            if (topic >= 0 && use.usedAt() != null) {
                 readers.computeIfAbsent(use.subscription().substring(topic + 1), _ -> new ArrayList<>())
-                        .add(UnusedRules.gone(use.readAt(), now));
+                        .add(UnusedRules.gone(use.usedAt(), now));
             }
         }
         return readers;

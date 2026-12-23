@@ -151,5 +151,9 @@
     "id" : "triage",
     "kind" : "FEATURE",
     "required" : false
+  }, {
+    "id" : "unused",
+    "kind" : "FEATURE",
+    "required" : false
   } ]
 }

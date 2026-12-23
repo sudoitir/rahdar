@@ -40,11 +40,11 @@ public class LogEnds {
             INSERT INTO log_end AS e (watched_since, read_at, listed_at, moved_at, ends, topic, topic_id, cluster_id, compacted)
             SELECT CASE WHEN k.topic IS NULL OR c.fresh THEN a.until ELSE k.watched_since END,
                    CASE WHEN c.whole THEN a.of ELSE k.read_at END, a.of,
-                   CASE WHEN k.topic IS NULL OR c.fresh THEN NULL WHEN c.moved THEN a.until ELSE k.moved_at END,
+                   CASE WHEN r.read THEN a.until WHEN k.topic IS NULL OR c.fresh THEN NULL WHEN c.moved THEN a.until ELSE k.moved_at END,
                    CASE WHEN c.fresh THEN r.ends ELSE c.ends END, r.topic, coalesce(r.id, k.topic_id), a.cluster,
                    CASE WHEN c.fresh THEN r.compacted ELSE coalesce(r.compacted, k.compacted) END
               FROM (SELECT ?::timestamptz AS of, now() AS until, ?::uuid AS cluster) a
-             CROSS JOIN jsonb_to_recordset(?::jsonb) AS r(topic text, id text, ends bigint[], compacted boolean)
+             CROSS JOIN jsonb_to_recordset(?::jsonb) AS r(topic text, id text, ends bigint[], compacted boolean, read boolean)
               LEFT JOIN log_end k ON k.cluster_id = a.cluster AND k.topic = r.topic
              CROSS JOIN LATERAL (
                     SELECT array_agg(CASE WHEN u.now >= 0 THEN u.now ELSE coalesce(u.before, -1) END ORDER BY u.at) AS ends,
@@ -82,7 +82,7 @@ public class LogEnds {
     /**
      * @param written how many records its partitions ever took, those since removed included; 0 when it never had one
      * @param watchedSince the first read
-     * @param movedAt the read that found new messages; null when none has since {@code watchedSince}
+     * @param movedAt the last read that found new messages or an application reading; null when none has since {@code watchedSince}
      * @param readAt the last read in which every partition answered; nothing is known of the time after it
      * @param compacted whether it holds state, the last message of each key; null when not known
      */
@@ -134,7 +134,8 @@ public class LogEnds {
                         e.getKey(),
                         e.getValue().id(),
                         e.getValue().ends(),
-                        e.getValue().compacted()))
+                        e.getValue().compacted(),
+                        e.getValue().read()))
                 .toList();
         long silent = ends.values().stream()
                 .flatMap(e -> e.ends().stream())
@@ -155,5 +156,6 @@ public class LogEnds {
             String topic,
             @Nullable String id,
             List<Long> ends,
-            @Nullable Boolean compacted) {}
+            @Nullable Boolean compacted,
+            boolean read) {}
 }

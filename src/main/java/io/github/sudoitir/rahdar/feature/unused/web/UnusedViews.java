@@ -15,6 +15,7 @@ public final class UnusedViews {
     /**
      * @param at when this was worked out
      * @param quietDays how many days nothing may have happened before something counts as unused
+     * @param topics whether these are topics, whose readers are seen only when they have a group; otherwise queues
      * @param judged how many topics or queues were looked at
      * @param notKnown how many of them could not be judged, such as those not watched for long enough
      */
@@ -22,6 +23,7 @@ public final class UnusedViews {
             @Schema(requiredMode = REQUIRED) UUID clusterId,
             @Schema(requiredMode = REQUIRED) Instant at,
             @Schema(requiredMode = REQUIRED) long quietDays,
+            @Schema(requiredMode = REQUIRED) boolean topics,
             @Schema(requiredMode = REQUIRED) int judged,
             @Schema(requiredMode = REQUIRED) int notKnown,
             @Schema(requiredMode = REQUIRED) List<UnusedItemView> unused) {}

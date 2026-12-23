@@ -8,7 +8,7 @@ type Schemas = components['schemas'];
 export type UnusedView = Schemas['UnusedView'];
 export type UnusedItem = Schemas['UnusedItemView'];
 
-/** Worked out at most once an hour by the server, so there is nothing to poll for. */
+/** Worked out at most every few minutes by the server, from what is recorded each hour, so there is nothing to poll for. */
 export function useUnused(clusterId: string): UseQueryResult<UnusedView, ApiError> {
   return useQuery({
     queryKey: clusterKey(clusterId, 'unused'),

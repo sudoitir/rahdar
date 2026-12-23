@@ -60,7 +60,7 @@ class LogEndsTest extends PostgresIntegrationTest {
     }
 
     private static Ends of(String id, Long... byPartition) {
-        return new Ends(id, List.of(byPartition), null);
+        return new Ends(id, List.of(byPartition), null, false);
     }
 
     private Instant read(Map<String, Ends> found) {
@@ -97,6 +97,18 @@ class LogEndsTest extends PostgresIntegrationTest {
         Instant moved = topic("busy").movedAt();
         read(Map.of("busy", of("a", 1L, 2L)));
         assertThat(topic("busy").movedAt()).isEqualTo(moved);
+    }
+
+    @Test
+    void aTopicThatAnApplicationReadsIsUsedThoughNothingCame() {
+        Instant first = read(Map.of("quiet", new Ends("a", List.of(1L), false, true)));
+        assertThat(topic("quiet").movedAt()).isAfter(first);
+        tenDaysPass();
+        Instant stopped = topic("quiet").movedAt();
+
+        read(Map.of("quiet", new Ends("a", List.of(1L), false, false)));
+
+        assertThat(topic("quiet").movedAt()).isEqualTo(stopped);
     }
 
     @Test
@@ -216,13 +228,13 @@ class LogEndsTest extends PostgresIntegrationTest {
 
     @Test
     void whetherATopicHoldsStateIsKeptWhenItsSettingsCannotBeReadOnce() {
-        read(Map.of("state", new Ends("a", List.of(1L), true)));
+        read(Map.of("state", new Ends("a", List.of(1L), true, false)));
         assertThat(topic("state").compacted()).isTrue();
-        read(Map.of("state", new Ends("a", List.of(1L), null)));
+        read(Map.of("state", new Ends("a", List.of(1L), null, false)));
         assertThat(topic("state").compacted()).isTrue();
-        read(Map.of("state", new Ends("a", List.of(1L), false)));
+        read(Map.of("state", new Ends("a", List.of(1L), false, false)));
         assertThat(topic("state").compacted()).isFalse();
-        read(Map.of("state", new Ends("b", List.of(1L), null)));
+        read(Map.of("state", new Ends("b", List.of(1L), null, false)));
         assertThat(topic("state").compacted()).as("another topic of the name").isNull();
     }
 }

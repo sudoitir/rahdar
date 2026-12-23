@@ -2,19 +2,15 @@ package io.github.sudoitir.rahdar.platform.scrape;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import io.github.sudoitir.openbroker.model.MetricKeys;
-import io.github.sudoitir.rahdar.kernel.core.PartitionProvisioner;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeRepository;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
+import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.platform.scrape.LastUse.Use;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
-import io.github.sudoitir.rahdar.support.QuietPacking;
-import io.github.sudoitir.rahdar.support.TestPartitions;
 import java.sql.Timestamp;
-import java.time.Duration;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
-import java.util.Arrays;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,144 +18,150 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** When a queue was last used, wherever the sign of it is stored: a folded day, a packed hour or a sample. */
+/** Any sign of use is recorded, whatever happened to the counter or to the reads in between. */
 class LastUseTest extends PostgresIntegrationTest {
 
-    private static final String ENQUEUED = MetricKeys.ENQUEUED.name();
-    private static final String ACKNOWLEDGED = MetricKeys.ACKNOWLEDGED.name();
-    private static final String CONSUMERS = MetricKeys.CONSUMER_COUNT.name();
-    private static final Duration BACK = Duration.ofDays(5);
+    private static final String ALL = "";
 
     @Autowired
     LastUse use;
 
     @Autowired
-    PartitionProvisioner partitions;
+    ClusterRepository clusters;
+
+    @Autowired
+    BrokerNodeRepository nodes;
 
     @Autowired
     JdbcTemplate jdbc;
 
-    private final UUID cluster = UUID.randomUUID();
-    private final UUID node = UUID.randomUUID();
-    private final Instant now = Instant.now().truncatedTo(ChronoUnit.HOURS).plus(30, ChronoUnit.MINUTES);
-    private final Instant hour = now.truncatedTo(ChronoUnit.HOURS);
-    private final Instant today = now.truncatedTo(ChronoUnit.DAYS);
-    private Timestamp packedUntil;
+    private final Instant start = Instant.now().truncatedTo(ChronoUnit.HOURS).minus(20, ChronoUnit.DAYS);
+    private UUID cluster;
+    private UUID left;
+    private UUID right;
 
     @BeforeEach
-    void marks() {
-        QuietPacking.hold(jdbc);
-        packedUntil = jdbc.queryForObject("SELECT packed_until FROM metric_packing", Timestamp.class);
-        jdbc.update(
-                "UPDATE metric_packing SET packed_until = ?, folded_until = ?",
-                Timestamp.from(hour),
-                Timestamp.from(today.minus(1, ChronoUnit.DAYS)));
+    void aClusterOfTwo() {
+        cluster = clusters.save(new ClusterEntity("artemis", "use-" + UUID.randomUUID(), null, null))
+                .getId();
+        left = node("left");
+        right = node("right");
     }
 
     @AfterEach
-    void cleanUp() {
-        for (String table : new String[] {"metric_recent", "metric_chunk", "metric_day"}) {
-            jdbc.update(
-                    "DELETE FROM " + table + " WHERE series_id IN (SELECT id FROM metric_series WHERE cluster_id = ?)",
-                    cluster);
-        }
-        jdbc.update("DELETE FROM metric_series WHERE cluster_id = ?", cluster);
-        jdbc.update("UPDATE metric_packing SET packed_until = ?, folded_until = NULL, folded_from = NULL", packedUntil);
-        QuietPacking.release(jdbc);
+    void tearDown() {
+        clusters.deleteById(cluster);
     }
 
-    private long series(String queue, String metric, UUID on) {
-        return jdbc.queryForObject("""
-                INSERT INTO metric_series (subject_kind, subject_path, metric, cluster_id, node_id)
-                VALUES ('QUEUE', ?, ?, ?, ?) RETURNING id""", Long.class, queue, metric, cluster, on);
+    private UUID node(String name) {
+        return nodes.save(BrokerNodeEntity.fromSeed(
+                        cluster, name, "NONE", UUID.randomUUID().toString()))
+                .getId();
     }
 
-    /** A folded day, {@code daysAgo} days before today, with one value at the given hour and zero in the others. */
-    private Instant day(long series, int daysAgo, int at, double value) {
-        Instant day = today.minus(daysAgo, ChronoUnit.DAYS);
-        partitions.ensureFor("metric_day", day);
-        Float[] hours = new Float[24];
-        Arrays.fill(hours, 0f);
-        hours[at] = (float) value;
+    private Instant day(int day) {
+        return start.plus(day, ChronoUnit.DAYS);
+    }
+
+    private void read(UUID node, Instant at, long enqueued, long acknowledged, long consumers, String uncounted) {
+        jdbc.update("DELETE FROM subscription_snapshot WHERE node_id = ?", node);
         jdbc.update(
-                "INSERT INTO metric_day (day, series_id, hours) VALUES (?, ?, ?)", Timestamp.from(day), series, hours);
-        return day.plus(at, ChronoUnit.HOURS);
-    }
-
-    private void packed(long series, Instant at, double peak, double growth) {
-        TestPartitions.ensure(jdbc, "metric_chunk", LocalDate.ofInstant(at, ZoneOffset.UTC));
-        jdbc.update("""
-                INSERT INTO metric_chunk (hour, series_id, average, peak, growth, offsets, samples)
-                VALUES (?, ?, 0, ?, ?, '{0}', '{0}')""", Timestamp.from(at), series, peak, growth);
-    }
-
-    private void sample(long series, Instant at, double value) {
-        jdbc.update("""
-                INSERT INTO metric_recent (ts, value, series_id, slot)
-                VALUES (?, ?, ?, (floor(extract(epoch FROM ?::timestamptz) / 3600)::bigint % 4)::smallint)""", Timestamp.from(at), value, series, Timestamp.from(at));
+                """
+                INSERT INTO subscription_snapshot (ts, backlog, consumer_count, enqueued, acknowledged, subscription, kind,
+                                                   native_attributes, cluster_id, node_id)
+                VALUES (?, ?, ?, ?, ?, 'q', 'artemis.queue', jsonb_build_object('rahdar.uncounted', ?::text), ?, ?)
+                """,
+                Timestamp.from(at),
+                enqueued - acknowledged,
+                consumers,
+                enqueued,
+                acknowledged,
+                uncounted,
+                cluster,
+                node);
+        use.record(cluster, false);
     }
 
     private Use only() {
-        return use.of(cluster, now, BACK).stream()
-                .reduce((a, b) -> {
-                    throw new AssertionError("more than one");
-                })
-                .orElseThrow();
+        assertThat(use.ofCluster(cluster)).hasSize(1);
+        return use.ofCluster(cluster).getFirst();
     }
 
     @Test
-    void theNewestSignInTheFoldedDaysIsFoundPerQueueOverItsNodes() {
-        long arrivals = series("orders", ENQUEUED, node);
-        day(arrivals, 4, 3, 9);
-        day(arrivals, 2, 0, 0);
-        Instant other = day(series("orders", ENQUEUED, UUID.randomUUID()), 3, 7, 1);
-        long consumers = series("orders", CONSUMERS, node);
-        Instant attached = day(consumers, 4, 5, 0.01);
-        day(consumers, 2, 5, 0);
+    void anIdleQueueIsWatchedAndNeverUsed() {
+        read(left, day(0), 500, 500, 0, ALL);
+        read(left, day(9), 500, 500, 0, ALL);
 
-        assertThat(only()).isEqualTo(new Use("orders", other, attached, true, today.minus(4, ChronoUnit.DAYS), 2));
+        assertThat(only()).isEqualTo(new Use("q", null, day(0), day(9), true, true));
     }
 
     @Test
-    void anIdleQueueHasNoSignAndUseBeforeTheTimeAskedAboutIsNotOne() {
-        long arrivals = series("idle", ENQUEUED, node);
-        day(arrivals, 9, 3, 100);
-        day(arrivals, 3, 3, 0);
-        day(series("idle", CONSUMERS, node), 3, 3, 0);
-        sample(arrivals, hour.plusSeconds(60), 100);
-        sample(arrivals, hour.plusSeconds(120), 100);
+    void whatCameWhileNothingWasReadIsAUse() {
+        read(left, day(0), 100, 100, 0, ALL);
+        read(left, day(5), 150, 150, 0, ALL);
 
-        assertThat(only()).isEqualTo(new Use("idle", null, null, true, today.minus(3, ChronoUnit.DAYS), 1));
+        assertThat(only().usedAt()).isEqualTo(day(5));
     }
 
     @Test
-    void aPackedHourSinceTheLastFoldedDayCounts() {
-        Instant at = today.minus(1, ChronoUnit.DAYS);
-        packed(series("orders", ENQUEUED, node), at, 500, 0);
-        packed(series("orders", ACKNOWLEDGED, node), at, 500, 3);
+    void aCounterThatStartedAgainIsAUse() {
+        read(left, day(0), 500, 500, 0, ALL);
+        read(left, day(1), 3, 3, 0, ALL);
 
-        assertThat(only().arrivedAt())
-                .as("a counter that stood still, however high")
-                .isNull();
-        assertThat(only().readAt()).isEqualTo(at);
+        assertThat(only().usedAt()).isEqualTo(day(1));
     }
 
     @Test
-    void theLastMinutesCount() {
-        long arrivals = series("orders", ENQUEUED, node);
-        sample(arrivals, hour.plusSeconds(60), 5);
-        sample(arrivals, hour.plusSeconds(120), 6);
-        sample(series("orders", CONSUMERS, node), hour.plusSeconds(60), 1);
-
-        assertThat(only().arrivedAt()).isEqualTo(hour.plusSeconds(120));
-        assertThat(only().readAt()).isEqualTo(hour.plusSeconds(60));
-        assertThat(only().watchedSince()).as("no whole day yet").isNull();
-    }
-
-    @Test
-    void aSystemThatCountsNoArrivalsSaysSo() {
-        day(series("group/orders", CONSUMERS, node), 2, 1, 0);
-
+    void theFirstValueOfACounterThatWasNotGivenIsAUse() {
+        read(left, day(0), 0, 0, 0, "openbroker.enqueued,openbroker.acknowledged");
         assertThat(only().arrivalsCounted()).isFalse();
+        read(left, day(1), 500, 500, 0, ALL);
+
+        assertThat(only().usedAt()).isEqualTo(day(1));
+        assertThat(only().arrivalsCounted()).isTrue();
+    }
+
+    @Test
+    void anAttachedConsumerIsAUseThoughNothingCame() {
+        read(left, day(0), 1, 1, 0, ALL);
+        read(left, day(0).plusSeconds(60), 1, 1, 1, ALL);
+        read(left, day(0).plusSeconds(120), 1, 1, 0, ALL);
+
+        assertThat(only().usedAt()).isEqualTo(day(0).plusSeconds(60));
+    }
+
+    @Test
+    void aChangeWithinTheHourOfAUseIsNotForgotten() {
+        read(left, day(0), 1, 1, 0, ALL);
+        read(left, day(1), 2, 2, 0, ALL);
+        read(left, day(1).plusSeconds(60), 3, 3, 0, ALL);
+        assertThat(only().usedAt()).isEqualTo(day(1));
+        read(left, day(2), 3, 3, 0, ALL);
+
+        assertThat(only().usedAt()).as("later than it was, never earlier").isEqualTo(day(2));
+    }
+
+    @Test
+    void aSilentNodeLimitsWhatIsKnownOfTheOthers() {
+        read(left, day(0), 1, 1, 0, ALL);
+        read(right, day(2), 1, 1, 0, ALL);
+        read(left, day(9), 1, 1, 0, ALL);
+
+        assertThat(only()).isEqualTo(new Use("q", null, day(2), day(2), true, true));
+    }
+
+    @Test
+    void aClusterThatAnswersAsOneIsNotNewWhenAnotherNodeCarriesTheAnswer() {
+        read(left, day(0), 1, 1, 0, ALL);
+        jdbc.update("DELETE FROM subscription_use WHERE cluster_id = ?", cluster);
+        use.record(cluster, true);
+        jdbc.update(
+                "UPDATE subscription_snapshot SET node_id = ?, ts = ? WHERE node_id = ?",
+                right,
+                Timestamp.from(day(3)),
+                left);
+        use.record(cluster, true);
+
+        assertThat(only()).isEqualTo(new Use("q", null, day(0), day(3), true, true));
     }
 }

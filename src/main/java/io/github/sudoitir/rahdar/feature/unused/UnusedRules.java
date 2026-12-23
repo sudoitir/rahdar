@@ -20,10 +20,7 @@ final class UnusedRules {
     /** How long nothing may have happened before something counts as unused. A monthly job must fit in. */
     static final Duration QUIET = Duration.ofDays(35);
 
-    /** The days of {@link #QUIET} that may lack samples, such as while Rahdar was being upgraded. */
-    static final int DAYS_MISSED = 2;
-
-    /** How old the newest look at a topic may be: it is taken every hour. */
+    /** How old the newest look may be: one is taken every hour. */
     static final Duration FRESH = Duration.ofDays(1);
 
     enum Verdict {
@@ -43,9 +40,11 @@ final class UnusedRules {
         private static final Judged NOT_KNOWN = new Judged(Verdict.NOT_KNOWN, null, false);
     }
 
-    /** A whole word of the name, so that {@code deadline} and {@code expirydate} are not among them. */
+    /** Whole words of the name, whether it separates them by signs or by capitals. */
     private static final Pattern DEAD_LETTERS = Pattern.compile(
-            "(?<![a-z0-9])(dlq|dlt|dlx|dla|dead[-_.]?letters?|expiry|expired)(?![a-z])|expiryqueue|deadletterqueue");
+            "(?<![a-z0-9])(dlq|dlt|dlx|dla|dead-?letters?|expiry|expired|errors?|parked|parking|poison)(?![a-z])");
+
+    private static final Pattern CAPITALS = Pattern.compile("(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])");
 
     private UnusedRules() {}
 
@@ -54,7 +53,8 @@ final class UnusedRules {
      * a broker's settings may name it for one address where Rahdar reads only the defaults.
      */
     static boolean namedForDeadLetters(String name) {
-        return DEAD_LETTERS.matcher(name.toLowerCase(Locale.ROOT)).find();
+        String words = CAPITALS.matcher(name).replaceAll("-").replaceAll("[^A-Za-z0-9]+", "-");
+        return DEAD_LETTERS.matcher(words.toLowerCase(Locale.ROOT)).find();
     }
 
     /** A queue, or a consumer group's reading of a topic. For the second it says only whether anybody still reads. */
@@ -65,25 +65,23 @@ final class UnusedRules {
         if (use == null) {
             return Judged.NOT_KNOWN;
         }
-        Instant last = latest(Stream.of(use.arrivedAt(), use.readAt()));
-        Instant limit = now.minus(QUIET);
-        if (last != null && last.isAfter(limit)) {
+        Instant used = use.usedAt();
+        if (used != null && used.isAfter(now.minus(QUIET))) {
             return Judged.USED;
         }
-        boolean blind = !group && !use.arrivalsCounted();
-        boolean watched = use.watchedSince() != null
-                && !use.watchedSince().isAfter(limit)
-                && use.daysWatched()
-                        >= Duration.between(use.watchedSince(), now).toDays() - DAYS_MISSED;
-        if (blind || !watched) {
+        boolean blind = !use.consumersCounted() || !group && !use.arrivalsCounted();
+        Instant quietFrom = latest(Stream.of(use.watchedSince(), used));
+        if (blind
+                || use.readAt().isBefore(now.minus(FRESH))
+                || Duration.between(quietFrom, use.readAt()).compareTo(QUIET) < 0) {
             return Judged.NOT_KNOWN;
         }
-        return new Judged(Verdict.UNUSED, last == null ? use.watchedSince() : last, last != null);
+        return new Judged(Verdict.UNUSED, quietFrom, quietFrom.equals(used));
     }
 
-    /** A group the cluster no longer has: what counts is when it last read. */
-    static Judged gone(Instant readAt, Instant now) {
-        return readAt.isAfter(now.minus(QUIET)) ? Judged.USED : new Judged(Verdict.UNUSED, readAt, true);
+    /** A group the cluster no longer has: what counts is when it was last used. */
+    static Judged gone(Instant usedAt, Instant now) {
+        return usedAt.isAfter(now.minus(QUIET)) ? Judged.USED : new Judged(Verdict.UNUSED, usedAt, true);
     }
 
     /**

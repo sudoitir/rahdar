@@ -68,6 +68,7 @@ class UnusedControllerTest extends PostgresIntegrationTest {
 
     @Test
     void aTopicIsUnusedKnownToBeUsedOrNotKnown() throws Exception {
+        listsAreWhole();
         topic("invoices.old", 60, 50, 12);
         topic("never.written", 40, null, 0);
         topic("orders", 60, 1, 99);
@@ -86,6 +87,22 @@ class UnusedControllerTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.unused[0].waiting").doesNotExist())
                 .andExpect(jsonPath("$.unused[1].name").value("never.written"))
                 .andExpect(jsonPath("$.unused[1].waiting").value(0));
+    }
+
+    private void listsAreWhole() {
+        jdbc.update("""
+                INSERT INTO cluster_feature_ledger (assessed_at, revision, entries, list_gaps, cluster_id, stale)
+                VALUES (now(), 1, '[]', '{"account": "", "hidden": []}', ?, false)""", kafka);
+    }
+
+    @Test
+    void noTopicIsNamedBeforeTheClusterWasAskedWhatItHides() throws Exception {
+        topic("invoices.old", 60, 50, 12);
+
+        mvc.perform(get("/api/v1/clusters/{id}/unused", kafka))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.notKnown").value(1))
+                .andExpect(jsonPath("$.unused.length()").value(0));
     }
 
     @Test
