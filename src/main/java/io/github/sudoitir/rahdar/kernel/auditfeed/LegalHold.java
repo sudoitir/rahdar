@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * A legal hold: no audit record it covers is deleted until it is released (ADR-0303). It is kept for good afterwards.
+ * A legal hold: no audit record it covers is deleted until it is released (ADR-0305). It is kept for good afterwards.
  * Its id, author and times may come from where it was placed.
  *
  * @param clusterName what the cluster was called when the hold was placed; null when it names none

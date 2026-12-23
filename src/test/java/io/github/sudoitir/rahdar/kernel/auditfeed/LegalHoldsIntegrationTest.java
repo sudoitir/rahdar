@@ -27,7 +27,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** Placing, listing and releasing legal holds (ADR-0303). What a purge does about them is in {@code AuditStoreTest}. */
+/** Placing, listing and releasing legal holds (ADR-0305). What a purge does about them is in {@code AuditStoreTest}. */
 @ExtendWith(OutputCaptureExtension.class)
 class LegalHoldsIntegrationTest extends PostgresIntegrationTest {
 

@@ -29,7 +29,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>Rows are deleted by {@code ts}, then spared what {@link AuditRetentionGuard} says to keep
  * (ADR-0190): a record a receiver has not acknowledged, until it is older than the longest
- * unacknowledged age, and every record a legal hold (ADR-0303) or a plugin's retention hold covers.
+ * unacknowledged age, and every record a legal hold (ADR-0305) or a plugin's retention hold covers.
  * Nothing references {@code audit_event} with a foreign key (audit outlives what it names, ADR-0072),
  * and {@code parent_id} has none either, so a parent may go before its children without a constraint
  * failing. The {@code PURGE_STORE} event of the running purge is newer than any cutoff, so the purge never

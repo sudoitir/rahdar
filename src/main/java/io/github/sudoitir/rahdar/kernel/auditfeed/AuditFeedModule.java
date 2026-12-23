@@ -5,7 +5,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.PermissionDef;
 
 /**
  * Delivery of the audit trail to plugins, legal holds, and the retention that waits for both. Module descriptor
- * (ADR-0070, ADR-0190, ADR-0303).
+ * (ADR-0070, ADR-0190, ADR-0305).
  */
 public final class AuditFeedModule {
 

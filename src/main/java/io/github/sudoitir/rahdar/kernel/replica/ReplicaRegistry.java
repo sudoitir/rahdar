@@ -58,7 +58,7 @@ public class ReplicaRegistry implements SmartLifecycle {
     /** This release holds changes for the approval policies, and keeps what they held (ADR-0298). */
     public static final String APPROVAL_POLICIES = "approval-policies";
 
-    /** This release deletes no audit record that a legal hold covers (ADR-0303). */
+    /** This release deletes no audit record that a legal hold covers (ADR-0305). */
     public static final String LEGAL_HOLDS = "legal-holds";
 
     /**
