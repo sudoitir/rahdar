@@ -38,6 +38,7 @@ function check(over: Partial<ConnectionCheck> = {}): ConnectionCheck {
         applicable: true,
         status: 'UNAVAILABLE',
         reason: 'The account may not describe groups',
+        cause: 'account',
       },
     ],
     failure: null,
@@ -46,6 +47,41 @@ function check(over: Partial<ConnectionCheck> = {}): ConnectionCheck {
     ...over,
   };
 }
+
+const ACCESS: ConnectionCheck['access'] = [
+  {
+    capability: 'kafka.alter-cluster',
+    applicable: true,
+    status: 'UNAVAILABLE',
+    reason: 'The account may not reassign partitions, elect leaders or change access rules.',
+    cause: 'account',
+    remedy: {
+      text: 'Grant Alter on the cluster.',
+      snippet:
+        'kafka-acls.sh --bootstrap-server <host:port> --add --allow-principal User:<account> --operation Alter --cluster\n',
+      mediaType: 'text/x-shellscript',
+    },
+  },
+  {
+    capability: 'kafka.fenced-brokers',
+    applicable: true,
+    status: 'UNAVAILABLE',
+    reason: 'Listing fenced brokers needs Kafka 4.0 or later.',
+    cause: 'version',
+  },
+  {
+    capability: 'messages.browse',
+    applicable: true,
+    status: 'UNKNOWN',
+    reason: 'Not tried: the first real call settles it.',
+  },
+  {
+    capability: 'messages.send',
+    applicable: true,
+    status: 'UNKNOWN',
+    reason: 'Not tried: the first real call settles it.',
+  },
+];
 
 const CAUSES = ['DNS', 'REFUSED', 'TIMEOUT', 'TLS', 'AUTHENTICATION', 'AUTHORIZATION', 'UNSUPPORTED_VERSION'] as const;
 
@@ -114,6 +150,28 @@ describe.each(SCHEMES)('the services beside the brokers in the %s scheme', (sche
     expect(screen.queryByText('What this account cannot do')).not.toBeInTheDocument();
     expect(screen.getByText('Not usable')).toBeInTheDocument();
     expect(screen.getAllByText('The Connect cluster refused the credentials.')).toHaveLength(1);
+    await settle(() => String(container.scrollWidth));
+    const frame = container.querySelector('[aria-live]')!.parentElement!;
+    expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
+describe.each(SCHEMES)('what the account may do in the %s scheme', (scheme) => {
+  it('leads with the rights it lacks and what grants them, and says the rest once', async () => {
+    const { container } = renderThemed(
+      <Frame width={640} height={900}>
+        <ConnectionCheckPanel check={check({ access: ACCESS })} />
+      </Frame>,
+      scheme,
+    );
+    expect(await screen.findByText('What this account cannot do')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'How to get it: Alter cluster' })).toHaveTextContent(
+      '--operation Alter --cluster',
+    );
+    expect(screen.getByText('Fenced brokers')).toBeInTheDocument();
+    expect(screen.getByText('Browse messages, Send messages')).toBeInTheDocument();
+    expect(screen.queryByText(/kafka\.alter-cluster/)).not.toBeInTheDocument();
     await settle(() => String(container.scrollWidth));
     const frame = container.querySelector('[aria-live]')!.parentElement!;
     expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);

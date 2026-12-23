@@ -78,4 +78,27 @@ export function untestedNodes(check: ConnectionCheck): { id: string; version: st
 }
 
 /** A version gate is listed among the access findings as `version-gate:<feature>`; this is its feature. */
-export const GATE_PREFIX = 'version-gate:';
+const GATE_PREFIX = 'version-gate:';
+
+const CAPABILITY_NAMES: Record<string, string> = {
+  'management.read': 'Read the cluster',
+  'management.write': 'Change the cluster',
+  notifications: 'Broker events',
+  'messages.browse': 'Browse messages',
+  'messages.send': 'Send messages',
+  'messages.receive': 'Receive messages',
+  'messages.move': 'Move messages',
+  'messages.copy': 'Copy messages',
+  'messages.delete': 'Delete messages',
+};
+
+/** A capability in words. One without a name of its own reads as its id does: `kafka.fenced-brokers` is "Fenced brokers". */
+export function capabilityName(id: string): string {
+  const known = CAPABILITY_NAMES[id];
+  if (known) return known;
+  const words = id
+    .replace(GATE_PREFIX, '')
+    .replace(/^(kafka|rabbitmq|artemis|activemq)\./, '')
+    .replaceAll(/[-._]/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
