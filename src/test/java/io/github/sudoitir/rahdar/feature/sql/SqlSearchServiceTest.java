@@ -209,6 +209,21 @@ class SqlSearchServiceTest {
     }
 
     @Test
+    void aSearchOfTooManyQueuesIsRefusedForThatAndNotForItsMessages() {
+        QueryMark tooMany = new QueryMark(
+                QueryMark.Severity.WARNING,
+                "OVER_BUDGET",
+                "This search reads 81 queues; one search reads at most 50.",
+                new Range(0, 1),
+                List.of());
+        plannerReturns(planFor(TEXT, Verdict.OVER_BUDGET, List.of(tooMany), OPEN_TAIL, List.of(), Estimate.of(1_200)));
+
+        assertThatThrownBy(() -> service.prepare(TEXT, false))
+                .isInstanceOf(CostRefusedException.class)
+                .hasMessage("This search reads 81 queues; one search reads at most 50. Narrow the search.");
+    }
+
+    @Test
     void anOverBudgetPlanWithNoKnownEstimateOrFixSaysToNarrowTheSearch() {
         plannerReturns(
                 planFor(TEXT, Verdict.OVER_BUDGET, List.of(), OPEN_TAIL, List.of(), Estimate.unknown("no snapshot")));

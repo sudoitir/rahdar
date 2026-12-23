@@ -18,16 +18,14 @@ div.released {
   }
 }
 
-/* One bar: where to read, what to keep, what to do. The filter takes what is left. */
+/* One bar: where to read, what to keep, what to do. The filter takes what is left; beside an open record what does not
+   fit goes to a second line, and never over the record. */
 .bar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--mantine-spacing-sm);
   inline-size: 100%;
-}
-
-.bar[data-picked] {
-  flex-wrap: wrap;
 }
 
 .bar[data-picked] > * {
@@ -35,7 +33,7 @@ div.released {
 }
 
 .filter {
-  flex: 1 1 5.5rem;
+  flex: 1 1 9rem;
   min-inline-size: 5.5rem;
   max-inline-size: 30rem;
 }
