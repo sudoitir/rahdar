@@ -73,12 +73,15 @@ Rahdar 会在发送任何请求之前，用文字预览这些变更：
 
 ## 开始使用 {#getting-started}
 
-Rahdar 需要 `rabbitmq_management` 插件和一个账号。只读查看的话，`monitoring` 标签就够了：
+Rahdar 需要 `rabbitmq_management` 插件和一个账号。只读查看的话，给它 `monitoring` 标签，再在每个 virtual host 上给一项权限。只有标签时，RabbitMQ 返回的队列和 exchange 列表是空的，也不报错。`'^$'` 不匹配任何名称，所以账号能看到有什么，但不能读取、写入或配置其中任何内容：
 
 ~~~bash
 rabbitmqctl add_user rahdar '<a long password>'
 rabbitmqctl set_user_tags rahdar monitoring
+rabbitmqctl set_permissions -p / rahdar '^$' '^$' '^$'
 ~~~
+
+对每个 virtual host 重复最后一行。如果漏了一个，Rahdar 会在缺少它的列表上写明它的名称和所需命令（[账号看不到的内容](/zh/guide/rabbitmq#what-the-account-cannot-see)）。
 
 然后按[快速开始](/zh/guide/quickstart)运行 Rahdar，在 **Clusters → Register cluster** 中选择 RabbitMQ。如果想浏览 stream 和发送消息，再加上 AMQP 端点；没有它们，集群可以管理，但没有数据面。可选插件（event exchange、shovel、federation、stream）各自解锁一个视图，注册检查会指出缺了哪些。
 

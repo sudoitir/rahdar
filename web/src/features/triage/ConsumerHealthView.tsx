@@ -3,7 +3,8 @@ import { Text, TextInput } from '@mantine/core';
 import { useDebouncedValue } from '@mantine/hooks';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
-import { useCluster } from '../clusters/index.ts';
+import type { ListGap } from '../../kernel/api/paging.ts';
+import { ClusterListGaps, ShortListEmpty, useCluster } from '../clusters/index.ts';
 import { useConsumerHealth, type ConsumerHealthView as HealthRow } from './api.ts';
 import { consumerHealthColumns } from './columns.ts';
 import { DataTable } from '../../ui/table/index.ts';
@@ -22,31 +23,44 @@ const PAGE_SIZE = 200;
 const rowKey = (r: HealthRow) => `${r.destination}::${r.subscription}`;
 
 /**
- * How many rows on this page need attention, in words. There is always a sentence, so the line it
- * sits on keeps its height while the rows load and when there are none.
+ * How many rows on this page need attention, in words. There is a sentence, so the line it
+ * sits on keeps its height while the rows load and when there are none, unless the list may be short.
  */
-function attentionWords(needing: number, rows: number, loading: boolean): string {
+function attentionWords(needing: number, rows: number, loading: boolean, short: boolean): string {
   if (loading) return 'Reading subscription health…';
+  // None that can be seen is not none, and the list says so in place of its rows.
+  if (rows === 0 && short) return '';
   if (needing > 0) return `${needing} of ${rows} on this page need attention`;
   return rows > 0 ? 'Nothing on this page needs attention' : 'No subscriptions on this page';
 }
 
 /** Why the grid is empty: the filter, nodes that did not answer, or genuinely nothing yet. */
 function HealthEmpty({
+  gaps,
   filterText,
   unreachable,
   onClearFilter,
-}: Readonly<{ filterText: string | undefined; unreachable: string[]; onClearFilter: () => void }>) {
+}: Readonly<{
+  gaps: readonly ListGap[];
+  filterText: string | undefined;
+  unreachable: string[];
+  onClearFilter: () => void;
+}>) {
   if (filterText) {
+    const title = `No subscription matches "${filterText}"`;
+    if (gaps.length > 0) {
+      return <ShortListEmpty gaps={gaps} nouns="subscriptions" title={title} onClearFilters={onClearFilter} />;
+    }
     return (
       <EmptyState
         kind="filtered"
-        title={`No subscription matches "${filterText}"`}
+        title={title}
         description="Subscriptions may still exist on this cluster; none of them match this filter."
         onClearFilters={onClearFilter}
       />
     );
   }
+  if (gaps.length > 0) return <ShortListEmpty gaps={gaps} nouns="subscriptions" />;
   if (unreachable.length > 0) {
     return (
       <EmptyState
@@ -130,6 +144,7 @@ export function ConsumerHealthView() {
   const columns = useMemo(() => consumerHealthColumns(system), [system]);
   const rows = query.data?.data ?? [];
   const total = query.data?.count ?? 0;
+  const gaps = query.data?.gaps ?? [];
   const needingAttention = rows.filter((r) => r.severity >= 2).length;
   const unmeasured = rows.filter((r) => r.verdict === 'INSUFFICIENT_DATA').length;
 
@@ -155,12 +170,13 @@ export function ConsumerHealthView() {
         end={
           // Stated in words.
           <Text size="xs" c="dimmed" role="status" data-fit="" truncate maw="100%" miw={0}>
-            {attentionWords(needingAttention, rows.length, query.isPending)}
+            {attentionWords(needingAttention, rows.length, query.isPending, gaps.length > 0)}
             {unmeasured > 0 ? ` · ${unmeasured} not yet measured` : ''}
           </Text>
         }
       />
 
+      <ClusterListGaps clusterId={clusterId} gaps={gaps} empty={query.isSuccess && rows.length === 0 && !search.q} />
       <DataTable
         label="Consumer health"
         storageKey="consumer-health"
@@ -173,8 +189,11 @@ export function ConsumerHealthView() {
         onSortChange={setSort}
         rowKey={rowKey}
         toolbar={{
-          // The count and position live in the pager, stated once.
-          end: <Pager page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} label="subscriptions" />,
+          // The count and position live in the pager, stated once. Not when the list may be short and shows none.
+          end:
+            total > 0 || gaps.length === 0 ? (
+              <Pager page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} label="subscriptions" />
+            ) : undefined,
         }}
         rowMenu={{
           label: (r) => r.name,
@@ -189,6 +208,7 @@ export function ConsumerHealthView() {
         }}
         empty={
           <HealthEmpty
+            gaps={gaps}
             filterText={search.q}
             unreachable={unreachable}
             onClearFilter={() => {

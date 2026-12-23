@@ -155,10 +155,14 @@ function SubscriptionsEmpty({
     );
   }
   if (filterText) {
+    const title = `No ${one} matches "${filterText}"`;
+    if (gaps.length > 0) {
+      return <ShortListEmpty gaps={gaps} nouns={many} title={title} onClearFilters={onClearFilter} />;
+    }
     return (
       <EmptyState
         kind="filtered"
-        title={`No ${one} matches "${filterText}"`}
+        title={title}
         description={`Clear the filter to see every ${one}.`}
         onClearFilters={onClearFilter}
       />

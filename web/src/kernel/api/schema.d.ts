@@ -12659,23 +12659,28 @@ export interface components {
             description: string;
             tags: string[];
             defaultQueueType?: string | null;
-            /** Format: int64 */
-            queues: number;
             /**
              * Format: int64
-             * @description Messages ready in its queues, an estimate.
+             * @description Null when the cluster's account may not see what the virtual host holds.
              */
-            messages: number;
+            queues?: number | null;
+            /**
+             * Format: int64
+             * @description Messages ready in its queues, an estimate; null as queues is.
+             */
+            messages?: number | null;
         };
         VhostPage: {
             data: components["schemas"]["Vhost"][];
-            /** @description Whether the counts cover every queue; false when the read was cut short. */
+            /** @description Whether the counts cover every queue the account may see; false when the read was cut short. */
             countsComplete: boolean;
             /** Format: int32 */
             pageSize: number;
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why some counts are null. Every virtual host is listed. Absent when all are known. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         CursorPageUser: {
             data: components["schemas"]["User"][];
@@ -12714,6 +12719,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         CursorPagePolicy: {
             data: components["schemas"]["Policy"][];
@@ -12789,6 +12796,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         Binding: {
             /** @description The resource id; delete a binding by it. */
@@ -13742,6 +13751,8 @@ export interface components {
             settingsAvailable: boolean;
             /** @description Null on a system without dead-letter topics. */
             naming?: components["schemas"]["DeadLetterNaming"] | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PagedViewDeadLetterRule: {
             data: components["schemas"]["DeadLetterRule"][];

@@ -39,6 +39,15 @@ Artemis برای یک address فقط یک `security-setting` را اعمال م�
 
 اعلان‌های connection، session، delivered و expired فقط وقتی تولید می‌شوند که notification plugin پیکربندی شده باشد، و همین صفحه قطعهٔ آن را هم پیشنهاد می‌دهد. جایی که قطعه یک address یا security setting است، در همان ردیف گزینهٔ **Declare it in Configuration** هست که پیش‌نمایش import را روی آن باز می‌کند ([پیکربندی broker](/fa/guide/broker-configuration)).
 
+## آنچه حساب نمی‌بیند {#what-the-account-cannot-see}
+
+broker از هر divert و bridge جداگانه محافظت می‌کند و شاید فهرست queueهایش را هم به حساب ندهد. Rahdar نام‌هایی را که broker می‌دهد با ردیف‌هایی که توانسته بخواند مقایسه می‌کند؛ پس فهرست routeها و subscriptionها یک خط دارد که می‌گوید چند route روی کدام نود پنهان است، یا کدام نود queueهایش را نمی‌دهد، همراه با بخشی که باید تغییر کند:
+
+- در `etc/management.xml`، متدهای `get*` و `is*` برای divertها و bridgeها، و `listQueues` برای خود broker؛
+- اگر broker دسترسی‌ها را از `etc/broker.xml` بررسی می‌کند، `view` روی `mops.divert.#`، `mops.bridges.#` و `mops.broker.listQueues`.
+
+**در broker فقط نزدیک‌ترین match حساب می‌شود؛ پس همه‌ی roleهایی را که این دسترسی را لازم دارند بنویسید**، نه فقط role این حساب را: یک entry تازه دسترسی roleهایی را که نام نبرده است می‌گیرد. در `etc/broker.xml` این entry همه‌ی نوع‌های permission در match گسترده‌تر، مثل `mops.#`، را هم جایگزین می‌کند: entryای که فقط `view` دارد `edit` را از همه می‌گیرد و دیگر کسی نمی‌تواند یک bridge را متوقف یا اجرا کند. برای همین entryهای divertها و bridgeها `edit` هم دارند. برای هر نوع، roleهایی را بنویسید که امروز آن را دارند و نوعی را که هیچ roleی ندارد حذف کنید.
+
 ## کدام نود live است {#who-is-live}
 
 یک جفت live و backup یک NodeID مشترک دارند. Rahdar نقش HA را هرگز از روی پیکربندی حدس نمی‌زند: در هر چرخه از هر نود می‌پرسد فعال است یا نه، و صفحهٔ Topology همان پاسخ را نشان می‌دهد ([دسترس‌پذیری بالا](/fa/guide/high-availability#broker-pairs-in-topology) همهٔ حالت‌ها را با توضیح فهرست کرده است).

@@ -6,6 +6,8 @@ import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -121,6 +123,26 @@ class ClusterFeatureStore {
                 .findFirst()
                 .map(json -> mapper.readValue(json, HIDDEN))
                 .orElse(List.of());
+    }
+
+    /** {@link #gaps(UUID)} of every one of the clusters that has any, in one read. */
+    @Transactional(readOnly = true)
+    Map<UUID, List<Hidden>> gaps(Collection<UUID> clusterIds) {
+        Map<UUID, List<Hidden>> out = new HashMap<>();
+        if (!clusterIds.isEmpty()) {
+            jdbc.query(
+                    "SELECT l.cluster_id, (l.list_gaps -> 'hidden')::text AS hidden FROM cluster_feature_ledger l"
+                            + " WHERE l.cluster_id IN (:ids) AND l.list_gaps -> 'hidden' <> '[]'::jsonb"
+                            + " AND l.list_gaps ->> 'account' = "
+                            + WriteEvidence.ACCOUNT.replace(":" + CLUSTER, "l.cluster_id"),
+                    Map.of("ids", clusterIds),
+                    rs -> {
+                        out.put(
+                                rs.getObject("cluster_id", UUID.class),
+                                mapper.readValue(rs.getString("hidden"), HIDDEN));
+                    });
+        }
+        return out;
     }
 
     /**

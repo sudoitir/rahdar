@@ -14,6 +14,8 @@ import type { ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
+import { gapsOf } from '../../kernel/api/paging.ts';
+import { ClusterListGaps } from '../clusters/index.ts';
 import { op, seg, useChange, useVhosts, type Vhost } from './api.ts';
 import { ChangeDialog } from './ChangeDialog.tsx';
 import { countOf, useWriteGate } from './gate.ts';
@@ -46,6 +48,9 @@ const splitTags = (text: string) =>
     .map((t) => t.trim())
     .filter(Boolean);
 
+/** What stands for a count the cluster's account may not see. It is not zero. */
+const HIDDEN = 'Hidden';
+
 function columns(
   gate: GateVerdict,
   deleteGate: GateVerdict,
@@ -53,7 +58,8 @@ function columns(
   onDelete: (v: Vhost) => void,
   complete: boolean,
 ): Column<Vhost>[] {
-  const approx = complete ? '' : ' or more';
+  const words = (count: number | null | undefined) =>
+    count == null ? HIDDEN : `${formatNumber(count)}${complete ? '' : ' or more'}`;
   return [
     { id: 'name', header: 'Virtual host', accessor: (v) => v.name, kind: 'identifier', priority: 'essential' },
     { id: 'description', header: 'Description', accessor: (v) => v.description, kind: 'text', priority: 'high' },
@@ -68,8 +74,7 @@ function columns(
     {
       id: 'queues',
       header: 'Queues',
-      accessor: (v) => v.queues,
-      cell: (v) => `${formatNumber(v.queues)}${approx}`,
+      accessor: (v) => words(v.queues),
       kind: 'number',
       priority: 'essential',
     },
@@ -77,8 +82,7 @@ function columns(
       id: 'messages',
       header: 'Messages ready',
       description: 'An estimate, read from the queues',
-      accessor: (v) => v.messages,
-      cell: (v) => `${formatNumber(v.messages)}${approx}`,
+      accessor: (v) => words(v.messages),
       kind: 'number',
       priority: 'high',
     },
@@ -239,6 +243,7 @@ export function VhostsView() {
         title="Virtual hosts"
         description="Separate namespaces of queues, exchanges, bindings and permissions on one cluster."
       />
+      <ClusterListGaps clusterId={clusterId} gaps={gapsOf(vhosts.data?.pages)} />
       <DataTable
         label="Virtual hosts"
         storageKey="rabbitmq.vhosts"
@@ -301,7 +306,9 @@ export function VhostsView() {
         change={remove}
         title={`Delete virtual host ${doomed?.name ?? ''}`}
         action={DELETE}
-        confirmLabel={`Delete virtual host with ${countOf(doomed?.queues ?? 0, 'queue')}`}
+        confirmLabel={
+          doomed?.queues == null ? 'Delete virtual host' : `Delete virtual host with ${countOf(doomed.queues, 'queue')}`
+        }
         destructive
         subject={`virtual host "${doomed?.name ?? ''}"`}
       />

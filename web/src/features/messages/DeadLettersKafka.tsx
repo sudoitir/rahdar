@@ -15,6 +15,7 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { permissionGate } from '../../ui/permissionGate.ts';
 import { DataTable } from '../../ui/table/index.ts';
+import { ClusterListGaps, ShortListEmpty } from '../clusters/index.ts';
 import {
   useDeadLetterMappings,
   useDeadLetters,
@@ -119,6 +120,7 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
 
   const all = dlq.data?.destinations ?? [];
   const rows = source === 'all' ? all : all.filter((d) => d.source === SOURCE_OF[source]);
+  const gaps = dlq.data?.gaps ?? [];
   const naming = dlq.data?.naming ?? null;
   const unavailable = dlq.data?.settingsAvailable === false;
 
@@ -194,8 +196,18 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
     );
   }
 
+  const showAll = () => setSource('all');
   let empty = null;
-  if (!unavailable) {
+  if (!unavailable && gaps.length > 0) {
+    empty = (
+      <ShortListEmpty
+        gaps={gaps}
+        nouns="dead-letter topics"
+        title={source === 'all' ? undefined : 'No dead-letter topic is named this way'}
+        onClearFilters={source === 'all' ? undefined : showAll}
+      />
+    );
+  } else if (!unavailable) {
     empty =
       source === 'all' ? (
         <NoDeadLetters
@@ -209,11 +221,7 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
           onAdd={() => fill({ mode: 'add', focus: 'deadLetter' })}
         />
       ) : (
-        <EmptyState
-          kind="filtered"
-          title="No dead-letter topic is named this way"
-          onClearFilters={() => setSource('all')}
-        />
+        <EmptyState kind="filtered" title="No dead-letter topic is named this way" onClearFilters={showAll} />
       );
   }
 
@@ -229,6 +237,7 @@ export function DeadLettersKafka({ clusterId }: Readonly<{ clusterId: string }>)
         />
 
         {notice}
+        <ClusterListGaps clusterId={clusterId} gaps={gaps} empty={dlq.isSuccess && all.length === 0} />
 
         <DataTable
           label="Dead-letter topics"

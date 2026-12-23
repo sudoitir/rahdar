@@ -13,6 +13,8 @@ import type { ActionVerb } from '../../ui/notify.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
+import { gapsOf } from '../../kernel/api/paging.ts';
+import { ClusterListGaps, ShortListEmpty } from '../clusters/index.ts';
 import { op, useBindings, useChange, type Binding } from './api.ts';
 import { ChangeDialog } from './ChangeDialog.tsx';
 import { useWriteGate } from './gate.ts';
@@ -156,6 +158,9 @@ export function BindingsView() {
   const rows = bindings.data?.pages.flatMap((p) => p.data) ?? [];
   const { start: startRemove } = remove;
   const cols = useMemo(() => columns(gate, startRemove), [gate, startRemove]);
+  const gaps = gapsOf(bindings.data?.pages);
+  // One virtual host that is asked for and hidden is the whole answer; under another filter others may match.
+  const narrowed = Boolean(search.source || search.destination);
   const filtered = Boolean(search.vhost || search.source || search.destination);
   const doomed = remove.reviewed?.vars;
 
@@ -189,6 +194,7 @@ export function BindingsView() {
           </PermissionGate>
         }
       />
+      <ClusterListGaps clusterId={clusterId} gaps={gaps} empty={bindings.isSuccess && rows.length === 0 && !narrowed} />
       <DataTable
         label="Bindings"
         storageKey="rabbitmq.bindings"
@@ -201,7 +207,13 @@ export function BindingsView() {
           bindings.isError ? <ErrorState error={bindings.error} onRetry={() => void bindings.refetch()} /> : undefined
         }
         empty={
-          filtered ? (
+          gaps.length > 0 ? (
+            <ShortListEmpty
+              gaps={gaps}
+              nouns="bindings"
+              title={narrowed ? 'No binding matches this filter' : undefined}
+            />
+          ) : filtered ? (
             <EmptyState
               kind="empty"
               title="No binding matches this filter"

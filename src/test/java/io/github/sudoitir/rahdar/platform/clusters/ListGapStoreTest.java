@@ -10,6 +10,7 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterR
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
@@ -67,6 +68,10 @@ class ListGapStoreTest extends PostgresIntegrationTest {
         assertThat(store.gaps(cluster)).containsExactly(TOPICS);
         assertThat(save(TOPICS)).isFalse();
 
+        Hidden ofANode = new Hidden(TOPICS.lists(), TOPICS.gap(), UUID.randomUUID());
+        assertThat(save(ofANode)).isTrue();
+        assertThat(store.gaps(cluster)).containsExactly(ofANode);
+
         assertThat(save()).isTrue();
         assertThat(store.gaps(cluster)).isEmpty();
         assertThat(store.load(cluster).orElseThrow().revision()).isEqualTo(store.revisionOf(List.of()));
@@ -97,8 +102,11 @@ class ListGapStoreTest extends PostgresIntegrationTest {
         save(TOPICS);
         assertThat(store.gaps(cluster)).containsExactly(TOPICS);
 
+        assertThat(store.gaps(List.of(cluster, UUID.randomUUID()))).isEqualTo(Map.of(cluster, List.of(TOPICS)));
+
         jdbc.update("UPDATE broker_credential SET username = 'second' WHERE cluster_id = ?", cluster);
 
         assertThat(store.gaps(cluster)).isEmpty();
+        assertThat(store.gaps(List.of(cluster))).isEmpty();
     }
 }

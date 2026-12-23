@@ -77,4 +77,22 @@ describe('ListGapNotice', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Show 2 more' }));
     expect(reasons()).toHaveLength(5);
   });
+
+  it('says which reason each command is for when the gaps are of several clusters', () => {
+    const grant = 'Any permission on the virtual host.';
+    const hosts = (cluster: string, host: string): ListGap => ({
+      certain: true,
+      reason: `${cluster}: 1 virtual host is hidden from this account: ${host}`,
+      grant,
+      snippet: `rabbitmqctl set_permissions -p '${host}'`,
+    });
+    const [eu, us] = [hosts('orders-eu', 'billing'), hosts('orders-us', 'returns')];
+    const topics = { ...TOPICS, reason: `events: ${TOPICS.reason}` };
+    renderWithProviders(<ListGapNotice open named gaps={[eu, us, topics]} />);
+    expect(screen.getAllByText(grant)).toHaveLength(1);
+    for (const gap of [eu, us, topics]) {
+      expect(screen.getByRole('textbox', { name: `Command: ${gap.reason}` })).toHaveTextContent(gap.snippet!);
+      expect(screen.getAllByText(gap.reason)).toHaveLength(2);
+    }
+  });
 });
