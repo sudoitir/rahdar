@@ -96,10 +96,6 @@ public class CrossNodeAggregator {
         ResourceFilter readable = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
         DeadLetterLookup deadLetterQueues = deadLetterLookup.getIfAvailable();
         DeadLetterLookup.Lookup deadLetters = deadLetterQueues == null ? null : deadLetterQueues.of(clusterId);
-        List<ClusterNode> stored = nodes.nodes(clusterId);
-        String words = ListGaps.words(clusterKinds.registered(clusterId), ResourceClass.SUBSCRIPTION);
-        List<ListGap> missing = new ArrayList<>(ListGaps.unmanaged(stored, words));
-        missing.addAll(ListGaps.unanswered(stored, words));
         return new PagedView<>(
                 views.stream()
                         .map(v -> v.withAccess(
@@ -116,7 +112,26 @@ public class CrossNodeAggregator {
                 page.pageSize(),
                 page.count(),
                 page.hasNext(),
-                gaps.of(clusterId, ResourceClass.SUBSCRIPTION.name(), missing));
+                gaps(clusterId));
+    }
+
+    /** Why the cluster's subscriptions may be more than are listed, for every list that is made of them. */
+    public List<ListGap> gaps(UUID clusterId) {
+        return gaps.of(clusterId, ResourceClass.SUBSCRIPTION.name(), missing(clusterId, nodes.nodes(clusterId)));
+    }
+
+    /** {@link #gaps(UUID)} of each of the clusters, for as many reads as one takes. */
+    Map<UUID, List<ListGap>> gaps(Collection<UUID> clusterIds) {
+        Map<UUID, List<ClusterNode>> byCluster =
+                nodes.allNodes().stream().collect(Collectors.groupingBy(ClusterNode::getClusterId));
+        Map<UUID, List<ListGap>> missing = new HashMap<>();
+        clusterIds.forEach(id -> missing.put(id, missing(id, byCluster.getOrDefault(id, List.of()))));
+        return gaps.of(missing, ResourceClass.SUBSCRIPTION.name());
+    }
+
+    /** The gaps of the nodes that were not read. */
+    private List<ListGap> missing(UUID clusterId, List<ClusterNode> of) {
+        return ListGaps.notRead(of, ListGaps.words(clusterKinds.registered(clusterId), ResourceClass.SUBSCRIPTION));
     }
 
     /**

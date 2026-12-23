@@ -126,7 +126,7 @@ Rahdar 在一个界面上按分区展示这些信息，而且是开源的。在 
 
 重置之前，你通常还想知道消费者组落后多少、哪些分区慢。消费者组页面会列出每个分区的已提交偏移量、末尾偏移量和 lag（消费滞后）：
 
-![Rahdar 中 Kafka 消费者组的页面：状态、成员，以及每个分区的已提交偏移量、末尾偏移量和 lag](/blog/2026-12-reset-kafka-consumer-group-offsets-safely/kafka-group-light.webp)
+![Kafka 消费者组的页面：类型、状态、成员，以及每个分区的 lag、已提交偏移量和末尾偏移量，最慢的排在最前](/blog/2026-12-reset-kafka-consumer-group-offsets-safely/kafka-group-light.webp)
 
 lag 本身就是在不同时刻读到的两个数相减，所以 Rahdar 把它标成估算值。原因见 [Kafka 消费者 lag 只是估算值，Rahdar 会如实标注](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)，同样适用于跳过和重读的条数：分区的末尾在你看的时候也在移动。
 

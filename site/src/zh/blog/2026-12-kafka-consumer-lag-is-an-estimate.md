@@ -117,7 +117,7 @@ return backlog.accuracy === 'ESTIMATE' ? `≈ ${figure}` : figure;
 
 消费者组自己的页面按 topic 显示同样的表：
 
-![Kafka 消费者组的页面：类型、状态、成员，以及每个分区的 lag、已提交偏移量和末尾偏移量](/blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp)
+![Kafka 消费者组的页面：类型、状态、成员，以及每个分区的 lag、已提交偏移量和末尾偏移量，最慢的排在最前](/blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp)
 
 全局视图（estate）的 Dashboard 把同样的规则用在更高一层。它的 Backlog 磁贴汇总用户有权读取的所有集群，横跨三种系统。当前截图里它显示 `≈ 297.5K`，下面写着：
 

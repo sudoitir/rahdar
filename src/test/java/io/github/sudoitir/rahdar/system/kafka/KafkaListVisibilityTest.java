@@ -166,7 +166,7 @@ class KafkaListVisibilityTest {
     }
 
     private List<String> reasonsFor(String list) {
-        return visibility.find(CLUSTER).stream()
+        return visibility.find(CLUSTER).hidden().stream()
                 .filter(h -> h.lists().contains(list))
                 .map(Hidden::gap)
                 .map(ListGap::reason)
@@ -190,7 +190,7 @@ class KafkaListVisibilityTest {
                 .singleElement()
                 .asString()
                 .contains("others may be affected");
-        assertThat(visibility.find(CLUSTER)).allSatisfy(h -> {
+        assertThat(visibility.find(CLUSTER).hidden()).allSatisfy(h -> {
             assertThat(h.gap().certain()).isFalse();
             assertThat(h.gap().snippet()).contains("--operation Describe");
         });
@@ -198,14 +198,14 @@ class KafkaListVisibilityTest {
 
     @Test
     void anAccountThatIsRefusedNothingIsNotWarned() {
-        assertThat(visibility.find(CLUSTER)).isEmpty();
+        assertThat(visibility.find(CLUSTER).hidden()).isEmpty();
     }
 
     @Test
     void withoutAnAuthorizerNothingElseIsAsked() {
         acls(failed(new SecurityDisabledException("none")));
 
-        assertThat(visibility.find(CLUSTER)).isEmpty();
+        assertThat(visibility.find(CLUSTER).hidden()).isEmpty();
         assertThat(askedTopics).isEmpty();
         assertThat(coordinatorQuestions).isZero();
     }
@@ -221,7 +221,7 @@ class KafkaListVisibilityTest {
                 KafkaFuture.completedFuture(List.of()), failed(new UnknownServerException("not implemented")))) {
             acls(rules);
 
-            assertThat(visibility.find(CLUSTER)).singleElement().satisfies(h -> {
+            assertThat(visibility.find(CLUSTER).hidden()).singleElement().satisfies(h -> {
                 assertThat(h.lists()).containsExactly("SUBSCRIPTION");
                 assertThat(h.gap().certain()).isFalse();
                 assertThat(h.gap().reason()).contains("may not read every group");
@@ -231,7 +231,7 @@ class KafkaListVisibilityTest {
         }
 
         refusedGroups = false;
-        assertThat(visibility.find(CLUSTER)).isEmpty();
+        assertThat(visibility.find(CLUSTER).hidden()).isEmpty();
     }
 
     /** Every group is listed to it, so an empty listing says that there is none, though the topic is hidden. */
@@ -241,7 +241,7 @@ class KafkaListVisibilityTest {
         refusedGroups = true;
         acls(KafkaFuture.completedFuture(List.of()));
 
-        assertThat(visibility.find(CLUSTER)).isEmpty();
+        assertThat(visibility.find(CLUSTER).hidden()).isEmpty();
         verify(admin, never()).describeConsumerGroups(anyCollection(), any(DescribeConsumerGroupsOptions.class));
     }
 
@@ -252,7 +252,7 @@ class KafkaListVisibilityTest {
         refusedGroups = true;
         refusedTransactions = true;
 
-        assertThat(visibility.find(CLUSTER)).isEmpty();
+        assertThat(visibility.find(CLUSTER).hidden()).isEmpty();
         assertThat(coordinatorQuestions).isZero();
     }
 
@@ -262,7 +262,7 @@ class KafkaListVisibilityTest {
         assertThat(reasonsFor("kafka.group")).containsExactly("There may be groups this account cannot see");
         assertThat(reasonsFor("kafka.transactional-id"))
                 .containsExactly("There may be transactions this account cannot see");
-        assertThat(visibility.find(CLUSTER))
+        assertThat(visibility.find(CLUSTER).hidden())
                 .extracting(h -> h.gap().snippet())
                 .allSatisfy(
                         command -> assertThat(command).contains("--topic __").doesNotContain("*"));
@@ -284,7 +284,7 @@ class KafkaListVisibilityTest {
         refusedTopics.add("payments-");
         acls(KafkaFuture.completedFuture(List.of(acl(PatternType.PREFIXED, "payments-", AclPermissionType.DENY))));
 
-        assertThat(visibility.find(CLUSTER)).singleElement().satisfies(h -> {
+        assertThat(visibility.find(CLUSTER).hidden()).singleElement().satisfies(h -> {
             assertThat(h.gap().reason()).isEqualTo(TOPICS);
             assertThat(h.gap().grant()).contains("own rules", "shut other accounts out");
             assertThat(h.gap().snippet()).isNull();
@@ -299,7 +299,7 @@ class KafkaListVisibilityTest {
         many.add(acl(PatternType.LITERAL, "zz-secret", AclPermissionType.DENY));
         acls(KafkaFuture.completedFuture(many));
 
-        assertThat(visibility.find(CLUSTER)).isEmpty();
+        assertThat(visibility.find(CLUSTER).hidden()).isEmpty();
         // The two more are the coordinators' topics' own.
         assertThat(askedTopics).hasSizeLessThanOrEqualTo(KafkaAdminReads.MAX_NAMES + 2);
 

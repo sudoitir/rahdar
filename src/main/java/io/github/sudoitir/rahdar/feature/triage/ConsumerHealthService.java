@@ -135,9 +135,11 @@ public class ConsumerHealthService {
             // Worst first, then the biggest backlog, then by name so the order is stable
             // across refreshes of an unchanged cluster.
             List<ConsumerHealth> ranked = matched.stream().sorted(rankOrder()).toList();
-            return new ResourceQuery(query.q(), query.page(), query.size(), null).paginate(ranked, null);
+            return new ResourceQuery(query.q(), query.page(), query.size(), null)
+                    .paginate(ranked, null)
+                    .withGaps(queues.gaps(clusterId));
         }
-        return query.paginate(matched, comparatorFor(query.sortField()));
+        return query.paginate(matched, comparatorFor(query.sortField())).withGaps(queues.gaps(clusterId));
     }
 
     /**

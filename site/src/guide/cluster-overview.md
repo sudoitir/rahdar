@@ -19,7 +19,7 @@ everything is well the first line says when the figures were read.
 
 | Part | What it tells you |
 |---|---|
-| **The first line** | The worst thing now and for how long, such as "payments-b2 has not answered for 7 min", and what the node is to its pair. "payments is healthy." appears only when everything was read and found well. Under it, in small words, is what could not be read or is withheld, and why. |
+| **The first line** | The worst thing now and for how long, such as "artemis-b2 has not answered for 7 min", and what the node is to its pair. "eu-west-artemis is healthy." appears only when everything was read and found well. Under it, in small words, is what could not be read or is withheld, and why. |
 | **The cluster's lane** | What comes in a second, what waits and what goes out, on a scale of powers of ten. The part in colour is the subscription in trouble with the most waiting. |
 | **The nodes** | A lane for each serving node on the same scale, with its standby under its name. The pointer brings up what a node holds, by subscription. A name opens the node in Topology. |
 | **What else needs you** | Beside the lane: other silent nodes, firing alerts, stalled subscriptions, new dead letters, setup review findings and the system's own problems. |

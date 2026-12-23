@@ -5,8 +5,11 @@ import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.RouteCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.RouteDelete;
@@ -36,6 +39,7 @@ public class RabbitMqBindings {
     private final ClusterAccessGuard access;
     private final RabbitMqOps ops;
     private final RabbitMqChanges changes;
+    private final RabbitMqGaps gaps;
 
     public CursorPage<Binding> list(
             UUID clusterId, String vhost, String source, String destination, String cursor, Integer size) {
@@ -45,9 +49,20 @@ public class RabbitMqBindings {
         Map<String, String> selector =
                 vhost == null || vhost.isBlank() ? Map.of() : Map.of(RabbitMqIds.VHOST_SELECTOR, vhost);
         List<Resource> found = new ArrayList<>();
-        for (String kind : List.of(RabbitMqIds.BINDING, RabbitMqIds.EXCHANGE_BINDING)) {
-            found.addAll(RabbitMqReads.all(connection, RabbitMqReads.of(RabbitMqIds.kind(kind), selector))
-                    .items());
+        boolean cut = false;
+        try {
+            for (String kind : List.of(RabbitMqIds.BINDING, RabbitMqIds.EXCHANGE_BINDING)) {
+                RabbitMqReads.Found read =
+                        RabbitMqReads.all(connection, RabbitMqReads.of(RabbitMqIds.kind(kind), selector));
+                found.addAll(read.items());
+                cut |= read.truncated();
+            }
+        } catch (NotFoundException | BrokerConnectionException e) {
+            List<ListGap> hidden = gaps.behind(clusterId, vhost, e);
+            if (hidden.isEmpty()) {
+                throw e;
+            }
+            return CursorPage.<Binding>of(List.of(), pageSize, null).withGaps(hidden);
         }
         List<Binding> matching = found.stream()
                 .map(RabbitMqBindings::binding)
@@ -59,7 +74,9 @@ public class RabbitMqBindings {
                 .toList();
         int from = Math.min(RabbitMqReads.offset(cursor), matching.size());
         int to = Math.min(matching.size(), from + pageSize);
-        return CursorPage.of(matching.subList(from, to), pageSize, to < matching.size() ? String.valueOf(to) : null);
+        return CursorPage.of(matching.subList(from, to), pageSize, to < matching.size() ? String.valueOf(to) : null)
+                .withGaps(gaps.of(
+                        clusterId, RabbitMqIds.BINDING, vhost, found.isEmpty(), RabbitMqGaps.cut(cut, "bindings")));
     }
 
     static Binding binding(Resource resource) {

@@ -46,7 +46,7 @@ CycloneDX SBOM: [verify a release](https://rahdar.dev/guide/verify-releases).
 
 **Every cluster in one estate: what needs someone first, then totals that say how sure they are.**
 
-[![The Dashboard: the node payments-b2 has not answered for 7 minutes, 61,218 messages wait in ledger.postings and grow by 143 a second, and four clusters on Artemis, Kafka, RabbitMQ and ActiveMQ Classic each show what arrives, waits and leaves.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)
+[![The Dashboard: the node artemis-b2 has not answered for 7 minutes, 61,218 messages wait in ledger.postings and grow by 143 a second, and four clusters on Artemis, Kafka, RabbitMQ and ActiveMQ Classic each show what arrives, waits and leaves.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-light.webp)
 
 **Every cluster opens on its Overview: health, open items, key figures, recent activity and nodes.**
 
@@ -54,15 +54,15 @@ CycloneDX SBOM: [verify a release](https://rahdar.dev/guide/verify-releases).
 
 **The same layout on Kafka, RabbitMQ and ActiveMQ Classic, and what a system does not report says so.**
 
-[![The Overview of a healthy Kafka cluster in the same layout: nothing needs attention, the figures Kafka does not report named with the reason, the Kafka figures, recent changes and the three brokers.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-kafka-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-kafka-light.webp)
+[![The Overview of a Kafka cluster in the same layout: it opens with 3 topics that have one replica and what that risks, then what arrives, waits and leaves, the three brokers, and the groups without members.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-kafka-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/overview-kafka-light.webp)
 
 **Throughput and backlog across every cluster, saying which clusters each covers.**
 
-[![The Over time panels: messages added and acknowledged per second and the backlog over the last 15 minutes, each stating how many clusters it covers and why the others are left out.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-trends-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-trends-light.webp)
+[![The lower half of the Dashboard: messages a second and messages waiting over the last hour, both with a mark where artemis-b2 stopped answering and the gap between what arrives and what leaves filled in, over the other backlogs and what happened when.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-trends-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-trends-light.webp)
 
 **Clusters by system, the ones that need attention first, then the top backlogs and stalled subscriptions.**
 
-[![Clusters by system: an Artemis cluster that needs attention shown in full with its cause, nodes, backlog, messages in flight, consumers, dead letters and alerts, the healthy Kafka and RabbitMQ clusters compact, and below them the top backlogs and the stalled subscriptions with their causes.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-clusters-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-clusters-light.webp)
+[![Every cluster on one line, on Artemis, Kafka, RabbitMQ and ActiveMQ Classic: what arrives, what waits on one scale, what leaves and how many nodes answer, with 5 of 6 in red. Below, the charts, the other backlogs and what happened.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-clusters-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/dashboard-clusters-light.webp)
 
 **An offset reset is previewed per partition before it is held to confirm.**
 
@@ -78,7 +78,7 @@ CycloneDX SBOM: [verify a release](https://rahdar.dev/guide/verify-releases).
 
 **One read-only query across Artemis, ActiveMQ Classic, Kafka and RabbitMQ, with each cluster's answer.**
 
-[![Message search across every cluster: a query over the shop.orders queues and topics of Artemis, ActiveMQ Classic, Kafka and RabbitMQ, each cluster's answer in the strip, a histogram of the matches over time, and the rows with their cluster.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/message-search-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/message-search-light.webp)
+[![Message search across every cluster: one query over everything named orders, what each cluster answered, the matches over time in a colour for each cluster, and the messages of Artemis and Kafka in one list with their text.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/message-search-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/message-search-light.webp)
 
 **Artemis topology, with HA roles polled from every node.**
 
@@ -86,11 +86,11 @@ CycloneDX SBOM: [verify a release](https://rahdar.dev/guide/verify-releases).
 
 **RabbitMQ topology: nodes with their load, alarms, shovels and federation links.**
 
-[![The RabbitMQ topology of a three-node cluster: each node's state, memory, free disk and file descriptors, counts of nodes in alarm, nodes partitioned, shovels and federation links, and a detail panel for one node; a dashed box names another broker by host and port.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/rabbitmq-topology-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/rabbitmq-topology-light.webp)
+[![The RabbitMQ topology of a three-node cluster: each node's state, memory, free disk and file descriptors, counts of nodes in alarm, nodes partitioned, shovels and federation links, and a detail panel for one node; a box names another broker by its host.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/rabbitmq-topology-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/rabbitmq-topology-light.webp)
 
 **Flow: from producers through destinations and routes to subscriptions and consumers.**
 
-[![The Flow page of an Artemis cluster: totals across every path, the layers to show, and the graph of destinations and the subscriptions they route to, each route labelled with its rate.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/flow-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/flow-light.webp)
+[![The Flow page of an Artemis cluster: the layers to show, and the graph from producers through destinations to the subscriptions they route to, each route labelled with its rate and each subscription without a consumer in red.](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/flow-light.webp)](https://raw.githubusercontent.com/sudoitir/rahdar/main/docs/img/readme/flow-light.webp)
 
 ---
 

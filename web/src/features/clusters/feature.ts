@@ -27,6 +27,13 @@ const SHORT_LISTS = [
   ['kafka', 'groups'],
   ['kafka', 'transactions'],
   ['kafka', 'replication'],
+  ['rabbitmq', 'bindings'],
+  ['rabbitmq', 'policies'],
+  ['rabbitmq', 'shovels'],
+  ['rabbitmq', 'federation'],
+  ['rabbitmq', 'vhosts'],
+  ['consumer-health'],
+  ['dead-letters'],
 ];
 
 const topologyRoute = createRoute({

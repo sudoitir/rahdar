@@ -47,7 +47,8 @@ final class RabbitMqMcpViews {
                         address(s.destination()),
                         s.managedBy()))
                 .toList();
-        return new ShovelPage(page.available(), page.remedy(), items, page.pageSize(), page.hasNext(), page.next());
+        return new ShovelPage(
+                page.available(), page.remedy(), items, page.pageSize(), page.hasNext(), page.next(), page.gaps());
     }
 
     static FederationPage federation(FederationPage page) {
@@ -55,6 +56,7 @@ final class RabbitMqMcpViews {
                 .map(l -> new FederationLink(
                         l.vhost(), l.upstream(), l.type(), l.name(), l.status(), address(l.source())))
                 .toList();
-        return new FederationPage(page.available(), page.remedy(), items, page.pageSize(), page.hasNext(), page.next());
+        return new FederationPage(
+                page.available(), page.remedy(), items, page.pageSize(), page.hasNext(), page.next(), page.gaps());
     }
 }

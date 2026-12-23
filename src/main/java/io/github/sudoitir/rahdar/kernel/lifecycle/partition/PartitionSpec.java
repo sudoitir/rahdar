@@ -10,4 +10,16 @@ package io.github.sudoitir.rahdar.kernel.lifecycle.partition;
  * @param storageParams the heap parameters of every partition, as in {@code WITH (...)} without the
  *     parentheses, or empty: a partitioned parent has no heap, so each partition gets them
  */
-public record PartitionSpec(String table, String column, Grain grain, int ahead, String storageParams) {}
+public record PartitionSpec(String table, String column, Grain grain, int ahead, String storageParams) {
+
+    /** The storage health check reports a daily table that lacks a partition for one of this many days after today. */
+    public static final int DAYS_CHECKED = 3;
+
+    /** A daily table needs a day to spare: a day begins up to an hour before the job that adds the next partition. */
+    public PartitionSpec {
+        if (grain == Grain.DAY && ahead <= DAYS_CHECKED) {
+            throw new IllegalArgumentException(
+                    table + " needs partitions for more than " + DAYS_CHECKED + " days ahead, not " + ahead);
+        }
+    }
+}

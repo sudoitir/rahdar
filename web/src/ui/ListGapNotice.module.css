@@ -76,6 +76,15 @@
   padding-block-end: var(--mantine-spacing-xs);
 }
 
+/* A cluster can need twenty commands and an estate more: they scroll here, and the list below stays in sight. */
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  max-block-size: 40vh;
+  overflow-y: auto;
+}
+
 .grant {
   display: flex;
   flex-direction: column;

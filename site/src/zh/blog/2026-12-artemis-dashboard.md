@@ -41,7 +41,7 @@ Rahdar 通过 NodeID 而不是你输入的 URL 来认识 broker，所以用 IP �
 
 每个 Artemis 集群都打开到一个[概览](/zh/guide/cluster-overview)：一个健康结论，最需要关注的事项（正在触发的告警、配置审查的发现、停滞的订阅），关键数据，最近的活动和节点。当有些节点不应答时，数据会说明它们来自多少个节点，并标为下限。
 
-![Rahdar 中有一个节点宕机的 Artemis 集群概览：结论及其未解决事项，需要关注的告警和配置审查发现，以及从 7 个节点中的 5 个读取并标为下限的关键数据](/blog/2026-12-artemis-dashboard/overview-light.webp)
+![一个 Artemis 集群的概览，其中一个节点宕机：至少有 79,896 条消息在等待，读取自 6 个节点中的 5 个；每个 live 节点的积压、没有应答的备用节点，以及三个需要处理的队列。](/blog/2026-12-artemis-dashboard/overview-light.webp)
 
 ## 对 broker 保持温和 {#gentle-on-the-brokers}
 
@@ -58,7 +58,7 @@ Rahdar 不使用 JMX。管理走 Jolokia：读取被合并为每个节点一个�
 - 队列、节点和集群之间的[消息传输](/zh/guide/message-transfer)，它从不持有某条消息的唯一副本。
 - **[Broker 配置](/zh/guide/broker-configuration)**：声明 address 设置、安全设置、divert、address 和队列，先在 canary 上应用，并查看每个节点的漂移。
 
-![Rahdar 中 Artemis 集群的 Flow 页面：所有路径的总数，可显示的层，以及 destination 和它们所路由到的订阅构成的图，每条路由都标有速率](/blog/2026-12-artemis-dashboard/flow-light.webp)
+![Artemis 集群的 Flow 页面：可显示的图层，以及从生产者经目的地到其路由到的订阅的关系图；每条路由标有速率，没有消费者的订阅以红色标出。](/blog/2026-12-artemis-dashboard/flow-light.webp)
 
 ## 局限，如实说明 {#limits-honestly}
 

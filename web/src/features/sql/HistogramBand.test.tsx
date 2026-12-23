@@ -3,6 +3,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Notifications } from '@mantine/notifications';
 
+import { setDisplayZone } from '../../kernel/time/timezone.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 
 import type { SearchHistogramEvent } from './api.ts';
@@ -78,6 +79,7 @@ describe('HistogramBand', () => {
   });
 
   it('writes the selected range into the time clause from the keyboard, without running, and Undo restores the text', async () => {
+    setDisplayZone('UTC');
     const { onQueryChange } = band();
     const group = screen.getByRole('slider', { name: /Matches over time/ });
     group.focus();

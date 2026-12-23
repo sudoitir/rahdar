@@ -6,6 +6,7 @@ import com.jayway.jsonpath.JsonPath;
 import io.github.sudoitir.rahdar.support.AccountIntegrationTest;
 import io.github.sudoitir.rahdar.support.Browser;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -89,14 +90,27 @@ class SecondFactorResetIntegrationTest extends AccountIntegrationTest {
         newAdministrator("rs-list-admin");
         Browser admin = signedIn("rs-list-admin");
 
-        var users = admin.send("GET", "/api/v1/users?size=500", null).body();
+        Map<String, Object> enrolled = listed(admin, "rs-list-enrolled");
+        Map<String, Object> bare = listed(admin, "rs-list-bare");
 
-        assertThat((List<String>) JsonPath.read(users, "$.data[?(@.username == 'rs-list-enrolled')].secondFactors[*]"))
-                .containsExactly("TOTP");
-        assertThat((List<Object>) JsonPath.read(users, "$.data[?(@.username == 'rs-list-bare')].secondFactors[*]"))
-                .isEmpty();
-        assertThat((List<Boolean>) JsonPath.read(users, "$.data[?(@.username == 'rs-list-bare')].secondFactorRequired"))
-                .containsExactly(false);
+        assertThat(enrolled.get("secondFactors")).isEqualTo(List.of("TOTP"));
+        assertThat(bare.get("secondFactors")).isEqualTo(List.of());
+        assertThat(bare.get("secondFactorRequired")).isEqualTo(false);
+    }
+
+    /** The user as the list shows them, on whichever page: the tests of a run share a database of many users. */
+    private Map<String, Object> listed(Browser admin, String username) throws Exception {
+        for (int page = 1; ; page++) {
+            var users = admin.send("GET", "/api/v1/users?size=500&page=" + page, null)
+                    .body();
+            List<Map<String, Object>> found = JsonPath.read(users, "$.data[?(@.username == '%s')]".formatted(username));
+            if (!found.isEmpty()) {
+                return found.getFirst();
+            }
+            assertThat((Boolean) JsonPath.read(users, "$.hasNext"))
+                    .as("%s is on a later page than %d", username, page)
+                    .isTrue();
+        }
     }
 
     @Test

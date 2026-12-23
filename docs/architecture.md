@@ -374,7 +374,8 @@ is refused with 409, and unknown leaves a control enabled with the uncertainty s
 
 The same assessment asks, through a system's `ListVisibility`, what its brokers leave out of a list for the account, and
 stores it in the same row (`list_gaps`). A list adds the nodes it could not read, and every list envelope carries both as
-`gaps` (ADR-0303).
+`gaps` (ADR-0303). Kafka is asked about a name nobody uses; RabbitMQ and Artemis are asked for two lists that they cut
+differently (ADR-0304).
 
 Rahdar reaches every broker through the OpenBroker SDK (ADR-0203). `platform.broker`'s
 `BrokerGateway` opens one `ClusterConnection` per cluster with the cluster's system

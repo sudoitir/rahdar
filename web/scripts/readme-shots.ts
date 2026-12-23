@@ -42,10 +42,20 @@ interface Shot {
  * A query in Message search over every cluster, run, so the picture shows the cluster column, each cluster's answer
  * in the strip and the histogram rather than an empty editor.
  */
-async function searchQuery(page: Page) {
+const searchQuery = (page: Page) =>
+  runQuery(page, process.env.SEARCH_QUERY ?? "SELECT * FROM regex('(?i)^orders.*')\nLIMIT 200");
+
+/** What each node answered to one pattern whose condition the brokers check themselves. */
+async function patternQuery(page: Page) {
+  await runQuery(page, `SELECT * FROM "ORDERS.#"\nWHERE props.tenant = 'acme'\nLIMIT 50`);
+  await page.getByRole('tab', { name: /^Outcome/ }).click();
+  await settle(page);
+}
+
+async function runQuery(page: Page, query: string) {
   await page.getByRole('textbox', { name: 'Query' }).click();
   await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.type(process.env.SEARCH_QUERY ?? 'SELECT * FROM "*"\nLIMIT 200');
+  await page.keyboard.type(query);
   await page.keyboard.press('ControlOrMeta+Enter');
   await page
     .getByText('Running query')
@@ -61,8 +71,35 @@ async function searchQuery(page: Page) {
 }
 
 /** The skeleton is not busy to `settle`: wait for the list of what waits, which only a read overview has. */
-const overviewDrawn = (page: Page) =>
-  page.getByRole('region', { name: /^(Largest backlogs|Also waiting)$/ }).waitFor({ timeout: 30_000 });
+async function overviewDrawn(page: Page) {
+  await page.getByRole('region', { name: /^(Largest backlogs|Also waiting)$/ }).waitFor({ timeout: 30_000 });
+  // The chart comes last.
+  await page.getByText(/^Out /).first().waitFor({ timeout: 60_000 });
+}
+
+/** The graph and the first rates of its clients, which take two samples. */
+async function flowDrawn(page: Page) {
+  // Few enough paths to read their names, and a new choice fits the graph again.
+  await page.getByRole('combobox', { name: 'Show' }).click();
+  await page.getByRole('option').first().click();
+  await page.locator('.react-flow__node').first().waitFor({ timeout: 60_000 });
+  // Every route says "measuring…" until its rate is known, and new nodes move the graph: it is fitted once they are.
+  await page
+    .waitForFunction("!document.body.innerText.includes('easuring')", undefined, { timeout: 120_000 })
+    .catch(() => undefined);
+  await page.waitForTimeout(1500);
+}
+
+/** The backlog of a group that has fallen behind, opened from its row. */
+async function partitionsOpen(page: Page) {
+  await page
+    .getByRole('row', { name: /analytics/ })
+    .getByRole('button', { name: /estimate, why/ })
+    .click();
+  await page.getByRole('button', { name: 'Show partitions' }).click();
+  await page.getByRole('dialog').getByRole('row').nth(1).waitFor({ timeout: 30_000 });
+  await settle(page);
+}
 
 /**
  * One set for every picture of the product: the README, the site's home and its guide pages read the same files
@@ -88,13 +125,19 @@ const SETS: Record<string, Shot[]> = {
     },
     { id: 'artemis-topology', route: 'topology-artemis', scene: 'node-panel' },
     { id: 'rabbitmq-topology', route: 'topology-rabbitmq', scene: 'node-panel' },
+    { id: 'kafka-group', route: 'group-lagging' },
     { id: 'offset-reset', route: 'group-lagging', scene: 'reset-preview-latest' },
+    // Where a group's backlog lies, partition by partition, beside the list it is in.
+    { id: 'subscriptions', route: 'subscriptions', path: '/clusters/:kafka/subscriptions', before: partitionsOpen },
     { id: 'transactions', route: 'transactions', scene: 'abort-dialog' },
     { id: 'dead-letters', route: 'dead-letters', scene: 'redrive-preview-stub' },
     // Browsed from an offset, so the table has records: following live shows rows only while traffic runs.
     { id: 'messages', route: 'messages-orders', scene: 'from-offset' },
-    { id: 'flow', route: 'flow' },
+    // Rates of clients appear after two samples; the figures and controls above the graph scroll away.
+    { id: 'flow', route: 'flow', before: flowDrawn, section: 'Paths' },
     { id: 'message-search', route: 'home', path: '/search', before: searchQuery },
+    // One pattern over the queues of a cluster, for the post on how one query reaches several brokers.
+    { id: 'console-query', route: 'home', path: '/search', before: patternQuery },
     { id: 'config-first-run', route: 'configuration-addresses' },
     { id: 'config-recommended', route: 'configuration-recommended', section: 'Rahdar can apply these' },
   ],

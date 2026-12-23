@@ -8,6 +8,8 @@ import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.broker.ListVisibility;
+import io.github.sudoitir.rahdar.platform.broker.ListVisibility.Found;
+import io.github.sudoitir.rahdar.platform.broker.ListVisibility.Hidden;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Look;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Stored;
@@ -280,7 +282,8 @@ public class ClusterFeatureService {
 
     /**
      * What the brokers leave out of the cluster's lists, when it is time to ask or something changed. Empty when they
-     * were not asked or did not answer: the last answer stands, and the next assessment asks again.
+     * were not asked or did not answer: the last answer stands, and the next assessment asks again. So it is for a node
+     * that did not answer while others did.
      */
     private Optional<Look> look(UUID clusterId, Cause cause) {
         Instant now = clock.instant();
@@ -295,9 +298,17 @@ public class ClusterFeatureService {
         // Read first: an edit of the account meanwhile makes the answer count for nobody, and has its own assessment.
         String account = store.account(clusterId);
         try {
-            Look look = new Look(account, visibility.get().find(clusterId));
-            lastLook.put(clusterId, now);
-            return Optional.of(look);
+            Found found = visibility.get().find(clusterId);
+            if (found.silent().isEmpty()) {
+                lastLook.put(clusterId, now);
+                return Optional.of(new Look(account, found.hidden()));
+            }
+            lastLook.remove(clusterId);
+            List<Hidden> hidden = new ArrayList<>(found.hidden());
+            store.gaps(clusterId).stream()
+                    .filter(h -> h.node() != null && found.silent().contains(h.node()))
+                    .forEach(hidden::add);
+            return Optional.of(new Look(account, hidden));
         } catch (RuntimeException e) {
             lastLook.remove(clusterId);
             log.debug("What the lists of cluster {} leave out could not be established: {}", clusterId, e.toString());

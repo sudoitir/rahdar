@@ -4,8 +4,9 @@ import { http, HttpResponse } from 'msw';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import { paged } from '../../kernel/api/paging.ts';
+import { paged, type ListGap } from '../../kernel/api/paging.ts';
 import { ARTEMIS_KINDS, ARTEMIS_SYSTEM, subscriptionIdentity } from '../../test/wire.ts';
+import { hiddenHosts } from '../../test/listGaps.ts';
 import { renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
 import type { ClusterSummary } from '../clusters/index.ts';
@@ -108,7 +109,7 @@ function detail(c: ClusterSummary) {
   };
 }
 
-function mockApi(clusters: ClusterSummary[], rows: unknown[] = ROWS) {
+function mockApi(clusters: ClusterSummary[], rows: unknown[] = ROWS, gaps?: ListGap[]) {
   server.use(
     http.get('*/api/v1/auth/me', () =>
       HttpResponse.json({
@@ -124,7 +125,7 @@ function mockApi(clusters: ClusterSummary[], rows: unknown[] = ROWS) {
     http.get('*/api/v1/subscriptions', ({ request }) => {
       const q = new URL(request.url).searchParams.get('q');
       const data = q ? rows.filter((r) => JSON.stringify(r).includes(q)) : rows;
-      return HttpResponse.json({ data, count: data.length, page: 1, pageSize: 50, hasNext: false });
+      return HttpResponse.json({ data, count: data.length, page: 1, pageSize: 50, hasNext: false, gaps });
     }),
   );
 }
@@ -286,5 +287,46 @@ describe('the estate Subscriptions page', () => {
     const grid = await screen.findByRole('grid', { name: 'Subscriptions' });
     expect(await within(grid).findByText('stale')).toBeInTheDocument();
     expect(within(grid).getByRole('link', { name: 'orders' })).toBeInTheDocument();
+  });
+
+  describe('when clusters leave something out', () => {
+    const of = (c: ClusterSummary, gap: ListGap): ListGap => ({ ...gap, reason: `${c.name}: ${gap.reason}` });
+    const silent = (node: string): ListGap => ({ certain: true, reason: `${node} did not answer.` });
+
+    it('names each cluster above the rows, a few at first, and where to check again', async () => {
+      const hidden = of(OTHER, hiddenHosts('billing'));
+      const nodes = ['b1', 'b2', 'b3', 'b4', 'b5'].map((n) => of(ARTEMIS, silent(n)));
+      mockApi([ARTEMIS, OTHER], ROWS, [hidden, ...nodes]);
+      renderWithProviders(<EstateSubscriptionsPage />);
+
+      expect(await screen.findByText(hidden.reason)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'telemetry' })).toBeInTheDocument();
+      expect(screen.queryByText(nodes[4].reason)).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Show 3 more' }));
+      expect(screen.getByText(nodes[4].reason)).toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole('button', { name: 'What to grant' }));
+      const notice = screen.getByText('Then check again on').parentElement!;
+      // Not to be found by its role until the notice has unfolded.
+      expect(await within(notice).findAllByRole('link')).toHaveLength(1);
+      expect(within(notice).getByRole('link', { name: 'edge-eu' })).toHaveAttribute(
+        'href',
+        '/clusters/c2/subscriptions?',
+      );
+    });
+
+    it('never claims that there are none', async () => {
+      mockApi([ARTEMIS, OTHER], [], [of(OTHER, hiddenHosts('billing'))]);
+      const { unmount } = renderWithProviders(<EstateSubscriptionsPage />);
+      expect(await screen.findByText('No subscriptions where Rahdar could look')).toBeInTheDocument();
+      expect(screen.queryByText(/^No subscriptions( yet)?$/)).not.toBeInTheDocument();
+      unmount();
+
+      search = { q: 'zzz' };
+      renderWithProviders(<EstateSubscriptionsPage />);
+      expect(await screen.findByRole('region', { name: 'No subscriptions match this filter' })).toHaveTextContent(
+        'There may be others.',
+      );
+    });
   });
 });

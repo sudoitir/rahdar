@@ -19,7 +19,8 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--mantine-spacing-xs);
+  /* Wider than the overhang of the last button, which must not lie over the one that removes a role. */
+  gap: var(--mantine-spacing-xs) 0.875rem;
   margin: 0;
   padding: 0;
   list-style: none;

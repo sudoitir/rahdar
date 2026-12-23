@@ -8,7 +8,7 @@ description: "پیام‌های همهٔ کلاسترهای Kafka، RabbitMQ، A
 
 Message search صف‌های Artemis و ActiveMQ Classic، topicهای Kafka و streamهای RabbitMQ را در همهٔ کلاسترهایی که اجازهٔ خواندنشان را دارید با یک کوئری می‌خواند. ایندکس پیام‌ها و capture برای Artemis، ActiveMQ Classic و RabbitMQ است. فهرست کامل را در [Features by system](/fa/guide/supported-versions#features-by-system) ببینید.
 
-![Message search روی Artemis، ActiveMQ Classic، Kafka و RabbitMQ هم‌زمان: پاسخ هر کلاستر در نوار وضعیت، نمودار توزیع نتایج در زمان، و ردیف‌ها با ستون کلاستر](/img/readme/message-search-light.webp)
+![Message search روی همهٔ کلاسترها: یک کوئری روی هر چیزی که نامش orders است، پاسخ هر کلاستر، نتایج در طول زمان با رنگی برای هر کلاستر، و پیام‌های Artemis و Kafka در یک فهرست همراه با متنشان.](/img/readme/message-search-light.webp)
 
 سؤالی که اپراتور با آن می‌آید این است: *«سفارش ۴۴۷۱ کجا رفت؟»* broker نمی‌تواند جواب بدهد. selector در Artemis و ActiveMQ فقط headerها و propertyها را می‌بیند و **بدنهٔ پیام را نه**، و هر بار فقط یک صف در یک نود. Kafka و RabbitMQ اصلاً فیلتری ندارند. Message search همین سؤال را با یک کوئری روی همهٔ صف‌های همهٔ کلاسترها جواب می‌دهد:
 

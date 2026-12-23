@@ -32,7 +32,7 @@ public class QueryHistory {
             TABLE,
             "ran_at",
             Grain.DAY,
-            2,
+            7,
             "autovacuum_vacuum_insert_scale_factor=0, autovacuum_vacuum_insert_threshold=10000, autovacuum_freeze_min_age=0");
 
     /** How many partitions one retention pass drops at most. */

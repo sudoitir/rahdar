@@ -61,7 +61,7 @@ Kafbat UI با RBAC کنترل می‌کند چه کسی چه کاری بکند 
 
 Rahdar این را اضافه می‌کند: «آیا این شخص می‌داند ریست چه می‌کند، و آیا هنوز همان ریست است؟». هر عملیات مخرب اول پیش‌نمایش می‌شود. [ریست offset](/fa/blog/2026-12-reset-kafka-consumer-group-offsets-safely) در Kafka، offset فعلی و مقصد هر partition را با تعداد رکوردهای ردشده یا دوباره‌خوانده نشان می‌دهد؛ [حذف topic](/fa/blog/2026-12-delete-kafka-topic-safely) groupهایی را که هنوز offset دارند نام می‌برد و رکوردهای از دست‌رفته را تخمین می‌زند. بعد عملیات فقط با etag همان پیش‌نمایش اجرا می‌شود، پس اگر در این فاصله عضوی پیوسته یا topic از نو ساخته شده باشد، به عنوان کهنه رد می‌شود. دکمهٔ تأیید تعداد را می‌گوید و باید فشار داده و نگه داشته شود. هر جا دروازهٔ تأیید روشن باشد، نفر دومی پیش از اجرا تأیید می‌کند.
 
-![صفحهٔ یک consumer group در Rahdar: نوع، وضعیت، اعضا و برای هر partition مقدار lag، offset commit‌شده و end offset](/blog/2026-12-kafka-ui-alternative-kafbat-ui-vs-rahdar/kafka-group-light.webp)
+![صفحهٔ یک consumer group در Kafka: نوع، وضعیت، اعضا و هر partition با lag، offset ثبت‌شده و end offset، کندترین در ابتدا](/blog/2026-12-kafka-ui-alternative-kafbat-ui-vs-rahdar/kafka-group-light.webp)
 
 عددها هم دربارهٔ خودشان صادق‌اند. lagی که از partitionهایی جمع شده که حساب نتوانسته همه را بخواند، به شکل «≈ 12 400» با دلیلش نشان داده می‌شود، و عددی که خوانده نمی‌شود **Unavailable** است، هرگز 0. دربارهٔ [اینکه چرا lag یک تخمین است](/fa/blog/2026-12-kafka-consumer-lag-is-an-estimate) جداگانه نوشته‌ایم.
 

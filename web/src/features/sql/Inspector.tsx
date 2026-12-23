@@ -91,14 +91,12 @@ function entriesOf(row: SearchRow): { headers: Entry[]; properties: Entry[] } {
 
 /** The body as text to read: JSON indented, anything else as it came. */
 export function bodyView(row: SearchRow): { code: string; language: string; note: string | null } {
-  if (row.decoded?.reason) {
-    return { code: row.body ?? '', language: 'text', note: `Not decoded: ${row.decoded.reason}` };
-  }
+  const note = row.decoded?.reason ? `Not decoded: ${row.decoded.reason}` : null;
   const body = row.body ?? '';
   try {
-    return { code: JSON.stringify(JSON.parse(body), null, 2), language: 'json', note: null };
+    return { code: JSON.stringify(JSON.parse(body), null, 2), language: 'json', note };
   } catch {
-    return { code: body, language: 'text', note: null };
+    return { code: body, language: 'text', note };
   }
 }
 

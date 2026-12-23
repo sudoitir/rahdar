@@ -14,6 +14,8 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
+import { gapsOf } from '../../kernel/api/paging.ts';
+import { ClusterListGaps, ShortListEmpty } from '../clusters/index.ts';
 import { op, useChange, useFederationLinks, useShovels, type FederationLink, type Shovel } from './api.ts';
 import { ChangeDialog } from './ChangeDialog.tsx';
 import { useWriteGate } from './gate.ts';
@@ -77,6 +79,7 @@ type LinksQuery = ReturnType<typeof useFederationLinks>;
 /** The shovels table, or what to enable when their plugin is missing. */
 function ShovelsSection({ shovels, columns }: Readonly<{ shovels: ShovelsQuery; columns: Column<Shovel>[] }>) {
   const rows = shovels.data?.pages.flatMap((p) => p.data) ?? [];
+  const gaps = gapsOf(shovels.data?.pages);
   return (
     <Section title="Shovels">
       <Stack gap="sm">
@@ -93,11 +96,15 @@ function ShovelsSection({ shovels, columns }: Readonly<{ shovels: ShovelsQuery; 
             shovels.isError ? <ErrorState error={shovels.error} onRetry={() => void shovels.refetch()} /> : undefined
           }
           empty={
-            <EmptyState
-              kind="empty"
-              title="No shovels"
-              description="A shovel reads messages from one queue or exchange and writes them to another."
-            />
+            gaps.length > 0 ? (
+              <ShortListEmpty gaps={gaps} nouns="shovels" />
+            ) : (
+              <EmptyState
+                kind="empty"
+                title="No shovels"
+                description="A shovel reads messages from one queue or exchange and writes them to another."
+              />
+            )
           }
         />
         {shovels.hasNextPage ? (
@@ -113,6 +120,7 @@ function ShovelsSection({ shovels, columns }: Readonly<{ shovels: ShovelsQuery; 
 /** The body of the federation section: the remedy, the loading frame, or the table. */
 function FederationBody({ links }: Readonly<{ links: LinksQuery }>) {
   const rows = links.data?.pages.flatMap((p) => p.data) ?? [];
+  const gaps = gapsOf(links.data?.pages);
   if (links.isPending) return <LoadingState label="Loading the federation links" blockSize="6rem" />;
   return (
     <DataTable
@@ -125,11 +133,15 @@ function FederationBody({ links }: Readonly<{ links: LinksQuery }>) {
       height={{ maxRows: 12 }}
       error={links.isError ? <ErrorState error={links.error} onRetry={() => void links.refetch()} /> : undefined}
       empty={
-        <EmptyState
-          kind="empty"
-          title="No federation links"
-          description="A federated exchange or queue reads from an upstream broker."
-        />
+        gaps.length > 0 ? (
+          <ShortListEmpty gaps={gaps} nouns="federation links" />
+        ) : (
+          <EmptyState
+            kind="empty"
+            title="No federation links"
+            description="A federated exchange or queue reads from an upstream broker."
+          />
+        )
       }
     />
   );
@@ -153,6 +165,11 @@ export function LinksView() {
   const { start: startRemove } = remove;
   const cols = useMemo(() => shovelColumns(gate, startRemove), [gate, startRemove]);
   const doomed = remove.reviewed?.vars;
+  // Both lists are short for the same virtual hosts, so the page says it once, when both have answered.
+  const waiting = (shovelsOffered && shovels.isPending) || (federationOffered && links.isPending);
+  const pages = waiting
+    ? []
+    : [...((shovelsOffered && shovels.data?.pages) || []), ...((federationOffered && links.data?.pages) || [])];
 
   return (
     <Page>
@@ -161,6 +178,11 @@ export function LinksView() {
         description="The links that move messages between brokers and between virtual hosts."
       />
       <FilterBar label="Link filters" fields={[{ name: 'vhost', label: 'Virtual host' }]} />
+      <ClusterListGaps
+        clusterId={clusterId}
+        gaps={gapsOf(pages)}
+        empty={pages.length > 0 && pages.every((p) => p.data.length === 0)}
+      />
       {shovelsOffered ? <ShovelsSection shovels={shovels} columns={cols} /> : null}
       {/* Below the shovels, shown once they have settled: its own loading rows would otherwise move when the shovels above shrink. */}
       {federationOffered && (!shovelsOffered || !shovels.isPending) ? (

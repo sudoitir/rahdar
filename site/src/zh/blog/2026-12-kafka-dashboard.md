@@ -35,9 +35,9 @@ Kafka 仪表盘就是一份答案清单，回答被告警叫醒的人会问的�
 
 **刚刚改了什么？** topic 删除、offset 重置、配置变更，以及是谁做的。集群在一次变更之后马上出问题，这次变更就是头号嫌疑。
 
-![Rahdar 中健康 Kafka 集群的概览：没有需要关注的事项，Kafka 不上报的数据附带原因，Kafka 的各项数据、最近的变更和三个 broker](/blog/2026-12-kafka-dashboard/overview-kafka-light.webp)
+![一个 Kafka 集群的概览，布局相同：最先说明有 3 个 topic 只有一个副本以及由此带来的风险，然后是流入、等待与流出的消息、三个 broker，以及没有成员的消费组。](/blog/2026-12-kafka-dashboard/overview-kafka-light.webp)
 
-在 Rahdar 中，每个集群都打开到一个[概览](/zh/guide/cluster-overview)，从上到下回答这些问题：Health、Needs attention、Key figures、Recent activity 和 Nodes。离线分区会出现在 Needs attention 下，带有严重程度和起始时间。Kafka 的关键数据行在共享数据之外还增加了 topic 和分区。
+在 Rahdar 中，每个集群都打开到一个[概览](/zh/guide/cluster-overview)，从上到下回答这些问题：哪里出了问题、有多少在等待和流动、还有什么需要处理，以及发生过什么。离线分区排在最上方，并注明起始时间。topic 和分区的数量与 consumer 并列显示。
 
 ## Kafka 不上报什么 {#what-kafka-does-not-report}
 
@@ -64,13 +64,13 @@ Kafka 仪表盘就是一份答案清单，回答被告警叫醒的人会问的�
 
 一个 group 的 lag 是每个分区的末尾减去该 group 已提交的 offset，再求和。group 从未提交过的分区没有可相加的 lag，而且这两个数字是在不同时刻读取的。所以当 lag 是估算值时，Rahdar 显示为 **≈ 12 400**，原因点一下即可看到，分区按最慢的在前列出。完全读不到的 lag 显示为 **Unavailable**，绝不是 0。更详细的说明见[你的 Kafka consumer lag 是估算值](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)。
 
-![Rahdar 中的一个 Kafka consumer group：每个 topic 和分区的 lag，已提交的 offset 和每个分区的末尾，以及成员及其分配到的分区](/blog/2026-12-kafka-dashboard/kafka-group-light.webp)
+![Kafka 消费者组的页面：类型、状态、成员，以及每个分区的 lag、已提交偏移量和末尾偏移量，最慢的排在最前](/blog/2026-12-kafka-dashboard/kafka-group-light.webp)
 
 ## 一个仪表盘覆盖所有集群 {#one-dashboard-for-every-cluster}
 
-集群之上是[仪表盘](/zh/guide/dashboard)：正在触发的告警、不可达和降级的集群、积压、在途消息、consumer 和死信的总数，然后是每个集群一行，带有一小时内新增消息的迷你折线图。再往下是所有集群中最深的积压和停滞的订阅。
+集群之上是[仪表盘](/zh/guide/dashboard)：当前哪里出了问题、需要处理的积压，然后是每个集群一行，显示流入、等待与流出多少。再往下是最近一小时的两张图表、其他积压以及发生过的事情。
 
-![Rahdar 的仪表盘：一个需要关注的 Artemis 集群完整展示其原因，健康的 Kafka 和 RabbitMQ 集群以紧凑方式显示，下方是最深的积压和停滞的订阅](/blog/2026-12-kafka-dashboard/dashboard-clusters-light.webp)
+![每个集群占一行，涵盖 Artemis、Kafka、RabbitMQ 与 ActiveMQ Classic：流入多少、在同一刻度上等待多少、流出多少、有几个节点应答，其中“6 个中的 5 个”以红色标出。下方是图表、其他积压以及发生过的事情。](/blog/2026-12-kafka-dashboard/dashboard-clusters-light.webp)
 
 仪表盘读取的是 Rahdar 的采集已经存下的数据，所以无论多少人打开它，都不会向 broker 发送请求。集群概览除了共享的拓扑读取之外不发送任何请求。标签页可见时，两者每 15 秒刷新一次。
 

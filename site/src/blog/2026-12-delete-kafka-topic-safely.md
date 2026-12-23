@@ -53,7 +53,7 @@ for g in $(bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --list
 done | grep -w my_topic_name
 ~~~
 
-![A Kafka consumer group's page in Rahdar: type, state, members, and every partition with its lag, committed offset and end offset](/blog/2026-12-delete-kafka-topic-safely/kafka-group-light.webp)
+![A Kafka consumer group's page: type, state, members, and every partition with its lag, committed offset and end offset, the slowest first.](/blog/2026-12-delete-kafka-topic-safely/kafka-group-light.webp)
 
 Every line is a group with a committed offset on a partition of the topic. A group with no active members can still be a batch job that runs once a week. Ask before you assume.
 

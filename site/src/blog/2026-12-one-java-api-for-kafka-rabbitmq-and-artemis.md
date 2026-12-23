@@ -250,7 +250,7 @@ OpenBroker is not only for management. `cluster.transport()` is a messaging clie
 
 ## Where to go next {#where-to-go-next}
 
-![Rahdar's clusters by system, built on OpenBroker: an Artemis cluster that needs attention shown with its cause, and healthy Kafka and RabbitMQ clusters beside it](/blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis/dashboard-clusters-light.webp)
+![Every cluster on one line, on Artemis, Kafka, RabbitMQ and ActiveMQ Classic: what arrives, what waits on one scale, what leaves and how many nodes answer, with 5 of 6 in red. Below, the charts, the other backlogs and what happened.](/blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis/dashboard-clusters-light.webp)
 
 Read the [OpenBroker README](https://github.com/sudoitir/openbroker) and its decision records, or see what a whole product looks like on top of it: Rahdar puts Kafka, RabbitMQ and Artemis clusters in one estate, and its [lessons from building a broker-neutral console](/blog/2026-12-lessons-building-a-broker-neutral-console) explain why the vocabulary looks the way it does. Its [quickstart](/guide/quickstart) runs in a few minutes.
 

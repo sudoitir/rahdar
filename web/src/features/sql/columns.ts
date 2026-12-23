@@ -5,7 +5,7 @@ import type { Column } from '../../ui/table/index.ts';
 import type { SearchRow, SearchSystem } from './api.ts';
 import { ClusterCell, SearchSourceBadge, SummaryCell } from './cells.tsx';
 import { COLUMN_LABELS, searchSourceWord } from './resultColumns.ts';
-import { zoneName, type SearchZone } from './scopeLabels.ts';
+import { timeZoneOf, zoneName, type SearchZone } from './scopeLabels.ts';
 import { formatNumber } from '../../ui/number.ts';
 
 /** The prefix of a property column the inspector's "Add as column" adds: `props.<name>`. */
@@ -22,15 +22,18 @@ export function instantLabel(at: number | null | undefined, zone: SearchZone): s
     minute: '2-digit',
     second: '2-digit',
     hourCycle: 'h23',
-    ...(zone === 'utc' ? { timeZone: 'UTC' } : {}),
+    timeZone: timeZoneOf(zone),
   }).formatToParts(date);
   const get = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
   return `${get('day')} ${get('month')} ${get('hour')}:${get('minute')}:${get('second')}`;
 }
 
-/** The first line of a body, which is what the Summary column shows. */
+/**
+ * The first line of a body, which is what the Summary column shows. A record without the schema id its topic is meant to
+ * carry is still a text to read; the inspector says that it is not decoded.
+ */
 export function summaryOf(r: SearchRow): string {
-  if (r.decoded?.reason) return `Not decoded: ${r.decoded.reason}`;
+  if (r.decoded?.reason && !(r.decoded.reason === 'no-schema-id' && r.body)) return `Not decoded: ${r.decoded.reason}`;
   return (r.body ?? '').split('\n', 1)[0] ?? '';
 }
 

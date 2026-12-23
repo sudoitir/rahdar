@@ -65,7 +65,7 @@ class RabbitMqPoliciesTest {
         BrokerGateway gateway = mock(BrokerGateway.class);
         ClusterConnection connection = RabbitMqFixtures.connection(RabbitMqPoliciesTest::answer);
         when(gateway.cluster(CLUSTER)).thenReturn(connection);
-        policies = new RabbitMqPolicies(gateway, access, ops, changes);
+        policies = new RabbitMqPolicies(gateway, access, ops, changes, mock(RabbitMqGaps.class));
     }
 
     private static List<Resource> answer(ResourceQuery query) {
