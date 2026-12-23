@@ -492,14 +492,7 @@ export const GALLERY = [
     'ui',
     ['Mark', 'ToastLine'],
     'Raised through notify. The toast of a running action becomes its outcome where it stands; a failure stays until dismissed.',
-    states(
-      'running|Running|busy',
-      'done|Done',
-      'undo|Done, with Undo',
-      'failed|Failed',
-      'partial|Partly done',
-      'notice|Notice',
-    ),
+    states('running|Running|busy', 'done|Done', 'undo|Undo', 'failed|Failed', 'partial|Partial', 'notice|Notice'),
   ),
   part(
     'error-state',

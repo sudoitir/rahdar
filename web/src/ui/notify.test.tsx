@@ -97,6 +97,40 @@ describe('notify', () => {
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
   });
 
+  it('confirms a copy briefly, and says for longer that it could not', async () => {
+    mount();
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    act(() => {
+      notify.copied({ message: 'Copied the name.' });
+      notify.copied({ message: 'Copy it by hand.', failed: true });
+    });
+    expect(await screen.findAllByRole('status')).toHaveLength(2);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4_000);
+    });
+    expect(screen.queryByText('Copied the name.')).not.toBeInTheDocument();
+    expect(screen.getByText('Copy it by hand.')).toBeInTheDocument();
+  });
+
+  it('leads from an unavailable feature to its reason', async () => {
+    mount();
+    const onSeeWhy = vi.fn();
+    act(() => {
+      notify.unavailable({ subject: 'Transfer', reason: 'The broker is too old.', onSeeWhy });
+    });
+    expect(await screen.findByRole('status')).toHaveTextContent('Transfer is not available on this cluster.');
+    act(() => screen.getByRole('button', { name: 'See why' }).click());
+    expect(onSeeWhy).toHaveBeenCalledOnce();
+  });
+
+  it('keeps an action in doubt until dismissed', async () => {
+    mount();
+    act(() => {
+      notify.inDoubt({ ...notice, detail: 'Check the queue before trying again.' });
+    });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not confirmed: deleting queue "orders"');
+  });
+
   it('announces a failure assertively with its cause and next step, and keeps it until dismissed', async () => {
     mount();
     vi.useFakeTimers({ shouldAdvanceTime: true });
