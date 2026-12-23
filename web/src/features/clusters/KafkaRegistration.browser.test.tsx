@@ -78,6 +78,49 @@ describe.each(SCHEMES)('the Kafka connection check in the %s scheme', (scheme) =
   });
 });
 
+describe.each(SCHEMES)('the services beside the brokers in the %s scheme', (scheme) => {
+  it('says which service cannot be used, why, and that the cluster can still be registered', async () => {
+    const { container } = renderThemed(
+      <Frame width={640} height={900}>
+        <ConnectionCheckPanel
+          check={check({
+            endpoints: [
+              { plane: 'SCHEMA_REGISTRY', address: `https://${LONG}:8081`, outcome: 'OK', cause: null, message: null },
+              {
+                plane: 'CONNECT',
+                address: `https://${LONG}:8083`,
+                outcome: 'UNUSABLE',
+                cause: null,
+                message: 'The Connect cluster refused the credentials.',
+              },
+            ],
+            access: [
+              {
+                capability: 'kafka.connect',
+                applicable: true,
+                status: 'UNAVAILABLE',
+                reason: 'The Connect cluster refused the credentials.',
+              },
+            ],
+          })}
+        />
+      </Frame>,
+      scheme,
+    );
+    expect(await screen.findByText('Kafka Connect cannot be used')).toBeInTheDocument();
+    expect(screen.getByText(/Its connectors stay unavailable until this is fixed/)).toBeInTheDocument();
+    expect(screen.queryByText('Schema Registry cannot be used')).not.toBeInTheDocument();
+    expect(screen.queryByText('Some endpoints were not reached')).not.toBeInTheDocument();
+    expect(screen.queryByText('What this account cannot do')).not.toBeInTheDocument();
+    expect(screen.getByText('Not usable')).toBeInTheDocument();
+    expect(screen.getAllByText('The Connect cluster refused the credentials.')).toHaveLength(1);
+    await settle(() => String(container.scrollWidth));
+    const frame = container.querySelector('[aria-live]')!.parentElement!;
+    expect(frame.scrollWidth).toBeLessThanOrEqual(frame.clientWidth);
+    expect(await axeViolations(container)).toEqual([]);
+  });
+});
+
 /** Opens the focused list and walks it with the arrow keys to the option, as a keyboard user would. */
 async function chooseByKeyboard(option: string) {
   await userEvent.keyboard('{ArrowDown}');

@@ -162,7 +162,14 @@ export const CHECK_NODE_COLUMNS: Column<CheckNode>[] = [
   },
 ];
 
-const PLANE: Record<string, string> = { MANAGEMENT: 'Management', DATA: 'AMQP' };
+const PLANE: Record<string, string> = {
+  MANAGEMENT: 'Management',
+  DATA: 'AMQP',
+  SCHEMA_REGISTRY: 'Schema Registry',
+  CONNECT: 'Kafka Connect',
+};
+
+const REACH: Record<string, string> = { OK: 'Reached', UNUSABLE: 'Not usable' };
 
 /** What a connection check found at each endpoint it tried: the address, its plane and whether it answered. */
 export const CHECK_ENDPOINT_COLUMNS: Column<EndpointReach>[] = [
@@ -185,11 +192,11 @@ export const CHECK_ENDPOINT_COLUMNS: Column<EndpointReach>[] = [
   {
     id: 'reach',
     header: 'Reach',
-    accessor: (e) => `${e.outcome} ${e.cause ?? ''} ${e.message ?? ''}`,
+    accessor: (e) => `${REACH[e.outcome] ?? 'Not reached'} ${e.cause ?? ''} ${e.message ?? ''}`,
     cell: (e) =>
       twoLines(
         <StatusBadge tone={e.outcome === 'OK' ? 'neutral' : 'warning'}>
-          {e.outcome === 'OK' ? 'Reached' : 'Not reached'}
+          {REACH[e.outcome] ?? 'Not reached'}
         </StatusBadge>,
         e.outcome === 'OK'
           ? null

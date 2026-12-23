@@ -9,7 +9,16 @@ import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import type { ConnectionCheck } from './api.ts';
 import { CAUSE_WORDS, CHECK_ENDPOINT_COLUMNS, CHECK_NODE_COLUMNS } from './checkColumns.tsx';
-import { GATE_PREFIX, systemWords, twoServing, unreachedNodes, untestedNodes } from './connectionCheck.ts';
+import {
+  failedServices,
+  GATE_PREFIX,
+  isService,
+  SERVICE_CAPABILITIES,
+  systemWords,
+  twoServing,
+  unreachedNodes,
+  untestedNodes,
+} from './connectionCheck.ts';
 
 function quorumWords(check: ConnectionCheck): string {
   const { quorum } = check;
@@ -40,7 +49,8 @@ function facts(check: ConnectionCheck): DescriptionItem[] {
 /** What the check warns of before the facts: the failure, a cluster already registered, and nodes or endpoints not reached. */
 function CheckNotices({ check, selfId }: Readonly<{ check: ConnectionCheck; selfId?: string }>) {
   const unreached = unreachedNodes(check);
-  const endpoints = check.endpoints ?? [];
+  const services = failedServices(check);
+  const endpoints = (check.endpoints ?? []).filter((e) => !isService(e));
   const downEndpoints = endpoints.filter((e) => e.outcome !== 'OK');
   const rabbit = check.system === 'rabbitmq';
   const other = check.alreadyRegistered && check.alreadyRegistered.id !== selfId ? check.alreadyRegistered : null;
@@ -98,6 +108,11 @@ function CheckNotices({ check, selfId }: Readonly<{ check: ConnectionCheck; self
           {`${downEndpoints.map((e) => e.address).join(', ')} did not answer. The endpoints that did are enough to register the cluster; fix the others or remove them from the connection.`}
         </Notice>
       ) : null}
+      {services ? (
+        <Notice title={services.title} tone="warning">
+          {services.words}
+        </Notice>
+      ) : null}
       {untested.length > 0 ? (
         <Notice title={`Newer ${systemWords(check.system)} than Rahdar has tested`} tone="warning">
           {`${newerThanTested}. Registration will go ahead, but this release is outside the range Rahdar's tests cover, so a management call may behave differently. The supported versions page lists the tested range.`}
@@ -116,7 +131,9 @@ function CheckNotices({ check, selfId }: Readonly<{ check: ConnectionCheck; self
 export function ConnectionCheckPanel({ check, selfId }: Readonly<{ check: ConnectionCheck; selfId?: string }>) {
   const endpoints = check.endpoints ?? [];
   // A feature the system cannot have is a fact about it, not something this account lacks.
-  const lacking = check.access.filter((a) => a.status !== 'AVAILABLE' && a.applicable !== false);
+  const lacking = check.access.filter(
+    (a) => a.status !== 'AVAILABLE' && a.applicable !== false && !SERVICE_CAPABILITIES.has(a.capability),
+  );
   const passiveBackup = check.nodes.some((n) => n.artemis?.core === 'NOT_TRIED' && n.artemis.haRole === 'BACKUP');
   return (
     <Stack gap="sm" aria-live="polite">

@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
+import com.sun.net.httpserver.HttpServer;
 import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.model.Kind;
 import io.github.sudoitir.openbroker.model.ResourceId;
@@ -34,14 +35,19 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClu
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.KafkaConnectionUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ClusterDetail;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.EndpointReach;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshotUpsert;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionRepository;
+import java.io.IOException;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
@@ -173,6 +179,112 @@ class KafkaRegisterRealBrokerTest extends PostgresIntegrationTest {
         assertThat(check.version().mode()).isEqualTo("KRaft");
         assertThat(check.access()).isNotEmpty();
         assertThat(clusters.findAll()).hasSize(before);
+    }
+
+    /** Answers every request with this status and JSON, as a schema registry or a Connect worker would. */
+    private static HttpServer service(int status, String json) throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            byte[] body = json.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(status, body.length);
+            try (var out = exchange.getResponseBody()) {
+                out.write(body);
+            }
+        });
+        server.start();
+        return server;
+    }
+
+    private static String url(HttpServer server) {
+        return "http://127.0.0.1:" + server.getAddress().getPort();
+    }
+
+    private ConnectionCheck checkWith(String registryUrl, String connectUrl) {
+        return check(new RegisterClusterRequest(
+                KafkaModule.SYSTEM,
+                run + "-services",
+                null,
+                null,
+                false,
+                new KafkaConnection(
+                        KafkaModule.SYSTEM,
+                        List.of(kafka.getBootstrapServers()),
+                        "PLAINTEXT",
+                        null,
+                        null,
+                        null,
+                        null,
+                        registryUrl == null ? null : "confluent",
+                        registryUrl,
+                        null,
+                        connectUrl,
+                        null)));
+    }
+
+    @Test
+    void theCheckReachesTheSchemaRegistryAndKafkaConnect() throws IOException {
+        String clusterId = check(request("id", kafka.getBootstrapServers())).clusterId();
+        HttpServer registry = service(200, "[]");
+        HttpServer connect = service(200, "{\"version\":\"4.4.0\",\"kafka_cluster_id\":\"" + clusterId + "\"}");
+        try {
+            ConnectionCheck check = checkWith(url(registry), url(connect));
+
+            assertThat(check.failure()).isNull();
+            assertThat(check.endpoints())
+                    .containsExactly(
+                            new EndpointReach("SCHEMA_REGISTRY", url(registry), "OK", null, null),
+                            new EndpointReach("CONNECT", url(connect), "OK", null, null));
+            assertThat(check.access())
+                    .filteredOn(a ->
+                            Set.of("kafka.schema-registry", "kafka.connect").contains(a.capability()))
+                    .hasSize(2)
+                    .allSatisfy(a -> assertThat(a.status()).isEqualTo("AVAILABLE"));
+        } finally {
+            registry.stop(0);
+            connect.stop(0);
+        }
+    }
+
+    @Test
+    void aServiceThatCannotServeTheClusterIsNamedAndDoesNotFailTheCheck() throws IOException {
+        HttpServer refusing = service(401, "{}");
+        HttpServer elsewhere = service(200, "{\"version\":\"4.4.0\",\"kafka_cluster_id\":\"another\"}");
+        try {
+            ConnectionCheck check = checkWith(url(refusing), url(elsewhere));
+
+            assertThat(check.failure()).isNull();
+            assertThat(check.endpoints())
+                    .as("%s", check.endpoints())
+                    .extracting(EndpointReach::outcome)
+                    .containsExactly("UNUSABLE", "UNUSABLE");
+            assertThat(check.endpoints().getFirst().message()).contains("credentials");
+            assertThat(check.endpoints().getLast().message()).contains("another Kafka cluster");
+        } finally {
+            refusing.stop(0);
+            elsewhere.stop(0);
+        }
+    }
+
+    @Test
+    void aServiceWhereNothingListensIsNotReachedAndDoesNotFailTheCheck() throws IOException {
+        HttpServer gone = service(200, "[]");
+        String address = url(gone);
+        gone.stop(0);
+
+        ConnectionCheck check = checkWith(address, null);
+
+        assertThat(check.failure()).isNull();
+        assertThat(check.endpoints()).singleElement().satisfies(e -> {
+            assertThat(e.outcome()).isEqualTo("UNREACHABLE");
+            assertThat(e.message()).isNotBlank();
+        });
+    }
+
+    @Test
+    void aClusterWithoutServicesReportsNoEndpoints() {
+        assertThat(check(request("none", kafka.getBootstrapServers())).endpoints())
+                .isNull();
     }
 
     @Test

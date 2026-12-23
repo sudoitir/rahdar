@@ -1,4 +1,4 @@
-import type { ConnectionCheck } from './api.ts';
+import type { ConnectionCheck, EndpointReach } from './api.ts';
 import { nodeName } from './checkColumns.tsx';
 
 /** Whether a check says the cluster may be registered: nothing failed, it is new and some node answered. */
@@ -36,6 +36,29 @@ export function rejectedAccounts(check: ConnectionCheck): string[] {
     return found;
   });
 }
+
+/** What a Kafka cluster loses without the service at an endpoint; the brokers work without either. */
+const SERVICE_LOSS: Record<string, { name: string; loss: string }> = {
+  SCHEMA_REGISTRY: { name: 'Schema Registry', loss: 'schemas' },
+  CONNECT: { name: 'Kafka Connect', loss: 'connectors' },
+};
+
+/** Whether an endpoint is a service beside the brokers rather than a way to reach them. */
+export const isService = (e: EndpointReach): boolean => e.plane in SERVICE_LOSS;
+
+/** The services a check could not use, in one notice; the endpoint rows say why. Null when there are none. */
+export function failedServices(check: ConnectionCheck): { title: string; words: string } | null {
+  const failed = (check.endpoints ?? []).flatMap((e) => (e.outcome === 'OK' ? [] : (SERVICE_LOSS[e.plane] ?? [])));
+  if (failed.length === 0) return null;
+  const lost = failed.map((s) => s.loss).join(' and ');
+  return {
+    title: `${failed.map((s) => s.name).join(' and ')} cannot be used`,
+    words: `You can still register the cluster. Its ${lost} stay unavailable until this is fixed.`,
+  };
+}
+
+/** What the check already says in the endpoints, or in a field left empty: neither is a right the account lacks. */
+export const SERVICE_CAPABILITIES: ReadonlySet<string> = new Set(['kafka.schema-registry', 'kafka.connect']);
 
 const SYSTEM_NAMES: Record<string, string> = {
   kafka: 'Apache Kafka',

@@ -241,13 +241,17 @@ public interface ClusterViews {
 
     /** One endpoint of a checked connection and whether Rahdar reached it. */
     record EndpointReach(
-            @Schema(requiredMode = REQUIRED, description = "MANAGEMENT or DATA.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "MANAGEMENT or DATA, or for Kafka the service: SCHEMA_REGISTRY or CONNECT.")
             String plane,
 
             @Schema(requiredMode = REQUIRED, description = "The address as given, without an account.")
             String address,
 
-            @Schema(requiredMode = REQUIRED, description = "OK or UNREACHABLE.")
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "OK, UNREACHABLE, or UNUSABLE when it answered but cannot serve this cluster.")
             String outcome,
 
             @Schema(nullable = true, description = "The Failure causes, when unreachable.")
