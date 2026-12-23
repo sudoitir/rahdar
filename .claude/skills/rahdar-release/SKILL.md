@@ -10,7 +10,7 @@ See [ADR-0042](../../../docs/adr/0042-calver-releases-on-docker-hub.md) for why.
 ## CalVer — `YYYY.MM.PATCH`
 
 - `2026.09.0`, `2026.09.1`, … `2026.10.0`. `PATCH` is a counter that resets to `0`
-  the first release of each calendar month (UTC), not a day-of-month.
+  with the first release of each calendar month (UTC), not a day of the month.
 - The version is **derived from git tags by CI** (`date +%Y.%m` + one past the
   highest existing `PATCH` for that month). It is never written into `pom.xml` —
   that stays `0.1.0-SNAPSHOT` in git and is set only in the CI working tree.
@@ -18,9 +18,9 @@ See [ADR-0042](../../../docs/adr/0042-calver-releases-on-docker-hub.md) for why.
   highest `PATCH`, and the computed version is re-checked against that same pattern
   before anything is published. A tag of any other shape is ignored, not parsed.
 - A version tag is **immutable on Docker Hub**, so it is never reused: CI refuses to
-  release when the computed tag already exists on `origin`, and it tags the merge commit
+  release when the computed tag already exists on `origin`, and it tags the commit
   and pushes the tag *before* pushing the image. A failure after that burns the
-  version number and the next push to `main` takes the following one. A gap in the
+  version number and the next release takes the following one. A gap in the
   sequence is expected and fine; a republished tag is not.
 - Do not tag manually and do not add a version-bump commit.
 
@@ -34,7 +34,7 @@ not before ([ADR-0280](../../../docs/adr/0280-a-pull-request-merges-on-its-own-g
 `nightly.yml` runs at 02:17 UTC (and by hand, with `force` to build regardless). It publishes
 `sudoit1/rahdar:nightly` when `main` changed what the image is built from (`src/`, `web/`, `clients/`,
 `pom.xml`, the Maven wrapper, `Dockerfile`, `.dockerignore`) since the commit of the last nightly that
-succeeded. A night with only docs-, site- or CI-only commits publishes nothing; those commits appear in the next
+succeeded. A night with only docs, site or CI commits publishes nothing; those commits appear in the next
 stable release's notes ([ADR-0248](../../../docs/adr/0248-images-are-published-as-nightly-and-stable-channels.md)).
 It does that and nothing else:
 
@@ -58,8 +58,8 @@ Actions → Release → Run workflow, with a commit on `main` (the default is `m
 - pushes one image as `:<version>` (immutable), `:<YYYY.MM>` (the month's newest) and `:latest` (the same
   digest). It does not move `:nightly` and does not write the build cache;
 - attests the image and the jar (signer workflow `release.yml`), opens the GitHub Release
-  "Rahdar <version>" (`prerelease: false`) with the notes and the same assets as before, verifies the attestations,
-  and dispatches `pages.yml`;
+  "Rahdar <version>" (`prerelease: false`) with the notes and the assets (the jar, its provenance and SBOM, the image's SBOM,
+  the OpenAPI document and the observability bundle), verifies the attestations, and dispatches `pages.yml`;
 - publishes npm from this file: `@rahdar/plugin-sdk` when `web/packages`, `web/src/sdk`,
   `web/src/kernel`, `web/src/ui`, `web/src/theme.ts`, `web/src/theme.css`, `web/src/branding.ts` or the web manifests changed since the newest version on npm, and
   `@rahdar/client` on every stable release, from the release's `web/openapi.json` (ADR-0151).
@@ -92,7 +92,8 @@ to Maven Central → Run workflow with the release's version, or
 `gh workflow run publish-central.yml -f version=YYYY.MM.N`. One run of `publish-central.yml` publishes:
 
 - the plugin API, `io.github.sudoitir:rahdar`, when `src/main` or `pom.xml` changed since the newest
-  version on Central, japicmp-gated as before, and attests the files it deployed;
+  version on Central, and attests the files it deployed. japicmp refuses an incompatible change to a `@PluginApi` type
+  unless `Contract.VERSION` changed since that version;
 - the Java client, `io.github.sudoitir:rahdar-client`, generated from the release's `web/openapi.json`, when that
   document or `clients/java` changed since the newest version on Central.
 
@@ -103,14 +104,12 @@ what Central already serves is skipped, and not attested, because jars built aga
 ## Changelog
 
 Each release's notes are its GitHub release body, generated from the commit messages
-in that release. `changelog/` keeps the files of the releases up to 2026.09.60 as the
+in that release. `changelog/` keeps the files of the releases up to 2026.09.61 as the
 historical record, and the site's changelog lists every release: it fetches the notes
-of those without a file from GitHub Releases when it builds. There is no
-`CHANGELOG.md` and no `## [Unreleased]` section.
+of those without a file from GitHub Releases when it builds.
 
-- The obligation moved to the **commit message**: see
-  [`05-commits.md`](../../rules/05-commits.md) for the Conventional Commits format, which
-  types produce an entry, and how a breaking change announces itself.
+- How to write the commit message, which types produce an entry, and how a breaking change is
+  marked: [`05-commits.md`](../../rules/05-commits.md).
 - `just changelog` renders what the next release will say.
 - `release.yml` renders the notes with `git-cliff` (pinned in `cliff.toml` and
   `release.yml`) and splices `changelog/unreleased.md` when it changed

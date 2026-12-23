@@ -14,8 +14,8 @@ Reserve 🔴 Important for findings that would:
 
 - break or silently corrupt broker state, or run a destructive operation without
   `?dryRun=true` and without an `audit_event` committed before the broker call
-- put a broker client type outside `platform.broker` / `system.<id>`, or make Rahdar
-  behave like anything but a polite client (per-queue Jolokia reads, unbounded fan-out)
+- put a driver type outside its `system.<id>`, or a broker client type anywhere but Kafka's in
+  `system.kafka`, or make Rahdar behave like anything but a polite client (per-queue Jolokia reads, unbounded fan-out)
 - break a module boundary: the kernel importing a platform or feature type, a feature
   reaching into another's internals, a new lint edge added to justify it
 - make the UI state something untrue: a hidden control that is merely unavailable, an
@@ -65,8 +65,9 @@ CI already enforces these, and a comment about them costs a round for nothing:
 - **Gating** goes through `kernel/auth/useCan.ts`, disables with a stated reason, and is
   keyboard-reachable. Unknown capability leaves the control enabled and says so.
 - **Liquibase**: a schema change is a new changeset in the owning module, never an edit to a released one
-  (`0001-baseline.sql` included), and the previous release keeps running on it (`.claude/rules/30-database.md`). Columns follow the padding order (8-byte, then 4-byte, then uuid and boolean), the PK
-  is not first, every uuid defaults to `uuidv7()`, every foreign key leads an index.
+  (`0001-baseline.sql` included), and the previous release keeps running on it (`.claude/rules/30-database.md`).
+  Columns follow the padding order (8-byte, then 4-byte, then uuid and boolean), the PK is not first,
+  every uuid key defaults to `uuidv7()`, every foreign key leads an index.
 - **Frontend reuse**: tables come from `ui/table/DataTable` with a `columns.ts` factory
   (`kind` and `priority`, never pixel widths); pages use the `ui/` page parts; toasts go
   through `ui/notify.ts`. A hand-rolled empty state, red `Alert`, `Title order`, or
