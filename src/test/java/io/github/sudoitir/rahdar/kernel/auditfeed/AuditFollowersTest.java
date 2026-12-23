@@ -83,6 +83,38 @@ class AuditFollowersTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aPartIsToldOnlyWhatItsFeatureGaveUpAndGoesWithIt() {
+        String part = AuditFollowers.part(feature, UUID.randomUUID());
+        AuditGap lost = new AuditGap(2, AT, AT.plusSeconds(1));
+        tx.executeWithoutResult(_ -> {
+            followers.follow(part, new AuditPosition(0, 1));
+            followers.name(part, "Part of the test");
+        });
+        try {
+            guard.recordPurged(List.of(purged(1)));
+            assertThat(followers.untold(part)).isEmpty();
+
+            tx.executeWithoutResult(_ -> followers.lost(part, lost));
+            AuditFollowers.Untold untold = followers.untold(part).orElseThrow();
+            tx.executeWithoutResult(_ -> followers.lost(part, lost));
+
+            assertThat(untold.gap()).isEqualTo(lost);
+            assertThat(health.receivers())
+                    .filteredOn(r -> r.subject().equals("Part of the test"))
+                    .singleElement()
+                    .satisfies(r -> assertThat(r.behind()).isTrue());
+            tx.executeWithoutResult(_ -> followers.told(part, untold));
+            assertThat(followers.untold(part))
+                    .as("what was lost in the meantime")
+                    .hasValueSatisfying(later -> assertThat(later.gap()).isEqualTo(lost));
+            assertThat(followers.parts(feature)).containsExactly(part);
+        } finally {
+            followers.unfollow(part);
+            jdbc.update("DELETE FROM audit_event WHERE action = 'AUDIT_GAP' AND target_name = 'Part of the test'");
+        }
+    }
+
+    @Test
     void whoeverBeginsToFollowIsToldUntilWhenRetentionHasRemovedRecords() {
         assertThat(tx.<Boolean>execute(
                         _ -> followers.follow(feature, AuditPosition.START).isEmpty()))

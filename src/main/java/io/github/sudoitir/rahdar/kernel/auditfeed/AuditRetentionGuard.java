@@ -97,9 +97,14 @@ public class AuditRetentionGuard {
         }
         return new Plan(
                 floor(),
-                clock.instant().minus(settings.duration(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE)),
+                waitsSince(),
                 holds,
                 legalHolds());
+    }
+
+    /** Nothing that was written before this is kept for somebody who has not received it. */
+    public Instant waitsSince() {
+        return clock.instant().minus(settings.duration(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE));
     }
 
     private List<AuditHold> legalHolds() {
@@ -207,7 +212,8 @@ public class AuditRetentionGuard {
             List<Purged> behind = purged.stream()
                     .filter(p -> p.position().compareTo(cursor) > 0)
                     .toList();
-            if (!behind.isEmpty()) {
+            // A part of a feature gets these records from the feature, which has them.
+            if (!behind.isEmpty() && !AuditFollowers.isPart(rs.getString(1))) {
                 addGap(rs.getString(1), behind);
             }
         });
