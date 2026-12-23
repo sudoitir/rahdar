@@ -67,6 +67,11 @@ final class UnusedRules {
         return new Judged(Verdict.UNUSED, last == null ? use.watchedSince() : last, last != null);
     }
 
+    /** A group the cluster no longer has: what counts is when it last read. */
+    static Judged gone(Instant readAt, Instant now) {
+        return readAt.isAfter(now.minus(QUIET)) ? Judged.USED : new Judged(Verdict.UNUSED, readAt, true);
+    }
+
     /**
      * A topic whose readers are known apart from it.
      *
