@@ -7,11 +7,12 @@ import io.github.sudoitir.rahdar.kernel.core.SqlIdentifier;
  * somebody took it out to keep it. Nothing tells the two apart, so it is reported and never dropped.
  *
  * @param bytes its size on disk, indexes included
+ * @param held what may hold its records back
  */
-public record DetachedPartition(String name, long bytes) {
+public record DetachedPartition(String name, long bytes, PeriodHolds.Held held) {
 
-    /** The statement with which whoever knows that nobody needs it removes it. */
+    /** The statement with which whoever knows that nobody needs it removes it; null while something may hold its records. */
     public String removal() {
-        return "DROP TABLE " + SqlIdentifier.quote(name) + ";";
+        return held.any() ? null : "DROP TABLE " + SqlIdentifier.quote(name) + ";";
     }
 }

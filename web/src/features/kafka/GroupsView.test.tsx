@@ -87,6 +87,24 @@ describe('the consumer groups', () => {
     unmount();
   });
 
+  it('does not promise every group when a filter matches none and the list may be short', async () => {
+    mockKafkaCluster();
+    const gap = {
+      certain: false,
+      reason: 'Shows only the groups this account may see',
+      grant: 'Describe',
+      snippet: null,
+    };
+    server.use(
+      http.get('*/api/v1/clusters/k1/kafka/groups', () => HttpResponse.json({ ...cursorPaged([]), gaps: [gap] })),
+    );
+    renderAppAt('/clusters/k1/kafka/groups?state=empty');
+    expect(await screen.findByText('No group matches this filter')).toBeInTheDocument();
+    expect(screen.getByText(/There may be others/)).toBeInTheDocument();
+    expect(screen.queryByText('Clear it to see every group.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
+  });
+
   it('says why the groups could not be read, and retries', async () => {
     mockKafkaCluster();
     let failing = true;

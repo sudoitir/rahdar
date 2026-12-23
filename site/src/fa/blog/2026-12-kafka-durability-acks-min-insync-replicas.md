@@ -123,7 +123,7 @@ Rahdar یک کنسول عملیاتی متن‌باز برای Apache Kafka، Ra
 
 صفحهٔ هر consumer group، topic به topic، offset ثبت‌شده، انتهای هر partition و lag بین آن دو را نشان می‌دهد.
 
-![صفحهٔ یک consumer group در Kafka در Rahdar، با offset ثبت‌شده، end offset و lag هر partition](/blog/2026-12-kafka-durability-acks-min-insync-replicas/kafka-group-light.webp)
+![صفحهٔ یک consumer group در Kafka: نوع، وضعیت، اعضا و هر partition با lag، offset ثبت‌شده و end offset، کندترین در ابتدا](/blog/2026-12-kafka-durability-acks-min-insync-replicas/kafka-group-light.webp)
 
 دربارهٔ اینکه چرا عدد lag تخمین نامیده می‌شود، [Kafka consumer lag فقط یک تخمین است](/fa/blog/2026-12-kafka-consumer-lag-is-an-estimate) را ببینید.
 

@@ -12,7 +12,7 @@ Everything on it is limited to what you may see. A cluster you have no access to
 
 ## What it opens with
 
-One sentence names the worst thing first: a critical cluster such as a split brain, then a node that does not answer, then a subscription. "payments-b2 has not answered for 7 min" is exact. "for at least 7 min" means Rahdar found the node silent and did not see it begin. The name opens the place to look.
+One sentence names the worst thing first: a critical cluster such as a split brain, then a node that does not answer, then a subscription. "artemis-b2 has not answered for 7 min" is exact. "for at least 7 min" means Rahdar found the node silent and did not see it begin. The name opens the place to look.
 
 "All 4 clusters are healthy." appears only after every cluster was read and found well. What could not be read, is withheld from you or was left out is said in small words under the sentence.
 

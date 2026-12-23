@@ -53,6 +53,17 @@ public class HeldRecords {
 
     /** @param before counts only records older than this; null counts all */
     public Count count(List<AuditHold> holds, Instant before) {
+        return count(holds, before, max);
+    }
+
+    /** Whether a record of this user was found, in the time a count may take. */
+    boolean anyOf(String username) {
+        return count(List.of(new AuditHold(null, null, null, username, null, null, null)), null, 1)
+                        .rows()
+                > 0;
+    }
+
+    private Count count(List<AuditHold> holds, Instant before, int max) {
         if (holds.isEmpty()) {
             return new Count(0, false);
         }
@@ -65,7 +76,7 @@ public class HeldRecords {
                 return jdbc.query(
                         connection -> {
                             PreparedStatement ps = connection.prepareStatement(SELECT);
-                            ps.setFetchSize(FETCH_SIZE);
+                            ps.setFetchSize(Math.min(max, FETCH_SIZE));
                             ps.setTimestamp(1, timestamp(earliest(holds)));
                             ps.setTimestamp(2, timestamp(latest(holds)));
                             ps.setTimestamp(3, timestamp(before));

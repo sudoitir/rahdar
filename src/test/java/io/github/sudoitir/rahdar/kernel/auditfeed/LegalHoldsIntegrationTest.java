@@ -212,6 +212,27 @@ class LegalHoldsIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void theTimesOfAHoldAreInTheYearsOneTo9999() {
+        Instant first = Instant.parse("0001-01-01T00:00:00Z");
+        Instant last = Instant.parse("9999-12-31T23:59:59.999999Z");
+        for (Instant outside : List.of(first.minusNanos(1), last.plusNanos(1000), Instant.MIN, Instant.MAX)) {
+            for (AuditHold covers : List.of(
+                    new AuditHold(outside, null, null, null, ACTION, null, null),
+                    new AuditHold(null, outside, null, null, ACTION, null, null))) {
+                assertThatThrownBy(() -> holds.place(REASON, covers))
+                        .isInstanceOf(IllegalArgumentException.class)
+                        .hasMessageContaining("1 to 9999");
+            }
+        }
+        record("alice", null, null);
+
+        LegalHold hold = holds.place(REASON, new AuditHold(first, last, null, null, ACTION, null, null));
+
+        assertThat(holds.get(hold.id())).isEqualTo(hold);
+        assertThat(holds.covered(hold)).isEqualTo(new HeldRecords.Count(1, false));
+    }
+
+    @Test
     void theRecordsOfARemovedClusterCanBeHeld() {
         UUID removed = UUID.randomUUID();
         record("alice", removed, "old-cluster");
@@ -326,6 +347,14 @@ class LegalHoldsIntegrationTest extends PostgresIntegrationTest {
 
             assertThat(hold.records().username()).isEqualTo(account);
             assertThat(holds.covered(hold)).isEqualTo(new HeldRecords.Count(1, false));
+
+            // Records from when the account was spelled differently.
+            String before = account.toUpperCase(Locale.ROOT);
+            record(before + " [token: ci]", null, null);
+            LegalHold asTyped = holds.place(REASON, ofUser(before));
+            assertThat(asTyped.records().username()).isEqualTo(before);
+            assertThat(holds.covered(asTyped)).isEqualTo(new HeldRecords.Count(1, false));
+
             LegalHold nobody = holds.place(REASON, ofUser("Nobody-Here"));
             assertThat(nobody.records().username()).isEqualTo("Nobody-Here");
             assertThat(holds.covered(nobody)).isEqualTo(new HeldRecords.Count(0, false));

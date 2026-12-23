@@ -115,6 +115,13 @@ class MaintenanceIntegrationTest extends PostgresIntegrationTest {
         return windows.start(clusterId, new MaintenanceRequest(null, 60, pattern, "Upgrade of the brokers"));
     }
 
+    /** What fires on the cluster; the installation's own alerts are listed with it, and are not this test's. */
+    private List<AlertFiringView> firing() {
+        return alerts.firingNow(clusterId).stream()
+                .filter(f -> clusterId.equals(f.clusterId()))
+                .toList();
+    }
+
     private List<String> sent() {
         return jdbc.queryForList(
                 "SELECT t ->> 'kind' || ' ' || (t ->> 'subject') FROM alert_delivery d,"
@@ -129,7 +136,7 @@ class MaintenanceIntegrationTest extends PostgresIntegrationTest {
         waiting("orders.eu", 50);
         waiting("billing", 50);
 
-        assertThat(alerts.firingNow(clusterId))
+        assertThat(firing())
                 .hasSize(2)
                 .allSatisfy(f -> assertThat(f.heldSince()).isNotNull());
         waiting("billing", 0);
@@ -141,7 +148,7 @@ class MaintenanceIntegrationTest extends PostgresIntegrationTest {
         evaluator.sendHeld();
 
         assertThat(sent()).as("once").containsExactly("FIRED subscription:orders.eu");
-        assertThat(alerts.firingNow(clusterId))
+        assertThat(firing())
                 .singleElement()
                 .extracting(AlertFiringView::heldSince)
                 .isNull();
@@ -230,7 +237,7 @@ class MaintenanceIntegrationTest extends PostgresIntegrationTest {
         evaluator.sendHeld();
 
         assertThat(sent()).isEmpty();
-        assertThat(alerts.firingNow(clusterId)).isEmpty();
+        assertThat(firing()).isEmpty();
     }
 
     @Test

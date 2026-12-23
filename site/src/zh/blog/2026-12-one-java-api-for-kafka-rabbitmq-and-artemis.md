@@ -251,7 +251,7 @@ OpenBroker 不只用于管理。`cluster.transport()` 是一个消息客户端�
 
 ## 接下来 {#where-to-go-next}
 
-![构建在 OpenBroker 之上的 Rahdar 按系统展示集群：一个需要关注的 Artemis 集群及其原因，旁边是健康的 Kafka 和 RabbitMQ 集群](/blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis/dashboard-clusters-light.webp)
+![每个集群占一行，涵盖 Artemis、Kafka、RabbitMQ 与 ActiveMQ Classic：流入多少、在同一刻度上等待多少、流出多少、有几个节点应答，其中“6 个中的 5 个”以红色标出。下方是图表、其他积压以及发生过的事情。](/blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis/dashboard-clusters-light.webp)
 
 阅读 [OpenBroker README](https://github.com/sudoitir/openbroker) 和它的决策记录，或者看看在它之上构建的完整产品：Rahdar 把 Kafka、RabbitMQ 和 Artemis 集群放进同一个全局视图，[构建一个与 broker 无关的控制台的经验](/zh/blog/2026-12-lessons-building-a-broker-neutral-console)解释了它的术语为何如此。它的[快速开始](/zh/guide/quickstart)只需几分钟。
 

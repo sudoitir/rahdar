@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { Button } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
@@ -35,6 +35,7 @@ import { overviewHref, type OverviewLink } from '../../ui/overview/links.ts';
 import { OverviewAnchor } from '../../ui/overview/OverviewLink.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
+import { useDrawnOnce } from '../../ui/useDrawnOnce.ts';
 import { useClusterOverview, useNodeBacklogs, type ClusterOverviewView } from './api.ts';
 import { ClusterRoad } from './ClusterRoad.tsx';
 import classes from './ClusterOverview.module.css';
@@ -229,20 +230,6 @@ function NeedsYou({ clusterId, items }: Readonly<{ clusterId: string; items: Tro
 
 /** What the page takes while it loads. */
 const BLOCK = '48rem';
-
-/** How long the page waits for the lists that change its first lines before it draws without them, ms. */
-const PATIENCE = 1_500;
-
-/** True from the moment nothing loads, or patience ran out: the page is drawn once and does not move under the reader. */
-function useDrawnOnce(loading: boolean): boolean {
-  const [ready, setReady] = useState(!loading);
-  useEffect(() => {
-    if (ready) return undefined;
-    const timer = setTimeout(() => setReady(true), loading ? PATIENCE : 0);
-    return () => clearTimeout(timer);
-  }, [loading, ready]);
-  return ready || !loading;
-}
 
 function Loaded({ overview: read, name }: Readonly<{ overview: ClusterOverviewView; name: string }>) {
   const { clusterId, health, activity, attention, figures } = read;

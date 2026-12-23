@@ -9,7 +9,7 @@ import { DataTable, type Column } from '../../ui/table/index.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import type { SearchHistogramEvent, SearchPlan } from './api.ts';
 import { betweenTimePredicate } from './queryEdits.ts';
-import { formatAbsoluteRange, useSearchZone, type SearchZone } from './scopeLabels.ts';
+import { formatAbsoluteRange, timeZoneOf, useSearchZone, type SearchZone } from './scopeLabels.ts';
 import { writeClause } from './scopeWrite.ts';
 import classes from './HistogramBand.module.css';
 import { formatNumber } from '../../ui/number.ts';
@@ -61,7 +61,7 @@ export function tick(at: number, bucketMs: number, zone: SearchZone, spanMs = 0)
         ? { month: 'short', year: 'numeric' }
         : { day: 'numeric', month: 'short' }
       : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', ...(bucketMs < 60_000 ? { second: '2-digit' } : {}) };
-  return new Intl.DateTimeFormat('en-GB', { ...options, ...(zone === 'utc' ? { timeZone: 'UTC' } : {}) }).format(at);
+  return new Intl.DateTimeFormat('en-GB', { ...options, timeZone: timeZoneOf(zone) }).format(at);
 }
 
 /**

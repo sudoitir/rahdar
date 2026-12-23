@@ -4,6 +4,7 @@ import { IconArrowBackUp, IconListDetails } from '@tabler/icons-react';
 import { useParams } from '@tanstack/react-router';
 
 import { useActionHost } from '../../kernel/actions/hostContext.ts';
+import type { ListGap } from '../../kernel/api/paging.ts';
 import { useClusterSystem } from '../../kernel/shell/useClusterSystem.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
@@ -12,6 +13,7 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { DataTable } from '../../ui/table/index.ts';
+import { ClusterListGaps, ShortListEmpty } from '../clusters/index.ts';
 import { useDeadLetters, type DeadLetterSubscription } from './api.ts';
 import { BulkActionPreview } from './BulkActionPreview.tsx';
 import { deadLetterColumns, type DeadLetterRow } from './columns.ts';
@@ -42,7 +44,11 @@ function ReplayItem({
 }
 
 /** Why the grid has no rows: the broker's settings could not be read, or nothing is dead-lettered. */
-function DeadLettersEmpty({ destinations, available }: Readonly<{ destinations: string[]; available: boolean }>) {
+function DeadLettersEmpty({
+  gaps,
+  destinations,
+  available,
+}: Readonly<{ gaps: readonly ListGap[]; destinations: string[]; available: boolean }>) {
   if (!available) {
     return (
       <EmptyState
@@ -58,6 +64,7 @@ function DeadLettersEmpty({ destinations, available }: Readonly<{ destinations: 
       />
     );
   }
+  if (gaps.length > 0) return <ShortListEmpty gaps={gaps} nouns="dead-lettered messages" />;
   return (
     <EmptyState
       kind="empty"
@@ -92,6 +99,7 @@ function SubscriptionDeadLetters({ clusterId }: Readonly<{ clusterId: string }>)
   const columns = useMemo(() => deadLetterColumns(clusterId), [clusterId]);
 
   const destinations = dlq.data?.destinations;
+  const gaps = dlq.data?.gaps ?? [];
   // Flattened so each row is a subscription rather than a destination: one destination can hold hundreds.
   const rows = useMemo<DeadLetterRow[]>(
     () =>
@@ -108,6 +116,7 @@ function SubscriptionDeadLetters({ clusterId }: Readonly<{ clusterId: string }>)
         description="Subscriptions that hold messages the broker gave up on or let expire."
       />
 
+      <ClusterListGaps clusterId={clusterId} gaps={gaps} empty={dlq.isSuccess && rows.length === 0} />
       <DataTable
         label="Dead-letter subscriptions"
         storageKey="dead-letters"
@@ -137,6 +146,7 @@ function SubscriptionDeadLetters({ clusterId }: Readonly<{ clusterId: string }>)
         }}
         empty={
           <DeadLettersEmpty
+            gaps={gaps}
             destinations={(destinations ?? []).map((a) => a.name)}
             available={dlq.data?.settingsAvailable ?? true}
           />

@@ -86,13 +86,7 @@ public class AuditRetentionGuard {
      */
     public Plan plan() {
         List<AuditHold> holds = new ArrayList<>();
-        for (Holder holder : jdbc.query(
-                """
-                SELECT id, status FROM plugin_install
-                WHERE status <> ? AND coalesce((descriptor->'audit'->>'retentionHold')::boolean, false)
-                ORDER BY id""",
-                (rs, i) -> new Holder(rs.getString(1), PluginInstallStatus.fromDbValue(rs.getString(2))),
-                PluginInstallStatus.UNINSTALLED.dbValue())) {
+        for (Holder holder : holders()) {
             holds.addAll(holdsOf(holder));
         }
         return new Plan(
@@ -105,6 +99,34 @@ public class AuditRetentionGuard {
     /** Nothing that was written before this is kept for somebody who has not received it. */
     public Instant waitsSince() {
         return clock.instant().minus(settings.duration(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE));
+    }
+
+    /**
+     * How many active legal holds cover some of the time from {@code from} on and before {@code to}, whatever else they ask
+     * of a record.
+     *
+     * @throws AuditPurgeRefused when the legal holds cannot be read
+     */
+    public int legalHoldsOn(Instant from, Instant to) {
+        return (int) legalHolds().stream()
+                .filter(hold -> hold.from() == null || hold.from().isBefore(to))
+                .filter(hold -> hold.to() == null || !hold.to().isBefore(from))
+                .count();
+    }
+
+    /** Whether a plugin that may hold records back is installed, a disabled one included. It is not asked. */
+    public boolean pluginsMayHold() {
+        return !holders().isEmpty();
+    }
+
+    private List<Holder> holders() {
+        return jdbc.query(
+                """
+                SELECT id, status FROM plugin_install
+                WHERE status <> ? AND coalesce((descriptor->'audit'->>'retentionHold')::boolean, false)
+                ORDER BY id""",
+                (rs, i) -> new Holder(rs.getString(1), PluginInstallStatus.fromDbValue(rs.getString(2))),
+                PluginInstallStatus.UNINSTALLED.dbValue());
     }
 
     private List<AuditHold> legalHolds() {

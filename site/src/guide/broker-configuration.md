@@ -116,7 +116,7 @@ management API accepts at runtime. The **Recommended** tab turns those into a
 declaration you can apply, instead of a snippet you have to go and paste
 (ADR-0068).
 
-![The Recommended tab: two settings Rahdar can apply, each shown as the whole entry the node runs today with the recommended keys in bold above the keys the write also carries](/img/readme/config-recommended-light.webp)
+![The Recommended tab: two settings Rahdar can apply, each with the keys it changes and a link to the 16 keys it keeps as they are, and below them what still needs an edit of broker.xml](/img/readme/config-recommended-light.webp)
 
 Three are appliable today — returning whole message bodies to Rahdar
 (`management-message-attribute-size-limit`), slow-consumer detection, and the
@@ -185,7 +185,7 @@ setting, one divert — on every targeted node. Everything else the cluster has
 pending stays pending, and the plan hash the confirmation covers is the hash of
 the narrowed plan, so what you confirm is exactly what runs (ADR-0087).
 
-![A plan on one node: the sticky summary bar, a High hazard with its acknowledgement, and the step read as a diff — the two keys that move above the keys the write also carries](/img/config-plan.png)
+![A plan for the live nodes: the summary bar, a High hazard on each node with its acknowledgement, and the first step read as a diff, with the two keys that change above the keys the write also carries](/img/config-plan.webp)
 
 **Hazards** are classified before any write. The High ones must each be
 acknowledged, by id, on the plan:

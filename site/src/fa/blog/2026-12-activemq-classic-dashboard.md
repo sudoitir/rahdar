@@ -43,9 +43,9 @@ nodeای که حدّی گزارش نمی‌کند قاعده‌اش را ساک�
 
 کلاستر Classic روی همان [Overview](/fa/guide/cluster-overview) باز می‌شود که Artemis، Kafka و RabbitMQ: یک حکم سلامت، آنچه اول به توجه نیاز دارد، اعداد کلیدی، فعالیت اخیر و nodeها. هر عدد می‌گوید دقیق است، تخمین، گزارش‌نشده، پنهان یا ناموجود، و هرگز به این دلیل 0 نمی‌خواند که خوانده نشده است.
 
-![چیدمان Overview در Rahdar، اینجا روی یک کلاستر Artemis با یک node از کار افتاده: حکم، موارد باز، و اعداد کلیدی خوانده‌شده از 5 node از 7 و علامت‌خورده به‌عنوان کران پایین. کلاستر Classic روی همین چیدمان باز می‌شود.](/blog/2026-12-activemq-classic-dashboard/overview-light.webp)
+![نمای کلی یک کلاستر Artemis با یک نود از کار افتاده: دست‌کم ۷۹٬۸۹۶ پیام منتظر، خوانده‌شده از ۵ نود از ۶، backlog هر نود live، نود standby که پاسخ نمی‌دهد، و سه صفی که به کسی نیاز دارند.](/blog/2026-12-activemq-classic-dashboard/overview-light.webp)
 
-روی [Dashboard](/fa/guide/dashboard) سطح estate، کلاستر Classic کنار بقیه است، با backlog، پیام‌های در حال پردازش، consumerها، dead letterها و هشدارهای فعالش در همان ستون‌ها. Dashboard از چیزی خوانده می‌شود که Rahdar از قبل ذخیره کرده، پس باز کردنش درخواستی به broker نمی‌فرستد.
+روی [Dashboard](/fa/guide/dashboard) سطح estate، کلاستر Classic یک خط کنار بقیه است، با آنچه می‌رسد، منتظر است و می‌رود، روی همان مقیاس. Dashboard از چیزی خوانده می‌شود که Rahdar از قبل ذخیره کرده، پس باز کردنش درخواستی به broker نمی‌فرستد.
 
 ## پیام‌ها، dead letterها و جست‌وجو {#messages-dead-letters-and-search}
 
@@ -55,7 +55,7 @@ Classic از ابتدای صف تا `maxBrowsePageSize` آن مرور می‌ک�
 
 صف‌های Classic همراه بقیهٔ estate در [جست‌وجوی پیام](/fa/guide/message-search) جست‌وجو می‌شوند. Classic با selector فیلتر می‌کند (اولویت، زمان، headerها، ویژگی‌های برنامه) و بدنه را نمی‌بیند، پس شرط روی بدنه یک scan از چیزی است که مرور برمی‌گرداند. صفی که بلندتر از آن است همین را می‌گوید و capture را پیشنهاد می‌کند. [Capture](/fa/guide/message-capture) روی Classic لازم دارد broker صف‌ها را روی topicها mirror کند (`useMirroredQueues="true"`)؛ وقتی topic آینه نیست، Rahdar رد می‌کند و `activemq.xml` دقیقی را که باید اضافه شود نشان می‌دهد.
 
-![جست‌وجوی پیام در Rahdar: یک پرس‌وجو روی صف‌ها و topicهای shop.orders در Artemis، ActiveMQ Classic، Kafka و RabbitMQ، پاسخ هر کلاستر، و موارد یافت‌شده با کلاستر خودشان](/blog/2026-12-activemq-classic-dashboard/message-search-light.webp)
+![Message search روی همهٔ کلاسترها: یک کوئری روی هر چیزی که نامش orders است، پاسخ هر کلاستر، نتایج در طول زمان با رنگی برای هر کلاستر، و پیام‌های Artemis و Kafka در یک فهرست همراه با متنشان.](/blog/2026-12-activemq-classic-dashboard/message-search-light.webp)
 
 ## انتقال یک backlog به Artemis {#moving-a-backlog-to-artemis}
 

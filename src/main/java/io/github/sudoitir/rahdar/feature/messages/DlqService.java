@@ -24,6 +24,8 @@ import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
@@ -68,6 +70,7 @@ public class DlqService {
     private final DeadLetterConventions conventions;
     private final DeadLetterExclusions deadLetterExclusions;
     private final DeadLetterProbes probes;
+    private final ListGaps gaps;
 
     /** How many rows have their depth read from the brokers in one view; the rest show it as not known. */
     private static final int DEPTH_READS = 200;
@@ -96,7 +99,8 @@ public class DlqService {
         ResourceFilter readableAddresses = permissions.filter(clusterId, ResourceType.DESTINATION);
 
         Map<UUID, String> nodeNames = new LinkedHashMap<>();
-        brokerNodes.nodes(clusterId).forEach(n -> nodeNames.put(n.getId(), n.getName()));
+        List<ClusterNode> nodes = brokerNodes.nodes(clusterId);
+        nodes.forEach(n -> nodeNames.put(n.getId(), n.getName()));
         List<QueueSnapshot> all = queueSnapshots.forCluster(clusterId);
         List<KindInfo> kinds = clusterKinds.registered(clusterId);
         if (kinds.isEmpty()) {
@@ -190,7 +194,18 @@ public class DlqService {
                         match.origin()));
             }
         }
-        return new DeadLetterView(destinations, true, naming);
+        // A dead-letter topic is found by its own name, a dead-letter queue among the subscriptions, which are stored
+        // node by node.
+        return new DeadLetterView(
+                destinations,
+                true,
+                naming,
+                log
+                        ? gaps.of(clusterId, ResourceClass.DESTINATION.name())
+                        : gaps.of(
+                                clusterId,
+                                ResourceClass.SUBSCRIPTION.name(),
+                                ListGaps.notRead(nodes, ListGaps.words(kinds, ResourceClass.SUBSCRIPTION))));
     }
 
     /** The records in a log destination, from its partitions' bounds; null when not a log or not readable now. */

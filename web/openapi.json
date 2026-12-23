@@ -50219,7 +50219,7 @@
           },
           "username" : {
             "type" : [ "string", "null" ],
-            "description" : "Who acted, also with an API token. The spelling of an account is corrected."
+            "description" : "Who acted, also with an API token. When no record has this spelling, that of the account is used."
           },
           "action" : {
             "type" : [ "string", "null" ]
@@ -61838,12 +61838,17 @@
             "format" : "int64",
             "description" : "Its size on disk, indexes included."
           },
+          "legalHolds" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many active legal holds cover some of its time. Keep the table while there is one."
+          },
           "removeStatement" : {
-            "type" : "string",
-            "description" : "The SQL statement that removes it, for whoever knows that nobody needs it."
+            "type" : [ "string", "null" ],
+            "description" : "The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal hold covers some of its time, or a plugin is installed that may hold its records."
           }
         },
-        "required" : [ "bytes", "name", "removeStatement" ]
+        "required" : [ "bytes", "legalHolds", "name" ]
       },
       "StoreView" : {
         "type" : "object",
@@ -64038,16 +64043,17 @@
             "type" : [ "string", "null" ]
           },
           "queues" : {
-            "type" : "integer",
-            "format" : "int64"
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Null when the cluster's account may not see what the virtual host holds."
           },
           "messages" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64",
-            "description" : "Messages ready in its queues, an estimate."
+            "description" : "Messages ready in its queues, an estimate; null as queues is."
           }
         },
-        "required" : [ "description", "messages", "name", "queues", "tags" ]
+        "required" : [ "description", "name", "tags" ]
       },
       "VhostPage" : {
         "type" : "object",
@@ -64060,7 +64066,7 @@
           },
           "countsComplete" : {
             "type" : "boolean",
-            "description" : "Whether the counts cover every queue; false when the read was cut short."
+            "description" : "Whether the counts cover every queue the account may see; false when the read was cut short."
           },
           "pageSize" : {
             "type" : "integer",
@@ -64072,6 +64078,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why some counts are null. Every virtual host is listed. Absent when all are known.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "countsComplete", "data", "hasNext", "pageSize" ]
@@ -64178,6 +64191,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "available", "data", "hasNext", "pageSize" ]
@@ -64378,6 +64398,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "available", "data", "hasNext", "pageSize" ]
@@ -66710,6 +66737,13 @@
               "type" : "null"
             } ],
             "description" : "Null on a system without dead-letter topics."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "destinations", "settingsAvailable" ]

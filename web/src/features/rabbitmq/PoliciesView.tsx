@@ -18,6 +18,8 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
+import { gapsOf } from '../../kernel/api/paging.ts';
+import { ClusterListGaps, ShortListEmpty } from '../clusters/index.ts';
 import { op, seg, useChange, usePolicies, type Policy, type PolicyPreview } from './api.ts';
 import { ChangeDialog } from './ChangeDialog.tsx';
 import { useWriteGate } from './gate.ts';
@@ -358,6 +360,7 @@ export function PoliciesView() {
     op(clusterId, 'DELETE', `policies/${seg(p.vhost)}/${seg(p.name)}`),
   );
   const rows = policies.data?.pages.flatMap((p) => p.data) ?? [];
+  const gaps = gapsOf(policies.data?.pages);
   const { start: startClear } = clear;
   const defaultVhost = search.vhost;
   const open = useCallback(
@@ -400,6 +403,7 @@ export function PoliciesView() {
           </PermissionGate>
         }
       />
+      <ClusterListGaps clusterId={clusterId} gaps={gaps} empty={policies.isSuccess && rows.length === 0} />
       <DataTable
         label="Policies"
         storageKey="rabbitmq.policies"
@@ -412,11 +416,15 @@ export function PoliciesView() {
           policies.isError ? <ErrorState error={policies.error} onRetry={() => void policies.refetch()} /> : undefined
         }
         empty={
-          <EmptyState
-            kind="empty"
-            title="No policies"
-            description="A policy sets queue arguments, such as a length limit or a dead-letter exchange, for every name that matches."
-          />
+          gaps.length > 0 ? (
+            <ShortListEmpty gaps={gaps} nouns="policies" />
+          ) : (
+            <EmptyState
+              kind="empty"
+              title="No policies"
+              description="A policy sets queue arguments, such as a length limit or a dead-letter exchange, for every name that matches."
+            />
+          )
         }
       />
       <PolicyDialog

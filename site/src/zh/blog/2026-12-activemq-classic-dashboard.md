@@ -43,9 +43,9 @@ ActiveMQ Classic 的每个 broker 都自带一个 web 控制台，地址是 `htt
 
 Classic 集群打开到的[概览](/zh/guide/cluster-overview)与 Artemis、Kafka 和 RabbitMQ 相同：一个健康结论、最需要关注的事项、关键数据、最近的活动和节点。每个数字都会说明它是精确值、估算值、未上报、被隐藏还是不可用，绝不会因为读不到而显示为 0。
 
-![Rahdar 中的概览布局，这里以一个有一个节点宕机的 Artemis 集群为例：结论、未解决事项，以及从 7 个节点中的 5 个读取并标为下限的关键数据。Classic 集群打开到相同的布局。](/blog/2026-12-activemq-classic-dashboard/overview-light.webp)
+![一个 Artemis 集群的概览，其中一个节点宕机：至少有 79,896 条消息在等待，读取自 6 个节点中的 5 个；每个 live 节点的积压、没有应答的备用节点，以及三个需要处理的队列。](/blog/2026-12-activemq-classic-dashboard/overview-light.webp)
 
-在全局[仪表盘](/zh/guide/dashboard)上，Classic 集群与其他集群并排，它的积压、在途消息、consumer、死信和正在触发的告警出现在相同的列中。仪表盘读取的是 Rahdar 已经存下的数据，所以打开它不会向 broker 发送任何请求。
+在全局[仪表盘](/zh/guide/dashboard)上，Classic 集群与其他集群并排，各占一行，流入、等待与流出的消息画在同一刻度上。仪表盘读取的是 Rahdar 已经存下的数据，所以打开它不会向 broker 发送任何请求。
 
 ## 消息、死信与搜索 {#messages-dead-letters-and-search}
 
@@ -55,7 +55,7 @@ Classic 从队列头部开始浏览，最多到它的 `maxBrowsePageSize`。当�
 
 Classic 队列与整个全局一起在[消息搜索](/zh/guide/message-search)中搜索。Classic 通过 selector（优先级、时间、header、应用属性）过滤，看不到消息体，所以针对消息体的条件是对一次浏览所返回内容的扫描。比这更长的队列会这样说明，并建议使用采集。Classic 上的[采集](/zh/guide/message-capture)需要 broker 把队列镜像到 topic（`useMirroredQueues="true"`）；当镜像 topic 缺失时，Rahdar 会拒绝，并显示需要添加的确切 `activemq.xml`。
 
-![Rahdar 中的消息搜索：对 Artemis、ActiveMQ Classic、Kafka 和 RabbitMQ 的 shop.orders 队列和 topic 的一次查询，每个集群的应答，以及带有所属集群的匹配结果](/blog/2026-12-activemq-classic-dashboard/message-search-light.webp)
+![跨所有集群的 Message search：对所有名为 orders 的对象执行一次查询，显示每个集群的应答、按集群着色的匹配随时间分布，以及 Artemis 与 Kafka 的消息及其正文组成的同一个列表。](/blog/2026-12-activemq-classic-dashboard/message-search-light.webp)
 
 ## 把积压迁移到 Artemis {#moving-a-backlog-to-artemis}
 

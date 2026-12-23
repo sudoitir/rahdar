@@ -65,7 +65,7 @@ stated — an absence of evidence is not evidence of absence.
 
 | The Dashboard | Clusters by system |
 |---|---|
-| ![The Dashboard: what is wrong first, then the backlogs that need someone, every cluster with what arrives, waits and leaves, and the charts over time](/img/readme/dashboard-light.webp) | ![The clusters grouped by system, the one that needs attention first with its cause, then the top backlogs and stalled subscriptions](/img/readme/dashboard-clusters-light.webp) |
+| ![The Dashboard: the node artemis-b2 has not answered for 7 minutes, 61,218 messages wait in ledger.postings and grow by 143 a second, and four clusters on Artemis, Kafka, RabbitMQ and ActiveMQ Classic each show what arrives, waits and leaves.](/img/readme/dashboard-light.webp) | ![Every cluster on one line, on Artemis, Kafka, RabbitMQ and ActiveMQ Classic: what arrives, what waits on one scale, what leaves and how many nodes answer, with 5 of 6 in red. Below, the charts, the other backlogs and what happened.](/img/readme/dashboard-clusters-light.webp) |
 
 ## Next
 

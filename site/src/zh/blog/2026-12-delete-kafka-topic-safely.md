@@ -53,7 +53,7 @@ for g in $(bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --list
 done | grep -w my_topic_name
 ~~~
 
-![Rahdar 中一个 Kafka consumer group 的页面：类型、状态、成员，以及每个分区的 lag、已提交 offset 和 end offset](/blog/2026-12-delete-kafka-topic-safely/kafka-group-light.webp)
+![Kafka 消费者组的页面：类型、状态、成员，以及每个分区的 lag、已提交偏移量和末尾偏移量，最慢的排在最前](/blog/2026-12-delete-kafka-topic-safely/kafka-group-light.webp)
 
 每一行都是一个在该 topic 某个分区上有已提交 offset 的 group。没有活跃成员的 group 也可能是一个每周跑一次的批处理任务。别想当然，先问清楚。
 

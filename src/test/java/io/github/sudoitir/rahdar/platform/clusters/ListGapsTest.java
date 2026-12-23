@@ -15,6 +15,8 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException.Kind;
 import io.github.sudoitir.rahdar.platform.broker.ListVisibility.Hidden;
 import io.github.sudoitir.rahdar.platform.broker.ManagementUrlProblem;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import tools.jackson.databind.json.JsonMapper;
@@ -61,6 +63,21 @@ class ListGapsTest {
                     assertThat(gap.snippet()).isNull();
                 });
         assertThat(gaps.of(CLUSTER, "CONSUMER")).isEmpty();
+    }
+
+    @Test
+    void severalClustersAreToldTogetherAndEachAsTheCallerMaySeeIt() {
+        UUID other = UUID.randomUUID();
+        mayReadTheCluster(true);
+        when(store.gaps(Set.of(CLUSTER, other)))
+                .thenReturn(Map.of(other, List.of(new Hidden(List.of("SUBSCRIPTION"), TOPICS))));
+
+        Map<UUID, List<ListGap>> told = gaps.of(Map.of(CLUSTER, List.of(SILENT), other, List.of()), "SUBSCRIPTION");
+
+        assertThat(told.get(CLUSTER)).containsExactly(SILENT);
+        assertThat(told.get(other))
+                .singleElement()
+                .satisfies(gap -> assertThat(gap.reason()).contains("may be incomplete"));
     }
 
     @Test

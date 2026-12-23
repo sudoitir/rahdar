@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.kernel.lifecycle.partition.Grain;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionInUseException;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionSpec;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PeriodHolds;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Duration;
@@ -19,6 +20,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementSetter;
 import org.springframework.stereotype.Component;
@@ -48,7 +50,7 @@ import org.springframework.stereotype.Component;
  */
 @Component
 @Slf4j
-class AuditStore implements ManagedStore, HousekeepingContributor, HoldsBack {
+class AuditStore implements ManagedStore, HousekeepingContributor, HoldsBack, PeriodHolds {
 
     static final String ID = "audit";
 
@@ -93,10 +95,23 @@ class AuditStore implements ManagedStore, HousekeepingContributor, HoldsBack {
 
     private volatile Instant noDropBefore = Instant.EPOCH;
 
+    /** The same for a month whose interrupted drop could not be settled. There is at most one at a time. */
+    private volatile Instant noSettlingBefore = Instant.EPOCH;
+
     AuditStore(JdbcTemplate jdbc, AuditRetentionGuard guard, PartitionDrops drops) {
         this.jdbc = jdbc;
         this.guard = guard;
         this.drops = drops;
+    }
+
+    @Override
+    public String table() {
+        return TABLE;
+    }
+
+    @Override
+    public Held on(Instant from, Instant to) {
+        return new Held(guard.legalHoldsOn(from, to), guard.pluginsMayHold());
     }
 
     @Override
@@ -193,23 +208,35 @@ class AuditStore implements ManagedStore, HousekeepingContributor, HoldsBack {
      * A month that an earlier release began to drop and did not finish. It has been out of every query since. One with a
      * row that is not {@link #ELIGIBLE}, because of a hold for example, becomes a month of the trail again. Any other is
      * dropped; its gaps were recorded when the drop began. When a legal hold was placed or released since it was looked
-     * through, it waits for the next batch or run.
+     * through, it waits for the next batch or run. When it cannot be settled at all, the other months and the batches go on.
      */
     private long settleInterrupted(Instant cutoff, Plan plan) {
+        if (Instant.now().isBefore(noSettlingBefore)) {
+            return 0;
+        }
         long dropped = 0;
         for (String month : drops.interrupted(PARTITIONS)) {
-            boolean keep = keepsAny(month, cutoff, plan);
-            long rows = keep ? 0 : count(month);
-            boolean settled = unlessThePlanChanged(plan, () -> {
-                if (keep) {
-                    drops.undoDrop(PARTITIONS, month);
-                } else {
-                    drops.finishDrop(PARTITIONS, month);
-                }
-            });
-            dropped += settled ? rows : 0;
+            try {
+                dropped += settle(month, cutoff, plan);
+            } catch (DataAccessException e) {
+                noSettlingBefore = Instant.now().plus(DROP_AGAIN);
+                log.warn("Could not settle the interrupted drop of {}; a later run tries again", month, e);
+            }
         }
         return dropped;
+    }
+
+    /** The rows that were dropped with {@code month}. */
+    private long settle(String month, Instant cutoff, Plan plan) {
+        if (keepsAny(month, cutoff, plan)) {
+            // It deletes nothing, so legal holds need not wait for it.
+            if (!drops.putBack(PARTITIONS, month)) {
+                noSettlingBefore = Instant.now().plus(DROP_AGAIN);
+            }
+            return 0;
+        }
+        long rows = count(month);
+        return unlessThePlanChanged(plan, () -> drops.dropWithin(PARTITIONS, month)) ? rows : 0;
     }
 
     /**

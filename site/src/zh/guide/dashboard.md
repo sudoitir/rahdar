@@ -13,7 +13,7 @@ description: "在一个页面查看所有 Kafka、RabbitMQ 和 Artemis 集群中
 
 ## 页面开头 {#what-it-opens-with}
 
-开头一句话先说最严重的问题：先是严重状态的集群（例如 split brain），再是无应答的节点，然后是订阅。“payments-b2 has not answered for 7 min”是精确时间。“for at least 7 min”表示 Rahdar 发现节点无应答时，没有看到它何时开始。点击名称会打开该去查看的位置。
+开头一句话先说最严重的问题：先是严重状态的集群（例如 split brain），再是无应答的节点，然后是订阅。“artemis-b2 has not answered for 7 min”是精确时间。“for at least 7 min”表示 Rahdar 发现节点无应答时，没有看到它何时开始。点击名称会打开该去查看的位置。
 
 只有读取完所有集群并且都正常时，才会显示“All 4 clusters are healthy.”。读取失败、对你隐藏或被略去的内容，会用小字写在这句话下面。
 

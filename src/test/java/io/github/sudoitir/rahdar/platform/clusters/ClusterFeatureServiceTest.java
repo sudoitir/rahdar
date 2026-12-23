@@ -23,6 +23,7 @@ import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
 import io.github.sudoitir.rahdar.platform.broker.ListVisibility;
+import io.github.sudoitir.rahdar.platform.broker.ListVisibility.Found;
 import io.github.sudoitir.rahdar.platform.broker.ListVisibility.Hidden;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService.Cause;
@@ -359,7 +360,7 @@ class ClusterFeatureServiceTest {
 
     private void hasListVisibility(List<Hidden> hidden) {
         when(extensions.forCluster(cluster, ListVisibility.class)).thenReturn(Optional.of(visibility));
-        when(visibility.find(cluster)).thenReturn(hidden);
+        when(visibility.find(cluster)).thenReturn(new Found(hidden));
         when(store.account(cluster)).thenReturn("digest");
         storedLedger(FeatureState.AVAILABLE, false);
         reads(FeatureState.AVAILABLE, true);
@@ -383,6 +384,28 @@ class ClusterFeatureServiceTest {
 
         Optional<Look> found = Optional.of(new Look("digest", List.of(topics)));
         assertThat(looks()).containsExactly(found, Optional.empty(), found);
+    }
+
+    @Test
+    void whatASilentNodeHidesStandsUntilItAnswersAndTheClusterIsAskedAgain() {
+        UUID one = UUID.randomUUID();
+        UUID two = UUID.randomUUID();
+        Hidden before = new Hidden(List.of("ROUTE"), ListGap.missing("5 routes on broker-1"), one);
+        Hidden now = new Hidden(List.of("ROUTE"), ListGap.missing("1 route on broker-1"), one);
+        Hidden silent = new Hidden(List.of("ROUTE"), ListGap.missing("5 routes on broker-2"), two);
+        hasListVisibility(List.of());
+        when(store.gaps(cluster)).thenReturn(List.of(before, silent));
+        when(visibility.find(cluster)).thenReturn(new Found(List.of(now), Set.of(two)), new Found(List.of(now)));
+
+        service.assess(cluster, Cause.PERIODIC);
+        service.assess(cluster, Cause.PERIODIC);
+        service.assess(cluster, Cause.PERIODIC);
+
+        assertThat(looks())
+                .containsExactly(
+                        Optional.of(new Look("digest", List.of(now, silent))),
+                        Optional.of(new Look("digest", List.of(now))),
+                        Optional.empty());
     }
 
     @Test
