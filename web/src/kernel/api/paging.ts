@@ -74,6 +74,8 @@ export interface ResourceParams {
   sort?: string;
   page?: number;
   size?: number;
+  /** Subscriptions an operator marked with how many messages may wait without consumers. */
+  marked?: boolean;
 }
 
 export function resourceSearch(params: ResourceParams): string {
@@ -82,6 +84,7 @@ export function resourceSearch(params: ResourceParams): string {
   if (params.sort) sp.set('sort', params.sort);
   if (params.page && params.page > 1) sp.set('page', String(params.page));
   if (params.size) sp.set('size', String(params.size));
+  if (params.marked) sp.set('marked', 'true');
   const s = sp.toString();
   return s ? `?${s}` : '';
 }

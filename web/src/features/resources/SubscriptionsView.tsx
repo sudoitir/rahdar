@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useRef } from 'react';
 import { featureGate } from '../../kernel/auth/featureGate.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
-import { Button, Group, Text, TextInput } from '@mantine/core';
+import { Button, Chip, Group, Text, TextInput } from '@mantine/core';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
 import type { ListGap } from '../../kernel/api/paging.ts';
@@ -115,6 +115,7 @@ function SubscriptionsEmpty({
   clusterId,
   gaps,
   filterText,
+  marked,
   unreachable,
   reach,
   createGate,
@@ -127,6 +128,8 @@ function SubscriptionsEmpty({
   clusterId: string;
   gaps: readonly ListGap[];
   filterText: string;
+  /** Only the marked ones are asked for. */
+  marked: boolean;
   unreachable: string[];
   /** How the caller reaches subscriptions on this cluster; a team member sees only theirs, and may see none. */
   reach: 'grant' | 'teams' | 'none' | 'unknown';
@@ -141,6 +144,16 @@ function SubscriptionsEmpty({
   onCreate: () => void;
 }>) {
   const Many = many.charAt(0).toUpperCase() + many.slice(1);
+  if (marked && !filterText) {
+    return (
+      <EmptyState
+        kind="filtered"
+        title={`No ${one} is marked`}
+        description={`Clear the filter to see every ${one}.`}
+        onClearFilters={onClearFilter}
+      />
+    );
+  }
   if (filterText) {
     return (
       <EmptyState
@@ -222,7 +235,12 @@ function SubscriptionsEmpty({
  * subscriptions, and carrying picks across it would act on subscriptions the operator can no longer see.
  * Picks are keyed by row, holding the subscription name the bulk actions need.
  */
-function useSubscriptionSelection(rows: SubscriptionView[], total: number, q: string | undefined) {
+function useSubscriptionSelection(
+  rows: SubscriptionView[],
+  total: number,
+  q: string | undefined,
+  marked: boolean | undefined,
+) {
   const [picked, setPicked] = useState<Map<string, string>>(new Map());
   const [allMatching, setAllMatching] = useState(false);
   const clearSelection = () => {
@@ -232,7 +250,7 @@ function useSubscriptionSelection(rows: SubscriptionView[], total: number, q: st
   useEffect(() => {
     setPicked(new Map());
     setAllMatching(false);
-  }, [q]);
+  }, [q, marked]);
   // "All matching" is a filter, not a list of ids: the subscriptions on the other pages were never loaded.
   // Changing any one row turns it back into ids, starting from this page.
   const pageIds = () => new Map(rows.map((r) => [rowKey(r), r.id]));
@@ -291,7 +309,7 @@ export function SubscriptionsView() {
   const filter = useUrlFilter(search.q, (q) => setSearch({ q, page: undefined }));
 
   const sort = search.sort ?? DEFAULT_SORT;
-  const params = { q: search.q, sort, page, size: PAGE_SIZE };
+  const params = { q: search.q, sort, page, size: PAGE_SIZE, marked: search.marked };
   const query = useSubscriptions(clusterId, params);
 
   // The open subscription is an address, not a copy: held as its id and looked up in the
@@ -433,7 +451,7 @@ export function SubscriptionsView() {
     pageAllPicked,
     matching,
     selection,
-  } = useSubscriptionSelection(rows, total, search.q);
+  } = useSubscriptionSelection(rows, total, search.q, search.marked);
 
   return (
     <Page fill>
@@ -495,7 +513,8 @@ export function SubscriptionsView() {
                     total={total}
                     matching={matching}
                     allMatching={allMatching}
-                    canSelectAll={!allMatching && pageAllPicked && total > rows.length}
+                    // "All matching" is sent as the text of the filter, which does not say that only marked ones are meant.
+                    canSelectAll={!allMatching && !search.marked && pageAllPicked && total > rows.length}
                     onSelectAll={() => setAllMatching(true)}
                     onClear={clearSelection}
                     one={one}
@@ -522,6 +541,16 @@ export function SubscriptionsView() {
                       w="16rem"
                       size="xs"
                     />
+                    {search.marked || listed.some((r) => r.quietMark) ? (
+                      <Chip
+                        size="xs"
+                        variant="outline"
+                        checked={search.marked ?? false}
+                        onChange={(on) => setSearch({ marked: on || undefined, page: undefined })}
+                      >
+                        Marked
+                      </Chip>
+                    ) : null}
                   </div>
                 ),
               // Not before the first page lands: a count while loading would claim there are none.
@@ -534,7 +563,7 @@ export function SubscriptionsView() {
                   ) : null}
                   {query.data && total > PAGE_SIZE ? (
                     <Pager page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} label={many} />
-                  ) : query.data && search.q ? (
+                  ) : query.data && (search.q || search.marked) ? (
                     <Text size="xs" c="dimmed" aria-live="polite">
                       {`${formatNumber(total)} found`}
                     </Text>
@@ -569,13 +598,17 @@ export function SubscriptionsView() {
                 clusterId={clusterId}
                 gaps={gaps}
                 filterText={search.q ?? ''}
+                marked={search.marked ?? false}
                 unreachable={unreachable}
                 reach={reach('subscription:read', clusterId)}
                 createGate={mayCreate ? createGate : null}
                 one={one}
                 many={many}
                 kafka={kafka}
-                onClearFilter={filter.clear}
+                onClearFilter={() => {
+                  if (search.marked) setSearch({ marked: undefined, page: undefined });
+                  if (search.q) filter.clear();
+                }}
                 onCreate={() => setCreateOpen(true)}
               />
             }

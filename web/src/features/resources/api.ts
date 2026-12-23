@@ -33,6 +33,7 @@ export type CreateSubscriptionRequest = Schemas['CreateSubscriptionRequest'];
 export type LifecycleOutcomeView = Schemas['LifecycleOutcomeView'];
 export type SubscriptionConfiguration = Schemas['SubscriptionConfiguration'];
 export type SubscriptionView = Schemas['SubscriptionView'];
+export type QuietMark = Schemas['QuietMarkView'];
 export type UpdateResourceRequest = Schemas['UpdateResourceRequest'];
 
 /** The name of the destination a subscription is bound to; empty when it is bound to none (an ActiveMQ Classic queue). */
@@ -272,6 +273,23 @@ export function useSetSubscriptionPaused(clusterId: string, subscriptionId: stri
       { method: 'POST' },
     ),
   );
+}
+
+/** What an operator says of a subscription nobody consumes; `null` takes it back. It touches nothing on a broker. */
+export function useQuietMark(clusterId: string, subscriptionId: string) {
+  const qc = useQueryClient();
+  return useMutation<QuietMark | undefined, ApiError, Schemas['QuietMarkRequest'] | null>({
+    mutationFn: (mark) =>
+      request(
+        `${lifecycleBase(clusterId)}${resourcePath(subscriptionId).replace('/resources/', '/subscriptions/')}/quiet-mark`,
+        mark ? { method: 'PUT', body: JSON.stringify(mark) } : { method: 'DELETE' },
+      ),
+    // What a queue without consumers means is said on every page of its cluster and on the Dashboard.
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: clusterKey(clusterId) });
+      void qc.invalidateQueries({ queryKey: ['estate'] });
+    },
+  });
 }
 
 export function useResetSubscriptionCounter(clusterId: string, subscriptionId: string) {

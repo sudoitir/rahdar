@@ -37536,6 +37536,8 @@ export interface operations {
                 sort?: string;
                 page?: number;
                 size?: number;
+                /** @description True for the subscriptions an operator marked with how many messages may wait without consumers, false for the others. */
+                marked?: boolean;
             };
             header?: never;
             path: {

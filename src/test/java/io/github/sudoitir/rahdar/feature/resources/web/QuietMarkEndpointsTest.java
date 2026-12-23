@@ -217,6 +217,13 @@ class QuietMarkEndpointsTest extends PostgresIntegrationTest {
                     .andExpect(jsonPath(row + ".id").value(CLASSIC + "/" + THERE))
                     .andExpect(jsonPath(row + ".quietMark").value(Matchers.nullValue()));
         }
+        // The list draws its lanes from here, so both keep the same rows.
+        mvc.perform(get(base + "/consumer-health").param("marked", "true"))
+                .andExpect(jsonPath("$.count").value(1))
+                .andExpect(jsonPath("$.data[0].subscription").value(CLASSIC + "/" + HERE));
+        mvc.perform(get(base + "/consumer-health").param("marked", "false"))
+                .andExpect(jsonPath("$.count").value(1))
+                .andExpect(jsonPath("$.data[0].subscription").value(CLASSIC + "/" + THERE));
     }
 
     @Test
