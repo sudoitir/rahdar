@@ -10,9 +10,9 @@ import {
 } from 'react';
 import { Button, Group, Modal, Stack, Text, useMantineTheme } from '@mantine/core';
 import { useReducedMotion } from '@mantine/hooks';
-import { notifications } from '@mantine/notifications';
 import { Link } from '@tanstack/react-router';
 
+import { notify } from '../../ui/notify.ts';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { HostContext } from './hostContext.ts';
 import type { ActionHost, HostedDialogProps } from './types.ts';
@@ -141,14 +141,7 @@ export function ActionHostProvider({ children }: Readonly<{ children: ReactNode 
       open,
       explain: (verdict, what, options) => open(Explanation, { what, verdict }, options),
       copy: (text, what) => {
-        const done = (message: string, failed = false) =>
-          notifications.show({
-            message,
-            autoClose: failed ? 6000 : 2500,
-            color: failed ? 'red' : undefined,
-            // Polite, not an alert: a copy is a confirmation, not an interruption.
-            role: 'status',
-          });
+        const done = (message: string, failed = false) => notify.copied({ message, failed });
         if (!navigator.clipboard) {
           done(`The browser does not allow copying here. Select the ${what} and copy it by hand.`, true);
           return;

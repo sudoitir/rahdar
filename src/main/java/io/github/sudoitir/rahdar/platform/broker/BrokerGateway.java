@@ -34,6 +34,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 import java.util.function.UnaryOperator;
 import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
@@ -184,6 +185,28 @@ public class BrokerGateway implements DisposableBean {
                 bundle.map(b -> tls(true, b.name(), b.verifyHostname())).orElseGet(TlsProvider::none);
         requireAllowed(spec);
         return drivers.verify(new ConnectRequest(system, spec, credentials, options(null, system, clusterTls)));
+    }
+
+    /**
+     * Asks {@code question} of a cluster that is not registered, over a connection that is closed again. {@code dialed}
+     * are the further URLs the driver may call to answer, by the name of their field; the endpoint policy decides on
+     * each before anything is contacted.
+     */
+    public <T> T ask(
+            String system,
+            ClusterSpec spec,
+            Map<String, String> dialed,
+            CredentialSource credentials,
+            Optional<ConnectionOptions.TlsBundle> bundle,
+            Function<ClusterConnection, T> question) {
+        TlsProvider clusterTls =
+                bundle.map(b -> tls(true, b.name(), b.verifyHostname())).orElseGet(TlsProvider::none);
+        requireAllowed(spec);
+        dialed.forEach(endpointPolicy::requireAtConnect);
+        try (ClusterConnection connection =
+                drivers.connect(new ConnectRequest(system, spec, credentials, options(null, system, clusterTls)))) {
+            return question.apply(connection);
+        }
     }
 
     /** Refuses a management address the endpoint policy refuses. */

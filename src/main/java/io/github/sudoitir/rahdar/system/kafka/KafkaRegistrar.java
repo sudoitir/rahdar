@@ -17,6 +17,8 @@ import io.github.sudoitir.openbroker.access.Assessment;
 import io.github.sudoitir.openbroker.access.Capability;
 import io.github.sudoitir.openbroker.access.Remedy;
 import io.github.sudoitir.openbroker.kafka.KafkaOptions;
+import io.github.sudoitir.openbroker.kafka.connect.ConnectCatalog;
+import io.github.sudoitir.openbroker.kafka.schema.SchemaCatalog;
 import io.github.sudoitir.openbroker.model.NodeDescription;
 import io.github.sudoitir.openbroker.model.NodeFunction;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
@@ -36,6 +38,7 @@ import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClu
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessFinding;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.AccessRemedy;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.EndpointReach;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.Failure;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KafkaConnectionDetail;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.NodeReach;
@@ -157,10 +160,60 @@ class KafkaRegistrar implements ClusterRegistrar {
                 Optional.ofNullable(blankToNull(kafka.tlsBundle())).map(name -> new TlsBundle(name, true));
         try {
             ConnectionReport report = gateway.verify(KafkaModule.SYSTEM, spec, credentials(kafka), bundle);
-            return found(report);
+            return found(report, kafka, services(kafka, spec, bundle));
         } catch (BrokerException e) {
             return new Checked(failed(e, bootstrap), List.of());
         }
+    }
+
+    /**
+     * What the schema registry and Kafka Connect of the connection answer, for those it names. The driver's own report
+     * only says that they have not been reached. One that fails is reported and does not fail the check: the brokers
+     * work without it.
+     */
+    private Map<Capability, Assessment> services(KafkaConnection kafka, ClusterSpec spec, Optional<TlsBundle> bundle) {
+        Map<String, String> urls = new LinkedHashMap<>();
+        if (spec.options().containsKey(KafkaOptions.REGISTRY_URL)) {
+            urls.put("registryUrl", spec.options().get(KafkaOptions.REGISTRY_URL));
+        }
+        if (spec.options().containsKey(KafkaOptions.CONNECT_URL)) {
+            urls.put("connectUrl", spec.options().get(KafkaOptions.CONNECT_URL));
+        }
+        if (urls.isEmpty()) {
+            return Map.of();
+        }
+        return gateway.ask(KafkaModule.SYSTEM, spec, urls, credentials(kafka), bundle, connection -> {
+            Map<Capability, Assessment> answers = new LinkedHashMap<>();
+            if (urls.containsKey("registryUrl")) {
+                connection
+                        .unwrap(SchemaCatalog.class)
+                        .ifPresent(registry -> answers.put(SchemaCatalog.SCHEMA_REGISTRY, registry.capability()));
+            }
+            if (urls.containsKey("connectUrl")) {
+                connection
+                        .unwrap(ConnectCatalog.class)
+                        .ifPresent(connect -> answers.put(ConnectCatalog.CONNECT, connect.capability()));
+            }
+            return answers;
+        });
+    }
+
+    private static List<EndpointReach> serviceRows(Map<Capability, Assessment> services, KafkaConnection kafka) {
+        List<EndpointReach> rows = new ArrayList<>();
+        services.forEach((service, answer) -> rows.add(
+                SchemaCatalog.SCHEMA_REGISTRY.equals(service)
+                        ? serviceRow("SCHEMA_REGISTRY", kafka.registryUrl(), answer)
+                        : serviceRow("CONNECT", kafka.connectUrl(), answer)));
+        return rows.isEmpty() ? null : rows;
+    }
+
+    /** The driver does not know a service that never answered properly, and refuses one that did and cannot serve. */
+    private static EndpointReach serviceRow(String service, String url, Assessment answer) {
+        return switch (answer.status()) {
+            case AVAILABLE -> new EndpointReach(service, url, "OK", null, null);
+            case UNAVAILABLE -> new EndpointReach(service, url, "UNUSABLE", null, answer.reason());
+            default -> new EndpointReach(service, url, "UNREACHABLE", null, answer.reason());
+        };
     }
 
     @Override
@@ -453,7 +506,7 @@ class KafkaRegistrar implements ClusterRegistrar {
 
     // ---- reading the driver's report ----------------------------------------------------------------------------
 
-    private Checked found(ConnectionReport report) {
+    private Checked found(ConnectionReport report, KafkaConnection kafka, Map<Capability, Assessment> services) {
         Partial<List<NodeDescription>> nodes = report.nodes();
         Scan scan = new Scan();
         for (NodeDescription node : nodes.value()) {
@@ -466,7 +519,10 @@ class KafkaRegistrar implements ClusterRegistrar {
                 versionText,
                 kraft ? "KRaft" : "ZooKeeper",
                 scan.version.isPresent() && !versionText.startsWith("at least"));
-        List<AccessFinding> access = access(report.access().assessments());
+        Map<Capability, Assessment> assessed =
+                new LinkedHashMap<>(report.access().assessments());
+        assessed.putAll(services);
+        List<AccessFinding> access = access(assessed);
         ConnectionCheck view = new ConnectionCheck(
                 KafkaModule.SYSTEM,
                 versionFound,
@@ -480,7 +536,7 @@ class KafkaRegistrar implements ClusterRegistrar {
                 null,
                 null,
                 Map.of(),
-                null);
+                serviceRows(services, kafka));
         return new Checked(view, scan.reached);
     }
 

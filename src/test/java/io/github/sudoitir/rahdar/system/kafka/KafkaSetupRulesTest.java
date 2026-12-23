@@ -125,7 +125,7 @@ class KafkaSetupRulesTest {
 
         Map<String, Map<String, String>> brokers =
                 new TreeMap<>(Map.of("one", SOUND_BROKER, "two", Map.of("min.insync.replicas", "2")));
-        assertThat(KafkaSetupRules.evaluate(new Read(3, List.of(), List.of(), brokers, Map.of()))
+        assertThat(KafkaSetupRules.evaluate(new Read(3, true, List.of(), List.of(), brokers, Map.of()))
                         .findings())
                 .isEmpty();
     }
@@ -187,7 +187,8 @@ class KafkaSetupRulesTest {
         Map<String, Map<String, String>> settings =
                 new TreeMap<>(Map.of("one", SOUND_BROKER, "two", with(SOUND_BROKER, "min.insync.replicas", "1")));
 
-        KafkaSetupRules.Result result = KafkaSetupRules.evaluate(new Read(3, List.of(), List.of(), settings, Map.of()));
+        KafkaSetupRules.Result result =
+                KafkaSetupRules.evaluate(new Read(3, true, List.of(), List.of(), settings, Map.of()));
 
         assertThat(codes(result)).containsExactly(KafkaSetupRules.BROKERS_DIFFER);
         assertThat(result.findings().getFirst().evidence())
@@ -197,9 +198,17 @@ class KafkaSetupRulesTest {
     }
 
     @Test
+    void aClusterOnZooKeeperCannotGoToKafkaFour() {
+        KafkaSetupRules.Result result = KafkaSetupRules.evaluate(
+                new Read(3, false, List.of(), List.of(), new TreeMap<>(Map.of("one", SOUND_BROKER)), Map.of()));
+
+        assertThat(codes(result)).containsExactly(KafkaSetupRules.ZOOKEEPER);
+    }
+
+    @Test
     void whatWasNotReadIsNeitherAFindingNorAPass() {
         KafkaSetupRules.Result result = KafkaSetupRules.evaluate(
-                new Read(3, null, null, null, Map.of(Read.TOPICS, "refused", Read.SETTINGS, "refused too")));
+                new Read(3, null, null, null, null, Map.of(Read.TOPICS, "refused", Read.SETTINGS, "refused too")));
 
         assertThat(result.findings()).isEmpty();
         assertThat(result.notAssessed())
@@ -228,7 +237,7 @@ class KafkaSetupRulesTest {
 
     private static KafkaSetupRules.Result read(
             int brokers, List<Topic> topics, List<Partition> partitions, Map<String, String> broker) {
-        return KafkaSetupRules.evaluate(new Read(brokers, topics, partitions, Map.of("one", broker), Map.of()));
+        return KafkaSetupRules.evaluate(new Read(brokers, true, topics, partitions, Map.of("one", broker), Map.of()));
     }
 
     private static List<String> codes(KafkaSetupRules.Result result) {

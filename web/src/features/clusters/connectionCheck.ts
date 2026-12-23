@@ -1,4 +1,4 @@
-import type { ConnectionCheck } from './api.ts';
+import type { ConnectionCheck, EndpointReach } from './api.ts';
 import { nodeName } from './checkColumns.tsx';
 
 /** Whether a check says the cluster may be registered: nothing failed, it is new and some node answered. */
@@ -37,6 +37,29 @@ export function rejectedAccounts(check: ConnectionCheck): string[] {
   });
 }
 
+/** What a Kafka cluster loses without the service at an endpoint; the brokers work without either. */
+const SERVICE_LOSS: Record<string, { name: string; loss: string }> = {
+  SCHEMA_REGISTRY: { name: 'Schema Registry', loss: 'schemas' },
+  CONNECT: { name: 'Kafka Connect', loss: 'connectors' },
+};
+
+/** Whether an endpoint is a service beside the brokers rather than a way to reach them. */
+export const isService = (e: EndpointReach): boolean => e.plane in SERVICE_LOSS;
+
+/** The services a check could not use, in one notice; the endpoint rows say why. Null when there are none. */
+export function failedServices(check: ConnectionCheck): { title: string; words: string } | null {
+  const failed = (check.endpoints ?? []).flatMap((e) => (e.outcome === 'OK' ? [] : (SERVICE_LOSS[e.plane] ?? [])));
+  if (failed.length === 0) return null;
+  const lost = failed.map((s) => s.loss).join(' and ');
+  return {
+    title: `${failed.map((s) => s.name).join(' and ')} cannot be used`,
+    words: `You can still register the cluster. Its ${lost} stay unavailable until this is fixed.`,
+  };
+}
+
+/** What the check already says in the endpoints, or in a field left empty: neither is a right the account lacks. */
+export const SERVICE_CAPABILITIES: ReadonlySet<string> = new Set(['kafka.schema-registry', 'kafka.connect']);
+
 const SYSTEM_NAMES: Record<string, string> = {
   kafka: 'Apache Kafka',
   rabbitmq: 'RabbitMQ',
@@ -55,4 +78,27 @@ export function untestedNodes(check: ConnectionCheck): { id: string; version: st
 }
 
 /** A version gate is listed among the access findings as `version-gate:<feature>`; this is its feature. */
-export const GATE_PREFIX = 'version-gate:';
+const GATE_PREFIX = 'version-gate:';
+
+const CAPABILITY_NAMES: Record<string, string> = {
+  'management.read': 'Read the cluster',
+  'management.write': 'Change the cluster',
+  notifications: 'Broker events',
+  'messages.browse': 'Browse messages',
+  'messages.send': 'Send messages',
+  'messages.receive': 'Receive messages',
+  'messages.move': 'Move messages',
+  'messages.copy': 'Copy messages',
+  'messages.delete': 'Delete messages',
+};
+
+/** A capability in words. One without a name of its own reads as its id does: `kafka.fenced-brokers` is "Fenced brokers". */
+export function capabilityName(id: string): string {
+  const known = CAPABILITY_NAMES[id];
+  if (known) return known;
+  const words = id
+    .replace(GATE_PREFIX, '')
+    .replace(/^(kafka|rabbitmq|artemis|activemq)\./, '')
+    .replaceAll(/[-._]/g, ' ');
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}

@@ -2,11 +2,14 @@ package io.github.sudoitir.rahdar.platform.broker;
 
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.ResourceId;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
 /**
  * Where a partition of a log starts and ends. Only a system that keeps its messages in a partitioned log has this,
@@ -37,5 +40,21 @@ public interface LogBounds extends SystemExtension {
      */
     default Set<KindId> logs(UUID clusterId) {
         return Set.of();
+    }
+
+    /**
+     * Where a log's partitions end.
+     *
+     * @param id tells the log from a later one of the same name; null when the system has no such id
+     * @param ends by partition number, records of open transactions included; -1 for one that could not say it
+     */
+    record Ends(@Nullable String id, List<Long> ends) {}
+
+    /**
+     * The ends of every partitioned log of the cluster that the account may see, by the log's name, in as few requests as
+     * the system allows. Empty for a system that cannot list them together.
+     */
+    default Optional<Map<String, Ends>> ends(UUID clusterId) {
+        return Optional.empty();
     }
 }

@@ -486,6 +486,15 @@ export const GALLERY = [
     states('empty|Empty', 'filtered-empty|Filtered empty', 'unreachable|Unreachable nodes'),
   ),
   part(
+    'toast',
+    'Toast',
+    'Feedback',
+    'ui',
+    ['Mark', 'ToastLine'],
+    'Raised through notify. The toast of a running action becomes its outcome where it stands; a failure stays until dismissed.',
+    states('running|Running|busy', 'done|Done', 'undo|Undo', 'failed|Failed', 'partial|Partial', 'notice|Notice'),
+  ),
+  part(
     'error-state',
     'ErrorState',
     'Feedback',

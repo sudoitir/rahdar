@@ -7,6 +7,7 @@ import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupR
 import io.github.sudoitir.rahdar.feature.setupreview.internal.persistence.SetupReviewRepository;
 import io.github.sudoitir.rahdar.platform.clusters.SetupChecks;
 import io.github.sudoitir.rahdar.platform.clusters.SetupFinding;
+import io.github.sudoitir.rahdar.platform.clusters.SetupFinding.Evidence;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -47,10 +48,13 @@ class SetupReviewStore {
         for (SetupFinding f : result.findings()) {
             FindingKey key = new FindingKey(clusterId, f.code(), f.subject());
             SetupFindingEntity row = existing.remove(key);
+            SetupFinding seen = f;
             if (row == null) {
                 row = new SetupFindingEntity(clusterId, f.code(), f.subject(), now);
+            } else {
+                seen = withUnread(f, row, result.unread());
             }
-            row.seen(f.severity().name(), f.category().name(), mapper.writeValueAsString(f), now);
+            row.seen(f.severity().name(), f.category().name(), mapper.writeValueAsString(seen), now);
             findings.save(row);
         }
         Set<String> registered = reads.stream().map(SetupChecks.Node::subject).collect(Collectors.toSet());
@@ -87,9 +91,44 @@ class SetupReviewStore {
     }
 
     private boolean namesUnread(SetupFindingEntity row, Set<String> unread) {
-        return !unread.isEmpty()
-                && mapper.readValue(row.getFinding(), SetupFinding.class).evidence().stream()
-                        .anyMatch(e ->
-                                e.node() != null && unread.contains(e.node().split("/", 2)[0]));
+        return !unread.isEmpty() && evidence(row).stream().anyMatch(e -> isUnread(e, unread));
+    }
+
+    /**
+     * The finding with what was known of the places that cannot be read now. Without it a finding on two nodes would end
+     * when one is repaired while the other is down with the same mistake.
+     */
+    private SetupFinding withUnread(SetupFinding found, SetupFindingEntity earlier, Set<String> unread) {
+        if (unread.isEmpty()) {
+            return found;
+        }
+        List<Evidence> evidence = new ArrayList<>(found.evidence());
+        evidence(earlier).stream()
+                .filter(e -> isUnread(e, unread) && !evidence.contains(e))
+                .forEach(evidence::add);
+        return new SetupFinding(
+                found.code(),
+                found.category(),
+                found.severity(),
+                found.subject(),
+                found.title(),
+                found.impact(),
+                evidence,
+                found.recommendation(),
+                found.snippet(),
+                found.caveats(),
+                found.appliable());
+    }
+
+    private List<Evidence> evidence(SetupFindingEntity row) {
+        return mapper.readValue(row.getFinding(), SetupFinding.class).evidence();
+    }
+
+    /** Whether the evidence is of an unread place or of something in it, as partition {@code orders/3} is in a topic. */
+    private static boolean isUnread(Evidence evidence, Set<String> unread) {
+        return evidence.node() != null
+                && unread.stream()
+                        .anyMatch(place ->
+                                evidence.node().equals(place) || evidence.node().startsWith(place + "/"));
     }
 }
