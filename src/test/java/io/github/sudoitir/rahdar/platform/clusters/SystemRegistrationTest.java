@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -13,6 +14,8 @@ import static org.mockito.Mockito.when;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
+import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -39,8 +42,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.transaction.TransactionStatus;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
@@ -118,6 +123,35 @@ class SystemRegistrationTest {
         verifyNoInteractions(transactions);
         verify(claims, never()).claim(any(), any());
         verify(claims, never()).holder(anyString(), any());
+    }
+
+    private final RahdarBus bus = mock(RahdarBus.class);
+
+    @Test
+    void aSavedEditHasEveryReplicaConnectAgainAsTheNewAccount() {
+        UUID clusterId = UUID.randomUUID();
+        when(clusters.findById(clusterId)).thenReturn(Optional.of(mock(ClusterEntity.class)));
+        BrokerSystems systems = mock(BrokerSystems.class);
+        when(systems.idOf(clusterId)).thenReturn("kafka");
+        when(registrar.system()).thenReturn("kafka");
+        when(registrar.edited(any(), any()))
+                .thenReturn(new Resolved(kafka("localhost:9092").connection(), null));
+        ConnectionCheck view = mock(ConnectionCheck.class);
+        when(view.clusterId()).thenReturn("id-1");
+        when(registrar.check(any())).thenReturn(new Checked(view, List.of()));
+        when(claims.claim(any(), any())).thenReturn(Optional.empty());
+        TransactionTemplate transactions = mock(TransactionTemplate.class);
+        doAnswer(call -> {
+                    call.<Consumer<TransactionStatus>>getArgument(0).accept(mock(TransactionStatus.class));
+                    return null;
+                })
+                .when(transactions)
+                .executeWithoutResult(any());
+
+        registration(systems, transactions)
+                .update(clusterId, new UpdateClusterRequest(null, null, null, null), () -> {});
+
+        verify(bus).publish(new ReplicaSignal("broker-reread", clusterId.toString()));
     }
 
     private EndpointPolicy policy = new EndpointPolicy(
@@ -290,6 +324,7 @@ class SystemRegistrationTest {
                 mock(ClusterEnvironmentIndex.class),
                 transactions,
                 mock(BrokerGateway.class),
-                policy);
+                policy,
+                bus);
     }
 }

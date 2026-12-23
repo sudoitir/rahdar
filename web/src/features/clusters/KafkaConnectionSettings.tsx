@@ -47,6 +47,10 @@ function connectionFacts(cluster: ClusterDetail, stored: KafkaConnection): Descr
   ];
   if (f.saslMechanism) items.push({ term: 'SASL mechanism', value: f.saslMechanism });
   if (f.username) items.push({ term: 'User', value: f.username });
+  if (f.oauthTokenUrl) {
+    items.push({ term: 'Token endpoint', value: f.oauthTokenUrl }, { term: 'OAuth client id', value: f.oauthClientId });
+    if (f.oauthScope) items.push({ term: 'Scope', value: f.oauthScope });
+  }
   items.push({ term: 'TLS trust', value: f.tlsBundle || 'The system default' });
   if (f.clientId) items.push({ term: 'Client id', value: f.clientId });
   items.push({ term: 'Schema registry', value: f.registryKind === 'confluent' ? f.registryUrl : 'None' });
@@ -114,6 +118,7 @@ export function KafkaConnectionForm({
     secretRequired(f, stored) ||
     f.password !== '' ||
     f.token !== '' ||
+    f.oauthClientSecret !== '' ||
     f.registryCredentials !== '' ||
     f.connectCredentials !== '';
 
@@ -139,6 +144,7 @@ export function KafkaConnectionForm({
         notify.succeeded({ action: SAVE, subject: `the connection of ${cluster.name}` });
         form.setFieldValue('password', '');
         form.setFieldValue('token', '');
+        form.setFieldValue('oauthClientSecret', '');
         form.setFieldValue('registryCredentials', '');
         form.setFieldValue('connectCredentials', '');
         form.resetDirty();

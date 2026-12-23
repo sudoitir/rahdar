@@ -193,7 +193,7 @@ stream زنده‌ی UI از نوع Server-Sent Events روی `GET /api/v1/strea
 
 | سیستم | یک اتصال چه چیزی ذخیره می‌کند |
 | --- | --- |
-| Apache Kafka | bootstrap serverها، security protocol، مکانیزم SASL، حساب (نام کاربری و گذرواژه، یا یک توکن)، bundle مربوط به TLS و client id. |
+| Apache Kafka | bootstrap serverها، security protocol، مکانیزم SASL، حساب (نام کاربری و گذرواژه، یک کلاینت OAuth، یا یک توکن)، bundle مربوط به TLS و client id. |
 | RabbitMQ | URLهای management، endpointهای اختیاری AMQP، حسابی (نام کاربری و گذرواژه، یا یک توکن) که برای هر دو به کار می‌رود، bundle مربوط به TLS، virtual host مربوط به event exchange و فاصله‌ی watch. |
 | Apache Artemis | endpointهای management اولیه، الگوی URL مدیریتی که به هر node دیگر آدرس خودش را می‌دهد، اعتبارنامه‌های management و Core، و bundle مربوط به TLS. |
 

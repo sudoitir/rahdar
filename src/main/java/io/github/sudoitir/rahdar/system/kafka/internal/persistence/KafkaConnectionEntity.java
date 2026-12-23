@@ -51,6 +51,20 @@ public class KafkaConnectionEntity {
     @Column(name = "connect_secret")
     private byte[] connectSecret;
 
+    /** Where the account signs in for a token, or null when it is not an OAuth client. */
+    @Column(name = "oauth_token_url")
+    private String oauthTokenUrl;
+
+    @Column(name = "oauth_client_id")
+    private String oauthClientId;
+
+    /** The vault envelope of the client secret. Never copied onto a DTO, an audit map or a log. */
+    @Column(name = "oauth_secret")
+    private byte[] oauthSecret;
+
+    @Column(name = "oauth_scope")
+    private String oauthScope;
+
     public KafkaConnectionEntity(
             UUID clusterId, String bootstrapServers, String securityProtocol, String saslMechanism, String clientId) {
         this.clusterId = clusterId;
@@ -64,6 +78,14 @@ public class KafkaConnectionEntity {
 
     public KafkaConnectionEntity withConnect(String url, byte[] secret) {
         changeConnect(url, secret);
+        return this;
+    }
+
+    public KafkaConnectionEntity withOAuth(String tokenUrl, String clientId, byte[] secret, String scope) {
+        this.oauthTokenUrl = tokenUrl;
+        this.oauthClientId = clientId;
+        this.oauthSecret = secret;
+        this.oauthScope = scope;
         return this;
     }
 

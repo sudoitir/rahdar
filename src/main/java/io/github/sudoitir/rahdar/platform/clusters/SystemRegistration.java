@@ -7,6 +7,8 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
+import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
+import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -93,6 +95,7 @@ class SystemRegistration {
     private final TransactionTemplate transactions;
     private final BrokerGateway gateway;
     private final EndpointPolicy endpointPolicy;
+    private final RahdarBus bus;
 
     /** Whether the system registers through a {@link ClusterRegistrar}; Artemis registers from Jolokia seeds. */
     boolean handles(String system) {
@@ -293,6 +296,9 @@ class SystemRegistration {
                 });
         registrar.store(clusterId, resolved.connection());
         environmentIndex.invalidate();
+        // Sent when this commits. A connection sees a new address by itself, but not a new account: every replica's
+        // would go on as the old one for as long as its login lasts.
+        bus.publish(new ReplicaSignal(ClusterFeatureService.REREAD, clusterId.toString()));
     }
 
     /** The nodes the check reached are added or refreshed; one it did not reach stays, as it may only be down. */

@@ -10,6 +10,21 @@ description: "مدیریت consumer groupها و lag در Kafka، ریست ام�
 
 واژگان Rahdar برای Kafka همان واژگان بقیه‌ی جاهاست: **topic** یک مقصد است و **consumer group که یک topic را می‌خواند** یک اشتراک. هر نوع نام اصلی خودش را دارد، برای همین در یک ردیف «Topic» یا «Group on topic» می‌بینید و نه یک واژه‌ی خنثی.
 
+## Kafka مدیریت‌شده {#managed-kafka}
+
+این تنظیمات از مستندات خود هر سرویس آمده است.
+
+| سرویس | پروتکل امنیتی | سازوکار SASL | حساب |
+| --- | --- | --- | --- |
+| Confluent Cloud | SASL over TLS | `PLAIN` | API key کلاستر به‌عنوان نام کاربری و secret آن به‌عنوان رمز |
+| Amazon MSK | SASL over TLS، پورت 9096 از داخل AWS | `SCRAM-SHA-512` | نام کاربری و رمزی که در secret کلاستر در Secrets Manager است |
+| Aiven | SASL over TLS، روی پورت SASL | `SCRAM-SHA-256` | یک کاربر سرویس، همراه با TLS bundle که به CA پروژه اعتماد دارد |
+| Azure Event Hubs | SASL over TLS، پورت 9093 | `PLAIN` | `$ConnectionString` به‌عنوان نام کاربری و connection string فضای نام به‌عنوان رمز |
+
+کنترل دسترسی IAM در Amazon MSK و OAuth در Confluent Cloud پشتیبانی نمی‌شوند. Event Hubs فقط به بخشی از API مدیریتی Kafka جواب می‌دهد؛ بخش Supported features کلاستر می‌گوید چه چیزی کم است.
+
+**کلاینت OAuth.** برای کلاستری که `OAUTHBEARER` می‌پذیرد، نشانی token endpoint، شناسه‌ی کلاینت و secret آن را بدهید تا Rahdar خودش وارد شود و token را تمدید کند. tokenی که خودتان وارد می‌کنید فقط تا زمان انقضا کار می‌کند و بعد باید عوضش کنید.
+
 ## Consumer groupها {#consumer-groups}
 
 **Messaging → Consumer groups** همه‌ی groupها را با نوع (classic، consumer یا share)، وضعیت (stable، empty یا rebalancing)، اعضا و lag فهرست می‌کند و صفحه به صفحه می‌خواند. فهرست را بر اساس نام، نوع یا وضعیت فیلتر کنید.

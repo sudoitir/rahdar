@@ -28,8 +28,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * A Kafka cluster is reached at its bootstrap servers, with the security protocol and SASL mechanism it was
- * registered with. The one account is the cluster's DATA credential: a user name and password, or for
- * OAUTHBEARER a token held as the password.
+ * registered with. The one account is the cluster's DATA credential (a user name and password, or for OAUTHBEARER a
+ * token held as the password) or an OAuth client that signs in for its tokens.
  */
 @Component
 @RequiredArgsConstructor
@@ -42,6 +42,8 @@ class KafkaConnectionOptions implements ConnectionOptions {
     private final ConnectionSettingsSource settings;
     private final KafkaRegistrySecrets registrySecrets;
     private final KafkaConnectSecrets connectSecrets;
+    private final KafkaOAuthSecrets oauthSecrets;
+    private final KafkaOAuthTokens tokens;
 
     @Override
     public String system() {
@@ -94,7 +96,12 @@ class KafkaConnectionOptions implements ConnectionOptions {
     public CredentialSource credentials(UUID clusterId) {
         return plane -> {
             CoreConnectionSettings account = settings.coreSettings(clusterId);
-            if (KafkaOptions.OAUTHBEARER.equals(connection(clusterId).getSaslMechanism())) {
+            KafkaConnectionEntity connection = connection(clusterId);
+            Optional<KafkaOAuthTokens.Client> client = oauthSecrets.client(clusterId, connection, account);
+            if (client.isPresent()) {
+                return tokens.token(client.get());
+            }
+            if (KafkaOptions.OAUTHBEARER.equals(connection.getSaslMechanism())) {
                 return Credentials.bearerToken(account.password(), Instant.now().plus(TOKEN_VALIDITY));
             }
             return account.hasCredentials()
