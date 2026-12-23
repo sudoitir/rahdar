@@ -77,8 +77,7 @@ public class AuditChain {
         String by = actors.resolve().displayName();
         Instant beginning = writer.beginning();
         // A verification takes this as the reason why older records have no entry.
-        AuditEvent event =
-                begin(START, beginning == null ? Map.of() : Map.of(RECORDS_FROM, beginning.toString()));
+        AuditEvent event = begin(START, beginning == null ? Map.of() : Map.of(RECORDS_FROM, beginning.toString()));
         ChainState state;
         try {
             state = changes.run(event, () -> writer.start(by, beginning));
@@ -117,8 +116,7 @@ public class AuditChain {
     }
 
     private static AuditChainStopParams seen(ChainState state) {
-        return new AuditChainStopParams(
-                state.running() ? state.switchedAt().toString() : null);
+        return new AuditChainStopParams(state.running() ? state.switchedAt().toString() : null);
     }
 
     /** Runs an approved request as its requester. */

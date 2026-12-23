@@ -80,9 +80,7 @@ public class AuditFollowers {
         return jdbc.queryForObject(
                 """
                 SELECT least(coalesce((SELECT e.pos_txid FROM audit_event e WHERE e.ts >= ?
-                                       ORDER BY e.pos_txid LIMIT 1), commit_horizon()), commit_horizon())::text""",
-                (rs, _) -> new AuditPosition(Long.parseLong(rs.getString(1)), 0),
-                Timestamp.from(oldest));
+                                       ORDER BY e.pos_txid LIMIT 1), commit_horizon()), commit_horizon())::text""", (rs, _) -> new AuditPosition(Long.parseLong(rs.getString(1)), 0), Timestamp.from(oldest));
     }
 
     /** Retention no longer waits for {@code featureId}. What it was not told about yet is forgotten. */
@@ -108,17 +106,12 @@ public class AuditFollowers {
     /** The records retention removed before {@code featureId} took them, once: whoever asks has to store the answer. */
     @Transactional(propagation = Propagation.MANDATORY)
     public Optional<AuditGap> takeGap(String featureId) {
-        Optional<AuditGap> gap = jdbc
-                .query(
-                        """
+        Optional<AuditGap> gap = jdbc.query("""
                         WITH told AS (
                             UPDATE audit_receiver_gap SET delivered_at = now()
                             WHERE plugin_id = ? AND delivered_at IS NULL
                             RETURNING count, first_ts, last_ts)
-                        SELECT sum(count)::bigint, min(first_ts), max(last_ts) FROM told""",
-                        (rs, _) -> gap(rs),
-                        PREFIX + featureId)
-                .stream()
+                        SELECT sum(count)::bigint, min(first_ts), max(last_ts) FROM told""", (rs, _) -> gap(rs), PREFIX + featureId).stream()
                 .flatMap(Optional::stream)
                 .findFirst();
         if (gap.isPresent()) {
@@ -132,21 +125,19 @@ public class AuditFollowers {
         return rs.wasNull()
                 ? Optional.empty()
                 : Optional.of(new AuditGap(
-                        count, rs.getTimestamp(2).toInstant(), rs.getTimestamp(3).toInstant()));
+                        count,
+                        rs.getTimestamp(2).toInstant(),
+                        rs.getTimestamp(3).toInstant()));
     }
 
     /** Moves {@code featureId} to {@code to}, in the transaction that stores everything up to there. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void advance(String featureId, AuditPosition to) {
-        jdbc.update(
-                """
+        jdbc.update("""
                 UPDATE audit_receiver
                 SET pos_txid = ?::text::xid8, pos_seq = ?, acked_at = now(), next_attempt_at = now(),
                     failures = 0, last_error = NULL
-                WHERE plugin_id = ?""",
-                Long.toString(to.txid()),
-                to.seq(),
-                PREFIX + featureId);
+                WHERE plugin_id = ?""", Long.toString(to.txid()), to.seq(), PREFIX + featureId);
     }
 
     /** {@code featureId} could not go on. It is due again after 2 seconds, doubling up to 5 minutes. */

@@ -74,8 +74,7 @@ public class AuditChainController {
     @PostMapping("/verifications")
     @ResponseStatus(HttpStatus.CREATED)
     public AuditChainVerificationView verify(@RequestBody(required = false) AuditChainVerificationRequest request) {
-        return AuditChainVerificationView.of(
-                verifications.request(request == null ? List.of() : request.toHeads()));
+        return AuditChainVerificationView.of(verifications.request(request == null ? List.of() : request.toHeads()));
     }
 
     @PostMapping("/verifications/{id}/cancel")

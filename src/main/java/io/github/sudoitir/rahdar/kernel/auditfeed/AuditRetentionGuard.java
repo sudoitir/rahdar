@@ -199,7 +199,8 @@ public class AuditRetentionGuard {
                 "UPDATE audit_feed_state SET retained_from = greatest(coalesce(retained_from, ?), ?)",
                 Timestamp.from(newest),
                 Timestamp.from(newest));
-        // The lock waits for a feature that is storing what it has read of these records (AuditFollowers): a record it has
+        // The lock waits for a feature that is storing what it has read of these records (AuditFollowers): a record it
+        // has
         // taken is no gap.
         jdbc.query("SELECT plugin_id, pos_txid::text, pos_seq FROM audit_receiver ORDER BY plugin_id FOR SHARE", rs -> {
             AuditPosition cursor = new AuditPosition(Long.parseLong(rs.getString(2)), rs.getLong(3));

@@ -9,6 +9,7 @@
 
 _Event listeners_
 
+* `i.g.s.r.k.a.AuditFollowers`
 * `i.g.s.r.k.a.AuditReceivers`
 
 _Others_
@@ -22,6 +23,7 @@ _Others_
 |* `i.g.s.r.k.s.SettingsService` (in Settings)
 * `i.g.s.r.k.a.AuditFeed` (in Audit log)
 * `i.g.s.r.k.a.AuditService` (in Audit log)
+* `i.g.s.r.k.p.FeatureRegistry` (in Plugin contract)
 * `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)
 * `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
 * `i.g.s.r.k.a.AuditedChange` (in Audit log)
@@ -29,5 +31,6 @@ _Others_
 * `i.g.s.r.k.s.ScopeHierarchy` (in Security)
 * `i.g.s.r.k.c.HeavyRequests` (in Core)
 |Events listened to
-|* `i.g.s.r.k.p.PluginStatusChanged` 
+|* `org.springframework.boot.context.event.ApplicationReadyEvent` 
+* `i.g.s.r.k.p.PluginStatusChanged` 
 |===

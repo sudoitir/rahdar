@@ -107,7 +107,12 @@ class CanonicalTest {
                         "{\"nodes\": [{\"ok\": false, \"id\": \"b\"}]}",
                         new AuditPosition(4294967302L, 9))),
                 Canonical.json(Map.of(
-                        "at", "2026-03-04T05:10:00.000001Z", "headHash", vectors.get(2).hash(), "headSeq", 3L)),
+                        "at",
+                        "2026-03-04T05:10:00.000001Z",
+                        "headHash",
+                        vectors.get(2).hash(),
+                        "headSeq",
+                        3L)),
                 Canonical.of(signIn()),
                 Canonical.json(unknown));
 
@@ -135,8 +140,10 @@ class CanonicalTest {
 
         assertThat(Canonical.isAbout(body, 42L, record.position(), record.ts())).isTrue();
         assertThat(Canonical.isAbout(body, 43L, record.position(), record.ts())).isFalse();
-        assertThat(Canonical.isAbout(body, 42L, new AuditPosition(1, 1), record.ts())).isFalse();
-        assertThat(Canonical.isAbout(body, 42L, record.position(), Instant.EPOCH)).isFalse();
+        assertThat(Canonical.isAbout(body, 42L, new AuditPosition(1, 1), record.ts()))
+                .isFalse();
+        assertThat(Canonical.isAbout(body, 42L, record.position(), Instant.EPOCH))
+                .isFalse();
         assertThat(Canonical.isAbout("{", 42L, record.position(), record.ts())).isFalse();
     }
 
@@ -151,8 +158,10 @@ class CanonicalTest {
         String record = Canonical.of(signIn());
         AuditPosition position = new AuditPosition(1, 1);
 
-        assertThat(Canonical.isGap(entry(AuditChainEntryKind.GAP, null, null, gap))).isTrue();
-        assertThat(Canonical.isGap(entry(AuditChainEntryKind.GAP, null, null, vectors.getLast().body())))
+        assertThat(Canonical.isGap(entry(AuditChainEntryKind.GAP, null, null, gap)))
+                .isTrue();
+        assertThat(Canonical.isGap(entry(
+                        AuditChainEntryKind.GAP, null, null, vectors.getLast().body())))
                 .isTrue();
         assertThat(Canonical.isAnchor(entry(AuditChainEntryKind.ANCHOR, null, null, anchor)))
                 .isTrue();
@@ -169,7 +178,8 @@ class CanonicalTest {
                     .as(body)
                     .isFalse();
         }
-        assertThat(Canonical.isGap(entry(AuditChainEntryKind.GAP, 7L, position, gap))).isFalse();
+        assertThat(Canonical.isGap(entry(AuditChainEntryKind.GAP, 7L, position, gap)))
+                .isFalse();
         assertThat(Canonical.isAnchor(entry(AuditChainEntryKind.ANCHOR, 7L, position, anchor)))
                 .isFalse();
         for (String body : List.of(record, gap, anchor.replace(":3}", ":2}"), anchor.replace("aaaa", "bbbb"))) {
@@ -191,22 +201,27 @@ class CanonicalTest {
 
         assertThat(Canonical.canBecome(pending, failed)).isTrue();
         assertThat(Canonical.canBecome(failed, failed)).isTrue();
-        assertThat(Canonical.canBecome(refused, content("REFUSED", "no", 9L, "[2]"))).isTrue();
+        assertThat(Canonical.canBecome(refused, content("REFUSED", "no", 9L, "[2]")))
+                .isTrue();
 
         assertThat(Canonical.canBecome(failed, pending)).isFalse();
-        assertThat(Canonical.canBecome(failed, content("SUCCESS", null, 1L, "[1]"))).isFalse();
-        assertThat(Canonical.canBecome(failed, content("FAILURE", "no", 2L, "[1]"))).isFalse();
-        assertThat(Canonical.canBecome(refused, content("REFUSED", "other", 1L, null))).isFalse();
-        assertThat(Canonical.canBecome(pending, failed.replace("alice", "mallory"))).isFalse();
-        assertThat(Canonical.canBecome(refused, content("REFUSED", "no", 9L, null).replace("alice", "mallory")))
+        assertThat(Canonical.canBecome(failed, content("SUCCESS", null, 1L, "[1]")))
+                .isFalse();
+        assertThat(Canonical.canBecome(failed, content("FAILURE", "no", 2L, "[1]")))
+                .isFalse();
+        assertThat(Canonical.canBecome(refused, content("REFUSED", "other", 1L, null)))
+                .isFalse();
+        assertThat(Canonical.canBecome(pending, failed.replace("alice", "mallory")))
+                .isFalse();
+        assertThat(Canonical.canBecome(
+                        refused, content("REFUSED", "no", 9L, null).replace("alice", "mallory")))
                 .isFalse();
     }
 
     @Test
     void hashesThatOlderReleasesWroteAreLeftOut() {
-        for (String[] params : List.of(
-                new String[] {"DELETE_QUEUE", "{\"paramsHash\":\"ab\",\"q\":1}", "{\"q\":1}"},
-                new String[] {
+        for (String[] params :
+                List.of(new String[] {"DELETE_QUEUE", "{\"paramsHash\":\"ab\",\"q\":1}", "{\"q\":1}"}, new String[] {
                     "PRODUCE_RECORD",
                     "{\"key\":{\"sha256\":\"ab\",\"bytes\":2},\"value\":null,\"headers\":[{\"name\":\"h\",\"sha256\":\"cd\"}]}",
                     "{\"headers\":[{\"name\":\"h\"}],\"key\":{\"bytes\":2},\"value\":null}"

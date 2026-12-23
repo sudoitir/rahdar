@@ -61,10 +61,11 @@ class VerifierTest extends PostgresIntegrationTest {
             trail.add(record(id, "alice"));
         }
         chainAll(trail);
-        when(feed.byId(anyLong(), anyInt())).thenAnswer(call -> trail.stream()
-                .filter(r -> r.id() > call.<Long>getArgument(0))
-                .limit(call.<Integer>getArgument(1))
-                .toList());
+        when(feed.byId(anyLong(), anyInt()))
+                .thenAnswer(call -> trail.stream()
+                        .filter(r -> r.id() > call.<Long>getArgument(0))
+                        .limit(call.<Integer>getArgument(1))
+                        .toList());
         when(followers.removedThrough()).thenReturn(Optional.empty());
     }
 
@@ -110,8 +111,8 @@ class VerifierTest extends PostgresIntegrationTest {
         for (AuditRecord r : records) {
             String body = Canonical.of(r);
             String next = ChainEntry.hash(hash, body);
-            entries.add(new ChainEntry(
-                    ++seq, AuditChainEntryKind.EVENT, r.position(), r.id(), r.ts(), hash, next, body));
+            entries.add(
+                    new ChainEntry(++seq, AuditChainEntryKind.EVENT, r.position(), r.id(), r.ts(), hash, next, body));
             hash = next;
         }
         store.add(entries);
@@ -256,8 +257,7 @@ class VerifierTest extends PostgresIntegrationTest {
 
         String prev = head(2).hash();
         String body = Canonical.of(record(3, "mallory"));
-        jdbc.update(
-                "UPDATE audit_chain_entry SET hash = ?, body = ? WHERE seq = 3", ChainEntry.hash(prev, body), body);
+        jdbc.update("UPDATE audit_chain_entry SET hash = ?, body = ? WHERE seq = 3", ChainEntry.hash(prev, body), body);
         assertBroken(verify(), AuditChainFindingCode.LINK_BROKEN, 4, null);
     }
 
@@ -341,8 +341,7 @@ class VerifierTest extends PostgresIntegrationTest {
         ChainHead boundary = head(2);
         purgeBefore(3);
 
-        assertThat(Verification.verdict(verify(boundary)))
-                .isEqualTo(AuditVerificationStatus.VERIFIED_WITHIN_RETENTION);
+        assertThat(Verification.verdict(verify(boundary))).isEqualTo(AuditVerificationStatus.VERIFIED_WITHIN_RETENTION);
         VerificationProgress p = verify(tooOld, boundary);
 
         assertThat(Verification.verdict(p))
@@ -351,8 +350,12 @@ class VerifierTest extends PostgresIntegrationTest {
         assertThat(p.firstSeq()).isEqualTo(3);
         assertThat(p.entries()).isEqualTo(3);
         assertThat(p.records()).isEqualTo(3);
-        assertThat(p.withoutEntry()).as("records still in the trail, such as held ones").isEqualTo(2);
-        assertThat(p.headsMatched()).as("the hash the oldest entry links to is kept").isEqualTo(1);
+        assertThat(p.withoutEntry())
+                .as("records still in the trail, such as held ones")
+                .isEqualTo(2);
+        assertThat(p.headsMatched())
+                .as("the hash the oldest entry links to is kept")
+                .isEqualTo(1);
         assertThat(p.headsTooOld()).isEqualTo(1);
     }
 

@@ -146,7 +146,8 @@ class Verifier {
                 .build();
     }
 
-    private static VerificationProgress broken(VerificationProgress p, long seq, String hash, AuditChainFindingCode code) {
+    private static VerificationProgress broken(
+            VerificationProgress p, long seq, String hash, AuditChainFindingCode code) {
         return p.with(new Finding(code, seq + 1, null)).toBuilder()
                 .checkedTo(seq)
                 .checkedHash(hash)
@@ -183,9 +184,7 @@ class Verifier {
                 }
             }
             AuditRecord record = unseen.remove(newest.eventId());
-            next = record == null
-                    ? gone(next, newest, reach)
-                    : compared(next, record, newest, content);
+            next = record == null ? gone(next, newest, reach) : compared(next, record, newest, content);
         }
         for (AuditRecord record : unseen.values()) {
             next = withoutEntry(next, record, reach);
@@ -297,8 +296,9 @@ class Verifier {
     // ---- the heads kept elsewhere --------------------------------------------------------------------
 
     private VerificationProgress heads(VerificationProgress p, List<ChainHead> heads) {
-        Map<Long, String> hashes =
-                heads.isEmpty() ? Map.of() : store.hashes(heads.stream().map(ChainHead::seq).toList());
+        Map<Long, String> hashes = heads.isEmpty()
+                ? Map.of()
+                : store.hashes(heads.stream().map(ChainHead::seq).toList());
         ChainState now = store.state();
         VerificationProgress next = p;
         for (ChainHead head : heads) {

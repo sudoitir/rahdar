@@ -36,8 +36,9 @@ public final class AuditChainViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "The hash of the newest entry. Keep it with its number outside this installation: only a"
-                            + " head from outside shows that the whole chain was written anew.")
+                    description =
+                            "The hash of the newest entry. Keep it with its number outside this installation: only a"
+                                    + " head from outside shows that the whole chain was written anew.")
             String headHash,
 
             @Schema(
@@ -79,8 +80,9 @@ public final class AuditChainViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "EVENT is an audit record, GAP says that records were lost before they were chained, and"
-                            + " ANCHOR repeats the entry before it.")
+                    description =
+                            "EVENT is an audit record, GAP says that records were lost before they were chained, and"
+                                    + " ANCHOR repeats the entry before it.")
             AuditChainEntryKind kind,
 
             @Schema(nullable = true, description = "The id of the audit record of an EVENT.")
@@ -122,12 +124,13 @@ public final class AuditChainViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "VERIFIED: everything there is was checked and holds. VERIFIED_WITHIN_RETENTION: the same for"
-                            + " everything that has to be there; older entries or records are out of reach because of"
-                            + " retention or because the chain began later. INCOMPLETE: what was checked holds, but"
-                            + " something that has to be there could not be checked, such as lost or unchained records."
-                            + " BROKEN: something does not hold. FAILED: the run could not go on, which says nothing"
-                            + " about the chain.")
+                    description =
+                            "VERIFIED: everything there is was checked and holds. VERIFIED_WITHIN_RETENTION: the same for"
+                                    + " everything that has to be there; older entries or records are out of reach because of"
+                                    + " retention or because the chain began later. INCOMPLETE: what was checked holds, but"
+                                    + " something that has to be there could not be checked, such as lost or unchained records."
+                                    + " BROKEN: something does not hold. FAILED: the run could not go on, which says nothing"
+                                    + " about the chain.")
             AuditVerificationStatus status,
 
             @Schema(requiredMode = REQUIRED) String requestedBy,
@@ -210,7 +213,8 @@ public final class AuditChainViews {
     public record CheckedRecordsView(
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Whether the whole audit trail was compared. It is not when the chain itself is broken.")
+                    description =
+                            "Whether the whole audit trail was compared. It is not when the chain itself is broken.")
             boolean complete,
 
             @Schema(requiredMode = REQUIRED) long checked,
@@ -223,26 +227,30 @@ public final class AuditChainViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Records that have an entry and that retention removed from the audit trail, so they could"
-                            + " not be compared.")
+                    description =
+                            "Records that have an entry and that retention removed from the audit trail, so they could"
+                                    + " not be compared.")
             long removedByRetention,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Records in the audit trail that have no entry because retention removed it or the chain"
-                            + " began after them, so they could not be compared.")
+                    description =
+                            "Records in the audit trail that have no entry because retention removed it or the chain"
+                                    + " began after them, so they could not be compared.")
             long withoutEntry,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Records that were written or got their outcome since the verification was asked for, or"
-                            + " shortly before.")
+                    description =
+                            "Records that were written or got their outcome since the verification was asked for, or"
+                                    + " shortly before.")
             long later,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Records that should have an entry and have none, because they were written ten minutes or"
-                            + " more before the verification was asked for. The chain is behind, or off.")
+                    description =
+                            "Records that should have an entry and have none, because they were written ten minutes or"
+                                    + " more before the verification was asked for. The chain is behind, or off.")
             long notChained) {}
 
     @Schema(description = "The heads from outside this installation.")

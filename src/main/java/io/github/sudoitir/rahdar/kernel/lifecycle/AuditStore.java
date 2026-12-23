@@ -259,7 +259,8 @@ class AuditStore implements ManagedStore, HousekeepingContributor, HoldsBack {
 
     /** Whether somebody follows the trail now who is further behind than the floor of {@code plan}. */
     private static boolean someoneFellBehind(Plan plan, Plan current) {
-        return current.floor() != null && (plan.floor() == null || current.floor().compareTo(plan.floor()) < 0);
+        return current.floor() != null
+                && (plan.floor() == null || current.floor().compareTo(plan.floor()) < 0);
     }
 
     /** Whether {@code partition} has a row that is not {@link #ELIGIBLE}. */

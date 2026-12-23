@@ -39,8 +39,8 @@ final class Canonical {
         ObjectNode node = content(r);
         node.set(
                 POSITION,
-                MAPPER.valueToTree(Map.of(
-                        "seq", r.position().seq(), "txid", r.position().txid())));
+                MAPPER.valueToTree(
+                        Map.of("seq", r.position().seq(), "txid", r.position().txid())));
         return sortedText(node);
     }
 

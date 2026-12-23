@@ -39,7 +39,8 @@ class ChainStore {
     /** The state, which nobody else changes until the transaction ends. */
     ChainState lock() {
         if (!TransactionSynchronizationManager.isActualTransactionActive()) {
-            throw new IllegalStateException("The lock of the audit chain lasts as long as a transaction, and there is none.");
+            throw new IllegalStateException(
+                    "The lock of the audit chain lasts as long as a transaction, and there is none.");
         }
         return jdbc.queryForObject(STATE + " FOR UPDATE", (rs, _) -> state(rs));
     }
@@ -212,13 +213,10 @@ class ChainStore {
 
     /** How many entries {@link #removeOldest} would remove in all. */
     long countOldest(Instant cutoff) {
-        Long rows = jdbc.queryForObject(
-                """
+        Long rows = jdbc.queryForObject("""
                 SELECT count(*) FROM audit_chain_entry
                 WHERE seq < least((SELECT head_seq FROM audit_chain),
-                    coalesce((SELECT seq FROM audit_chain_entry WHERE ts >= ? ORDER BY seq LIMIT 1), 9223372036854775807))""",
-                Long.class,
-                Timestamp.from(cutoff));
+                    coalesce((SELECT seq FROM audit_chain_entry WHERE ts >= ? ORDER BY seq LIMIT 1), 9223372036854775807))""", Long.class, Timestamp.from(cutoff));
         return rows == null ? 0 : rows;
     }
 

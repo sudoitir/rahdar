@@ -45,8 +45,7 @@ class AuditChainControllerTest {
             .build();
 
     private static Verification verification(VerificationProgress progress, AuditVerificationStatus status) {
-        return new Verification(
-                UUID.randomUUID(), status, "alice", Instant.EPOCH, null, List.of(), progress, 1L, 0);
+        return new Verification(UUID.randomUUID(), status, "alice", Instant.EPOCH, null, List.of(), progress, 1L, 0);
     }
 
     @Test

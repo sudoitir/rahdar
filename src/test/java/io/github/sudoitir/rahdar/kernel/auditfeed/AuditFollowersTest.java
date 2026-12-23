@@ -74,7 +74,8 @@ class AuditFollowersTest extends PostgresIntegrationTest {
                 .satisfies(r -> assertThat(r.behind()).isTrue());
         assertThat(tx.<AuditGap>execute(_ -> followers.takeGap(feature).orElseThrow()))
                 .isEqualTo(new AuditGap(3, AT.plusSeconds(1), AT.plusSeconds(3)));
-        assertThat(tx.<Boolean>execute(_ -> followers.takeGap(feature).isEmpty())).isTrue();
+        assertThat(tx.<Boolean>execute(_ -> followers.takeGap(feature).isEmpty()))
+                .isTrue();
         assertThat(followers.removedThrough()).contains(AT.plusSeconds(3));
     }
 
@@ -86,8 +87,8 @@ class AuditFollowersTest extends PostgresIntegrationTest {
         followers.unfollow(feature);
         guard.recordPurged(List.of(purged(1)));
 
-        assertThat(tx.<Instant>execute(_ ->
-                        followers.follow(feature, AuditPosition.START).orElseThrow()))
+        assertThat(tx.<Instant>execute(
+                        _ -> followers.follow(feature, AuditPosition.START).orElseThrow()))
                 .isEqualTo(AT.plusSeconds(1));
     }
 
@@ -164,9 +165,7 @@ class AuditFollowersTest extends PostgresIntegrationTest {
     }
 
     private void startedWith(FeatureDescriptor descriptor, MockEnvironment environment) {
-        new AuditFollowers(
-                        jdbc,
-                        new FeatureRegistry(new InstalledFeatures(List.of(descriptor)), environment, _ -> {}))
+        new AuditFollowers(jdbc, new FeatureRegistry(new InstalledFeatures(List.of(descriptor)), environment, _ -> {}))
                 .forgetDisabledFeatures();
     }
 }

@@ -155,9 +155,10 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
     private void assertUnbroken() {
         List<ChainEntry> all = entries();
         long first = all.getFirst().seq();
-        assertThat(all).extracting(ChainEntry::seq).containsExactlyElementsOf(LongStream.range(first, first + all.size())
-                .boxed()
-                .toList());
+        assertThat(all)
+                .extracting(ChainEntry::seq)
+                .containsExactlyElementsOf(
+                        LongStream.range(first, first + all.size()).boxed().toList());
         String hash = first == 1 ? ChainEntry.GENESIS : store.state().boundaryHash();
         for (ChainEntry entry : all) {
             assertThat(entry.prevHash()).as("entry " + entry.seq()).isEqualTo(hash);
@@ -196,8 +197,11 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
         chain.start();
 
         assertThat(fixture.retentionWaits()).isTrue();
-        AuditPosition from = tx.execute(_ -> followers.lock(AuditExportModule.ID).orElseThrow());
-        assertThat(from).isLessThan(positionOf(before.getId())).isEqualTo(store.state().purgedPosition());
+        AuditPosition from =
+                tx.execute(_ -> followers.lock(AuditExportModule.ID).orElseThrow());
+        assertThat(from)
+                .isLessThan(positionOf(before.getId()))
+                .isEqualTo(store.state().purgedPosition());
         assertThat(followers.latest(AuditChain.START, AuditChain.TARGET, AuditChain.RECORDS_FROM))
                 .get()
                 .satisfies(at -> assertThat(at)
@@ -268,8 +272,7 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
 
         ChainEntry gap = entries().getLast();
         assertThat(gap.kind()).isEqualTo(AuditChainEntryKind.GAP);
-        assertThat(gap.body())
-                .isEqualTo("{\"count\":null,\"from\":\"" + accounted + "\",\"to\":\"" + removed + "\"}");
+        assertThat(gap.body()).isEqualTo("{\"count\":null,\"from\":\"" + accounted + "\",\"to\":\"" + removed + "\"}");
 
         chain.stop();
         chain.start();
@@ -382,10 +385,11 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
                 .filteredOn(e -> e.kind() == AuditChainEntryKind.GAP)
                 .singleElement()
                 .satisfies(e -> assertThat(e.body())
-                        .isEqualTo(
-                                "{\"count\":3,\"from\":\"2026-01-02T03:04:05Z\",\"to\":\"2026-01-02T03:04:10Z\"}"));
+                        .isEqualTo("{\"count\":3,\"from\":\"2026-01-02T03:04:05Z\",\"to\":\"2026-01-02T03:04:10Z\"}"));
         writer.tick();
-        assertThat(entries()).filteredOn(e -> e.kind() == AuditChainEntryKind.GAP).hasSize(1);
+        assertThat(entries())
+                .filteredOn(e -> e.kind() == AuditChainEntryKind.GAP)
+                .hasSize(1);
         assertUnbroken();
     }
 
@@ -397,10 +401,7 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
         Instant removed = written(event);
 
         Throwable failure = RowRace.against(
-                tx,
-                jdbc,
-                () -> writer.appendBatch(),
-                () -> guard.recordPurged(List.of(new Purged(position, removed))));
+                tx, jdbc, () -> writer.appendBatch(), () -> guard.recordPurged(List.of(new Purged(position, removed))));
 
         assertThat(failure).isNull();
         assertThat(jdbc.queryForObject(
@@ -450,15 +451,18 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
 
         writer.tick();
 
-        assertThat(entriesOf(event)).singleElement().satisfies(e -> assertThat(e.seq())
-                .isGreaterThan(filled));
+        assertThat(entriesOf(event))
+                .singleElement()
+                .satisfies(e -> assertThat(e.seq()).isGreaterThan(filled));
         assertThat(store.state().firstSeq()).isEqualTo(1);
         assertUnbroken();
         VerificationProgress p = verifier.begin();
         while (p.stage() == VerificationProgress.Stage.ENTRIES) {
             p = verifier.step(p, List.of());
         }
-        assertThat(p.finding()).as("its entries verify together with the new ones").isNull();
+        assertThat(p.finding())
+                .as("its entries verify together with the new ones")
+                .isNull();
         assertThat(p.gaps()).isEqualTo(2);
         assertThat(p.checkedTo()).isEqualTo(store.state().headSeq());
     }
@@ -551,7 +555,9 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
         assertThat(jdbc.queryForObject(
                         "SELECT outcome FROM audit_event WHERE id = ?", String.class, done.auditEventId()))
                 .isEqualTo("FAILURE");
-        assertThat(verifications.list(null, 10).data()).extracting(Verification::id).containsExactly(asked.id());
+        assertThat(verifications.list(null, 10).data())
+                .extracting(Verification::id)
+                .containsExactly(asked.id());
         assertThatThrownBy(() -> verifications.cancel(asked.id()))
                 .isInstanceOfSatisfying(
                         ConflictException.class,

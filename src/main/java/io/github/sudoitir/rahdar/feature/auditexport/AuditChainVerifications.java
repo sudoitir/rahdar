@@ -72,7 +72,8 @@ public class AuditChainVerifications {
                 Map.of("verification", id.toString(), "headEntry", begin.headSeq(), "givenHeads", asked.size()),
                 false);
         try {
-            store.add(new Verification(id, AuditVerificationStatus.RUNNING, by, now(), null, asked, begin, event.getId(), 0));
+            store.add(new Verification(
+                    id, AuditVerificationStatus.RUNNING, by, now(), null, asked, begin, event.getId(), 0));
         } catch (DuplicateKeyException _) {
             ConflictException refusal = running();
             audit.refuse(event, refusal.getMessage());
@@ -119,7 +120,9 @@ public class AuditChainVerifications {
         }
         long until = System.nanoTime() + SLICE.toNanos();
         Verification run = store.running().orElse(null);
-        while (run != null && System.nanoTime() < until && !Thread.currentThread().isInterrupted()) {
+        while (run != null
+                && System.nanoTime() < until
+                && !Thread.currentThread().isInterrupted()) {
             run = goOn(run);
         }
     }
@@ -140,7 +143,10 @@ public class AuditChainVerifications {
                 return null; // Rahdar stops; the run goes on after that
             }
             // By its kind only: the message of an error can quote an audit record.
-            log.warn("audit-chain verification failed id={}: {}", run.id(), e.getClass().getSimpleName());
+            log.warn(
+                    "audit-chain verification failed id={}: {}",
+                    run.id(),
+                    e.getClass().getSimpleName());
             end(run.id(), AuditVerificationStatus.FAILED);
         }
         return null;
@@ -182,7 +188,8 @@ public class AuditChainVerifications {
         detail.put("entriesTo", p.checkedTo());
         detail.put("records", p.records());
         detail.put("findings", p.findings());
-        audit.byId(run.auditEventId()).ifPresent(event -> audit.finish(event, error != null, p.entries(), error, detail));
+        audit.byId(run.auditEventId())
+                .ifPresent(event -> audit.finish(event, error != null, p.entries(), error, detail));
         store.recorded(run.id());
     }
 
@@ -192,7 +199,8 @@ public class AuditChainVerifications {
 
     private static ConflictException running() {
         return new ConflictException(
-                AuditExportProblems.AUDIT_VERIFICATION_RUNNING, "A verification of the audit chain is running already.");
+                AuditExportProblems.AUDIT_VERIFICATION_RUNNING,
+                "A verification of the audit chain is running already.");
     }
 
     private static List<ChainHead> checked(List<ChainHead> heads) {

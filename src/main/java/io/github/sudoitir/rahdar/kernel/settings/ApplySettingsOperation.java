@@ -71,7 +71,8 @@ class ApplySettingsOperation implements GatedOperation<SettingsChangeSet> {
             traits.add(Trait.GATE_INTEGRITY);
             return traits;
         }
-        if (params.changes().stream().anyMatch(change -> gateSensitive(change.key(), armed) || weakensEvidence(change))) {
+        if (params.changes().stream()
+                .anyMatch(change -> gateSensitive(change.key(), armed) || weakensEvidence(change))) {
             traits.add(Trait.GATE_INTEGRITY);
         }
         return traits;

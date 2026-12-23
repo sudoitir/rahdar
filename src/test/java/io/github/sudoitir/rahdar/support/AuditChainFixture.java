@@ -26,8 +26,8 @@ public final class AuditChainFixture implements AutoCloseable {
         for (String job : List.of("audit-chain", "audit-chain-verification")) {
             Awaitility.await("the lock of " + job)
                     .atMost(Duration.ofSeconds(40))
-                    .until(() -> locks.lock(new LockConfiguration(
-                                    Instant.now(), job, Duration.ofMinutes(5), Duration.ZERO))
+                    .until(() -> locks.lock(
+                                    new LockConfiguration(Instant.now(), job, Duration.ofMinutes(5), Duration.ZERO))
                             .map(held::add)
                             .orElse(false));
         }
