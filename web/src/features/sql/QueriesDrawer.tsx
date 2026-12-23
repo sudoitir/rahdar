@@ -25,7 +25,7 @@ import {
   type SearchHistoryEntry,
   type SearchSystem,
 } from './api.ts';
-import { SYSTEM_WORD, useSearchZone, type SearchZone } from './scopeLabels.ts';
+import { SYSTEM_WORD, timeZoneOf, useSearchZone, type SearchZone } from './scopeLabels.ts';
 import { useQueryHistory } from './useQueryHistory.ts';
 import classes from './QueriesDrawer.module.css';
 import { formatNumber } from '../../ui/number.ts';
@@ -52,7 +52,7 @@ export function firstLine(query: string): string {
 }
 
 function dayOf(iso: string, zone: SearchZone, now = new Date()): string {
-  const timeZone = zone === 'utc' ? 'UTC' : undefined;
+  const timeZone = timeZoneOf(zone);
   const key = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone }).format(d);
   const at = new Date(iso);
   if (key(at) === key(now)) return 'Today';
@@ -62,7 +62,7 @@ function dayOf(iso: string, zone: SearchZone, now = new Date()): string {
 
 function timeOf(iso: string, zone: SearchZone): string {
   return new Intl.DateTimeFormat('en-GB', {
-    timeZone: zone === 'utc' ? 'UTC' : undefined,
+    timeZone: timeZoneOf(zone),
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',

@@ -699,7 +699,8 @@ public class QueryPlanner {
                 || (estimate.messages() != null && estimate.messages() > properties.costCeiling());
         EstatePlan.Verdict verdict =
                 invalid ? EstatePlan.Verdict.INVALID : over ? EstatePlan.Verdict.OVER_BUDGET : EstatePlan.Verdict.OK;
-        List<Fix> fixes = over && !invalid ? overBudgetFixes(ast, scope, clusters) : List.of();
+        List<Fix> fixes =
+                over && !invalid ? overBudgetFixes(ast, scope, clusters, targets > properties.maxTargets()) : List.of();
         if (over && !invalid) {
             marks.add(new QueryMark(
                     QueryMark.Severity.WARNING,
@@ -733,7 +734,7 @@ public class QueryPlanner {
                 ast.layout().clauses());
     }
 
-    private static final String OVER_BUDGET = "OVER_BUDGET";
+    static final String OVER_BUDGET = "OVER_BUDGET";
     private static final String TAIL_TOO_WIDE = "TAIL_TOO_WIDE";
 
     private String overBudgetMessage(int targets, EstatePlan.Estimate estimate) {
@@ -844,10 +845,14 @@ public class QueryPlanner {
 
     // ---- fixes and tail ------------------------------------------------------
 
-    /** Edits that narrow a search that is over budget: a time window, and one cluster, the largest. */
-    private List<Fix> overBudgetFixes(QueryAst ast, QueryScopeResolver.Scope scope, List<ClusterPlan> clusters) {
+    /**
+     * Edits that narrow a search that is over budget: a time window, and one cluster, the largest. A window reads fewer
+     * messages and not fewer queues, so it is not offered where the queues are too many.
+     */
+    private List<Fix> overBudgetFixes(
+            QueryAst ast, QueryScopeResolver.Scope scope, List<ClusterPlan> clusters, boolean tooManyQueues) {
         List<Fix> fixes = new ArrayList<>();
-        if (ast.layout().time().kind() == QueryAst.TimeKind.NONE) {
+        if (!tooManyQueues && ast.layout().time().kind() == QueryAst.TimeKind.NONE) {
             timeFix(ast).ifPresent(fixes::add);
         }
         if (clusters.size() > 1) {

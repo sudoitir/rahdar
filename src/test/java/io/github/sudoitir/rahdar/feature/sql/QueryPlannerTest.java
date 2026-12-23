@@ -1038,6 +1038,8 @@ class QueryPlannerTest {
 
         assertThat(plan.verdict()).isEqualTo(EstatePlan.Verdict.OVER_BUDGET);
         assertThat(plan.marks()).anySatisfy(m -> assertThat(m.message()).contains("4 queues"));
+        // A time window reads as many queues as before.
+        assertThat(plan.fixes()).extracting(QueryMark.Fix::label).noneMatch(label -> label.contains("time window"));
     }
 
     @Test

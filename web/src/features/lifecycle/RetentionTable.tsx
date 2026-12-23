@@ -41,10 +41,12 @@ export function RetentionTable() {
           />
         }
       />
-      <Text size="sm" c="dimmed">
-        The nightly run purges every store to its retention.
-        {canWrite ? ' Select a store to change its policy.' : ' Changing a policy needs the data:write permission.'}
-      </Text>
+      {stores.isLoading ? null : (
+        <Text size="sm" c="dimmed">
+          The nightly run purges every store to its retention.
+          {canWrite ? ' Select a store to change its policy.' : ' Changing a policy needs the data:write permission.'}
+        </Text>
+      )}
       <PolicyDialog store={editing} onClose={() => setEditing(null)} />
     </Stack>
   );
