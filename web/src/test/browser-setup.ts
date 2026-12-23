@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { afterEach, beforeAll } from 'vitest';
-import { cleanup } from '@testing-library/react';
+import { cleanup, configure } from '@testing-library/react';
 
 // The same style sheets and fonts the application loads (main.tsx), so a browser test lays out what a
 // viewer sees. Nothing is wrapped globally: a test renders its own providers and does its own
@@ -29,3 +29,7 @@ beforeAll(async () => {
 });
 
 afterEach(cleanup);
+
+// As in setup.ts: the first test of a file loads the app's screens, which takes longer than Testing Library's 1 s on a
+// busy machine. It bounds only a wait that never ends.
+configure({ asyncUtilTimeout: 8_000 });

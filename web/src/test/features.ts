@@ -49,12 +49,12 @@ export function stateMap(states: Record<string, State> = {}): Record<string, Sta
 
 const SYSTEMS = ['artemis', 'kafka', 'rabbitmq', 'activemq'] as const;
 const ARTEMIS_ONLY: string[] = [FEATURE.routing, FEATURE.routingManage, FEATURE.requestReply, FEATURE.sqlIndex];
-/** What each system's kinds lack (resource classes it has no resource of), and the checks it does not have. */
+/** What each system's kinds lack (resource classes it has no resource of). */
 const KINDS_LACK: Record<(typeof SYSTEMS)[number], string[]> = {
   artemis: [],
-  activemq: [FEATURE.setupReview],
+  activemq: [],
   kafka: [FEATURE.resourcesConnections, FEATURE.transfersToQueues, FEATURE.messagesMove, FEATURE.messagesDelete],
-  rabbitmq: [FEATURE.resourcesProducers, FEATURE.deadLetters, FEATURE.transfers, FEATURE.setupReview],
+  rabbitmq: [FEATURE.resourcesProducers, FEATURE.deadLetters, FEATURE.transfers],
 };
 
 /** The features that cannot exist on a cluster of this system: those of the other systems, and of kinds it lacks. */

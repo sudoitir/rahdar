@@ -1,7 +1,9 @@
 # Rule: how the frontend behaves
 
 The operator is tired, on call, and may be about to do something irreversible. This file holds only what is easy to get
-wrong. The parts and tokens are in `docs/design-system.md` and at `/design-system` in the app.
+wrong. The parts and tokens are in `docs/design-system.md` and at `/design-system` in the app. Load `rahdar-data-screens` for
+a table, list, figure or time, `rahdar-charts-and-investigation` for a chart, lag or an alert, `rahdar-broker-system` for a
+system's seams.
 
 ## Mutations
 
@@ -16,7 +18,7 @@ wrong. The parts and tokens are in `docs/design-system.md` and at `/design-syste
 
 - **Name the feature, never test a system id or version** (`kernel/clusterFeatureIds.ts`, `useClusterFeature.ts`,
   `featureGate`). What the cluster cannot do is not shown; Supported features lists it with the reason, and an address,
-  palette entry or shortcut that leads to it explains itself.
+  palette entry or shortcut that leads to it explains itself. Words that belong to one system stay in its own feature.
 - **A missing permission stays visible and disabled with its reason**, reachable by keyboard (`kernel/auth/useCan.ts`).
 - **What the broker refuses the connection's account stays visible and disabled too** (`REFUSED`), for that feature only, with
   the grant in Supported features. The server still lets the request through: the broker has the last word.
@@ -32,7 +34,8 @@ wrong. The parts and tokens are in `docs/design-system.md` and at `/design-syste
 ## Empty and error states
 
 Empty, filtered-empty and unreachable are three different things. Empty says the next action in one line; filtered-empty
-offers to clear; a partial view says "Some nodes didn't answer. Results may be missing."
+offers to clear; a partial view says "Some nodes didn't answer. Results may be missing." When a refresh fails, the last
+values stay on screen, marked with the time they were read.
 
 ## Words
 
@@ -61,4 +64,6 @@ the page's own search never moves the scroll. The header carries the place, the 
 - DTOs come from the generated `kernel/api/schema.d.ts`. Server state is TanStack Query; anything a link should restore is
   in the URL.
 - `web/src/sdk` is what plugins build on: changing an export is breaking and raises the contract.
+- Search values passed to another feature are cast, so the compiler does not check them: use the names its `feature.ts`
+  reads.
 - Tests query by role and accessible name. A destructive flow has a keyboard-only test.

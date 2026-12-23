@@ -10,11 +10,6 @@ description: >
 
 # Rahdar navigation and layout
 
-Rahdar's navigation had these defects once: labels centred while group headings were left-aligned; the
-page jumping to the top and blinking when a section was chosen; a sidebar that held only a cluster picker
-on pages outside a cluster; Configuration with every section on one long tab. Each came from a specific
-mistake below. Check your change against them.
-
 ## The parts (use these, add no CSS of your own)
 
 | Need | Use | Where |
@@ -23,7 +18,7 @@ mistake below. Check your change against them.
 | A heading over rows | `NavGroup` | `NavGroup.tsx` |
 | A page's sections, one open at a time | `SectionNav` (groups of `{id, title, panel, aside?, preload?}`) | `SectionNav.tsx` |
 | The estate's sidebar (pages outside a cluster) | `EstateNav`, `estateNav` entries | `EstateNav.tsx`, `kernel/nav/estateNav.ts` |
-| Where the operator is, at both levels | `Breadcrumb` (starts at Estate), `lastPlace` for the switcher | `Breadcrumb.tsx`, `lastPlace.ts` |
+| Where the operator is | `Breadcrumb` (the cluster's name, as the way back to it), `lastPlace` for the switcher | `Breadcrumb.tsx`, `lastPlace.ts` |
 
 - **Section list or tabs?** Sections of a page that have their own content, a count or a state, more than
   about four, or that need group headings: `SectionNav`. Two or three views of one thing (Waiting/Mine):
@@ -36,12 +31,16 @@ mistake below. Check your change against them.
 
 ## Geometry (tokens in `theme.css`, never px in a component)
 
-`--as-nav-pad-inline` 1rem, `--as-nav-pad-block` 0.5rem, `--as-nav-row-h` 2.375rem, `--as-nav-group-gap` 1rem.
-A row is `display:flex; inline-size:100%; justify-content:flex-start; text-align:start`; the whole row is the
-link. A group heading starts on the row labels' edge: its inline padding is `--as-nav-heading-inset`, which the sidebar sets past the icon track (`--as-nav-icon-w`) and a section list leaves at `--as-nav-pad-inline`. The open row
-has a full-row selected background and the accent bar as a `::before`, so the bar never shifts the label. The sidebar sits on the sunken surface, one step below the page, with a hairline between them; the header is three zones (the brand and the context switcher, a wide command search, then the indicators, freshness, inbox, shortcuts and user), and the breadcrumb is inside `PageHeader`, above the h1. Labels are
-sentence case and truncate with an ellipsis; a `title` only when it is actually truncated (`useTruncated`).
-The list is `overflow-y:auto` and sticky with sticky group headings. Logical properties only.
+Rows and headings take their size from `--as-nav-pad-inline`, `--as-nav-pad-block`, `--as-nav-row-h` and
+`--as-nav-group-gap`. The sidebar overrides the last three with tighter values in `RootLayout.module.css`, and
+again in a low window, so that every view of a cluster stays in sight.
+The whole row is the link, and its label starts on the same edge as the group heading above it
+(`--as-nav-heading-inset`). Rows show an icon only when the sidebar is collapsed. The open row has no fill: it is
+stronger ink and weight behind the accent bar, a `::before`, so the bar never shifts the label. The sidebar sits on
+the sunken surface, one step below the page, with a hairline between them. The breadcrumb is inside `PageHeader`, on
+the title's line, and outside a cluster there is none. Labels are sentence case and truncate with an ellipsis; a
+`title` only when it is actually truncated (`useTruncated`). The list is `overflow-y:auto` and sticky with sticky
+group headings. Logical properties only.
 
 **The open section fills the column beside the list.** No `max-inline-size` on the panel or on a section's
 wrapper: tables, lists and cards use the page's width. A reading measure (`70ch`) is for prose only, a section
@@ -70,26 +69,35 @@ Two levels, one shell (ADR-0235, ADR-0270). **The header carries the place:** th
 (the `shell.context` slot) reading "All clusters" outside a cluster, or the open cluster's name, environment, node
 count and health inside one. Then the command search, then the plugin and alert indicators, the freshness mark, the
 inbox, shortcuts and the user menu. **The sidebar carries the views**, and nothing above them: under
-`/clusters/$clusterId` that cluster's views (`ClusterViewNav`); on every other page (the Dashboard, Clusters,
-Alerts, Inbox, Approvals, Administration, Settings, Account, plugin root pages) the estate's entries (`EstateNav`)
-under the closed headings in `kernel/nav/estateGroups.ts`; a heading with no entry is not shown. A feature adds an
-estate page with `estateNav`; a plugin's are always under Plugins. The breadcrumb starts at Estate on every page,
-the brand goes to the Dashboard, `g e` opens it from anywhere, and choosing a cluster in the switcher from the
-estate reopens the view and filters last left on it (`lastPlace`). A cluster has no context line above the
-breadcrumb: `cluster.header` is for notices that need a row (an unreachable node, split-brain). Never put a
-cluster's view in the estate sidebar or an estate page in a cluster's, and do not add a second way to pick a
-cluster.
+`/clusters/$clusterId` that cluster's views (`ClusterViewNav`); on every other page (the Dashboard, Clusters, Alerts,
+Inbox, Approvals, Administration, Settings, Account, plugin root pages) the estate's entries (`EstateNav`) under the
+closed headings in `kernel/nav/estateGroups.ts`; a heading with no entry is not shown. A feature adds an estate page
+with `estateNav`; a plugin's go under Messaging or Plugins. The brand goes to the Dashboard, `g e` opens it from
+anywhere, and choosing a cluster in the switcher from the estate reopens the view and filters last left on it
+(`lastPlace`). A cluster has no context line above the breadcrumb: `cluster.header` is for notices that need a row (an
+unreachable node, split-brain). Never put a cluster's view in the estate sidebar or an estate page in a cluster's, and
+do not add a second way to pick a cluster.
 
 **Freshness** is a dot and one word in the header (no ticking elapsed text; the time is on its tooltip). While the
 data is Offline, Reconnecting (after the grace period) or Paused, a banner under the header says so with the action
 that fits. It never shows on a first paint that loads normally, so it is never a layout shift on load.
 
-## Checklist before merging
+## Moving between places
 
-1. No new navigation CSS; rows and headings are `NavItem`/`NavGroup`.
-2. Labels and headings share a start edge at 100% and 200% zoom, both schemes (look at it; do not infer).
-3. `aria-current` is on exactly one link; focus ring is visible; hover is visible.
-4. Ten section switches with the page scrolled halfway: `scrollY` unchanged, no layout shift, no spinner flash.
-5. A long list (many plugin tabs) scrolls inside the nav with the heading sticky.
-6. A page outside a cluster has the estate sidebar and a trail from Estate; a cluster page has its views, never an estate entry; the switcher is in the header and nothing sits above the views.
-7. Tests assert roles, names and `aria-current`, and that `window.scrollTo` was not called.
+- **Lists and search start wide.** A colleague or an alert gives a queue's name, not its cluster. An estate list covers
+  every cluster the user may read, each row names its cluster, and narrowing is a filter in the address.
+- **The address restores the view**: filters, sort, tab, open row and time. A link made from live data to something that
+  happened carries fixed times, because a relative window has moved when a colleague opens it.
+- **Peek without leaving the list.** Enter opens the focused row beside the list, or on its page where it has one; Escape
+  closes the pane with focus, scroll, filter and selection as they were (the
+  page handles that key: `Split` does not). Space selects a row in our grid, so it is never the key that opens one.
+- **What appears in the header takes free space, not its neighbour's**, and the header stays one row at 200% zoom
+  (640 x 400).
+
+## Checks that find the usual defects
+
+1. Labels and headings share a start edge at 100% and 200% zoom, in both schemes, seen on the rendered page.
+2. `aria-current` is on exactly one link; the focus ring and the hover are visible.
+3. Ten section switches with the page scrolled halfway: `scrollY` unchanged, no layout shift, no spinner flash.
+4. A long list (many plugin tabs) scrolls inside the nav with the heading sticky.
+5. Tests assert roles, names and `aria-current`, and that `window.scrollTo` was not called.

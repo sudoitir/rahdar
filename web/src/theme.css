@@ -629,6 +629,48 @@
   transition-timing-function: var(--as-ease), var(--as-ease), linear !important;
 }
 
+/* A toast is an overlay like a dialog, with the same surface and edge. Its spinner and its mark share one track, so
+   the words stay where they are when an action settles. */
+:root .mantine-Notification-root {
+  align-items: flex-start;
+  padding: var(--mantine-spacing-sm);
+  border: var(--as-border-w) solid var(--as-border);
+  background-color: var(--as-surface-overlay);
+}
+
+:root .mantine-Notification-icon,
+:root .mantine-Notification-loader {
+  flex: none;
+  inline-size: var(--as-icon-lg);
+  block-size: var(--as-icon-lg);
+  margin-inline-end: var(--mantine-spacing-sm);
+}
+
+:root .mantine-Notification-icon {
+  background: none;
+  color: var(--notification-color);
+  animation: as-toast-mark var(--as-duration-base) var(--as-ease-out);
+}
+
+/* A long name wraps instead of being cut, and a button's edge and focus ring are not clipped. */
+:root .mantine-Notification-body,
+:root .mantine-Notification-description {
+  overflow: visible;
+  overflow-wrap: anywhere;
+}
+
+/* A line high, so a toast keeps its height when the button arrives with the outcome. */
+:root .mantine-Notification-closeButton {
+  margin-block: -0.125rem;
+}
+
+@keyframes as-toast-mark {
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+}
+
 /* Reduced motion is a token rule: components animate only through the durations, so none needs a
    branch of its own. (`html:root` outranks the variables the theme injects at run time.) */
 @media (prefers-reduced-motion: reduce) {

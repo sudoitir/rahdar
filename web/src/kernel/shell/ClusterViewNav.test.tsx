@@ -199,7 +199,15 @@ describe('ClusterViewNav', () => {
     renderWithProviders(<ClusterViewNav clusterId="c1" collapsed={false} />);
 
     await screen.findByRole('link', { name: 'Channels' });
-    for (const name of ['Topology', 'Subscriptions', 'Destinations', 'Consumers', 'Channels', 'Connections']) {
+    for (const name of [
+      'Topology',
+      'Subscriptions',
+      'Destinations',
+      'Consumers',
+      'Channels',
+      'Connections',
+      'Setup review',
+    ]) {
       expect(screen.getByRole('link', { name })).toBeInTheDocument();
     }
     // A RabbitMQ cluster has no producers, and none of the views that read one other system.
@@ -209,7 +217,6 @@ describe('ClusterViewNav', () => {
       'Requests',
       'Dead letters',
       'Configuration',
-      'Setup review',
       'Consumer groups',
       'ACLs',
       'Cluster',

@@ -1,7 +1,6 @@
 import { useEffect } from 'react';
-import { Button, Stack, Text } from '@mantine/core';
-import { notifications } from '@mantine/notifications';
 
+import { notify } from '../../ui/notify.ts';
 import type { ManifestView } from '../manifest.ts';
 import { bootState } from './boot.ts';
 
@@ -43,18 +42,10 @@ export function usePluginsChanged(onChange: () => void = showReloadNotice): void
 }
 
 function showReloadNotice() {
-  notifications.show({
+  notify.standing({
     id: NOTIFICATION_ID,
     title: 'Plugins changed',
-    message: (
-      <Stack gap="xs" align="flex-start">
-        <Text size="sm">A plugin was installed, updated or removed. Reload to see the change.</Text>
-        <Button size="xs" variant="default" onClick={() => globalThis.location.reload()}>
-          Reload
-        </Button>
-      </Stack>
-    ),
-    autoClose: false,
-    withCloseButton: true,
+    message: 'Reload to see the change.',
+    action: { label: 'Reload', onAct: () => globalThis.location.reload() },
   });
 }

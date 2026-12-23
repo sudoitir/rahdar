@@ -40,6 +40,7 @@ final class KafkaSetupRules {
     static final String NO_RACK = "KAFKA_NO_RACK";
     static final String NO_AUTHORIZER = "KAFKA_NO_AUTHORIZER";
     static final String PLAINTEXT = "KAFKA_PLAINTEXT_LISTENER";
+    static final String ZOOKEEPER = "KAFKA_ZOOKEEPER";
 
     static final List<String> CODES = List.of(
             ONE_BROKER,
@@ -54,7 +55,8 @@ final class KafkaSetupRules {
             BROKERS_DIFFER,
             NO_RACK,
             NO_AUTHORIZER,
-            PLAINTEXT);
+            PLAINTEXT,
+            ZOOKEEPER);
 
     private static final List<String> OF_TOPICS = List.of(TOPIC_ONE_REPLICA, INTERNAL_ONE_REPLICA);
     private static final List<String> OF_TOPIC_SETTINGS = List.of(NO_SPARE_REPLICA, MIN_ISR_ONE, UNCLEAN_ELECTION);
@@ -123,9 +125,11 @@ final class KafkaSetupRules {
      *
      * @param brokers how many brokers the cluster has
      * @param settings each broker's settings, by the broker's name
+     * @param kraft whether the cluster keeps its metadata itself, and not in ZooKeeper
      */
     record Read(
             int brokers,
+            @Nullable Boolean kraft,
             @Nullable List<Topic> topics,
             @Nullable List<Partition> partitions,
             @Nullable Map<String, Map<String, String>> settings,
@@ -134,6 +138,7 @@ final class KafkaSetupRules {
         static final String TOPICS = "topics";
         static final String PARTITIONS = "partitions";
         static final String SETTINGS = "settings";
+        static final String MODE = "mode";
     }
 
     /** @param skipped the codes that could not be judged at all, so that an earlier finding of theirs still stands */
@@ -154,6 +159,7 @@ final class KafkaSetupRules {
                     null,
                     List.of("One broker is fine for development.")));
         }
+        zookeeper(read, found, not);
         topics(read, found, not);
         belowMinimum(read, found, not);
         brokers(read, found, not);
@@ -173,10 +179,32 @@ final class KafkaSetupRules {
         if (read.partitions() == null) {
             skipped.add(BELOW_MIN_ISR);
         }
+        if (read.kraft() == null) {
+            skipped.add(ZOOKEEPER);
+        }
         if (read.settings() == null || read.settings().isEmpty()) {
             skipped.addAll(OF_BROKER_SETTINGS);
         }
         return skipped;
+    }
+
+    private static void zookeeper(Read read, List<SetupFinding> found, List<SetupNotAssessed> not) {
+        if (read.kraft() == null) {
+            unread(not, List.of(ZOOKEEPER), read, Read.MODE);
+        } else if (!read.kraft()) {
+            found.add(finding(
+                    ZOOKEEPER,
+                    SetupCategory.UPGRADE,
+                    SetupSeverity.WARNING,
+                    "The cluster needs ZooKeeper, which Kafka 4 does not have",
+                    "It cannot be upgraded past 3.9, and gets no fixes once that release is out of support.",
+                    List.of(new Evidence(null, "metadata", "ZooKeeper")),
+                    "Upgrade to 3.9, move the metadata to KRaft controllers, and then upgrade to 4.",
+                    null,
+                    List.of(
+                            "There is no way back once the migration is finished.",
+                            "A service that only speaks Kafka's protocol can look like this too.")));
+        }
     }
 
     // ---- topics --------------------------------------------------------------------------------------

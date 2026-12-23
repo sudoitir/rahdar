@@ -2,10 +2,9 @@
 
 See [ADR-0051](../../docs/adr/0051-changelog-generated-from-commits.md) for why.
 
-There is no `CHANGELOG.md` and no `## [Unreleased]` section to edit. When CI cuts
-a release it runs `git-cliff` over the commits since the previous tag, and the result
-is the GitHub release body. **The commit message is the release note**, so write it
-for the person upgrading, not only for the person reading the diff.
+There is no `CHANGELOG.md` to edit. When CI cuts a release it runs `git-cliff` over the
+commits since the previous tag, and the result is the GitHub release body. **The commit
+message is the release note.**
 
 Preview what the next release will say at any time:
 
@@ -31,16 +30,15 @@ Subject line: `type(scope)!: description`, imperative mood, no trailing period.
 The scope is optional and names the area, not the file: `feat(rr):`,
 `fix(topology):`, `security(auth):`.
 
-A subject that matches no type is still recorded, under **Changed**, so nothing a
-release contains can silently vanish. That is a safety net, not the target.
+A subject that matches no type is still published, under **Changed**, so nothing a
+release contains can silently vanish.
 
 ## The body is the entry
 
 Everything after the blank line is published verbatim under the subject, so:
 
 - **Write for someone upgrading.** What changed for them, what they must do, what
-  they will notice. Rationale is welcome — this project's commits carry it well —
-  but it goes after the part an operator needs.
+  they will notice. The rationale goes after the part an operator needs.
 - **State the migration step** for anything that breaks, in the body, in full.
 - Trailers (`Co-Authored-By`, `Claude-Session`, `Signed-off-by`, `Refs`, `Closes`)
   are stripped before publication. Everything else is not.
@@ -63,12 +61,11 @@ whole. CI splices it above the generated entries of the next release when the fi
 changed since the previous one. A release commits nothing, so the file stays; overwrite
 it for the next note, or delete it.
 
-Reach for it rarely. A note in a commit body cannot drift from the change it
-describes; a note in this file can.
+Prefer a commit body: it cannot drift from the change it describes, and this file can.
 
 ## What is in `changelog/`
 
-The notes of every release up to 2026.09.60, one file each, plus `README.md`, the index.
+The notes of every release up to 2026.09.61, one file each, plus `README.md`, the index.
 Later releases commit nothing: their notes are their GitHub release bodies, and the site
 builds its changelog from both. A released file or release body is a historical record:
 never edit one.
