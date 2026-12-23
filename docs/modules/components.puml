@@ -60,6 +60,7 @@ System_Boundary("RahdarApplication_boundary", "RahdarApplication", $tags="") {
     Component(RahdarApplication.RahdarApplication.Setupreview, "Setup review", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Singlesignon, "Single sign-on", $techn="Module", $descr="", $tags="", $link="")
     Component(RahdarApplication.RahdarApplication.Triage, "Triage", $techn="Module", $descr="", $tags="", $link="")
+    Component(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, "Unused topics and queues", $techn="Module", $descr="", $tags="", $link="")
   }
 
 }
@@ -462,6 +463,12 @@ Rel(RahdarApplication.RahdarApplication.Triage, RahdarApplication.RahdarApplicat
 Rel(RahdarApplication.RahdarApplication.Triage, RahdarApplication.RahdarApplication.Scraping, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Triage, RahdarApplication.RahdarApplication.Scraping, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Triage, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication.RahdarApplication.Brokerconnectivity, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication.RahdarApplication.Clusters, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication.RahdarApplication.Scraping, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Unusedtopicsandqueues, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 
 SHOW_LEGEND(true)
 hide stereotypes

@@ -2,6 +2,8 @@ package io.github.sudoitir.rahdar.feature.unused;
 
 import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.rahdar.feature.unused.UnusedEvidence.Result;
+import io.github.sudoitir.rahdar.feature.unused.web.UnusedViews.UnusedItemView;
+import io.github.sudoitir.rahdar.feature.unused.web.UnusedViews.UnusedView;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -59,6 +61,20 @@ public class UnusedService {
     private final Clock clock;
 
     private final ConcurrentMap<UUID, Answer> answers = new ConcurrentHashMap<>();
+
+    public UnusedView view(UUID clusterId) {
+        Answer answer = of(clusterId);
+        Result result = answer.result();
+        return new UnusedView(
+                clusterId,
+                answer.at(),
+                UnusedRules.QUIET.toDays(),
+                result.judged(),
+                result.notKnown(),
+                result.unused().stream()
+                        .map(f -> new UnusedItemView(f.name(), f.kind(), f.waiting(), f.since(), f.everUsed()))
+                        .toList());
+    }
 
     /** The cluster's answer, at most an hour old. Those who ask for one cluster at once wait for the same read. */
     Answer of(UUID clusterId) {

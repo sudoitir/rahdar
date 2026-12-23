@@ -33664,6 +33664,93 @@
         }
       }
     },
+    "/api/v1/clusters/{clusterId}/unused" : {
+      "get" : {
+        "tags" : [ "Unused" ],
+        "operationId" : "unusedResources",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/UnusedView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/clusters/{clusterId}/unowned" : {
       "get" : {
         "tags" : [ "Teams" ],
@@ -61173,6 +61260,61 @@
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
+      "UnusedItemView" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "waiting" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "since" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "everUsed" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "everUsed", "kind", "name", "since" ]
+      },
+      "UnusedView" : {
+        "type" : "object",
+        "properties" : {
+          "clusterId" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "quietDays" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "judged" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "notKnown" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unused" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UnusedItemView"
+            }
+          }
+        },
+        "required" : [ "at", "clusterId", "judged", "notKnown", "quietDays", "unused" ]
       },
       "PagedViewUnownedView" : {
         "type" : "object",
