@@ -104,6 +104,7 @@ const GUIDE = [
       'configuration',
       'teams-and-permissions',
       'approvals',
+      'legal-holds',
       'alert-delivery',
       'high-availability',
       'upgrading',

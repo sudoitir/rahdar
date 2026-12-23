@@ -6,6 +6,7 @@ import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { DataTable } from '../../ui/table/index.ts';
+import { HoldsOnTrail } from '../auditfeed/index.ts';
 import { useStores, type StoreView } from './api.ts';
 import { storeColumns } from './columns.ts';
 import { PolicyDialog } from './PolicyDialog.tsx';
@@ -47,6 +48,7 @@ export function RetentionTable() {
           {canWrite ? ' Select a store to change its policy.' : ' Changing a policy needs the data:write permission.'}
         </Text>
       )}
+      <HoldsOnTrail />
       <PolicyDialog store={editing} onClose={() => setEditing(null)} />
     </Stack>
   );

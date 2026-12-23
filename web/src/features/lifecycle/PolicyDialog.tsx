@@ -62,6 +62,10 @@ function overQuota(store: StoreView, quota: Figure): string | null {
   return `Over quota by ${over}. The next run removes the oldest data.${kept}`;
 }
 
+/** The records old enough to go that stay, because a legal hold or a plugin keeps them. */
+const heldText = (rows: number, atLeast: boolean) =>
+  `${atLeast ? 'At least ' : ''}${count(rows)} more ${rows === 1 ? 'is' : 'are'} held and ${rows === 1 ? 'stays' : 'stay'}.`;
+
 function PolicyForm({ store, onClose }: Readonly<{ store: StoreView; onClose: () => void }>) {
   const foreverAllowed = store.maxRetention === 'forever';
   const preview = usePreview();
@@ -169,6 +173,7 @@ function PolicyForm({ store, onClose }: Readonly<{ store: StoreView; onClose: ()
               {value === 'forever'
                 ? 'Nothing would be purged.'
                 : `The next purge would remove about ${count(preview.data.rows)} rows (${bytes(preview.data.bytes)}).`}
+              {preview.data.heldRows ? ` ${heldText(preview.data.heldRows, preview.data.heldRowsAtLeast)}` : null}
             </Text>
           )}
         </div>

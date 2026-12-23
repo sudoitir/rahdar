@@ -52,6 +52,8 @@ import org.springframework.stereotype.Component;
 @Slf4j
 class AuditStore implements ManagedStore, HousekeepingContributor, HoldsBack, PeriodHolds {
 
+    static final String ID = "audit";
+
     private static final String TABLE = "audit_event";
 
     static final PartitionSpec PARTITIONS = new PartitionSpec(
@@ -120,7 +122,7 @@ class AuditStore implements ManagedStore, HousekeepingContributor, HoldsBack, Pe
     @Override
     public StoreDef def() {
         return new StoreDef(
-                "audit", "Audit events", List.of(TABLE), StoreDef.QuotaUnit.ROWS, null, Duration.ofDays(30), null);
+                ID, "Audit events", List.of(TABLE), StoreDef.QuotaUnit.ROWS, null, Duration.ofDays(30), null);
     }
 
     @Override

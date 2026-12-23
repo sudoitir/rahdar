@@ -7,10 +7,13 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditHold;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.lifecycle.AuditHoldRelease;
 import io.github.sudoitir.rahdar.support.GateProbe;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.RowRace;
 import java.time.Instant;
+import java.time.YearMonth;
+import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
@@ -34,6 +37,9 @@ class LegalHoldsIntegrationTest extends PostgresIntegrationTest {
     private static final String ACTION = "LEGAL_HOLD_TEST";
     private static final String REASON = "The matter of J. Doe";
     private static final AuditHold RECORDS = new AuditHold(null, null, null, null, ACTION, null, null);
+
+    @Autowired
+    private AuditHoldRelease release;
 
     @Autowired
     LegalHolds holds;
@@ -307,6 +313,9 @@ class LegalHoldsIntegrationTest extends PostgresIntegrationTest {
                 () -> holds.list(null, null, 50),
                 () -> holds.get(hold.id()),
                 () -> holds.preview(RECORDS),
+                () -> holds.pendingReleases(),
+                () -> release.retention(),
+                () -> release.preview(hold.id()),
                 () -> holds.place(REASON, RECORDS),
                 () -> holds.release(hold.id(), "Settled"))) {
             assertThatThrownBy(attempt::run).isInstanceOf(AccessDeniedException.class);
@@ -380,9 +389,13 @@ class LegalHoldsIntegrationTest extends PostgresIntegrationTest {
         record("alicent", null, null);
         record(null, null, null);
 
-        assertThat(holds.preview(ofUser("alice"))).isEqualTo(new HeldRecords.Count(2, false));
-        assertThat(holds.preview(RECORDS)).isEqualTo(new HeldRecords.Count(4, false));
-        assertThat(holds.preview(new AuditHold(Instant.now().plusSeconds(3600), null, null, null, ACTION, null, null)))
+        assertThat(holds.preview(ofUser("alice")).total()).isEqualTo(new HeldRecords.Count(2, false));
+        assertThat(holds.preview(RECORDS))
+                .isEqualTo(new HeldRecords.ByMonth(
+                        new HeldRecords.Count(4, false),
+                        List.of(new HeldRecords.Month(YearMonth.now(ZoneOffset.UTC), 4))));
+        assertThat(holds.preview(new AuditHold(Instant.now().plusSeconds(3600), null, null, null, ACTION, null, null))
+                        .total())
                 .isEqualTo(new HeldRecords.Count(0, false));
     }
 

@@ -48,6 +48,7 @@ import java.util.Map;
 import java.util.TimeZone;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.ToLongFunction;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -104,6 +105,9 @@ class AuditStoreTest extends PostgresIntegrationTest {
 
     @Autowired
     LifecycleService lifecycle;
+
+    @Autowired
+    AuditHoldRelease release;
 
     @Autowired
     PartitionMaintainer maintainer;
@@ -989,6 +993,83 @@ class AuditStoreTest extends PostgresIntegrationTest {
             assertThat(asked).hasValue(1);
         } finally {
             release(handle);
+        }
+    }
+
+    private static long sum(HeldRecords.Release release, ToLongFunction<HeldRecords.Freed> part) {
+        return release.months().stream().mapToLong(part).sum();
+    }
+
+    @Test
+    void aReleaseSaysWhatTheNextPurgeWouldDeleteAndWhatOtherHoldsKeep() {
+        insert(ANCIENT, null, "60 days");
+        settings.put(RETENTION, "30d");
+        AuditHold since = new AuditHold(Instant.now().minus(Duration.ofDays(90)), null, null, null, null, null, null);
+        LegalHold all = holds.place("Case 7", since);
+        onlyExpired(OLD, ANCIENT);
+        holds.place("Case 8", holdOn(ANCIENT));
+
+        AuditHoldRelease.Preview preview = release.preview(all.id());
+
+        assertThat(preview.retention().retention()).isEqualTo("30d");
+        assertThat(preview.retention().cutoff()).isBefore(Instant.now().minus(Duration.ofDays(29)));
+        assertThat(sum(preview.release(), HeldRecords.Freed::due)).isEqualTo(5);
+        assertThat(sum(preview.release(), HeldRecords.Freed::kept)).isEqualTo(1);
+        assertThat(sum(preview.release(), HeldRecords.Freed::later)).isPositive();
+        assertThat(preview.release().atLeast()).isFalse();
+
+        holds.release(all.id(), "Case closed");
+        purgeAll();
+        assertThat(count(OLD)).isZero();
+        assertThat(count(ANCIENT)).isEqualTo(1);
+        assertThatThrownBy(() -> release.preview(all.id())).isInstanceOf(ConflictException.class);
+    }
+
+    @Test
+    void withoutARetentionAReleaseLetsNothingBeDeleted() {
+        LegalHold hold = holds.place("Case 7", holdOn(OLD));
+
+        AuditHoldRelease.Preview preview = release.preview(hold.id());
+
+        assertThat(preview.retention().cutoff()).isNull();
+        assertThat(sum(preview.release(), HeldRecords.Freed::due)).isZero();
+        assertThat(sum(preview.release(), HeldRecords.Freed::later)).isEqualTo(5);
+    }
+
+    @Test
+    void theSameHoldTwiceKeepsItsRecordsWhenOneIsReleased() {
+        settings.put(RETENTION, "30d");
+        LegalHold first = holds.place("Case 7", holdOn(OLD));
+        holds.place("Case 8", holdOn(OLD));
+
+        assertThat(sum(release.preview(first.id()).release(), HeldRecords.Freed::kept))
+                .isEqualTo(5);
+    }
+
+    @Test
+    void aReleaseSaysWhenRecordsAreKeptForAReceiverOrNothingCanBeDeleted() {
+        settings.put(RETENTION, "30d");
+        settings.put(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE, "90d");
+        LegalHold hold = holds.place("Case 7", holdOn(OLD));
+        TestReceiver receiver = new TestReceiver();
+        receiver.failure = new IllegalStateException("not acknowledging");
+        FakeHandle behind =
+                new FakeHandle("audit-store-test-receiver", true, false, Map.of(AuditReceiver.class, receiver));
+        receivers.attach(behind);
+        try {
+            assertThat(sum(release.preview(hold.id()).release(), HeldRecords.Freed::undelivered))
+                    .isEqualTo(5);
+        } finally {
+            receivers.detach(behind);
+        }
+
+        AuditReceiverFixtures.installHolder(jdbc, "audit-store-test-hold");
+        try {
+            AuditHoldRelease.Preview refused = release.preview(hold.id());
+            assertThat(refused.release()).isNull();
+            assertThat(refused.purgeRefused()).contains("audit-store-test-hold");
+        } finally {
+            AuditReceiverFixtures.removeHolder(jdbc, "audit-store-test-hold");
         }
     }
 }

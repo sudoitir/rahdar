@@ -5,6 +5,7 @@
 |Spring components
 |_Services_
 
+* `i.g.s.r.k.l.AuditHoldRelease`
 * `i.g.s.r.k.l.JobRuns`
 * `i.g.s.r.k.l.LifecycleService`
 * `i.g.s.r.k.l.StorageHealthService`
@@ -27,10 +28,13 @@ _Others_
 * `i.g.s.r.k.l.partition.PartitionMaintainer`
 * `i.g.s.r.k.l.partition.PartitionSpec`
 |Bean references
-|* `i.g.s.r.k.a.AuditRetentionGuard` (in Audit delivery)
+|* `i.g.s.r.k.a.LegalHolds` (in Audit delivery)
+* `i.g.s.r.k.a.AuditRetentionGuard` (in Audit delivery)
+* `i.g.s.r.k.a.HeldRecords` (in Audit delivery)
+* `i.g.s.r.k.j.JobStatuses` (in Scheduled jobs)
+* `i.g.s.r.k.c.HeavyRequests` (in Core)
+* `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.k.s.SettingsService` (in Settings)
 * `i.g.s.r.k.a.AuditService` (in Audit log)
 * `i.g.s.r.k.j.JobRunner` (in Scheduled jobs)
-* `i.g.s.r.k.s.ActorResolver` (in Security)
-* `i.g.s.r.k.c.HeavyRequests` (in Core)
 |===

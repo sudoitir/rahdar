@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 
 import { renderAppAt, renderWithProviders } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
+import { hold, holdPage } from '../../test/fixtures.ts';
 import { HealthTable } from './HealthTable.tsx';
 import { RetentionTable } from './RetentionTable.tsx';
 
@@ -116,6 +117,25 @@ describe('RetentionTable', () => {
 
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText(/must be between 1h and 90d/)).toBeInTheDocument();
+  });
+
+  it('says how many old records a hold keeps, in the preview and beside the stores', async () => {
+    server.use(
+      signedIn(['data:read', 'data:write', 'audit:hold']),
+      http.get('*/api/v1/data/stores', () => HttpResponse.json({ stores: [store()] })),
+      http.get('*/api/v1/legal-holds', () => HttpResponse.json(holdPage([hold()]))),
+      http.post('*/api/v1/data/stores/broker-events/preview', () =>
+        HttpResponse.json({ rows: 10, bytes: 1000, heldRows: 1204, heldRowsAtLeast: true }),
+      ),
+    );
+    const user = userEvent.setup();
+    renderAppAt('/admin?tab=data');
+
+    expect(await screen.findByText('1 legal hold keeps audit records')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View legal holds' })).toHaveAttribute('href', '/admin?tab=legal-holds');
+    await user.click(await screen.findByText('Broker events'));
+    await user.click(await screen.findByRole('button', { name: 'Preview' }));
+    expect(await screen.findByText(/At least 1,204 more are held and stay/)).toBeInTheDocument();
   });
 
   it('rejects a retention without a unit on blur', async () => {
