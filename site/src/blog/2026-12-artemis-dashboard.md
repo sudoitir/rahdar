@@ -41,7 +41,7 @@ Split brain needs care. Nodes are read in separate calls, so during a planned fa
 
 Each Artemis cluster opens on an [Overview](/guide/cluster-overview): one health verdict, what needs attention first (firing alerts, setup review findings, stalled subscriptions), key figures, recent activity and the nodes. When some nodes do not answer, the figures say how many nodes they come from and are marked as floors.
 
-![The Overview of an Artemis cluster with one node down in Rahdar: the verdict and its open items, the alerts and setup review findings that need attention, and key figures read from 5 of 7 nodes and marked as floors](/blog/2026-12-artemis-dashboard/overview-light.webp)
+![The Overview of an Artemis cluster with one node down: at least 79,896 messages waiting, read from 5 of 6 nodes, the backlog of each live node, the standby that gives no answer, and the three queues that need someone.](/blog/2026-12-artemis-dashboard/overview-light.webp)
 
 ## Gentle on the brokers {#gentle-on-the-brokers}
 
@@ -58,7 +58,7 @@ A dashboard tells you where to look. On Artemis, Rahdar also has:
 - **[Message transfer](/guide/message-transfer)** between queues, nodes and clusters, which never holds the only copy of a message.
 - **[Broker configuration](/guide/broker-configuration)**: declare address settings, security settings, diverts, addresses and queues, apply them canary-first, and see each node's drift.
 
-![The Flow page of an Artemis cluster in Rahdar: totals across every path, the layers to show, and the graph of destinations and the subscriptions they route to, each route labelled with its rate](/blog/2026-12-artemis-dashboard/flow-light.webp)
+![The Flow page of an Artemis cluster: the layers to show, and the graph from producers through destinations to the subscriptions they route to, each route labelled with its rate and each subscription without a consumer in red.](/blog/2026-12-artemis-dashboard/flow-light.webp)
 
 ## Limits, honestly {#limits-honestly}
 

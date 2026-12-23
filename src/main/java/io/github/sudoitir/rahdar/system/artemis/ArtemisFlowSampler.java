@@ -38,7 +38,7 @@ class ArtemisFlowSampler implements FlowSampler {
 
     private static final String ADDRESS = "address";
 
-    /** The management access that lets Rahdar's broker user list producers and consumers. */
+    /** The management access that lets Rahdar's broker user list producers and consumers, and read diverts and bridges. */
     static final String LIST_ACCESS_SNIPPET = """
             <!-- etc/management.xml: allow the role Rahdar connects with to call list operations -->
             <authorisation>
@@ -46,6 +46,7 @@ class ArtemisFlowSampler implements FlowSampler {
                   <match domain="org.apache.activemq.artemis">
                      <access method="list*" roles="amq"/>
                      <access method="get*" roles="amq"/>
+                     <access method="is*" roles="amq"/>
                   </match>
                </role-access>
             </authorisation>""";

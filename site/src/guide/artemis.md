@@ -69,6 +69,21 @@ configured, and the same page offers that snippet too. Where a snippet is an add
 offers **Declare it in Configuration**, which opens the import preview on it
 ([Broker configuration](/guide/broker-configuration)).
 
+## What the account cannot see
+
+A broker guards each divert and bridge on its own, and may refuse the account its queue list. Rahdar compares the names the
+broker gives with the rows it could read, so the routes and the subscriptions carry a line that says how many routes on which
+node are hidden, or which node refuses its queues, with the entry to change:
+
+- in `etc/management.xml`, the `get*` and `is*` methods of the diverts and bridges, and `listQueues` of the broker;
+- where the broker checks permissions from `etc/broker.xml` instead, `view` on `mops.divert.#`, `mops.bridges.#` and
+  `mops.broker.listQueues`.
+
+**Only the closest match counts on a broker, so list every role that needs the access**, not only the account's: a new entry
+takes it from the roles it does not name. In `etc/broker.xml` it also replaces every permission type of the wider match, such as
+`mops.#`: an entry with `view` alone takes `edit` from everybody, and nobody can stop or start a bridge. So the entries for
+diverts and bridges carry `edit` too. Fill in the roles that have each type today, and leave out a type that no role has.
+
 ## Who is live
 
 A live and backup pair shares one NodeID. Rahdar never infers the HA role from configuration: it asks every node

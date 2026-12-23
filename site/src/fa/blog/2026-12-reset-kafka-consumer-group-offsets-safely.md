@@ -126,7 +126,7 @@ Rahdar این را برای هر partition روی یک صفحه نشان می‌
 
 پیش از ریست معمولاً می‌خواهید ببینید گروه چقدر عقب است و کدام partitionها کندند. صفحهٔ گروه هر partition را با offset ثبت‌شده، end offset و lag فهرست می‌کند:
 
-![صفحهٔ یک Kafka consumer group در Rahdar: وضعیت، اعضا و هر partition با offset ثبت‌شده، end offset و lag](/blog/2026-12-reset-kafka-consumer-group-offsets-safely/kafka-group-light.webp)
+![صفحهٔ یک consumer group در Kafka: نوع، وضعیت، اعضا و هر partition با lag، offset ثبت‌شده و end offset، کندترین در ابتدا](/blog/2026-12-reset-kafka-consumer-group-offsets-safely/kafka-group-light.webp)
 
 lag خودش تفاضل دو عددِ خوانده‌شده در دو لحظهٔ متفاوت است، برای همین Rahdar آن را تخمین نشان می‌دهد. دلایلش در [Kafka consumer lag یک تخمین است](/fa/blog/2026-12-kafka-consumer-lag-is-an-estimate) آمده و دربارهٔ تعداد رکوردهای ردشده و دوباره‌خوانده‌شده هم صدق می‌کند: انتهای partition همان لحظه‌ای که نگاهش می‌کنید جلو می‌رود.
 

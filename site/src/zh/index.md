@@ -37,7 +37,7 @@ features:
     link: /zh/guide/
 ---
 
-![Rahdar 仪表盘：节点 payments-b2 已有 7 分钟没有应答，ledger.postings 中有 61,218 条消息在等待。应用是真实的，集群是示例数据](/img/readme/dashboard-light.webp)
+![仪表盘：节点 artemis-b2 已有 7 分钟没有应答，ledger.postings 中有 61,218 条消息在等待，每秒增加 143 条；Artemis、Kafka、RabbitMQ 与 ActiveMQ Classic 上的四个集群各自显示流入、等待与流出的消息。](/img/readme/dashboard-light.webp)
 
 ## 四个系统，各用各的话说
 

@@ -9,6 +9,7 @@ import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.RouteEndpoint;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
@@ -35,6 +36,7 @@ public class RabbitMqShovels {
 
     private final BrokerGateway gateway;
     private final ClusterAccessGuard access;
+    private final RabbitMqGaps gaps;
 
     public ShovelPage list(UUID clusterId, String vhost, String cursor, Integer size) {
         int pageSize = CursorPage.size(size);
@@ -54,10 +56,16 @@ public class RabbitMqShovels {
                     page.items().stream().map(RabbitMqShovels::shovel).toList(),
                     pageSize,
                     next != null,
-                    next);
+                    next,
+                    gaps.of(clusterId, RabbitMqIds.SHOVEL, vhost, page.items().isEmpty(), List.of()));
         } catch (BrokerException e) {
+            // First, because a virtual host the account may not enter is not found, as a missing plugin is.
+            List<ListGap> hidden = gaps.behind(clusterId, vhost, e);
+            if (!hidden.isEmpty()) {
+                return new ShovelPage(true, null, List.of(), pageSize, false, null, hidden);
+            }
             if (pluginMissing(e)) {
-                return new ShovelPage(false, REMEDY, List.of(), pageSize, false, null);
+                return new ShovelPage(false, REMEDY, List.of(), pageSize, false, null, List.of());
             }
             throw RabbitMqFailures.translate(e);
         }

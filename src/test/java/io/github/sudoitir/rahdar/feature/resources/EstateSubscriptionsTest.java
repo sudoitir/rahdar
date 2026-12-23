@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog.Accuracy;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionView;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
@@ -21,6 +22,7 @@ import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -103,6 +105,20 @@ class EstateSubscriptionsTest {
     void whatWaitsIsSortedAndAnUnknownBacklogStandsBelowAnEmptyOne(String field) {
         assertThat(sortedBy("-" + field)).containsExactly("most", "some", "empty", "unknown");
         assertThat(sortedBy(field)).containsExactly("unknown", "empty", "some", "most");
+    }
+
+    @Test
+    void aGapNamesTheClusterItIsOf() {
+        when(aggregator.gaps(Set.of(CLUSTER)))
+                .thenReturn(Map.of(
+                        CLUSTER,
+                        List.of(new ListGap(true, "broker-1 does not let this account list its queues", "g", "s"))));
+        sortedBy(null);
+
+        assertThat(estate.list(ResourceQuery.of("nothing matches this", 1, 50, null), null, null)
+                        .gaps())
+                .containsExactly(
+                        new ListGap(true, "events: broker-1 does not let this account list its queues", "g", "s"));
     }
 
     @Test

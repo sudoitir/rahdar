@@ -51,10 +51,14 @@ function RoutesEmpty({
   onClearFilters: () => void;
 }>) {
   if (filtered) {
+    const title = 'No route matches this filter';
+    if (gaps.length > 0) {
+      return <ShortListEmpty gaps={gaps} nouns="routes" title={title} onClearFilters={onClearFilters} />;
+    }
     return (
       <EmptyState
         kind="filtered"
-        title="No route matches this filter"
+        title={title}
         description="Clear it to see every route on the cluster."
         onClearFilters={onClearFilters}
       />

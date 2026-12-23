@@ -26,6 +26,7 @@ import org.apache.activemq.artemis.jms.client.ActiveMQConnectionFactory;
 import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.Network;
 import org.testcontainers.containers.wait.strategy.Wait;
+import org.testcontainers.images.builder.Transferable;
 import org.testcontainers.utility.MountableFile;
 import tools.jackson.databind.JsonNode;
 
@@ -257,6 +258,17 @@ public final class ArtemisBrokers {
                 .withCopyFileToContainer(
                         MountableFile.forClasspathResource("artemis/management-without-diverts.xml", 0644),
                         "/var/lib/artemis-instance/etc-override/management.xml"));
+    }
+
+    /**
+     * A broker of the caller's own, which stops it, with this {@code broker.xml}, this {@code management.xml} and these
+     * arguments for its JVM.
+     */
+    public static Broker configured(String brokerXml, String managementXml, String javaArgs) {
+        return start(withBrokerXml(container(), brokerXml)
+                .withCopyToContainer(
+                        Transferable.of(managementXml, 0644), "/var/lib/artemis-instance/etc-override/management.xml")
+                .withEnv("JAVA_ARGS_APPEND", javaArgs));
     }
 
     /** Gives the test account the role a divert needs, or takes it away. The broker reads its roles again by itself. */

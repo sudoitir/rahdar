@@ -80,8 +80,10 @@ async function drawn(page: Page) {
   await firstBox(page).waitFor({ timeout: 30_000 });
 }
 
-/** A box's name: the first line of its text. */
+/** A box's name: the first line of its text, or the whole of it where the box draws it in two parts to shorten it. */
 async function nameOf(box: Locator) {
+  const whole = box.locator('[data-whole]').first();
+  if ((await whole.count()) > 0) return ((await whole.textContent()) ?? '').trim();
   return ((await box.innerText()).split('\n')[0] ?? '').trim();
 }
 

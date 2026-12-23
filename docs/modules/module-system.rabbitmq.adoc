@@ -26,6 +26,7 @@ _Others_
 * `i.g.s.r.k.a.AuditService` (in Audit log)
 * `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.p.b.ConnectionSettingsSource` (in Broker connectivity)
+* `i.g.s.r.p.c.ListGaps` (in Clusters)
 * `i.g.s.r.p.b.WholeClusterOperations` (in Broker connectivity)
 * `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
 * `i.g.s.r.p.c.NodeStateRecorder` (in Clusters)

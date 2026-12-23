@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 
 import { cursorPaged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
+import { hiddenHosts } from '../../test/listGaps.ts';
 import { mockRabbitMqCluster } from '../../test/rabbitmqCluster.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -204,5 +205,49 @@ describe('the virtual hosts', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Create a virtual host' })).toBeDisabled());
     await user.click(await screen.findByRole('button', { name: 'Why creating a virtual host is unavailable' }));
     expect(await screen.findByText(/You do not have the "Change virtual hosts" permission/)).toBeInTheDocument();
+  });
+
+  describe('one the account may not see into', () => {
+    const HIDDEN = { ...VHOST, queues: null, messages: null };
+    const gap = { ...hiddenHosts('orders'), reason: 'This account may not see what 1 virtual host holds: orders' };
+    const serveHidden = (...handlers: Parameters<typeof server.use>) => {
+      mockRabbitMqCluster();
+      server.use(
+        http.get(BASE, () =>
+          HttpResponse.json({
+            ...cursorPaged([HIDDEN, { ...VHOST, name: 'empty', queues: 0, messages: 0 }]),
+            countsComplete: false,
+            gaps: [gap],
+          }),
+        ),
+        ...handlers,
+      );
+      renderAppAt('/clusters/r1/rabbitmq/vhosts');
+    };
+
+    it('says Hidden for its counts, never 0 or a lower bound, and why', async () => {
+      serveHidden();
+      const grid = await screen.findByRole('grid', { name: 'Virtual hosts' });
+      const row = (await within(grid).findByText('orders')).closest<HTMLElement>('[role="row"]')!;
+      expect(within(row).getAllByText('Hidden')).toHaveLength(2);
+      expect(row).not.toHaveTextContent(/0|or more/);
+      expect(within(grid).getAllByText('0 or more')).toHaveLength(2);
+      expect(screen.getByText(gap.reason)).toBeInTheDocument();
+    });
+
+    it('says why it cannot be deleted, in place of the dialog', async () => {
+      const detail = 'This account may not see what virtual host orders holds, and may not delete it.';
+      serveHidden(
+        http.delete(`${BASE}/orders\\:preview`, () =>
+          HttpResponse.json(
+            { title: 'Broker refused this account', detail, brokerErrorKind: 'NOT_AUTHORIZED', system: 'RabbitMQ' },
+            { status: 422 },
+          ),
+        ),
+      );
+      await userEvent.click(await screen.findByRole('button', { name: 'Delete virtual host orders' }));
+      expect(await screen.findByText(detail)).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'Delete virtual host orders' })).not.toBeInTheDocument();
+    });
   });
 });

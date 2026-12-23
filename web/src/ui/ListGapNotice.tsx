@@ -1,4 +1,4 @@
-import { useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, useState, type ReactNode } from 'react';
 import { Button, Collapse } from '@mantine/core';
 import { IconAlertTriangle, IconChevronRight, IconInfoCircle } from '@tabler/icons-react';
 
@@ -12,13 +12,15 @@ export type ListGap = components['schemas']['ListGap'];
 /** How many reasons stand above a list before the rest wait behind a button, so they never push the list away. */
 const SHOWN = 3;
 
-/** What to grant, once for each: two lists may be short for want of the same right. */
+/** What to grant, once for each with its commands, and the reasons each command is for: two lists may want the same right. */
 function grantsOf(gaps: readonly ListGap[]) {
-  const seen = new Map<string, { grant: string; snippet?: string }>();
-  for (const { grant, snippet } of gaps) {
-    if (grant) seen.set(`${grant}\u0000${snippet ?? ''}`, { grant, snippet: snippet ?? undefined });
+  const seen = new Map<string, Map<string, string[]>>();
+  for (const { grant, snippet, reason } of gaps) {
+    if (!grant) continue;
+    const commands = seen.get(grant) ?? new Map<string, string[]>();
+    seen.set(grant, commands.set(snippet ?? '', [...(commands.get(snippet ?? '') ?? []), reason]));
   }
-  return [...seen.entries()];
+  return [...seen].map(([grant, commands]) => ({ grant, commands: [...commands] }));
 }
 
 /**
@@ -30,12 +32,15 @@ function grantsOf(gaps: readonly ListGap[]) {
 export function ListGapNotice({
   gaps,
   open = false,
+  named = false,
   action,
   link,
 }: Readonly<{
   gaps: readonly ListGap[] | undefined;
   /** Show what to grant from the start, for a list that has nothing else to show. */
   open?: boolean;
+  /** The gaps are of several clusters: each command says which of the reasons it is for. */
+  named?: boolean;
   /** What to do once the access is granted; stands under the grants. */
   action?: ReactNode;
   /** The next step where there is nothing to grant. */
@@ -52,6 +57,7 @@ export function ListGapNotice({
   const more = ordered.length - shown.length;
   const grants = grantsOf(ordered);
   const opened = toggled ?? open;
+  const several = named && ordered.filter((gap) => gap.grant).length > 1;
   return (
     <div className={classes.root} data-tone={ordered[0].certain ? 'warning' : 'info'} data-notice="">
       <div className={classes.head}>
@@ -99,12 +105,24 @@ export function ListGapNotice({
       {grants.length > 0 ? (
         <Collapse expanded={opened} id={id}>
           <div className={classes.grants}>
-            {grants.map(([key, { grant, snippet }]) => (
-              <div key={key} className={classes.grant}>
-                <span>{grant}</span>
-                {snippet ? <Snippet code={snippet} label={`Command: ${grant}`} /> : null}
-              </div>
-            ))}
+            <div className={classes.list}>
+              {grants.map(({ grant, commands }) => (
+                <div key={grant} className={classes.grant}>
+                  <span>{grant}</span>
+                  {commands.map(([snippet, reasons]) => {
+                    const said = several || commands.length > 1;
+                    return (
+                      <Fragment key={snippet}>
+                        {said ? reasons.map((reason) => <strong key={reason}>{reason}</strong>) : null}
+                        {snippet ? (
+                          <Snippet code={snippet} label={`Command: ${said ? reasons.join('; ') : grant}`} />
+                        ) : null}
+                      </Fragment>
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
             {action ? <div className={classes.actions}>{action}</div> : null}
           </div>
         </Collapse>

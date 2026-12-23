@@ -35,6 +35,7 @@ import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.model.Serving;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.clusters.TopologyGraphSource.Viewer;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView;
 import io.github.sudoitir.rahdar.platform.clusters.web.TopologyGraphView.TopologyEdge;
@@ -495,7 +496,8 @@ class RabbitMqTopologyGraphTest {
                         NodeId.of("rabbit@a"),
                         "GET amqp://user:pass@host:5672/api/shovels failed"));
 
-        TopologyGraphView graph = new RabbitMqTopologyGraph(gateway).graph(CLUSTER, new Viewer(true));
+        TopologyGraphView graph =
+                new RabbitMqTopologyGraph(gateway, mock(ListGaps.class)).graph(CLUSTER, new Viewer(true));
 
         assertThat(graph.complete()).isFalse();
         assertThat(graph.incompleteReason()).isEqualTo("Links could not be read: the broker could not be reached");
@@ -562,7 +564,8 @@ class RabbitMqTopologyGraphTest {
                         NodeId.of("rabbit@a"),
                         "no such plugin"));
 
-        TopologyGraphView graph = new RabbitMqTopologyGraph(gateway).graph(CLUSTER, new Viewer(true));
+        TopologyGraphView graph =
+                new RabbitMqTopologyGraph(gateway, mock(ListGaps.class)).graph(CLUSTER, new Viewer(true));
 
         assertThat(graph.complete()).isTrue();
         assertThat(graph.notes()).contains(RabbitMqShovels.REMEDY, RabbitMqFederation.REMEDY);

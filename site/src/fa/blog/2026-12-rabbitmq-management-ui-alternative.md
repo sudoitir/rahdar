@@ -73,12 +73,15 @@ Rahdar پیش از فرستادن هر چیزی، هر کدام از این‌ه
 
 ## شروع کار {#getting-started}
 
-Rahdar به پلاگین `rabbitmq_management` و یک حساب نیاز دارد. برای نگاهی فقط‌خواندنی، تگ `monitoring` کافی است:
+Rahdar به پلاگین `rabbitmq_management` و یک حساب نیاز دارد. برای نگاهی فقط‌خواندنی، تگ `monitoring` و یک permission روی هر virtual host به آن بدهید. فقط با تگ، RabbitMQ فهرست صف‌ها و exchangeها را خالی برمی‌گرداند و خطایی هم نمی‌دهد. `'^$'` با هیچ نامی جور نیست؛ پس حساب آنچه را هست می‌بیند ولی اجازهٔ خواندن، نوشتن یا configure هیچ‌کدام را ندارد:
 
 ~~~bash
 rabbitmqctl add_user rahdar '<a long password>'
 rabbitmqctl set_user_tags rahdar monitoring
+rabbitmqctl set_permissions -p / rahdar '^$' '^$' '^$'
 ~~~
+
+خط آخر را برای هر virtual host تکرار کنید. اگر یکی جا بماند، Rahdar نام آن و دستور لازم را روی فهرست‌هایی که آن را کم دارند می‌گوید ([آنچه حساب نمی‌بیند](/fa/guide/rabbitmq#what-the-account-cannot-see)).
 
 بعد Rahdar را از [شروع سریع](/fa/guide/quickstart) اجرا کنید و در **Clusters → Register cluster** گزینهٔ RabbitMQ را انتخاب کنید. اگر می‌خواهید streamها را مرور کنید و پیام بفرستید، endpointهای AMQP را هم بدهید؛ بدون آن‌ها کلاستر مدیریت می‌شود ولی مسیر داده ندارد. پلاگین‌های اختیاری (event exchange، shovel، federation، stream) هر کدام یک نما را باز می‌کنند، و بررسی ثبت نام هر کدام را که نیست می‌گوید.
 

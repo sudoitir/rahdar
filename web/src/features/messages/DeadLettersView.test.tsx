@@ -219,4 +219,19 @@ describe('DeadLettersView', () => {
     expect(within(alert).getByText('Rahdar failed to complete the request')).toBeInTheDocument();
     expect(within(alert).getByRole('button', { name: 'Retry' })).toBeInTheDocument();
   });
+
+  it('says which node hides its queues, and never that nothing is dead-lettered', async () => {
+    signedInWith(['*']);
+    const gap = {
+      certain: true,
+      reason: 'broker-1 does not let this account list its queues',
+      grant: "Access to listQueues for the account's role",
+      snippet: '<access method="listQueues"/>',
+    };
+    dlq({ settingsAvailable: true, destinations: [], gaps: [gap] });
+    renderWithProviders(<DeadLettersView />);
+
+    expect(await screen.findByText('No dead-lettered messages where Rahdar could look')).toBeInTheDocument();
+    expect(screen.getByText(gap.reason)).toBeInTheDocument();
+  });
 });

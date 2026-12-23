@@ -211,10 +211,14 @@ function ResourceEmpty({
 }>) {
   const nouns = `${noun}s`;
   if (filterText) {
+    const title = `No ${noun} matches "${filterText}"`;
+    if (gaps.length > 0) {
+      return <ShortListEmpty gaps={gaps} nouns={nouns} title={title} onClearFilters={onClearFilter} />;
+    }
     return (
       <EmptyState
         kind="filtered"
-        title={`No ${noun} matches "${filterText}"`}
+        title={title}
         description={`There may still be ${nouns} on this cluster; none of them match this filter.`}
         onClearFilters={onClearFilter}
       />

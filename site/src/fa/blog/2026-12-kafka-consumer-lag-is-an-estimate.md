@@ -117,7 +117,7 @@ return backlog.accuracy === 'ESTIMATE' ? `≈ ${figure}` : figure;
 
 صفحهٔ خود گروه همین جدول را به‌ازای هر topic نشان می‌دهد:
 
-![صفحهٔ یک consumer group در Kafka: نوع، وضعیت، اعضا و هر partition با lag، offset ثبت‌شده و end offset](/blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp)
+![صفحهٔ یک consumer group در Kafka: نوع، وضعیت، اعضا و هر partition با lag، offset ثبت‌شده و end offset، کندترین در ابتدا](/blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp)
 
 داشبورد estate همین قاعده را یک سطح بالاتر اجرا می‌کند. کاشی Backlog جمع همهٔ کلاستر‌هایی است که کاربر اجازهٔ خواندنشان را دارد، در هر سه سیستم. در تصویر فعلی `≈ 297.5K` است و زیرش:
 

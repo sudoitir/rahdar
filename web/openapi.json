@@ -62330,16 +62330,17 @@
             "type" : [ "string", "null" ]
           },
           "queues" : {
-            "type" : "integer",
-            "format" : "int64"
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "Null when the cluster's account may not see what the virtual host holds."
           },
           "messages" : {
-            "type" : "integer",
+            "type" : [ "integer", "null" ],
             "format" : "int64",
-            "description" : "Messages ready in its queues, an estimate."
+            "description" : "Messages ready in its queues, an estimate; null as queues is."
           }
         },
-        "required" : [ "description", "messages", "name", "queues", "tags" ]
+        "required" : [ "description", "name", "tags" ]
       },
       "VhostPage" : {
         "type" : "object",
@@ -62352,7 +62353,7 @@
           },
           "countsComplete" : {
             "type" : "boolean",
-            "description" : "Whether the counts cover every queue; false when the read was cut short."
+            "description" : "Whether the counts cover every queue the account may see; false when the read was cut short."
           },
           "pageSize" : {
             "type" : "integer",
@@ -62364,6 +62365,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why some counts are null. Every virtual host is listed. Absent when all are known.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "countsComplete", "data", "hasNext", "pageSize" ]
@@ -62470,6 +62478,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "available", "data", "hasNext", "pageSize" ]
@@ -62670,6 +62685,13 @@
           "next" : {
             "type" : [ "string", "null" ],
             "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "available", "data", "hasNext", "pageSize" ]
@@ -65002,6 +65024,13 @@
               "type" : "null"
             } ],
             "description" : "Null on a system without dead-letter topics."
+          },
+          "gaps" : {
+            "type" : "array",
+            "description" : "Why this list may be shorter than the truth. Absent when nothing is known to be left out.",
+            "items" : {
+              "$ref" : "#/components/schemas/ListGap"
+            }
           }
         },
         "required" : [ "destinations", "settingsAvailable" ]

@@ -2,7 +2,9 @@ package io.github.sudoitir.rahdar.system.rabbitmq.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 import java.util.Map;
@@ -97,24 +99,35 @@ public final class RabbitMqViews {
             @Schema(requiredMode = REQUIRED) String description,
             @Schema(requiredMode = REQUIRED) List<String> tags,
             @Schema(nullable = true) String defaultQueueType,
-            @Schema(requiredMode = REQUIRED) long queues,
 
-            @Schema(requiredMode = REQUIRED, description = "Messages ready in its queues, an estimate.")
-            long messages) {}
+            @Schema(nullable = true, description = Vhost.QUEUES)
+            Long queues,
+
+            @Schema(nullable = true, description = "Messages ready in its queues, an estimate; null as queues is.")
+            Long messages) {
+
+        static final String QUEUES = "Null when the cluster's account may not see what the virtual host holds.";
+    }
 
     public record VhostPage(
             @Schema(requiredMode = REQUIRED) List<Vhost> data,
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Whether the counts cover every queue; false when the read was cut short.")
+                    description =
+                            "Whether the counts cover every queue the account may see; false when the read was cut"
+                                    + " short.")
             boolean countsComplete,
 
             @Schema(requiredMode = REQUIRED) int pageSize,
             @Schema(requiredMode = REQUIRED) boolean hasNext,
 
             @Schema(nullable = true, description = CursorPage.NEXT)
-            String next) {}
+            String next,
+
+            @JsonInclude(JsonInclude.Include.NON_EMPTY)
+            @Schema(description = "Why some counts are null. Every virtual host is listed. Absent when all are known.")
+            List<ListGap> gaps) {}
 
     public record VhostRequest(
             @Schema(description = "The name; on a change it is the path's.")
@@ -347,7 +360,10 @@ public final class RabbitMqViews {
             @Schema(requiredMode = REQUIRED) boolean hasNext,
 
             @Schema(nullable = true, description = CursorPage.NEXT)
-            String next) {}
+            String next,
+
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) @Schema(description = ListGap.GAPS)
+            List<ListGap> gaps) {}
 
     public record FederationLink(
             @Schema(requiredMode = REQUIRED) String vhost,
@@ -378,5 +394,8 @@ public final class RabbitMqViews {
             @Schema(requiredMode = REQUIRED) boolean hasNext,
 
             @Schema(nullable = true, description = CursorPage.NEXT)
-            String next) {}
+            String next,
+
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) @Schema(description = ListGap.GAPS)
+            List<ListGap> gaps) {}
 }

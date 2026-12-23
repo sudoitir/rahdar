@@ -20,7 +20,7 @@
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="仪表盘：节点 payments-b2 已有 7 分钟没有应答，ledger.postings 中有 61,218 条消息在等待，每秒增加 143 条；Artemis、Kafka、RabbitMQ 与 ActiveMQ Classic 上的四个集群各自显示流入、等待与流出的消息。"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="仪表盘：节点 artemis-b2 已有 7 分钟没有应答，ledger.postings 中有 61,218 条消息在等待，每秒增加 143 条；Artemis、Kafka、RabbitMQ 与 ActiveMQ Classic 上的四个集群各自显示流入、等待与流出的消息。"></picture>
 
 <sub>所有集群在同一个资产视图中：先看谁需要人处理，再看会说明自身把握程度的汇总数字。</sub>
 
@@ -77,17 +77,17 @@ docker run -p 8080:8080 \
 
 | | |
 |---|---|
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-dark.webp"><img src="docs/img/readme/overview-light.webp" alt="一个 Artemis 集群的概览，其中一个节点宕机：至少有 79,896 条消息在等待，读取自 6 个节点中的 5 个；每个 live 节点的积压、没有应答的备用节点，以及三个需要处理的队列。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-kafka-dark.webp"><img src="docs/img/readme/overview-kafka-light.webp" alt="一个健康 Kafka 集群的概览，布局相同：没有需要关注的事项，Kafka 不报告的数字注明了原因，以及 Kafka 数字、近期变更与三个 broker。"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-dark.webp"><img src="docs/img/readme/overview-light.webp" alt="一个 Artemis 集群的概览，其中一个节点宕机：至少有 79,896 条消息在等待，读取自 6 个节点中的 5 个；每个 live 节点的积压、没有应答的备用节点，以及三个需要处理的队列。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/overview-kafka-dark.webp"><img src="docs/img/readme/overview-kafka-light.webp" alt="一个 Kafka 集群的概览，布局相同：最先说明有 3 个 topic 只有一个副本以及由此带来的风险，然后是流入、等待与流出的消息、三个 broker，以及没有成员的消费组。"></picture> |
 | 每个集群都从它的概览打开：健康状况、待处理项、关键数字、近期活动与节点。 | Kafka、RabbitMQ 与 ActiveMQ Classic 上是同一布局，系统不报告的数字会如实说明。 |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-trends-dark.webp"><img src="docs/img/readme/dashboard-trends-light.webp" alt="“随时间变化”面板：最近 15 分钟每秒新增与确认的消息数以及积压，每张图都写明覆盖了几个集群、其余集群为何未计入。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-clusters-dark.webp"><img src="docs/img/readme/dashboard-clusters-light.webp" alt="按系统分组的集群：需要关注的 Artemis 集群完整显示原因、节点、积压、在途消息、消费者、死信与告警，健康的 Kafka 与 RabbitMQ 集群以紧凑形式显示；下方是积压最多的订阅与停滞的订阅及其原因。"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-trends-dark.webp"><img src="docs/img/readme/dashboard-trends-light.webp" alt="仪表盘的下半部分：最近一小时每秒消息数与等待中的消息数，两张图都标出 artemis-b2 停止应答的时刻，并填充了流入与流出之间的差距；下方是其他积压，以及何时发生了什么。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-clusters-dark.webp"><img src="docs/img/readme/dashboard-clusters-light.webp" alt="每个集群占一行，涵盖 Artemis、Kafka、RabbitMQ 与 ActiveMQ Classic：流入多少、在同一刻度上等待多少、流出多少、有几个节点应答，其中“6 个中的 5 个”以红色标出。下方是图表、其他积压以及发生过的事情。"></picture> |
 | 所有集群的吞吐量与积压，并说明每张图覆盖了哪些集群。 | 按系统分组的集群，需要关注的在前，其后是积压最多的订阅与停滞的订阅。 |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/offset-reset-dark.webp"><img src="docs/img/readme/offset-reset-light.webp" alt="重置偏移量的预览：每个分区当前与新的偏移量、将跳过的记录数，以及写明分区数量的按住确认按钮。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/transactions-dark.webp"><img src="docs/img/readme/transactions-light.webp" alt="事务页面标出了一个挂起的事务，中止预览列出它将解除阻塞的分区，并说明生产者会被隔离（fenced）。"></picture> |
 | 偏移量重置会让每个分区跳过或重读多少记录，确认之前就能看到。 | 找到挂起的事务，先说明影响范围，再中止它。 |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dead-letters-dark.webp"><img src="docs/img/readme/dead-letters-light.webp" alt="Kafka 死信 topic 的重新投递预览：多少条记录回到哪个 topic，多少条因来源未知而留下，分区规则，以及在按住确认按钮之前需要确认的警告。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/message-search-dark.webp"><img src="docs/img/readme/message-search-light.webp" alt="跨所有集群的 Message search：对 Artemis、ActiveMQ Classic、Kafka 和 RabbitMQ 中 shop.orders 队列与 topic 的一次查询，状态条里是每个集群的回答，下面是匹配消息随时间分布的直方图，以及带集群列的结果行。"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dead-letters-dark.webp"><img src="docs/img/readme/dead-letters-light.webp" alt="Kafka 死信 topic 的重新投递预览：多少条记录回到哪个 topic，多少条因来源未知而留下，分区规则，以及在按住确认按钮之前需要确认的警告。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/message-search-dark.webp"><img src="docs/img/readme/message-search-light.webp" alt="跨所有集群的 Message search：对所有名为 orders 的对象执行一次查询，显示每个集群的应答、按集群着色的匹配随时间分布，以及 Artemis 与 Kafka 的消息及其正文组成的同一个列表。"></picture> |
 | 死信先预览，再重新投递回原来的 topic。 | 一条只读查询，覆盖 Artemis、ActiveMQ Classic、Kafka 和 RabbitMQ，并给出每个集群的回答。 |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/rabbitmq-topology-dark.webp"><img src="docs/img/readme/rabbitmq-topology-light.webp" alt="RabbitMQ 拓扑：一个三节点集群，每个节点的状态、内存、剩余磁盘与文件描述符，处于告警、分区状态的节点数以及 shovel 与联邦链接的计数，还有一个节点的详情面板；虚线框按主机与端口标出另一个 Broker。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="Artemis 拓扑：三对主备节点及其复制状态，一个备份节点不可达并附原因，以及一个节点的详情面板。"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/rabbitmq-topology-dark.webp"><img src="docs/img/readme/rabbitmq-topology-light.webp" alt="RabbitMQ 拓扑：一个三节点集群，每个节点的状态、内存、剩余磁盘与文件描述符，处于告警、分区状态的节点数以及 shovel 与联邦链接的计数，还有一个节点的详情面板；另有一个方框按主机标出另一个 Broker。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="Artemis 拓扑：三对主备节点及其复制状态，一个备份节点不可达并附原因，以及一个节点的详情面板。"></picture> |
 | RabbitMQ 拓扑：节点及其负载、告警、shovel 与联邦链接。 | Artemis 拓扑，HA 角色从每个节点轮询得到。 |
-| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/flow-dark.webp"><img src="docs/img/readme/flow-light.webp" alt="Artemis 集群的 Flow 页面：所有路径的总数、可显示的图层，以及目的地与其路由到的订阅组成的图，每条路由标有速率。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/messages-dark.webp"><img src="docs/img/readme/messages-light.webp" alt="从偏移量 5 浏览的 Kafka topic 消息：每条记录的分区、偏移量、时间、键、大小、头部与正文，上方是 SQL WHERE 过滤器。"></picture> |
+| <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/flow-dark.webp"><img src="docs/img/readme/flow-light.webp" alt="Artemis 集群的 Flow 页面：可显示的图层，以及从生产者经目的地到其路由到的订阅的关系图；每条路由标有速率，没有消费者的订阅以红色标出。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/messages-dark.webp"><img src="docs/img/readme/messages-light.webp" alt="从 offset 5 开始的一个 Kafka topic 的消息：读取它的消费组及各自的 lag，每条记录一行，包含键、分区、offset 和 JSON 正文的字段，列表旁边是所打开记录的完整正文。"></picture> |
 | Flow：从生产者经目的地与路由，到订阅与消费者。 | 从任意偏移量浏览任意 topic 的记录，可用 SQL WHERE 过滤。 |
 
 Rahdar 通过 [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker 通信，这是一个开源的 Broker SDK，每个系统一个驱动。各系统共有的界面（资产视图、订阅与目的地、消息浏览、清空、审计记录、API 与 MCP）在每个系统上都能用，并使用该系统自己的术语；集群做不到的操作不会显示，而是连同原因列在该集群的设置里。
@@ -179,7 +179,7 @@ just dev             # 或者：同时启动后端 :8080 和 Vite :5173，支持
 just verify          # 运行 CI 的全部检查
 ```
 
-`ADMIN_PASSWORD=… just demo`（首次运行还需要 `NEW_ADMIN_PASSWORD=…`，之后需要 `ADMIN_TOTP_SECRET=…`）会再加两对主备节点，并给全部六个节点灌入贴近生产的流量：divert、一个 bridge、集群跳转、一个没有消费者且不断增长的积压、一批真实的死信积压，以及一个被停掉的节点。它还会注册一个三 Broker 的 Kafka 集群 `events`，其中有跟得上和落后的消费者组、一个压缩 topic、ACL 和一个挂起的事务。上面的截图都是在这套环境里实录的，没有任何摆拍。
+`ADMIN_PASSWORD=… just demo`（首次运行还需要 `NEW_ADMIN_PASSWORD=…`，之后需要 `ADMIN_TOTP_SECRET=…`）会再加两对主备节点，并给全部六个节点灌入贴近生产的流量：divert、一个 bridge、集群跳转、一个没有消费者且不断增长的积压、一批真实的死信积压，以及一个被停掉的节点。它还会注册一个三 Broker 的 Kafka 集群，其中有跟得上和落后的消费者组、一个压缩 topic、ACL 和一个挂起的事务，以及一个三节点的 RabbitMQ 集群。它们在控制台中的名称是 `eu-west-artemis`、`us-east-kafka` 和 `ap-south-rabbitmq`。除仪表盘和 Artemis 概览显示示例数据外，上面的截图都是在这样的环境里实录的。
 
 每个功能都要走 **OpenSpec** 流程，重要决策都记录为 [**ADR**](docs/adr/)。从 [`CONTRIBUTING.md`](CONTRIBUTING.md) 开始。
 

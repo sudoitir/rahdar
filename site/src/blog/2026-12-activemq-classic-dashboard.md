@@ -43,9 +43,9 @@ A node that reports no limit leaves its rule unavailable rather than quiet, so a
 
 A Classic cluster opens on the same [Overview](/guide/cluster-overview) as Artemis, Kafka and RabbitMQ: one health verdict, what needs attention first, key figures, recent activity and the nodes. Every figure says whether it is exact, an estimate, not reported, withheld or unavailable, and never reads 0 because it could not be read.
 
-![The Overview layout in Rahdar, shown here on an Artemis cluster with one node down: the verdict, the open items, and key figures read from 5 of 7 nodes and marked as floors. A Classic cluster opens on the same layout.](/blog/2026-12-activemq-classic-dashboard/overview-light.webp)
+![The Overview of an Artemis cluster with one node down: at least 79,896 messages waiting, read from 5 of 6 nodes, the backlog of each live node, the standby that gives no answer, and the three queues that need someone.](/blog/2026-12-activemq-classic-dashboard/overview-light.webp)
 
-On the estate [Dashboard](/guide/dashboard), the Classic cluster sits beside the others, with its backlog, in-flight messages, consumers, dead letters and firing alerts in the same columns. The Dashboard is read from what Rahdar already stored, so opening it sends no request to a broker.
+On the estate [Dashboard](/guide/dashboard), the Classic cluster is one line beside the others, with what arrives, waits and leaves drawn on the same scale. The Dashboard is read from what Rahdar already stored, so opening it sends no request to a broker.
 
 ## Messages, dead letters and search {#messages-dead-letters-and-search}
 
@@ -55,7 +55,7 @@ Classic browses from the head of a queue up to its `maxBrowsePageSize`. When a q
 
 Classic queues are searched with the rest of the estate in [Message search](/guide/message-search). Classic filters by selector (priority, time, headers, application properties) and cannot see the body, so a condition on the body is a scan of what a browse returns. A queue longer than that says so and suggests capture. [Capture](/guide/message-capture) on Classic needs the broker to mirror queues to topics (`useMirroredQueues="true"`); when the mirror topic is missing, Rahdar refuses and shows the exact `activemq.xml` to add.
 
-![Message search in Rahdar: one query over the shop.orders queues and topics of Artemis, ActiveMQ Classic, Kafka and RabbitMQ, each cluster's answer, and the matches with their cluster](/blog/2026-12-activemq-classic-dashboard/message-search-light.webp)
+![Message search across every cluster: one query over everything named orders, what each cluster answered, the matches over time in a colour for each cluster, and the messages of Artemis and Kafka in one list with their text.](/blog/2026-12-activemq-classic-dashboard/message-search-light.webp)
 
 ## Moving a backlog to Artemis {#moving-a-backlog-to-artemis}
 

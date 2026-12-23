@@ -40,10 +40,16 @@ public class WriteEvidence {
      * The connection's own accounts as they are stored now, digested; the stored secrets are encrypted. The table also
      * holds the accounts that declared bridges use on other brokers, which do not count.
      */
-    static final String ACCOUNT = "(SELECT coalesce(encode(sha256(convert_to("
+    private static final String ACCOUNT_OF = "(SELECT coalesce(encode(sha256(convert_to("
             + "string_agg(kind || ':' || coalesce(username, '') || ':' || encode(sealed, 'hex'), ',' ORDER BY kind),"
             + " 'UTF8')), 'hex'), '') FROM broker_credential"
-            + " WHERE cluster_id = :cluster AND kind IN ('MANAGEMENT', 'DATA'))";
+            + " WHERE kind IN ('MANAGEMENT', 'DATA') AND cluster_id = ";
+
+    /** {@link #ACCOUNT_OF} the cluster in the parameter {@code cluster}. */
+    static final String ACCOUNT = ACCOUNT_OF + ":cluster)";
+
+    /** {@link #ACCOUNT_OF} the cluster of each row of the ledger, which the query calls {@code l}. */
+    static final String ACCOUNT_OF_LEDGER = ACCOUNT_OF + "l.cluster_id)";
 
     private final ClusterRepository clusters;
     private final NamedParameterJdbcTemplate jdbc;

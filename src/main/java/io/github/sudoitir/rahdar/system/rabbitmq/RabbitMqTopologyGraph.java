@@ -13,6 +13,7 @@ import io.github.sudoitir.openbroker.model.RouteEndpoint;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.clusters.NodeMeasures;
 import io.github.sudoitir.rahdar.platform.clusters.TopologyGraphSource;
 import io.github.sudoitir.rahdar.platform.clusters.TopologyGraphSupport;
@@ -67,6 +68,8 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
 
     static final String LINKS_CAPPED = "Only the first %d shovels and federation links are drawn.".formatted(LINK_CAP);
 
+    static final String LINKS_HIDDEN = "Links of virtual hosts that this account may not enter are not drawn.";
+
     static final String NOT_RUNNING = "Not running";
 
     private static final String NOT_REACHED = "Not reached";
@@ -92,6 +95,7 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
     static final String UNREACHABLE_SIGNAL = "unreachable";
 
     private final BrokerGateway gateway;
+    private final ListGaps gaps;
 
     /** What the scrape reads of the picture: each node's name and whether it runs, is in alarm or is partitioned. */
     static String signal(Partial<List<NodeDescription>> described) {
@@ -168,7 +172,9 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
         Links shovels = links(connection, RabbitMqIds.SHOVEL, TopologyEdgeKind.SHOVEL, RabbitMqShovels.REMEDY);
         Links federation =
                 links(connection, RabbitMqIds.FEDERATION_LINK, TopologyEdgeKind.FEDERATION, RabbitMqFederation.REMEDY);
-        return build(described, shovels, federation, Instant.now());
+        // A note names no virtual host, so it is the same for every viewer.
+        List<String> notes = gaps.any(clusterId, RabbitMqIds.SHOVEL) ? List.of(LINKS_HIDDEN) : List.of();
+        return build(described, shovels, federation, notes, Instant.now());
     }
 
     private static Links links(ClusterConnection connection, String kind, TopologyEdgeKind edge, String remedy) {
@@ -201,7 +207,16 @@ public class RabbitMqTopologyGraph implements TopologyGraphSource {
 
     static TopologyGraphView build(
             Partial<List<NodeDescription>> described, Links shovels, Links federation, Instant observedAt) {
-        List<String> notes = new ArrayList<>();
+        return build(described, shovels, federation, List.of(), observedAt);
+    }
+
+    private static TopologyGraphView build(
+            Partial<List<NodeDescription>> described,
+            Links shovels,
+            Links federation,
+            List<String> known,
+            Instant observedAt) {
+        List<String> notes = new ArrayList<>(known);
         Cluster cluster = cluster(described);
         List<TopologyNode> nodes = new ArrayList<>(cluster.nodes());
         List<TopologyEdge> edges = new ArrayList<>(partitionEdges(cluster.views()));

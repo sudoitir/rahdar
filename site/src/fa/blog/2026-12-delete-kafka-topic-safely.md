@@ -53,7 +53,7 @@ for g in $(bin/kafka-consumer-groups.sh --bootstrap-server localhost:9092 --list
 done | grep -w my_topic_name
 ~~~
 
-![صفحهٔ یک consumer group در Rahdar: نوع، وضعیت، اعضا و برای هر partition مقدار lag، offset commit‌شده و end offset](/blog/2026-12-delete-kafka-topic-safely/kafka-group-light.webp)
+![صفحهٔ یک consumer group در Kafka: نوع، وضعیت، اعضا و هر partition با lag، offset ثبت‌شده و end offset، کندترین در ابتدا](/blog/2026-12-delete-kafka-topic-safely/kafka-group-light.webp)
 
 هر خط یعنی groupی که روی یکی از partitionهای topic یک offset commit‌شده دارد. groupی که عضو فعال ندارد ممکن است یک job دسته‌ای باشد که هفته‌ای یک بار اجرا می‌شود. پیش از فرض کردن، بپرسید.
 
