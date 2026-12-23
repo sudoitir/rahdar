@@ -172,6 +172,28 @@ describe('Setup review', () => {
     expect(screen.getByText(/Settings the brokers do not report were not checked/)).toBeInTheDocument();
   });
 
+  it('blames no node for a rule that could not run when every node was read', async () => {
+    shell(() =>
+      review({
+        clusterEvaluated: false,
+        notAssessed: [
+          {
+            code: 'RABBITMQ_GUEST_USER',
+            subject: 'cluster',
+            subjectLabel: 'cluster',
+            reason: 'Not administrator user.',
+          },
+        ],
+      }),
+    );
+    renderView();
+
+    expect(
+      await screen.findByText('Some rules could not run. The reasons are at the end of the page.'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/did not answer/)).not.toBeInTheDocument();
+  });
+
   it('says a filter emptied the view and offers to clear it', async () => {
     const user = userEvent.setup();
     renderView('?severity=WARNING');
