@@ -23,11 +23,9 @@ final class SystemRules {
 
     private static final Map<String, Set<String>> STATES = Map.of(
             ARTEMIS,
-            Set.of("SPLIT_BRAIN", "NODE_DOWN", "REPLICATION_BEHIND", "CLOCK_SKEW", "CONFIG_DRIFT", "SETUP_RISK"),
+            Set.of("SPLIT_BRAIN", "NODE_DOWN", "REPLICATION_BEHIND", "CLOCK_SKEW", "CONFIG_DRIFT"),
             ACTIVEMQ,
-            Set.of("SPLIT_BRAIN", "NODE_DOWN"),
-            "kafka",
-            Set.of("SETUP_RISK"));
+            Set.of("SPLIT_BRAIN", "NODE_DOWN"));
 
     private static final Map<String, Set<String>> METRICS = Map.of(
             ARTEMIS,

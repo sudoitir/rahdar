@@ -251,7 +251,7 @@ OpenBroker فقط برای مدیریت نیست. `cluster.transport()` یک ک�
 
 ## قدم بعدی {#where-to-go-next}
 
-![کلاسترها بر اساس سیستم در Rahdar، که روی OpenBroker ساخته شده: یک کلاستر Artemis که توجه می‌خواهد با دلیلش، و کلاسترهای سالم Kafka و RabbitMQ کنارش](/blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis/dashboard-clusters-light.webp)
+![هر کلاستر در یک خط، روی Artemis، Kafka، RabbitMQ و ActiveMQ Classic: چه می‌رسد، چه روی یک مقیاس مشترک منتظر است، چه می‌رود و چند نود پاسخ می‌دهد، با ۵ از ۶ به رنگ قرمز. زیر آن‌ها نمودارها، backlogهای دیگر و رویدادها.](/blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis/dashboard-clusters-light.webp)
 
 [README در OpenBroker](https://github.com/sudoitir/openbroker) و سوابق تصمیم‌هایش را بخوانید، یا ببینید یک محصول کامل روی آن چه شکلی دارد: Rahdar کلاسترهای Kafka، RabbitMQ و Artemis را در یک estate می‌گذارد، و [درس‌هایی از ساختن یک کنسول مستقل از broker](/fa/blog/2026-12-lessons-building-a-broker-neutral-console) توضیح می‌دهد چرا واژگانش این شکلی است. [شروع سریع](/fa/guide/quickstart) آن چند دقیقه طول می‌کشد.
 

@@ -24,7 +24,9 @@ import {
   unparsed,
   useSearchZone,
   type SearchZone,
+  timeZoneOf,
 } from './scopeLabels.ts';
+import { instantOfWallClock } from '../../kernel/time/timezone.ts';
 import classes from './ScopeBar.module.css';
 
 /** What a relative preset writes (`INTERVAL '<interval>'`) and what the list says. */
@@ -274,8 +276,7 @@ function ClustersPopover({
 
 /** A picker's `YYYY-MM-DD HH:mm:ss` wall-clock text, read in the chosen zone. */
 function instantOf(wallClock: string, zone: SearchZone): Date {
-  const iso = wallClock.replace(' ', 'T');
-  return new Date(zone === 'utc' ? `${iso}Z` : iso);
+  return instantOfWallClock(wallClock, timeZoneOf(zone)) ?? new Date(Number.NaN);
 }
 
 function TimePopover({
@@ -295,7 +296,7 @@ function TimePopover({
   const [from, setFrom] = useState<string | null>(null);
   const [to, setTo] = useState<string | null>(null);
   const [broken, setBroken] = useState(false);
-  const local = useRef(localZoneAbbreviation()).current;
+  const local = localZoneAbbreviation();
   const custom = plan.time.kind === 'CUSTOM';
 
   const write = (predicate: string | null) => {

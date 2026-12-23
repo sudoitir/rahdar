@@ -61,7 +61,7 @@ Kafbat UI 用 RBAC 控制谁能做什么，并在审计日志里记录操作。�
 
 Rahdar 还要回答“这个人知道这次重置会做什么吗？它还是同一次重置吗？”每个破坏性操作都先预览。Kafka 的 [offset 重置](/zh/blog/2026-12-reset-kafka-consumer-group-offsets-safely)会显示每个分区当前和目标 offset，以及将跳过或重读的记录数；[删除 topic](/zh/blog/2026-12-delete-kafka-topic-safely) 会点名仍有 offset 的 group 并估算将删除的记录。之后操作只能凭预览的 etag 执行，期间若有成员加入或 topic 被重建，就会被判定为过时并拒绝。确认按钮写明数量，需要长按。在开启审批关卡的地方，执行前还要第二个人批准。
 
-![Rahdar 中一个 Kafka consumer group 的页面：类型、状态、成员，以及每个分区的 lag、已提交 offset 和 end offset](/blog/2026-12-kafka-ui-alternative-kafbat-ui-vs-rahdar/kafka-group-light.webp)
+![Kafka 消费者组的页面：类型、状态、成员，以及每个分区的 lag、已提交偏移量和末尾偏移量，最慢的排在最前](/blog/2026-12-kafka-ui-alternative-kafbat-ui-vs-rahdar/kafka-group-light.webp)
 
 数字也会说明自己有多可靠。如果 lag 是从账号无法全部读取的分区加总而来，就显示为“≈ 12 400”并附上原因；读不到的数字显示为 **Unavailable**，绝不显示为 0。我们另写了一篇[为什么 lag 是估算](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)。
 

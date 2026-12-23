@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { accessFor } from '../../test/accessSummary.ts';
 import { ledger } from '../../test/features.ts';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
@@ -77,6 +78,7 @@ const CLUSTER = {
 
 function bodyFor(path: string, query: string): unknown {
   if (path.endsWith('/auth/me')) return ME;
+  if (path.endsWith('/me/access')) return accessFor(ME.grants);
   if (path.endsWith('/consumer-health')) {
     let rows = query.includes('subscription=') ? ROWS.slice(0, 1) : ROWS;
     if (query.includes('q=nope')) rows = [];

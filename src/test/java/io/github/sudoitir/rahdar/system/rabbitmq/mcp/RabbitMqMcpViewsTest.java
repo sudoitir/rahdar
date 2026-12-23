@@ -10,6 +10,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.plugin.McpToolDef;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqAccessRules;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqBindings;
@@ -42,6 +43,14 @@ class RabbitMqMcpViewsTest {
     private final RabbitMqMcpReadTools tools =
             new RabbitMqMcpReadTools(vhosts, bindings, policies, permissions, shovels, federation);
 
+    private static final ListGap GAP = ListGap.missing("1 virtual host is hidden from this account: orders");
+
+    @Test
+    void whyAListIsShortSurvivesTheScrubbing() {
+        assertThat(RabbitMqMcpViews.shovels(shovelPage()).gaps()).containsExactly(GAP);
+        assertThat(RabbitMqMcpViews.federation(federationPage()).gaps()).containsExactly(GAP);
+    }
+
     private static ShovelPage shovelPage() {
         return new ShovelPage(
                 true,
@@ -50,7 +59,8 @@ class RabbitMqMcpViewsTest {
                         "s1", "/", "mirror", "running", "amqp://user:secret@remote:5672/%2F", "queue:orders", null)),
                 100,
                 false,
-                null);
+                null,
+                List.of(GAP));
     }
 
     private static FederationPage federationPage() {
@@ -60,7 +70,8 @@ class RabbitMqMcpViewsTest {
                 List.of(new FederationLink("/", "up", "exchange", "ex", "running", "amqps://u:p@far.example/vh")),
                 100,
                 false,
-                null);
+                null,
+                List.of(GAP));
     }
 
     @Test
@@ -130,7 +141,7 @@ class RabbitMqMcpViewsTest {
 
     @Test
     void everyReadToolPassesItsArgumentsToTheService() {
-        when(vhosts.list(CLUSTER, "c", 3)).thenReturn(new VhostPage(List.of(), true, 3, false, null));
+        when(vhosts.list(CLUSTER, "c", 3)).thenReturn(new VhostPage(List.of(), true, 3, false, null, List.of()));
         when(bindings.list(CLUSTER, "/", "src", "dst", "c", 4)).thenReturn(CursorPage.of(List.of(), 5, null));
         when(policies.list(CLUSTER, "/", "c", 5)).thenReturn(CursorPage.of(List.of(), 5, null));
         when(permissions.list(CLUSTER, "/", "guest", "c", 6)).thenReturn(CursorPage.of(List.of(), 5, null));

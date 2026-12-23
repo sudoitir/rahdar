@@ -170,7 +170,12 @@ const ARTEMIS_ONLY: ReadonlySet<string> = new Set([
   'CONFIG_DRIFT',
 ]);
 
-const SYSTEM_NAMES: Readonly<Record<string, string>> = { kafka: 'Kafka', rabbitmq: 'RabbitMQ', artemis: 'Artemis' };
+const SYSTEM_NAMES: Readonly<Record<string, string>> = {
+  kafka: 'Kafka',
+  rabbitmq: 'RabbitMQ',
+  artemis: 'Artemis',
+  activemq: 'ActiveMQ Classic',
+};
 
 /** The system's name in words. */
 export function systemName(system: string): string {
@@ -182,7 +187,6 @@ export function unavailableOn(system: string | undefined, conditionOrMetric: str
   if (system === undefined) return false;
   // Consumers of a topic acknowledge in steps, so a rate says nothing of how fast one is.
   if (conditionOrMetric === 'ackRatePerConsumer') return system === 'kafka';
-  if (conditionOrMetric === 'SETUP_RISK') return system !== 'artemis' && system !== 'kafka';
   return system !== 'artemis' && ARTEMIS_ONLY.has(conditionOrMetric);
 }
 
@@ -190,9 +194,7 @@ export function unavailableOn(system: string | undefined, conditionOrMetric: str
 export function artemisOnlyNote(system: string): string {
   const name = systemName(system);
   const slow = system === 'kafka' ? ' For slow consumers, watch consumer health.' : '';
-  const setup =
-    system === 'kafka' ? 'clock skew and configuration drift' : 'clock skew, configuration drift and setup risk';
-  return `Split-brain, node down, replication behind, ${setup} read what only Artemis reports, so they are unavailable on ${name}. Watch cluster degraded, which ${name}'s own health answers, or a backlog metric.${slow}`;
+  return `Split-brain, node down, replication behind, clock skew and configuration drift read what only Artemis reports, so they are unavailable on ${name}. Watch cluster degraded, which ${name}'s own health answers, or a backlog metric.${slow}`;
 }
 
 /** The cluster's own health, the state rule every system answers. */

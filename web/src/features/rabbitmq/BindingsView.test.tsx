@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 
 import { cursorPaged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
+import { hiddenHosts } from '../../test/listGaps.ts';
 import { mockRabbitMqCluster } from '../../test/rabbitmqCluster.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -160,5 +161,35 @@ describe('the bindings', () => {
     renderAppAt('/clusters/r1/rabbitmq/bindings');
     await screen.findByRole('button', { name: /^Delete binding/ });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Create a binding' })).toBeDisabled());
+  });
+
+  it('says which virtual hosts are hidden above the bindings it could list', async () => {
+    const gap = hiddenHosts('billing', 'orders');
+    mockRabbitMqCluster();
+    server.use(http.get(BASE, () => HttpResponse.json({ ...cursorPaged([BINDING]), gaps: [gap] })));
+    renderAppAt('/clusters/r1/rabbitmq/bindings');
+    expect(await screen.findByText(gap.reason)).toBeInTheDocument();
+    expect(await screen.findByText('order.created')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'What to grant' })).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('says that the one virtual host asked for is hidden, with what to grant', async () => {
+    const gap = hiddenHosts('orders');
+    mockRabbitMqCluster();
+    server.use(http.get(BASE, () => HttpResponse.json({ ...cursorPaged([]), gaps: [gap] })));
+    renderAppAt('/clusters/r1/rabbitmq/bindings?vhost=orders');
+    expect(await screen.findByText('No bindings where Rahdar could look')).toBeInTheDocument();
+    expect(screen.getByText(gap.reason)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'What to grant' })).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.queryByText('No binding matches this filter')).not.toBeInTheDocument();
+  });
+
+  it('does not say that nothing else can match a filter while virtual hosts are hidden', async () => {
+    mockRabbitMqCluster();
+    server.use(http.get(BASE, () => HttpResponse.json({ ...cursorPaged([]), gaps: [hiddenHosts('orders')] })));
+    renderAppAt('/clusters/r1/rabbitmq/bindings?source=events');
+    expect(await screen.findByRole('region', { name: 'No binding matches this filter' })).toHaveTextContent(
+      'There may be others.',
+    );
   });
 });

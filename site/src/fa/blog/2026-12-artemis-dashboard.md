@@ -41,7 +41,7 @@ split brain دقت می‌خواهد. nodeها در فراخوانی‌های ج
 
 هر کلاستر Artemis روی یک [Overview](/fa/guide/cluster-overview) باز می‌شود: یک حکم سلامت، آنچه اول به توجه نیاز دارد (هشدارهای فعال، یافته‌های setup review، subscriptionهای متوقف)، اعداد کلیدی، فعالیت اخیر و nodeها. وقتی بعضی nodeها جواب نمی‌دهند، اعداد می‌گویند از چند node آمده‌اند و به‌عنوان کران پایین علامت می‌خورند.
 
-![Overview یک کلاستر Artemis با یک node از کار افتاده در Rahdar: حکم و موارد بازش، هشدارها و یافته‌های setup review که به توجه نیاز دارند، و اعداد کلیدی خوانده‌شده از 5 node از 7 و علامت‌خورده به‌عنوان کران پایین](/blog/2026-12-artemis-dashboard/overview-light.webp)
+![نمای کلی یک کلاستر Artemis با یک نود از کار افتاده: دست‌کم ۷۹٬۸۹۶ پیام منتظر، خوانده‌شده از ۵ نود از ۶، backlog هر نود live، نود standby که پاسخ نمی‌دهد، و سه صفی که به کسی نیاز دارند.](/blog/2026-12-artemis-dashboard/overview-light.webp)
 
 ## ملایم با brokerها {#gentle-on-the-brokers}
 
@@ -58,7 +58,7 @@ Rahdar از JMX استفاده نمی‌کند. مدیریت از راه Jolokia
 - **[انتقال پیام](/fa/guide/message-transfer)** بین صف‌ها، nodeها و کلاسترها، که هرگز تنها نسخهٔ یک پیام را نگه نمی‌دارد.
 - **[پیکربندی broker](/fa/guide/broker-configuration)**: تنظیمات address، تنظیمات امنیتی، divertها، addressها و صف‌ها را اعلان کنید، canary-first اعمال کنید، و drift هر node را ببینید.
 
-![صفحهٔ Flow یک کلاستر Artemis در Rahdar: جمع‌ها در همهٔ مسیرها، لایه‌هایی که نشان داده می‌شوند، و گراف destinationها و subscriptionهایی که به آن‌ها مسیر می‌دهند، هر مسیر با نرخش برچسب‌خورده](/blog/2026-12-artemis-dashboard/flow-light.webp)
+![صفحهٔ Flow یک کلاستر Artemis: لایه‌های قابل نمایش، و گرافی از producerها از راه destinationها تا subscriptionهایی که به آن‌ها مسیر می‌دهند، هر مسیر با نرخش و هر subscription بدون مصرف‌کننده به رنگ قرمز.](/blog/2026-12-artemis-dashboard/flow-light.webp)
 
 ## محدودیت‌ها، صادقانه {#limits-honestly}
 

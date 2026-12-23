@@ -45,6 +45,29 @@ each with the remedy when it cannot. Registration stops when no management URL a
 A cluster where only some endpoints answer registers after a warning that names the ones that did not. A
 RabbitMQ cluster is registered once, by the cluster name its nodes report.
 
+## What the account cannot see
+
+The `monitoring` tag alone is not enough. It shows the nodes, the connections, the channels and the name of every virtual
+host, but RabbitMQ leaves out of its lists what is in a virtual host the account has no permission on, and does not say so.
+Give the account a permission on each virtual host:
+
+```bash
+rabbitmqctl set_user_tags <user> monitoring
+rabbitmqctl set_permissions -p 'orders' <user> '^$' '^$' '^$'
+```
+
+`^$` matches no name, so the account sees what is in the virtual host and may not read, write or configure any of it. To
+browse a stream it also needs a read permission on that stream, and to list shovels the `policymaker` tag as well. An
+account from LDAP or OAuth 2 gets its access to a virtual host there. An `administrator` sees every virtual host without a
+permission.
+
+Where virtual hosts are hidden, the lists of queues, exchanges, bindings, policies, shovels and federation links carry a
+line that names them, with the command for each. Their queue and message counts are not known, and are never shown as 0. One made
+since Rahdar last looked shows unknown counts at once, and the lists name it after the next look.
+Rahdar looks when it takes over the cluster, after a change to the connection and every ten minutes; choose **Check again**
+after a grant. In the API and in MCP answers the same facts are in the field `gaps`, which is absent when nothing is known to
+be left out.
+
 ## Topology
 
 **Observe → Topology** draws the cluster. Its nodes are one group; each tile states whether the node is
@@ -61,7 +84,9 @@ page says how many were left out. Without the shovel or federation plugin the pa
 ## Virtual hosts
 
 **Configuration → Virtual hosts** lists each virtual host with its description, tags, default queue type, queue
-and message counts and limits. Create, change and delete one from the page. Every change is **previewed first**;
+and message counts and limits. The counts of a virtual host that the account may not enter
+([above](#what-the-account-cannot-see)) are not known, and it can be deleted only with an account that has the
+`administrator` tag. Create, change and delete one from the page. Every change is **previewed first**;
 deleting a virtual host destroys every queue, exchange and message in it, and its preview names them. A delete
 is confirmed by pressing and holding, is held for approval where the gate is on, and runs against the state the
 preview read: if it changed since, it is refused as stale and you preview again.

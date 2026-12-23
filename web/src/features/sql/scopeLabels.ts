@@ -1,5 +1,6 @@
 import { useLocalStorage } from '@mantine/hooks';
 
+import { displayZone, useDisplayZone } from '../../kernel/time/timezone.ts';
 import type { SearchClusterRef, SearchPlan, SearchSystem } from './api.ts';
 
 /** The words for a system, as the scope list and the cluster strip say them. */
@@ -17,26 +18,41 @@ export type SearchZone = 'utc' | 'local';
 
 function parseZone(raw: string | undefined): SearchZone {
   try {
-    return JSON.parse(raw ?? 'null') === 'local' ? 'local' : 'utc';
+    return JSON.parse(raw ?? 'null') === 'utc' ? 'utc' : 'local';
   } catch {
-    return 'utc';
+    return 'local';
   }
 }
 
-/** The zone times are shown in; the query text always carries UTC. A per-browser preference, UTC by default. */
+/**
+ * The zone times are shown in; the query text always carries UTC. The display zone of every other page, unless this
+ * browser chose UTC here.
+ */
 export function useSearchZone(): [SearchZone, (zone: SearchZone) => void] {
+  // Read so that the page is painted again when the display zone changes.
+  useDisplayZone();
   const [zone, setZone] = useLocalStorage<SearchZone>({
     key: SEARCH_TZ_KEY,
-    defaultValue: 'utc',
+    defaultValue: 'local',
     getInitialValueInEffect: false,
     deserialize: parseZone,
   });
   return [zone, setZone];
 }
 
-/** The browser's short name for its own zone, such as "CET". */
+/** The zone as `Intl` takes it. A display zone this browser does not know is read as UTC, as elsewhere. */
+export function timeZoneOf(zone: SearchZone): string {
+  if (zone === 'utc') return 'UTC';
+  try {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: displayZone() }).resolvedOptions().timeZone;
+  } catch {
+    return 'UTC';
+  }
+}
+
+/** The short name of the display zone, such as "CET". */
 export function localZoneAbbreviation(): string {
-  const part = new Intl.DateTimeFormat('en-GB', { timeZoneName: 'short' })
+  const part = new Intl.DateTimeFormat('en-GB', { timeZone: timeZoneOf('local'), timeZoneName: 'short' })
     .formatToParts(new Date())
     .find((p) => p.type === 'timeZoneName');
   return part?.value ?? 'local';
@@ -50,7 +66,7 @@ function dayPart(date: Date, zone: SearchZone): string {
   return new Intl.DateTimeFormat('en-GB', {
     day: 'numeric',
     month: 'short',
-    ...(zone === 'utc' ? { timeZone: 'UTC' } : {}),
+    timeZone: timeZoneOf(zone),
   }).format(date);
 }
 
@@ -59,7 +75,7 @@ function clockPart(date: Date, zone: SearchZone): string {
     hour: '2-digit',
     minute: '2-digit',
     hourCycle: 'h23',
-    ...(zone === 'utc' ? { timeZone: 'UTC' } : {}),
+    timeZone: timeZoneOf(zone),
   }).format(date);
 }
 

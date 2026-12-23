@@ -46,7 +46,7 @@ Rahdar روی broker های **موجود** شما کار می‌کند. فقط �
 
 | داشبورد | clusterها به تفکیک سیستم |
 |---|---|
-| ![داشبورد: اول آنچه خراب است، بعد backlogهایی که به کسی نیاز دارند، هر کلاستر با آنچه می‌رسد، منتظر است و می‌رود، و نمودارها در طول زمان](/img/readme/dashboard-light.webp) | ![clusterها گروه‌بندی‌شده بر اساس سیستم: اول clusterی که به توجه نیاز دارد همراه با علتش، سپس بیشترین صف‌های انباشته و subscriptionهای متوقف](/img/readme/dashboard-clusters-light.webp) |
+| ![داشبورد: نود artemis-b2 هفت دقیقه است که پاسخ نداده، ۶۱٬۲۱۸ پیام در ledger.postings منتظر است و هر ثانیه ۱۴۳ پیام بیشتر می‌شود، و چهار کلاستر روی Artemis، Kafka، RabbitMQ و ActiveMQ Classic هرکدام نشان می‌دهند چه می‌رسد، چه منتظر است و چه می‌رود.](/img/readme/dashboard-light.webp) | ![هر کلاستر در یک خط، روی Artemis، Kafka، RabbitMQ و ActiveMQ Classic: چه می‌رسد، چه روی یک مقیاس مشترک منتظر است، چه می‌رود و چند نود پاسخ می‌دهد، با ۵ از ۶ به رنگ قرمز. زیر آن‌ها نمودارها، backlogهای دیگر و رویدادها.](/img/readme/dashboard-clusters-light.webp) |
 
 ## بعدی {#next}
 

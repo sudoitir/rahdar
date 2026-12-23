@@ -10,8 +10,11 @@ import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.NamespaceCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.NamespaceDelete;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.NamespaceUpdate;
@@ -40,10 +43,15 @@ public class RabbitMqVhosts {
     /** The most queues a deletion's preview names. */
     private static final int NAMED = 20;
 
+    private static final String DELETE_HIDDEN =
+            "This account may not see what virtual host %s holds, and may not delete"
+                    + " it. RabbitMQ lets only an account with the administrator tag delete a virtual host.";
+
     private final BrokerGateway gateway;
     private final ClusterAccessGuard access;
     private final RabbitMqOps ops;
     private final RabbitMqChanges changes;
+    private final ListGaps gaps;
 
     public VhostPage list(UUID clusterId, String cursor, Integer size) {
         int pageSize = CursorPage.size(size);
@@ -62,11 +70,17 @@ public class RabbitMqVhosts {
                     .map(MetricValue::asLong)
                     .orElse(0L);
         }
+        // One that lists no queue is empty, or it is one the account may not see into. That is asked now and not taken
+        // from the last look: it may have been made since.
+        if (page.items().stream().anyMatch(v -> !counts.containsKey(v.id().name()))) {
+            RabbitMqListVisibility.entered(connection).forEach(v -> counts.putIfAbsent(v, new long[2]));
+        }
         List<Vhost> items = page.items().stream()
-                .map(v -> vhost(v, counts.getOrDefault(v.id().name(), new long[2])))
+                .map(v -> vhost(v, counts.get(v.id().name())))
                 .toList();
         String next = page.continueToken().orElse(null);
-        return new VhostPage(items, !queues.truncated(), pageSize, next != null, next);
+        return new VhostPage(
+                items, !queues.truncated(), pageSize, next != null, next, gaps.of(clusterId, RabbitMqIds.VHOST));
     }
 
     private static Vhost vhost(Resource vhost, long[] count) {
@@ -76,8 +90,8 @@ public class RabbitMqVhosts {
                 RabbitMqReads.text(vhost, RabbitMqIds.DESCRIPTION),
                 tags(RabbitMqReads.text(vhost, RabbitMqIds.TAGS)),
                 type.isEmpty() ? null : type,
-                count[0],
-                count[1]);
+                count == null ? null : Long.valueOf(count[0]),
+                count == null ? null : Long.valueOf(count[1]));
     }
 
     static List<String> tags(String text) {
@@ -119,12 +133,26 @@ public class RabbitMqVhosts {
     public RabbitMqChangePreview previewDelete(UUID clusterId, String name) {
         access.requireCluster(clusterId, RabbitMqModule.NAMESPACE_DELETE);
         ResourceId id = id(name);
-        Preview preview = ops.preview(clusterId, id, Verb.DELETE, Map.of());
-        RabbitMqReads.Found queues = RabbitMqReads.all(
-                gateway.cluster(clusterId),
-                ResourceQuery.of(ResourceClass.SUBSCRIPTION)
-                        .where(Map.of(RabbitMqIds.VHOST_SELECTOR, name))
-                        .project(Set.of(MetricKeys.BACKLOG.name())));
+        ClusterConnection connection = gateway.cluster(clusterId);
+        Preview preview;
+        RabbitMqReads.Found queues;
+        try {
+            preview = ops.preview(clusterId, id, Verb.DELETE, Map.of());
+            queues = RabbitMqReads.all(
+                    connection,
+                    ResourceQuery.of(ResourceClass.SUBSCRIPTION)
+                            .where(Map.of(RabbitMqIds.VHOST_SELECTOR, name))
+                            .project(Set.of(MetricKeys.BACKLOG.name())));
+        } catch (NotFoundException | BrokerConnectionException e) {
+            // RabbitMQ says not found of one the account may not enter. Only an administrator may delete it, and
+            // enters every one.
+            if (RabbitMqGaps.refused(e)
+                    && RabbitMqListVisibility.unseen(connection).contains(name)) {
+                throw BrokerConnectionException.of(
+                        BrokerConnectionException.Kind.NOT_AUTHORIZED, DELETE_HIDDEN.formatted(name), e, "RabbitMQ");
+            }
+            throw e;
+        }
         return RabbitMqOps.view(
                 preview, Verb.DELETE, "Delete virtual host " + name + " and everything in it.", lines(queues));
     }

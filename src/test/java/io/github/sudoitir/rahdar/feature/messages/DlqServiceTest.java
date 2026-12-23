@@ -15,16 +15,21 @@ import io.github.sudoitir.rahdar.feature.messages.internal.persistence.DeadLette
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterDestination;
 import io.github.sudoitir.rahdar.feature.messages.web.MessageViews.DeadLetterView;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterTopics;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
+import io.github.sudoitir.rahdar.platform.broker.ManagementUrlProblem;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.scrape.DeadLetterCache;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
@@ -57,6 +62,7 @@ class DlqServiceTest {
     private final DeadLetterExclusions exclusions = mock(DeadLetterExclusions.class);
     private final DeadLetterProbes probes = mock(DeadLetterProbes.class);
     private final ResourceFilter everything = mock(ResourceFilter.class);
+    private final ListGaps gaps = mock(ListGaps.class);
     private DlqService service;
 
     private static KindInfo kind(String id, ResourceClass resourceClass, String singular) {
@@ -77,7 +83,8 @@ class DlqServiceTest {
                 names,
                 conventions,
                 exclusions,
-                probes);
+                probes,
+                gaps);
         when(everything.readable(any())).thenReturn(true);
         when(permissions.filter(eq(clusterId), any(ResourceType.class))).thenReturn(everything);
         when(nodes.nodes(clusterId)).thenReturn(List.of());
@@ -103,6 +110,39 @@ class DlqServiceTest {
         verify(own, never()).defaults(any(), any());
         // Kinds come from what the replicas registered, never from a broker connection.
         verify(kinds, never()).catalogue(any());
+    }
+
+    @Test
+    void aQueueListThatIsShortMakesTheDeadLettersShort() {
+        ListGap refused = ListGap.missing("broker-1 does not let this account list its queues");
+        when(gaps.of(clusterId, "SUBSCRIPTION", List.of())).thenReturn(List.of(refused));
+        when(cache.of(clusterId))
+                .thenReturn(new DeadLetterCache.Entry(Map.of("custom.dla", "dead-letter"), Instant.now(), null, true));
+
+        assertThat(service.view(clusterId).gaps()).containsExactly(refused);
+    }
+
+    @Test
+    void aNodeThatWasNeverReadLeavesItsDeadLettersOut() {
+        ClusterNode silent = mock(ClusterNode.class);
+        when(silent.getName()).thenReturn("broker-2");
+        when(silent.getActive()).thenReturn(null);
+        when(silent.getManagementUrl()).thenReturn("http://broker-2");
+        when(silent.getLastError()).thenReturn("refused");
+        when(silent.getLastErrorKind()).thenReturn(BrokerConnectionException.Kind.UNREACHABLE);
+        ClusterNode unmanaged = mock(ClusterNode.class);
+        when(unmanaged.getName()).thenReturn("broker-3");
+        when(unmanaged.getActive()).thenReturn(null);
+        when(unmanaged.getUrlProblem()).thenReturn(ManagementUrlProblem.NO_PATTERN);
+        when(nodes.nodes(clusterId)).thenReturn(List.of(silent, unmanaged));
+        when(gaps.of(eq(clusterId), eq("SUBSCRIPTION"), any())).thenAnswer(call -> call.getArgument(2));
+        when(cache.of(clusterId))
+                .thenReturn(new DeadLetterCache.Entry(Map.of("custom.dla", "dead-letter"), Instant.now(), null, true));
+
+        assertThat(service.view(clusterId).gaps())
+                .containsExactly(
+                        ListGap.missing("broker-3 has no management address. Its queues are missing."),
+                        ListGap.missing("broker-2 did not answer. Its queues are missing."));
     }
 
     @Test

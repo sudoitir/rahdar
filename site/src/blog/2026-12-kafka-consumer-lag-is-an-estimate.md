@@ -117,7 +117,7 @@ One candid note: partitions with an unknown lag currently sort to the bottom of 
 
 The group's own page shows the same table per topic:
 
-![A Kafka consumer group's page: type, state, members, and every partition with its lag, committed offset and end offset](/blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp)
+![A Kafka consumer group's page: type, state, members, and every partition with its lag, committed offset and end offset, the slowest first.](/blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp)
 
 The estate Dashboard applies the rule one level up. Its Backlog tile sums every cluster the user may read, across all three systems. In the current capture it reads `≈ 297.5K`, and under it:
 

@@ -19,7 +19,7 @@ everything is well the first line says when the figures were read.
 
 | Part | What it tells you |
 |---|---|
-| **The first line** | The worst thing now and for how long, such as "payments-b2 has not answered for 7 min", and what the node is to its pair. "payments is healthy." appears only when everything was read and found well. Under it, in small words, is what could not be read or is withheld, and why. |
+| **The first line** | The worst thing now and for how long, such as "artemis-b2 has not answered for 7 min", and what the node is to its pair. "eu-west-artemis is healthy." appears only when everything was read and found well. Under it, in small words, is what could not be read or is withheld, and why. |
 | **The cluster's lane** | What comes in a second, what waits and what goes out, on a scale of powers of ten. The part in colour is the subscription in trouble with the most waiting. |
 | **The nodes** | A lane for each serving node on the same scale, with its standby under its name. The pointer brings up what a node holds, by subscription. A name opens the node in Topology. |
 | **What else needs you** | Beside the lane: other silent nodes, firing alerts, stalled subscriptions, new dead letters, setup review findings and the system's own problems. |
@@ -45,7 +45,7 @@ A figure is never 0 just because it could not be read.
 Every source has its own time limit, so a slow one never holds the page. What is missing is said under the first line, in
 one sentence each: "Alerts did not answer within 1.5 s.", "Not shown: Alerts need alert:read on this cluster." While
 a source of what needs attention is missing, the page does not call the cluster healthy. A feature the cluster does not
-have, such as setup review on RabbitMQ, is absent.
+have, such as configuration drift on Kafka, is absent.
 
 When no node answers, the first line says so and every figure reads **Unavailable**. A cluster Rahdar has not reached
 since it was registered "has not been read yet", and the line opens its connection settings.
@@ -57,7 +57,7 @@ The Overview summarises; the other three are where you work.
 - **Topology** shows where things are: the diagram, the panel and the table. The name of a
   node on the Overview opens it there.
 - **Metrics** shows how figures move over a range.
-- **Setup review** (Artemis and Kafka) keeps its findings, acceptances and fixes. The
+- **Setup review** keeps its findings, acceptances and fixes. The
   Overview lists its open findings and links to it.
 
 The degraded and split-brain notices in the cluster header are not repeated on the Overview or Topology, because the

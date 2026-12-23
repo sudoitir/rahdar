@@ -109,7 +109,9 @@ export function GroupsView() {
         loading={groups.isPending}
         error={groups.isError ? <ErrorState error={groups.error} onRetry={() => void groups.refetch()} /> : undefined}
         empty={
-          filtered ? (
+          filtered && gaps.length > 0 ? (
+            <ShortListEmpty gaps={gaps} nouns="groups" title="No group matches this filter" onClearFilters={clear} />
+          ) : filtered ? (
             <EmptyState
               kind="filtered"
               title="No group matches this filter"

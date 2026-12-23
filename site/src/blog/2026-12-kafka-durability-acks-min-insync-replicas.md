@@ -123,7 +123,7 @@ The same screen is where **Hanging transactions** lives. It looks only when you 
 
 A consumer group's page shows, topic by topic, the committed offset, the end of each partition and the lag between them.
 
-![A Kafka consumer group's page in Rahdar, with every partition's committed offset, end offset and lag](/blog/2026-12-kafka-durability-acks-min-insync-replicas/kafka-group-light.webp)
+![A Kafka consumer group's page: type, state, members, and every partition with its lag, committed offset and end offset, the slowest first.](/blog/2026-12-kafka-durability-acks-min-insync-replicas/kafka-group-light.webp)
 
 For why the lag number is labelled an estimate, see [Your Kafka consumer lag is an estimate](/blog/2026-12-kafka-consumer-lag-is-an-estimate).
 

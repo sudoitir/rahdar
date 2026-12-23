@@ -43,7 +43,7 @@ class KafkaListVisibility implements ListVisibility {
     }
 
     @Override
-    public List<Hidden> find(UUID clusterId) {
+    public Found find(UUID clusterId) {
         ListSight sight = admin.listSight(clusterId);
         List<Hidden> out = new ArrayList<>();
         if (sight.topics() != Sight.ALL) {
@@ -82,7 +82,7 @@ class KafkaListVisibility implements ListVisibility {
                             ? unsure("transactions", KafkaAdminReads.TRANSACTION_STATE)
                             : gap(sight.transactions(), "transactions", "transactional id", "--transactional-id '*'")));
         }
-        return out;
+        return new Found(out);
     }
 
     private static ListGap gap(Sight sight, String rows, String name, String resource) {

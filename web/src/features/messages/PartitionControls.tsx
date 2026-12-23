@@ -144,7 +144,8 @@ export function PartitionControls({
       {needsValue ? (
         <TextInput
           size="xs"
-          w="15rem"
+          w={form.values.from === 'time' ? '15rem' : '11rem'}
+          styles={{ root: { flex: 'none' } }}
           aria-label={form.values.from === 'offset' ? 'Offset' : 'Time (ISO-8601)'}
           placeholder={form.values.from === 'offset' ? offsetWords : '2026-10-28T09:30:00Z'}
           description={form.values.from === 'offset' ? offsetWords : undefined}

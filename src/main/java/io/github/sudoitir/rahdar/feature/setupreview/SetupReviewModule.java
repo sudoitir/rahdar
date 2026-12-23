@@ -29,7 +29,9 @@ public final class SetupReviewModule {
                     "configuration",
                     ClusterFeatureDef.anyOf(
                             ClusterFeatureDef.onSystem(ClusterFeatureIds.ARTEMIS),
-                            ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA))))
+                            ClusterFeatureDef.onSystem(ClusterFeatureIds.KAFKA),
+                            ClusterFeatureDef.onSystem(ClusterFeatureIds.RABBITMQ),
+                            ClusterFeatureDef.onSystem(ClusterFeatureIds.ACTIVEMQ))))
             .build();
 
     private SetupReviewModule() {}

@@ -17,7 +17,7 @@ import { IMPORT_DELETES, NOW_ISO, type ScreenName } from '../src/test/captures/s
  * `<screen>-<scheme>-full.webp` with all of it. It fails on a request the dataset does not answer, on an uncaught error
  * and on a console error.
  *
- * The pictures are lossless. The README and the site show `dashboard` and `overview`, made smaller with
+ * The pictures are lossless. The README and the site show `dashboard`, its `-clusters` and `-trends`, and `overview`, made smaller with
  * `cwebp -q 82 <outDir>/<name>.webp -o docs/img/readme/<name>.webp`.
  *
  * Besides the screens it photographs their states (`STATES`): a healthy estate, narrow windows, 200% zoom, a
@@ -88,6 +88,13 @@ const stopping = (
   },
 });
 
+/** Scrolls until this heading stands under the header. */
+const headed = (page: Page, name: string) =>
+  page.getByRole('heading', { name, exact: true }).evaluate((el) => {
+    el.style.scrollMarginTop = '4.5rem';
+    el.scrollIntoView({ block: 'start' });
+  });
+
 const STATES: Record<string, State> = {
   quiet: { screens: ['dashboard', 'overview', 'subscriptions'], quiet: true },
   '1280': { screens: EVERY, window: { width: 1280, height: 800 } },
@@ -112,6 +119,10 @@ const STATES: Record<string, State> = {
     act: (page) =>
       page.getByRole('heading', { name: 'Also waiting' }).evaluate((el) => el.scrollIntoView({ block: 'center' })),
   },
+  // The parts of the dashboard under its first screen, as the README shows them beside it.
+  clusters: { screens: ['dashboard'], act: (page) => headed(page, 'Clusters') },
+  // Nearer, or the end of the page would keep it from scrolling past the clusters.
+  trends: { screens: ['dashboard'], zoom: 1.25, act: (page) => headed(page, 'Messages a second') },
   paused: {
     screens: LISTS,
     act: (page) => page.getByRole('button', { name: 'Pause auto-refresh' }).click(),

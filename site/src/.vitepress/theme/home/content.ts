@@ -34,7 +34,7 @@ export const hero = {
     alt:
       'The Dashboard of ' +
       NAME +
-      '. It opens with what is wrong: the node payments-b2 has not answered for 7 minutes, and 61,218 messages wait in ledger.postings, growing by 143 a second. Below, four clusters on Artemis, Kafka, RabbitMQ and ActiveMQ Classic, each with what arrives, waits and leaves.',
+      '. It opens with what is wrong: the node artemis-b2 has not answered for 7 minutes, and 61,218 messages wait in ledger.postings, growing by 143 a second. Below, four clusters on Artemis, Kafka, RabbitMQ and ActiveMQ Classic, each with what arrives, waits and leaves.',
   },
   caption: 'The Dashboard. The app is real, the clusters in it are sample data.',
 };
@@ -46,7 +46,7 @@ export const cluster = {
   shot: {
     id: 'overview',
     alt:
-      'The overview of the Artemis cluster payments: at least 79,896 messages waiting, read from 5 of 6 nodes, with the backlog of each live node, the standby payments-b2 giving no answer, and the three queues that need someone.',
+      'The overview of the Artemis cluster eu-west-artemis: at least 79,896 messages waiting, read from 5 of 6 nodes, with the backlog of each live node, the standby artemis-b2 giving no answer, and the three queues that need someone.',
   },
 };
 

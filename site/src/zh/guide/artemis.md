@@ -38,6 +38,15 @@ Artemis 对一个 address 只应用最具体的那一条 `security-setting`，�
 
 连接、会话、已投递和已过期这几类通知，只有在配置了通知插件后才会发出，同一页面也会给出这段配置。如果片段是 address 或 security setting，该行会提供 **Declare it in Configuration**，打开针对它的导入预览（见[Broker 配置](/zh/guide/broker-configuration)）。
 
+## 账号看不到的内容 {#what-the-account-cannot-see}
+
+broker 对每个 divert 和 bridge 单独设防，也可能拒绝向账号提供队列列表。Rahdar 会把 broker 给出的名称与实际能读到的行作比较，因此路由和订阅的列表会带有一行提示，写明哪个节点上隐藏了多少条路由，或哪个节点拒绝列出队列，并给出需要修改的条目：
+
+- 在 `etc/management.xml` 中，divert 和 bridge 的 `get*` 与 `is*` 方法，以及 broker 的 `listQueues`；
+- 如果 broker 改为按 `etc/broker.xml` 检查权限，则是 `mops.divert.#`、`mops.bridges.#` 和 `mops.broker.listQueues` 上的 `view`。
+
+**broker 只采用最接近的那条 match，所以请列出所有需要该访问权的角色**，而不只是这个账号的角色：新条目会让它没有列出的角色失去访问权。在 `etc/broker.xml` 中，它还会替换更宽的 match（例如 `mops.#`）的所有权限类型：只写 `view` 的条目会让所有人失去 `edit`，谁也无法再停止或启动 bridge。因此 divert 和 bridge 的条目也带有 `edit`。请为每种类型填上目前拥有它的角色，没有任何角色拥有的类型则删去。
+
 ## 谁是 live {#who-is-live}
 
 一对 live 与 backup 共用一个 NodeID。Rahdar 从不根据配置推断 HA 角色：每个周期它都会询问每个节点自己是否处于 active 状态，拓扑页面显示的就是这个答案（所有状态的说明见[高可用](/zh/guide/high-availability#broker-pairs-in-topology)）。

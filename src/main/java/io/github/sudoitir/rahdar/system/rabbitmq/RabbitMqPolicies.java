@@ -7,7 +7,10 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.system.rabbitmq.PolicyMatches.Candidate;
 import io.github.sudoitir.rahdar.system.rabbitmq.PolicyMatches.Match;
@@ -48,6 +51,7 @@ public class RabbitMqPolicies {
     private final ClusterAccessGuard access;
     private final RabbitMqOps ops;
     private final RabbitMqChanges changes;
+    private final RabbitMqGaps gaps;
 
     public CursorPage<Policy> list(UUID clusterId, String vhost, String cursor, Integer size) {
         int pageSize = CursorPage.size(size);
@@ -56,9 +60,20 @@ public class RabbitMqPolicies {
         Map<String, String> selector =
                 vhost == null || vhost.isBlank() ? Map.of() : Map.of(RabbitMqIds.VHOST_SELECTOR, vhost);
         List<Resource> found = new ArrayList<>();
-        for (String kind : List.of(RabbitMqIds.POLICY, RabbitMqIds.OPERATOR_POLICY)) {
-            found.addAll(RabbitMqReads.all(connection, RabbitMqReads.of(RabbitMqIds.kind(kind), selector))
-                    .items());
+        boolean cut = false;
+        try {
+            for (String kind : List.of(RabbitMqIds.POLICY, RabbitMqIds.OPERATOR_POLICY)) {
+                RabbitMqReads.Found read =
+                        RabbitMqReads.all(connection, RabbitMqReads.of(RabbitMqIds.kind(kind), selector));
+                found.addAll(read.items());
+                cut |= read.truncated();
+            }
+        } catch (NotFoundException | BrokerConnectionException e) {
+            List<ListGap> hidden = gaps.behind(clusterId, vhost, e);
+            if (hidden.isEmpty()) {
+                throw e;
+            }
+            return CursorPage.<Policy>of(List.of(), pageSize, null).withGaps(hidden);
         }
         found.sort(Comparator.comparing((Resource r) -> r.id().path().segments().get(0))
                 .thenComparing(r -> r.id().name())
@@ -73,7 +88,9 @@ public class RabbitMqPolicies {
                     host, v -> candidates(connection, v).items());
             items.add(policy(resource, named));
         }
-        return CursorPage.of(items, pageSize, to < found.size() ? String.valueOf(to) : null);
+        return CursorPage.of(items, pageSize, to < found.size() ? String.valueOf(to) : null)
+                .withGaps(gaps.of(
+                        clusterId, RabbitMqIds.POLICY, vhost, found.isEmpty(), RabbitMqGaps.cut(cut, "policies")));
     }
 
     private static Policy policy(Resource resource, List<Candidate> candidates) {

@@ -95,9 +95,9 @@ We built [Rahdar](/guide/) for that situation. It is an open-source (Apache-2.0)
 
 In Rahdar's words a **destination** is a topic, an exchange or an address, and a **subscription** is a consumer group reading a topic or a queue. Every row still carries its native name, so you read "Topic" or "Quorum queue", not a neutral word.
 
-The Dashboard is the first page. It says which cluster to open first and shows seven totals, such as Backlog, In flight and Consumers, across every system you may see. Each figure says whether it is exact or an estimate, and a figure that cannot be read says **Unavailable**, never 0.
+The Dashboard is the first page. It opens with what is wrong, then lists the backlogs that need someone, and gives every cluster you may see one line with what arrives, waits and leaves. A figure that is not exact carries a mark, ≥ for at least and ≈ for an estimate, and one that cannot be read says so, never 0.
 
-![The Rahdar Dashboard for a Kafka, RabbitMQ and ActiveMQ Artemis estate: what needs attention first, then seven totals that each say whether they are exact or an estimate, and charts over time](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate/dashboard-light.webp)
+![The Dashboard: the node artemis-b2 has not answered for 7 minutes, 61,218 messages wait in ledger.postings and grow by 143 a second, and four clusters on Artemis, Kafka, RabbitMQ and ActiveMQ Classic each show what arrives, waits and leaves.](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate/dashboard-light.webp)
 
 The Dashboard is read from what Rahdar already stored, so opening it never sends a request to a broker. Reads are also batched per node and tiered by how fast a thing changes: on Artemis that is one Jolokia POST per node, never one per queue.
 

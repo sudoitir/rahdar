@@ -1,12 +1,14 @@
 import { useMemo, useState } from 'react';
 import { Select, TextInput } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 
 import { BacklogDrawer, type BacklogTarget } from '../../kernel/backlog/BacklogDrawer.tsx';
 import { ResourceActions } from '../../kernel/actions/ResourceActions.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import linkClasses from '../../ui/InlineLink.module.css';
+import { ListGapNotice } from '../../ui/ListGapNotice.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { Page } from '../../ui/Page.tsx';
@@ -14,7 +16,7 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Pager } from '../../ui/Pager.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { NoClusters, RegisterCluster, useClusters } from '../clusters/index.ts';
+import { NoClusters, RegisterCluster, ShortListEmpty, useClusters } from '../clusters/index.ts';
 import { useEstateSubscriptions, type EstateSubscription } from './api.ts';
 import type { EstateSearch } from './search.ts';
 import { estateSubscriptionColumns } from './subscriptionColumns.tsx';
@@ -60,6 +62,9 @@ function SubscriptionsGrid({
 
   const rows = query.data?.data ?? [];
   const filtered = Boolean(search.q || search.cluster);
+  const gaps = query.data?.gaps ?? [];
+  // A reason starts with its cluster's name. The check is the cluster's own, on its list.
+  const toCheck = clusterNames.filter((c) => gaps.some((g) => g.grant && g.reason.startsWith(`${c.label}: `)));
   return (
     <>
       {silent.length > 0 ? (
@@ -93,6 +98,23 @@ function SubscriptionsGrid({
           </>
         }
       />
+      <ListGapNotice
+        gaps={gaps}
+        named
+        open={query.isSuccess && rows.length === 0 && !filtered}
+        action={
+          toCheck.length > 0 ? (
+            <>
+              <span>Then check again on</span>
+              {toCheck.map((c) => (
+                <Link key={c.value} to={`/clusters/${c.value}/subscriptions`} className={linkClasses.link}>
+                  {c.label}
+                </Link>
+              ))}
+            </>
+          ) : undefined
+        }
+      />
       <DataTable
         label="Subscriptions"
         storageKey="estate.subscriptions"
@@ -105,20 +127,22 @@ function SubscriptionsGrid({
         sort={search.sort}
         onSortChange={(sort) => write({ sort })}
         toolbar={{
-          end: query.data ? (
-            <Pager
-              page={page}
-              pageSize={PAGE_SIZE}
-              total={query.data.count ?? 0}
-              onChange={(next) =>
-                void navigate({
-                  to: '.',
-                  search: (prev: Record<string, unknown>) => ({ ...prev, page: next > 1 ? next : undefined }),
-                })
-              }
-              label="subscriptions"
-            />
-          ) : undefined,
+          // Not when the list may be short and shows none: none that can be seen is not none.
+          end:
+            query.data && (rows.length > 0 || gaps.length === 0) ? (
+              <Pager
+                page={page}
+                pageSize={PAGE_SIZE}
+                total={query.data.count ?? 0}
+                onChange={(next) =>
+                  void navigate({
+                    to: '.',
+                    search: (prev: Record<string, unknown>) => ({ ...prev, page: next > 1 ? next : undefined }),
+                  })
+                }
+                label="subscriptions"
+              />
+            ) : undefined,
         }}
         rowMenu={{
           label: (r) => r.subscription.name,
@@ -138,7 +162,14 @@ function SubscriptionsGrid({
           ),
         }}
         empty={
-          filtered ? (
+          gaps.length > 0 ? (
+            <ShortListEmpty
+              gaps={gaps}
+              nouns="subscriptions"
+              title={filtered ? 'No subscriptions match this filter' : undefined}
+              onClearFilters={filtered ? clearFilters : undefined}
+            />
+          ) : filtered ? (
             <EmptyState
               kind="filtered"
               title="No subscriptions match this filter"
@@ -177,7 +208,7 @@ export function EstateSubscriptionsPage() {
   }
   return (
     <Page fill>
-      <PageHeader title="Subscriptions" description="Every subscription of every cluster you may read." />
+      <PageHeader title="Subscriptions" description="Subscriptions of the clusters you may read." />
       {content}
     </Page>
   );

@@ -9,17 +9,24 @@ import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.Dispatch;
 import io.github.sudoitir.openbroker.ErrorInfo;
+import io.github.sudoitir.openbroker.NodeId;
 import io.github.sudoitir.openbroker.Partial;
 import io.github.sudoitir.openbroker.Status;
 import io.github.sudoitir.openbroker.kafka.admin.KafkaKinds;
 import io.github.sudoitir.openbroker.model.Attributes;
+import io.github.sudoitir.openbroker.model.Designation;
 import io.github.sudoitir.openbroker.model.KindId;
+import io.github.sudoitir.openbroker.model.Membership;
+import io.github.sudoitir.openbroker.model.NodeDescription;
+import io.github.sudoitir.openbroker.model.NodeFunction;
+import io.github.sudoitir.openbroker.model.Nodes;
 import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourcePath;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Resources;
+import io.github.sudoitir.openbroker.model.Serving;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.SetupChecks;
@@ -29,6 +36,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,12 +51,17 @@ class KafkaSetupChecksTest {
     private final Map<KindId, BrokerException> refused = new HashMap<>();
     private final KafkaSetupChecks checks = new KafkaSetupChecks(gateway);
 
+    private String mode = "kraft";
+
     @BeforeEach
     void answer() {
         ClusterConnection connection = mock(ClusterConnection.class);
         Resources resources = mock(Resources.class);
+        Nodes nodes = mock(Nodes.class);
         when(gateway.cluster(CLUSTER)).thenReturn(connection);
         when(connection.resources()).thenReturn(resources);
+        when(connection.nodes()).thenReturn(nodes);
+        when(nodes.describe(any())).thenAnswer(call -> Partial.complete(List.of(broker(mode)), List.of()));
         when(resources.read(any(ResourceQuery.class))).thenAnswer(call -> {
             KindId kind = call.<ResourceQuery>getArgument(0).kind().orElseThrow();
             if (refused.containsKey(kind)) {
@@ -148,6 +161,30 @@ class KafkaSetupChecksTest {
         assertThat(checks.review(CLUSTER, List.of(node("one", "1"), node("two", "2")))
                         .unread())
                 .containsExactly("secret");
+    }
+
+    @Test
+    void aModeThatIsNotKnownIsNotTakenForZooKeeper() {
+        mode = "unknown";
+        assertThat(checks.review(CLUSTER, List.of()).skipped()).contains(KafkaSetupRules.ZOOKEEPER);
+
+        mode = "zookeeper";
+        assertThat(checks.review(CLUSTER, List.of()).findings())
+                .extracting(SetupFinding::code)
+                .contains(KafkaSetupRules.ZOOKEEPER);
+    }
+
+    private static NodeDescription broker(String mode) {
+        return new NodeDescription(
+                NodeId.of("1"),
+                "1",
+                new Membership(Optional.empty(), Designation.NONE, Serving.ACTIVE, Optional.empty()),
+                Set.of(NodeFunction.BROKER),
+                List.of(),
+                Optional.empty(),
+                List.of(),
+                Attributes.builder().putRaw("kafka.cluster_mode", mode).build(),
+                Optional.empty());
     }
 
     private static ClusterNode node(String name, String broker) {

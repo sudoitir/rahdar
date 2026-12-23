@@ -88,7 +88,7 @@ function ReviewSummary({ review: v }: Readonly<{ review: Review }>) {
     // Said under the nodes that did not answer, when they are listed.
     v.clusterEvaluated || v.nodes.some((n) => !n.reviewed)
       ? null
-      : 'Cluster-wide rules were not evaluated, because a live node did not answer.',
+      : 'Some rules could not run. The reasons are at the end of the page.',
     v.accepted > 0 ? `${plural(v.accepted, 'finding')} accepted as a known risk.` : null,
   ].filter((note): note is string => Boolean(note));
   return (

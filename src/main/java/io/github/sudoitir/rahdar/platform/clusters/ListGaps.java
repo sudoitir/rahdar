@@ -8,8 +8,10 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.ListVisibility.Hidden;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -42,8 +44,20 @@ public class ListGaps {
 
     /** As {@link #of(UUID, String)}, with what the read itself {@code seen}. */
     public List<ListGap> of(UUID clusterId, String list, List<ListGap> seen) {
+        return shown(clusterId, store.gaps(clusterId), list, seen);
+    }
+
+    /** As {@link #of(UUID, String, List)} for the clusters that {@code seen} is of, in one read. */
+    public Map<UUID, List<ListGap>> of(Map<UUID, List<ListGap>> seen, String list) {
+        Map<UUID, List<Hidden>> stored = store.gaps(seen.keySet());
+        Map<UUID, List<ListGap>> out = new HashMap<>();
+        seen.forEach((id, gaps) -> out.put(id, shown(id, stored.getOrDefault(id, List.of()), list, gaps)));
+        return out;
+    }
+
+    private List<ListGap> shown(UUID clusterId, List<Hidden> stored, String list, List<ListGap> seen) {
         List<ListGap> all =
-                Stream.concat(seen.stream(), stored(clusterId, list)).distinct().toList();
+                Stream.concat(seen.stream(), about(stored, list)).distinct().toList();
         if (all.isEmpty() || access.holds(clusterId, Permissions.CLUSTER_READ)) {
             return all;
         }
@@ -53,13 +67,11 @@ public class ListGaps {
 
     /** Whether the brokers may leave something out of the list, for a sentence that names nothing of the cluster. */
     public boolean any(UUID clusterId, String list) {
-        return stored(clusterId, list).findAny().isPresent();
+        return about(store.gaps(clusterId), list).findAny().isPresent();
     }
 
-    private Stream<ListGap> stored(UUID clusterId, String list) {
-        return store.gaps(clusterId).stream()
-                .filter(h -> h.lists().contains(list))
-                .map(Hidden::gap);
+    private static Stream<ListGap> about(List<Hidden> stored, String list) {
+        return stored.stream().filter(h -> h.lists().contains(list)).map(Hidden::gap);
     }
 
     /** The gap of a node that failed while others answered; {@code rows} is what it would have listed. */
@@ -80,6 +92,13 @@ public class ListGaps {
                 new ListGap(certain, node + " was not asked, because its call limit is used up." + missing, null, null);
             case null, default -> new ListGap(certain, node + " could not be read." + missing, null, null);
         };
+    }
+
+    /** The gaps of every node that was not read, for a list that is made of what was last read of each. */
+    public static List<ListGap> notRead(List<ClusterNode> nodes, String rows) {
+        List<ListGap> gaps = new ArrayList<>(unmanaged(nodes, rows));
+        gaps.addAll(unanswered(nodes, rows));
+        return gaps;
     }
 
     /**

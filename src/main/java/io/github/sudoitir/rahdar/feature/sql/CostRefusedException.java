@@ -19,7 +19,18 @@ public class CostRefusedException extends RuntimeException {
 
     /** Refused with the edits that would bring it under the ceiling. */
     public CostRefusedException(long estimate, long ceiling, String hint, java.util.List<QueryMark.Fix> fixes) {
-        super("This query would examine about " + estimate + " messages, over the ceiling of " + ceiling + ". " + hint);
+        this(
+                "This query would examine about " + estimate + " messages, over the ceiling of " + ceiling + ".",
+                estimate,
+                ceiling,
+                hint,
+                fixes);
+    }
+
+    /** Refused for {@code reason}, which names the bound that was passed: the messages to examine, or the queues to read. */
+    public CostRefusedException(
+            String reason, long estimate, long ceiling, String hint, java.util.List<QueryMark.Fix> fixes) {
+        super(reason + " " + hint);
         this.estimate = estimate;
         this.ceiling = ceiling;
         this.hint = hint;

@@ -15,16 +15,23 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.ClusterConnection;
+import io.github.sudoitir.openbroker.Dispatch;
+import io.github.sudoitir.openbroker.ErrorInfo;
+import io.github.sudoitir.openbroker.Status;
 import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.openbroker.model.MetricValue;
 import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.Change;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.ExchangeCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.NamespaceCreate;
@@ -53,6 +60,7 @@ class RabbitMqVhostsTest {
     private final ClusterAccessGuard access = mock(ClusterAccessGuard.class);
     private final RabbitMqOps ops = mock(RabbitMqOps.class);
     private final RabbitMqChanges changes = mock(RabbitMqChanges.class);
+    private final ListGaps gaps = mock(ListGaps.class);
     private final List<Resource> queues = new ArrayList<>();
     private final RabbitMqVhosts vhosts;
 
@@ -63,15 +71,29 @@ class RabbitMqVhostsTest {
         ClusterConnection connection = RabbitMqFixtures.connection(this::answer);
         BrokerGateway gateway = mock(BrokerGateway.class);
         when(gateway.cluster(CLUSTER)).thenReturn(connection);
-        vhosts = new RabbitMqVhosts(gateway, access, ops, changes);
+        vhosts = new RabbitMqVhosts(gateway, access, ops, changes, gaps);
     }
 
     private static Resource queue(String id, long ready) {
         return resource(id, Map.of(MetricKeys.BACKLOG.name(), MetricValue.estimate(ready)));
     }
 
+    /** The virtual hosts that list their default exchange to the account. */
+    private final List<String> entered = new ArrayList<>(List.of("orders", "empty"));
+
+    private boolean refused;
+
     private List<Resource> answer(ResourceQuery query) {
+        if (query.kind().filter(k -> RabbitMqIds.EXCHANGE.equals(k.value())).isPresent()) {
+            return entered.stream()
+                    .map(v -> resource("rabbitmq.exchange/" + v + "/amq.direct", Map.of()))
+                    .toList();
+        }
         if (query.resourceClass().isPresent()) {
+            if (refused) {
+                throw new BrokerException(
+                        Status.NOT_FOUND, ErrorInfo.of("RESOURCE_GONE"), Dispatch.NOT_SENT, null, "Not Found");
+            }
             String vhost = query.fieldSelector().get(RabbitMqIds.VHOST_SELECTOR);
             return queues.stream()
                     .filter(q ->
@@ -105,6 +127,21 @@ class RabbitMqVhostsTest {
     }
 
     @Test
+    void whatAHiddenVhostHoldsIsNotKnownAndNeverNone() {
+        ListGap hidden = ListGap.missing("This account may not see what 1 virtual host holds: empty");
+        // Asked now, so one that was made since the last look, which no gap names, is not said to be empty.
+        entered.clear();
+        when(gaps.of(CLUSTER, RabbitMqIds.VHOST)).thenReturn(List.of(hidden));
+
+        VhostPage page = vhosts.list(CLUSTER, null, null);
+
+        assertThat(page.data().get(1).queues()).isNull();
+        assertThat(page.data().get(1).messages()).isNull();
+        assertThat(page.data().getFirst().queues()).isEqualTo(2);
+        assertThat(page.gaps()).containsExactly(hidden);
+    }
+
+    @Test
     void aDeletePreviewNamesEveryQueueAndItsMessages() {
         when(ops.preview(eq(CLUSTER), any(), eq(Verb.DELETE), any())).thenReturn(preview(ETAG, 12));
 
@@ -120,6 +157,21 @@ class RabbitMqVhostsTest {
                         "Queue b: 7 messages ready");
         assertThat(preview.effect().detail()).contains("everything in it").contains("RabbitMQ does not tell");
         assertThat(preview.identityBasis()).isEqualTo("CONFIGURATION");
+    }
+
+    @Test
+    void aHiddenVhostIsNotPreviewedForDeletionAndTheReasonSaysWhoMay() {
+        when(ops.preview(eq(CLUSTER), any(), eq(Verb.DELETE), any())).thenReturn(preview(ETAG, 0));
+        refused = true;
+
+        assertThatThrownBy(() -> vhosts.previewDelete(CLUSTER, "empty")).isInstanceOf(NotFoundException.class);
+        entered.remove("empty");
+        assertThatThrownBy(() -> vhosts.previewDelete(CLUSTER, "empty"))
+                .isInstanceOfSatisfying(
+                        BrokerConnectionException.class,
+                        e -> assertThat(e.kind()).isEqualTo(BrokerConnectionException.Kind.NOT_AUTHORIZED))
+                .hasMessageContaining("may not see what virtual host empty holds")
+                .hasMessageContaining("administrator tag");
     }
 
     @Test

@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 
 import { cursorPaged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
+import { hiddenHosts } from '../../test/listGaps.ts';
 import { mockRabbitMqCluster } from '../../test/rabbitmqCluster.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
@@ -168,5 +169,15 @@ describe('the policies', () => {
     renderAppAt('/clusters/r1/rabbitmq/policies');
     await screen.findByRole('button', { name: 'Clear policy limit' });
     await waitFor(() => expect(screen.getByRole('button', { name: 'Set a policy' })).toBeDisabled());
+  });
+
+  it('says that a virtual host is hidden, and never that it has no policies', async () => {
+    const gap = hiddenHosts('orders');
+    mockRabbitMqCluster();
+    server.use(http.get(BASE, () => HttpResponse.json({ ...cursorPaged([]), gaps: [gap] })));
+    renderAppAt('/clusters/r1/rabbitmq/policies?vhost=orders');
+    expect(await screen.findByText('No policies where Rahdar could look')).toBeInTheDocument();
+    expect(screen.getByText(gap.reason)).toBeInTheDocument();
+    expect(screen.queryByText('No policies')).not.toBeInTheDocument();
   });
 });

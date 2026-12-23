@@ -92,23 +92,26 @@ export function ShortListEmpty({
   gaps,
   nouns,
   title,
+  onClearFilters,
 }: Readonly<{
   gaps: readonly ListGap[];
   /** What the list holds, mid-sentence: "topics". */
   nouns: string;
-  /** Replaces the title, for a list that is also narrowed to the reader's teams. */
+  /** Replaces the title, for a list that is also narrowed, by a filter or to the reader's teams. */
   title?: string;
+  /** Offered where the page can clear the filter that narrows the list. */
+  onClearFilters?: () => void;
 }>) {
   const seen = gaps.some((gap) => gap.certain) ? `where ${branding.productName} could look` : 'this account may see';
-  return (
-    <EmptyState
-      kind="empty"
-      title={title ?? `No ${nouns} ${seen}`}
-      description={
-        gaps.some((gap) => gap.grant)
-          ? 'There may be others. Grant the access above, then check again.'
-          : 'There may be others.'
-      }
-    />
+  const words = {
+    title: title ?? `No ${nouns} ${seen}`,
+    description: gaps.some((gap) => gap.grant)
+      ? 'There may be others. Grant the access above, then check again.'
+      : 'There may be others.',
+  };
+  return onClearFilters ? (
+    <EmptyState kind="filtered" {...words} onClearFilters={onClearFilters} />
+  ) : (
+    <EmptyState kind="empty" {...words} />
   );
 }

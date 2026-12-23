@@ -21,6 +21,7 @@ import { DataTable } from '../../ui/table/index.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
+import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Pager } from '../../ui/Pager.tsx';
@@ -44,6 +45,7 @@ import { laneColumns, type LaneBook } from './laneColumns.ts';
 import { focusList, useUrlFilter } from './listState.ts';
 import { alertsOn, standingOf } from './standing.ts';
 import { formatNumber } from '../../ui/number.ts';
+import { useDrawnOnce } from '../../ui/useDrawnOnce.ts';
 
 const PAGE_SIZE = 200;
 
@@ -155,10 +157,14 @@ function SubscriptionsEmpty({
     );
   }
   if (filterText) {
+    const title = `No ${one} matches "${filterText}"`;
+    if (gaps.length > 0) {
+      return <ShortListEmpty gaps={gaps} nouns={many} title={title} onClearFilters={onClearFilter} />;
+    }
     return (
       <EmptyState
         kind="filtered"
-        title={`No ${one} matches "${filterText}"`}
+        title={title}
         description={`Clear the filter to see every ${one}.`}
         onClearFilters={onClearFilter}
       />
@@ -382,6 +388,8 @@ export function SubscriptionsView() {
   const lanes = useListedHealth(clusterId, params);
   const alone = useHealthOf(clusterId, selected && !onPage ? selected.id : undefined);
   const firing = useFiring(clusterId);
+  // Rates and alerts decide the order of the rows and whether the pane is open, so the list waits for them, once.
+  const drawn = useDrawnOnce(query.isLoading || lanes.isLoading || firing.isLoading);
   const listed = useMemo(() => query.data?.data ?? [], [query.data]);
   const known = useMemo(() => {
     const beside = [selected, held].filter((r) => r !== null && !listed.some((l) => l.id === r.id));
@@ -453,6 +461,14 @@ export function SubscriptionsView() {
     selection,
   } = useSubscriptionSelection(rows, total, search.q, search.marked);
 
+  if (!drawn) {
+    return (
+      <Page fill>
+        <PageHeader title={title} />
+        <LoadingState label={`Loading ${many}`} blockSize="24rem" />
+      </Page>
+    );
+  }
   return (
     <Page fill>
       <PageHeader title={title} />

@@ -72,12 +72,15 @@ The management UI is per cluster: one browser tab per cluster, one set of creden
 
 ## Getting started {#getting-started}
 
-Rahdar needs the `rabbitmq_management` plugin and an account. For a read-only look, the `monitoring` tag is enough:
+Rahdar needs the `rabbitmq_management` plugin and an account. For a read-only look, give it the `monitoring` tag and a permission on each virtual host. With the tag alone RabbitMQ answers with empty lists of queues and exchanges, without an error. `'^$'` matches no name, so the account sees what is there and may not read, write or configure any of it:
 
 ~~~bash
 rabbitmqctl add_user rahdar '<a long password>'
 rabbitmqctl set_user_tags rahdar monitoring
+rabbitmqctl set_permissions -p / rahdar '^$' '^$' '^$'
 ~~~
+
+Repeat the last line for every virtual host. If you miss one, Rahdar names it on the lists it is missing from, with the command ([what the account cannot see](/guide/rabbitmq#what-the-account-cannot-see)).
 
 Then start Rahdar from the [quickstart](/guide/quickstart) and choose RabbitMQ under **Clusters → Register cluster**. Add AMQP endpoints if you want to browse streams and send messages; without them the cluster is managed but has no data plane. Optional plugins (event exchange, shovel, federation, stream) each unlock one view, and the registration check names any that are missing.
 

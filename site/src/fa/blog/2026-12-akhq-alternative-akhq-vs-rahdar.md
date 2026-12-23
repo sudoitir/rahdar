@@ -66,7 +66,7 @@ tags:
 - هر جا دروازهٔ تأیید روشن باشد، نفر دومی پیش از اجرا تأیید می‌کند و بررسی‌ها آن موقع دوباره اجرا می‌شوند؛
 - رویداد audit پیش از فراخوانی broker نوشته و با نتیجه کامل می‌شود، همراه با offsetها یا تخمین‌های مربوط.
 
-![پیام‌های یک topic در Kafka که در Rahdar از offset 5 مرور شده‌اند: partition، offset، زمان، key، اندازه، headerها و body هر رکورد، زیر یک فیلتر SQL WHERE](/blog/2026-12-akhq-alternative-akhq-vs-rahdar/messages-light.webp)
+![پیام‌های یک topic در Kafka از offset 5: گروه‌هایی که آن را می‌خوانند با lag هرکدام، یک ردیف برای هر رکورد با کلید، partition، offset و فیلدهای بدنهٔ JSON آن، و کنار فهرست بدنهٔ کامل رکورد بازشده.](/blog/2026-12-akhq-alternative-akhq-vs-rahdar/messages-light.webp)
 
 ### عددها می‌گویند چقدر مطمئن‌اند {#numbers-say-how-sure-they-are}
 
