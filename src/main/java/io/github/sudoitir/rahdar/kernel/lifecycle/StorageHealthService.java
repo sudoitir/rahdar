@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.lifecycle;
 
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionSpec;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.time.Duration;
@@ -33,9 +34,6 @@ public class StorageHealthService {
 
     /** Dead tuples with no vacuum for this long means autovacuum is not keeping up. */
     static final Duration VACUUM_OVERDUE = Duration.ofDays(7);
-
-    /** Today and this many following days must have a daily partition. */
-    static final int PARTITION_DAYS_AHEAD = 3;
 
     private static final DateTimeFormatter DAY = DateTimeFormatter.BASIC_ISO_DATE;
 
@@ -206,7 +204,7 @@ public class StorageHealthService {
         }
         LocalDate today = LocalDate.ofInstant(now, ZoneOffset.UTC);
         List<LocalDate> missing = new ArrayList<>();
-        for (int d = 0; d <= PARTITION_DAYS_AHEAD; d++) {
+        for (int d = 0; d <= PartitionSpec.DAYS_CHECKED; d++) {
             LocalDate day = today.plusDays(d);
             if (!children.contains(table + "_p" + DAY.format(day))) {
                 missing.add(day);
