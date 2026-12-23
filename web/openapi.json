@@ -50219,7 +50219,7 @@
           },
           "username" : {
             "type" : [ "string", "null" ],
-            "description" : "Who acted, also with an API token. The spelling of an account is corrected."
+            "description" : "Who acted, also with an API token. When no record has this spelling, that of the account is used."
           },
           "action" : {
             "type" : [ "string", "null" ]
@@ -61838,12 +61838,17 @@
             "format" : "int64",
             "description" : "Its size on disk, indexes included."
           },
+          "legalHolds" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many active legal holds cover some of its time. Keep the table while there is one."
+          },
           "removeStatement" : {
-            "type" : "string",
-            "description" : "The SQL statement that removes it, for whoever knows that nobody needs it."
+            "type" : [ "string", "null" ],
+            "description" : "The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal hold covers some of its time, or a plugin is installed that may hold its records."
           }
         },
-        "required" : [ "bytes", "name", "removeStatement" ]
+        "required" : [ "bytes", "legalHolds", "name" ]
       },
       "StoreView" : {
         "type" : "object",

@@ -7222,7 +7222,7 @@ export interface components {
             to?: string | null;
             /** Format: uuid */
             clusterId?: string | null;
-            /** @description Who acted, also with an API token. The spelling of an account is corrected. */
+            /** @description Who acted, also with an API token. When no record has this spelling, that of the account is used. */
             username?: string | null;
             action?: string | null;
             targetType?: string | null;
@@ -12151,8 +12151,13 @@ export interface components {
              * @description Its size on disk, indexes included.
              */
             bytes: number;
-            /** @description The SQL statement that removes it, for whoever knows that nobody needs it. */
-            removeStatement: string;
+            /**
+             * Format: int32
+             * @description How many active legal holds cover some of its time. Keep the table while there is one.
+             */
+            legalHolds: number;
+            /** @description The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal hold covers some of its time, or a plugin is installed that may hold its records. */
+            removeStatement?: string | null;
         };
         StoreView: {
             id: string;

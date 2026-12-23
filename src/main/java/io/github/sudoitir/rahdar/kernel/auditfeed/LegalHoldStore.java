@@ -144,7 +144,7 @@ public class LegalHoldStore {
                 clusterId);
     }
 
-    /** The name of the account in the spelling that audit records have; accounts differ in more than upper and lower case. */
+    /** The name of the account in the spelling that its new audit records have; accounts differ in more than upper and lower case. */
     Optional<String> accountName(String username) {
         return jdbc
                 .queryForList("SELECT username FROM app_user WHERE lower(username) = lower(?)", String.class, username)

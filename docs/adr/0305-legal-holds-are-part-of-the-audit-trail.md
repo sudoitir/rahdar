@@ -72,8 +72,8 @@ The event belongs to the installation also when the hold is about one cluster, s
 - **At most 200 are active,** as for a plugin: a purge compares each old record with each hold.
 - **A hold on a user covers what they did with an API token,** which is recorded as `name [token: label]`. This applies to
   holds of plugins too.
-- **A name that nobody has must not go unnoticed.** A user is held in the spelling of the account, the name of a target
-  exactly as given, and placing a hold answers with the number of records it covers.
+- **A name that nobody has must not go unnoticed.** A user is held as typed when a record has that spelling, and otherwise in the spelling of
+  the account. Looking for one stops after a few seconds. The name of a target is taken exactly as given, and placing a hold answers with the number of records it covers.
 - **A cluster that was removed can be held** while a record names it. An id nobody knows is refused.
 - **Counts stop** after a few seconds or a million records and then say "at least". The preview of a purge counts what holds
   keep back; the list of stores does not, because it would read the trail each time it is opened. Both kinds of preview are

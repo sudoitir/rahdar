@@ -54,6 +54,8 @@ public class LegalHolds {
 
     private static final int MAX_REASON = 1000;
     private static final int MAX_FILTER = 500;
+    private static final Instant EARLIEST = Instant.parse("0001-01-01T00:00:00Z");
+    private static final Instant TOO_LATE = Instant.parse("+10000-01-01T00:00:00Z");
     private static final String TARGET_TYPE = "LEGAL_HOLD";
     private static final String MAY_HOLD =
             "@perm.can(T(io.github.sudoitir.rahdar.kernel.auditfeed.AuditFeedPermissions).HOLD)";
@@ -278,8 +280,8 @@ public class LegalHolds {
 
     private AuditHold checked(AuditHold covers) {
         AuditHold asked = new AuditHold(
-                covers.from(),
-                covers.to(),
+                time("from", covers.from()),
+                time("to", covers.to()),
                 covers.clusterId(),
                 username(filter("username", covers.username())),
                 filter("action", covers.action()),
@@ -303,9 +305,24 @@ public class LegalHolds {
         return asked;
     }
 
-    /** As the account is spelled, because records are. Someone without an account is taken as typed. */
+    /**
+     * As typed when records have it that way, because an account may have been spelled differently before. Otherwise as the
+     * account is spelled. Someone without an account is taken as typed.
+     */
     private String username(String typed) {
-        return typed == null ? null : store.accountName(typed).orElse(typed);
+        if (typed == null) {
+            return null;
+        }
+        String account = store.accountName(typed).orElse(typed);
+        return account.equals(typed) || records.anyOf(typed) ? typed : account;
+    }
+
+    /** Outside of these years the database does not read a time as it was written. */
+    private static Instant time(String name, Instant at) {
+        if (at != null && (at.isBefore(EARLIEST) || !at.isBefore(TOO_LATE))) {
+            throw new IllegalArgumentException(name + " must be in the years 1 to 9999.");
+        }
+        return at;
     }
 
     private static String filter(String name, String value) {
