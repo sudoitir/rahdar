@@ -1,7 +1,7 @@
 ---
 title: "بازبینی پیکربندی"
-seoTitle: "بازبینی پیکربندی Kafka و Artemis | Rahdar"
-description: "Rahdar در هر کلاستر Kafka و Artemis تنظیماتی را پیدا می‌کند که به قیمت داده یا در دسترس بودن تمام می‌شوند، نشان می‌دهد چه خوانده و راه‌حل هر مورد را می‌دهد."
+seoTitle: "بازبینی پیکربندی Kafka، RabbitMQ و ActiveMQ | Rahdar"
+description: "Rahdar در هر کلاستر Kafka، RabbitMQ، Artemis و ActiveMQ تنظیماتی را پیدا می‌کند که به قیمت داده یا در دسترس بودن تمام می‌شوند، نشان می‌دهد چه خوانده و راه‌حل هر مورد را می‌دهد."
 ---
 
 # بازبینی پیکربندی (Setup review) {#setup-review}
@@ -14,9 +14,11 @@ description: "Rahdar در هر کلاستر Kafka و Artemis تنظیماتی ر
 - شواهد: هر نود واقعاً چه گزارش کرده است؛
 - راه‌حل، به شکل پیکربندی که می‌توانید کپی کنید.
 
-بازبینی فقط می‌خواند و هر ۱۵ دقیقه و هر بار که **Review now** را بزنید اجرا می‌شود. در Artemis برای هر نود
-**یک خواندن دسته‌ای** انجام می‌دهد؛ در Kafka تنظیمات brokerها را یک بار و topicها و partitionها را
-صفحه‌به‌صفحه می‌خواند. هرگز روی broker چیزی نمی‌نویسد.
+بازبینی فقط می‌خواند و هر ۱۵ دقیقه و هر بار که **Review now** را بزنید اجرا می‌شود. در Artemis و ActiveMQ Classic برای هر نود
+**یک خواندن دسته‌ای** انجام می‌دهد؛ در Kafka و RabbitMQ topicها و صف‌ها را صفحه‌به‌صفحه می‌خواند.
+هرگز روی broker چیزی نمی‌نویسد.
+
+یافته‌های بخش **Upgrade** به این پرسش پاسخ می‌دهند که «آیا می‌توانم ارتقا بدهم؟»: چیزهایی که نسخه‌ی بعدی دیگر نمی‌پذیرد.
 
 ## در Kafka {#on-kafka}
 
@@ -27,9 +29,29 @@ description: "Rahdar در هر کلاستر Kafka و Artemis تنظیماتی ر
 | Clustering | brokerهایی که در تنظیمات یکسان با هم اختلاف دارند |
 | ایمنی پیام | topicهایی که با یک نام اشتباه ساخته می‌شوند |
 | امنیت | نبودن authorizer؛ listener بدون TLS |
+| Upgrade | نگه‌داری metadata در ZooKeeper که Kafka 4 ندارد |
 
 حسابی که Rahdar با آن وصل می‌شود به `DescribeConfigs` روی کلاستر و topicها نیاز دارد. آنچه اجازه‌ی
 خواندنش را ندارد، «ارزیابی‌نشده» فهرست می‌شود.
+
+## در RabbitMQ {#on-rabbitmq}
+
+| حوزه | چه پیدا می‌کند |
+|---|---|
+| High availability | کلاستر دو نودی؛ صف classic پایدار با یک نسخه؛ quorum queue با کمتر از سه عضو |
+| Clustering | نودهایی با نسخه‌های متفاوت |
+| امنیت | کاربر `guest` با نقش administrator |
+| Upgrade | feature flagهای پایدار که خاموش‌اند؛ metadata که هنوز در Mnesia است؛ قابلیت‌های منسوخ در حال استفاده؛ صف‌هایی که نه durable هستند و نه exclusive |
+
+کاربران را فقط حسابی با برچسب `administrator` می‌بیند. بدون آن، این قاعده «ارزیابی‌نشده» فهرست می‌شود. صف‌های virtual hostی که حساب اجازه‌ی ورود به آن را ندارد بازبینی نمی‌شوند و بازبینی نام آن‌ها را می‌گوید.
+
+## در ActiveMQ Classic {#on-activemq}
+
+| حوزه | چه پیدا می‌کند |
+|---|---|
+| High availability | broker بدون standby روی همان message store |
+| پایداری داده | پیام‌هایی که فقط در حافظه نگه داشته می‌شوند |
+| امنیت | connectorهای بدون TLS |
 
 ## کلاسیک‌ترین خطای Artemis: یک جفت replication تنها {#the-classic-a-single-replication-pair}
 

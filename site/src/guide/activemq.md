@@ -33,8 +33,8 @@ queue up to its `maxBrowsePageSize`: when a queue is longer, the page says it sh
 and the total stays exact.
 
 What Classic cannot do is not shown, and **Supported features** lists it with the reason: expiring messages by
-hand, resetting counters, queue settings, taps, routing, request-reply, broker configuration and
-the setup review.
+hand, resetting counters, queue settings, taps, routing, request-reply and broker
+configuration.
 
 ## Message search and capture
 

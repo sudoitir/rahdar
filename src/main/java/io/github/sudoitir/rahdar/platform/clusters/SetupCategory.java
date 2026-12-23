@@ -6,5 +6,7 @@ public enum SetupCategory {
     CLUSTERING,
     DURABILITY,
     MESSAGE_SAFETY,
-    SECURITY
+    SECURITY,
+    /** What a later release of the system no longer takes. */
+    UPGRADE
 }
