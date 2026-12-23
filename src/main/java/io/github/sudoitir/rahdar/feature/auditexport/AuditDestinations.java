@@ -20,6 +20,7 @@ import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.PackedText;
 import io.github.sudoitir.rahdar.kernel.gate.SeenState;
+import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import java.time.Clock;
 import java.util.LinkedHashMap;
@@ -28,8 +29,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataAccessException;
@@ -40,8 +43,8 @@ import tools.jackson.databind.json.JsonMapper;
 
 /**
  * The security tools that receive the audit chain (ADR-0307): adding, changing, testing and deleting them. Every change goes
- * through the gate. A secret is taken and never given back, and an address is recorded and shown for approval without its
- * path, which can have a token in it.
+ * through the gate. A secret is taken and never given back, and so are the path and the query of an address, which often are
+ * the credential.
  */
 @Service
 @RequiredArgsConstructor
@@ -65,6 +68,9 @@ public class AuditDestinations {
     private static final String API_KEY = "apiKey";
     private static final String PASSWORD = "password";
 
+    /** The path of an address that has none, which takes a stored one away. */
+    private static final String NO_PATH = "/";
+
     private static final JsonMapper JSON = JsonMapper.builder().build();
 
     private final DestinationStore store;
@@ -73,6 +79,7 @@ public class AuditDestinations {
     private final ChainStore chainStore;
     private final AuditChain chain;
     private final AuditFollowers followers;
+    private final ReplicaRegistry replicas;
     private final OperationGate gate;
     private final AuditService audit;
     private final AuditedChange changes;
@@ -214,8 +221,10 @@ public class AuditDestinations {
         if (request.kind() == null) {
             throw new IllegalArgumentException("kind: is needed");
         }
-        AuditDestinationSettings settings = settingsOf(request, request.kind());
-        Map<String, String> secrets = given(request, request.kind());
+        AuditDestinationSettings asked = settingsOf(request, request.kind());
+        AuditDestinationSettings settings = asked.withoutPath();
+        Map<String, String> secrets = withPath(given(request, request.kind()), asked.path());
+        secrets.remove(AuditDestination.URL_PATH, NO_PATH);
         requireComplete(request.kind(), settings, secrets.keySet());
         requireRoomFor(name);
         return new DestinationCreateParams(
@@ -234,14 +243,13 @@ public class AuditDestinations {
             throw new IllegalArgumentException("kind: cannot be changed. Add another destination");
         }
         String name = nameOf(request);
-        AuditDestinationSettings settings = settingsOf(request, before.kind());
+        AuditDestinationSettings asked = settingsOf(request, before.kind());
+        AuditDestinationSettings settings = asked.withoutPath();
         Map<String, String> secrets = given(request, before.kind());
-        if (settings.isElsewhere(before.settings())
-                && !before.secretNames().isEmpty()
-                && secrets.isEmpty()) {
-            throw new IllegalArgumentException("secrets: enter them again, because the host, the port or the trusted"
-                    + " certificates change and the stored ones were given for the address before");
+        if (settings.isElsewhere(before.settings())) {
+            requireGivenAgain(before, secrets, asked.path());
         }
+        withPath(secrets, asked.path());
         requireComplete(
                 before.kind(),
                 settings,
@@ -255,6 +263,18 @@ public class AuditDestinations {
                 settings,
                 List.copyOf(secrets.keySet()),
                 secrets.isEmpty() ? null : packed(secrets));
+    }
+
+    /** What was given for one address is not sent to another by somebody who may not know it. */
+    private static void requireGivenAgain(AuditDestination before, Map<String, String> secrets, String path) {
+        String why = ", because the host, the port or the trusted certificates change and what is stored was given for the"
+                + " address before";
+        if (!before.credentialNames().isEmpty() && secrets.isEmpty()) {
+            throw new IllegalArgumentException("secrets: enter them again" + why);
+        }
+        if (before.hasPath() && path == null) {
+            throw new IllegalArgumentException("settings.url: enter the path again, or / for none" + why);
+        }
     }
 
     // ---- for the gate --------------------------------------------------------------------------------
@@ -423,8 +443,10 @@ public class AuditDestinations {
             audit.fail(event, "Interrupted");
             return new TestResult(false, SendException.Reason.TIMEOUT.name(), "The test was interrupted.");
         } catch (RuntimeException e) {
+            // Its message, or that of a cause, could quote the address.
             audit.fail(event, e.getClass().getSimpleName());
-            throw e;
+            throw new IllegalStateException(
+                    "The test of an audit destination failed: " + e.getClass().getSimpleName());
         }
         audit.succeed(event, 1);
         return new TestResult(true, null, null);
@@ -469,12 +491,28 @@ public class AuditDestinations {
     }
 
     private void requireRoomFor(String name) {
+        requireNoOlderRelease();
         if (store.count() >= MAX) {
             throw new ConflictException(
                     AuditExportProblems.AUDIT_DESTINATION_LIMIT,
                     "There are " + MAX + " audit destinations or more. Delete one first.");
         }
         requireNameFree(name, null);
+    }
+
+    /** An older release sends nothing and can note a gap that is none. */
+    private void requireNoOlderRelease() {
+        String releases = replicas.without(ReplicaRegistry.AUDIT_DESTINATIONS).stream()
+                .map(replica -> replica.version() + " on " + replica.host())
+                .distinct()
+                .sorted()
+                .collect(Collectors.joining(", "));
+        if (!releases.isEmpty()) {
+            throw new ConflictException(
+                    AuditExportProblems.AUDIT_DESTINATION_RELEASES_DIFFER,
+                    "An older release still runs (" + releases + ") and does not know audit destinations. Finish the"
+                            + " upgrade first.");
+        }
     }
 
     private void requireNameFree(String name, UUID except) {
@@ -540,7 +578,15 @@ public class AuditDestinations {
             combined.remove(API_KEY);
         }
         combined.putAll(given);
+        combined.remove(AuditDestination.URL_PATH, NO_PATH);
         return combined;
+    }
+
+    private static Map<String, String> withPath(Map<String, String> secrets, String path) {
+        if (path != null) {
+            secrets.put(AuditDestination.URL_PATH, path);
+        }
+        return secrets;
     }
 
     private static Map<String, String> namesOnly(List<String> names) {
@@ -550,7 +596,9 @@ public class AuditDestinations {
     }
 
     private static void requireComplete(
-            AuditDestinationKind kind, AuditDestinationSettings settings, Set<String> secrets) {
+            AuditDestinationKind kind, AuditDestinationSettings settings, Set<String> names) {
+        Set<String> secrets = new TreeSet<>(names);
+        secrets.remove(AuditDestination.URL_PATH);
         if (kind != AuditDestinationKind.ELASTIC) {
             for (String name : kind.secretNames()) {
                 if (!secrets.contains(name)) {

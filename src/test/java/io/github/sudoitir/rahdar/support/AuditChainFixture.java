@@ -23,6 +23,9 @@ public final class AuditChainFixture implements AutoCloseable {
 
     public AuditChainFixture(JdbcTemplate jdbc, LockProvider locks) {
         this.jdbc = jdbc;
+        // What other tests left of older releases would keep a destination from being added.
+        jdbc.update("UPDATE rahdar_replica SET state = 'stopped', stopped_at = now()"
+                + " WHERE NOT ('audit-destinations' = ANY (capabilities))");
         for (String job : List.of("audit-chain", "audit-chain-verification")) {
             Awaitility.await("the lock of " + job)
                     .atMost(Duration.ofSeconds(40))

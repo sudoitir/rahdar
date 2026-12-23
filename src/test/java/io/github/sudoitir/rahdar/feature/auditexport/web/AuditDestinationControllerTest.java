@@ -66,6 +66,7 @@ class AuditDestinationControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.settings.host").value("siem.example"))
                 .andExpect(jsonPath("$.secretsSet").isEmpty())
+                .andExpect(jsonPath("$.hasPath").value(false))
                 .andExpect(jsonPath("$.delivery.confirmed").value(false))
                 .andExpect(jsonPath("$.delivery.deliveredEntry").value(7))
                 .andExpect(jsonPath("$.delivery.waitingEntries").value(3))

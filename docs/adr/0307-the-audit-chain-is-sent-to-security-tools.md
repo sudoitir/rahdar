@@ -56,10 +56,12 @@ Event Collector and Elasticsearch.
 ### Secrets
 
 - **They are sealed with the installation's key,** bound to the destination, and are part of a key rotation. No answer, record,
-  request for approval, log line or error has one in it, or the content of a record, or what a receiver answered. The path of an address can hold
-  a token, so records and requests for approval show host and port only. Whoever may change the destination sees all of it.
+  request for approval, log line or error has one in it, or the content of a record, or what a receiver answered.
+- **The path and the query of an address are a secret too,** because for a webhook they often are the credential. Everybody, also
+  who may change the destination, sees scheme, host and port, and whether there is a path. An address without a path keeps the
+  stored one; one that ends with `/` after the host removes it.
 - **Another host, port or certificate authority needs them again.** Otherwise somebody who may not know a secret could have it
-  sent to a place of their own. Another path does not.
+  sent to a place of their own. Another path does not need the other secrets again.
 
 ### Who may
 
@@ -87,7 +89,8 @@ yet. These have to hold:
 
 ## Consequences
 
-- **During a rolling upgrade** an older replica keeps the new rows of `audit_receiver`, waits for them and alerts on them by their id
+- **None can be added while a replica of an older release runs,** which the replica registry knows. One that joins later is not stopped.
+- **During a rolling upgrade, or when an older replica joins later,** an older replica keeps the new rows of `audit_receiver`, waits for them and alerts on them by their id
   instead of their name. It does not send. When it purges the trail past the limit it notes a gap for a destination, although
   the chain still has the entries. Then no GAP is sent, only the `AUDIT_GAP` record stays.
 - **After going back to an older release** nothing is sent. Retention waits up to the limit and the alert fires.

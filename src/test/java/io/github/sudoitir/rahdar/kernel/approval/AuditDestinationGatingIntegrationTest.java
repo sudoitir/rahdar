@@ -84,14 +84,16 @@ class AuditDestinationGatingIntegrationTest extends GatedAccessTestBase {
         assertThat(destinations.list()).isEmpty();
         assertTraits("audit-destination.create", Trait.SETTINGS, Trait.ACCESS_CONTROL);
         assertThat(lastRequest("audit-destination.create").display())
-                .contains(DisplayRow.of("Address", "10.1.2.3:443"), new DisplayRow("Audit chain", "off", "on"));
+                .contains(
+                        DisplayRow.of("Path of the address", "set anew, not shown"),
+                        DisplayRow.of("Address", "10.1.2.3:443"), new DisplayRow("Audit chain", "off", "on"));
         assertNothingSecret("audit-destination.create");
         approve(bob, held);
         awaitState(held, HeldState.SUCCEEDED);
         signIn(alice);
         assertThat(destinations.list()).singleElement().satisfies(s -> assertThat(
                         s.destination().secretNames())
-                .containsExactly("signingKey"));
+                .containsExactly("signingKey", "urlPath"));
     }
 
     @Test

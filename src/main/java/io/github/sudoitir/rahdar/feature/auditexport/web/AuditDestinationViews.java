@@ -61,7 +61,13 @@ public final class AuditDestinationViews {
             @Schema(requiredMode = REQUIRED) String name,
             @Schema(requiredMode = REQUIRED) AuditDestinationKind kind,
             @Schema(requiredMode = REQUIRED) boolean enabled,
-            @Schema(requiredMode = REQUIRED) AuditDestinationSettings settings,
+            @Schema(requiredMode = REQUIRED, description = "The address has its scheme, host and port only.")
+            AuditDestinationSettings settings,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description = "Whether the address has a path or a query, which is kept as a secret.")
+            boolean hasPath,
 
             @Schema(requiredMode = REQUIRED, description = "The names of the secrets that are stored.")
             List<String> secretsSet,
@@ -78,7 +84,8 @@ public final class AuditDestinationViews {
                     d.kind(),
                     d.enabled(),
                     d.settings(),
-                    d.secretNames(),
+                    d.hasPath(),
+                    d.credentialNames(),
                     d.createdAt(),
                     d.updatedAt(),
                     AuditDestinationDeliveryView.of(status));

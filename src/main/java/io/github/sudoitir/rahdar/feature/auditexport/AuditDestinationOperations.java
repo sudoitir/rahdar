@@ -29,15 +29,13 @@ class AuditDestinationOperations {
 
     private static final String UNIT = "audit destinations";
     private static final String SECRETS = "/secrets";
-    private static final String URL = "/settings/url";
-    private static final String URL_BEFORE = "/before/settings/url";
 
     @Bean
     GatedOperation<DestinationCreateParams> auditDestinationCreateOperation(AuditDestinations destinations) {
         return new OperationDeclaration<>(
                 AuditDestinations.CREATE,
                 DestinationCreateParams.class,
-                Set.of(SECRETS, URL),
+                Set.of(SECRETS),
                 _ -> Set.of(Trait.SETTINGS, Trait.ACCESS_CONTROL),
                 _ -> OperationScope.GLOBAL,
                 p -> "Send the audit trail to " + p.name() + " at " + p.settings().shownAddress(),
@@ -61,7 +59,7 @@ class AuditDestinationOperations {
         return new OperationDeclaration<>(
                 AuditDestinations.UPDATE,
                 DestinationUpdateParams.class,
-                Set.of(SECRETS, URL, URL_BEFORE),
+                Set.of(SECRETS),
                 _ -> Set.of(Trait.SETTINGS, Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY),
                 _ -> OperationScope.GLOBAL,
                 p -> verb(p.before().enabled(), p.enabled()) + " audit destination "
@@ -82,7 +80,6 @@ class AuditDestinationOperations {
         return new OperationDeclaration<>(
                 AuditDestinations.DELETE,
                 DestinationDeleteParams.class,
-                Set.of(URL_BEFORE),
                 _ -> Set.of(Trait.SETTINGS, Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY),
                 _ -> OperationScope.GLOBAL,
                 p -> "Delete audit destination " + p.before().name(),
@@ -138,16 +135,16 @@ class AuditDestinationOperations {
         changed(rows, "Sends", before == null ? null : onOff(before.enabled()), onOff(enabled));
         String from = was == null ? null : was.shownAddress();
         changed(rows, "Address", from, settings.shownAddress());
-        if (was != null && !Objects.equals(was.url(), settings.url())) {
-            rows.add(DisplayRow.of("Path of the address", "changed, not shown"));
-        }
         changed(rows, "Facility", was == null ? null : text(was.facility()), text(settings.facility()));
         changed(rows, "Structured data id", was == null ? null : was.structuredDataId(), settings.structuredDataId());
         changed(rows, "Own host name", was == null ? null : was.hostname(), settings.hostname());
         changed(rows, "Index", was == null ? null : was.index(), settings.index());
         changed(rows, "User name", was == null ? null : was.username(), settings.username());
         changed(rows, "Also trusts", was == null ? null : certificates(was), certificates(settings));
-        newSecrets.forEach(secret -> rows.add(DisplayRow.of("Secret " + secret, "a new one, not shown")));
+        newSecrets.forEach(secret -> rows.add(
+                AuditDestination.URL_PATH.equals(secret)
+                        ? DisplayRow.of("Path of the address", "set anew, not shown")
+                        : DisplayRow.of("Secret " + secret, "a new one, not shown")));
         if (rows.isEmpty()) {
             rows.add(DisplayRow.of("Settings", "saved again, unchanged"));
         }

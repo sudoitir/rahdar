@@ -65,6 +65,18 @@ class AuditDestinationSettingsTest {
     }
 
     @Test
+    void thePathIsTakenOutWithTheQueryAndPutBack() {
+        AuditDestinationSettings asked = at("https://siem.example:8443/a%20b/c?d=%2F");
+
+        assertThat(asked.path()).isEqualTo("/a%20b/c?d=%2F");
+        assertThat(asked.withoutPath().url()).isEqualTo("https://siem.example:8443");
+        assertThat(asked.withoutPath().path()).isNull();
+        assertThat(asked.withoutPath().address(asked.path())).hasToString(asked.url());
+        assertThat(at("https://siem.example/").path()).isEqualTo("/");
+        assertThat(at("https://[fd12::1]/x").withoutPath().url()).isEqualTo("https://[fd12::1]");
+    }
+
+    @Test
     void whatIsShownHasNoPath() {
         AuditDestinationSettings settings = at("https://siem.example/token-1");
 

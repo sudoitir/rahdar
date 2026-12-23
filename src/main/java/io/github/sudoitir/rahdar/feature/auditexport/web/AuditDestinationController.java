@@ -42,7 +42,7 @@ public class AuditDestinationController {
         return AuditDestinationView.of(destinations.get(id));
     }
 
-    /** It gets what is recorded from now on. The audit chain is turned on when it is off. */
+    /** It gets what is recorded from now on. The audit chain is turned on when it is off. Refused while an older release runs. */
     @HeldResponse
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

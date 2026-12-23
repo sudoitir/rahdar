@@ -17,6 +17,7 @@ class DestinationSenders {
     Sender open(AuditDestination destination) {
         AuditDestinationSettings s = destination.settings();
         Map<String, String> secrets = store.secrets(destination.id());
+        String path = secrets.get(AuditDestination.URL_PATH);
         return switch (destination.kind()) {
             case SYSLOG ->
                 senders.syslog(
@@ -26,13 +27,13 @@ class DestinationSenders {
                         s.structuredDataIdOrDefault(),
                         s.hostname(),
                         s.caPem());
-            case WEBHOOK -> senders.webhook(s.address(), secrets.get("signingKey"), s.caPem());
-            case SPLUNK_HEC -> senders.splunk(s.address(), secrets.get("token"), s.caPem());
+            case WEBHOOK -> senders.webhook(s.address(path), secrets.get("signingKey"), s.caPem());
+            case SPLUNK_HEC -> senders.splunk(s.address(path), secrets.get("token"), s.caPem());
             case ELASTIC ->
                 secrets.containsKey("apiKey")
-                        ? senders.elasticWithApiKey(s.address(), s.index(), secrets.get("apiKey"), s.caPem())
+                        ? senders.elasticWithApiKey(s.address(path), s.index(), secrets.get("apiKey"), s.caPem())
                         : senders.elasticWithPassword(
-                                s.address(), s.index(), s.username(), secrets.get("password"), s.caPem());
+                                s.address(path), s.index(), s.username(), secrets.get("password"), s.caPem());
         };
     }
 }

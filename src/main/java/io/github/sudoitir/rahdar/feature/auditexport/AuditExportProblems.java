@@ -61,6 +61,12 @@ public final class AuditExportProblems {
             "There are as many audit destinations as an installation may add. Delete one first.",
             CONFLICT);
 
+    public static final ProblemType AUDIT_DESTINATION_RELEASES_DIFFER = ProblemType.define(
+            "audit-destination-releases-differ",
+            "An older release still runs",
+            "A replica of a release that does not know audit destinations is still running, so none can be added. Finish the upgrade first.",
+            CONFLICT);
+
     public static final ProblemType AUDIT_ENTRY_NOT_REFUSED = ProblemType.define(
             "audit-entry-not-refused",
             "The destination does not refuse this entry",

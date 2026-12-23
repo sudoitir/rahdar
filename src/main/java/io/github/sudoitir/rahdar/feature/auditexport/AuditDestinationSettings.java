@@ -16,7 +16,10 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Pattern;
 
-/** Where a destination is and how it is spoken to. Nothing here is secret, but an address can have a token in its path. */
+/**
+ * Where a destination is and how it is spoken to. Nothing here is secret once {@link #withoutPath} was called: the path of an
+ * address often is the credential, and is kept with the secrets.
+ */
 public record AuditDestinationSettings(
         @Schema(requiredMode = NOT_REQUIRED, description = "Syslog: the host.") String host,
         @Schema(requiredMode = NOT_REQUIRED, description = "Syslog: the TLS port.") Integer port,
@@ -35,7 +38,9 @@ public record AuditDestinationSettings(
         @Schema(
                 requiredMode = NOT_REQUIRED,
                 description = "Webhook: the https address. Splunk and Elasticsearch: the https address of the server,"
-                        + " without the path of the API.")
+                        + " without the path of the API. A path or query is kept as a secret: it is never returned, and hasPath"
+                        + " says that there is one. On a change, an address without a path keeps the stored one, and one"
+                        + " that ends with / after the host and port removes it. Another host or port needs it again.")
         String url,
 
         @Schema(requiredMode = NOT_REQUIRED, description = "Elasticsearch: the index or data stream.") String index,
@@ -162,8 +167,33 @@ public record AuditDestinationSettings(
         return fields;
     }
 
-    URI address() {
+    private URI address() {
         return URI.create(url);
+    }
+
+    /** @param path what {@link #path} took out; null for none */
+    URI address(String path) {
+        return URI.create(path == null ? url : url + path);
+    }
+
+    /** The path with the query; {@code /} when the address says that there is none, null when it says nothing. */
+    String path() {
+        if (url == null) {
+            return null;
+        }
+        String query = address().getRawQuery();
+        String path = address().getRawPath() + (query == null ? "" : "?" + query);
+        return path.isEmpty() ? null : path;
+    }
+
+    AuditDestinationSettings withoutPath() {
+        if (url == null) {
+            return this;
+        }
+        int port = address().getPort();
+        String origin = "https://" + address().getHost() + (port < 0 ? "" : ":" + port);
+        return new AuditDestinationSettings(
+                host, this.port, facility, structuredDataId, hostname, origin, index, username, caPem);
     }
 
     /** The host as it is looked up. */

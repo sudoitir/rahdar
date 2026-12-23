@@ -276,8 +276,13 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
 
         AuditDestination created = destinations.create(request).destination();
 
-        assertThat(created.secretNames()).containsExactly("signingKey");
-        assertThat(store.secrets(created.id())).isEqualTo(Map.of("signingKey", TOKEN));
+        assertThat(created.credentialNames()).containsExactly("signingKey");
+        assertThat(created.hasPath()).isTrue();
+        assertThat(created.settings().url()).isEqualTo("https://10.1.2.3");
+        assertThat(store.secrets(created.id())).isEqualTo(Map.of("signingKey", TOKEN, "urlPath", "/" + PATH));
+        assertThat(jdbc.queryForObject(
+                        "SELECT row_to_json(d)::text FROM audit_destination d WHERE id = ?", String.class, created.id()))
+                .doesNotContain(TOKEN, PATH);
         assertThat(created + " " + request).doesNotContain(TOKEN, PATH);
         assertThat(jdbc.queryForList(
                         "SELECT row_to_json(e)::text FROM audit_event e WHERE target_type = 'AUDIT_DESTINATION'",
@@ -305,6 +310,48 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         destinations.update(id, splunk("renamed", "https://10.1.2.4:8088", "another-token"));
         assertThat(store.secrets(id)).isEqualTo(Map.of("token", "another-token"));
         assertThat(destination(id).name()).isEqualTo("renamed");
+    }
+
+    @Test
+    void thePathOfAnAddressIsKeptReplacedRemovedAndGivenAgainLikeASecret() {
+        UUID id = created();
+        String at = "https://10.1.2.3:8088";
+        destinations.update(id, splunk("splunk", at + "/" + PATH + "?key=" + PATH, null));
+        assertThat(store.secrets(id)).containsEntry("urlPath", "/" + PATH + "?key=" + PATH);
+
+        destinations.update(id, splunk("renamed", at, null));
+        assertThat(store.secrets(id))
+                .as("nothing was said about it")
+                .containsEntry("urlPath", "/" + PATH + "?key=" + PATH)
+                .containsEntry("token", TOKEN);
+
+        assertThatThrownBy(() -> destinations.update(id, splunk("renamed", "https://10.1.2.4:8088", "another-token")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("settings.url: ")
+                .hasMessageNotContaining(PATH);
+        assertThatThrownBy(() -> destinations.update(id, splunk("renamed", "https://10.1.2.4:8088/other", null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("secrets: ");
+
+        destinations.update(id, splunk("renamed", at + "/", null));
+        assertThat(destination(id).hasPath()).isFalse();
+        assertThat(store.secrets(id)).isEqualTo(Map.of("token", TOKEN));
+    }
+
+    @Test
+    void noneIsAddedWhileAnOlderReleaseStillRuns() {
+        UUID older = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO rahdar_replica (started_at, heartbeat_at, host, version, state, capabilities, id)"
+                        + " VALUES (now(), now(), 'old-host', '2026.12.24', 'draining', '{legal-holds}', ?)",
+                older);
+        try {
+            assertProblem(() -> created(), AuditExportProblems.AUDIT_DESTINATION_RELEASES_DIFFER);
+            assertThat(chainStore.state().running()).isFalse();
+        } finally {
+            jdbc.update("DELETE FROM rahdar_replica WHERE id = ?", older);
+        }
+        created();
     }
 
     @Test
@@ -536,19 +583,21 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
     @Test
     void aTestThatDoesNotArriveIsRecordedWithItsReasonAlone() {
         UUID id = created();
+        destinations.update(id, splunk("splunk", "https://10.1.2.3:8088/" + PATH, null));
         // An address that was allowed when it was saved.
         jdbc.update(
-                "UPDATE audit_destination SET settings = jsonb_set(settings, '{url}', '\"https://127.0.0.1:1/\"')");
+                "UPDATE audit_destination SET settings = jsonb_set(settings, '{url}', '\"https://127.0.0.1:1\"')");
 
         AuditDestinations.TestResult result = destinations.test(id);
 
         assertThat(result.sent()).isFalse();
         assertThat(result.reason()).isEqualTo("ADDRESS");
+        assertThat(result.message()).doesNotContain(PATH);
         assertThat(jdbc.queryForObject(
                         "SELECT outcome || ' ' || error FROM audit_event WHERE action = 'TEST_AUDIT_DESTINATION'",
                         String.class))
                 .startsWith("FAILURE ADDRESS: ")
-                .doesNotContain(TOKEN);
+                .doesNotContain(TOKEN, PATH);
         assertThat(user.recorded()).as("it is not held").doesNotContain("audit-destination.test SUCCEEDED");
     }
 }
