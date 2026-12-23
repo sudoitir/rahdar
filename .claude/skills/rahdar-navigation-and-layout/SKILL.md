@@ -82,6 +82,18 @@ do not add a second way to pick a cluster.
 data is Offline, Reconnecting (after the grace period) or Paused, a banner under the header says so with the action
 that fits. It never shows on a first paint that loads normally, so it is never a layout shift on load.
 
+## Moving between places
+
+- **Lists and search start wide.** A colleague or an alert gives a queue's name, not its cluster. An estate list covers
+  every cluster the user may read, each row names its cluster, and narrowing is a filter in the address.
+- **The address restores the view**: filters, sort, tab, open row and time. A link made from live data to something that
+  happened carries fixed times, because a relative window has moved when a colleague opens it.
+- **Peek without leaving the list.** Enter opens the focused row beside the list, or on its page where it has one; Escape
+  closes the pane with focus, scroll, filter and selection as they were (the
+  page handles that key: `Split` does not). Space selects a row in our grid, so it is never the key that opens one.
+- **What appears in the header takes free space, not its neighbour's**, and the header stays one row at 200% zoom
+  (640 x 400).
+
 ## Checks that find the usual defects
 
 1. Labels and headings share a start edge at 100% and 200% zoom, in both schemes, seen on the rendered page.
