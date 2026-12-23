@@ -13,12 +13,13 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /**
  * {@code settings.apply}: a change set of settings. It is a settings change, and also one that could weaken the gate
  * itself when it touches the approval module's own settings or those of the armed approval provider's plugin, which
- * a provider should always hold.
+ * a provider should always hold. So is one that takes evidence away ({@link EvidenceSetting}).
  */
 @Component
 class ApplySettingsOperation implements GatedOperation<SettingsChangeSet> {
@@ -31,8 +32,14 @@ class ApplySettingsOperation implements GatedOperation<SettingsChangeSet> {
     private final SettingsService settings;
     private final FeatureRegistry features;
     private final ApprovalProviderRegistry providers;
+    private final ObjectProvider<EvidenceSetting> evidence;
 
-    ApplySettingsOperation(SettingsService settings, FeatureRegistry features, ApprovalProviderRegistry providers) {
+    ApplySettingsOperation(
+            SettingsService settings,
+            FeatureRegistry features,
+            ApprovalProviderRegistry providers,
+            ObjectProvider<EvidenceSetting> evidence) {
+        this.evidence = evidence;
         this.settings = settings;
         this.features = features;
         this.providers = providers;
@@ -64,10 +71,17 @@ class ApplySettingsOperation implements GatedOperation<SettingsChangeSet> {
             traits.add(Trait.GATE_INTEGRITY);
             return traits;
         }
-        if (params.changes().stream().anyMatch(change -> gateSensitive(change.key(), armed))) {
+        if (params.changes().stream().anyMatch(change -> gateSensitive(change.key(), armed) || weakensEvidence(change))) {
             traits.add(Trait.GATE_INTEGRITY);
         }
         return traits;
+    }
+
+    private boolean weakensEvidence(SettingChange change) {
+        String to = change.isReset()
+                ? settings.definition(change.key()).defaultValue().get()
+                : change.value();
+        return evidence.stream().anyMatch(e -> e.weakens(change.key(), settings.value(change.key()), to));
     }
 
     private boolean gateSensitive(String key, String armedProviderId) {

@@ -1,0 +1,227 @@
+package io.github.sudoitir.rahdar.kernel.auditfeed;
+
+import io.github.sudoitir.rahdar.kernel.audit.AuditGap;
+import io.github.sudoitir.rahdar.kernel.audit.AuditPosition;
+import io.github.sudoitir.rahdar.kernel.core.StatementTimeout;
+import io.github.sudoitir.rahdar.kernel.plugin.FeatureDescriptor;
+import io.github.sudoitir.rahdar.kernel.plugin.FeatureRegistry;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Timestamp;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.context.event.EventListener;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Propagation;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * The places in the audit trail up to which Rahdar's own features have carried it elsewhere (ADR-0304). A feature that
+ * follows the trail has a row beside the plugins that receive it, so retention waits for it in the same way, in an older
+ * release too, and leaves it a gap when it stops waiting.
+ *
+ * <p>Unlike a plugin, a feature reads the trail itself and moves its place in the transaction in which it stores what it
+ * read. So nothing is taken twice or left out.
+ */
+@Component
+@RequiredArgsConstructor
+@Slf4j
+public class AuditFollowers {
+
+    /** A plugin's id has no colon, so the two cannot be taken for each other. */
+    static final String PREFIX = "feature:";
+
+    /**
+     * How a follower stands.
+     *
+     * @param failures how often in a row it could not go on
+     * @param waitingSince when the oldest record it has not taken was written; null when it has taken all
+     */
+    public record Standing(int failures, Instant waitingSince) {}
+
+    private final JdbcTemplate jdbc;
+    private final FeatureRegistry features;
+
+    /**
+     * Makes retention wait for {@code featureId} from {@code from} on.
+     *
+     * @return the time of the newest record retention removed before that, which the follower may never have seen; empty
+     *     when it has removed none
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<Instant> follow(String featureId, AuditPosition from) {
+        // A purge changes this row before it looks who follows. So either it has ended and its mark is read here, or it
+        // finds the new follower and leaves it a gap.
+        Optional<Instant> removed = jdbc
+                .query(
+                        "SELECT retained_from FROM audit_feed_state FOR SHARE",
+                        (rs, _) -> Optional.ofNullable(rs.getTimestamp(1)).map(Timestamp::toInstant))
+                .stream()
+                .flatMap(Optional::stream)
+                .findFirst();
+        jdbc.update(
+                "INSERT INTO audit_receiver (plugin_id, pos_txid, pos_seq) VALUES (?, ?::text::xid8, ?)",
+                PREFIX + featureId,
+                Long.toString(from.txid()),
+                from.seq());
+        return removed;
+    }
+
+    /**
+     * The place in the trail before every record that was written at {@code oldest} or later, also before those that are not
+     * committed yet. A record that is older can come after it, when it got its outcome later.
+     */
+    public AuditPosition before(Instant oldest) {
+        return jdbc.queryForObject(
+                """
+                SELECT least(coalesce((SELECT e.pos_txid FROM audit_event e WHERE e.ts >= ?
+                                       ORDER BY e.pos_txid LIMIT 1), commit_horizon()), commit_horizon())::text""",
+                (rs, _) -> new AuditPosition(Long.parseLong(rs.getString(1)), 0),
+                Timestamp.from(oldest));
+    }
+
+    /** Retention no longer waits for {@code featureId}. What it was not told about yet is forgotten. */
+    public void unfollow(String featureId) {
+        jdbc.update("DELETE FROM audit_receiver WHERE plugin_id = ?", PREFIX + featureId);
+    }
+
+    /**
+     * Where {@code featureId} is, which nobody changes and no purge passes until the transaction ends; empty when it does
+     * not follow.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<AuditPosition> lock(String featureId) {
+        return jdbc
+                .query(
+                        "SELECT pos_txid::text, pos_seq FROM audit_receiver WHERE plugin_id = ? FOR NO KEY UPDATE",
+                        (rs, _) -> new AuditPosition(Long.parseLong(rs.getString(1)), rs.getLong(2)),
+                        PREFIX + featureId)
+                .stream()
+                .findFirst();
+    }
+
+    /** The records retention removed before {@code featureId} took them, once: whoever asks has to store the answer. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Optional<AuditGap> takeGap(String featureId) {
+        Optional<AuditGap> gap = jdbc
+                .query(
+                        """
+                        WITH told AS (
+                            UPDATE audit_receiver_gap SET delivered_at = now()
+                            WHERE plugin_id = ? AND delivered_at IS NULL
+                            RETURNING count, first_ts, last_ts)
+                        SELECT sum(count)::bigint, min(first_ts), max(last_ts) FROM told""",
+                        (rs, _) -> gap(rs),
+                        PREFIX + featureId)
+                .stream()
+                .flatMap(Optional::stream)
+                .findFirst();
+        if (gap.isPresent()) {
+            jdbc.update(AuditDeliveryJob.REMOVE_SETTLED_GAPS);
+        }
+        return gap;
+    }
+
+    private static Optional<AuditGap> gap(ResultSet rs) throws SQLException {
+        long count = rs.getLong(1);
+        return rs.wasNull()
+                ? Optional.empty()
+                : Optional.of(new AuditGap(
+                        count, rs.getTimestamp(2).toInstant(), rs.getTimestamp(3).toInstant()));
+    }
+
+    /** Moves {@code featureId} to {@code to}, in the transaction that stores everything up to there. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void advance(String featureId, AuditPosition to) {
+        jdbc.update(
+                """
+                UPDATE audit_receiver
+                SET pos_txid = ?::text::xid8, pos_seq = ?, acked_at = now(), next_attempt_at = now(),
+                    failures = 0, last_error = NULL
+                WHERE plugin_id = ?""",
+                Long.toString(to.txid()),
+                to.seq(),
+                PREFIX + featureId);
+    }
+
+    /** {@code featureId} could not go on. It is due again after 2 seconds, doubling up to 5 minutes. */
+    public void failed(String featureId, String error) {
+        jdbc.update(AuditDeliveryJob.FAILED, error, PREFIX + featureId);
+    }
+
+    /** Whether {@code featureId} may go on now: it is not waiting after a failure. */
+    public boolean due(String featureId) {
+        return !Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM audit_receiver WHERE plugin_id = ? AND next_attempt_at > now())",
+                Boolean.class,
+                PREFIX + featureId));
+    }
+
+    /** How {@code featureId} stands; empty when it does not follow. */
+    public Optional<Standing> standing(String featureId) {
+        return jdbc
+                .query(
+                        """
+                        SELECT r.failures,
+                               (SELECT e.ts FROM audit_event e WHERE (e.pos_txid, e.pos_seq) > (r.pos_txid, r.pos_seq)
+                                ORDER BY e.pos_txid, e.pos_seq LIMIT 1)
+                        FROM audit_receiver r WHERE r.plugin_id = ?""",
+                        (rs, _) -> new Standing(
+                                rs.getInt(1),
+                                rs.getTimestamp(2) == null
+                                        ? null
+                                        : rs.getTimestamp(2).toInstant()),
+                        PREFIX + featureId)
+                .stream()
+                .findFirst();
+    }
+
+    /**
+     * The time of the newest record retention has removed; empty when it has removed none. Unlike {@code
+     * AuditFeed.retainedFrom} it never answers with the oldest record there is, which anybody who deletes records moves.
+     */
+    public Optional<Instant> removedThrough() {
+        return Optional.ofNullable(
+                        jdbc.queryForObject("SELECT max(retained_from) FROM audit_feed_state", Timestamp.class))
+                .map(Timestamp::toInstant);
+    }
+
+    /**
+     * The latest time that an audit record of this action and target names in {@code param}; empty when none does. For what a
+     * purge removed this is better evidence than its mark: whoever makes it up leaves a record. It reads the whole trail.
+     */
+    public Optional<Instant> latest(String action, String targetName, String param) {
+        return Optional.ofNullable(StatementTimeout.inLongTransaction(
+                        jdbc,
+                        () -> jdbc.queryForObject(
+                                "SELECT max((params ->> ?)::timestamptz) FROM audit_event"
+                                        + " WHERE action = ? AND target_name = ?",
+                                Timestamp.class,
+                                param,
+                                action,
+                                targetName)))
+                .map(Timestamp::toInstant);
+    }
+
+    /**
+     * A feature that is switched off in the configuration does not run here, so it cannot say itself that nobody has to
+     * wait for it. When another replica still runs it, it begins to follow again.
+     */
+    @EventListener(ApplicationReadyEvent.class)
+    void forgetDisabledFeatures() {
+        List<String> disabled = features.all().stream()
+                .map(FeatureDescriptor::id)
+                .filter(id -> !features.isEnabled(id))
+                .toList();
+        for (String id : disabled) {
+            if (jdbc.update("DELETE FROM audit_receiver WHERE plugin_id = ?", PREFIX + id) > 0) {
+                log.info("audit-follower removed feature={}: it is switched off, so retention no longer waits", id);
+            }
+        }
+    }
+}

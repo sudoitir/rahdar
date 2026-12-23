@@ -7,10 +7,12 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditHold;
+import io.github.sudoitir.rahdar.kernel.audit.AuditPosition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditReceiver;
 import io.github.sudoitir.rahdar.kernel.audit.AuditRetentionHold;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFeedProblems;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFeedSettings;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditPurgeRefused;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceiverFixtures;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceiverFixtures.FakeHandle;
@@ -95,6 +97,9 @@ class AuditStoreTest extends PostgresIntegrationTest {
 
     @Autowired
     LegalHolds holds;
+
+    @Autowired
+    AuditFollowers followers;
 
     @Autowired
     AuditRetentionGuard guard;
@@ -624,6 +629,28 @@ class AuditStoreTest extends PostgresIntegrationTest {
         assertThat(failure).isNull();
         assertThat(stateOf(month)).isEqualTo("attached");
         assertThat(count(ANCIENT)).isEqualTo(1);
+    }
+
+    @Test
+    void aMonthThatWasFoundDueIsKeptForAFeatureThatBeganToFollowTheTrailBeforeItIsDropped() {
+        String month = ancient();
+        try {
+            Throwable failure = RowRace.against(
+                    tx,
+                    jdbc,
+                    () -> followers.follow("auditstoretest", AuditPosition.START),
+                    () -> store.purgeBatch(thirtyDaysAgo(), 100));
+
+            assertThat(failure).isNull();
+            assertThat(stateOf(month)).isEqualTo("attached");
+            assertThat(count(ANCIENT)).isEqualTo(1);
+            assertThat(jdbc.queryForObject(
+                            "SELECT count(*) FROM audit_receiver_gap WHERE plugin_id = 'feature:auditstoretest'",
+                            Long.class))
+                    .isZero();
+        } finally {
+            followers.unfollow("auditstoretest");
+        }
     }
 
     @Test
