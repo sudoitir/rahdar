@@ -133,8 +133,7 @@ class ClusterFeatureStore {
             jdbc.query(
                     "SELECT l.cluster_id, (l.list_gaps -> 'hidden')::text AS hidden FROM cluster_feature_ledger l"
                             + " WHERE l.cluster_id IN (:ids) AND l.list_gaps -> 'hidden' <> '[]'::jsonb"
-                            + " AND l.list_gaps ->> 'account' = "
-                            + WriteEvidence.ACCOUNT.replace(":" + CLUSTER, "l.cluster_id"),
+                            + " AND l.list_gaps ->> 'account' = " + WriteEvidence.ACCOUNT_OF_LEDGER,
                     Map.of("ids", clusterIds),
                     rs -> {
                         out.put(

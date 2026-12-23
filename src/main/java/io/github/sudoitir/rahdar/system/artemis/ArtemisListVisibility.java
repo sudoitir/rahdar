@@ -341,7 +341,11 @@ class ArtemisListVisibility implements ListVisibility {
     private static String match(String key, String... methods) {
         StringBuilder out = new StringBuilder("<match domain=\"" + MBeanNames.DOMAIN + "\"" + key + ">\n");
         for (String method : methods) {
-            out.append("   <access method=\"").append(method).append("\" roles=\"" + ROLES + "\"/>\n");
+            out.append("   <access method=\"")
+                    .append(method)
+                    .append("\" roles=\"")
+                    .append(ROLES)
+                    .append("\"/>\n");
         }
         return out.append("</match>").toString();
     }
@@ -356,7 +360,9 @@ class ArtemisListVisibility implements ListVisibility {
                     .append("\"/>");
             // An entry for a single read has nothing to edit; one for the objects themselves would take it away.
             if (address.endsWith("#")) {
-                out.append("\n   <permission type=\"edit\" roles=\"" + ROLES_OF_TODAY + "\"/>");
+                out.append("\n   <permission type=\"edit\" roles=\"")
+                        .append(ROLES_OF_TODAY)
+                        .append("\"/>");
             }
             out.append("\n</security-setting>");
         }
