@@ -10,11 +10,15 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterTopics;
+import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames.Name;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -22,6 +26,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -37,12 +42,19 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class DiscoveryReads {
 
+    private static final Duration ENDS_AGAIN = Duration.ofMinutes(10);
+
     private final ClusterDirectory nodes;
     private final ClusterKinds kinds;
     private final BrokerGateway gateway;
     private final SystemExtensions extensions;
     private final DeadLetterCache deadLetters;
     private final DestinationNames destinationNames;
+    private final LogEnds logEnds;
+    private final Clock clock;
+
+    /** When each cluster was last asked for the ends of its topics, so that one that cannot say is not asked every time. */
+    private final Map<UUID, Instant> endsAsked = new ConcurrentHashMap<>();
 
     /** Loads the cluster's kinds on this replica when they are not yet; a cluster that cannot be reached is retried. */
     void warm(UUID clusterId) {
@@ -53,10 +65,31 @@ class DiscoveryReads {
         }
     }
 
-    /** Reads both for one cluster; each fails on its own. */
+    /** Reads them all for one cluster; each fails on its own. */
     void read(UUID clusterId) {
         readDeadLetters(clusterId);
         readDestinations(clusterId);
+        readLogEnds(clusterId);
+    }
+
+    /** A read that fails records nothing: the topics keep what was last known of them, and it is tried again later. */
+    private void readLogEnds(UUID clusterId) {
+        try {
+            Optional<LogBounds> logs = extensions.forCluster(clusterId, LogBounds.class);
+            if (logs.isEmpty() || !mayAsk(clusterId) || !logEnds.due(clusterId)) {
+                return;
+            }
+            endsAsked.put(clusterId, clock.instant());
+            Instant asOf = logEnds.now();
+            logs.get().ends(clusterId).ifPresent(ends -> logEnds.record(clusterId, ends, asOf));
+        } catch (RuntimeException e) {
+            log.warn("The ends of cluster {}'s topics not recorded: {}", clusterId, e.toString());
+        }
+    }
+
+    private boolean mayAsk(UUID clusterId) {
+        Instant asked = endsAsked.get(clusterId);
+        return asked == null || !asked.plus(ENDS_AGAIN).isAfter(clock.instant());
     }
 
     private void readDeadLetters(UUID clusterId) {
