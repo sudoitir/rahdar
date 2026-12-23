@@ -23,6 +23,9 @@ export const QUEUED = 'artemis.queue/DLQ';
 export const POLICY = '0198c1a0-0000-7000-8000-0000000000b1';
 export const WAITING_REQUEST = '0198c1a0-0000-7000-8000-0000000000d2';
 
+/** The policy that an imported file deletes. */
+export const IMPORT_DELETES = '0198c1a0-0000-7000-8000-0000000000b9';
+
 /** The plugin that decides about approvals, where one does. */
 export const DECIDING_PLUGIN = 'acme-gate';
 
@@ -36,8 +39,10 @@ export const SCREENS = {
   approvals: '/admin?tab=approvals',
   'approvals-new': '/admin/approvals/new?from=destructive',
   'approvals-policy': `/admin/approvals/${POLICY}`,
+  'approvals-import': '/admin/approvals/import',
   'approvals-edit': `/admin/approvals/${POLICY}/edit`,
   'approvals-request': `/operations/${WAITING_REQUEST}`,
+  'approval-notices': '/settings?tab=alerting-approval-notices',
   'approval-plugin': `/admin?tab=plugins&plugin=${DECIDING_PLUGIN}`,
 } as const;
 

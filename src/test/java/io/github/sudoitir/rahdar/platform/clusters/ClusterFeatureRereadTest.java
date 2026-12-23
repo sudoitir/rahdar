@@ -14,6 +14,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.FeatureRegistry;
 import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService.Cause;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.CapabilityFact;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Facts;
@@ -87,7 +88,15 @@ class ClusterFeatureRereadTest {
         when(ownership.owns(cluster)).thenReturn(true);
         when(store.load(cluster)).thenReturn(Optional.empty());
         service = new ClusterFeatureService(
-                registry, store, facts, ownership, mock(CapabilityAssessments.class), mock(SseHub.class), bus, clock);
+                registry,
+                store,
+                facts,
+                ownership,
+                mock(CapabilityAssessments.class),
+                mock(SseHub.class),
+                bus,
+                mock(SystemExtensions.class),
+                clock);
     }
 
     private void brokersServe(boolean reassignment) {

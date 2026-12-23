@@ -34,7 +34,8 @@ class KafkaMcpViewsTest {
                 null,
                 List.of(new GroupTopic("orders", false, lags)),
                 List.of(new GroupMember("m1", "client", "host", assigned)),
-                Instant.EPOCH);
+                Instant.EPOCH,
+                List.of());
     }
 
     @Test

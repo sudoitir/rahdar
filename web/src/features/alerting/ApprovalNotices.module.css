@@ -1,0 +1,36 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}
+
+/* Whether a channel is told; coloured only where somebody should look. */
+.state[data-tone='warning'] {
+  color: var(--as-warning);
+}
+
+.nothing {
+  color: var(--as-text-dimmed);
+}
+
+.name {
+  display: inline-block;
+}
+
+/* What can be told, in two columns that read downwards in the order it happens. */
+.events {
+  columns: 2;
+  column-gap: var(--mantine-spacing-lg);
+  margin-block: var(--mantine-spacing-xs) calc(-1 * var(--mantine-spacing-sm));
+}
+
+.events > * {
+  break-inside: avoid;
+  padding-block-end: var(--mantine-spacing-sm);
+}
+
+@media (max-width: 40rem) {
+  .events {
+    columns: 1;
+  }
+}

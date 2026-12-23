@@ -2,7 +2,9 @@ package io.github.sudoitir.rahdar.system.kafka.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
@@ -68,7 +70,13 @@ public final class KafkaViews {
             @Schema(nullable = true) String readOnly,
             @Schema(requiredMode = REQUIRED) List<GroupTopic> topics,
             @Schema(requiredMode = REQUIRED) List<GroupMember> members,
-            @Schema(requiredMode = REQUIRED) Instant sampledAt) {}
+            @Schema(requiredMode = REQUIRED) Instant sampledAt,
+
+            @JsonInclude(JsonInclude.Include.NON_EMPTY)
+            @Schema(
+                    description =
+                            "Why the topics may be more than are listed. Absent when none is known to be left out.")
+            List<ListGap> gaps) {}
 
     // ---- offsets ------------------------------------------------------------------------------------------------
 

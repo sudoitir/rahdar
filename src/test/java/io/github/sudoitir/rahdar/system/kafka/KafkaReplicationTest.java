@@ -45,6 +45,7 @@ import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.CancelParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.ElectParams;
 import io.github.sudoitir.rahdar.system.kafka.KafkaReplication.NamedPartition;
@@ -110,7 +111,7 @@ class KafkaReplicationTest {
                 .run(any(), any());
         replication = new KafkaReplication(
                 gateway,
-                new KafkaPartitionReads(gateway, access),
+                new KafkaPartitionReads(gateway, access, mock(ListGaps.class)),
                 new KafkaReassignmentLog(reassignments, Clock.systemUTC()),
                 access,
                 gate,

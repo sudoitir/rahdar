@@ -1,4 +1,4 @@
-import { Anchor, Button, Text } from '@mantine/core';
+import { Anchor, Button, Group, Text } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import type { GateStatus } from '../../kernel/approvals/api.ts';
@@ -13,8 +13,18 @@ import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { permissionGate } from '../../ui/permissionGate.ts';
 import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { MANAGE, useDecider, usePendingChanges, usePlaces, usePolicies, type PendingChange } from './api.ts';
+import {
+  MANAGE,
+  useDecider,
+  useHandOver,
+  usePendingChanges,
+  usePlaces,
+  usePolicies,
+  type PendingChange,
+} from './api.ts';
 import { policyColumns } from './columns.tsx';
+import { ExportPolicies } from './ExportPolicies.tsx';
+import { WaitingHandOver } from './HandOver.tsx';
 import { NotAllowed, PluginDecides } from './parts.tsx';
 import classes from './Policies.module.css';
 import { SetupState } from './SetupState.tsx';
@@ -87,6 +97,7 @@ export function PoliciesPanel() {
   const changes = pending.data ?? [];
   const waiting = new Map(changes.flatMap((change) => (change.policyId ? [[change.policyId, change] as const] : [])));
   const none = policies.data?.length === 0;
+  const waitingHere = useHandOver(mayRead ? plugin : undefined);
 
   const verdict = permissionGate(allowed, MANAGE, { loading, scope: 'installation' });
   const create = (
@@ -103,11 +114,37 @@ export function PoliciesPanel() {
     </PermissionGate>
   );
 
+  const table = (
+    <DataTable
+      variant="static"
+      label="Approval policies"
+      columnsMenu={false}
+      columns={policyColumns(places, waiting)}
+      data={policies.data ?? []}
+      rowKey={(policy) => policy.id}
+      loading={policies.isPending}
+      error={
+        policies.isError ? <ErrorState error={policies.error} onRetry={() => void policies.refetch()} /> : undefined
+      }
+      empty={null}
+    />
+  );
+
   return (
     <Section
       title="Approvals"
-      // With no policy yet, the ways to make one are the page.
-      actions={plugin || (allowed && (none || (policies.isPending && !status?.enforcing))) ? undefined : create}
+      actions={
+        <Group gap="xs">
+          {mayRead ? (
+            <Button component={Link} to="/admin/approvals/import" variant="default" size="xs">
+              Import from a file
+            </Button>
+          ) : null}
+          {mayRead && policies.data && !none ? <ExportPolicies /> : null}
+          {/* With no policy yet, the ways to make one are the page. */}
+          {plugin || (allowed && (none || (policies.isPending && !status?.enforcing))) ? null : create}
+        </Group>
+      }
     >
       {gate.isError ? <ErrorState variant="inline" error={gate.error} onRetry={() => void gate.refetch()} /> : null}
       {status?.armed && !status.providerId ? (
@@ -132,21 +169,14 @@ export function PoliciesPanel() {
         </Notice>
       ) : null}
       <WaitingPolicies changes={changes.filter((change) => !change.policyId)} />
+      {waitingHere ? <WaitingHandOver waiting={waitingHere} here={policies.data ?? []} /> : null}
       {none && !plugin ? <SetupState approvers={status?.policyApprovers} /> : null}
-      {allowed && !none ? (
-        <DataTable
-          variant="static"
-          label="Approval policies"
-          columnsMenu={false}
-          columns={policyColumns(places, waiting)}
-          data={policies.data ?? []}
-          rowKey={(policy) => policy.id}
-          loading={policies.isPending}
-          error={
-            policies.isError ? <ErrorState error={policies.error} onRetry={() => void policies.refetch()} /> : undefined
-          }
-          empty={null}
-        />
+      {allowed && !none && !waitingHere ? table : null}
+      {/* Beside those that wait, these need a name of their own. */}
+      {allowed && !none && waitingHere ? (
+        <Section title="Policies here" headingLevel={3}>
+          {table}
+        </Section>
       ) : null}
     </Section>
   );

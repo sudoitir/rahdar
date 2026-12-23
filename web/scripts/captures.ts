@@ -5,7 +5,7 @@ import { chromium, type Page } from '@playwright/test';
 import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
 
-import { NOW_ISO, type ScreenName } from '../src/test/captures/screens.ts';
+import { IMPORT_DELETES, NOW_ISO, type ScreenName } from '../src/test/captures/screens.ts';
 
 /**
  * Photographs the screens of the real application, in light and dark, over the one dataset of
@@ -42,12 +42,34 @@ interface State {
 }
 
 const EVERY = ['dashboard', 'overview', 'subscriptions', 'messages', 'queue', 'alert'] as const;
-const APPROVALS = ['approvals', 'approvals-new', 'approvals-policy', 'approvals-edit', 'approvals-request'] as const;
+const APPROVALS = [
+  ...(['approvals', 'approvals-new', 'approvals-policy', 'approvals-edit', 'approvals-request'] as const),
+  ...(['approvals-import', 'approval-notices'] as const),
+] as const;
 const LISTS = ['subscriptions', 'messages', 'queue'] as const;
 const rowNamed = (page: Page, n: number) => page.getByRole('grid').getByRole('row').nth(n);
 
 /** A state of the approval screens: all of it, in the narrowest window they are made for. */
 const approvals = (state: State): State => ({ window: { width: 1280, height: 800 }, whole: true, ...state });
+
+/** A file of policies chosen on the import page; what the server says of it is the `name` in `approvals.ts`. */
+const importing = (name: string | undefined, more?: (page: Page) => Promise<unknown>, text?: string): State =>
+  approvals({
+    screens: ['approvals-import'],
+    case: name,
+    act: async (page) => {
+      const policies = [{ id: IMPORT_DELETES, versions: [{ version: 3, deleted: true }] }];
+      const content = text ?? JSON.stringify({ format: 'approval-policies', formatVersion: 1, policies });
+      await page
+        .locator('input[type=file]')
+        .setInputFiles({ name: 'approval-policies.json', mimeType: 'application/json', buffer: Buffer.from(content) });
+      await more?.(page);
+    },
+  });
+
+/** What channels are told, in a state of `notices.ts`. */
+const notices = (name?: string, act?: State['act']): State =>
+  approvals({ screens: ['approval-notices'], case: name, act });
 
 /** The dialog that stops the plugin deciding about approvals; `more` is done in it once it is open. */
 const stopping = (
@@ -157,17 +179,20 @@ const STATES: Record<string, State> = {
   // Approvals: each state of the list, the form, a policy and a request.
   narrow: approvals({ screens: APPROVALS }),
   zoomed: approvals({ screens: APPROVALS, window: { width: 640, height: 400 }, zoom: 2 }),
-  empty: approvals({ screens: ['approvals', 'approvals-new'], case: 'empty' }),
+  empty: approvals({ screens: ['approvals', 'approvals-new', 'approval-notices'], case: 'empty' }),
   approver: approvals({ screens: ['approvals', 'approvals-new'], case: 'approver' }),
   release: approvals({ screens: ['approvals', 'approvals-new'], case: 'release' }),
   plugin: approvals({ screens: APPROVALS, case: 'plugin' }),
   ungated: approvals({ screens: ['approvals', 'approvals-policy', 'approvals-request'], case: 'ungated' }),
   waiting: approvals({ screens: ['approvals', 'approvals-policy'], case: 'waiting' }),
   partial: approvals({ screens: ['approvals', 'approvals-policy'], case: 'partial' }),
-  forbidden: approvals({ screens: ['approvals', 'approvals-new', 'approvals-policy'], case: 'forbidden' }),
-  loading: approvals({ screens: ['approvals', 'approvals-policy'], case: 'loading' }),
+  forbidden: approvals({
+    screens: ['approvals', 'approvals-new', 'approvals-policy', 'approvals-import', 'approval-notices'],
+    case: 'forbidden',
+  }),
+  loading: approvals({ screens: ['approvals', 'approvals-policy', 'approval-notices'], case: 'loading' }),
   error: approvals({
-    screens: ['approvals', 'approvals-policy'],
+    screens: ['approvals', 'approvals-policy', 'approval-notices'],
     case: 'error',
     // A read that failed is asked again before the screen says so.
     act: (page) => page.getByRole('alert').waitFor(),
@@ -203,6 +228,35 @@ const STATES: Record<string, State> = {
     screens: ['approvals-policy'],
     case: 'last',
     act: (page) => page.getByRole('button', { name: 'Delete…' }).click(),
+  }),
+  // What waits to take over from a plugin, and forgetting it.
+  withdraw: approvals({
+    screens: ['approvals'],
+    case: 'plugin',
+    act: (page) => page.getByRole('button', { name: 'Withdraw…' }).click(),
+  }),
+  // A file of policies: what it would do, and what keeps it from being imported.
+  file: importing(undefined),
+  'file-unticked': importing(undefined, (page) =>
+    page.getByRole('button', { name: /^Import \d/ }).click({ delay: 2500 }),
+  ),
+  'file-plugin': importing('plugin'),
+  'file-manager': importing('manager'),
+  'file-same': importing('same'),
+  'file-wrong': importing(undefined, undefined, '<policies/>'),
+  // What each notification channel is told about requests.
+  none: notices('none'),
+  limited: notices('limited'),
+  unheard: notices('unheard'),
+  stopped: notices('stopped'),
+  reader: notices('reader'),
+  change: notices('plugin', (page) =>
+    page.getByRole('button', { name: 'Change what platform-operations is told' }).click(),
+  ),
+  choose: notices(undefined, (page) => page.getByRole('button', { name: 'Choose what team-leads is told' }).click()),
+  stop: notices(undefined, async (page) => {
+    await page.getByRole('button', { name: 'Change what on-call is told' }).click();
+    await page.getByRole('button', { name: 'Stop telling it…' }).click();
   }),
   // Stopping a plugin that decides about approvals: each thing its dialog can have to say.
   takeover: stopping('Disable', 'takeover'),

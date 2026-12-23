@@ -309,6 +309,8 @@ export interface TopicPreview {
   currentPartitions: number | null;
   cap: number;
   overCap: boolean;
+  /** Why `groups` may leave some out. Absent when the account sees every group. */
+  gaps?: Schemas['ListGap'][];
 }
 
 export interface ClusterOutcome {

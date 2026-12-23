@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.system.kafka;
 import io.github.sudoitir.openbroker.kafka.admin.KafkaKinds;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateDestinationRequest;
 import io.github.sudoitir.rahdar.feature.resources.ReadAsOneResource;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
@@ -80,9 +81,15 @@ class KafkaReadAsOne implements ReadAsOneResource {
     }
 
     private Attempt<LifecycleOutcome> preview(PreviewView preview, IdentityBasis basis) {
-        String groups = preview.groups().isEmpty()
+        String none = preview.gaps().isEmpty()
                 ? "No group has offsets on this topic."
+                : "No group this account may see has offsets on this topic.";
+        String groups = preview.groups().isEmpty()
+                ? none
                 : "Groups that still have offsets: " + String.join(", ", preview.groups()) + ".";
+        for (ListGap gap : preview.gaps()) {
+            groups += " " + gap.reason() + (gap.reason().endsWith(".") ? "" : ".");
+        }
         String estimate = preview.estimate() == null
                 ? "The record count is unavailable."
                 : "About " + preview.estimate() + " records (" + preview.accuracy() + ").";

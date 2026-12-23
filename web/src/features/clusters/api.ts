@@ -177,6 +177,8 @@ export function useRegisterCluster() {
 export function useCheckFeatures(clusterId: string) {
   const qc = useQueryClient();
   return useMutation<ClusterFeatureCheckView, ApiError, void>({
+    // A page stays mounted when the cluster is switched. With another key the answer about the last one is dropped.
+    mutationKey: clusterKey(clusterId, 'features', 'check'),
     mutationFn: () => request(`/clusters/${clusterId}/features/check`, { method: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: clusterKey(clusterId) }),
   });

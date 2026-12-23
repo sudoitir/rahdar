@@ -6,6 +6,7 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.routing.web.RoutingViews.RouteNodeCell;
 import io.github.sudoitir.rahdar.feature.routing.web.RoutingViews.RouteView;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
@@ -23,6 +24,7 @@ import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Comparator;
@@ -39,7 +41,7 @@ import org.springframework.stereotype.Service;
  * The cross-node routing views — diverts and bridges — read live through to the
  * brokers, on the same pattern as {@code PagedListService} (ADR-0017): one fan-out
  * per serving node, rows merged, filtered, sorted and paged in memory, a node that
- * errors contributing nothing rather than failing the view.
+ * errors contributing nothing but a gap (ADR-0303) rather than failing the view.
  *
  * <p>Reading costs two round trips per node rather than one, and cannot cost fewer.
  * A divert is a sub-component of its source address, so its object name carries an
@@ -65,6 +67,9 @@ public class RoutingService {
 
     private static final String OWNER_OPERATOR = "OPERATOR";
 
+    /** What a node that was not read leaves out, in its gap. */
+    private static final String ROUTES = "routes";
+
     private static final String ROUTE_FORWARD = "FORWARD";
     private static final String ROUTE_LINK = "LINK";
 
@@ -74,6 +79,7 @@ public class RoutingService {
     private final ClusterAccessGuard clusterAccess;
     private final PermissionResolver permissions;
     private final AuditService audit;
+    private final ListGaps gaps;
 
     /** A divert and the node it was read from. */
     private record NodeDivert(UUID nodeId, String nodeName, DivertRoute route, boolean retroactive) {}
@@ -91,26 +97,29 @@ public class RoutingService {
             return query.paginate(List.<RouteView>of(), Comparator.comparing(RouteView::source, nullSafe()));
         }
         List<ClusterNode> serving = servingManageableNodes(clusterId);
+        List<ListGap> missing = new ArrayList<>(ListGaps.unmanaged(nodes.nodes(clusterId), ROUTES));
         List<RouteView> views = new ArrayList<>(extensions
                 .forCluster(clusterId, DivertSettings.class)
-                .map(settings -> diverts(clusterId, serving, settings))
+                .map(settings -> diverts(clusterId, serving, settings, missing))
                 .orElse(List.of()));
-        views.addAll(bridges(clusterId, serving));
+        views.addAll(bridges(clusterId, serving, missing));
 
         // Filtering is the question "what touches this", so the filter covers both ends of a route as well as
         // its name.
         List<RouteView> filtered = views.stream()
                 .filter(v -> query.matches(v.name()) || query.matches(v.source()) || query.matches(v.target()))
                 .toList();
-        return query.paginate(filtered, Comparator.comparing(RouteView::source, nullSafe()));
+        return query.paginate(filtered, Comparator.comparing(RouteView::source, nullSafe()))
+                .withGaps(gaps.of(clusterId, ResourceClass.ROUTE.name(), missing));
     }
 
-    private List<RouteView> diverts(UUID clusterId, List<ClusterNode> serving, DivertSettings settings) {
+    private List<RouteView> diverts(
+            UUID clusterId, List<ClusterNode> serving, DivertSettings settings, List<ListGap> missing) {
         ResourceFilter destinations = permissions.filter(clusterId, ResourceType.DESTINATION);
         int nodesTotal = serving.size();
         Set<String> ownedByOperator = operatorOwnedDivertNames(clusterId);
 
-        List<NodeDivert> rows = fanOut(clusterId, serving, (target, nodeId, nodeName) -> {
+        List<NodeDivert> rows = fanOut(clusterId, serving, missing, (target, nodeId, nodeName) -> {
             Set<String> retroactive = settings.retroactiveDiverts(target);
             return DivertRoute.list(target).stream()
                     .map(route -> new NodeDivert(nodeId, nodeName, route, retroactive.contains(route.name())))
@@ -130,13 +139,14 @@ public class RoutingService {
                 .toList();
     }
 
-    private List<RouteView> bridges(UUID clusterId, List<ClusterNode> serving) {
+    private List<RouteView> bridges(UUID clusterId, List<ClusterNode> serving, List<ListGap> missing) {
         ResourceFilter subscriptions = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
         int nodesTotal = serving.size();
 
         List<NodeBridge> rows = fanOut(
                 clusterId,
                 serving,
+                missing,
                 (target, nodeId, nodeName) -> BridgeRoute.list(target).stream()
                         .map(route -> new NodeBridge(nodeId, nodeName, route))
                         .toList());
@@ -171,7 +181,8 @@ public class RoutingService {
         List<T> apply(BrokerTarget target, UUID nodeId, String nodeName);
     }
 
-    private <T> List<T> fanOut(UUID clusterId, List<ClusterNode> serving, NodeRead<T> read) {
+    /** Every node's rows, and into {@code missing} the gap of each node that failed while another answered. */
+    private <T> List<T> fanOut(UUID clusterId, List<ClusterNode> serving, List<ListGap> missing, NodeRead<T> read) {
         if (serving.isEmpty()) {
             throw new BrokerConnectionException(
                     BrokerConnectionException.Kind.UNREACHABLE,
@@ -179,10 +190,13 @@ public class RoutingService {
         }
         List<T> merged = new ArrayList<>();
         BrokerConnectionException firstError = null;
+        boolean answered = false;
         for (ClusterNode node : serving) {
             try {
                 merged.addAll(read.apply(gateway.node(clusterId, node.getId()), node.getId(), node.getName()));
+                answered = true;
             } catch (BrokerConnectionException e) {
+                missing.add(ListGaps.unread(node.getName(), e, ROUTES));
                 if (firstError == null) {
                     firstError = e;
                 }
@@ -190,7 +204,7 @@ public class RoutingService {
         }
         // A cluster with no diverts at all and a cluster no node answered for are
         // different answers, and only the second is an error.
-        if (merged.isEmpty() && firstError != null) {
+        if (!answered && firstError != null) {
             throw firstError;
         }
         return merged;

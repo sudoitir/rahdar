@@ -23,6 +23,10 @@ export type PolicyChange =
   | { kind: 'update'; policyId: string; baseVersion: number; policy: Draft }
   | { kind: 'delete'; policyId: string; baseVersion: number };
 
+/** Policies as a file, and what importing one does or would do. */
+export type PolicyFile = Schemas['ApprovalPolicyFile'];
+export type ImportResult = Schemas['ApprovalPolicyImportView'];
+
 /** Reading and changing the policies, for the whole installation. */
 export const MANAGE = 'approval:manage';
 
@@ -38,6 +42,7 @@ export const keys = {
   /** Under the held operations, so a request that is made or decided refreshes it. */
   pending: [...heldOperationsKey, 'policy-changes'] as const,
   types: ['gate', 'operations'] as const,
+  handOver: ['approval-hand-over'] as const,
 };
 
 /** Every page of a list read by cursor. */
@@ -140,13 +145,11 @@ function send(change: PolicyChange): Promise<Policy | undefined> {
 
 /** Asks for a change. Once there is a policy it is held for a second person, thrown like any held operation. */
 export function useChangePolicy() {
-  const qc = useQueryClient();
+  const refresh = useRefreshPolicies();
   return useMutation<Policy | undefined, ApiError, PolicyChange>({
     mutationFn: send,
     // Not awaited: what the caller does next must not wait for the lists, or find its dialog gone with the policy.
-    onSettled: () => {
-      for (const queryKey of [keys.all, heldKeys.all, heldKeys.gate]) void qc.invalidateQueries({ queryKey });
-    },
+    onSettled: refresh,
   });
 }
 
@@ -159,19 +162,75 @@ export function useDecider() {
   return { gate, status, plugin };
 }
 
+export type HandOver = Schemas['PluginApprovalsView'] & { handedOverAt: string };
+
 /**
- * Whether the plugin that decides has handed its policies over, so they decide here once it is stopped. Asked only for
- * somebody who may read plugins; anybody else is told nothing about it.
+ * What waits to take over from the plugin that decides, once it is stopped. Asked only for somebody who may read
+ * plugins; anybody else is told nothing about it.
  */
-export function useHandedOver(plugin: string): boolean {
+export function useHandOver(plugin: string | undefined): HandOver | undefined {
   const { can } = useCan();
   const removal = useQuery<Schemas['PluginRemovalView'], ApiError>({
-    queryKey: ['approval-hand-over', plugin],
-    queryFn: () => request(`/admin/plugins/${encodeURIComponent(plugin)}/removal`),
-    enabled: can('user:admin'),
+    queryKey: [...keys.handOver, plugin],
+    queryFn: () => request(`/admin/plugins/${encodeURIComponent(plugin!)}/removal`),
+    enabled: plugin !== undefined && can('user:admin'),
+    refetchInterval: REFRESH_MS,
   });
   const approvals = removal.data?.approvals;
-  return Boolean(approvals?.handedOverAt) && approvals!.policies.length > 0;
+  return approvals?.handedOverAt ? (approvals as HandOver) : undefined;
+}
+
+/** Every policy with its history, as a file. */
+export const useExportPolicies = () =>
+  useMutation<PolicyFile, ApiError>({ mutationFn: () => request('/approval-policies/export') });
+
+export interface Import {
+  file: PolicyFile;
+  leaveOutInvalid: boolean;
+}
+
+const importing = ({ file, leaveOutInvalid }: Import, dryRun: boolean) =>
+  request<ImportResult>(`/approval-policies/import${dryRun ? '?dryRun=true' : ''}`, {
+    method: 'POST',
+    body: JSON.stringify({ file, leaveOutInvalid }),
+  });
+
+/** What importing the file would do to each policy, role and channel. It is asked again when who decides changes. */
+export function useImportPreview(file: PolicyFile | undefined, plugin: string | undefined) {
+  return useQuery<ImportResult, ApiError>({
+    queryKey: ['approval-policy-import', file, plugin ?? null],
+    queryFn: () => importing({ file: file!, leaveOutInvalid: false }, true),
+    enabled: file !== undefined,
+    retry: false,
+    gcTime: 0,
+  });
+}
+
+function useRefreshPolicies() {
+  const qc = useQueryClient();
+  return () => {
+    for (const queryKey of [keys.all, keys.handOver, heldKeys.all, heldKeys.gate]) {
+      void qc.invalidateQueries({ queryKey });
+    }
+  };
+}
+
+/** Imports the file. Without a plugin that decides it is held for a second person, like any change of the policies. */
+export function useImportPolicies() {
+  const refresh = useRefreshPolicies();
+  return useMutation<ImportResult, ApiError, Import>({
+    mutationFn: (asked) => importing(asked, false),
+    onSettled: refresh,
+  });
+}
+
+/** Forgets what waits to take over from the plugin, and takes back what roles got for it. */
+export function useWithdraw() {
+  const refresh = useRefreshPolicies();
+  return useMutation<void, ApiError>({
+    mutationFn: () => request('/approval-policies/hand-over', { method: 'DELETE' }),
+    onSettled: refresh,
+  });
 }
 
 export interface Places {

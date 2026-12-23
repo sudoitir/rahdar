@@ -10,14 +10,22 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.Iterator;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.BooleanSupplier;
+import java.util.function.Function;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.AlterConfigOp;
@@ -26,17 +34,25 @@ import org.apache.kafka.clients.admin.Config;
 import org.apache.kafka.clients.admin.ConfigEntry;
 import org.apache.kafka.clients.admin.ConfigEntry.ConfigSynonym;
 import org.apache.kafka.clients.admin.DescribeAclsOptions;
+import org.apache.kafka.clients.admin.DescribeConsumerGroupsOptions;
 import org.apache.kafka.clients.admin.DescribeTopicsOptions;
 import org.apache.kafka.clients.admin.DescribeTransactionsOptions;
 import org.apache.kafka.clients.admin.DescribeTransactionsResult;
+import org.apache.kafka.clients.admin.ListGroupsOptions;
 import org.apache.kafka.clients.admin.MemberDescription;
 import org.apache.kafka.clients.admin.ShareMemberDescription;
 import org.apache.kafka.common.KafkaFuture;
 import org.apache.kafka.common.TopicPartition;
 import org.apache.kafka.common.acl.AccessControlEntryFilter;
+import org.apache.kafka.common.acl.AclBinding;
 import org.apache.kafka.common.acl.AclBindingFilter;
+import org.apache.kafka.common.acl.AclOperation;
+import org.apache.kafka.common.acl.AclPermissionType;
 import org.apache.kafka.common.config.ConfigResource;
 import org.apache.kafka.common.errors.AuthorizationException;
+import org.apache.kafka.common.errors.GroupAuthorizationException;
+import org.apache.kafka.common.errors.GroupIdNotFoundException;
+import org.apache.kafka.common.errors.InvalidTopicException;
 import org.apache.kafka.common.errors.SecurityDisabledException;
 import org.apache.kafka.common.errors.TopicAuthorizationException;
 import org.apache.kafka.common.errors.TransactionalIdAuthorizationException;
@@ -45,6 +61,7 @@ import org.apache.kafka.common.errors.UnknownServerException;
 import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 import org.apache.kafka.common.errors.UnsupportedVersionException;
 import org.apache.kafka.common.resource.PatternType;
+import org.apache.kafka.common.resource.ResourcePattern;
 import org.apache.kafka.common.resource.ResourcePatternFilter;
 import org.apache.kafka.common.resource.ResourceType;
 import org.springframework.stereotype.Component;
@@ -69,7 +86,14 @@ class KafkaAdminReads implements SystemExtension {
     /** The most ids asked about before a search or an abort; a cluster with more ACLs is not checked, and says so. */
     static final int MAX_QUESTIONS = 10_000;
 
-    private static final String TRANSACTION_STATE = "__transaction_state";
+    /**
+     * The most names asked about for one kind of list, one after the other until one is refused, since a broker logs
+     * each refusal. Rules beyond these are not noticed.
+     */
+    static final int MAX_NAMES = 20;
+
+    static final String TRANSACTION_STATE = "__transaction_state";
+    static final String GROUP_STATE = "__consumer_offsets";
 
     private static final String IDS_REFUSED = "The cluster's account may not describe every transactional id. Grant it"
             + " Describe on every transactional id (TransactionalId *), remove any rule that denies it some, then find"
@@ -90,6 +114,26 @@ class KafkaAdminReads implements SystemExtension {
 
     /** What the account can tell of the transactions found: the verdict, and why it is not known that they hang. */
     record TransactionSight(HangingVerdict verdict, String reason) {}
+
+    /** How much of a list the account sees. */
+    enum Sight {
+        /** Everything, as far as the cluster can tell. */
+        ALL,
+        /** What it was granted: it is refused a name nobody uses. */
+        GRANTED,
+        /** Not what some rule names: it is refused that name, and not one nobody uses. */
+        RULED,
+        /** Not known, because finding out could create a topic on the cluster. */
+        UNSURE
+    }
+
+    /**
+     * What the account sees of each kind of list.
+     *
+     * @param groups the groups it may read
+     * @param everyGroupListed whether the cluster lists every group to it, those it may not read too
+     */
+    record ListSight(Sight topics, Sight groups, boolean everyGroupListed, Sight transactions) {}
 
     /** One setting as the broker describes it. */
     record Setting(
@@ -260,6 +304,177 @@ class KafkaAdminReads implements SystemExtension {
             }
         }
         return true;
+    }
+
+    /**
+     * How much of the topics, groups and transactional ids the account sees (ADR-0303). Kafka leaves out what the
+     * account may not describe without saying so, but refuses it when asked by name, so a name nobody uses is asked
+     * about, and where the account may read the ACLs, some of the names those are on. Nothing is created.
+     *
+     * <p>A failure that says nothing about the account is thrown.
+     */
+    ListSight listSight(UUID clusterId) {
+        Admin admin = admin(clusterId);
+        Rules rules = rules(admin);
+        if (rules.access() == RuleAccess.NO_AUTHORIZER) {
+            return new ListSight(Sight.ALL, Sight.ALL, true, Sight.ALL);
+        }
+        Sight topics = sight(rules, ResourceType.TOPIC, name -> topic(admin, name));
+        // Kafka lists every group to an account that may describe the cluster, which reading the ACLs needs too. It
+        // still refuses it the members and offsets of a group it may not describe.
+        boolean everyGroupListed = rules.access() == RuleAccess.ALLOWED;
+        Sight groups = coordinated(
+                topic(admin, GROUP_STATE),
+                () -> any(admin.listGroups(new ListGroupsOptions().timeoutMs(QUESTION_MS))
+                        .all()),
+                () -> sight(rules, ResourceType.GROUP, name -> group(admin, name)));
+        if (everyGroupListed && groups == Sight.UNSURE) {
+            // Every group is listed, and there is none.
+            groups = Sight.ALL;
+        }
+        // The transactions are not listed to find out: the broker logs a line for each id it leaves out of that list.
+        Sight transactions = coordinated(
+                topic(admin, TRANSACTION_STATE),
+                () -> false,
+                () -> sight(rules, ResourceType.TRANSACTIONAL_ID, name -> transaction(admin, name)));
+        return new ListSight(topics, groups, everyGroupListed, transactions);
+    }
+
+    private enum RuleAccess {
+        NO_AUTHORIZER,
+        REFUSED,
+        /** The account may read them, whether or not the authorizer can list them. */
+        ALLOWED
+    }
+
+    private record Rules(RuleAccess access, Collection<AclBinding> acls) {}
+
+    private static Rules rules(Admin admin) {
+        try {
+            return new Rules(
+                    RuleAccess.ALLOWED,
+                    ask(admin.describeAcls(AclBindingFilter.ANY, new DescribeAclsOptions().timeoutMs(QUESTION_MS))
+                            .values()));
+        } catch (ExecutionException e) {
+            return switch (e.getCause()) {
+                case SecurityDisabledException _ -> new Rules(RuleAccess.NO_AUTHORIZER, List.of());
+                case AuthorizationException _ -> new Rules(RuleAccess.REFUSED, List.of());
+                // The account is checked first, so this is an authorizer that keeps its rules elsewhere.
+                case UnknownServerException _ -> new Rules(RuleAccess.ALLOWED, List.of());
+                case Throwable other -> throw translated(other);
+            };
+        }
+    }
+
+    private static Sight sight(Rules rules, ResourceType type, Function<String, Answer> question) {
+        Iterator<String> names = names(rules, type).iterator();
+        if (question.apply(names.next()) == Answer.REFUSED) {
+            return Sight.GRANTED;
+        }
+        while (names.hasNext()) {
+            if (question.apply(names.next()) == Answer.REFUSED) {
+                return Sight.RULED;
+            }
+        }
+        return Sight.ALL;
+    }
+
+    /**
+     * A name nobody uses, then those the rules are on: first where a rule denies, then the rest, which matter on a
+     * cluster that allows what no rule names. In one order every time, so the answer does not change by itself.
+     */
+    private static List<String> names(Rules rules, ResourceType type) {
+        List<AclBinding> onType = rules.acls().stream()
+                .filter(acl -> acl.pattern().resourceType() == type)
+                .toList();
+        Set<String> every = regions(onType.stream());
+        Set<String> names = new LinkedHashSet<>();
+        names.add(every.iterator().next());
+        names.addAll(regions(onType.stream()
+                .filter(acl -> acl.entry().permissionType() == AclPermissionType.DENY)
+                .filter(acl -> Set.of(AclOperation.DESCRIBE, AclOperation.ALL)
+                        .contains(acl.entry().operation()))));
+        names.addAll(every);
+        return names.stream().limit(MAX_NAMES).toList();
+    }
+
+    private static Set<String> regions(Stream<AclBinding> acls) {
+        Map<Boolean, Set<String>> byPrefix = acls.map(AclBinding::pattern)
+                .collect(Collectors.partitioningBy(
+                        p -> p.patternType() == PatternType.PREFIXED,
+                        Collectors.mapping(ResourcePattern::name, Collectors.toCollection(TreeSet::new))));
+        return KafkaAclRegions.names(byPrefix.get(false), byPrefix.get(true));
+    }
+
+    /**
+     * What the account sees of names a coordinator keeps. Asking about one it may describe creates the coordinator's
+     * topic where there is none, so it is asked only where that topic is known to exist: the account is shown it, or
+     * is listed a name.
+     */
+    private static Sight coordinated(Answer stateTopic, BooleanSupplier listed, Supplier<Sight> sight) {
+        return switch (stateTopic) {
+            case MISSING -> Sight.ALL;
+            case FOUND -> sight.get();
+            case REFUSED -> listed.getAsBoolean() ? sight.get() : Sight.UNSURE;
+        };
+    }
+
+    private static boolean any(KafkaFuture<? extends Collection<?>> listing) {
+        try {
+            return !ask(listing).isEmpty();
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof UnsupportedVersionException) {
+                return false;
+            }
+            throw translated(e.getCause());
+        }
+    }
+
+    /** What the cluster says about a name. */
+    private enum Answer {
+        FOUND,
+        /** The account would be told if it existed. */
+        MISSING,
+        REFUSED
+    }
+
+    private static Answer topic(Admin admin, String name) {
+        return answer(admin.describeTopics(List.of(name), new DescribeTopicsOptions().timeoutMs(QUESTION_MS))
+                .topicNameValues()
+                .get(name));
+    }
+
+    private static Answer group(Admin admin, String name) {
+        return answer(
+                admin.describeConsumerGroups(List.of(name), new DescribeConsumerGroupsOptions().timeoutMs(QUESTION_MS))
+                        .describedGroups()
+                        .get(name));
+    }
+
+    private static Answer transaction(Admin admin, String name) {
+        return answer(
+                admin.describeTransactions(List.of(name), new DescribeTransactionsOptions().timeoutMs(QUESTION_MS))
+                        .description(name));
+    }
+
+    private static Answer answer(KafkaFuture<?> future) {
+        try {
+            ask(future);
+            return Answer.FOUND;
+        } catch (ExecutionException e) {
+            return switch (e.getCause()) {
+                case TopicAuthorizationException _,
+                        GroupAuthorizationException _,
+                        TransactionalIdAuthorizationException _ -> Answer.REFUSED;
+                // A name a rule is on need not be a valid one, and a release before 3.0 has no transactions to list.
+                case UnknownTopicOrPartitionException _,
+                        InvalidTopicException _,
+                        GroupIdNotFoundException _,
+                        TransactionalIdNotFoundException _,
+                        UnsupportedVersionException _ -> Answer.MISSING;
+                case Throwable other -> throw translated(other);
+            };
+        }
     }
 
     private Admin admin(UUID clusterId) {
