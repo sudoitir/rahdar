@@ -171,7 +171,7 @@ class VerifierTest extends PostgresIntegrationTest {
 
     private void purgeBefore(long id) {
         named(Verifier.PURGE, ChainRetention.ID, Verifier.CUTOFF, T0.plusSeconds(id));
-        tx.executeWithoutResult(_ -> store.removeOldest(T0.plusSeconds(id), 100, Instant.now()));
+        tx.executeWithoutResult(_ -> store.removeOldest(T0.plusSeconds(id), 100, Instant.now(), _ -> false));
     }
 
     private VerificationProgress verify(ChainHead... heads) {

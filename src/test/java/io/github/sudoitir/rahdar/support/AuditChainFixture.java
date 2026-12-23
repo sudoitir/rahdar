@@ -50,9 +50,11 @@ public final class AuditChainFixture implements AutoCloseable {
     }
 
     public void clear() {
+        // Before their places in the trail: the job of a cached context would give them new ones.
+        jdbc.execute("TRUNCATE audit_destination");
         jdbc.execute("TRUNCATE audit_chain_entry, audit_chain, audit_chain_verification");
         jdbc.execute("INSERT INTO audit_chain DEFAULT VALUES");
-        jdbc.update("DELETE FROM audit_receiver WHERE plugin_id = ?", FOLLOWER);
+        jdbc.update("DELETE FROM audit_receiver WHERE plugin_id = ? OR starts_with(plugin_id, ?)", FOLLOWER, FOLLOWER + ":");
         jdbc.update("UPDATE audit_feed_state SET retained_from = NULL");
         jdbc.update("DELETE FROM audit_event WHERE target_type = 'AUDIT_CHAIN'");
     }
