@@ -4,6 +4,7 @@ import io.github.sudoitir.rahdar.kernel.core.SecretRedactor;
 import io.github.sudoitir.rahdar.kernel.gate.DisplayRow;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.AccountUpdate;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.ActiveMqNode;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.KafkaOAuth;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.ActiveMqConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.ArtemisConnection;
@@ -97,6 +98,14 @@ final class ClusterDisplays {
         }
         if (k.credentials() != null && k.credentials().username() != null) {
             rows.add(DisplayRow.of(LABEL_ACCOUNT, k.credentials().username()));
+        }
+        if (k.credentials() != null && k.credentials().oauth() != null) {
+            KafkaOAuth oauth = k.credentials().oauth();
+            rows.add(DisplayRow.of(LABEL_ACCOUNT, oauth.clientId()));
+            rows.add(DisplayRow.of("OAuth token endpoint", withoutSecrets(oauth.tokenUrl())));
+            if (oauth.scope() != null) {
+                rows.add(DisplayRow.of("OAuth scope", oauth.scope()));
+            }
         }
         registryRows(rows, k.registryKind(), k.registryUrl(), k.registryCredentials() != null);
         connectRows(rows, k.connectUrl(), k.connectCredentials() != null);
@@ -204,7 +213,14 @@ final class ClusterDisplays {
         addIfSet(rows, LABEL_TLS_BUNDLE, now.tlsBundle(), k.tlsBundle());
         addIfSet(rows, "Client id", now.clientId(), k.clientId());
         if (k.credentials() != null) {
-            addIfSet(rows, LABEL_ACCOUNT, now.username(), k.credentials().username());
+            KafkaOAuth oauth = k.credentials().oauth();
+            if (oauth == null) {
+                addIfSet(rows, LABEL_ACCOUNT, now.username(), k.credentials().username());
+            } else {
+                addIfSet(rows, LABEL_ACCOUNT, now.username(), oauth.clientId());
+                rows.add(address("OAuth token endpoint", now.oauthTokenUrl(), oauth.tokenUrl()));
+                addIfSet(rows, "OAuth scope", now.oauthScope(), oauth.scope());
+            }
             rows.add(DisplayRow.of(LABEL_ACCOUNT_SECRET, REDACTED_PASSWORD));
         }
         addIfSet(rows, "Schema registry", now.registryKind(), k.registryKind());

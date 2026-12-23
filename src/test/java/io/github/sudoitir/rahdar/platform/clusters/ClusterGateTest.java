@@ -561,6 +561,8 @@ class ClusterGateTest extends PostgresIntegrationTest {
                 .containsExactlyInAnyOrder(
                         "/connection/credentials/password",
                         "/connection/credentials/token",
+                        "/connection/credentials/oauth/clientSecret",
+                        "/connection/credentials/oauth/tokenUrl",
                         "/connection/coreCredentials/password",
                         "/connection/registryCredentials",
                         "/connection/connectCredentials",
@@ -637,6 +639,8 @@ class ClusterGateTest extends PostgresIntegrationTest {
                         "/connection/core/password",
                         "/connection/credentials/password",
                         "/connection/credentials/token",
+                        "/connection/credentials/oauth/clientSecret",
+                        "/connection/credentials/oauth/tokenUrl",
                         "/connection/registryCredentials",
                         "/connection/connectCredentials",
                         "/seedUrls",

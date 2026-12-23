@@ -151,7 +151,9 @@ class ClusterDisplaysTest {
             "https://old",
             true,
             "https://connect-old",
-            false);
+            false,
+            null,
+            null);
 
     private static ClusterConnectionView stored(
             List<String> seeds,

@@ -31,6 +31,7 @@ import io.github.sudoitir.rahdar.platform.broker.CoreConnectionSettings;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.KafkaCredentials;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.KafkaOAuth;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.Connection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.ConnectionUpdate;
@@ -68,6 +69,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -140,6 +142,8 @@ class KafkaRegistrar implements ClusterRegistrar {
     private final BootstrapProbe bootstrapProbe;
     private final KafkaRegistrySecrets registrySecrets;
     private final KafkaConnectSecrets connectSecrets;
+    private final KafkaOAuthSecrets oauthSecrets;
+    private final KafkaOAuthTokens tokens;
 
     @Override
     public String system() {
@@ -158,6 +162,14 @@ class KafkaRegistrar implements ClusterRegistrar {
                 options(kafka));
         Optional<TlsBundle> bundle =
                 Optional.ofNullable(blankToNull(kafka.tlsBundle())).map(name -> new TlsBundle(name, true));
+        KafkaOAuth oauth = oauthOf(kafka);
+        if (oauth != null) {
+            try {
+                tokens.token(client(oauth));
+            } catch (BrokerException e) {
+                return new Checked(signInFailed(e), List.of());
+            }
+        }
         try {
             ConnectionReport report = gateway.verify(KafkaModule.SYSTEM, spec, credentials(kafka), bundle);
             return found(report, kafka, services(kafka, spec, bundle));
@@ -219,7 +231,8 @@ class KafkaRegistrar implements ClusterRegistrar {
     @Override
     public Account accountOf(Connection connection) {
         KafkaCredentials credentials = ((KafkaConnection) connection).credentials();
-        if (credentials == null) {
+        // An OAuth client is stored with the connection, not as the cluster's account.
+        if (credentials == null || credentials.oauth() != null) {
             return null;
         }
         return KafkaOptions.OAUTHBEARER.equals(((KafkaConnection) connection).saslMechanism())
@@ -247,6 +260,10 @@ class KafkaRegistrar implements ClusterRegistrar {
         if (kafka.connectUrl() != null && !kafka.connectUrl().isBlank()) {
             endpoints.put("connectUrl", kafka.connectUrl());
         }
+        KafkaOAuth oauth = oauthOf(kafka);
+        if (oauth != null && blankToNull(oauth.tokenUrl()) != null) {
+            endpoints.put("credentials.oauth.tokenUrl", oauth.tokenUrl().strip());
+        }
         return endpoints;
     }
 
@@ -265,6 +282,13 @@ class KafkaRegistrar implements ClusterRegistrar {
         params.put("registrySecretStored", kafka.registryCredentials() != null);
         params.put("connectUrl", kafka.connectUrl());
         params.put("connectSecretStored", kafka.connectCredentials() != null);
+        KafkaOAuth oauth = oauthOf(kafka);
+        if (oauth != null) {
+            params.put("account", oauth.clientId());
+            params.put("oauthTokenUrl", oauth.tokenUrl());
+            params.put("oauthScope", oauth.scope());
+            return params;
+        }
         params.put(
                 "account",
                 kafka.credentials() == null ? null : kafka.credentials().username());
@@ -282,6 +306,15 @@ class KafkaRegistrar implements ClusterRegistrar {
         byte[] sealed = sealedOrEmpty.length == 0 ? null : sealedOrEmpty;
         String connectUrl = blankToNull(kafka.connectUrl());
         byte[] connectSealed = sealConnect(clusterId, kafka);
+        KafkaOAuth oauth = oauthOf(kafka);
+        KafkaOAuthTokens.Client client = oauth == null ? null : client(oauth);
+        UnaryOperator<KafkaConnectionEntity> withClient = row -> client == null
+                ? row.withOAuth(null, null, null, null)
+                : row.withOAuth(
+                        client.tokenUrl(),
+                        client.clientId(),
+                        oauthSecrets.seal(clusterId, client.clientSecret()),
+                        client.scope());
         connections
                 .findById(clusterId)
                 .ifPresentOrElse(
@@ -294,12 +327,12 @@ class KafkaRegistrar implements ClusterRegistrar {
                                     kafka.registryKind(),
                                     kafka.registryUrl(),
                                     sealed);
-                            existing.changeConnect(connectUrl, connectSealed);
+                            withClient.apply(existing).changeConnect(connectUrl, connectSealed);
                         },
-                        () -> connections.save(new KafkaConnectionEntity(
+                        () -> connections.save(withClient.apply(new KafkaConnectionEntity(
                                         clusterId, servers, kafka.securityProtocol(), kafka.saslMechanism(), clientId)
                                 .withRegistry(kafka.registryKind(), kafka.registryUrl(), sealed)
-                                .withConnect(connectUrl, connectSealed)));
+                                .withConnect(connectUrl, connectSealed))));
     }
 
     /** A blob only when there is both a URL and a credential; an empty blob would be rewrapped as a credential. */
@@ -329,6 +362,9 @@ class KafkaRegistrar implements ClusterRegistrar {
         if (stored.getConnectSecret() != null) {
             names.add("connect " + SecretVault.fingerprint(stored.getConnectSecret()));
         }
+        if (stored.getOauthSecret() != null) {
+            names.add("oauth " + SecretVault.fingerprint(stored.getOauthSecret()));
+        }
         return names;
     }
 
@@ -338,19 +374,22 @@ class KafkaRegistrar implements ClusterRegistrar {
         KafkaConnectionEntity stored =
                 connections.findById(clusterId).orElseThrow(() -> new NotFoundException("cluster", clusterId));
         CoreConnectionSettings account = settings.coreSettings(clusterId);
+        boolean client = KafkaOAuthSecrets.inUse(stored, account);
         return new KafkaConnectionDetail(
                 Arrays.asList(stored.getBootstrapServers().split(",")),
                 stored.getSecurityProtocol(),
                 stored.getSaslMechanism(),
-                account.username(),
-                account.password() != null,
+                client ? stored.getOauthClientId() : account.username(),
+                client || account.password() != null,
                 account.tlsBundle(),
                 stored.getClientId(),
                 stored.getRegistryKind(),
                 stored.getRegistryUrl(),
                 stored.getRegistrySecret() != null,
                 stored.getConnectUrl(),
-                stored.getConnectSecret() != null);
+                stored.getConnectSecret() != null,
+                client ? stored.getOauthTokenUrl() : null,
+                client ? stored.getOauthScope() : null);
     }
 
     @Override
@@ -372,7 +411,14 @@ class KafkaRegistrar implements ClusterRegistrar {
         String clientId = edit.clientId() == null ? stored.getClientId() : blankToNull(edit.clientId());
         Registry resolvedRegistry = resolveRegistry(clusterId, edit, stored);
         Connect resolvedConnect = resolveConnect(clusterId, edit, stored);
-        ResolvedAccount resolved = resolveAccount(edit, stored, account, servers, protocol, mechanism);
+        ResolvedAccount resolved = resolveAccount(
+                edit,
+                stored,
+                account,
+                oauthSecrets.client(clusterId, stored, account).orElse(null),
+                servers,
+                protocol,
+                mechanism);
         KafkaConnection connection = new KafkaConnection(
                 KafkaModule.SYSTEM,
                 servers,
@@ -451,6 +497,7 @@ class KafkaRegistrar implements ClusterRegistrar {
             KafkaConnectionUpdate edit,
             KafkaConnectionEntity stored,
             CoreConnectionSettings account,
+            KafkaOAuthTokens.Client storedClient,
             List<String> servers,
             String protocol,
             String mechanism) {
@@ -467,13 +514,20 @@ class KafkaRegistrar implements ClusterRegistrar {
         if (!sasl) {
             return new ResolvedAccount(null, new Account(null, null));
         }
+        if (given != null && given.oauth() != null || given == null && token && storedClient != null) {
+            boolean moved =
+                    !servers.equals(Arrays.asList(stored.getBootstrapServers().split(",")))
+                            || !protocol.equals(stored.getSecurityProtocol())
+                            || !Objects.equals(mechanism, stored.getSaslMechanism());
+            return resolveClient(given == null ? null : client(given.oauth()), moved ? null : storedClient);
+        }
         if (blankToNull(suppliedSecret) != null) {
             KafkaCredentials credentials = token
                     ? new KafkaCredentials(null, null, suppliedSecret)
                     : new KafkaCredentials(user, suppliedSecret, null);
             return new ResolvedAccount(credentials, new Account(token ? null : user, suppliedSecret));
         }
-        if (destinationChanged || !Objects.equals(mechanism, stored.getSaslMechanism())) {
+        if (destinationChanged || storedClient != null || !Objects.equals(mechanism, stored.getSaslMechanism())) {
             throw new IllegalArgumentException("Enter the " + (token ? "token" : "password")
                     + " again: the stored one is never sent to a server, protocol, mechanism or account the"
                     + " cluster did not already use.");
@@ -482,6 +536,37 @@ class KafkaRegistrar implements ClusterRegistrar {
                 ? new KafkaCredentials(null, null, account.password())
                 : new KafkaCredentials(user, account.password(), null);
         return new ResolvedAccount(credentials, null);
+    }
+
+    /**
+     * The OAuth client of an edit, or the stored one when the edit names none. An empty secret keeps the stored one,
+     * which is only ever sent where it already went, and whose tokens only go to the brokers they already went to.
+     */
+    private static ResolvedAccount resolveClient(KafkaOAuthTokens.Client given, KafkaOAuthTokens.Client stored) {
+        KafkaOAuthTokens.Client client = given;
+        if (given == null || given.clientSecret() == null) {
+            boolean same = stored != null
+                    && (given == null
+                            || Objects.equals(given.tokenUrl(), stored.tokenUrl())
+                                    && Objects.equals(given.clientId(), stored.clientId()));
+            if (!same) {
+                throw new IllegalArgumentException("Enter the client secret again: the stored one is never used with a"
+                        + " token endpoint, client, server or protocol the cluster did not already use.");
+            }
+            client = new KafkaOAuthTokens.Client(
+                    stored.tokenUrl(),
+                    stored.clientId(),
+                    stored.clientSecret(),
+                    given == null ? stored.scope() : given.scope());
+        }
+        // The client replaces whatever account was stored.
+        return new ResolvedAccount(
+                new KafkaCredentials(
+                        null,
+                        null,
+                        null,
+                        new KafkaOAuth(client.tokenUrl(), client.clientId(), client.clientSecret(), client.scope())),
+                new Account(null, null));
     }
 
     private static String username(boolean token, KafkaCredentials given, String storedUser) {
@@ -833,6 +918,15 @@ class KafkaRegistrar implements ClusterRegistrar {
 
     // ---- failures -----------------------------------------------------------------------------------------------
 
+    /** The token endpoint gave no token, so no broker was asked. */
+    private static ConnectionCheck signInFailed(BrokerException e) {
+        String cause = causeOf(e);
+        String next = ErrorReasons.CREDENTIALS_REJECTED.equals(e.reason())
+                ? "Check the client id, its secret and the scope."
+                : "Check the token endpoint's address, and that Rahdar can reach it.";
+        return failed(new Failure(cause, Objects.toString(e.getMessage(), ""), next));
+    }
+
     private ConnectionCheck failed(BrokerException e, List<String> bootstrap) {
         String detail = Objects.toString(e.getMessage(), "");
         String reached = causeOf(e);
@@ -847,17 +941,20 @@ class KafkaRegistrar implements ClusterRegistrar {
                 ? "The bootstrap server answered, but the brokers advertise addresses Rahdar cannot reach. Set"
                         + " advertised.listeners to an address reachable from Rahdar (not localhost inside a container)."
                 : nextStep(cause);
-        String message = failureMessage(advertised, cause, detail);
+        return failed(new Failure(cause, failureMessage(advertised, cause, detail), next));
+    }
+
+    private static ConnectionCheck failed(Failure failure) {
         return new ConnectionCheck(
                 KafkaModule.SYSTEM,
                 null,
-                !"UNSUPPORTED_VERSION".equals(cause),
+                !"UNSUPPORTED_VERSION".equals(failure.cause()),
                 null,
                 null,
                 List.of(),
                 null,
                 List.of(),
-                new Failure(cause, message, next),
+                failure,
                 null,
                 null,
                 Map.of(),
@@ -951,8 +1048,24 @@ class KafkaRegistrar implements ClusterRegistrar {
         return options;
     }
 
-    private static CredentialSource credentials(KafkaConnection kafka) {
+    private static KafkaOAuth oauthOf(KafkaConnection kafka) {
+        return kafka.credentials() == null ? null : kafka.credentials().oauth();
+    }
+
+    private static KafkaOAuthTokens.Client client(KafkaOAuth oauth) {
+        return new KafkaOAuthTokens.Client(
+                oauth.tokenUrl() == null ? null : oauth.tokenUrl().strip(),
+                oauth.clientId() == null ? null : oauth.clientId().strip(),
+                blankToNull(oauth.clientSecret()),
+                blankToNull(oauth.scope()));
+    }
+
+    private CredentialSource credentials(KafkaConnection kafka) {
         KafkaCredentials given = kafka.credentials();
+        if (given != null && given.oauth() != null) {
+            KafkaOAuthTokens.Client client = client(given.oauth());
+            return plane -> tokens.token(client);
+        }
         Credentials credentials;
         if (given == null) {
             credentials = new Credentials.None();
@@ -1001,11 +1114,20 @@ class KafkaRegistrar implements ClusterRegistrar {
     }
 
     private static void requireCredentials(String mechanism, KafkaCredentials credentials) {
+        KafkaOAuth oauth = credentials == null ? null : credentials.oauth();
         if (KafkaOptions.OAUTHBEARER.equals(mechanism)) {
-            if (credentials == null || blankToNull(credentials.token()) == null) {
-                throw new IllegalArgumentException("credentials.token is required for OAUTHBEARER.");
+            boolean token = credentials != null && blankToNull(credentials.token()) != null;
+            if (token == (oauth != null)) {
+                throw new IllegalArgumentException(
+                        "OAUTHBEARER takes credentials.oauth or credentials.token, one of the two.");
+            }
+            if (oauth != null) {
+                requireClient(oauth);
             }
             return;
+        }
+        if (oauth != null) {
+            throw new IllegalArgumentException("credentials.oauth is only for OAUTHBEARER.");
         }
         boolean named = credentials != null && blankToNull(credentials.username()) != null;
         boolean secret = credentials != null && blankToNull(credentials.password()) != null;
@@ -1014,6 +1136,16 @@ class KafkaRegistrar implements ClusterRegistrar {
         }
         if (!secret) {
             throw new IllegalArgumentException("credentials.password is required with a user name.");
+        }
+    }
+
+    private static void requireClient(KafkaOAuth oauth) {
+        KafkaOAuthTokens.requireUrl(oauth.tokenUrl());
+        if (blankToNull(oauth.clientId()) == null) {
+            throw new IllegalArgumentException("credentials.oauth.clientId is required.");
+        }
+        if (blankToNull(oauth.clientSecret()) == null) {
+            throw new IllegalArgumentException("credentials.oauth.clientSecret is required.");
         }
     }
 

@@ -7397,6 +7397,16 @@ export interface components {
             username?: string;
             password?: string;
             token?: string;
+            oauth?: components["schemas"]["KafkaOAuth"] | null;
+        };
+        KafkaOAuth: {
+            /** @description The token endpoint, http or https. */
+            tokenUrl: string;
+            clientId: string;
+            /** @description Required to register. In an edit, empty or omitted keeps the stored one unless where the account signs in, or the brokers, changed. Never returned. */
+            clientSecret?: string | null;
+            /** @description Omitted lets the endpoint decide. */
+            scope?: string | null;
         };
         RabbitMqConnection: {
             /**
@@ -7695,7 +7705,7 @@ export interface components {
             bootstrapServers: string[];
             securityProtocol: string;
             saslMechanism?: string | null;
-            /** @description The account's user name; null for a token or no account. */
+            /** @description The account's user name, or the OAuth client's id; null for a token or no account. */
             username?: string | null;
             /** @description Whether a password or token is stored. */
             secretStored: boolean;
@@ -7710,6 +7720,9 @@ export interface components {
             connectUrl?: string | null;
             /** @description Whether a Connect credential is stored. The credential itself is never returned. */
             connectSecretStored: boolean;
+            /** @description Where the account signs in, when it is an OAuth client. */
+            oauthTokenUrl?: string | null;
+            oauthScope?: string | null;
         };
         KindName: {
             /** @description The name of one, such as Queue. */

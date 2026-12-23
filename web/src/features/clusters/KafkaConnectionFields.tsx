@@ -8,7 +8,16 @@ import { Notice } from '../../ui/Notice.tsx';
 import { useRevalidatePairs } from '../../ui/formPairs.ts';
 import { parseBootstrapServers } from './bootstrapServers.ts';
 import classes from './Clusters.module.css';
-import { KAFKA_PAIRS, MECHANISMS, PROTOCOLS, usesSasl, usesTls, type KafkaFields } from './kafkaConnection.ts';
+import {
+  KAFKA_PAIRS,
+  MECHANISMS,
+  OAUTH_SOURCES,
+  PROTOCOLS,
+  usesSasl,
+  usesTls,
+  type KafkaFields,
+  type OauthSource,
+} from './kafkaConnection.ts';
 import type { SecurityProtocol } from './api.ts';
 import { ICON } from '../../ui/icons.ts';
 
@@ -110,6 +119,51 @@ export function KafkaConnectionFields({
             {...form.getInputProps('saslMechanism')}
           />
           {f.saslMechanism === 'OAUTHBEARER' ? (
+            <Select
+              label="Sign in with"
+              description={
+                f.oauthSource === 'token' ? 'The connection stops when the token expires.' : 'Tokens renew themselves.'
+              }
+              data={OAUTH_SOURCES}
+              allowDeselect={false}
+              {...form.getInputProps('oauthSource')}
+              onChange={(value) => {
+                form.setFieldValue('oauthSource', value as OauthSource);
+                form.clearFieldError('token');
+                form.clearFieldError('oauthTokenUrl');
+                form.clearFieldError('oauthClientId');
+                form.clearFieldError('oauthClientSecret');
+              }}
+            />
+          ) : null}
+          {f.saslMechanism === 'OAUTHBEARER' && f.oauthSource === 'client' ? (
+            <>
+              <TextInput
+                label="Token endpoint"
+                placeholder="https://"
+                autoComplete="off"
+                spellCheck={false}
+                {...form.getInputProps('oauthTokenUrl')}
+              />
+              <FieldRow>
+                <TextInput label="OAuth client id" autoComplete="off" {...form.getInputProps('oauthClientId')} />
+                <PasswordInput
+                  label="Client secret"
+                  description={keep}
+                  autoComplete={passwordComplete(editing)}
+                  {...form.getInputProps('oauthClientSecret')}
+                />
+              </FieldRow>
+              <TextInput
+                label="Scope"
+                description="Optional. Some providers need one."
+                autoComplete="off"
+                spellCheck={false}
+                {...form.getInputProps('oauthScope')}
+              />
+            </>
+          ) : null}
+          {f.saslMechanism === 'OAUTHBEARER' && f.oauthSource === 'token' ? (
             <PasswordInput label="Token" description={keep} autoComplete="off" {...form.getInputProps('token')} />
           ) : null}
           {f.saslMechanism && f.saslMechanism !== 'OAUTHBEARER' ? (
