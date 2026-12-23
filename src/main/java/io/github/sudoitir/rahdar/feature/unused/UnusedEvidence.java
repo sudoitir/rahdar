@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.unused;
 
+import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.unused.UnusedRules.Judged;
 import io.github.sudoitir.rahdar.feature.unused.UnusedRules.Verdict;
 import io.github.sudoitir.rahdar.platform.scrape.LastUse.Use;
@@ -28,11 +29,12 @@ record UnusedEvidence(
         List<Totals> subscriptions, List<Use> uses, Predicate<Totals> left, Predicate<String> own, Instant now) {
 
     /**
+     * @param id its id in the system's own terms, as links and actions name it; null when its kind was not stored
      * @param name what the brokers call it
      * @param waiting the messages still in it; null when that is not known
      * @param since see {@link Judged#since()}
      */
-    record Found(String name, String kind, @Nullable Long waiting, Instant since, boolean everUsed) {}
+    record Found(@Nullable String id, String name, @Nullable Long waiting, Instant since, boolean everUsed) {}
 
     /** @param notKnown how many could not be judged */
     record Result(List<Found> unused, int judged, int notKnown) {
@@ -64,7 +66,7 @@ record UnusedEvidence(
             long consumers = rows.stream().mapToLong(Totals::consumers).sum();
             Judged of = UnusedRules.subscription(bySubject.get(e.getKey()), consumers, false, now);
             if (of.verdict() == Verdict.UNUSED) {
-                unused.add(new Found(e.getKey(), rows.getFirst().kind(), waiting(rows), of.since(), of.everUsed()));
+                unused.add(new Found(id(rows.getFirst()), e.getKey(), waiting(rows), of.since(), of.everUsed()));
             } else if (of.verdict() == Verdict.NOT_KNOWN) {
                 notKnown++;
             }
@@ -75,15 +77,17 @@ record UnusedEvidence(
     /**
      * The topics of a system whose groups read them.
      *
+     * @param listed the id of each topic the cluster has; one that was deleted keeps its record for a while
      * @param everyReader whether the cluster shows its account every group; without that, no topic is known to be unread
      */
-    Result topics(Collection<LogEnd> ends, String kind, boolean everyReader) {
+    Result topics(Collection<LogEnd> ends, Map<String, String> listed, boolean everyReader) {
         Map<String, List<Judged>> readers = readers();
         List<Found> unused = new ArrayList<>();
         int judged = 0;
         int notKnown = 0;
         for (LogEnd end : ends) {
-            if (own.test(end.topic())) {
+            String id = listed.get(end.topic());
+            if (id == null || own.test(end.topic())) {
                 continue;
             }
             judged++;
@@ -92,7 +96,7 @@ record UnusedEvidence(
                 notKnown++;
             } else if (of.verdict() == Verdict.UNUSED) {
                 // How many records are left is not read here: retention may have removed them all.
-                unused.add(new Found(end.topic(), kind, end.written() == 0 ? 0L : null, of.since(), of.everUsed()));
+                unused.add(new Found(id, end.topic(), end.written() == 0 ? 0L : null, of.since(), of.everUsed()));
             }
         }
         return Result.of(unused, judged, notKnown);
@@ -118,6 +122,15 @@ record UnusedEvidence(
             }
         }
         return readers;
+    }
+
+    private static @Nullable String id(Totals row) {
+        if (row.kind() == null || row.kind().isBlank()) {
+            return null;
+        }
+        return row.path() == null
+                ? ResourceId.of(row.kind(), row.subscription()).format()
+                : row.kind() + "/" + row.path();
     }
 
     private static @Nullable Long waiting(List<Totals> rows) {

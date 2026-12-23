@@ -12027,8 +12027,8 @@ export interface components {
             gaps?: components["schemas"]["ListGap"][];
         };
         UnusedItemView: {
+            id?: string | null;
             name: string;
-            kind: string;
             /** Format: int64 */
             waiting?: number | null;
             /** Format: date-time */

@@ -27,12 +27,13 @@ public final class UnusedViews {
             @Schema(requiredMode = REQUIRED) List<UnusedItemView> unused) {}
 
     /**
+     * @param id its canonical id, or null when that is not known
      * @param waiting the messages still in it, or null when that is not known
      * @param since its last use; where {@code everUsed} is false, the start of the watch instead
      */
     public record UnusedItemView(
+            @Schema(nullable = true) String id,
             @Schema(requiredMode = REQUIRED) String name,
-            @Schema(requiredMode = REQUIRED) String kind,
             @Schema(nullable = true) Long waiting,
             @Schema(requiredMode = REQUIRED) Instant since,
             @Schema(requiredMode = REQUIRED) boolean everUsed) {}

@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.unused;
 
 import io.github.sudoitir.openbroker.model.ResourceClass;
+import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.unused.UnusedEvidence.Result;
 import io.github.sudoitir.rahdar.feature.unused.web.UnusedViews.UnusedItemView;
 import io.github.sudoitir.rahdar.feature.unused.web.UnusedViews.UnusedView;
@@ -13,6 +14,8 @@ import io.github.sudoitir.rahdar.platform.broker.ReservedNames;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
+import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
+import io.github.sudoitir.rahdar.platform.scrape.DestinationNames.Name;
 import io.github.sudoitir.rahdar.platform.scrape.LastUse;
 import io.github.sudoitir.rahdar.platform.scrape.LogEnds;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
@@ -28,6 +31,7 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -44,8 +48,6 @@ public class UnusedService {
     /** How far back a last use is looked for. */
     private static final Duration BACK = Duration.ofDays(90);
 
-    private static final String TOPIC = "topic";
-
     /** @param at when it was worked out */
     record Answer(Instant at, Result result) {}
 
@@ -55,6 +57,7 @@ public class UnusedService {
     private final QueueSnapshots snapshots;
     private final LastUse lastUse;
     private final LogEnds logEnds;
+    private final DestinationNames names;
     private final QuietMarks marks;
     private final UnattendedQueues unattended;
     private final ListGaps gaps;
@@ -72,7 +75,7 @@ public class UnusedService {
                 result.judged(),
                 result.notKnown(),
                 result.unused().stream()
-                        .map(f -> new UnusedItemView(f.name(), f.kind(), f.waiting(), f.since(), f.everUsed()))
+                        .map(f -> new UnusedItemView(f.id(), f.name(), f.waiting(), f.since(), f.everUsed()))
                         .toList());
     }
 
@@ -83,6 +86,12 @@ public class UnusedService {
         Instant now = clock.instant();
         answers.values().removeIf(a -> !a.at().plus(KEPT).isAfter(now));
         return answers.computeIfAbsent(clusterId, id -> new Answer(now, judge(id, now)));
+    }
+
+    private Map<String, String> listed(UUID clusterId) {
+        return names.ofCluster(clusterId).stream()
+                .collect(Collectors.toMap(
+                        Name::name, n -> ResourceId.of(n.kind(), n.name()).format(), (a, _) -> a));
     }
 
     private Result judge(UUID clusterId, Instant now) {
@@ -103,6 +112,6 @@ public class UnusedService {
         }
         boolean everyReader =
                 !gaps.any(clusterId, ListVisibility.READERS) && !gaps.any(clusterId, ResourceClass.SUBSCRIPTION.name());
-        return evidence.topics(logEnds.ofCluster(clusterId), TOPIC, everyReader);
+        return evidence.topics(logEnds.ofCluster(clusterId), listed(clusterId), everyReader);
     }
 }

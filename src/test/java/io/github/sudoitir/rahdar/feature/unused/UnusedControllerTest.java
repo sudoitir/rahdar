@@ -61,6 +61,9 @@ class UnusedControllerTest extends PostgresIntegrationTest {
                 INSERT INTO log_end (watched_since, read_at, listed_at, moved_at, ends, topic, cluster_id)
                 VALUES (now() - make_interval(days => ?), now(), now(), now() - make_interval(days => ?), ARRAY[?::bigint],
                         ?, ?)""", watchedDays, movedDays, end, name, kafka);
+        jdbc.update("""
+                INSERT INTO destination_name (read_at, name, kind, kind_label, cluster_id)
+                VALUES (now(), ?, 'kafka.topic', 'Topic', ?)""", name, kafka);
     }
 
     @Test
@@ -78,6 +81,7 @@ class UnusedControllerTest extends PostgresIntegrationTest {
                 .andExpect(jsonPath("$.notKnown").value(1))
                 .andExpect(jsonPath("$.unused.length()").value(2))
                 .andExpect(jsonPath("$.unused[0].name").value("invoices.old"))
+                .andExpect(jsonPath("$.unused[0].id").value("kafka.topic/invoices.old"))
                 .andExpect(jsonPath("$.unused[0].everUsed").value(true))
                 .andExpect(jsonPath("$.unused[0].waiting").doesNotExist())
                 .andExpect(jsonPath("$.unused[1].name").value("never.written"))

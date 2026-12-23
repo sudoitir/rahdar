@@ -61264,10 +61264,10 @@
       "UnusedItemView" : {
         "type" : "object",
         "properties" : {
-          "name" : {
-            "type" : "string"
+          "id" : {
+            "type" : [ "string", "null" ]
           },
-          "kind" : {
+          "name" : {
             "type" : "string"
           },
           "waiting" : {
@@ -61282,7 +61282,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "everUsed", "kind", "name", "since" ]
+        "required" : [ "everUsed", "name", "since" ]
       },
       "UnusedView" : {
         "type" : "object",
