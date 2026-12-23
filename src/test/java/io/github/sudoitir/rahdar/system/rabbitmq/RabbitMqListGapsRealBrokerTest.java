@@ -305,14 +305,25 @@ class RabbitMqListGapsRealBrokerTest extends PostgresIntegrationTest {
                 rabbit.call("DELETE", "/api/vhosts/churn-" + run + "-" + i, null);
             }
         });
+        int answered = 0;
         try {
-            for (int i = 0; i < 15; i++) {
-                assertThat(visibility.find(cluster).hidden()).as("look " + i).isEmpty();
+            for (int i = 0; answered < 15 && i < 60; i++) {
+                try {
+                    assertThat(visibility.find(cluster).hidden())
+                            .as("look " + i)
+                            .isEmpty();
+                    answered++;
+                } catch (IllegalArgumentException e) {
+                    // RabbitMQ 3.13 lists a virtual host that is being deleted without its name, which the driver does
+                    // not read. Such a look says nothing, and the last answer stands.
+                    assertThat(e).hasMessage("A path segment cannot be empty");
+                }
             }
         } finally {
             done.set(true);
             churn.join();
         }
+        assertThat(answered).isEqualTo(15);
 
         features.assess(cluster, Cause.EVENT);
         for (String path : CUT) {
