@@ -71,12 +71,18 @@ const NAMES = [
   'Bulk retries over 10,000 messages',
 ];
 
+const SAYS = [
+  'Destructive changes, in production; waits 4 hours; with a second factor',
+  'Access changes; waits 1 day',
+  'Purges and moves from 1,000 messages; waits 8 hours',
+];
+
 const policies = (count: number): S['PolicyTakingOverView'][] =>
   Array.from({ length: count }, (_, i) => ({
     id: `0198c1a0-0000-7000-8000-0000000001${String(i).padStart(2, '0')}`,
     name: i < NAMES.length ? NAMES[i] : `${NAMES[i % NAMES.length]} (${Math.floor(i / NAMES.length) + 1})`,
     version: 1,
-    says: '',
+    says: SAYS[i % SAYS.length],
   }));
 
 const requests = (count: number): S['CancelledRequestView'][] =>
@@ -94,20 +100,34 @@ const TAKEOVER: S['PluginApprovalsView'] = {
   needsConfirmation: false,
   policies: policies(3),
   notTaken: [],
-  given: [],
+  given: [{ roleId: 'r-on-call', role: 'On call', permission: 'approval:decide' }],
   grants: [],
   takenBack: [],
   openRequests: requests(2),
   obstacles: [],
-  noticeRoutes: [{ channelId: '0198c1a0-0000-7000-8000-000000000301', channel: 'on-call', says: '' }],
   handedOverAt: AT,
   handedOverBy: 'nadia.rahimi',
+  noticeRoutes: [
+    {
+      channelId: 'ch-on-call',
+      channel: 'on-call',
+      says: 'when a request is requested; what is asked, by whom and where',
+    },
+  ],
 };
 
 function removal(state: string): S['PluginApprovalsView'] {
   switch (state) {
     case 'nothing':
-      return { ...TAKEOVER, needsConfirmation: true, policies: [], handedOverAt: null, handedOverBy: null };
+      return {
+        ...TAKEOVER,
+        needsConfirmation: true,
+        policies: [],
+        given: [],
+        noticeRoutes: [],
+        handedOverAt: null,
+        handedOverBy: null,
+      };
     case 'partly':
       return {
         ...TAKEOVER,

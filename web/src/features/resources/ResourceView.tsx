@@ -16,7 +16,7 @@ import {
   type ProducerView,
   type ChannelView,
 } from './api.ts';
-import { type PagedView, type ResourceParams } from '../../kernel/api/paging.ts';
+import { type ListGap, type PagedView, type ResourceParams } from '../../kernel/api/paging.ts';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -24,7 +24,7 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Pager } from '../../ui/Pager.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
-import { useCluster } from '../clusters/index.ts';
+import { ClusterListGaps, ShortListEmpty, useCluster } from '../clusters/index.ts';
 import { resourceColumns, type ColumnDeps } from './columns.tsx';
 import { ResourceActions } from '../../kernel/actions/ResourceActions.tsx';
 import type { ActionKind, ActionTargets } from '../../kernel/actions/types.ts';
@@ -82,7 +82,7 @@ const CONFIG: {
     rowKey: (r) => `${r.nodeId}:${r.name}`,
     filter: 'Destination name',
     noun: 'destination',
-    summary: 'Every destination with its subscriptions and messages, read live from each node.',
+    summary: 'Destinations with their subscriptions and messages, read live from each node.',
     about:
       'A destination is a named place that producers send to; the broker routes each message to the subscriptions bound to it. One appears when a subscription is created or a producer first sends to it.',
     menu: {
@@ -97,7 +97,7 @@ const CONFIG: {
     rowKey: (r) => `${r.nodeId}:${r.id}`,
     filter: 'Subscription name or channel id',
     noun: 'consumer',
-    summary: 'Every consumer attached to a subscription, read live from each node.',
+    summary: 'Consumers attached to a subscription, read live from each node.',
     about:
       'A consumer is a client attached to a subscription and receiving its messages. There are none while no client is attached; one appears as soon as a client attaches.',
     menu: {
@@ -119,7 +119,7 @@ const CONFIG: {
     rowKey: (r) => `${r.nodeId}:${r.id}`,
     filter: 'Channel id, connection id or user',
     noun: 'channel',
-    summary: 'Every client channel, read live from each node.',
+    summary: 'Client channels, read live from each node.',
     about:
       "A channel is a client's unit of work on a connection; it owns that client's producers and consumers. There are none while no client is connected; one appears when a client opens a channel.",
     menu: {
@@ -140,7 +140,7 @@ const CONFIG: {
     rowKey: (r) => `${r.nodeId}:${r.id}`,
     filter: 'Remote address, client id or connection id',
     noun: 'connection',
-    summary: 'Every client connection, read live from each node.',
+    summary: 'Client connections, read live from each node.',
     about:
       "A connection is a client's network link to a broker node. There are none while no client is connected; one appears when a client connects to a node's acceptor.",
     menu: {
@@ -160,7 +160,7 @@ const CONFIG: {
     rowKey: (r) => `${r.nodeId}:${r.id}`,
     filter: 'Destination, producer name or channel id',
     noun: 'producer',
-    summary: 'Every producer sending to a destination, read live from each node.',
+    summary: 'Producers sending to a destination, read live from each node.',
     about:
       "A producer is a client's sender to a destination. There are none while no client holds one open; one appears when a client creates a producer on a channel.",
     menu: {
@@ -190,6 +190,7 @@ function useUnreachableNodes(clusterId: string): string[] {
 /** Why the grid is empty: the filter, nodes that did not answer, or genuinely nothing right now. */
 function ResourceEmpty({
   noun,
+  gaps,
   about,
   filterText,
   unreachable,
@@ -198,6 +199,7 @@ function ResourceEmpty({
   onClearFilter,
 }: Readonly<{
   noun: string;
+  gaps: readonly ListGap[];
   about: string;
   filterText: string;
   unreachable: string[];
@@ -217,6 +219,10 @@ function ResourceEmpty({
         onClearFilters={onClearFilter}
       />
     );
+  }
+  if (gaps.length > 0 && reach !== 'none') {
+    const title = reach === 'teams' ? `No ${nouns} in your teams on this cluster` : undefined;
+    return <ShortListEmpty gaps={gaps} nouns={nouns} title={title} />;
   }
   if (unreachable.length > 0) {
     return (
@@ -343,6 +349,7 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
 
   const rows = query.data?.data ?? [];
   const total = query.data?.count ?? 0;
+  const gaps = query.data?.gaps ?? [];
 
   return (
     <Page fill>
@@ -392,6 +399,7 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
         }
       />
 
+      <ClusterListGaps clusterId={clusterId} gaps={gaps} empty={rows.length === 0 && !search.q} />
       <DataTable
         label={title}
         storageKey={`resources.${kind}`}
@@ -405,19 +413,21 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
         rowKey={config.rowKey}
         toolbar={{
           // Not before the first page lands: "No destinations" while loading would claim there are none.
-          end: query.data ? (
-            <Pager
-              page={page}
-              pageSize={PAGE_SIZE}
-              total={total}
-              onChange={setPage}
-              label={
-                kindLabel
-                  ? `${inSentence(kindLabel.plural)}${nodeCount > 1 ? ' (rows, one per broker)' : ''}`
-                  : `${config.noun}s`
-              }
-            />
-          ) : undefined,
+          // Nor when the list may be short: none that can be seen is not none.
+          end:
+            query.data && (total > 0 || gaps.length === 0) ? (
+              <Pager
+                page={page}
+                pageSize={PAGE_SIZE}
+                total={total}
+                onChange={setPage}
+                label={
+                  kindLabel
+                    ? `${inSentence(kindLabel.plural)}${nodeCount > 1 ? ' (rows, one per broker)' : ''}`
+                    : `${config.noun}s`
+                }
+              />
+            ) : undefined,
         }}
         rowMenu={{
           label: config.menu.label,
@@ -433,6 +443,7 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
         empty={
           <ResourceEmpty
             noun={noun}
+            gaps={gaps}
             about={
               kindLabel ? `A ${noun} is a destination on this cluster. Create one with ${createName}.` : config.about
             }

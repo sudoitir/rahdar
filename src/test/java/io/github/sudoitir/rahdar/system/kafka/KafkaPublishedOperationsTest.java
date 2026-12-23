@@ -34,7 +34,19 @@ class KafkaPublishedOperationsTest {
     void aTopicDeletePinsTheGroupsAndRecordsItsPreviewCounted() {
         when(topics.previewDelete(CLUSTER, "orders"))
                 .thenReturn(new PreviewView(
-                        "orders", "etag-1", "print-1", null, List.of("billing"), 9L, "EXACT", 3, 1, 3, 100, false));
+                        "orders",
+                        "etag-1",
+                        "print-1",
+                        null,
+                        List.of("billing"),
+                        9L,
+                        "EXACT",
+                        3,
+                        1,
+                        3,
+                        100,
+                        false,
+                        List.of()));
 
         assertThat(published.publishedTopicDelete(topics, guard).resolve(new TopicDeleteInput(CLUSTER, "orders", null)))
                 .isEqualTo(new DeleteParams(CLUSTER, "orders", "etag-1", "print-1", false));

@@ -13,6 +13,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef;
 import io.github.sudoitir.rahdar.kernel.plugin.ClusterFeatureDef.Requirement;
@@ -21,7 +22,11 @@ import io.github.sudoitir.rahdar.kernel.plugin.FeatureRegistry;
 import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
+import io.github.sudoitir.rahdar.platform.broker.ListVisibility;
+import io.github.sudoitir.rahdar.platform.broker.ListVisibility.Hidden;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureService.Cause;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Look;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Stored;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.CapabilityFact;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
@@ -58,6 +63,7 @@ class ClusterFeatureServiceTest {
     private final SseHub hub = mock(SseHub.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-12T10:00:00Z"), ZoneOffset.UTC);
     private final RahdarBus bus = mock(RahdarBus.class);
+    private final SystemExtensions extensions = mock(SystemExtensions.class);
     private ClusterFeatureService service;
 
     @BeforeEach
@@ -71,7 +77,7 @@ class ClusterFeatureServiceTest {
         when(registry.enabled()).thenReturn(List.of(module));
         when(ownership.owns(cluster)).thenReturn(true);
         service = new ClusterFeatureService(
-                registry, store, facts, ownership, mock(CapabilityAssessments.class), hub, bus, clock);
+                registry, store, facts, ownership, mock(CapabilityAssessments.class), hub, bus, extensions, clock);
     }
 
     @Test
@@ -89,7 +95,7 @@ class ClusterFeatureServiceTest {
             assertThat(entry.state()).isEqualTo(FeatureState.UNAVAILABLE);
             assertThat(entry.reason()).isEqualTo("r");
         });
-        verify(store, never()).save(any(), any(), any());
+        verify(store, never()).save(any(), any(), any(), any());
         verify(facts, never()).live(any());
     }
 
@@ -117,7 +123,7 @@ class ClusterFeatureServiceTest {
     @SuppressWarnings("unchecked")
     private List<Entry> saved() {
         ArgumentCaptor<List<Entry>> captor = ArgumentCaptor.forClass(List.class);
-        verify(store).save(eq(cluster), captor.capture(), any());
+        verify(store).save(eq(cluster), captor.capture(), any(), any());
         return captor.getValue();
     }
 
@@ -125,7 +131,7 @@ class ClusterFeatureServiceTest {
     void aPeriodicDowngradeIsHeldUntilTheNextOneAgrees() {
         storedLedger(FeatureState.AVAILABLE, false);
         reads(FeatureState.UNAVAILABLE, true);
-        when(store.save(eq(cluster), any(), any())).thenReturn(false);
+        when(store.save(eq(cluster), any(), any(), any())).thenReturn(false);
 
         service.assess(cluster, Cause.PERIODIC);
         assertThat(saved().getFirst().state()).isEqualTo(FeatureState.AVAILABLE);
@@ -154,7 +160,7 @@ class ClusterFeatureServiceTest {
     @Test
     void anEventThatArrivesDuringAPassRunsOneMorePassWhenItEnds() {
         storedLedger(FeatureState.AVAILABLE, false);
-        when(store.save(eq(cluster), any(), any())).thenReturn(false);
+        when(store.save(eq(cluster), any(), any(), any())).thenReturn(false);
         java.util.concurrent.atomic.AtomicInteger reads = new java.util.concurrent.atomic.AtomicInteger();
         when(facts.live(cluster)).thenAnswer(call -> {
             if (reads.getAndIncrement() == 0) {
@@ -173,7 +179,7 @@ class ClusterFeatureServiceTest {
     void anEventDowngradeAppliesAtOnce() {
         storedLedger(FeatureState.AVAILABLE, false);
         reads(FeatureState.UNAVAILABLE, true);
-        when(store.save(eq(cluster), any(), any())).thenReturn(true);
+        when(store.save(eq(cluster), any(), any(), any())).thenReturn(true);
 
         service.assess(cluster, Cause.EVENT);
 
@@ -185,7 +191,7 @@ class ClusterFeatureServiceTest {
     void anUpgradeAppliesAtOnceEvenWhenPeriodic() {
         storedLedger(FeatureState.UNAVAILABLE, false);
         reads(FeatureState.AVAILABLE, true);
-        when(store.save(eq(cluster), any(), any())).thenReturn(true);
+        when(store.save(eq(cluster), any(), any(), any())).thenReturn(true);
 
         service.assess(cluster, Cause.PERIODIC);
 
@@ -200,7 +206,7 @@ class ClusterFeatureServiceTest {
 
         service.assess(cluster, Cause.EVENT);
 
-        verify(store, never()).save(any(), any(), any());
+        verify(store, never()).save(any(), any(), any(), any());
         verify(store).markStale(cluster);
         verify(hub).publish(cluster, "features");
     }
@@ -209,7 +215,7 @@ class ClusterFeatureServiceTest {
     void aChangeThatMovesNoRevisionTellsNobody() {
         storedLedger(FeatureState.AVAILABLE, false);
         reads(FeatureState.AVAILABLE, true);
-        when(store.save(eq(cluster), any(), any())).thenReturn(false);
+        when(store.save(eq(cluster), any(), any(), any())).thenReturn(false);
 
         service.assess(cluster, Cause.PERIODIC);
 
@@ -229,7 +235,7 @@ class ClusterFeatureServiceTest {
     void aPeriodicTickWaitsAMinute() {
         storedLedger(FeatureState.AVAILABLE, false);
         reads(FeatureState.AVAILABLE, true);
-        when(store.save(eq(cluster), any(), any())).thenReturn(false);
+        when(store.save(eq(cluster), any(), any(), any())).thenReturn(false);
 
         service.tick(cluster);
         service.tick(cluster);
@@ -347,5 +353,49 @@ class ClusterFeatureServiceTest {
         Entry entry = FeatureLedger.evaluate(List.of(routing), factsWith(null)).getFirst();
         when(store.load(cluster)).thenReturn(Optional.of(new Stored(1, Instant.now(), false, List.of(entry))));
         assertThatThrownBy(() -> service.require(cluster, "routing")).isInstanceOf(NotFoundException.class);
+    }
+
+    private final ListVisibility visibility = mock(ListVisibility.class);
+
+    private void hasListVisibility(List<Hidden> hidden) {
+        when(extensions.forCluster(cluster, ListVisibility.class)).thenReturn(Optional.of(visibility));
+        when(visibility.find(cluster)).thenReturn(hidden);
+        when(store.account(cluster)).thenReturn("digest");
+        storedLedger(FeatureState.AVAILABLE, false);
+        reads(FeatureState.AVAILABLE, true);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<Optional<Look>> looks() {
+        ArgumentCaptor<Optional<Look>> captor = ArgumentCaptor.forClass(Optional.class);
+        verify(store, org.mockito.Mockito.atLeast(1)).save(eq(cluster), any(), captor.capture(), any());
+        return captor.getAllValues();
+    }
+
+    @Test
+    void whatTheListsLeaveOutIsAskedOnceInAWhileAndAtOnceAfterAChange() {
+        Hidden topics = new Hidden(List.of("DESTINATION"), ListGap.missing("Some topics"));
+        hasListVisibility(List.of(topics));
+
+        service.assess(cluster, Cause.PERIODIC);
+        service.assess(cluster, Cause.PERIODIC);
+        service.assess(cluster, Cause.EVENT);
+
+        Optional<Look> found = Optional.of(new Look("digest", List.of(topics)));
+        assertThat(looks()).containsExactly(found, Optional.empty(), found);
+    }
+
+    @Test
+    void aClusterThatDoesNotSayWhatItLeavesOutKeepsTheLastAnswerAndIsAskedAgain() {
+        hasListVisibility(List.of());
+        service.assess(cluster, Cause.PERIODIC);
+        when(visibility.find(cluster)).thenThrow(new IllegalStateException("no answer"));
+
+        service.assess(cluster, Cause.EVENT);
+        service.assess(cluster, Cause.PERIODIC);
+
+        assertThat(looks())
+                .containsExactly(Optional.of(new Look("digest", List.of())), Optional.empty(), Optional.empty());
+        verify(visibility, times(3)).find(cluster);
     }
 }

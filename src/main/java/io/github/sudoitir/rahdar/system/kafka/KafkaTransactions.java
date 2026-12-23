@@ -15,6 +15,7 @@ import io.github.sudoitir.rahdar.kernel.core.CursorPage;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.AbortPreview;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.BlockedPartition;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TransactionRow;
@@ -32,6 +33,7 @@ public class KafkaTransactions {
 
     private final BrokerGateway gateway;
     private final ClusterAccessGuard access;
+    private final ListGaps gaps;
 
     public CursorPage<TransactionRow> list(UUID clusterId, String cursor, Integer size) {
         int pageSize = CursorPage.size(size);
@@ -43,9 +45,10 @@ public class KafkaTransactions {
         ResourcePage page = KafkaGroups.read(gateway.cluster(clusterId), query);
         Instant now = Instant.now();
         return CursorPage.of(
-                page.items().stream().map(t -> row(t, now)).toList(),
-                pageSize,
-                page.continueToken().orElse(null));
+                        page.items().stream().map(t -> row(t, now)).toList(),
+                        pageSize,
+                        page.continueToken().orElse(null))
+                .withGaps(gaps.of(clusterId, KafkaKinds.TRANSACTIONAL_ID.value()));
     }
 
     /**

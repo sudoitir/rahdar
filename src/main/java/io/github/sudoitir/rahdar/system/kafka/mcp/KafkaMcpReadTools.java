@@ -188,7 +188,7 @@ public class KafkaMcpReadTools {
             CursorPage<HangingTransaction> found = hanging.find(id, topic, null, limit);
             boolean uncertain = found.data().stream().anyMatch(t -> t.verdict() != HangingVerdict.HANGING);
             return new TransactionListing(
-                    CursorPage.of(missed, open.pageSize(), null),
+                    CursorPage.of(missed, open.pageSize(), null).withGaps(open.gaps()),
                     found,
                     "open: transactions the coordinator has missed (still open past their timeout and cleanup);"
                             + " hanging: open on a partition and unknown to the coordinator. Abort either with"

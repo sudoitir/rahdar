@@ -78,7 +78,7 @@ class TruncateGatedOperations {
             @Override
             public Effect estimate(TruncateParams p) {
                 Reach reach = truncates.reach(p);
-                return new Effect(reach.records(), "records", reach.stateKey(), null);
+                return new Effect(reach.records(), "records", reach.stateKey(), reach.note());
             }
 
             @Override
