@@ -1,7 +1,7 @@
 ---
 title: "配置检查"
-seoTitle: "Kafka 与 Artemis 配置检查 | Rahdar"
-description: "Rahdar 检查每个 Kafka 和 Artemis 集群中会造成数据丢失或停机的设置，展示读取到的内容，并给出每一项的修复方法。"
+seoTitle: "Kafka、RabbitMQ 与 ActiveMQ 配置检查 | Rahdar"
+description: "Rahdar 检查每个 Kafka、RabbitMQ、Artemis 和 ActiveMQ 集群中会造成数据丢失或停机的设置，展示读取到的内容，并给出每一项的修复方法。"
 ---
 
 # 配置检查（Setup review） {#setup-review}
@@ -15,8 +15,10 @@ description: "Rahdar 检查每个 Kafka 和 Artemis 集群中会造成数据丢�
 - 修复方法，附可直接复制的配置。
 
 检查是只读的，每 15 分钟运行一次，你点击 **Review now** 时也会运行。
-在 Artemis 上，它对每个节点做**一次批量读取**；在 Kafka 上，它读取一次 broker 设置，
-并分页读取 topic 和分区。它从不向 broker 写入任何内容。
+在 Artemis 和 ActiveMQ Classic 上，它对每个节点做**一次批量读取**；在 Kafka 和 RabbitMQ 上，
+它分页读取 topic 和队列。它从不向 broker 写入任何内容。
+
+**Upgrade** 下的发现回答“我能升级吗？”：它们是下一个版本不再接受的内容。
 
 ## 在 Kafka 上 {#on-kafka}
 
@@ -27,9 +29,29 @@ description: "Rahdar 检查每个 Kafka 和 Artemis 集群中会造成数据丢�
 | 集群 | 本应一致的设置在各 broker 上不一致 |
 | 消息安全 | 因名称写错而自动创建的 topic |
 | 安全 | 没有 authorizer；listener 未启用 TLS |
+| Upgrade | 元数据保存在 ZooKeeper 中，而 Kafka 4 不再支持它 |
 
 Rahdar 连接所用的账号需要集群和 topic 上的 `DescribeConfigs` 权限。
 无权读取的内容会列为未评估。
+
+## 在 RabbitMQ 上 {#on-rabbitmq}
+
+| 方面 | 能发现什么 |
+|---|---|
+| 高可用 | 只有两个节点；只有一份副本的持久 classic 队列；成员少于三个的 quorum 队列 |
+| 集群 | 节点运行不同的版本 |
+| 安全 | `guest` 用户是管理员 |
+| Upgrade | 未启用的稳定 feature flag；仍保存在 Mnesia 中的元数据；正在使用的已弃用功能；既不持久也不独占的队列 |
+
+只有带 `administrator` 标签的账号才能看到用户。没有该标签时，这条规则会列为未评估。账号无权进入的 virtual host 中的队列不会被检查，检查结果会列出这些 virtual host。
+
+## 在 ActiveMQ Classic 上 {#on-activemq}
+
+| 方面 | 能发现什么 |
+|---|---|
+| 高可用 | 消息存储上没有备用 broker |
+| 持久化 | 消息只保存在内存中 |
+| 安全 | 未启用 TLS 的 connector |
 
 ## Artemis 最典型的问题：只有一对复制节点 {#the-classic-a-single-replication-pair}
 

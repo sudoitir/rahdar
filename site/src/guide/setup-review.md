@@ -1,7 +1,7 @@
 ---
 title: Setup review
-seoTitle: "Kafka and Artemis configuration review | Rahdar"
-description: "Rahdar checks each Kafka and Artemis cluster for the settings that cost data or uptime, shows what it read, and gives the fix for each one."
+seoTitle: "Kafka, RabbitMQ and ActiveMQ setup review | Rahdar"
+description: "Rahdar checks each Kafka, RabbitMQ, Artemis and ActiveMQ cluster for the settings that cost data or uptime, shows what it read, and gives the fix for each one."
 ---
 
 # Setup review
@@ -15,8 +15,10 @@ shows every finding with:
 - the fix, as configuration you can copy.
 
 The review is read-only. It runs every 15 minutes, and whenever you press **Review now**. On
-Artemis it makes **one batched read per node**; on Kafka it reads the brokers’ settings once and
-the topics and partitions in pages. It never writes to a broker.
+Artemis and ActiveMQ Classic it makes **one batched read per node**; on Kafka and RabbitMQ it
+reads topics and queues in pages. It never writes to a broker.
+
+Findings under **Upgrade** answer “can I upgrade?”: they are what the next release no longer takes.
 
 ## On Kafka {#on-kafka}
 
@@ -27,9 +29,31 @@ the topics and partitions in pages. It never writes to a broker.
 | Clustering | Brokers that disagree on settings that should be the same |
 | Message safety | Topics created by a mistyped name |
 | Security | No authorizer; listeners without TLS |
+| Upgrade | Metadata in ZooKeeper, which Kafka 4 does not have |
 
 The account Rahdar connects with needs `DescribeConfigs` on the cluster and on the topics. What
 it may not read is listed as not assessed.
+
+## On RabbitMQ {#on-rabbitmq}
+
+| Area | What it finds |
+|---|---|
+| High availability | Two nodes; durable classic queues with one copy; quorum queues with fewer than three members |
+| Clustering | Nodes on different releases |
+| Security | The `guest` user as an administrator |
+| Upgrade | Stable feature flags that are off; metadata still in Mnesia; deprecated features in use; queues that are neither durable nor exclusive |
+
+The users are visible only to an account with the `administrator` tag. Without it that rule is listed
+as not assessed. Queues in a virtual host that the account may not enter are not reviewed; the review names
+those hosts.
+
+## On ActiveMQ Classic {#on-activemq}
+
+| Area | What it finds |
+|---|---|
+| High availability | A broker without a standby on its message store |
+| Durability | Messages kept in memory only |
+| Security | Connectors without TLS |
 
 ## The Artemis classic: a single replication pair {#the-classic-a-single-replication-pair}
 

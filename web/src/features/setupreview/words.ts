@@ -7,6 +7,7 @@ export const CATEGORY_LABELS: Record<string, string> = {
   DURABILITY: 'Durability',
   MESSAGE_SAFETY: 'Message safety',
   SECURITY: 'Security',
+  UPGRADE: 'Upgrade',
 };
 
 export const SEVERITY_WORDS: Record<string, string> = {

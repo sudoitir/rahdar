@@ -5,6 +5,7 @@ import io.github.sudoitir.openbroker.kafka.admin.KafkaKinds;
 import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourcePage;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
+import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.SetupChecks;
@@ -16,6 +17,7 @@ import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -38,6 +40,8 @@ class KafkaSetupChecks implements SetupChecks {
 
     private static final int PAGE = 1000;
     private static final String CLUSTER_DEFAULT = "*";
+    private static final String CLUSTER_MODE = "kafka.cluster_mode";
+    private static final Set<String> MODES = Set.of("kraft", "zookeeper");
 
     private final BrokerGateway gateway;
 
@@ -57,6 +61,7 @@ class KafkaSetupChecks implements SetupChecks {
         Map<String, Map<String, String>> byBroker = part(Read.SETTINGS, unread, () -> brokerSettings(clusterId));
         List<Topic> topics = part(Read.TOPICS, unread, () -> topics(clusterId));
         List<Partition> partitions = part(Read.PARTITIONS, unread, () -> partitions(clusterId));
+        Boolean kraft = part(Read.MODE, unread, () -> kraft(clusterId));
 
         List<Node> reviewed = new ArrayList<>();
         Map<String, Map<String, String>> byName = byBroker == null ? null : new TreeMap<>();
@@ -75,7 +80,8 @@ class KafkaSetupChecks implements SetupChecks {
         }
         Set<Integer> known = known(byBroker, partitions);
         int brokers = known.isEmpty() ? nodes.size() : known.size();
-        KafkaSetupRules.Result result = KafkaSetupRules.evaluate(new Read(brokers, topics, partitions, byName, unread));
+        KafkaSetupRules.Result result =
+                KafkaSetupRules.evaluate(new Read(brokers, kraft, topics, partitions, byName, unread));
         return new Reviewed(
                 reviewed,
                 result.findings(),
@@ -125,6 +131,17 @@ class KafkaSetupChecks implements SetupChecks {
             unread.put(name, e.getMessage() == null ? e.status().name() : e.getMessage());
             return null;
         }
+    }
+
+    /** Null when it is not known how the cluster keeps its metadata, such as while its controllers do not answer. */
+    private @Nullable Boolean kraft(UUID clusterId) {
+        return gateway.cluster(clusterId).nodes().describe(Scope.whole()).value().stream()
+                .flatMap(node -> node.attributes().raw(CLUSTER_MODE).stream())
+                .map(mode -> String.valueOf(mode).toLowerCase(Locale.ROOT))
+                .filter(MODES::contains)
+                .map("kraft"::equals)
+                .findFirst()
+                .orElse(null);
     }
 
     private Map<String, Map<String, String>> brokerSettings(UUID clusterId) {

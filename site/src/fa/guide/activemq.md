@@ -22,7 +22,7 @@ description: "مدیریت broker یا جفت ActiveMQ Classic: گره‌ی در
 
 destinationها و durable subscriptionها، مرور، ارسال، جابه‌جایی، کپی و حذف پیام، dead letterها، کار گروهی روی چند صف و انتقال پیام، هرکدام با پیش‌نمایش و ثبت در audit. Classic از ابتدای صف تا `maxBrowsePageSize` مرور می‌کند: وقتی صف بلندتر است، صفحه می‌گوید یک پنجره را نشان می‌دهد، تنظیم را نام می‌برد و شمارش کل دقیق می‌ماند.
 
-آنچه Classic نمی‌تواند نشان داده نمی‌شود و **Supported features** آن را با دلیلش فهرست می‌کند: منقضی کردن دستی پیام، صفر کردن شمارنده‌ها، تنظیمات صف، tapها، routing، request-reply، Message search، پیکربندی broker و setup review.
+آنچه Classic نمی‌تواند نشان داده نمی‌شود و **Supported features** آن را با دلیلش فهرست می‌کند: منقضی کردن دستی پیام، صفر کردن شمارنده‌ها، تنظیمات صف، tapها، routing، request-reply، Message search و پیکربندی broker.
 
 ## جست‌وجوی پیام و capture {#message-search-and-capture}
 
