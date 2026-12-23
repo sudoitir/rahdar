@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.setupreview;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -70,8 +71,52 @@ class SetupReviewStoreTest {
         verify(findings, never()).delete(any());
     }
 
+    @Test
+    void aFindingThatIsFoundElsewhereKeepsWhatIsKnownOfAPlaceThatCannotBeRead() {
+        SetupFindingEntity row = earlier("down");
+
+        store.persist(CLUSTER, found("up", Set.of("down")), NOW, 1);
+        assertThat(places(row)).containsExactly("up", "down");
+
+        // "up" is repaired while "down" still does not answer.
+        store.persist(CLUSTER, nothingFound(Set.of(), Set.of("down")), NOW, 1);
+        verify(findings, never()).delete(any());
+
+        store.persist(CLUSTER, found("up", Set.of()), NOW, 1);
+        assertThat(places(row)).containsExactly("up");
+    }
+
+    @Test
+    void aPlaceIsNotAnotherWhoseNameItBegins() {
+        SetupFindingEntity row = earlier("orders-eu");
+
+        store.persist(CLUSTER, nothingFound(Set.of(), Set.of("orders")), NOW, 1);
+
+        verify(findings).delete(row);
+    }
+
+    private List<String> places(SetupFindingEntity row) {
+        return mapper.readValue(row.getFinding(), SetupFinding.class).evidence().stream()
+                .map(Evidence::node)
+                .toList();
+    }
+
+    private SetupChecks.Reviewed found(String where, Set<String> unread) {
+        return new SetupChecks.Reviewed(
+                List.of(), List.of(finding(where)), List.of(), true, Set.of(SetupChecks.CLUSTER), Set.of(), unread);
+    }
+
     private SetupFindingEntity earlier(String where) {
-        SetupFinding finding = new SetupFinding(
+        SetupFinding finding = finding(where);
+        SetupFindingEntity row = new SetupFindingEntity(CLUSTER, "CODE", SetupChecks.CLUSTER, NOW);
+        row.seen("CRITICAL", "DURABILITY", mapper.writeValueAsString(finding), NOW);
+        when(findings.findByClusterId(CLUSTER)).thenReturn(List.of(row));
+        when(reviews.findById(CLUSTER)).thenReturn(Optional.empty());
+        return row;
+    }
+
+    private static SetupFinding finding(String where) {
+        return new SetupFinding(
                 "CODE",
                 SetupCategory.DURABILITY,
                 SetupSeverity.CRITICAL,
@@ -83,11 +128,6 @@ class SetupReviewStoreTest {
                 null,
                 List.of(),
                 false);
-        SetupFindingEntity row = new SetupFindingEntity(CLUSTER, "CODE", SetupChecks.CLUSTER, NOW);
-        row.seen("CRITICAL", "DURABILITY", mapper.writeValueAsString(finding), NOW);
-        when(findings.findByClusterId(CLUSTER)).thenReturn(List.of(row));
-        when(reviews.findById(CLUSTER)).thenReturn(Optional.empty());
-        return row;
     }
 
     private static SetupChecks.Reviewed nothingFound(Set<String> skipped, Set<String> unread) {
