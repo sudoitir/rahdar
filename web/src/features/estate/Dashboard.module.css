@@ -91,8 +91,15 @@
 
 .charts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  /* The first is never narrower than what a row of its list needs to say how it stands. */
+  grid-template-columns: minmax(27.25rem, 1fr) minmax(0, 1fr);
   gap: 1.5rem 3rem;
+}
+
+@container page (inline-size < 68rem) {
+  .charts {
+    column-gap: 1.5rem;
+  }
 }
 
 /* Two charts read against each other stand on one line, whichever of the headings takes a second one. */

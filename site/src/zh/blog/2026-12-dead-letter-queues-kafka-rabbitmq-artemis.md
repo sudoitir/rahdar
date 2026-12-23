@@ -73,7 +73,7 @@ Artemis 把规则放在 `broker.xml` 的 address settings 里，按地址或通�
 7. **先移动一小批。** 先 10 条，再 100 条，最后是剩下的全部。
 8. **记下是谁做的。** 留一条审计记录：什么被移动，从哪里，到哪里。
 
-![orders topic 的 Messages 页面：一个过滤框，按分区和偏移量浏览，以及列出分区、偏移量、时间、key、大小和 header 的记录表格](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/messages-light.webp)
+![从 offset 5 开始的一个 Kafka topic 的消息：读取它的消费组及各自的 lag，每条记录一行，包含键、分区、offset 和 JSON 正文的字段，列表旁边是所打开记录的完整正文。](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/messages-light.webp)
 
 这个页面就是用来在移动之前先浏览的。它按分区和偏移量显示记录，过滤条件作用于记录的 key、header 和正文。注意，它翻的一页是每个分区各自的下一个窗口，不是全局顺序，因为 Kafka 的偏移量只属于自己的分区。
 

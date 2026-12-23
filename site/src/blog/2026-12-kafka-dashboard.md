@@ -35,9 +35,9 @@ We build Rahdar, an open-source console for Kafka, RabbitMQ, ActiveMQ Classic an
 
 **What just changed?** Topic deletions, offset resets, configuration changes and who made them. When a cluster breaks right after a change, the change is the first suspect.
 
-![The Overview of a healthy Kafka cluster in Rahdar: nothing needs attention, the figures Kafka does not report named with the reason, the Kafka figures, recent changes and the three brokers](/blog/2026-12-kafka-dashboard/overview-kafka-light.webp)
+![The Overview of a Kafka cluster in the same layout: it opens with 3 topics that have one replica and what that risks, then what arrives, waits and leaves, the three brokers, and the groups without members.](/blog/2026-12-kafka-dashboard/overview-kafka-light.webp)
 
-In Rahdar, each cluster opens on an [Overview](/guide/cluster-overview) that answers those questions from top to bottom: Health, Needs attention, Key figures, Recent activity and Nodes. Offline partitions appear under Needs attention with their severity and since when. The Kafka row of key figures adds topics and partitions to the shared ones.
+In Rahdar, each cluster opens on an [Overview](/guide/cluster-overview) that answers those questions from top to bottom: what is wrong, how much waits and moves, what else needs you, and what happened. Offline partitions stand at the top, with since when. Topics and partitions are counted beside the consumers.
 
 ## What Kafka does not report {#what-kafka-does-not-report}
 
@@ -64,13 +64,13 @@ A few Kafka cases need the same honesty:
 
 A group's lag is the end of each partition minus the offset the group committed, summed. A partition the group never committed to has no lag to add, and the two numbers are read at different times. So Rahdar shows lag as **≈ 12 400** when it is an estimate, with the reason one click away and the partitions listed slowest first. A lag that cannot be read at all is **Unavailable**, never 0. The longer version is in [Your Kafka consumer lag is an estimate](/blog/2026-12-kafka-consumer-lag-is-an-estimate).
 
-![A Kafka consumer group in Rahdar: lag per topic and partition, the committed offset and the end of each partition, and the members with their assigned partitions](/blog/2026-12-kafka-dashboard/kafka-group-light.webp)
+![A Kafka consumer group's page: type, state, members, and every partition with its lag, committed offset and end offset, the slowest first.](/blog/2026-12-kafka-dashboard/kafka-group-light.webp)
 
 ## One dashboard for every cluster {#one-dashboard-for-every-cluster}
 
-Above the clusters sits the [Dashboard](/guide/dashboard): alerts firing, unreachable and degraded clusters, totals for backlog, in-flight messages, consumers and dead letters, then each cluster's row with a one-hour sparkline of messages added. Below them are the deepest backlogs and the stalled subscriptions across every cluster.
+Above the clusters sits the [Dashboard](/guide/dashboard): what is wrong right now, the backlogs that need someone, then one line for each cluster with what arrives, waits and leaves. Below them are the last hour in two charts, the other backlogs and what happened.
 
-![Rahdar's Dashboard: an Artemis cluster that needs attention shown in full with its cause, the healthy Kafka and RabbitMQ clusters compact, and below them the top backlogs and the stalled subscriptions](/blog/2026-12-kafka-dashboard/dashboard-clusters-light.webp)
+![Every cluster on one line, on Artemis, Kafka, RabbitMQ and ActiveMQ Classic: what arrives, what waits on one scale, what leaves and how many nodes answer, with 5 of 6 in red. Below, the charts, the other backlogs and what happened.](/blog/2026-12-kafka-dashboard/dashboard-clusters-light.webp)
 
 The Dashboard is read from what Rahdar's scrape already stored, so opening it never sends a request to a broker, however many people have it open. The cluster Overview sends nothing beyond the shared topology read. Both refresh every 15 seconds while the tab is visible.
 

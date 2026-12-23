@@ -126,7 +126,7 @@ Rahdar shows this per partition on one screen, and it is open source. A star on 
 
 Before you reset, you usually want to see how far behind the group is and which partitions are slow. The group's page lists every partition with its committed offset, the end offset and the lag:
 
-![A Kafka consumer group's page in Rahdar: state, members, and every partition with its committed offset, end offset and lag](/blog/2026-12-reset-kafka-consumer-group-offsets-safely/kafka-group-light.webp)
+![A Kafka consumer group's page: type, state, members, and every partition with its lag, committed offset and end offset, the slowest first.](/blog/2026-12-reset-kafka-consumer-group-offsets-safely/kafka-group-light.webp)
 
 Lag is itself a subtraction of two readings taken at different moments, so Rahdar marks it as an estimate. The reasons are in [Your Kafka consumer lag is an estimate](/blog/2026-12-kafka-consumer-lag-is-an-estimate), and they apply to the skip and re-read counts too: the end of a partition moves while you look at it.
 

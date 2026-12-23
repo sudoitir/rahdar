@@ -8,7 +8,7 @@ description: "用一条 SQL 查询跨所有你有权读取的 Kafka、RabbitMQ�
 
 Message search 用一条查询读取你有权读取的所有集群中的 Artemis 和 ActiveMQ Classic 队列、Kafka topic 和 RabbitMQ stream。消息索引和 capture 支持 Artemis、ActiveMQ Classic 和 RabbitMQ。完整列表见[各系统支持的功能](/zh/guide/supported-versions#features-by-system)。
 
-![同时搜索 Artemis、ActiveMQ Classic、Kafka 和 RabbitMQ 的 Message search：状态条里是每个集群的应答，下面是匹配消息随时间分布的直方图，以及带集群列的结果行](/img/readme/message-search-light.webp)
+![跨所有集群的 Message search：对所有名为 orders 的对象执行一次查询，显示每个集群的应答、按集群着色的匹配随时间分布，以及 Artemis 与 Kafka 的消息及其正文组成的同一个列表。](/img/readme/message-search-light.webp)
 
 运维人员真正要问的往往是：*“订单 4471 去哪了？”* broker 回答不了。Artemis 和 ActiveMQ 的选择器只能看到消息头和应用属性，**看不到消息体**，而且一次只作用于一个节点上的一个队列。Kafka 和 RabbitMQ 则完全没有过滤。Message search 用一条查询跨所有集群的所有队列回答它：
 

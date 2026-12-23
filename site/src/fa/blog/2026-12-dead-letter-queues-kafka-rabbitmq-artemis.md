@@ -73,7 +73,7 @@ Artemis قاعده را در address settingهای `broker.xml` می‌گذار�
 7. **اول یک دستهٔ کوچک ببرید.** ده پیام، بعد صد پیام، بعد بقیه.
 8. **ثبت کنید چه کسی این کار را کرد.** یک رکورد audit از اینکه چه چیزی، از کجا، به کجا رفت.
 
-![صفحهٔ Messages برای topic به نام orders: کادر فیلتر، مرور بر اساس partition و offset، و جدول رکوردها با partition، offset، زمان، key، اندازه و headerها](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/messages-light.webp)
+![پیام‌های یک topic در Kafka از offset 5: گروه‌هایی که آن را می‌خوانند با lag هرکدام، یک ردیف برای هر رکورد با کلید، partition، offset و فیلدهای بدنهٔ JSON آن، و کنار فهرست بدنهٔ کامل رکورد بازشده.](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/messages-light.webp)
 
 این صفحه برای همین مرور پیش از جابه‌جایی ساخته شده است. رکوردها را بر اساس partition و offset نشان می‌دهد و می‌شود روی key، headerها و بدنهٔ رکوردها فیلتر کرد. توجه کنید که هر صفحه از رکوردها پنجرهٔ بعدیِ هر partition است و یک ترتیب سراسری نیست، چون offset در Kafka مال همان partition است.
 

@@ -6,7 +6,7 @@ description: "ببینید کدام برنامه به کدام address پیام 
 
 # Flow {#flow}
 
-![The Flow page: totals across every path, the layers to show, and the graph of destinations and the subscriptions they route to, each route labelled with its rate](/img/readme/flow-light.webp)
+![صفحهٔ Flow یک کلاستر Artemis: لایه‌های قابل نمایش، و گرافی از producerها از راه destinationها تا subscriptionهایی که به آن‌ها مسیر می‌دهند، هر مسیر با نرخش و هر subscription بدون مصرف‌کننده به رنگ قرمز.](/img/readme/flow-light.webp)
 
 وسط یک حادثه، سؤال اپراتور به‌ندرت این است که «توی این صف چه چیزی هست». سؤال معمولاً این است: «چه کسی به اینجا می‌فرستد، پیام بعدش کجا می‌رود و چرا دارد روی هم تلنبار می‌شود؟» Artemis جواب هر بخش را در یک صفحه‌ی جدا می‌دهد: connectionها در یک فهرست، consumerها در فهرستی دیگر و divertها در `broker.xml`. تصویر کل مسیر را هیچ‌جا یکجا نمی‌بینید.
 

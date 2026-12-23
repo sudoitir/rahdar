@@ -8,7 +8,7 @@ description: Search the messages of every Kafka, RabbitMQ, ActiveMQ Classic and 
 
 Message search reads Kafka topics, RabbitMQ streams, ActiveMQ Classic queues and Artemis queues, across every cluster you may read, in one query. The message index and capture cover Artemis, ActiveMQ Classic and RabbitMQ. See [Features by system](/guide/supported-versions#features-by-system).
 
-![Message search over Artemis, ActiveMQ Classic, Kafka and RabbitMQ at once: each cluster's answer in the strip, a histogram of the matches over time, and the rows with their cluster](/img/readme/message-search-light.webp)
+![Message search across every cluster: one query over everything named orders, what each cluster answered, the matches over time in a colour for each cluster, and the messages of Artemis and Kafka in one list with their text.](/img/readme/message-search-light.webp)
 
 The question an operator arrives with is *"where did order 4471 go?"*. The brokers
 cannot answer it. An Artemis or ActiveMQ selector sees message headers and application

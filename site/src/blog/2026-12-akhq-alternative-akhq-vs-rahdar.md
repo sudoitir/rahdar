@@ -66,7 +66,7 @@ In Rahdar, nothing destructive runs from a single click. A consumer group's [off
 - where the approval gate is on, a second person approves before it runs, and the checks run again then;
 - the audit event is written before the broker call and finished with the outcome, with the offsets or estimates involved.
 
-![A Kafka topic's messages browsed in Rahdar from offset 5: each record's partition, offset, time, key, size, headers and body, under a SQL WHERE filter](/blog/2026-12-akhq-alternative-akhq-vs-rahdar/messages-light.webp)
+![The messages of a Kafka topic from offset 5: the groups that read it with their lag, one row for each record with its key, partition, offset and the fields of its JSON body, and beside the list the whole body of the open record.](/blog/2026-12-akhq-alternative-akhq-vs-rahdar/messages-light.webp)
 
 ### Numbers say how sure they are {#numbers-say-how-sure-they-are}
 
