@@ -17,7 +17,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * The chain as a store of the data lifecycle (ADR-0304). An entry is a copy of an audit record, so it has a retention of
+ * The chain as a store of the data lifecycle (ADR-0306). An entry is a copy of an audit record, so it has a retention of
  * its own and is not kept for ever by default. Entries go from the oldest on, and the hash the oldest one left links to is
  * kept, so the rest stays provable.
  *

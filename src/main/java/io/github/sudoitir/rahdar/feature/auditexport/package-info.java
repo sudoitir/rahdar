@@ -1,5 +1,5 @@
 /**
- * The audit trail made provable: a hash chain over its records, how far it has come, and its verification (ADR-0304).
+ * The audit trail made provable: a hash chain over its records, how far it has come, and its verification (ADR-0306).
  */
 @ApplicationModule(
         displayName = "Audit export",

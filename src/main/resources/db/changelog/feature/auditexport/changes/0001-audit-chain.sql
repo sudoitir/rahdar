@@ -1,6 +1,6 @@
 --liquibase formatted sql
 
--- The hash chain over the audit trail (ADR-0304).
+-- The hash chain over the audit trail (ADR-0306).
 --
 -- audit_chain_entry: seq is dense from 1, and hash = SHA-256(prev_hash || "\n" || body) in lower-case hex, so an entry
 -- that is changed, removed or put in between breaks every link after it. An EVENT holds one audit record in canonical

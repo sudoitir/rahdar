@@ -24,7 +24,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 /**
- * Verification of the audit chain, in the background and one at a time (ADR-0304). Asking for it stores a run; a job goes
+ * Verification of the audit chain, in the background and one at a time (ADR-0306). Asking for it stores a run; a job goes
  * on with it for some seconds at a time until it has read everything, so it neither fills a request nor the database.
  */
 @Service

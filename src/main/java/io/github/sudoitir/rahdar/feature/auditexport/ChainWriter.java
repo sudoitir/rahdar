@@ -22,7 +22,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * Adds the audit trail to the chain, in commit order (ADR-0304). A batch, the new head and the new place in the trail are
+ * Adds the audit trail to the chain, in commit order (ADR-0306). A batch, the new head and the new place in the trail are
  * written in one transaction under the chain's lock. So whichever replica runs, and wherever it stops, no record is
  * chained twice and no number is missing.
  *

@@ -20,7 +20,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Checks the chain a page at a time (ADR-0304), in this order:
+ * Checks the chain a page at a time (ADR-0306), in this order:
  *
  * <ol>
  *   <li>the chain itself: each entry follows the one before it, its hash matches its body, and the last is the head. What

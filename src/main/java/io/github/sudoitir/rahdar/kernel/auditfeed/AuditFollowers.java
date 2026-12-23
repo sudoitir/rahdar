@@ -21,7 +21,7 @@ import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The places in the audit trail up to which Rahdar's own features have carried it elsewhere (ADR-0304). A feature that
+ * The places in the audit trail up to which Rahdar's own features have carried it elsewhere (ADR-0306). A feature that
  * follows the trail has a row beside the plugins that receive it, so retention waits for it in the same way, in an older
  * release too, and leaves it a gap when it stops waiting.
  *

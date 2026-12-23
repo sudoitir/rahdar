@@ -24,7 +24,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 /**
- * The hash chain over the audit trail (ADR-0304): turning it on and off, and how it stands. Turning it on only adds
+ * The hash chain over the audit trail (ADR-0306): turning it on and off, and how it stands. Turning it on only adds
  * evidence, so nobody has to approve that. Turning it off goes through the gate.
  *
  * <p>An entry is listed without its content, which is a whole audit record of any cluster.

@@ -16,7 +16,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 
-/** The tables of the chain (ADR-0304). Whoever writes locks its one state row first, so there is one writer at a time. */
+/** The tables of the chain (ADR-0306). Whoever writes locks its one state row first, so there is one writer at a time. */
 @Component
 @RequiredArgsConstructor
 class ChainStore {

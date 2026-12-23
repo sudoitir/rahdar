@@ -15,7 +15,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-/** The audit chain is turned on at once, and off only when a second person approves it (ADR-0304). */
+/** The audit chain is turned on at once, and off only when a second person approves it (ADR-0306). */
 class AuditChainGatingIntegrationTest extends GatedAccessTestBase {
 
     private static final String TYPE = "audit-chain.stop";

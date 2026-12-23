@@ -1,4 +1,4 @@
-# ADR-0304: The audit trail can be chained, so that nobody changes it unseen
+# ADR-0306: The audit trail can be chained, so that nobody changes it unseen
 
 - Status: accepted. Amends [ADR-0190](0190-audit-records-reach-plugins-in-commit-order-and-retention-waits-for-them.md): a
   feature of Rahdar's own can follow the audit trail, beside the plugins that receive it.

@@ -4,7 +4,7 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 
-/** The problem types of the audit chain (ADR-0260, ADR-0304). */
+/** The problem types of the audit chain (ADR-0260, ADR-0306). */
 public final class AuditExportProblems {
 
     public static final ProblemType AUDIT_CHAIN_ON = ProblemType.define(
