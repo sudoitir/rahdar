@@ -37,6 +37,66 @@ describe('notify', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('turns the pending toast into its outcome where it stands, and closes it like any success', async () => {
+    mount();
+    let id = '';
+    act(() => {
+      id = notify.pending(notice);
+    });
+    const toast = await screen.findByRole('status');
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    act(() => {
+      notify.succeeded({ ...notice, pendingId: id });
+    });
+    // The same element, not a second one beside it while the first leaves.
+    expect(screen.getByRole('status')).toBe(toast);
+    expect(toast).toHaveTextContent(/^Deleted queue "orders"$/);
+    expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000);
+    });
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('turns a pending toast into a failure that interrupts and stays', async () => {
+    mount();
+    let id = '';
+    act(() => {
+      id = notify.pending(notice);
+    });
+    const toast = await screen.findByRole('status');
+    act(() => {
+      notify.failed({ ...notice, pendingId: id, cause: 'Node a2 refused the request.', next: 'Try again.' });
+    });
+    expect(screen.getByRole('alert')).toBe(toast);
+    expect(toast).toHaveTextContent('Could not delete queue "orders"');
+    expect(toast).not.toHaveTextContent('Deleting');
+  });
+
+  it('says the outcome in a new toast when the pending one is gone', async () => {
+    mount();
+    let id = '';
+    act(() => {
+      id = notify.pending(notice);
+    });
+    act(() => notify.dismiss(id));
+    act(() => {
+      notify.succeeded({ ...notice, pendingId: id });
+    });
+    expect(await screen.findByText('Deleted queue "orders"')).toBeInTheDocument();
+  });
+
+  it('takes a change back from a button, once', async () => {
+    mount();
+    const onUndo = vi.fn();
+    act(() => {
+      notify.undoable({ message: 'Showing 14:00 to 14:20.', onUndo });
+    });
+    act(() => screen.getByRole('button', { name: 'Undo' }).click());
+    expect(onUndo).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
+  });
+
   it('announces a failure assertively with its cause and next step, and keeps it until dismissed', async () => {
     mount();
     vi.useFakeTimers({ shouldAdvanceTime: true });

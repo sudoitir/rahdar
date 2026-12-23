@@ -16,6 +16,7 @@ import {
   type VariantColorsResolver,
   type MantineTransition,
 } from '@mantine/core';
+import { ICON } from './ui/icons.ts';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Three-layer tokens (ADR-0157).
@@ -352,7 +353,7 @@ export const theme = createTheme({
     }),
     // A toast's close button is nameless the same way.
     Notification: Notification.extend({
-      defaultProps: { closeButtonProps: { 'aria-label': 'Close' } },
+      defaultProps: { closeButtonProps: { 'aria-label': 'Close', size: 'sm' }, loaderProps: { size: ICON.lg } },
     }),
   },
   other,

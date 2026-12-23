@@ -1,0 +1,26 @@
+/* What a toast says, then the one thing to do about it at the end of the line. */
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--mantine-spacing-sm);
+}
+
+.words {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Taller than a line of text: the difference goes into the toast's own padding, so the mark, the words and the close
+   button stay on one line. */
+.action {
+  flex: none;
+  margin-block: -0.25rem;
+}
+
+.mark {
+  display: grid;
+  place-items: center;
+  inline-size: 100%;
+  block-size: 100%;
+}
