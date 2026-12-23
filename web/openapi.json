@@ -50459,8 +50459,36 @@
           },
           "token" : {
             "type" : "string"
+          },
+          "oauth" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/KafkaOAuth"
+            }, {
+              "type" : "null"
+            } ]
           }
         }
+      },
+      "KafkaOAuth" : {
+        "type" : "object",
+        "properties" : {
+          "tokenUrl" : {
+            "type" : "string",
+            "description" : "The token endpoint, http or https."
+          },
+          "clientId" : {
+            "type" : "string"
+          },
+          "clientSecret" : {
+            "type" : [ "string", "null" ],
+            "description" : "Required to register. In an edit, empty or omitted keeps the stored one unless where the account signs in, or the brokers, changed. Never returned."
+          },
+          "scope" : {
+            "type" : [ "string", "null" ],
+            "description" : "Omitted lets the endpoint decide."
+          }
+        },
+        "required" : [ "clientId", "tokenUrl" ]
       },
       "RabbitMqConnection" : {
         "type" : "object",
@@ -51264,7 +51292,7 @@
           },
           "username" : {
             "type" : [ "string", "null" ],
-            "description" : "The account's user name; null for a token or no account."
+            "description" : "The account's user name, or the OAuth client's id; null for a token or no account."
           },
           "secretStored" : {
             "type" : "boolean",
@@ -51294,6 +51322,13 @@
           "connectSecretStored" : {
             "type" : "boolean",
             "description" : "Whether a Connect credential is stored. The credential itself is never returned."
+          },
+          "oauthTokenUrl" : {
+            "type" : [ "string", "null" ],
+            "description" : "Where the account signs in, when it is an OAuth client."
+          },
+          "oauthScope" : {
+            "type" : [ "string", "null" ]
           }
         },
         "required" : [ "bootstrapServers", "connectSecretStored", "registryKind", "registrySecretStored", "secretStored", "securityProtocol" ]

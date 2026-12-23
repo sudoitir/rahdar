@@ -248,6 +248,10 @@ public class PartitionDrops {
         try {
             transactions.executeWithoutResult(_ -> undoDrop(spec, name));
             return true;
+        } catch (PartitionInUseException _) {
+            // Its first lock is taken, so nothing was tried here and nothing failed.
+            log.info("Another instance is putting {} back into {}", name, spec.table());
+            return false;
         } catch (DataAccessException e) {
             if (pending(spec, name).isEmpty()) {
                 return true; // another instance was faster
@@ -298,7 +302,7 @@ public class PartitionDrops {
         LocalDate start = spec.grain().start(spec.table(), name);
         jdbc.execute(StatementTimeout.setLocal(StatementTimeout.LONG));
         // Another instance may be at it, or have done it by the time this one gets the lock.
-        jdbc.execute("LOCK TABLE " + SqlIdentifier.quote(name) + " IN SHARE ROW EXCLUSIVE MODE");
+        waiting(name, () -> jdbc.execute("LOCK TABLE " + SqlIdentifier.quote(name) + " IN SHARE ROW EXCLUSIVE MODE"));
         if (pending(spec, name).isEmpty()) {
             return;
         }

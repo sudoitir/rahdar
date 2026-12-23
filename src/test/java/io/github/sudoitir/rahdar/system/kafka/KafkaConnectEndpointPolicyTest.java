@@ -31,7 +31,9 @@ class KafkaConnectEndpointPolicyTest {
             mock(ConnectionSettingsSource.class),
             host -> true,
             mock(KafkaRegistrySecrets.class),
-            mock(KafkaConnectSecrets.class));
+            mock(KafkaConnectSecrets.class),
+            mock(KafkaOAuthSecrets.class),
+            mock(KafkaOAuthTokens.class));
 
     private static EndpointPolicy policy(Rules rules) {
         return new EndpointPolicy(() -> rules, host -> List.of(InetAddress.getByName(host)));

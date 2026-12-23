@@ -187,7 +187,7 @@ Postgres 保存配置、用户和审计日志。来自 Broker 的数据表（`su
 
 | 系统 | 连接保存的内容 |
 | --- | --- |
-| Apache Kafka | Bootstrap 服务器、安全协议、SASL 机制、账户（用户名和密码，或令牌）、TLS 证书包和客户端 id。 |
+| Apache Kafka | Bootstrap 服务器、安全协议、SASL 机制、账户（用户名和密码、OAuth 客户端，或令牌）、TLS 证书包和客户端 id。 |
 | RabbitMQ | 管理地址、可选的 AMQP 端点、两者共用的账户（用户名和密码，或令牌）、TLS 证书包、事件交换机所在的虚拟主机和监听间隔。 |
 | Apache Artemis | 起始管理端点、为其他每个节点生成各自地址的管理 URL 模板、管理和 Core 凭据，以及 TLS 证书包。 |
 

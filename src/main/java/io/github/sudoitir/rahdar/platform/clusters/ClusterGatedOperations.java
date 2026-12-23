@@ -242,6 +242,8 @@ class ClusterGatedOperations {
                 return Set.of(
                         "/connection/credentials/password",
                         "/connection/credentials/token",
+                        "/connection/credentials/oauth/clientSecret",
+                        "/connection/credentials/oauth/tokenUrl",
                         "/connection/coreCredentials/password",
                         "/connection/registryCredentials",
                         "/connection/connectCredentials",
@@ -310,6 +312,8 @@ class ClusterGatedOperations {
                         "/connection/core/password",
                         "/connection/credentials/password",
                         "/connection/credentials/token",
+                        "/connection/credentials/oauth/clientSecret",
+                        "/connection/credentials/oauth/tokenUrl",
                         "/connection/registryCredentials",
                         "/connection/connectCredentials",
                         "/seedUrls",

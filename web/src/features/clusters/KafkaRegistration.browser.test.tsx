@@ -231,6 +231,34 @@ describe('the Kafka connection fields by keyboard', () => {
     expect(screen.getByLabelText('Password')).toHaveFocus();
   });
 
+  it('asks an OAuth client for where it signs in, and a token only when that is chosen', async () => {
+    const { container } = renderThemed(
+      <Frame width={contentWidth(1280)} height={1000}>
+        <Fields />
+      </Frame>,
+      'light',
+    );
+    (await screen.findByRole('combobox', { name: 'Security protocol' })).focus();
+    await chooseByKeyboard('SASL over TLS');
+    (await screen.findByRole('combobox', { name: 'SASL mechanism' })).focus();
+    await chooseByKeyboard('OAUTHBEARER');
+    await userEvent.tab();
+    expect(screen.getByRole('combobox', { name: 'Sign in with' })).toHaveFocus();
+    await userEvent.tab();
+    expect(screen.getByRole('textbox', { name: 'Token endpoint' })).toHaveFocus();
+    await userEvent.keyboard('login.example');
+    await userEvent.tab();
+    expect(await screen.findByText('Enter the token endpoint, as an http or https URL.')).toBeInTheDocument();
+    expect(screen.getByLabelText('Client secret')).toBeInTheDocument();
+    expect(await axeViolations(container)).toEqual([]);
+
+    screen.getByRole('combobox', { name: 'Sign in with' }).focus();
+    await chooseByKeyboard('A token');
+    expect(await screen.findByLabelText('Token')).toBeInTheDocument();
+    expect(screen.getByText('The connection stops when the token expires.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Client secret')).not.toBeInTheDocument();
+  });
+
   it('is axe-clean with the SASL fields open', async () => {
     const { container } = renderThemed(
       <Frame width={contentWidth(1280)} height={900}>

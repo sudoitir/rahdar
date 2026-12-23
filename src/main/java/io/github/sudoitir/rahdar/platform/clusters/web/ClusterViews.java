@@ -525,7 +525,9 @@ public interface ClusterViews {
             @Schema(requiredMode = REQUIRED) String securityProtocol,
             @Schema(nullable = true) String saslMechanism,
 
-            @Schema(nullable = true, description = "The account's user name; null for a token or no account.")
+            @Schema(
+                    nullable = true,
+                    description = "The account's user name, or the OAuth client's id; null for a token or no account.")
             String username,
 
             @Schema(requiredMode = REQUIRED, description = "Whether a password or token is stored.")
@@ -552,7 +554,12 @@ public interface ClusterViews {
             @Schema(
                     requiredMode = REQUIRED,
                     description = "Whether a Connect credential is stored. The credential itself is never returned.")
-            boolean connectSecretStored)
+            boolean connectSecretStored,
+
+            @Schema(nullable = true, description = "Where the account signs in, when it is an OAuth client.")
+            String oauthTokenUrl,
+
+            @Schema(nullable = true) String oauthScope)
             implements SystemConnectionDetail {}
 
     /** One broker endpoint — a {@code broker_node} row, minus anything secret. */
