@@ -35,6 +35,7 @@ System_Boundary("RahdarApplication_boundary", "RahdarApplication", $tags="") {
 
 }
 
+Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Approvalgatecontract, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Approvalgatecontract, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Alerting, RahdarApplication.RahdarApplication.Brokerconnectivity, "uses", $techn="", $tags="", $link="")
@@ -118,6 +119,7 @@ Rel(RahdarApplication.RahdarApplication.Triage, RahdarApplication.RahdarApplicat
 Rel(RahdarApplication.RahdarApplication.Triage, RahdarApplication.RahdarApplication.MCPserver, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Triage, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Triage, RahdarApplication.RahdarApplication.Resources, "uses", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Triage, RahdarApplication.RahdarApplication.Scraping, "listens to", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Triage, RahdarApplication.RahdarApplication.Scraping, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Triage, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 

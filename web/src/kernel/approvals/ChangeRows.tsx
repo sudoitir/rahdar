@@ -10,11 +10,19 @@ import { changeColumns, namesTargets, targetText } from './columns.tsx';
 export function ChangeRows({
   display,
   clusterId,
-}: Readonly<{ display: readonly HeldDisplayRow[]; clusterId?: string | null }>) {
+  aligned,
+}: Readonly<{
+  display: readonly HeldDisplayRow[];
+  clusterId?: string | null;
+  /** The facts line up with the other lists of the page. */
+  aligned?: boolean;
+}>) {
   const rows = clusterId ? display.filter((row) => row.label !== 'Cluster' || row.from != null) : [...display];
   if (rows.length === 0) return null;
   if (namesTargets(rows)) {
-    return <DescriptionList items={rows.map((row) => ({ term: row.label, value: targetText(row) }))} />;
+    return (
+      <DescriptionList items={rows.map((row) => ({ term: row.label, value: targetText(row) }))} aligned={aligned} />
+    );
   }
   return (
     <DataTable

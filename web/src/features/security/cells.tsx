@@ -149,7 +149,7 @@ export function UserGrants({ user: u, controls }: Readonly<{ user: UserView; con
           {grantText(g, controls.scopeLabel)}
           <ActionIcon
             variant="subtle"
-            size="sm"
+            size="1.5rem"
             aria-label={`Remove ${grantText(g, controls.scopeLabel)} from ${u.username}`}
             onClick={() => controls.onRemoveGrant(u, g)}
           >

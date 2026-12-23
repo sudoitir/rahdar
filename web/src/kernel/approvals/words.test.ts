@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { effectLabel, expiryMark, remainingLabel, signedInWith } from './words.ts';
+import { effectLabel, expiryMark, remainingLabel, signedInWith, waitLabel } from './words.ts';
 
 const MIN = 60_000;
 
@@ -22,6 +22,15 @@ describe('expiryMark', () => {
     expect(expiryMark(4 * MIN)).toBe('Less than 5 minutes before the request expires.');
     expect(expiryMark(30_000)).toBe('Less than a minute before the request expires.');
     expect(expiryMark(0)).toBe('The request has expired.');
+  });
+});
+
+describe('waitLabel', () => {
+  it('uses the largest unit that says it exactly', () => {
+    expect(waitLabel(86_400)).toBe('1 day');
+    expect(waitLabel(5_400)).toBe('90 minutes');
+    expect(waitLabel(7_200)).toBe('2 hours');
+    expect(waitLabel(61)).toBe('61 seconds');
   });
 });
 

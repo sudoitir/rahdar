@@ -18,6 +18,13 @@ Rahdar با **نقش‌ها** تعیین می‌کند چه کسی چه چیزی
 
 کلاسترهای Kafka مجوزهای مخصوص خودشان را هم اضافه می‌کنند و مثل بقیه کار می‌کنند. `subscription:seek` (بازنشانی offsetهای یک گروه)، `destination:update` و `destination:truncate` (تغییر و truncate یک topic) روی منابع اثر می‌کنند. `access-rule:read` و `access-rule:write` (ACLها) و `transaction:read` و `transaction:abort` (تراکنش‌ها) روی کلاستر اثر می‌کنند. نقش **Operator** این مجوزها را هم می‌گیرد: `subscription:seek`، `destination:update`، `destination:truncate`، `transaction:read`، `transaction:abort` و `access-rule:read`. نقش **Administrator** علاوه بر آن‌ها `access-rule:write` را هم دارد و نقش **Viewer** هم `transaction:read` و `access-rule:read` را می‌گیرد. کار هر مجوز در [Apache Kafka](/fa/guide/kafka#permissions) توضیح داده شده است.
 
+دو مجوز به [تأیید نفر دوم](./approvals.md) مربوط می‌شوند. از نقش‌های آماده فقط **Administrator** آن‌ها را دارد:
+
+- `approval:decide`: تأیید یا رد تغییرهایی که منتظر نفر دوم هستند. می‌شود آن را برای کل نصب، یک محیط یا یک کلاستر داد، و تأیید هر تغییر آن را روی همهٔ کلاسترهایی می‌خواهد که تغییر روی آن‌ها اثر می‌گذارد.
+- `approval:manage`: انتخاب اینکه کدام تغییرها منتظر بمانند. این مجوز Global است.
+
+پیش از ساختن اولین سیاست، دست‌کم دو نفر باید `approval:decide` را برای کل نصب داشته باشند.
+
 بعضی مجوزها به مجوزهای دیگر نیاز دارند: `subscription:purge` به `subscription:read` نیاز دارد، و `message:send` و `message:produce` به `destination:read`. ویرایشگر نقش مجوزهای لازم را خودش اضافه می‌کند و این را به شما می‌گوید، و Rahdar نقشی را که آن‌ها را نداشته باشد نمی‌پذیرد.
 
 نقش‌ها را به کاربران یا گروه‌های دایرکتوری در **Settings → Access → Users** یا **Group mapping** بدهید و کل نصب، یک محیط یا یک کلاستر را انتخاب کنید. تغییر از درخواست بعدیِ کاربر اعمال می‌شود و لازم نیست دوباره وارد شود.

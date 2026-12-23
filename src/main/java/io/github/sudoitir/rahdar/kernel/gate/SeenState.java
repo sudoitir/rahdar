@@ -43,8 +43,13 @@ public final class SeenState {
      */
     public static void requireSameKey(String seen, String now) {
         if (seen != null && !seen.equals(now)) {
-            throw new StalePreviewException(
-                    "What this changes was changed in the meantime, so nothing was changed. Look at it again.");
+            throw stale();
         }
+    }
+
+    /** The refusal of a change whose object is no longer what it saw. */
+    public static StalePreviewException stale() {
+        return new StalePreviewException(
+                "What this changes was changed in the meantime, so nothing was changed. Look at it again.");
     }
 }

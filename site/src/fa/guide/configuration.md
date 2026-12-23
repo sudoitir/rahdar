@@ -99,6 +99,8 @@ RAHDAR_FEATURES_SQL_ENABLED=false        # rahdar.features.sql.enabled
 |---|---|---|
 | `rahdar.consumer-health.quiet-up-to` | 100000 | صف dead-letter یا صف پیام‌های منقضی‌شده تا این تعداد پیام را می‌تواند بدون مصرف‌کننده نگه دارد؛ بیشتر از آن، نداشتن مصرف‌کننده گزارش می‌شود. این صف‌ها در Artemis و ActiveMQ Classic مدت نگهداری ندارند و آن‌قدر بزرگ می‌شوند که broker جلوی تولیدکننده‌ها را می‌گیرد |
 
+برای یک صف یا یک گروه Kafka، در هر سیستمی، خودتان بگویید: منوی آن را در **Subscriptions** باز کنید و **No consumers expected…** را بزنید. در اسکریپت از این استفاده کنید: `PUT /api/v1/clusters/{id}/subscriptions/{kind}/{path}/quiet-mark` با `{"quietUpTo": 50000, "note": "Kept for the auditors"}`. تا آن تعداد پیام می‌تواند بدون مصرف‌کننده منتظر بماند، حتی اگر dead-letter باشد. `0` یعنی انتظار دارید مصرف‌کننده داشته باشد. `DELETE` این علامت را برمی‌دارد. دسترسی `subscription:update` لازم است.
+
 ## Message search {#message-search}
 
 حدهای Message search (`rahdar.sql.*`) از این propertyها می‌آیند که در لایهٔ استقرار یا به شکل `RAHDAR_SQL_<NAME>` تنظیم می‌شوند. معنی هر کدام و مقدار پیش‌فرضش در [ADR-0274](/reference/adr/0274-message-search-spans-the-estate) آمده است.

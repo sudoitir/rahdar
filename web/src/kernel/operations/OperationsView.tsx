@@ -11,7 +11,7 @@ import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable, type Column } from '../../ui/table/index.ts';
 import { TabsRow } from '../../ui/TabsRow.tsx';
 import { useGateStatus } from '../approvals/api.ts';
-import { ApproverQuorumNotice } from '../approvals/ApproverQuorumNotice.tsx';
+import { GateNotices } from '../approvals/GateNotices.tsx';
 import { WaitingRequests } from '../approvals/WaitingRequests.tsx';
 import views from '../shell/Views.module.css';
 import { absoluteLabel } from '../time/time.ts';
@@ -34,7 +34,7 @@ export function OperationsView() {
     <div className={views.page}>
       <Page>
         <PageHeader title="Operations" description="Every change, who made it and how it ended." />
-        <ApproverQuorumNotice />
+        <GateNotices />
         <Tabs
           value={tab ?? 'all'}
           onChange={(next) => go(next === 'mine' || next === 'waiting' ? { tab: next } : {})}

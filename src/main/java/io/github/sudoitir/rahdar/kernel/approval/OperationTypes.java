@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.approval;
 
+import io.github.sudoitir.rahdar.kernel.approval.policy.ApprovalPolicies.PolicyDeleteParams;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.CanonicalJson;
@@ -39,6 +40,8 @@ public class OperationTypes {
      * @param decision whether it would run, be held or be denied, and by which policy
      * @param etag pins the request and the state of what it acts on, though not how many messages a busy queue holds;
      *     running needs it
+     * @param cancelsRequests how many open requests it cancels because it deletes the last approval policy; null for
+     *     every other change. It is not pinned: requests come and go while somebody reads
      */
     public record Plan(
             String type,
@@ -49,7 +52,8 @@ public class OperationTypes {
             Effect effect,
             boolean reversible,
             GatePreview decision,
-            String etag) {}
+            String etag,
+            Integer cancelsRequests) {}
 
     private record Resolved(GatedOperation<Record> operation, Record params, Effect effect, String etag) {}
 
@@ -57,16 +61,19 @@ public class OperationTypes {
     private final GatedOperationRegistry operations;
     private final OperationGate gate;
     private final Operations records;
+    private final HeldMaintenance requests;
 
     OperationTypes(
             PublishedOperationRegistry published,
             GatedOperationRegistry operations,
             OperationGate gate,
-            Operations records) {
+            Operations records,
+            HeldMaintenance requests) {
         this.published = published;
         this.operations = operations;
         this.gate = gate;
         this.records = records;
+        this.requests = requests;
     }
 
     public List<Published> list() {
@@ -92,7 +99,8 @@ public class OperationTypes {
                 resolved.effect(),
                 publishedAs(type).reversible(),
                 gate.preview(Operation.of(params)),
-                resolved.etag());
+                resolved.etag(),
+                params instanceof PolicyDeleteParams deletion && deletion.last() ? requests.openBuiltIn() : null);
     }
 
     /** Runs it if {@code etag} is what a preview answers now, and returns its record. */

@@ -35,6 +35,7 @@ import { overviewHref, type OverviewLink } from '../../ui/overview/links.ts';
 import { OverviewAnchor } from '../../ui/overview/OverviewLink.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
+import { useDrawnOnce } from '../../ui/useDrawnOnce.ts';
 import { useClusterOverview, useNodeBacklogs, type ClusterOverviewView } from './api.ts';
 import { ClusterRoad } from './ClusterRoad.tsx';
 import classes from './ClusterOverview.module.css';
@@ -227,6 +228,9 @@ function NeedsYou({ clusterId, items }: Readonly<{ clusterId: string; items: Tro
   );
 }
 
+/** What the page takes while it loads. */
+const BLOCK = '48rem';
+
 function Loaded({ overview: read, name }: Readonly<{ overview: ClusterOverviewView; name: string }>) {
   const { clusterId, health, activity, attention, figures } = read;
   const judged = useLaneHealth(clusterId);
@@ -239,6 +243,8 @@ function Loaded({ overview: read, name }: Readonly<{ overview: ClusterOverviewVi
   const overview = { ...read, nodes: namedAsPaired(read.nodes, pairs) };
   const rows = listing.data?.data;
   const candidates = useMemo(() => candidatesOf(rows ?? [], judged.data?.data ?? []), [rows, judged.data]);
+  const drawn = useDrawnOnce(judged.isLoading || listing.isLoading || firing.isLoading || topology.isLoading);
+  if (!drawn) return <LoadingState label="Loading the cluster's overview" blockSize={BLOCK} />;
   const cluster = troubledOf(overview, name, candidates, pairs);
   const named = troubleOf([cluster], alerts);
   const troubles = ranked([...named, ...uncovered(overview, named)]);
@@ -365,7 +371,7 @@ export function ClusterOverview() {
     return (
       <Page>
         <PageHeader title="Overview" />
-        <LoadingState label="Loading the cluster's overview" blockSize="48rem" />
+        <LoadingState label="Loading the cluster's overview" blockSize={BLOCK} />
       </Page>
     );
   }

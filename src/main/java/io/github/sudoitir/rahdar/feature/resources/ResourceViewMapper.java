@@ -113,6 +113,7 @@ public class ResourceViewMapper {
                 cells,
                 List.of(),
                 null,
+                null,
                 null);
     }
 
@@ -140,12 +141,7 @@ public class ResourceViewMapper {
     }
 
     private static String ownerName(List<KindInfo> catalogue, ResourceId id, SubscriptionKey key, String path) {
-        if (path == null) {
-            return key.name();
-        }
-        return ResourceIds.inNamespace(catalogue, id)
-                ? id.name()
-                : id.path().segments().getFirst();
+        return path == null ? key.name() : ResourceIds.ownerName(catalogue, id);
     }
 
     /**

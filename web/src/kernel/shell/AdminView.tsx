@@ -1,4 +1,4 @@
-import { ApproverQuorumNotice } from '../approvals/ApproverQuorumNotice.tsx';
+import { GateNotices } from '../approvals/GateNotices.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { ADMIN_GROUPS, useSlot } from '../slots.ts';
@@ -33,7 +33,7 @@ export function AdminView() {
           title="Administration"
           description="Access, data, plugins and support for the whole installation."
         />
-        <ApproverQuorumNotice />
+        <GateNotices />
         <SectionNav label="Administration sections" groups={groups} />
       </Page>
     </div>

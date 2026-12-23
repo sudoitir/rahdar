@@ -11,6 +11,9 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.FailureText;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.NoticeRoute;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalHandOver.RoleGrant;
+import io.github.sudoitir.rahdar.kernel.gate.ApprovalNoticeRoutes.Described;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry.Armed;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalSwitch;
@@ -62,6 +65,7 @@ public class PolicySwitch implements ApprovalSwitch {
     private final PolicyValidator validator;
     private final PolicySafeguards safeguards;
     private final HandOverGrants grants;
+    private final HandedOverRoutes routes;
     private final ApprovalProviderRegistry providers;
     private final HeldOperationQueries requests;
     private final ApproverHeadcount approvers;
@@ -84,7 +88,8 @@ public class PolicySwitch implements ApprovalSwitch {
             List<PolicyVersion> staged,
             Afterwards afterwards,
             List<Granted> given,
-            HandOverGrants.Change change) {}
+            HandOverGrants.Change change,
+            List<Described> noticeRoutes) {}
 
     /** What an approval is for, word for word: the same ids and versions can be handed over again with other content. */
     private record Pinned(
@@ -96,7 +101,8 @@ public class PolicySwitch implements ApprovalSwitch {
             List<NotTaken> notTaken,
             List<Granted> given,
             List<Granted> gives,
-            List<Granted> takesBack) {}
+            List<Granted> takesBack,
+            List<NoticeRoute> noticeRoutes) {}
 
     @Override
     public Optional<Outlook> outlook(Set<String> leaving) {
@@ -118,8 +124,18 @@ public class PolicySwitch implements ApprovalSwitch {
                     now.afterwards().obstacles(),
                     now.handOver().map(HandOver::stagedAt).orElse(null),
                     now.handOver().map(HandOver::stagedBy).orElse(null),
+                    now.noticeRoutes(),
                     digest(now));
         });
+    }
+
+    /** The part of {@link Outlook} that the plugin itself is told when it hands over. */
+    record Standing(List<RoleGrant> given, List<Obstacle> obstacles) {}
+
+    /** As things are stored now. It asks the plugin nothing, because the plugin is the one that calls. */
+    Standing standing(Armed plugin) {
+        Situation now = situation(plugin);
+        return new Standing(grants.described(now.given()), now.afterwards().obstacles());
     }
 
     @Override
@@ -261,7 +277,9 @@ public class PolicySwitch implements ApprovalSwitch {
                 staged,
                 afterwards(handOver, staged, change),
                 handOver.isPresent() ? store.grants() : List.of(),
-                change);
+                change,
+                // Also without a hand-over: a route from before stands aside for the plugin until now.
+                routes.startingWithout(plugin.id()));
     }
 
     private static String digest(Situation now) {
@@ -276,7 +294,8 @@ public class PolicySwitch implements ApprovalSwitch {
                 now.change().give().stream()
                         .map(grant -> new Granted(grant.roleId(), grant.permission(), grant.heldPermission()))
                         .toList(),
-                now.change().takeBack());
+                now.change().takeBack(),
+                now.noticeRoutes().stream().map(Described::route).toList());
         return HexFormat.of().formatHex(CanonicalJson.hash("approval-switch", 1, CanonicalJson.writeAnySize(pinned)));
     }
 
@@ -523,6 +542,7 @@ public class PolicySwitch implements ApprovalSwitch {
         if (way != Way.LATE) {
             grants.takeBack(way == Way.CHECKED ? change.takeBack() : withoutLockingOut(change.takeBack()));
         }
+        routes.settled(handOver.pluginId());
         store.clear();
         log.warn(
                 "approval-policies take over from plugin={} versions={} policies={} way={}",

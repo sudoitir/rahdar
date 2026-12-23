@@ -10,6 +10,8 @@ import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
+import io.github.sudoitir.rahdar.platform.scrape.QuietMarks.Mark;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -33,8 +35,10 @@ public class EstateSubscriptions {
     private final ClusterKinds kinds;
     private final CrossNodeAggregator aggregator;
     private final PermissionResolver permissions;
+    private final QuietMarks quietMarks;
 
-    public PagedView<EstateSubscriptionView> list(ResourceQuery query, UUID onlyCluster) {
+    /** @param marked true for the subscriptions an operator marked, false for the others, null for all */
+    public PagedView<EstateSubscriptionView> list(ResourceQuery query, UUID onlyCluster, Boolean marked) {
         Map<UUID, ClusterRef> refs = clusters.clusters().stream()
                 .filter(c -> onlyCluster == null || onlyCluster.equals(c.getId()))
                 .filter(c -> permissions.canSeeCluster(c.getId()))
@@ -45,7 +49,9 @@ public class EstateSubscriptions {
                         LinkedHashMap::new));
         Map<UUID, Integer> order = new HashMap<>();
         refs.keySet().forEach(id -> order.put(id, order.size()));
+        Map<UUID, Map<String, Mark>> marks = quietMarks.ofClusters(refs.keySet());
         List<Listed> rows = aggregator.listed(refs.keySet()).stream()
+                .filter(row -> row.marked(marked, marks.get(row.totals().clusterId())))
                 .filter(row -> row.matches(query)
                         || query.matches(refs.get(row.totals().clusterId()).name()))
                 // By cluster name first, which decides between equals in every other order.
@@ -59,8 +65,11 @@ public class EstateSubscriptions {
         return new PagedView<>(
                 page.data().stream()
                         .filter(views::containsKey)
-                        .map(row ->
-                                new EstateSubscriptionView(refs.get(row.totals().clusterId()), views.get(row)))
+                        .map(row -> new EstateSubscriptionView(
+                                refs.get(row.totals().clusterId()),
+                                views.get(row)
+                                        .withQuietMark(row.markOf(
+                                                marks.get(row.totals().clusterId())))))
                         .toList(),
                 page.page(),
                 page.pageSize(),

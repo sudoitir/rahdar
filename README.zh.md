@@ -82,7 +82,7 @@ docker run -p 8080:8080 \
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-trends-dark.webp"><img src="docs/img/readme/dashboard-trends-light.webp" alt="“随时间变化”面板：最近 15 分钟每秒新增与确认的消息数以及积压，每张图都写明覆盖了几个集群、其余集群为何未计入。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-clusters-dark.webp"><img src="docs/img/readme/dashboard-clusters-light.webp" alt="按系统分组的集群：需要关注的 Artemis 集群完整显示原因、节点、积压、在途消息、消费者、死信与告警，健康的 Kafka 与 RabbitMQ 集群以紧凑形式显示；下方是积压最多的订阅与停滞的订阅及其原因。"></picture> |
 | 所有集群的吞吐量与积压，并说明每张图覆盖了哪些集群。 | 按系统分组的集群，需要关注的在前，其后是积压最多的订阅与停滞的订阅。 |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/offset-reset-dark.webp"><img src="docs/img/readme/offset-reset-light.webp" alt="重置偏移量的预览：每个分区当前与新的偏移量、将跳过的记录数，以及写明分区数量的按住确认按钮。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/transactions-dark.webp"><img src="docs/img/readme/transactions-light.webp" alt="事务页面标出了一个挂起的事务，中止预览列出它将解除阻塞的分区，并说明生产者会被隔离（fenced）。"></picture> |
-| 偏移量重置先逐分区预览，再按住按钮确认。 | 找到挂起的事务，先说明影响范围，再中止它。 |
+| 偏移量重置会让每个分区跳过或重读多少记录，确认之前就能看到。 | 找到挂起的事务，先说明影响范围，再中止它。 |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dead-letters-dark.webp"><img src="docs/img/readme/dead-letters-light.webp" alt="Kafka 死信 topic 的重新投递预览：多少条记录回到哪个 topic，多少条因来源未知而留下，分区规则，以及在按住确认按钮之前需要确认的警告。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/message-search-dark.webp"><img src="docs/img/readme/message-search-light.webp" alt="跨所有集群的 Message search：对 Artemis、ActiveMQ Classic、Kafka 和 RabbitMQ 中 shop.orders 队列与 topic 的一次查询，状态条里是每个集群的回答，下面是匹配消息随时间分布的直方图，以及带集群列的结果行。"></picture> |
 | 死信先预览，再重新投递回原来的 topic。 | 一条只读查询，覆盖 Artemis、ActiveMQ Classic、Kafka 和 RabbitMQ，并给出每个集群的回答。 |
 | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/rabbitmq-topology-dark.webp"><img src="docs/img/readme/rabbitmq-topology-light.webp" alt="RabbitMQ 拓扑：一个三节点集群，每个节点的状态、内存、剩余磁盘与文件描述符，处于告警、分区状态的节点数以及 shovel 与联邦链接的计数，还有一个节点的详情面板；虚线框按主机与端口标出另一个 Broker。"></picture> | <picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/artemis-topology-dark.webp"><img src="docs/img/readme/artemis-topology-light.webp" alt="Artemis 拓扑：三对主备节点及其复制状态，一个备份节点不可达并附原因，以及一个节点的详情面板。"></picture> |
@@ -104,7 +104,7 @@ Rahdar 通过 [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker �
 ### Apache Kafka
 
 - **[消费者组](https://rahdar.dev/guide/kafka#consumer-groups)**——classic、consumer 和 share 消费者组，含状态、成员和延迟。延迟是估算值，并明确标出：展开即可看到每个分区，最慢的在前，附已提交偏移量、末尾偏移量和采样时间。
-- **[重置偏移量](https://rahdar.dev/guide/kafka#reset-offsets)**——重置到最早、最新、某个时间或某个偏移量，逐分区预览消费者组将跳过或重读多少记录。有成员的消费者组会被拒绝，并列出成员；重置针对的是预览时的状态，通过按住确认，启用闸门时等待审批，并在审计中记录前后的偏移量。
+- **[重置偏移量](https://rahdar.dev/guide/kafka#reset-offsets)**——重置到最早、最新、某个时间或某个偏移量，逐分区预览消费者组将跳过或重读多少记录。有成员的消费者组会被拒绝，并列出成员；重置针对的是预览时的状态，通过按住确认，启用闸门时等待审批，并在审计中记录前后的偏移量，因此可以还原。
 - **[Topic 配置](https://rahdar.dev/guide/kafka#topic-configuration)**——每项设置都标明其值的来源，通过审查来修改，Broker 会在任何改动生效之前先行校验。
 - **[ACL](https://rahdar.dev/guide/kafka#acls)**——列出、添加和删除，并展示变更前后每个主体的有效权限。
 - **[事务](https://rahdar.dev/guide/kafka#transactions)**——会拖住 read-committed 消费者的挂起事务会被标出，中止它之前先预览、按住确认并写入审计。
@@ -141,6 +141,7 @@ Rahdar 通过 [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker �
 - **[数据治理](https://rahdar.dev/guide/data-governance)**——自动遮蔽敏感的消息头和属性，自动识别个人敏感信息（PII），并按查看者的角色决定是否脱敏。
 - **治理**——全面强制认证；角色与权限按“全局 → 环境 → 集群”分级授予；支持 API 令牌和可选的 OIDC/SSO；审计记录每一次变更及其结果。
 - **[MCP 服务器](https://rahdar.dev/zh/guide/mcp)**——把同样的能力开放给 AI 助手，适用同样的授权，留下同样的审计记录。它的 `kafka_*` 工具不会改动任何事先没有预览过的内容，并在启用审批闸门时等待人来批准。
+- **[审批](https://rahdar.dev/zh/guide/approvals)**——由你指定的变更（例如清空生产环境的任何队列）在执行前必须经过第二个人批准。Rahdar 自带，不需要插件。
 - **[插件](https://rahdar.dev/guide/plugins)**——在界面里直接安装插件的 `.jar`：它可以带来自己的页面、API、助手工具和数据。确认之前，它能做的一切都会展示给你；除非确有需要，否则无需重启。更新时会列出变化并支持回滚；插件出错也绝不会拖垮 Rahdar。可以从[插件模板](examples/plugin-template)开始写一个。
 
 ## 为什么做这个

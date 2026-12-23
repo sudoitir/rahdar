@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, useRef } from 'react';
 import { featureGate } from '../../kernel/auth/featureGate.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
-import { Button, Group, Text, TextInput } from '@mantine/core';
+import { Button, Chip, Group, Text, TextInput } from '@mantine/core';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
 import { useCluster } from '../clusters/index.ts';
@@ -20,6 +20,7 @@ import { DataTable } from '../../ui/table/index.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
+import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Pager } from '../../ui/Pager.tsx';
@@ -43,6 +44,7 @@ import { laneColumns, type LaneBook } from './laneColumns.ts';
 import { focusList, useUrlFilter } from './listState.ts';
 import { alertsOn, standingOf } from './standing.ts';
 import { formatNumber } from '../../ui/number.ts';
+import { useDrawnOnce } from '../../ui/useDrawnOnce.ts';
 
 const PAGE_SIZE = 200;
 
@@ -113,6 +115,7 @@ function SelectionBar({
 function SubscriptionsEmpty({
   clusterId,
   filterText,
+  marked,
   unreachable,
   reach,
   createGate,
@@ -124,6 +127,8 @@ function SubscriptionsEmpty({
 }: Readonly<{
   clusterId: string;
   filterText: string;
+  /** Only the marked ones are asked for. */
+  marked: boolean;
   unreachable: string[];
   /** How the caller reaches subscriptions on this cluster; a team member sees only theirs, and may see none. */
   reach: 'grant' | 'teams' | 'none' | 'unknown';
@@ -138,6 +143,16 @@ function SubscriptionsEmpty({
   onCreate: () => void;
 }>) {
   const Many = many.charAt(0).toUpperCase() + many.slice(1);
+  if (marked && !filterText) {
+    return (
+      <EmptyState
+        kind="filtered"
+        title={`No ${one} is marked`}
+        description={`Clear the filter to see every ${one}.`}
+        onClearFilters={onClearFilter}
+      />
+    );
+  }
   if (filterText) {
     return (
       <EmptyState
@@ -215,7 +230,12 @@ function SubscriptionsEmpty({
  * subscriptions, and carrying picks across it would act on subscriptions the operator can no longer see.
  * Picks are keyed by row, holding the subscription name the bulk actions need.
  */
-function useSubscriptionSelection(rows: SubscriptionView[], total: number, q: string | undefined) {
+function useSubscriptionSelection(
+  rows: SubscriptionView[],
+  total: number,
+  q: string | undefined,
+  marked: boolean | undefined,
+) {
   const [picked, setPicked] = useState<Map<string, string>>(new Map());
   const [allMatching, setAllMatching] = useState(false);
   const clearSelection = () => {
@@ -225,7 +245,7 @@ function useSubscriptionSelection(rows: SubscriptionView[], total: number, q: st
   useEffect(() => {
     setPicked(new Map());
     setAllMatching(false);
-  }, [q]);
+  }, [q, marked]);
   // "All matching" is a filter, not a list of ids: the subscriptions on the other pages were never loaded.
   // Changing any one row turns it back into ids, starting from this page.
   const pageIds = () => new Map(rows.map((r) => [rowKey(r), r.id]));
@@ -284,7 +304,7 @@ export function SubscriptionsView() {
   const filter = useUrlFilter(search.q, (q) => setSearch({ q, page: undefined }));
 
   const sort = search.sort ?? DEFAULT_SORT;
-  const params = { q: search.q, sort, page, size: PAGE_SIZE };
+  const params = { q: search.q, sort, page, size: PAGE_SIZE, marked: search.marked };
   const query = useSubscriptions(clusterId, params);
 
   // The open subscription is an address, not a copy: held as its id and looked up in the
@@ -357,6 +377,8 @@ export function SubscriptionsView() {
   const lanes = useListedHealth(clusterId, params);
   const alone = useHealthOf(clusterId, selected && !onPage ? selected.id : undefined);
   const firing = useFiring(clusterId);
+  // Rates and alerts decide the order of the rows and whether the pane is open, so the list waits for them, once.
+  const drawn = useDrawnOnce(query.isLoading || lanes.isLoading || firing.isLoading);
   const listed = useMemo(() => query.data?.data ?? [], [query.data]);
   const known = useMemo(() => {
     const beside = [selected, held].filter((r) => r !== null && !listed.some((l) => l.id === r.id));
@@ -425,8 +447,16 @@ export function SubscriptionsView() {
     pageAllPicked,
     matching,
     selection,
-  } = useSubscriptionSelection(rows, total, search.q);
+  } = useSubscriptionSelection(rows, total, search.q, search.marked);
 
+  if (!drawn) {
+    return (
+      <Page fill>
+        <PageHeader title={title} />
+        <LoadingState label={`Loading ${many}`} blockSize="24rem" />
+      </Page>
+    );
+  }
   return (
     <Page fill>
       <PageHeader title={title} />
@@ -486,7 +516,8 @@ export function SubscriptionsView() {
                     total={total}
                     matching={matching}
                     allMatching={allMatching}
-                    canSelectAll={!allMatching && pageAllPicked && total > rows.length}
+                    // "All matching" is sent as the text of the filter, which does not say that only marked ones are meant.
+                    canSelectAll={!allMatching && !search.marked && pageAllPicked && total > rows.length}
                     onSelectAll={() => setAllMatching(true)}
                     onClear={clearSelection}
                     one={one}
@@ -513,6 +544,16 @@ export function SubscriptionsView() {
                       w="16rem"
                       size="xs"
                     />
+                    {search.marked || listed.some((r) => r.quietMark) ? (
+                      <Chip
+                        size="xs"
+                        variant="outline"
+                        checked={search.marked ?? false}
+                        onChange={(on) => setSearch({ marked: on || undefined, page: undefined })}
+                      >
+                        Marked
+                      </Chip>
+                    ) : null}
                   </div>
                 ),
               // Not before the first page lands: a count while loading would claim there are none.
@@ -525,7 +566,7 @@ export function SubscriptionsView() {
                   ) : null}
                   {query.data && total > PAGE_SIZE ? (
                     <Pager page={page} pageSize={PAGE_SIZE} total={total} onChange={setPage} label={many} />
-                  ) : query.data && search.q ? (
+                  ) : query.data && (search.q || search.marked) ? (
                     <Text size="xs" c="dimmed" aria-live="polite">
                       {`${formatNumber(total)} found`}
                     </Text>
@@ -559,13 +600,17 @@ export function SubscriptionsView() {
               <SubscriptionsEmpty
                 clusterId={clusterId}
                 filterText={search.q ?? ''}
+                marked={search.marked ?? false}
                 unreachable={unreachable}
                 reach={reach('subscription:read', clusterId)}
                 createGate={mayCreate ? createGate : null}
                 one={one}
                 many={many}
                 kafka={kafka}
-                onClearFilter={filter.clear}
+                onClearFilter={() => {
+                  if (search.marked) setSearch({ marked: undefined, page: undefined });
+                  if (search.q) filter.clear();
+                }}
                 onCreate={() => setCreateOpen(true)}
               />
             }

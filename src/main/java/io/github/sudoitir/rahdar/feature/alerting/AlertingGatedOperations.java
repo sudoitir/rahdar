@@ -78,6 +78,8 @@ class AlertingGatedOperations {
     private final AlertRuleChannelRepository ruleChannels;
     private final ClusterEnvironmentIndex clusters;
     private final ObjectMapper json;
+    private final ApprovalRouteStore approvalRoutes;
+    private final ApprovalRouteRules approvalRules;
 
     // ---- rules ---------------------------------------------------------------------------------
 
@@ -231,13 +233,22 @@ class AlertingGatedOperations {
                     rows.addAll(configRows(p.before().kind(), p.before().config(), null));
                     addSecretAddress(rows, p.before().kind(), NOT_SHOWN, null);
                     rows.add(new DisplayRow("Rules that notify it", rulesNotifying(p.channelId()), null));
+                    approvalRoutes
+                            .find(p.channelId())
+                            .ifPresent(routed -> rows.add(new DisplayRow(
+                                    "Told about approval requests",
+                                    approvalRules.says(routed.route().facts()),
+                                    null)));
                     return rows;
                 },
                 p -> new Effect(
                         p.boundRules(),
                         "alert rules",
                         service.stateNow(p),
-                        "These rules no longer notify it, and its delivery log is deleted with it."),
+                        "These rules no longer notify it, and its delivery log is deleted with it."
+                                + (hearsApprovals(p.channelId())
+                                        ? " Nobody hears about approval requests there."
+                                        : "")),
                 service::replay);
     }
 
@@ -245,9 +256,14 @@ class AlertingGatedOperations {
 
     private String effectOf(ChannelUpdateParams p) {
         if (p.before().enabled() && !p.enabled()) {
-            return "It delivers no alerts, and alerts waiting to be sent are dropped.";
+            return "It delivers no alerts, and alerts waiting to be sent are dropped."
+                    + (hearsApprovals(p.channelId()) ? " Nobody hears about approval requests there." : "");
         }
         return silences(p) ? "An alert it delivers today may no longer arrive." : null;
+    }
+
+    private boolean hearsApprovals(UUID channelId) {
+        return approvalRoutes.find(channelId).isPresent();
     }
 
     /** A length as people say it: "2 hours", "90 minutes". */

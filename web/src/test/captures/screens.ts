@@ -19,6 +19,13 @@ export const BROWSED = 'kafka.group-topic/fulfilment/orders';
 /** The queue whose messages are browsed. */
 export const QUEUED = 'artemis.queue/DLQ';
 
+/** The policy whose page, form and deletion are captured, and the request that waits for a decision. */
+export const POLICY = '0198c1a0-0000-7000-8000-0000000000b1';
+export const WAITING_REQUEST = '0198c1a0-0000-7000-8000-0000000000d2';
+
+/** The plugin that decides about approvals, where one does. */
+export const DECIDING_PLUGIN = 'acme-gate';
+
 export const SCREENS = {
   dashboard: '/',
   overview: `/clusters/${CLUSTER_IDS['eu-west-artemis']}`,
@@ -26,6 +33,12 @@ export const SCREENS = {
   messages: `/clusters/${CLUSTER_IDS['us-east-kafka']}/subscriptions/${encodeURIComponent(BROWSED)}/messages?from=latest`,
   queue: `/clusters/${CLUSTER_IDS['eu-west-artemis']}/subscriptions/DLQ/messages`,
   alert: '/alerts/9041',
+  approvals: '/admin?tab=approvals',
+  'approvals-new': '/admin/approvals/new?from=destructive',
+  'approvals-policy': `/admin/approvals/${POLICY}`,
+  'approvals-edit': `/admin/approvals/${POLICY}/edit`,
+  'approvals-request': `/operations/${WAITING_REQUEST}`,
+  'approval-plugin': `/admin?tab=plugins&plugin=${DECIDING_PLUGIN}`,
 } as const;
 
 export type ScreenName = keyof typeof SCREENS;

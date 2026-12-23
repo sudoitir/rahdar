@@ -337,5 +337,12 @@ public final class HeldOperationViews {
                     requiredMode = REQUIRED,
                     description = "How many live instances run an older release that ignores the built-in policies and"
                             + " runs changes without approval.")
-            int ungatedReplicas) {}
+            int ungatedReplicas,
+
+            @Schema(
+                    nullable = true,
+                    description = "While there is no policy and no plugin decides, how many people hold approval:decide"
+                            + " for the whole installation, so could approve what a first policy holds. Null otherwise:"
+                            + " approvers says it then.")
+            Integer policyApprovers) {}
 }

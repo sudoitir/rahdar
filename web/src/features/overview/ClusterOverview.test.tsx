@@ -410,6 +410,67 @@ describe('ClusterOverview', () => {
     }
   });
 
+  it('opens with what was found and keeps why it matters beside it, not in the headline', async () => {
+    await open(
+      overviewOf({
+        attention: {
+          state: 'OK',
+          truncated: 0,
+          sources: [{ id: 'setup-review', label: 'Setup review', state: 'OK' }],
+          items: [
+            {
+              id: 'setup-review:one-replica',
+              source: 'setup-review',
+              sourceLabel: 'Setup review',
+              severity: 'CRITICAL',
+              subject: '3 topics have one replica',
+              words: 'When the broker that holds a partition stops, the partition cannot be written or read.',
+              since: null,
+              path: 'setup-review',
+            },
+          ],
+        },
+      }),
+    );
+
+    expect(screen.getByRole('link', { name: '3 topics have one replica' })).toBeInTheDocument();
+    expect(
+      screen.getByText('When the broker that holds a partition stops, the partition cannot be written or read.'),
+    ).toBeInTheDocument();
+  });
+
+  it('draws once: not before the alerts that change its first line are read', async () => {
+    shellWith(() => overviewOf());
+    let answerNow = () => {};
+    const held = new Promise<void>((resolve) => {
+      answerNow = resolve;
+    });
+    server.use(
+      http.get(`*/api/v1/clusters/${CLUSTER}/alerts/firing`, async () => {
+        await held;
+        return HttpResponse.json({ data: [], page: 1, pageSize: 50, count: 0, hasNext: false });
+      }),
+    );
+    renderAppAt(ADDRESS);
+    await screen.findByRole('heading', { level: 1, name: 'Overview' });
+    await delay(300);
+    expect(screen.queryByText('prod is healthy.')).not.toBeInTheDocument();
+    answerNow();
+    expect(await screen.findByText('prod is healthy.')).toBeInTheDocument();
+  });
+
+  it('does not wait for a list that never answers', async () => {
+    shellWith(() => overviewOf());
+    server.use(
+      http.get(`*/api/v1/clusters/${CLUSTER}/topology`, async () => {
+        await delay('infinite');
+        return HttpResponse.json({});
+      }),
+    );
+    renderAppAt(ADDRESS);
+    expect(await screen.findByText('prod is healthy.', undefined, { timeout: 5_000 })).toBeInTheDocument();
+  });
+
   it('does not call a cluster healthy when what needs attention is not all known, and says what is missing', async () => {
     await open(
       overviewOf({

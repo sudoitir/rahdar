@@ -52,12 +52,31 @@ export function signedInWith(authKind: HeldOperationSummary['authKind'], tokenNa
 
 /** A trait as an approver reads it. */
 export const TRAIT: Readonly<Record<string, string>> = {
-  DESTRUCTIVE: 'Destroys or moves data',
-  BULK: 'Acts on many resources',
-  SETTINGS: 'Changes settings',
-  ACCESS_CONTROL: 'Changes who may do what',
-  GATE_INTEGRITY: 'Changes the approval gate',
+  DESTRUCTIVE: 'Destructive',
+  BULK: 'Bulk',
+  SETTINGS: 'Settings',
+  ACCESS_CONTROL: 'Access',
+  GATE_INTEGRITY: 'Approvals',
 };
+
+/** "Delete messages, move messages": labels that start with a capital each, as one line of text. */
+export const sentenceList = (labels: readonly string[]): string =>
+  labels
+    .map((label, i) => (i === 0 || /^[A-Z]{2}/.test(label) ? label : label.charAt(0).toLowerCase() + label.slice(1)))
+    .join(', ');
+
+const WAITS = [
+  [86_400, 'day'],
+  [3_600, 'hour'],
+  [60, 'minute'],
+] as const;
+
+/** "1 day", "90 minutes": how long a request waits, in the largest unit that says it exactly. */
+export function waitLabel(seconds: number): string {
+  const [size, unit] = WAITS.find(([length]) => seconds % length === 0) ?? [1, 'second'];
+  const count = seconds / size;
+  return `${formatNumber(count)} ${unit}${count === 1 ? '' : 's'}`;
+}
 
 /**
  * Time left before a request lapses, to the second in its last minute: `2d 3h`, `1h 05m`, `4m 09s`, `42s`.
