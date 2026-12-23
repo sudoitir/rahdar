@@ -65,7 +65,12 @@ public class PartitionMaintainer implements PartitionProvisioner, SmartLifecycle
     /** The hourly run: interrupted drops undone, partitions ahead, closed ones frozen, parents analyzed. */
     public void maintain() {
         for (PartitionSpec spec : specs.orderedStream().toList()) {
-            drops.undoInterrupted(spec);
+            try {
+                drops.undoInterrupted(spec);
+            } catch (RuntimeException e) {
+                // Whatever it is, the partitions ahead come first: without them nothing can be written.
+                log.warn("Could not put partitions back into {}; the next run tries again", spec.table(), e);
+            }
         }
         ensureAhead();
         for (PartitionSpec spec : specs.orderedStream().toList()) {
