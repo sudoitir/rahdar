@@ -196,6 +196,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/clusters/{clusterId}/resources/{kind}/{path}/description": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["resourceDescriptionRead"];
+        put: operations["resourceDescriptionDescribe"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/clusters/{clusterId}/rabbitmq/topic-permissions/{vhost}/{user}/{exchange}": {
         parameters: {
             query?: never;
@@ -3764,6 +3780,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/estate/catalog": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["estateCatalog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/diagnostics/summary": {
         parameters: {
             query?: never;
@@ -5922,6 +5954,30 @@ export interface components {
             samplePerMin: number;
             capturePayload: boolean;
             enabled: boolean;
+        };
+        DescriptionRequest: {
+            text?: string | null;
+            /** @description An http or https address. */
+            link?: string | null;
+            /** @description At most 20, of at most 50 characters each. */
+            tags?: string[] | null;
+            /**
+             * Format: date-time
+             * @description The `at` of the description this replaces, null when there was none. The change is refused when someone else changed it since.
+             */
+            seenAt?: string | null;
+        };
+        DescriptionView: {
+            /** @description What it is for. */
+            text?: string | null;
+            /** @description Where to read more: a runbook or a page. */
+            link?: string | null;
+            /** @description In lower case, by name. */
+            tags: string[];
+            /** @description Who changed it last. */
+            by?: string | null;
+            /** Format: date-time */
+            at?: string | null;
         };
         TopicPermissionRequest: {
             write: string;
@@ -11856,6 +11912,41 @@ export interface components {
              */
             truncated: number;
         };
+        CatalogItem: {
+            /** @description The resource's canonical id, which the description is set by. */
+            id: string;
+            /** @enum {string} */
+            type: "DESTINATION" | "SUBSCRIPTION";
+            /** @description What its system calls it, such as topic. */
+            kindLabel: string;
+            name: string;
+            cluster: components["schemas"]["EstateClusterRef"];
+            /** @description The team whose pattern covers the name, null when none does. */
+            owner?: components["schemas"]["TeamRef"] | null;
+            description: components["schemas"]["DescriptionView"];
+        };
+        CatalogPage: {
+            items: components["schemas"]["PagedViewCatalogItem"];
+            /** @description Every tag to filter by, whatever the filters keep. */
+            tags: string[];
+            /** @description Every owner to filter by, whatever the filters keep. */
+            owners: components["schemas"]["TeamRef"][];
+        };
+        PagedViewCatalogItem: {
+            data: components["schemas"]["CatalogItem"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
+        };
         PagedViewEnvironmentView: {
             data: components["schemas"]["EnvironmentView"][];
             /** Format: int32 */
@@ -16403,6 +16494,131 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    resourceDescriptionRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+                kind: string;
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DescriptionView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    resourceDescriptionDescribe: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                clusterId: string;
+                kind: string;
+                path: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DescriptionRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["DescriptionView"];
+                };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
             429: {
@@ -34814,6 +35030,71 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["FindResult"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    estateCatalog: {
+        parameters: {
+            query?: {
+                q?: string;
+                cluster?: string;
+                type?: "DESTINATION" | "SUBSCRIPTION";
+                team?: string;
+                unowned?: boolean;
+                tag?: string;
+                page?: number;
+                size?: number;
+                sort?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CatalogPage"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
