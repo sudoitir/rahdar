@@ -114,7 +114,6 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
         jdbc.update("DELETE FROM rahdar_setting WHERE key = ?", ChainRetentionSetting.KEY);
         settings.applyRuntime();
         fixture.close();
-        jdbc.execute("TRUNCATE audit_legal_hold_release, audit_legal_hold");
         jdbc.update("DELETE FROM audit_event WHERE action IN (?, 'PURGE_STORE')", ACTION);
         SecurityContextHolder.clearContext();
     }
@@ -203,8 +202,7 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
         assertThat(from)
                 .isLessThan(positionOf(before.getId()))
                 .isEqualTo(store.state().purgedPosition());
-        assertThat(followers.latest(
-                        AuditChain.START, AuditChain.TARGET, AuditChain.RECORDS_FROM, ChainRetention.LEAST))
+        assertThat(followers.latest(AuditChain.START, AuditChain.TARGET, AuditChain.RECORDS_FROM, ChainRetention.LEAST))
                 .get()
                 .satisfies(at -> assertThat(at)
                         .isBetween(
@@ -673,8 +671,8 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
                 .as("the deleted record and the made-up one")
                 .isEqualTo(2);
         assertThat(done.progress().finding())
-                .isEqualTo(new VerificationProgress.Finding(
-                        AuditChainFindingCode.RECORD_DELETED, entry, event.getId()));
+                .isEqualTo(
+                        new VerificationProgress.Finding(AuditChainFindingCode.RECORD_DELETED, entry, event.getId()));
 
         jdbc.update("DELETE FROM audit_event WHERE action = 'PURGE_STORE'");
         purgeRecord("audit", cutoff, "0");
@@ -719,7 +717,9 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
         writer.tick();
         Verification after = finished(verifications.request(List.of()));
 
-        assertThat(entries()).filteredOn(e -> Long.valueOf(id).equals(e.eventId())).hasSize(1);
+        assertThat(entries())
+                .filteredOn(e -> Long.valueOf(id).equals(e.eventId()))
+                .hasSize(1);
         assertThat(after.status()).isEqualTo(AuditVerificationStatus.INCOMPLETE);
         assertThat(after.progress().notProvable()).isEqualTo(1);
         assertThat(after.progress().findings()).isZero();

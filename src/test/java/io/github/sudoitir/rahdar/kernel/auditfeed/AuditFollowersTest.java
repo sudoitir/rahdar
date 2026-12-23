@@ -177,7 +177,8 @@ class AuditFollowersTest extends PostgresIntegrationTest {
                     at);
         }
 
-        assertThat(followers.latest("AUDIT_GAP", feature, "cutoff", WEEK)).contains(Instant.parse("2026-01-05T00:00:00Z"));
+        assertThat(followers.latest("AUDIT_GAP", feature, "cutoff", WEEK))
+                .contains(Instant.parse("2026-01-05T00:00:00Z"));
         assertThat(followers.latest("AUDIT_GAP", feature, "other", WEEK)).isEmpty();
         assertThat(followers.latest("OTHER", feature, "cutoff", WEEK)).isEmpty();
     }

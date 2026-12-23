@@ -34,7 +34,12 @@ public final class AuditChainFixture implements AutoCloseable {
                             .map(held::add)
                             .orElse(false));
         }
-        clear();
+        try {
+            clear();
+        } catch (RuntimeException e) {
+            held.forEach(SimpleLock::unlock);
+            throw e;
+        }
     }
 
     /** Goes on from the end of the trail: the shared database has the records of every earlier test. */
@@ -55,6 +60,8 @@ public final class AuditChainFixture implements AutoCloseable {
     public void clear() {
         // Before their places in the trail: the job of a cached context would give them new ones.
         jdbc.execute("TRUNCATE audit_destination");
+        // With a hold there, the database refuses a change of what retention has removed.
+        jdbc.execute("TRUNCATE audit_legal_hold_release, audit_legal_hold");
         jdbc.execute("TRUNCATE audit_chain_entry, audit_chain, audit_chain_verification");
         jdbc.execute("INSERT INTO audit_chain DEFAULT VALUES");
         jdbc.update("DELETE FROM audit_receiver WHERE plugin_id = ? OR starts_with(plugin_id, ?)", FOLLOWER, FOLLOWER + ":");

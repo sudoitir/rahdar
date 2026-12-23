@@ -9827,7 +9827,7 @@ export interface components {
         };
         AuditChainFindingView: {
             /** @enum {string} */
-            code: "ENTRY_MISSING" | "LINK_BROKEN" | "ENTRY_CHANGED" | "NEWEST_MISSING" | "HEAD_CHANGED" | "RECORD_CHANGED" | "RECORD_REWRITTEN" | "RECORD_DELETED" | "RECORD_NOT_CHAINED" | "ENTRY_REMOVED" | "HEAD_DIFFERS" | "HEAD_BEYOND";
+            code: "ENTRY_MISSING" | "LINK_BROKEN" | "ENTRY_CHANGED" | "NEWEST_MISSING" | "HEAD_CHANGED" | "RECORD_CHANGED" | "RECORD_REWRITTEN" | "RECORD_DELETED" | "RECORD_NOT_CHAINED" | "RECORD_OUT_OF_REACH" | "ENTRY_REMOVED" | "HEAD_DIFFERS" | "HEAD_BEYOND";
             /** Format: int64 */
             entry: number;
             /** Format: int64 */
@@ -9940,6 +9940,11 @@ export interface components {
              * @description Records that should have an entry and have none, because they were written ten minutes or more before the verification was asked for. The chain is behind, or off.
              */
             notChained: number;
+            /**
+             * Format: int64
+             * @description Records whose oldest entry was added more than seven days after they were written. An older entry may have been removed by retention, so nobody can say whether they were changed before that. A record that got its outcome so late is one of them too.
+             */
+            notProvable: number;
         };
         AuditChainView: {
             /** @description Whether audit records are being added. */
