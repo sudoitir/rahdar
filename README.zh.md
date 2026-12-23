@@ -20,7 +20,7 @@
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="仪表盘：节点 payments-b2 已有 7 分钟没有应答，ledger.postings 中有 61,218 条消息在等待，每秒增加 143 条；Artemis、Kafka、RabbitMQ 与 ActiveMQ Classic 上的四个集群各自显示流入、等待与流出的消息。"></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="仪表盘：节点 artemis-b2 已有 7 分钟没有应答，ledger.postings 中有 61,218 条消息在等待，每秒增加 143 条；Artemis、Kafka、RabbitMQ 与 ActiveMQ Classic 上的四个集群各自显示流入、等待与流出的消息。"></picture>
 
 <sub>所有集群在同一个资产视图中：先看谁需要人处理，再看会说明自身把握程度的汇总数字。</sub>
 
@@ -178,7 +178,7 @@ just dev             # 或者：同时启动后端 :8080 和 Vite :5173，支持
 just verify          # 运行 CI 的全部检查
 ```
 
-`ADMIN_PASSWORD=… just demo`（首次运行还需要 `NEW_ADMIN_PASSWORD=…`，之后需要 `ADMIN_TOTP_SECRET=…`）会再加两对主备节点，并给全部六个节点灌入贴近生产的流量：divert、一个 bridge、集群跳转、一个没有消费者且不断增长的积压、一批真实的死信积压，以及一个被停掉的节点。它还会注册一个三 Broker 的 Kafka 集群 `events`，其中有跟得上和落后的消费者组、一个压缩 topic、ACL 和一个挂起的事务。上面的截图都是在这套环境里实录的，没有任何摆拍。
+`ADMIN_PASSWORD=… just demo`（首次运行还需要 `NEW_ADMIN_PASSWORD=…`，之后需要 `ADMIN_TOTP_SECRET=…`）会再加两对主备节点，并给全部六个节点灌入贴近生产的流量：divert、一个 bridge、集群跳转、一个没有消费者且不断增长的积压、一批真实的死信积压，以及一个被停掉的节点。它还会注册一个三 Broker 的 Kafka 集群，其中有跟得上和落后的消费者组、一个压缩 topic、ACL 和一个挂起的事务，以及一个三节点的 RabbitMQ 集群。它们在控制台中的名称是 `eu-west-artemis`、`us-east-kafka` 和 `ap-south-rabbitmq`。除仪表盘和 Artemis 概览显示示例数据外，上面的截图都是在这样的环境里实录的。
 
 每个功能都要走 **OpenSpec** 流程，重要决策都记录为 [**ADR**](docs/adr/)。从 [`CONTRIBUTING.md`](CONTRIBUTING.md) 开始。
 

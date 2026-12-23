@@ -37,7 +37,7 @@ features:
     link: /fa/guide/
 ---
 
-![داشبورد Rahdar: نود payments-b2 هفت دقیقه است که پاسخ نداده و ۶۱٬۲۱۸ پیام در ledger.postings منتظر است. برنامه واقعی است و کلاسترها دادهٔ نمونه‌اند](/img/readme/dashboard-light.webp)
+![داشبورد Rahdar: نود artemis-b2 هفت دقیقه است که پاسخ نداده و ۶۱٬۲۱۸ پیام در ledger.postings منتظر است. برنامه واقعی است و کلاسترها دادهٔ نمونه‌اند](/img/readme/dashboard-light.webp)
 
 ## چهار سیستم، با زبان خودشان
 

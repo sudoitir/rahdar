@@ -23,7 +23,7 @@ anything destructive, and an approval gate that holds people and assistants alik
 
 </div>
 
-<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="The Dashboard: the node payments-b2 has not answered for 7 minutes, 61,218 messages wait in ledger.postings and grow by 143 a second, and four clusters on Artemis, Kafka, RabbitMQ and ActiveMQ Classic each show what arrives, waits and leaves."></picture>
+<picture><source media="(prefers-color-scheme: dark)" srcset="docs/img/readme/dashboard-dark.webp"><img src="docs/img/readme/dashboard-light.webp" alt="The Dashboard: the node artemis-b2 has not answered for 7 minutes, 61,218 messages wait in ledger.postings and grow by 143 a second, and four clusters on Artemis, Kafka, RabbitMQ and ActiveMQ Classic each show what arrives, waits and leaves."></picture>
 
 <sub>Every cluster in one estate: what is wrong first, then what waits where. The app is real, the clusters are sample data.</sub>
 
@@ -309,9 +309,10 @@ just verify          # everything CI runs
 `ADMIN_PASSWORD=… just demo` (the first run also needs `NEW_ADMIN_PASSWORD=…`, and later ones `ADMIN_TOTP_SECRET=…`) adds two more live/backup pairs and fills all six nodes
 with realistic traffic: diverts, a bridge, cluster hops, a growing backlog with no
 consumer, a real dead-letter backlog and one stopped node. It also registers a
-three-broker Kafka cluster, `events`, with groups that keep up and fall behind, a
-compacted topic, ACLs and a hanging transaction. The screenshots above are
-recorded from that estate; nothing is staged.
+three-broker Kafka cluster with groups that keep up and fall behind, a compacted topic, ACLs and a
+hanging transaction, and a three-node RabbitMQ cluster: `eu-west-artemis`, `us-east-kafka` and
+`ap-south-rabbitmq` in the console. Apart from the Dashboard and the Artemis Overview, which show
+sample data, the screenshots above are recorded from such an estate.
 
 Every feature goes through **OpenSpec** and significant decisions are recorded as
 [**ADRs**](docs/adr/). Start with [`CONTRIBUTING.md`](CONTRIBUTING.md).

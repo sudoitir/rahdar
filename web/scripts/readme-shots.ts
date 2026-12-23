@@ -64,6 +64,17 @@ async function searchQuery(page: Page) {
 const overviewDrawn = (page: Page) =>
   page.getByRole('region', { name: /^(Largest backlogs|Also waiting)$/ }).waitFor({ timeout: 30_000 });
 
+/** The backlog of a group that has fallen behind, opened from its row. */
+async function partitionsOpen(page: Page) {
+  await page
+    .getByRole('row', { name: /analytics/ })
+    .getByRole('button', { name: /backlog|waiting|partition/i })
+    .first()
+    .click();
+  await page.getByRole('dialog').getByRole('row').nth(1).waitFor({ timeout: 30_000 });
+  await settle(page);
+}
+
 /**
  * One set for every picture of the product: the README, the site's home and its guide pages read the same files
  * from docs/img/readme, so a screen looks the same wherever it is shown. The README picks the shots that show the
@@ -88,7 +99,10 @@ const SETS: Record<string, Shot[]> = {
     },
     { id: 'artemis-topology', route: 'topology-artemis', scene: 'node-panel' },
     { id: 'rabbitmq-topology', route: 'topology-rabbitmq', scene: 'node-panel' },
+    { id: 'kafka-group', route: 'group-lagging' },
     { id: 'offset-reset', route: 'group-lagging', scene: 'reset-preview-latest' },
+    // Where a group's backlog lies, partition by partition, beside the list it is in.
+    { id: 'subscriptions', route: 'subscriptions', path: '/clusters/:kafka/subscriptions', before: partitionsOpen },
     { id: 'transactions', route: 'transactions', scene: 'abort-dialog' },
     { id: 'dead-letters', route: 'dead-letters', scene: 'redrive-preview-stub' },
     // Browsed from an offset, so the table has records: following live shows rows only while traffic runs.

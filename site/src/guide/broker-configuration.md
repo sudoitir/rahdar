@@ -185,7 +185,7 @@ setting, one divert — on every targeted node. Everything else the cluster has
 pending stays pending, and the plan hash the confirmation covers is the hash of
 the narrowed plan, so what you confirm is exactly what runs (ADR-0087).
 
-![A plan on one node: the sticky summary bar, a High hazard with its acknowledgement, and the step read as a diff — the two keys that move above the keys the write also carries](/img/config-plan.png)
+![A plan on one node: the sticky summary bar, a High hazard with its acknowledgement, and the step read as a diff — the two keys that move above the keys the write also carries](/img/config-plan.webp)
 
 **Hazards** are classified before any write. The High ones must each be
 acknowledged, by id, on the plan:
