@@ -1,7 +1,10 @@
 package io.github.sudoitir.rahdar.kernel.lifecycle;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.Grain;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionSpec;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -40,6 +43,19 @@ class StorageHealthIntegrationTest extends PostgresIntegrationTest {
         assertThat(jdbc.queryForObject(
                         "SELECT count(*) FROM storage_sample WHERE table_name = 'audit_event'", Long.class))
                 .isEqualTo(1);
+    }
+
+    @Test
+    void aNewInstallationLacksNoPartition() {
+        assertThat(health.health())
+                .allSatisfy(t -> assertThat(t.missingPartitions()).as(t.name()).isEmpty());
+    }
+
+    @Test
+    void aDailyTableIsKeptFurtherAheadThanIsChecked() {
+        assertThatThrownBy(() -> new PartitionSpec("t", "ts", Grain.DAY, PartitionSpec.DAYS_CHECKED, ""))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(new PartitionSpec("t", "ts", Grain.MONTH, 1, "").ahead()).isEqualTo(1);
     }
 
     @Test
