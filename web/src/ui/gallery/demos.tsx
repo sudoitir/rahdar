@@ -5,6 +5,7 @@ import {
   Group,
   Menu,
   NativeSelect,
+  Notification,
   NumberInput,
   Radio,
   Switch,
@@ -61,6 +62,7 @@ import { Stat } from '../Stat.tsx';
 import { StatusBadge } from '../StatusBadge.tsx';
 import { DataTable, type Column } from '../table/index.ts';
 import { TabsRow } from '../TabsRow.tsx';
+import { Mark, ToastLine, type ToastMark } from '../ToastParts.tsx';
 import { Toolbar } from '../Toolbar.tsx';
 import {
   APPLIED,
@@ -273,6 +275,29 @@ const sample = (
 function PagerDemo({ total, start = 1 }: Readonly<{ total: number; start?: number }>) {
   const [page, setPage] = useState(start);
   return <Pager page={page} pageSize={25} total={total} onChange={setPage} label="queues" />;
+}
+
+/** A toast as `notify` draws it, standing still in the page. */
+function ToastDemo({
+  mark,
+  tone,
+  title,
+  children,
+}: Readonly<{ mark?: ToastMark; tone: string; title?: string; children: ReactNode }>) {
+  return (
+    <Notification
+      role="status"
+      maw="22rem"
+      title={title}
+      loading={!mark}
+      withCloseButton={Boolean(mark)}
+      closeButtonProps={{ size: 'sm', 'aria-label': 'Dismiss' }}
+      icon={mark ? <Mark of={mark} /> : undefined}
+      style={{ '--notification-color': `var(${tone})` }}
+    >
+      {children}
+    </Notification>
+  );
 }
 
 function DialogDemo(props: Readonly<Partial<ConfirmDialogProps>>) {
@@ -1235,6 +1260,34 @@ export const UI_DEMOS = {
     'filtered-empty': () => <EmptyState kind="filtered" title="No queues match" onClearFilters={noop} />,
     unreachable: () => (
       <EmptyState kind="unreachable" title="Some queues may be missing" nodes={['broker-2', 'broker-3']} />
+    ),
+  },
+  toast: {
+    running: () => <ToastDemo tone="--as-accent">Deleting queue &quot;orders&quot;…</ToastDemo>,
+    done: () => (
+      <ToastDemo mark="ok" tone="--as-ok">
+        Deleted queue &quot;orders&quot;
+      </ToastDemo>
+    ),
+    undo: () => (
+      <ToastDemo mark="ok" tone="--as-ok">
+        <ToastLine text="Showing 14:00 to 14:20." label="Undo" onAct={noop} />
+      </ToastDemo>
+    ),
+    failed: () => (
+      <ToastDemo mark="danger" tone="--as-danger" title='Could not delete queue "orders"'>
+        Node a2 refused the request. Check the node and try again.
+      </ToastDemo>
+    ),
+    partial: () => (
+      <ToastDemo mark="warning" tone="--as-warning" title='Deleted queue "orders" on 2 of 3 nodes'>
+        Retry on node a3.
+      </ToastDemo>
+    ),
+    notice: () => (
+      <ToastDemo mark="info" tone="--as-accent" title="Plugins changed">
+        <ToastLine text="Reload to see the change." label="Reload" onAct={noop} />
+      </ToastDemo>
     ),
   },
   'error-state': {

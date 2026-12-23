@@ -1,9 +1,10 @@
 import { createElement, Fragment } from 'react';
-import { notifications } from '@mantine/notifications';
+import { notifications, notificationsStore } from '@mantine/notifications';
 
 import { readGateRefusal } from './errorReading.tsx';
 import { heldOf, type Held } from './held.ts';
 import { HeldRequestLink } from './HeldRequestLink.tsx';
+import { Mark, ToastLine, type ToastMark } from './ToastParts.tsx';
 
 /**
  * The three forms of one action's verb, so a mutation's toast names it as its button does: the
@@ -25,11 +26,22 @@ type Notice = Readonly<{
   subject: string;
 }>;
 
-/** Settles a toast that {@link notify.pending} returned: it is replaced by the outcome. */
+/** Settles the toast that {@link notify.pending} returned: that same toast becomes the outcome. */
 type Settles = Readonly<{ pendingId?: string }>;
 
-// The edge of each toast takes its tone from the semantic layer; the words carry the meaning.
-const tone = (token: string) => ({ '--notification-color': `var(${token})` });
+const TONES: Record<ToastMark, string> = {
+  ok: '--as-ok',
+  info: '--as-accent',
+  waiting: '--as-accent',
+  warning: '--as-warning',
+  danger: '--as-danger',
+};
+
+// A toast's mark and edge take their tone from the semantic layer; the words carry the meaning.
+const look = (mark: ToastMark) => ({
+  icon: createElement(Mark, { of: mark }),
+  style: { '--notification-color': `var(${TONES[mark]})` },
+});
 
 // Mantine renders every toast as role="alert" (assertive). Only a failure should interrupt a screen
 // reader, so everything else is role="status" (polite).
@@ -38,12 +50,24 @@ const ASSERTIVE = 'alert';
 
 /** Long enough to read and see the edge settle; a failure never closes by itself. */
 const SUCCEEDED_MS = 6000;
+/** A copy is confirmed and gone. */
+const COPIED_MS = 2500;
+/** Long enough to read what changed, change one's mind and reach the button. */
+const UNDO_MS = 10_000;
 /** A held operation's toast carries a link to follow, so it stays long enough to reach it (and pauses on hover). */
 const HELD_MS = 15_000;
 
-function show(settles: Settles, toast: Parameters<typeof notifications.show>[0]) {
-  if (settles.pendingId) notifications.hide(settles.pendingId);
-  return notifications.show(toast);
+/**
+ * Shows an outcome. With the id of a pending toast, that toast turns into the outcome where it stands, so the eye
+ * does not lose it and the others do not move. Every field the pending one set is set again.
+ */
+function show({ pendingId }: Settles, toast: Parameters<typeof notifications.show>[0]) {
+  if (!pendingId) return notifications.show(toast);
+  const { notifications: shown, queue } = notificationsStore.getState();
+  // Dismissed meanwhile: the outcome is still said.
+  if (![...shown, ...queue].some(({ id }) => id === pendingId)) return notifications.show(toast);
+  notifications.update({ title: undefined, loading: false, withCloseButton: true, ...toast, id: pendingId });
+  return pendingId;
 }
 
 /**
@@ -71,7 +95,7 @@ export const notify = {
       autoClose: false,
       withCloseButton: false,
       role: POLITE,
-      style: tone('--as-accent'),
+      ...look('info'),
     });
   },
 
@@ -91,7 +115,7 @@ export const notify = {
           : done,
         autoClose: operation ? HELD_MS : SUCCEEDED_MS,
         role: POLITE,
-        style: tone('--as-ok'),
+        ...look('ok'),
       },
     );
   },
@@ -105,7 +129,7 @@ export const notify = {
         message: `${cause} ${next}`,
         autoClose: false,
         role: ASSERTIVE,
-        style: tone('--as-danger'),
+        ...look('danger'),
       },
     );
   },
@@ -128,7 +152,7 @@ export const notify = {
         message: next,
         autoClose: false,
         role: ASSERTIVE,
-        style: tone('--as-warning'),
+        ...look('warning'),
       },
     );
   },
@@ -145,7 +169,7 @@ export const notify = {
         message: detail,
         autoClose: false,
         role: ASSERTIVE,
-        style: tone('--as-warning'),
+        ...look('warning'),
       },
     );
   },
@@ -167,7 +191,7 @@ export const notify = {
         ),
         autoClose: HELD_MS,
         role: POLITE,
-        style: tone('--as-accent'),
+        ...look('waiting'),
       },
     );
   },
@@ -197,28 +221,14 @@ export const notify = {
    */
   unavailable({ subject, reason, onSeeWhy }: Readonly<{ subject: string; reason: string; onSeeWhy: () => void }>) {
     return notifications.show({
-      message: createElement(
-        'span',
-        null,
-        `${subject} is not available on this cluster. ${reason} `,
-        createElement(
-          'button',
-          {
-            type: 'button',
-            onClick: onSeeWhy,
-            style: {
-              all: 'unset',
-              cursor: 'pointer',
-              textDecoration: 'underline',
-              fontSize: 'var(--mantine-font-size-sm)',
-            },
-          },
-          'See why',
-        ),
-      ),
+      message: createElement(ToastLine, {
+        label: 'See why',
+        onAct: onSeeWhy,
+        text: `${subject} is not available on this cluster. ${reason}`.trim(),
+      }),
       autoClose: SUCCEEDED_MS,
       role: POLITE,
-      style: tone('--as-accent'),
+      ...look('info'),
     });
   },
 
@@ -228,33 +238,56 @@ export const notify = {
    */
   undoable({ message, onUndo }: Readonly<{ message: string; onUndo: () => void }>) {
     const id = notifications.show({
-      message: createElement(
-        'span',
-        null,
-        `${message} `,
-        createElement(
-          'button',
-          {
-            type: 'button',
-            onClick: () => {
-              onUndo();
-              notifications.hide(id);
-            },
-            style: {
-              all: 'unset',
-              cursor: 'pointer',
-              textDecoration: 'underline',
-              fontSize: 'var(--mantine-font-size-sm)',
-            },
-          },
-          'Undo',
-        ),
-      ),
-      autoClose: SUCCEEDED_MS,
+      message: createElement(ToastLine, {
+        label: 'Undo',
+        onAct: () => {
+          onUndo();
+          notifications.hide(id);
+        },
+        text: message,
+      }),
+      autoClose: UNDO_MS,
       role: POLITE,
-      style: tone('--as-ok'),
+      ...look('ok'),
     });
     return id;
+  },
+
+  /** Something was put on the clipboard, or could not be: a confirmation, not an interruption. */
+  copied({ message, failed = false }: Readonly<{ message: string; failed?: boolean }>) {
+    return notifications.show({
+      message,
+      autoClose: failed ? SUCCEEDED_MS : COPIED_MS,
+      role: POLITE,
+      ...look(failed ? 'warning' : 'ok'),
+    });
+  },
+
+  /**
+   * Something about this page the operator has to know and may act on when it suits them, such as a reload. Said
+   * once per `id`, and it stays until dismissed.
+   */
+  standing({
+    id,
+    title,
+    message,
+    warning = false,
+    action,
+  }: Readonly<{
+    id: string;
+    title: string;
+    message: string;
+    warning?: boolean;
+    action?: Readonly<{ label: string; onAct: () => void }>;
+  }>) {
+    return notifications.show({
+      id,
+      title,
+      message: action ? createElement(ToastLine, { ...action, text: message }) : message,
+      autoClose: false,
+      role: POLITE,
+      ...look(warning ? 'warning' : 'info'),
+    });
   },
 
   /** Closes a toast by the id one of the outcomes returned. */

@@ -82,7 +82,7 @@ createRoot(document.getElementById('root')!, {
   <StrictMode>
     <MantineProvider theme={theme} cssVariablesResolver={cssVariablesResolver} defaultColorScheme="auto">
       <CodeHighlightAdapterProvider adapter={shikiAdapter}>
-        {/* Under the header (theme.css), three at most: a fourth waits its turn rather than pushing a
+        {/* In the corner by the page's end, three at most: a fourth waits its turn rather than pushing a
             column of them down the page. */}
         <Notifications
           position="bottom-right"
