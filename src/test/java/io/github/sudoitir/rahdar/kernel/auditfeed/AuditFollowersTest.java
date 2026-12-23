@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.FeatureRegistry;
 import io.github.sudoitir.rahdar.kernel.plugin.InstalledFeatures;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -26,6 +27,8 @@ import org.springframework.transaction.support.TransactionTemplate;
 class AuditFollowersTest extends PostgresIntegrationTest {
 
     private static final Instant AT = Instant.parse("2026-01-02T03:04:05Z");
+
+    private static final Duration WEEK = Duration.ofDays(7);
 
     @Autowired
     AuditFollowers followers;
@@ -142,9 +145,64 @@ class AuditFollowersTest extends PostgresIntegrationTest {
                     at);
         }
 
-        assertThat(followers.latest("AUDIT_GAP", feature, "cutoff")).contains(Instant.parse("2026-01-05T00:00:00Z"));
-        assertThat(followers.latest("AUDIT_GAP", feature, "other")).isEmpty();
-        assertThat(followers.latest("OTHER", feature, "cutoff")).isEmpty();
+        assertThat(followers.latest("AUDIT_GAP", feature, "cutoff", WEEK)).contains(Instant.parse("2026-01-05T00:00:00Z"));
+        assertThat(followers.latest("AUDIT_GAP", feature, "other", WEEK)).isEmpty();
+        assertThat(followers.latest("OTHER", feature, "cutoff", WEEK)).isEmpty();
+    }
+
+    private void evidence(String written, String cutoff) {
+        jdbc.update(
+                "INSERT INTO audit_event (ts, action, target_name, params) VALUES (now() + ?::interval, 'AUDIT_GAP', ?,"
+                        + " jsonb_build_object('cutoff', CASE WHEN ? = 'none' THEN 'none'"
+                        + " ELSE to_char(now() + nullif(?, 'none')::interval, 'YYYY-MM-DD\"T\"HH24:MI:SSOF') END))",
+                written,
+                feature,
+                cutoff,
+                cutoff);
+    }
+
+    @Test
+    void aRecordThatCannotBeWhatItSaysIsNoEvidence() {
+        evidence("0", "-6 days");
+        evidence("1 day", "-10 days");
+        evidence("0", "none");
+        jdbc.execute("ALTER TABLE audit_event DISABLE TRIGGER tg_audit_event_position");
+        try {
+            jdbc.update(
+                    "INSERT INTO audit_event (ts, action, target_name, params, pos_txid, pos_seq) VALUES (now(), 'AUDIT_GAP',"
+                            + " ?, jsonb_build_object('cutoff', (now() - interval '9 days')::text),"
+                            + " (?::text)::xid8, 1)",
+                    feature,
+                    Long.toString(followers.givenOut().below() + 1000));
+        } finally {
+            jdbc.execute("ALTER TABLE audit_event ENABLE TRIGGER tg_audit_event_position");
+        }
+
+        assertThat(followers.latest("AUDIT_GAP", feature, "cutoff", WEEK)).isEmpty();
+
+        evidence("0", "-7 days");
+        assertThat(followers.latest("AUDIT_GAP", feature, "cutoff", WEEK)).isPresent();
+    }
+
+    @Test
+    void whatWasCommittedIsAtAPlaceThatWasGivenOutAlsoAfterTheServerStartedAgain() {
+        jdbc.update("INSERT INTO audit_event (ts, action, target_name) VALUES (now(), 'AUDIT_GAP', ?)", feature);
+        AuditPosition written = jdbc.queryForObject(
+                "SELECT pos_txid::text, pos_seq FROM audit_event WHERE target_name = ?",
+                (rs, _) -> new AuditPosition(Long.parseLong(rs.getString(1)), rs.getLong(2)),
+                feature);
+
+        assertThat(followers.givenOut().includes(written)).isTrue();
+        assertThat(followers.givenOut().includes(new AuditPosition(Long.MAX_VALUE, 1)))
+                .isFalse();
+        tx.executeWithoutResult(status -> {
+            // As long as nothing was written since, the counter is still the one of before.
+            jdbc.update("UPDATE commit_counter SET server_started = server_started - interval '1 day'");
+            assertThat(followers.givenOut().includes(written)).isTrue();
+            assertThat(followers.givenOut().includes(new AuditPosition(Long.MAX_VALUE, 1)))
+                    .isFalse();
+            status.setRollbackOnly();
+        });
     }
 
     @Test

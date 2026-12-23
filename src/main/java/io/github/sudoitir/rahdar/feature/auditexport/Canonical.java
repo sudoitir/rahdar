@@ -2,12 +2,14 @@ package io.github.sudoitir.rahdar.feature.auditexport;
 
 import io.github.sudoitir.rahdar.kernel.audit.AuditPosition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditRecord;
+import io.github.sudoitir.rahdar.kernel.auditfeed.HoldEvidence;
 import java.time.Instant;
 import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.UUID;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
@@ -172,6 +174,24 @@ final class Canonical {
         } catch (DateTimeParseException _) {
             return false;
         }
+    }
+
+    /** What a legal hold can name of the record of an EVENT. */
+    static HoldEvidence.Gone gone(ChainEntry entry) {
+        JsonNode node = MAPPER.readTree(entry.body());
+        String cluster = string(node, "clusterId");
+        return new HoldEvidence.Gone(
+                entry.eventId(),
+                entry.ts(),
+                cluster == null ? null : UUID.fromString(cluster),
+                string(node, "username"),
+                string(node, "action"),
+                string(node, "targetType"),
+                string(node, "targetName"));
+    }
+
+    private static String string(JsonNode node, String name) {
+        return node.path(name).isString() ? node.path(name).stringValue() : null;
     }
 
     /** How many records a GAP's body says are lost; null when that is not known. */

@@ -22,8 +22,9 @@ import lombok.Builder;
  * @param withoutEntry records in the trail whose entry the retention of the chain removed, or that are older than the chain
  * @param later records that were written or got their outcome since the run began or shortly before
  * @param overdue records without an entry that were written {@link #GRACE} or more before the run began
- * @param trailPurgedTo up to when purges of the trail removed records, as their audit records say; null when there was none
- * @param chainPurgedTo the same for entries, or from when on records were chained at all
+ * @param youngest when the youngest record was written that has an entry up to {@code checkedTo}
+ * @param notProvable records whose oldest entry was added when an entry from their time could be gone already
+ * @param evidence what retention can have removed; null until something is missing
  * @param headsMatched how many of the given heads are the same here
  * @param headsTooOld how many of them are older than the oldest entry
  * @param findings how many things do not hold; {@code finding} is the one with the lowest entry
@@ -49,8 +50,9 @@ public record VerificationProgress(
         long withoutEntry,
         long later,
         long overdue,
-        Instant trailPurgedTo,
-        Instant chainPurgedTo,
+        Instant youngest,
+        long notProvable,
+        Evidence evidence,
         int headsMatched,
         int headsTooOld,
         long findings,
@@ -68,6 +70,17 @@ public record VerificationProgress(
         HEADS,
         DONE
     }
+
+    /**
+     * What audit records say that retention removed, and what the marks of retention were when that was read. A purge moves
+     * its mark when it removes something, so nothing new is to be read until then.
+     *
+     * @param trailPurgedTo up to when purges removed audit records; null when there was none
+     * @param chainPurgedTo the same for entries, or from when on records were chained at all
+     * @param trailMark the time of the newest audit record that was removed; null when none was
+     * @param firstSeq the oldest entry there was
+     */
+    public record Evidence(Instant trailPurgedTo, Instant chainPurgedTo, Instant trailMark, long firstSeq) {}
 
     /** @param eventId the audit record it is about; null when it is about the chain alone */
     public record Finding(AuditChainFindingCode code, long seq, Long eventId) {
@@ -100,9 +113,9 @@ public record VerificationProgress(
         return stage == Stage.HEADS || (stage == Stage.DONE && !brokenChain());
     }
 
-    /** Whether something could not be checked that has to be there: lost or unchained records, or a given head. */
+    /** Whether something could not be checked that has to be there: lost, unchained or late records, or a given head. */
     boolean lacking() {
-        return entries() == 0 || gaps > 0 || overdue > 0 || headsTooOld > 0;
+        return entries() == 0 || gaps > 0 || overdue > 0 || notProvable > 0 || headsTooOld > 0;
     }
 
     /** Whether retention, or a chain that began later, puts older entries or records out of reach. */

@@ -1,9 +1,12 @@
 package io.github.sudoitir.rahdar.feature.auditexport;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.auditexport.VerificationProgress.Finding;
@@ -12,9 +15,13 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditFeed;
 import io.github.sudoitir.rahdar.kernel.audit.AuditPosition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditRecord;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers.GivenOut;
+import io.github.sudoitir.rahdar.kernel.auditfeed.HoldEvidence;
+import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleRegistry;
 import io.github.sudoitir.rahdar.support.AuditChainFixture;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -22,10 +29,12 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import net.javacrumbs.shedlock.core.LockProvider;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -47,8 +56,12 @@ class VerifierTest extends PostgresIntegrationTest {
     @Autowired
     LockProvider locks;
 
+    @Autowired
+    LifecycleRegistry stores;
+
     private final AuditFeed feed = mock(AuditFeed.class);
     private final AuditFollowers followers = mock(AuditFollowers.class);
+    private final HoldEvidence holds = mock(HoldEvidence.class);
     private final List<AuditRecord> trail = new ArrayList<>();
     private AuditChainFixture chain;
     private Verifier verifier;
@@ -56,7 +69,7 @@ class VerifierTest extends PostgresIntegrationTest {
     @BeforeEach
     void fiveRecordsInBoth() {
         chain = new AuditChainFixture(jdbc, locks);
-        verifier = new Verifier(store, feed, followers, Clock.fixed(T0.plusSeconds(60), ZoneOffset.UTC));
+        verifier = new Verifier(store, feed, followers, holds, stores, Clock.fixed(T0.plusSeconds(60), ZoneOffset.UTC));
         for (int id = 1; id <= 5; id++) {
             trail.add(record(id, "alice"));
         }
@@ -67,6 +80,7 @@ class VerifierTest extends PostgresIntegrationTest {
                         .limit(call.<Integer>getArgument(1))
                         .toList());
         when(followers.removedThrough()).thenReturn(Optional.empty());
+        when(followers.givenOut()).thenReturn(new GivenOut(100, T0.plusSeconds(60)));
     }
 
     @AfterEach
@@ -79,9 +93,14 @@ class VerifierTest extends PostgresIntegrationTest {
     }
 
     private static AuditRecord record(long id, String username, String outcome, AuditPosition position) {
+        return record(id, T0.plusSeconds(id), username, outcome, position);
+    }
+
+    private static AuditRecord record(
+            long id, Instant ts, String username, String outcome, AuditPosition position) {
         return new AuditRecord(
                 id,
-                T0.plusSeconds(id),
+                ts,
                 "DELETE_QUEUE",
                 "SUBSCRIPTION",
                 "orders-" + id,
@@ -139,16 +158,19 @@ class VerifierTest extends PostgresIntegrationTest {
         store.saveHead(seq, hash, state.accountedTo());
     }
 
+    /** An audit record of this action and target names this time. */
+    private void named(String action, String target, String param, Instant at) {
+        when(followers.latest(eq(action), eq(target), eq(param), any())).thenReturn(Optional.of(at));
+    }
+
     /** As a purge of the trail leaves it: its mark, and its audit record. */
     private void trailPurged(Instant newestRemoved) {
         when(followers.removedThrough()).thenReturn(Optional.of(newestRemoved));
-        when(followers.latest(Verifier.PURGE, Verifier.TRAIL_STORE, Verifier.CUTOFF))
-                .thenReturn(Optional.of(newestRemoved.plusMillis(1)));
+        named(Verifier.PURGE, Verifier.TRAIL_STORE, Verifier.CUTOFF, newestRemoved.plusMillis(1));
     }
 
     private void purgeBefore(long id) {
-        when(followers.latest(Verifier.PURGE, ChainRetention.ID, Verifier.CUTOFF))
-                .thenReturn(Optional.of(T0.plusSeconds(id)));
+        named(Verifier.PURGE, ChainRetention.ID, Verifier.CUTOFF, T0.plusSeconds(id));
         tx.executeWithoutResult(_ -> store.removeOldest(T0.plusSeconds(id), 100, Instant.now()));
     }
 
@@ -333,6 +355,38 @@ class VerifierTest extends PostgresIntegrationTest {
         assertBroken(verify(kept), AuditChainFindingCode.HEAD_DIFFERS, 4, null);
     }
 
+    @Test
+    void aRecordWhereNoneCanBeIsFoundWithAndWithoutAnEntry() {
+        trail.add(record(6, T0.plusSeconds(9_000_000), "mallory", "SUCCESS", new AuditPosition(100, 1)));
+
+        assertBroken(verify(), AuditChainFindingCode.RECORD_OUT_OF_REACH, 6, 6L);
+
+        trail.removeLast();
+        pendingThird();
+        trail.set(2, record(3, "alice", "SUCCESS", new AuditPosition(100, 1)));
+        assertBroken(verify(), AuditChainFindingCode.RECORD_OUT_OF_REACH, 3, 3L);
+    }
+
+    @Test
+    void aRecordThatALegalHoldKeptFromTheStartWasNotRemovedByRetention() {
+        trail.subList(0, 2).clear();
+        trailPurged(T0.plusSeconds(2));
+        when(holds.keptFromTheStart(any(), eq(Duration.ofDays(30)))).thenAnswer(call -> {
+            assertThat(call.<List<HoldEvidence.Gone>>getArgument(0))
+                    .containsExactly(
+                            new HoldEvidence.Gone(
+                                    1, T0.plusSeconds(1), null, "alice", "DELETE_QUEUE", "SUBSCRIPTION", "orders-1"),
+                            new HoldEvidence.Gone(
+                                    2, T0.plusSeconds(2), null, "alice", "DELETE_QUEUE", "SUBSCRIPTION", "orders-2"));
+            return Set.of(2L);
+        });
+
+        VerificationProgress p = verify();
+
+        assertBroken(p, AuditChainFindingCode.RECORD_DELETED, 2, 2L);
+        assertThat(p.removed()).isEqualTo(1);
+    }
+
     // ---- what cannot be checked ----------------------------------------------------------------------
 
     @Test
@@ -384,8 +438,7 @@ class VerifierTest extends PostgresIntegrationTest {
     @Test
     void anEntryThatNoPurgeRemovedIsFoundByItsRecord() {
         purgeBefore(3);
-        when(followers.latest(Verifier.PURGE, ChainRetention.ID, Verifier.CUTOFF))
-                .thenReturn(Optional.of(T0.plusMillis(1500)));
+        named(Verifier.PURGE, ChainRetention.ID, Verifier.CUTOFF, T0.plusMillis(1500));
 
         VerificationProgress p = verify();
 
@@ -398,8 +451,7 @@ class VerifierTest extends PostgresIntegrationTest {
         chain.clear();
         store.saveBeginning(new AuditPosition(1, 2));
         chainAll(trail.subList(2, 5));
-        when(followers.latest(AuditChain.START, AuditChain.TARGET, AuditChain.RECORDS_FROM))
-                .thenReturn(Optional.of(T0.plusMillis(2500)));
+        named(AuditChain.START, AuditChain.TARGET, AuditChain.RECORDS_FROM, T0.plusMillis(2500));
 
         VerificationProgress p = verify();
 
@@ -411,7 +463,7 @@ class VerifierTest extends PostgresIntegrationTest {
     @Test
     void recordsThatShouldHaveBeenChainedLongAgoMakeItIncomplete() {
         trail.add(record(6, "alice", "SUCCESS", new AuditPosition(2, 1)));
-        verifier = new Verifier(store, feed, followers, Clock.fixed(T0.plusSeconds(3600), ZoneOffset.UTC));
+        verifier = new Verifier(store, feed, followers, holds, stores, Clock.fixed(T0.plusSeconds(3600), ZoneOffset.UTC));
 
         VerificationProgress p = verify();
 
@@ -444,6 +496,94 @@ class VerifierTest extends PostgresIntegrationTest {
         assertThat(p.firstSeq()).isEqualTo(3);
         assertThat(p.checkedTo()).isEqualTo(5);
         assertThat(Verification.verdict(p)).isEqualTo(AuditVerificationStatus.VERIFIED_WITHIN_RETENTION);
+    }
+
+    /** Retention removed the entries of the first three records. Eight days later one of them is changed and chained again. */
+    private VerificationProgress changedAfterItsEntryWasRemoved(String... outcomes) {
+        purgeBefore(4);
+        AuditRecord later = record(6, T0.plus(Duration.ofDays(8)), "alice", "SUCCESS", new AuditPosition(2, 1));
+        trail.add(later);
+        chainAll(List.of(later));
+        for (int i = 0; i < outcomes.length; i++) {
+            trail.set(2, record(3, "mallory", outcomes[i], new AuditPosition(2, 2L + i)));
+            chainAll(List.of(trail.get(2)));
+        }
+        return verify();
+    }
+
+    @Test
+    void aRecordThatIsChainedLongAfterItWasWrittenCannotBeProven() {
+        VerificationProgress p = changedAfterItsEntryWasRemoved("SUCCESS");
+
+        assertThat(p.findings()).isZero();
+        assertThat(p.notProvable()).isEqualTo(1);
+        assertThat(Verification.verdict(p)).isEqualTo(AuditVerificationStatus.INCOMPLETE);
+    }
+
+    @Test
+    void norCanOneThatIsMadeToLookPendingFirst() {
+        VerificationProgress p = changedAfterItsEntryWasRemoved("PENDING", "SUCCESS");
+
+        assertThat(p.findings()).isZero();
+        assertThat(p.notProvable()).isEqualTo(1);
+    }
+
+    @Test
+    void anOutcomeAfterWeeksIsProvableWhileThePendingEntryIsThere() {
+        pendingThird();
+        AuditRecord later = record(6, T0.plus(Duration.ofDays(8)), "alice", "SUCCESS", new AuditPosition(2, 1));
+        AuditRecord finished = record(3, "alice", "SUCCESS", new AuditPosition(2, 2));
+        trail.add(later);
+        trail.set(2, finished);
+        chainAll(List.of(later, finished));
+
+        VerificationProgress p = verify();
+
+        assertThat(p.notProvable()).isZero();
+        assertThat(Verification.verdict(p)).isEqualTo(AuditVerificationStatus.VERIFIED);
+    }
+
+    /** Three pages, each with a record that was deleted and that nothing explains. */
+    private void threePagesWithADeletedRecord() {
+        List<AuditRecord> more = new ArrayList<>();
+        for (int id = 6; id <= 3 * Verifier.PAGE; id++) {
+            more.add(record(id, "alice"));
+        }
+        trail.addAll(more);
+        chainAll(more);
+        trail.removeIf(r -> r.id() % Verifier.PAGE == 10);
+    }
+
+    private void assertTrailWasReadForEvidence(int times) {
+        Mockito.verify(followers, times(times)).latest(eq(Verifier.PURGE), eq(Verifier.TRAIL_STORE), any(), any());
+    }
+
+    @Test
+    void whatPurgesSayIsReadOnceForAllPages() {
+        threePagesWithADeletedRecord();
+        when(followers.removedThrough()).thenReturn(Optional.of(T0.plusSeconds(100_000)));
+
+        assertThat(verify().findings()).isEqualTo(3);
+
+        assertTrailWasReadForEvidence(1);
+    }
+
+    @Test
+    void whatPurgesSayIsReadAgainWhenOneRemovedSomethingSince() {
+        threePagesWithADeletedRecord();
+        VerificationProgress p = verifier.begin();
+        when(followers.removedThrough()).thenReturn(Optional.of(T0.plusSeconds(100)));
+        named(Verifier.PURGE, Verifier.TRAIL_STORE, Verifier.CUTOFF, T0.plusSeconds(5));
+        while (p.findings() == 0) {
+            p = verifier.step(p, List.of());
+        }
+        trailPurged(T0.plusSeconds(100_000));
+
+        VerificationProgress end = goOn(p);
+
+        assertThat(end.findings()).isEqualTo(1);
+        assertThat(end.removed()).isEqualTo(2);
+        assertTrailWasReadForEvidence(2);
     }
 
     @Test

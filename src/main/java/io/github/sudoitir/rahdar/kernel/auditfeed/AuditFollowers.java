@@ -8,6 +8,7 @@ import io.github.sudoitir.rahdar.kernel.plugin.FeatureRegistry;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
@@ -35,6 +36,18 @@ public class AuditFollowers {
 
     /** A plugin's id has no colon, so the two cannot be taken for each other. */
     static final String PREFIX = "feature:";
+
+    /** How far the clock of Rahdar, which sets a cutoff, and that of the database, which dates its record, may differ. */
+    private static final Duration CLOCKS = Duration.ofMinutes(10);
+
+    /**
+     * The first transaction id, with the offset of positions (ADR-0296), that no committed record has. Until something is
+     * written on a server that was started again, that is the most the server before it can have given out.
+     */
+    private static final String GIVEN_OUT_BELOW = """
+            (SELECT CASE WHEN server_started <> pg_postmaster_start_time() THEN reached + 2147483649
+                    ELSE pg_snapshot_xmax(pg_current_snapshot())::text::bigint + txid_offset END
+             FROM commit_counter)""";
 
     /**
      * How a follower stands.
@@ -183,19 +196,52 @@ public class AuditFollowers {
     }
 
     /**
+     * Up to where positions in the trail have been given out.
+     *
+     * @param below no record that was committed before this was asked has a transaction id of this or above
+     * @param at the time in the database then
+     */
+    public record GivenOut(long below, Instant at) {
+
+        /** False for a position that only somebody who got past the trigger can have written. No follower ever comes to it. */
+        public boolean includes(AuditPosition position) {
+            return position.txid() < below;
+        }
+    }
+
+    /** It has to be asked after the records were read. */
+    public GivenOut givenOut() {
+        return jdbc.queryForObject(
+                "SELECT " + GIVEN_OUT_BELOW + ", now()",
+                (rs, _) -> new GivenOut(rs.getLong(1), rs.getTimestamp(2).toInstant()));
+    }
+
+    /**
      * The latest time that an audit record of this action and target names in {@code param}; empty when none does. For what a
      * purge removed this is better evidence than its mark: whoever makes it up leaves a record. It reads the whole trail.
+     *
+     * <p>A record counts only when it can be what it says: at a position that was given out, not from the future, and with a
+     * time that was {@code least} ago when it was written. Clocks may differ by {@link #CLOCKS}.
      */
-    public Optional<Instant> latest(String action, String targetName, String param) {
+    public Optional<Instant> latest(String action, String targetName, String param, Duration least) {
         return Optional.ofNullable(StatementTimeout.inLongTransaction(
                         jdbc,
                         () -> jdbc.queryForObject(
-                                "SELECT max((params ->> ?)::timestamptz) FROM audit_event"
-                                        + " WHERE action = ? AND target_name = ?",
+                                """
+                                SELECT max(named) FROM (
+                                    SELECT ts, CASE WHEN pg_input_is_valid(params ->> ?, 'timestamptz')
+                                        THEN (params ->> ?)::timestamptz END AS named
+                                    FROM audit_event
+                                    WHERE action = ? AND target_name = ? AND ts <= now() + make_interval(secs => ?)
+                                        AND pos_txid < (%s)::text::xid8) evidence
+                                WHERE named <= ts - make_interval(secs => ?)""".formatted(GIVEN_OUT_BELOW),
                                 Timestamp.class,
                                 param,
+                                param,
                                 action,
-                                targetName)))
+                                targetName,
+                                CLOCKS.toSeconds(),
+                                least.minus(CLOCKS).toSeconds())))
                 .map(Timestamp::toInstant);
     }
 

@@ -171,7 +171,8 @@ public final class AuditChainViews {
                             p.removed(),
                             p.withoutEntry(),
                             p.later(),
-                            p.overdue()),
+                            p.overdue(),
+                            p.notProvable()),
                     new CheckedHeadsView(v.heads().size(), p.headsMatched(), p.headsTooOld()),
                     p.findings(),
                     p.finding() == null
@@ -251,7 +252,15 @@ public final class AuditChainViews {
                     description =
                             "Records that should have an entry and have none, because they were written ten minutes or"
                                     + " more before the verification was asked for. The chain is behind, or off.")
-            long notChained) {}
+            long notChained,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description =
+                            "Records whose oldest entry was added more than seven days after they were written. An older"
+                                    + " entry may have been removed by retention, so nobody can say whether they were changed"
+                                    + " before that. A record that got its outcome so late is one of them too.")
+            long notProvable) {}
 
     @Schema(description = "The heads from outside this installation.")
     public record CheckedHeadsView(

@@ -1,19 +1,26 @@
 package io.github.sudoitir.rahdar.feature.auditexport;
 
+import io.github.sudoitir.rahdar.feature.auditexport.VerificationProgress.Evidence;
 import io.github.sudoitir.rahdar.feature.auditexport.VerificationProgress.Finding;
 import io.github.sudoitir.rahdar.feature.auditexport.VerificationProgress.Stage;
 import io.github.sudoitir.rahdar.kernel.audit.AuditFeed;
 import io.github.sudoitir.rahdar.kernel.audit.AuditRecord;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers.GivenOut;
+import io.github.sudoitir.rahdar.kernel.auditfeed.HoldEvidence;
+import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleRegistry;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
-import java.util.function.BooleanSupplier;
+import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
@@ -48,6 +55,8 @@ class Verifier {
     private final ChainStore store;
     private final AuditFeed feed;
     private final AuditFollowers followers;
+    private final HoldEvidence holds;
+    private final LifecycleRegistry stores;
     private final Clock clock;
 
     VerificationProgress begin() {
@@ -74,6 +83,8 @@ class Verifier {
         long gaps = p.gaps();
         long uncounted = p.uncountedGaps();
         long lost = p.lost();
+        Instant youngest = p.youngest();
+        List<ChainEntry> late = new ArrayList<>();
         for (ChainEntry entry : page) {
             if (entry.seq() != seq + 1) {
                 return missing(p, seq, hash, AuditChainFindingCode.ENTRY_MISSING);
@@ -90,6 +101,12 @@ class Verifier {
                 uncounted += count == null ? 1 : 0;
                 lost += count == null ? 0 : count;
             }
+            if (entry.kind() == AuditChainEntryKind.EVENT) {
+                if (youngest != null && entry.ts().isBefore(youngest.minus(ChainRetention.LEAST))) {
+                    late.add(entry);
+                }
+                youngest = youngest == null || entry.ts().isAfter(youngest) ? entry.ts() : youngest;
+            }
             seq = entry.seq();
             hash = entry.hash();
         }
@@ -99,6 +116,10 @@ class Verifier {
                 .gaps(gaps)
                 .uncountedGaps(uncounted)
                 .lost(lost)
+                .youngest(youngest)
+                // Retention can have removed the entry of what the record said before, so that it was changed in between
+                // would not be seen. One that is pending first is no exception: it can have been made so.
+                .notProvable(p.notProvable() + store.countOldestOfTheirRecord(late))
                 .build();
         if (page.size() == PAGE) {
             return checked;
@@ -142,6 +163,8 @@ class Verifier {
                 .gaps(0)
                 .uncountedGaps(0)
                 .lost(0)
+                .youngest(null)
+                .notProvable(0)
                 .stage(allRemoved ? Stage.TRAIL : Stage.ENTRIES)
                 .build();
     }
@@ -169,7 +192,8 @@ class Verifier {
                 .collect(Collectors.toMap(AuditRecord::id, Function.identity(), (x, _) -> x, LinkedHashMap::new));
         List<ChainEntry> versions = store.versions(p.afterEventId(), through, p.headSeq());
         // Read after the pages: retention changes them in the transaction in which it removes something.
-        Reach reach = new Reach(p, store.state(), followers.removedThrough().orElse(Instant.MIN));
+        Reach reach = new Reach(p, store.state(), followers.removedThrough().orElse(null), followers.givenOut());
+        List<ChainEntry> purged = new ArrayList<>();
         VerificationProgress next = p;
         for (int i = 0; i < versions.size(); ) {
             ChainEntry newest = versions.get(i);
@@ -184,22 +208,29 @@ class Verifier {
                 }
             }
             AuditRecord record = unseen.remove(newest.eventId());
-            next = record == null ? gone(next, newest, reach) : compared(next, record, newest, content);
+            if (record != null) {
+                next = compared(next, record, newest, content, reach);
+            } else if (reach.purgedFromTrail(newest.ts())) {
+                purged.add(newest);
+            } else {
+                next = deleted(next, newest);
+            }
         }
+        next = unlessHeld(next, purged);
         for (AuditRecord record : unseen.values()) {
             next = withoutEntry(next, record, reach);
         }
-        next = next.toBuilder()
-                .trailPurgedTo(reach.trailPurgedTo)
-                .chainPurgedTo(reach.chainPurgedTo)
-                .build();
+        next = next.toBuilder().evidence(reach.evidence).build();
         return through == Long.MAX_VALUE
                 ? next.toBuilder().stage(Stage.HEADS).build()
                 : next.toBuilder().afterEventId(through).build();
     }
 
     private static VerificationProgress compared(
-            VerificationProgress p, AuditRecord record, ChainEntry entry, String entryContent) {
+            VerificationProgress p, AuditRecord record, ChainEntry entry, String entryContent, Reach reach) {
+        if (!reach.given.includes(record.position())) {
+            return p.with(new Finding(AuditChainFindingCode.RECORD_OUT_OF_REACH, entry.seq(), record.id()));
+        }
         String content = Canonical.contentOf(record);
         if (record.position().compareTo(p.newest()) > 0) {
             // Its newest state is not chained yet, but not every state can follow the one that is.
@@ -218,17 +249,34 @@ class Verifier {
                 .build();
     }
 
-    /** An entry whose record is not in the trail. */
-    private static VerificationProgress gone(VerificationProgress p, ChainEntry entry, Reach reach) {
-        return reach.purgedFromTrail(entry.ts())
-                ? p.toBuilder().removed(p.removed() + 1).build()
-                : p.with(new Finding(AuditChainFindingCode.RECORD_DELETED, entry.seq(), entry.eventId()));
+    /** Entries whose records a purge can have removed: unless a legal hold was there before it. */
+    private VerificationProgress unlessHeld(VerificationProgress p, List<ChainEntry> purged) {
+        Set<Long> held = holds.keptFromTheStart(
+                purged.stream().map(Canonical::gone).toList(),
+                stores.require(TRAIL_STORE).def().minRetention());
+        VerificationProgress next = p;
+        for (ChainEntry entry : purged) {
+            next = held.contains(entry.eventId())
+                    ? deleted(next, entry)
+                    : next.toBuilder().removed(next.removed() + 1).build();
+        }
+        return next;
+    }
+
+    private static VerificationProgress deleted(VerificationProgress p, ChainEntry entry) {
+        return p.with(new Finding(AuditChainFindingCode.RECORD_DELETED, entry.seq(), entry.eventId()));
     }
 
     /** A record of the trail that has no entry among those the run looks at. */
     private VerificationProgress withoutEntry(VerificationProgress p, AuditRecord record, Reach reach) {
+        if (!reach.given.includes(record.position())) {
+            return p.with(new Finding(
+                    AuditChainFindingCode.RECORD_OUT_OF_REACH, store.seqAfter(record.position()), record.id()));
+        }
         if (record.position().compareTo(p.newest()) > 0) {
-            return record.ts().isAfter(p.begunAt().minus(VerificationProgress.GRACE))
+            boolean recent = record.ts().isAfter(p.begunAt().minus(VerificationProgress.GRACE))
+                    && record.ts().isBefore(reach.given.at().plus(VerificationProgress.GRACE));
+            return recent
                     ? p.toBuilder().later(p.later() + 1).build()
                     : p.toBuilder().overdue(p.overdue() + 1).build();
         }
@@ -244,48 +292,62 @@ class Verifier {
     /**
      * What retention can have removed. The marks it leaves in its own tables can be changed by whoever deletes a record, so
      * they are not enough: a purge also has an audit record that names its cutoff, and so has turning the chain on. Those
-     * are read when something is missing that is not explained by what is known from the page before.
+     * are read when something is missing that is not explained by what is known, and only once until a mark moves.
      */
     private final class Reach {
 
         private final ChainState state;
         private final Instant removedThrough;
-        private Instant trailPurgedTo;
-        private Instant chainPurgedTo;
-        private boolean read;
+        private final GivenOut given;
+        private Evidence evidence;
 
-        Reach(VerificationProgress p, ChainState state, Instant removedThrough) {
+        /** @param removedThrough null when nothing was removed */
+        Reach(VerificationProgress p, ChainState state, Instant removedThrough, GivenOut given) {
             this.state = state;
             this.removedThrough = removedThrough;
-            this.trailPurgedTo = p.trailPurgedTo();
-            this.chainPurgedTo = p.chainPurgedTo();
+            this.given = given;
+            this.evidence = p.evidence();
         }
 
         boolean purgedFromTrail(Instant at) {
-            return !at.isAfter(removedThrough) && explained(() -> reaches(trailPurgedTo, at));
+            return reaches(removedThrough, at) && explained(e -> reaches(e.trailPurgedTo(), at));
         }
 
         /** The audit record of an old purge may itself be gone, but only with everything that is older. */
         boolean outOfChain(Instant at) {
-            return explained(() -> reaches(chainPurgedTo, at) || reaches(trailPurgedTo, at));
+            return explained(e -> reaches(e.chainPurgedTo(), at) || reaches(e.trailPurgedTo(), at));
         }
 
-        private boolean explained(BooleanSupplier known) {
-            if (known.getAsBoolean()) {
+        private boolean explained(Predicate<Evidence> by) {
+            if (evidence != null && by.test(evidence)) {
                 return true;
             }
-            if (read) {
+            if (evidence != null
+                    && evidence.firstSeq() == state.firstSeq()
+                    && Objects.equals(evidence.trailMark(), removedThrough)) {
                 return false;
             }
-            read = true;
-            trailPurgedTo = followers.latest(PURGE, TRAIL_STORE, CUTOFF).orElse(null);
-            chainPurgedTo = Stream.of(
-                            followers.latest(PURGE, ChainRetention.ID, CUTOFF),
-                            followers.latest(AuditChain.START, AuditChain.TARGET, AuditChain.RECORDS_FROM))
-                    .flatMap(Optional::stream)
-                    .max(Comparator.naturalOrder())
-                    .orElse(null);
-            return known.getAsBoolean();
+            evidence = new Evidence(
+                    followers
+                            .latest(
+                                    PURGE,
+                                    TRAIL_STORE,
+                                    CUTOFF,
+                                    stores.require(TRAIL_STORE).def().minRetention())
+                            .orElse(null),
+                    Stream.of(
+                                    followers.latest(PURGE, ChainRetention.ID, CUTOFF, ChainRetention.LEAST),
+                                    followers.latest(
+                                            AuditChain.START,
+                                            AuditChain.TARGET,
+                                            AuditChain.RECORDS_FROM,
+                                            ChainRetention.LEAST))
+                            .flatMap(Optional::stream)
+                            .max(Comparator.naturalOrder())
+                            .orElse(null),
+                    removedThrough,
+                    state.firstSeq());
+            return by.test(evidence);
         }
 
         private static boolean reaches(Instant to, Instant at) {

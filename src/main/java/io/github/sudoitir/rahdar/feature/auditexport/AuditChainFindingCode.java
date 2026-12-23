@@ -12,6 +12,8 @@ public enum AuditChainFindingCode {
             "Audit record %2$d was changed after it had its outcome: entry %1$d says something else than before."),
     RECORD_DELETED("Audit record %2$d of entry %1$d was deleted, and retention did not do it."),
     RECORD_NOT_CHAINED("Audit record %2$d was never chained, though later ones were. It would be before entry %1$d."),
+    RECORD_OUT_OF_REACH("Audit record %2$d is at a place in the audit trail that no record can have, where it is never"
+            + " chained. It was found at entry %1$d."),
     ENTRY_REMOVED("The entry of audit record %2$d was removed from before entry %1$d, and retention did not do it."),
     HEAD_DIFFERS("Entry %1$d has another hash than the head that was given: the chain was written anew."),
     HEAD_BEYOND("The head that was given is entry %1$d, and the chain ends before it.");

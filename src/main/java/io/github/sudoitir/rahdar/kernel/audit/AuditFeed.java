@@ -26,11 +26,12 @@ public class AuditFeed {
     /** The most records one read returns. */
     public static final int MAX_LIMIT = 1000;
 
+    /** A transaction id above what a long holds was never given out, but somebody can have written it. */
     private static final String SELECT = """
             SELECT id, ts, action, target_type, target_name, cluster_id, cluster_name, user_id, username,
                    outcome, error, affected_count, request_id, """ + ShownParams.SQL + """
                    , host(source_ip), node_id, dry_run,
-                   outcome_detail::text, parent_id, pos_txid::text, pos_seq
+                   outcome_detail::text, parent_id, least(pos_txid, '9223372036854775807')::text, pos_seq
             FROM audit_event""";
 
     private final JdbcTemplate jdbc;

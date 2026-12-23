@@ -99,6 +99,7 @@ class AuditChainControllerTest {
                 .recordsTo(Instant.EPOCH)
                 .removed(1)
                 .overdue(2)
+                .notProvable(3)
                 .findings(1)
                 .finding(new Finding(AuditChainFindingCode.RECORD_CHANGED, 4, 41L))
                 .build();
@@ -115,6 +116,7 @@ class AuditChainControllerTest {
                 .andExpect(jsonPath("$.records.complete").value(true))
                 .andExpect(jsonPath("$.records.removedByRetention").value(1))
                 .andExpect(jsonPath("$.records.notChained").value(2))
+                .andExpect(jsonPath("$.records.notProvable").value(3))
                 .andExpect(jsonPath("$.finding.code").value("RECORD_CHANGED"))
                 .andExpect(jsonPath("$.finding.text").value("Audit record 41 is not what entry 4 says it was."));
     }

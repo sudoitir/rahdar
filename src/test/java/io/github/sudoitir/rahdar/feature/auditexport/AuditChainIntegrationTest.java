@@ -114,7 +114,8 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
         jdbc.update("DELETE FROM rahdar_setting WHERE key = ?", ChainRetentionSetting.KEY);
         settings.applyRuntime();
         fixture.close();
-        jdbc.update("DELETE FROM audit_event WHERE action = ?", ACTION);
+        jdbc.execute("TRUNCATE audit_legal_hold_release, audit_legal_hold");
+        jdbc.update("DELETE FROM audit_event WHERE action IN (?, 'PURGE_STORE')", ACTION);
         SecurityContextHolder.clearContext();
     }
 
@@ -202,7 +203,8 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
         assertThat(from)
                 .isLessThan(positionOf(before.getId()))
                 .isEqualTo(store.state().purgedPosition());
-        assertThat(followers.latest(AuditChain.START, AuditChain.TARGET, AuditChain.RECORDS_FROM))
+        assertThat(followers.latest(
+                        AuditChain.START, AuditChain.TARGET, AuditChain.RECORDS_FROM, ChainRetention.LEAST))
                 .get()
                 .satisfies(at -> assertThat(at)
                         .isBetween(
@@ -615,6 +617,145 @@ class AuditChainIntegrationTest extends PostgresIntegrationTest {
         assertThat(chained.progress().findings()).isEqualTo(1);
         assertThat(chained.progress().finding().code()).isEqualTo(AuditChainFindingCode.RECORD_REWRITTEN);
         assertThat(chained.progress().finding().eventId()).isEqualTo(event.getId());
+    }
+
+    /** A trail of its own, so that a verdict is about this test alone. */
+    private void emptyTrail() {
+        jdbc.update("DELETE FROM audit_event");
+    }
+
+    private long insert(String action, String target, String age, Map<String, String> params) {
+        return jdbc.queryForObject(
+                "INSERT INTO audit_event (ts, action, target_type, target_name, outcome, params)"
+                        + " VALUES (now() - ?::interval, ?, 'STORE', ?, 'SUCCESS', ?::jsonb) RETURNING id",
+                Long.class,
+                age,
+                action,
+                target,
+                JsonMapper.builder().build().writeValueAsString(params));
+    }
+
+    /** What a purge that began {@code age} ago with this cutoff leaves in the trail. */
+    private long purgeRecord(String store, Instant cutoff, String age) {
+        return insert("PURGE_STORE", store, age, Map.of("cutoff", cutoff.toString()));
+    }
+
+    /** Somebody with access to the database gets past the trigger too, and chooses the place in the trail. */
+    private void beyondTheTrigger(Runnable write) {
+        tx.executeWithoutResult(_ -> {
+            jdbc.execute("ALTER TABLE audit_event DISABLE TRIGGER tg_audit_event_position");
+            jdbc.execute("ALTER TABLE audit_event ALTER COLUMN pos_txid SET DEFAULT '4611686018427387904'");
+            jdbc.execute("ALTER TABLE audit_event ALTER COLUMN pos_seq SET DEFAULT 1");
+            write.run();
+            jdbc.execute("ALTER TABLE audit_event ALTER COLUMN pos_txid DROP DEFAULT");
+            jdbc.execute("ALTER TABLE audit_event ALTER COLUMN pos_seq DROP DEFAULT");
+            jdbc.execute("ALTER TABLE audit_event ENABLE TRIGGER tg_audit_event_position");
+        });
+    }
+
+    @Test
+    void aMadeUpPurgeThatIsKeptOutOfTheChainHidesNoDeletedRecord() {
+        emptyTrail();
+        AuditEvent event = record();
+        audit.succeed(event, 1);
+        chainTheWholeTrail();
+        long entry = entriesOf(event).getLast().seq();
+        jdbc.update("DELETE FROM audit_event WHERE id = ?", event.getId());
+        jdbc.update("UPDATE audit_feed_state SET retained_from = now()");
+        Instant cutoff = Instant.now().plusSeconds(3600);
+        beyondTheTrigger(() -> purgeRecord("audit", cutoff, "-2 days"));
+        writer.tick();
+
+        Verification done = finished(verifications.request(List.of()));
+
+        assertThat(done.status()).isEqualTo(AuditVerificationStatus.BROKEN);
+        assertThat(done.progress().findings())
+                .as("the deleted record and the made-up one")
+                .isEqualTo(2);
+        assertThat(done.progress().finding())
+                .isEqualTo(new VerificationProgress.Finding(
+                        AuditChainFindingCode.RECORD_DELETED, entry, event.getId()));
+
+        jdbc.update("DELETE FROM audit_event WHERE action = 'PURGE_STORE'");
+        purgeRecord("audit", cutoff, "0");
+        writer.tick();
+
+        assertThat(finished(verifications.request(List.of())).progress().findings())
+                .as("no purge has such a cutoff")
+                .isEqualTo(1);
+    }
+
+    @Test
+    void anInsertedRecordThatIsKeptOutOfTheChainIsFound() {
+        emptyTrail();
+        record();
+        chainTheWholeTrail();
+        beyondTheTrigger(() -> insert(ACTION, "orders", "-2 days", Map.of()));
+        writer.tick();
+
+        Verification done = finished(verifications.request(List.of()));
+
+        assertThat(done.progress().findings()).isEqualTo(1);
+        assertThat(done.progress().finding().code()).isEqualTo(AuditChainFindingCode.RECORD_OUT_OF_REACH);
+    }
+
+    @Test
+    void aRecordThatIsChangedAfterRetentionRemovedItsEntryIsNotCalledChecked() {
+        emptyTrail();
+        long id = insert(ACTION, "orders", "8 days", Map.of());
+        chainTheWholeTrail();
+        Instant cutoff = Instant.now().minus(Duration.ofDays(7));
+        purgeRecord("audit-chain", cutoff, "0");
+        assertThat(retention.purgeBatch(cutoff, 1000)).isEqualTo(1);
+        writer.tick();
+        Verification before = finished(verifications.request(List.of()));
+        assertThat(before.status()).isEqualTo(AuditVerificationStatus.VERIFIED_WITHIN_RETENTION);
+
+        tx.executeWithoutResult(_ -> {
+            jdbc.execute("ALTER TABLE audit_event DISABLE TRIGGER tg_audit_event_guard");
+            jdbc.update("UPDATE audit_event SET username = 'mallory' WHERE id = ?", id);
+            jdbc.execute("ALTER TABLE audit_event ENABLE TRIGGER tg_audit_event_guard");
+        });
+        writer.tick();
+        Verification after = finished(verifications.request(List.of()));
+
+        assertThat(entries()).filteredOn(e -> Long.valueOf(id).equals(e.eventId())).hasSize(1);
+        assertThat(after.status()).isEqualTo(AuditVerificationStatus.INCOMPLETE);
+        assertThat(after.progress().notProvable()).isEqualTo(1);
+        assertThat(after.progress().findings()).isZero();
+    }
+
+    private void hold(String action, String placed) {
+        jdbc.update(
+                "INSERT INTO audit_legal_hold (placed_at, reason, placed_by_username, action)"
+                        + " VALUES (now() - ?::interval, 'test', 'alice', ?)",
+                placed,
+                action);
+    }
+
+    @Test
+    void aHeldRecordThatIsDeletedByHandIsFoundWhenTheHoldWasThereBeforeAnyPurge() {
+        emptyTrail();
+        long id = insert(ACTION, "orders", "40 days", Map.of());
+        chainTheWholeTrail();
+        jdbc.update("DELETE FROM audit_event WHERE id = ?", id);
+        jdbc.update("UPDATE audit_feed_state SET retained_from = now() - interval '35 days'");
+        purgeRecord("audit", Instant.now().minus(Duration.ofDays(31)), "0");
+        hold(ACTION, "5 days");
+        hold("SOMETHING_ELSE", "39 days");
+
+        VerificationProgress possible =
+                finished(verifications.request(List.of())).progress();
+        assertThat(possible.findings())
+                .as("a purge can have come before the hold")
+                .isZero();
+        assertThat(possible.removed()).isEqualTo(1);
+
+        hold(ACTION, "39 days");
+
+        VerificationProgress held = finished(verifications.request(List.of())).progress();
+        assertThat(held.finding().code()).isEqualTo(AuditChainFindingCode.RECORD_DELETED);
+        assertThat(held.finding().eventId()).isEqualTo(id);
     }
 
     @Test

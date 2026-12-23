@@ -56,6 +56,13 @@ The feature `auditexport` keeps a hash chain over the audit trail and verifies i
 - **The second is needed because a changed record is chained again,** like one that got its outcome. A pending record gets its
   outcome once, and nothing else of it changes. After that only a refusal goes on counting. A record that has its outcome
   and says something else later is a finding, also while the change is not chained yet.
+- **A place in the trail that was never given out is a finding.** The trigger that gives them out can be got round, and a record
+  above every place that was given out would never be chained nor looked for. The limit is the newest transaction id in the
+  database with its offset ([ADR-0296](0296-positions-survive-a-dump-and-restore.md)), read after the records. It is not the horizon up to which records are
+  chained, which waits for open transactions.
+- **A record whose oldest entry follows one that is more than 7 days younger is not provable.** The chain's retention can have
+  removed the entry of what it said before. It makes the verdict `INCOMPLETE`, because a record that really got its outcome
+  so late looks the same once its pending entry is gone.
 - **The kind of an entry is not hashed,** so a GAP or an ANCHOR counts only with exactly the fields of one and about no record.
 - **The verdict keeps apart what is out of reach and what is missing.** If every installation with a retention got a warning,
   nobody would read it.
@@ -63,12 +70,17 @@ The feature `auditexport` keeps a hash chain over the audit trail and verifies i
   - `VERIFIED_WITHIN_RETENTION`: everything that has to be there. Older entries or records are out of reach because retention
     removed them or the chain began later. The ranges and counts say how far it reaches.
   - `INCOMPLETE`: what was checked holds, but something that has to be there could not be checked: a GAP, a record that is not
-    chained ten minutes after it was written, or a given head that is too old.
+    chained ten minutes after it was written, a record that is not provable, or a given head that is too old.
   - `BROKEN`, with the finding of the lowest entry and how many there are.
 - **What is missing counts as removed by retention only when a purge explains it.** The mark that retention leaves is one
   value that anybody with access can change. So a purge has to have an audit record (`PURGE_STORE`) with a cutoff that reaches
   the record, and for the chain's own oldest entries the same, or the record of turning it on. The present setting is not
   asked: a retention that was longer or shorter last week would make a false finding, or hide one.
+- **Such a record counts only when it can be real:** at a place that was given out, not from the future, and with a cutoff that is
+  at least the shortest retention before it, 30 days for the trail and 7 for the chain. Ten minutes are allowed for clocks that
+  differ.
+- **A record that an active legal hold kept from the start was not removed by retention.** The hold has to have been placed before the
+  record was 30 days old, because no purge can have come before it then.
 - **Hashes that older releases wrote into some parameters** are no longer read from the trail. A record that was chained with one
   is compared without it.
 
@@ -76,13 +88,17 @@ The feature `auditexport` keeps a hash chain over the audit trail and verifies i
 
 - **Without a head from outside:** that the newest entries were not deleted with their records, or the whole chain computed anew.
   Chain and trail then agree. Until the chain is forwarded, somebody has to keep a number and hash from `GET /audit-chain`.
-- **That a record is true.** One that somebody inserts into the trail is chained like any other. It is only found when it is put
-  between records that are chained already.
+- **That a record is true.** One that somebody inserts at the end of the trail, where the trigger puts it, is chained and then
+  looks like any other. It is found when it is put between records that are chained already, or where the chain never comes.
+- **What happened to a record after its entry was removed by retention.** One that is deleted then leaves no trace. One that is
+  changed is not provable, as above, but only while its time stays the same: with a new time it looks like a new record.
+- **Who deleted a held record,** when the hold was placed after the record was 30 days old, or has been released, or was a
+  plugin's. A purge can have come before such a hold, so the record counts as removed by retention when a purge explains it.
 - **What happened before a record was chained,** usually within seconds. A record that is changed before that is chained as it
   is then, and one that is deleted before that leaves no trace. A pending record can be given a false outcome.
 - **Which operation a record belongs to.** `operation_id` is not in an entry, because the format is older than it.
-- **That a purge was real.** Somebody who makes up an audit record of a purge, and the mark, can delete records up to its cutoff.
-  The made-up record is chained and stays to be seen.
+- **That a purge was real.** Somebody who makes up an audit record of a purge, and the mark, can delete records up to its cutoff,
+  which is at least 30 days back. The made-up record has to be at a place that is chained, so it stays to be seen.
 - **During a rolling upgrade** an older instance can drop a month without seeing that the chain was turned on in that second.
   Records in it are then lost without a GAP. Turn it on once every instance is upgraded.
 
@@ -114,7 +130,8 @@ The feature `auditexport` keeps a hash chain over the audit trail and verifies i
   indexes for an ordinary record, so roughly 2 kB for each audited action, for as long as the chain's retention. That is an
   estimate from the format, not a measurement. Turning it on copies what the trail has of the chain's retention, a few thousand records a second at
   most, and the delivery alert fires while it is more than an hour behind.
-- Verification reads the whole chain and the whole trail once, and the trail once more when something is missing from it.
+- Verification reads the whole chain and the whole trail once, and the trail once more when something is missing from it,
+  and again only when a purge removed something meanwhile.
 - A chain that is filled from elsewhere needs an audit record that explains where it begins, or records of the trail that are
   older are findings.
 - An entry that cannot be written stops the chain at that record. It is tried again, at most every 5 minutes, and is shown and

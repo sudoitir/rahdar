@@ -31,13 +31,16 @@ class ChainRetention implements ManagedStore, HousekeepingContributor {
 
     static final String ID = "audit-chain";
 
+    /** An entry is kept for at least this long. */
+    static final Duration LEAST = Duration.ofDays(7);
+
     private static final StoreDef DEF = new StoreDef(
             ID,
             "Audit chain",
             List.of("audit_chain_entry"),
             StoreDef.QuotaUnit.ROWS,
             Duration.ofDays(90),
-            Duration.ofDays(7),
+            LEAST,
             null);
 
     private final JdbcTemplate jdbc;

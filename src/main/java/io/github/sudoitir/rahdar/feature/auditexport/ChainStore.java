@@ -127,6 +127,28 @@ class ChainStore {
                 through);
     }
 
+    /** How many of these entries are the oldest one there is of their record. */
+    long countOldestOfTheirRecord(List<ChainEntry> entries) {
+        if (entries.isEmpty()) {
+            return 0;
+        }
+        Long count = jdbc.query(
+                """
+                SELECT count(*) FROM unnest(?::bigint[], ?::bigint[]) AS late(seq, event_id)
+                WHERE NOT EXISTS (SELECT 1 FROM audit_chain_entry e
+                                  WHERE e.kind = 'EVENT' AND e.event_id = late.event_id AND e.seq < late.seq)""",
+                ps -> {
+                    ps.setArray(1, ps.getConnection().createArrayOf("bigint", entries.stream()
+                            .map(ChainEntry::seq)
+                            .toArray()));
+                    ps.setArray(2, ps.getConnection().createArrayOf("bigint", entries.stream()
+                            .map(ChainEntry::eventId)
+                            .toArray()));
+                },
+                rs -> rs.next() ? rs.getLong(1) : 0L);
+        return count == null ? 0 : count;
+    }
+
     /** Which of these places in the trail have an entry. */
     Set<AuditPosition> chained(AuditPosition after, AuditPosition through) {
         return new HashSet<>(jdbc.query(
