@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
 import io.github.sudoitir.openbroker.BrokerException;
+import io.github.sudoitir.openbroker.kafka.admin.KafkaKinds;
 import io.github.sudoitir.openbroker.model.KindId;
 import io.github.sudoitir.openbroker.model.MetricValue;
 import io.github.sudoitir.openbroker.model.Resource;
@@ -10,6 +11,8 @@ import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -17,6 +20,7 @@ import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import org.jspecify.annotations.Nullable;
 import org.springframework.stereotype.Component;
 
 /** A topic partition's log start and end offsets, from the driver's partition listing. */
@@ -26,6 +30,8 @@ class KafkaLogBounds implements LogBounds {
 
     private static final String LOG_START_OFFSET = "kafka.log_start_offset";
     private static final String LOG_END_OFFSET = "kafka.log_end_offset";
+
+    private static final int TOPICS_AT_ONCE = 500;
 
     private final BrokerGateway gateway;
 
@@ -82,6 +88,41 @@ class KafkaLogBounds implements LogBounds {
         } catch (BrokerException e) {
             throw BrokerFailures.translate(e);
         }
+    }
+
+    /** The topic listing, not that of partitions: it has every topic, and a partition without a leader does not fail it. */
+    @Override
+    public Optional<Map<String, Ends>> ends(UUID clusterId) {
+        try {
+            Map<String, Ends> ends = new HashMap<>();
+            Optional<String> next = Optional.empty();
+            do {
+                ResourceQuery query = ResourceQuery.of(KafkaKinds.TOPIC)
+                        .project(Set.of(KafkaKinds.LOG_ENDS, KafkaKinds.TOPIC_ID))
+                        .limit(TOPICS_AT_ONCE);
+                var page = gateway.cluster(clusterId)
+                        .resources()
+                        .read(next.map(query::continueFrom).orElse(query))
+                        .orThrow();
+                for (Resource topic : page.items()) {
+                    topic.attributes()
+                            .raw(KafkaKinds.LOG_ENDS)
+                            .ifPresent(of -> ends.put(topic.id().name(), new Ends(topicId(topic), numbers(of))));
+                }
+                next = page.continueToken();
+            } while (next.isPresent());
+            return Optional.of(ends);
+        } catch (BrokerException e) {
+            throw BrokerFailures.translate(e);
+        }
+    }
+
+    private static @Nullable String topicId(Resource topic) {
+        return topic.attributes().raw(KafkaKinds.TOPIC_ID).map(String::valueOf).orElse(null);
+    }
+
+    private static List<Long> numbers(Object ends) {
+        return ((List<?>) ends).stream().map(end -> ((Number) end).longValue()).toList();
     }
 
     private static long number(Resource resource, String attribute) {

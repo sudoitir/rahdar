@@ -7,6 +7,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -24,11 +25,16 @@ import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Resources;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.DeadLetterDestinations;
+import io.github.sudoitir.rahdar.platform.broker.LogBounds;
+import io.github.sudoitir.rahdar.platform.broker.LogBounds.Ends;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames.Name;
+import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -41,6 +47,9 @@ import org.mockito.ArgumentCaptor;
 /** What the discovery tier records from a cluster, and what it keeps and says when a read fails. */
 class DiscoveryReadsTest {
 
+    private static final Instant NOW = Instant.parse("2026-12-23T12:00:00Z");
+    private static final Map<String, Ends> ENDS = Map.of("orders", new Ends("a", List.of(7L)));
+
     private final UUID clusterId = UUID.randomUUID();
     private final ClusterDirectory directory = mock(ClusterDirectory.class);
     private final ClusterKinds kinds = mock(ClusterKinds.class);
@@ -50,11 +59,16 @@ class DiscoveryReadsTest {
     private final DestinationNames names = mock(DestinationNames.class);
     private final DeadLetterDestinations own = mock(DeadLetterDestinations.class);
     private final Resources resources = mock(Resources.class);
+    private final LogEnds logEnds = mock(LogEnds.class);
+    private final LogBounds logs = mock(LogBounds.class);
+    private final Clock clock = mock(Clock.class);
     private DiscoveryReads reads;
 
     @BeforeEach
     void wire() {
-        reads = new DiscoveryReads(directory, kinds, gateway, extensions, deadLetters, names);
+        when(clock.instant()).thenReturn(NOW);
+        when(logEnds.now()).thenReturn(NOW);
+        reads = new DiscoveryReads(directory, kinds, gateway, extensions, deadLetters, names, logEnds, clock);
         ClusterConnection connection = mock(ClusterConnection.class);
         when(gateway.cluster(clusterId)).thenReturn(connection);
         when(connection.resources()).thenReturn(resources);
@@ -100,6 +114,37 @@ class DiscoveryReadsTest {
         ArgumentCaptor<List<Name>> captor = ArgumentCaptor.forClass(List.class);
         verify(names).replace(eq(clusterId), captor.capture());
         return captor.getValue();
+    }
+
+    @Test
+    void theEndsOfTheTopicsAreRecordedWhenTheLastReadNoLongerHolds() {
+        when(extensions.forCluster(clusterId, LogBounds.class)).thenReturn(Optional.of(logs));
+        when(logs.ends(clusterId)).thenReturn(Optional.of(ENDS));
+
+        reads.read(clusterId);
+        verify(logs, never()).ends(clusterId);
+
+        when(logEnds.due(clusterId)).thenReturn(true);
+        reads.read(clusterId);
+        verify(logEnds).record(clusterId, ENDS, NOW);
+    }
+
+    @Test
+    void aFailedReadOfTheEndsRecordsNothing() {
+        when(extensions.forCluster(clusterId, LogBounds.class)).thenReturn(Optional.of(logs));
+        when(logEnds.due(clusterId)).thenReturn(true);
+        when(logs.ends(clusterId)).thenThrow(new IllegalStateException("no broker answers"));
+
+        reads.read(clusterId);
+
+        verify(logEnds, never()).record(any(), any(), any());
+
+        reads.read(clusterId);
+        verify(logs, times(1)).ends(clusterId);
+
+        when(clock.instant()).thenReturn(NOW.plus(Duration.ofMinutes(10)));
+        reads.read(clusterId);
+        verify(logs, times(2)).ends(clusterId);
     }
 
     @Test
