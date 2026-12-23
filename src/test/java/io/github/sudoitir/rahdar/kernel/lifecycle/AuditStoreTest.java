@@ -24,7 +24,9 @@ import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHold;
 import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHolds;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.SqlIdentifier;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.DetachedPartition;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionMaintainer;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
@@ -102,6 +104,9 @@ class AuditStoreTest extends PostgresIntegrationTest {
     @Autowired
     LifecycleService lifecycle;
 
+    @Autowired
+    PartitionMaintainer maintainer;
+
     @BeforeEach
     void events() {
         // The first hold is refused while a replica of an older release runs, and other tests leave some behind.
@@ -119,6 +124,7 @@ class AuditStoreTest extends PostgresIntegrationTest {
         // The row trigger does not see this.
         jdbc.execute("TRUNCATE audit_legal_hold_release, audit_legal_hold");
         ReflectionTestUtils.setField(store, "noDropBefore", Instant.EPOCH);
+        ReflectionTestUtils.setField(store, "noSettlingBefore", Instant.EPOCH);
         settings.reset(RETENTION);
         settings.reset(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE);
         jdbc.update("DELETE FROM audit_receiver WHERE plugin_id LIKE 'audit-store-test-%'");
@@ -503,6 +509,127 @@ class AuditStoreTest extends PostgresIntegrationTest {
         interruptTheDetachOf(month);
 
         comesBackWhileHeld(month);
+    }
+
+    /** The position of the only record, read from its month, which may be in no query of the trail. */
+    private String positionIn(String month) {
+        return jdbc.queryForObject("SELECT pos_txid || '-' || pos_seq FROM " + month, String.class);
+    }
+
+    @Test
+    void aMonthThatComesBackHasTheColumnsTheTrailGotSinceAndItsOldPositions() throws SQLException {
+        String month = ancient();
+        interruptTheDetachOf(month);
+        jdbc.execute(
+                "ALTER TABLE audit_event ADD COLUMN test_id uuid, ADD COLUMN test_kind text DEFAULT 'none' NOT NULL");
+        try {
+            assertThat(jdbc.queryForObject(
+                            "SELECT count(*) FROM pg_attribute WHERE attrelid = to_regclass(?) AND attname LIKE 'test%'",
+                            Long.class, month))
+                    .as("PostgreSQL leaves out a partition that is being detached")
+                    .isZero();
+            String before = positionIn(month);
+            holds.place("Case 7", holdOn(ANCIENT));
+
+            assertThat(purgeAll()).isZero();
+
+            assertThat(stateOf(month)).isEqualTo("attached");
+            assertThat(jdbc.queryForMap("SELECT test_id, test_kind FROM audit_event WHERE action = ?", ANCIENT))
+                    .containsEntry("test_id", null)
+                    .containsEntry("test_kind", "none");
+            assertThat(positionIn(month)).isEqualTo(before);
+
+            // The triggers of the trail are on it again.
+            assertThatThrownBy(() -> jdbc.update("UPDATE audit_event SET username = 'x' WHERE action = ?", ANCIENT))
+                    .hasMessageContaining("only its outcome may be changed");
+            jdbc.update("UPDATE audit_event SET outcome = 'SUCCESS' WHERE action = ?", ANCIENT);
+            assertThat(jdbc.queryForObject(
+                            "SELECT (pos_txid, pos_seq) >= ALL (SELECT pos_txid, pos_seq FROM audit_event WHERE action = ?)"
+                                    + " FROM audit_event WHERE action = ?",
+                            Boolean.class,
+                            OLD,
+                            ANCIENT))
+                    .as("a change moves it behind what was written before")
+                    .isTrue();
+        } finally {
+            jdbc.execute("ALTER TABLE audit_event DROP COLUMN test_id, DROP COLUMN test_kind");
+        }
+    }
+
+    @Test
+    void aMonthThatCannotComeBackStopsNeitherTheOtherMonthsNorTheBatches() throws SQLException {
+        String month = ancient();
+        LocalDate later = LocalDate.now(ZoneOffset.UTC).minusDays(65);
+        String due = "audit_event_p" + DateTimeFormatter.ofPattern("yyyyMM").format(later);
+        TestPartitions.ensure(jdbc, "audit_event", later);
+        TestPartitions.ensure(jdbc, "audit_event", LocalDate.now(ZoneOffset.UTC).minusDays(31));
+        insert(OLD, null, "31 days");
+        interruptTheDetachOf(month);
+        jdbc.execute("ALTER TABLE audit_event ADD CONSTRAINT ck_test CHECK (action <> 'NOBODY')");
+        LegalHold hold = holds.place("Case 7", holdOn(ANCIENT));
+        try {
+            purgeAll();
+
+            assertThat(exists(due)).isFalse();
+            assertThat(count(OLD)).isZero();
+            assertThat(stateOf(month)).isEqualTo("pending");
+            assertThat(jdbc.queryForObject("SELECT count(*) FROM " + month, Long.class))
+                    .isEqualTo(1);
+        } finally {
+            jdbc.execute("ALTER TABLE audit_event DROP CONSTRAINT ck_test");
+        }
+        maintainer.maintain();
+        assertThat(count(ANCIENT)).isEqualTo(1);
+        holds.release(hold.id(), "Case closed");
+    }
+
+    @Test
+    void theHourlyRunBringsAMonthBackAlsoWhenTheTrailIsKeptForever() throws SQLException {
+        assertThat(registry.retention("audit")).isEmpty();
+        String month = ancient();
+        interruptTheDetachOf(month);
+
+        maintainer.maintain();
+
+        assertThat(stateOf(month)).isEqualTo("attached");
+        assertThat(count(ANCIENT)).isEqualTo(1);
+    }
+
+    @Test
+    void noStatementRemovesAMonthOfItsOwnWhileSomethingMayHoldItsRecords() {
+        String month = ancient();
+        Instant start = LocalDate.now(ZoneOffset.UTC)
+                .minusDays(100)
+                .withDayOfMonth(1)
+                .atStartOfDay()
+                .toInstant(ZoneOffset.UTC);
+        jdbc.execute("ALTER TABLE audit_event DETACH PARTITION " + month);
+        try {
+            holds.place("Before it", new AuditHold(null, start.minusMillis(1), null, null, null, null, null));
+            assertThat(detachedMonth().removal()).isNotNull();
+
+            LegalHold hold = holds.place("Its first moment", new AuditHold(null, start, null, null, null, null, null));
+            assertThat(detachedMonth().held().legal()).isEqualTo(1);
+            assertThat(detachedMonth().removal()).isNull();
+
+            holds.release(hold.id(), "Case closed");
+            assertThat(detachedMonth().removal()).isNotNull();
+            FakeHandle handle = holder(new TestHold());
+            try {
+                assertThat(detachedMonth().held().legal()).isZero();
+                assertThat(detachedMonth().removal()).isNull();
+            } finally {
+                release(handle);
+            }
+        } finally {
+            jdbc.execute("DROP TABLE " + month);
+        }
+    }
+
+    private DetachedPartition detachedMonth() {
+        List<DetachedPartition> detached = drops.detached(List.of("audit_event"));
+        assertThat(detached).hasSize(1);
+        return detached.getFirst();
     }
 
     @Test

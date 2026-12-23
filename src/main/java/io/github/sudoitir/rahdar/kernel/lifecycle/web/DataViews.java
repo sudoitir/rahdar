@@ -111,11 +111,20 @@ public final class DataViews {
 
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "The SQL statement that removes it, for whoever knows that nobody needs it.")
+                    description =
+                            "How many active legal holds cover some of its time. Keep the table while there is one.")
+            int legalHolds,
+
+            @Schema(
+                    nullable = true,
+                    description =
+                            "The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal"
+                                    + " hold covers some of its time, or a plugin is installed that may hold its records.")
             String removeStatement) {
 
         static DetachedPartitionView of(DetachedPartition table) {
-            return new DetachedPartitionView(table.name(), table.bytes(), table.removal());
+            return new DetachedPartitionView(
+                    table.name(), table.bytes(), table.held().legal(), table.removal());
         }
     }
 

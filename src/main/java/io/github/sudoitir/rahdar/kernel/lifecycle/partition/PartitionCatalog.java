@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.lifecycle.partition;
 
+import io.github.sudoitir.rahdar.kernel.core.SqlIdentifier;
 import io.github.sudoitir.rahdar.kernel.core.StatementTimeout;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -18,6 +19,9 @@ final class PartitionCatalog {
     /** A partition of a spec's table; {@code start} is {@code null} when its name is not one Rahdar made. */
     record Child(String name, LocalDate start, boolean detachPending, boolean frozen) {}
 
+    /** A table named like the partition that starts on {@code start}, which is none. */
+    record Detached(String name, LocalDate start, long bytes) {}
+
     static final String FROZEN = "frozen";
 
     private static final String CHILDREN = """
@@ -34,7 +38,59 @@ final class PartitionCatalog {
                AND NOT EXISTS (SELECT 1 FROM pg_inherits i WHERE i.inhrelid = c.oid)
              ORDER BY c.relname""";
 
+    /** The columns that a partition lacks, each as {@code ADD COLUMN} needs it. */
+    private static final String MISSING_COLUMNS = """
+            SELECT p.attname, format_type(p.atttypid, p.atttypmod), pg_get_expr(d.adbin, d.adrelid), p.attnotnull
+              FROM pg_attribute p LEFT JOIN pg_attrdef d ON d.adrelid = p.attrelid AND d.adnum = p.attnum
+             WHERE p.attrelid = to_regclass(?) AND p.attnum > 0 AND NOT p.attisdropped
+               AND NOT EXISTS (SELECT 1 FROM pg_attribute c
+                    WHERE c.attrelid = to_regclass(?) AND c.attname = p.attname AND NOT c.attisdropped)
+             ORDER BY p.attnum""";
+
     private PartitionCatalog() {}
+
+    /**
+     * Makes {@code name} the partition that starts on {@code start}. The table is given the columns that the parent got
+     * while it was none of its partitions, with the default that its partitions got.
+     */
+    static void attach(JdbcTemplate jdbc, PartitionSpec spec, String name, LocalDate start) {
+        // Identifiers, types and bounds cannot be bound. They are the catalog's own text and formatted dates.
+        String partition = SqlIdentifier.quote(name);
+        jdbc.query(
+                        MISSING_COLUMNS,
+                        (rs, i) -> "ALTER TABLE " + partition + " ADD COLUMN " + SqlIdentifier.quote(rs.getString(1))
+                                + " " + rs.getString(2)
+                                + (rs.getString(3) == null ? "" : " DEFAULT " + rs.getString(3))
+                                + (rs.getBoolean(4) ? " NOT NULL" : ""),
+                        spec.table(),
+                        name)
+                .forEach(jdbc::execute);
+        jdbc.execute("ALTER TABLE " + SqlIdentifier.quote(spec.table()) + " ATTACH PARTITION " + partition
+                + " FOR VALUES FROM (" + Grain.bound(start) + ") TO ("
+                + Grain.bound(spec.grain().next(start)) + ")");
+    }
+
+    /** Whether the parent has a column that {@code name} has not. */
+    static boolean lacksColumns(JdbcTemplate jdbc, PartitionSpec spec, String name) {
+        return !jdbc.query(MISSING_COLUMNS, (rs, i) -> rs.getString(1), spec.table(), name)
+                .isEmpty();
+    }
+
+    /** The columns of a table, quoted and separated by commas. */
+    static String columns(JdbcTemplate jdbc, String name) {
+        return String.join(
+                ", ",
+                jdbc.query(
+                        "SELECT attname FROM pg_attribute WHERE attrelid = to_regclass(?) AND attnum > 0"
+                                + " AND NOT attisdropped ORDER BY attnum",
+                        (rs, i) -> SqlIdentifier.quote(rs.getString(1)),
+                        name));
+    }
+
+    /** The {@code WITH} clause of each partition. */
+    static String with(PartitionSpec spec) {
+        return spec.storageParams().isEmpty() ? "" : " WITH (" + spec.storageParams() + ")";
+    }
 
     static List<Child> children(JdbcTemplate jdbc, PartitionSpec spec) {
         return jdbc.query(
@@ -48,10 +104,9 @@ final class PartitionCatalog {
     }
 
     /** The partitions whose detach was interrupted. No query of the table sees their rows. */
-    static List<String> interrupted(JdbcTemplate jdbc, PartitionSpec spec) {
+    static List<Child> interrupted(JdbcTemplate jdbc, PartitionSpec spec) {
         return children(jdbc, spec).stream()
                 .filter(child -> child.start() != null && child.detachPending())
-                .map(Child::name)
                 .toList();
     }
 
@@ -59,11 +114,15 @@ final class PartitionCatalog {
      * The tables that are named like a partition of {@code spec} and are none. One that is being created is not among
      * them, because it is attached in the transaction that creates it.
      */
-    static List<DetachedPartition> detached(JdbcTemplate jdbc, PartitionSpec spec) {
+    static List<Detached> detached(JdbcTemplate jdbc, PartitionSpec spec) {
         return jdbc
-                .query(DETACHED, (rs, i) -> new DetachedPartition(rs.getString(1), rs.getLong(2)), spec.table() + "_p")
+                .query(
+                        DETACHED,
+                        (rs, i) -> new Detached(
+                                rs.getString(1), spec.grain().start(spec.table(), rs.getString(1)), rs.getLong(2)),
+                        spec.table() + "_p")
                 .stream()
-                .filter(table -> spec.grain().start(spec.table(), table.name()) != null)
+                .filter(table -> table.start() != null)
                 .toList();
     }
 

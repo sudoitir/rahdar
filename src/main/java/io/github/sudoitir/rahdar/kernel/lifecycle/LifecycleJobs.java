@@ -21,7 +21,7 @@ class LifecycleJobs {
                 housekeeper::purgeAll);
     }
 
-    /** Partitions ahead, closed ones frozen, parents analyzed; the same work runs once at start-up (ADR-0193). */
+    /** Interrupted drops undone, partitions ahead, closed ones frozen, parents analyzed; the same work runs once at start-up (ADR-0193). */
     @Bean
     ScheduledJob partitionsJob(PartitionMaintainer maintainer) {
         return ScheduledJob.fixedDelay(

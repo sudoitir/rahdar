@@ -13,6 +13,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
+import java.util.function.ToLongFunction;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.dao.DataAccessException;
@@ -29,8 +30,9 @@ import org.springframework.transaction.support.TransactionTemplate;
  * moment: the statement waits at most {@link #WAIT} for each of its two locks, and what reads or writes the table waits
  * behind it as long. When it gives up, the next run tries again. Until December 2026 a partition was detached with
  * {@code CONCURRENTLY} first, which blocks nobody but takes effect in steps: when it gave up in between, the rows were
- * out of every query and still on the disk. A detach that is still pending is finished here. A table that was taken out
- * already may be somebody's archive, so it is only reported ({@link #detached}).
+ * out of every query and still on the disk. A partition whose detach is still pending is dropped here when it is due, and
+ * put back when it is not. A table that was taken out already may be somebody's archive, so it is only reported
+ * ({@link #detached}).
  */
 @Component
 @Slf4j
@@ -41,11 +43,17 @@ public class PartitionDrops {
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final ObjectProvider<PartitionSpec> specs;
+    private final ObjectProvider<PeriodHolds> holds;
 
-    PartitionDrops(JdbcTemplate jdbc, TransactionTemplate transactions, ObjectProvider<PartitionSpec> specs) {
+    PartitionDrops(
+            JdbcTemplate jdbc,
+            TransactionTemplate transactions,
+            ObjectProvider<PartitionSpec> specs,
+            ObjectProvider<PeriodHolds> holds) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.specs = specs;
+        this.holds = holds;
     }
 
     /** The partitions whose whole period ended at or before {@code cutoff}, oldest first. */
@@ -72,18 +80,14 @@ public class PartitionDrops {
     }
 
     /**
-     * Drops the oldest expired partition, after finishing a drop that was interrupted.
+     * Drops the oldest expired partition, after settling a drop that was interrupted.
      *
      * @return the rows it held (the planner's estimate), at least 1 when something was dropped, and 0
      *     when nothing was due
      * @throws PartitionInUseException when it could not be dropped now
      */
     public long dropOldest(PartitionSpec spec, Instant cutoff) {
-        long dropped = 0;
-        for (String interrupted : interrupted(spec)) {
-            dropped += rows(interrupted);
-            transactions.executeWithoutResult(_ -> finishDrop(spec, interrupted));
-        }
+        long dropped = settleInterrupted(spec, cutoff, this::rows);
         List<String> expired = expired(spec, cutoff);
         if (!expired.isEmpty()) {
             dropped += drop(spec, expired.getFirst());
@@ -93,7 +97,7 @@ public class PartitionDrops {
 
     /**
      * Drops the oldest partition to bring a store under a quota in bytes, keeping {@code keep} and always the day
-     * being written. A drop that was interrupted is finished first.
+     * being written. A drop that was interrupted is settled first.
      *
      * @return the bytes it held, indexes included, and 0 when nothing older is left
      * @throws PartitionInUseException when it could not be dropped now
@@ -103,11 +107,7 @@ public class PartitionDrops {
         Instant today = now.truncatedTo(ChronoUnit.DAYS);
         Instant kept = now.minus(keep);
         Instant cutoff = kept.isBefore(today) ? kept : today;
-        long finished = 0;
-        for (String interrupted : interrupted(spec)) {
-            finished += bytes(interrupted);
-            transactions.executeWithoutResult(_ -> finishDrop(spec, interrupted));
-        }
+        long finished = settleInterrupted(spec, cutoff, this::bytes);
         if (finished > 0) {
             return finished;
         }
@@ -119,6 +119,47 @@ public class PartitionDrops {
         long bytes = bytes(oldest);
         drop(spec, oldest);
         return bytes;
+    }
+
+    /**
+     * Finishes an interrupted drop when the partition's whole period ended at or before {@code cutoff}, and otherwise puts
+     * the partition back: the retention may be longer now than when the drop began. One that fails is logged and keeps
+     * nothing else from being dropped.
+     *
+     * @return the sum of {@code size} of those that were dropped
+     */
+    private long settleInterrupted(PartitionSpec spec, Instant cutoff, ToLongFunction<String> size) {
+        long dropped = 0;
+        for (Child child : PartitionCatalog.interrupted(jdbc, spec)) {
+            String name = child.name();
+            boolean due = !end(spec, child).isAfter(cutoff);
+            try {
+                long held = due ? size.applyAsLong(name) : 0;
+                transactions.executeWithoutResult(_ -> {
+                    if (due) {
+                        dropWithin(spec, name);
+                    } else {
+                        undoDrop(spec, name);
+                    }
+                });
+                dropped += held;
+            } catch (DataAccessException e) {
+                log.warn("Could not settle the interrupted drop of {}; the next run tries again", name, e);
+            }
+        }
+        return dropped;
+    }
+
+    /**
+     * Puts back each partition whose drop was interrupted, whatever the retention: one that is due is dropped by the next
+     * purge, which knows what holds its records and is audited.
+     */
+    void undoInterrupted(PartitionSpec spec) {
+        try {
+            settleInterrupted(spec, Instant.MIN, _ -> 0);
+        } catch (PartitionInUseException e) {
+            log.info("{}", e.getMessage());
+        }
     }
 
     private long bytes(String partition) {
@@ -153,8 +194,8 @@ public class PartitionDrops {
     }
 
     /**
-     * Drops a partition in the caller's transaction, together with what the caller writes in it. Call it last: from here
-     * until the transaction ends nothing reads or writes the table.
+     * Drops a partition in the caller's transaction, together with what the caller writes in it, also one whose drop was
+     * interrupted. Call it last: from here until the transaction ends nothing reads or writes the table.
      *
      * @throws PartitionInUseException when it could not be dropped now; the transaction has to be rolled back
      */
@@ -166,43 +207,72 @@ public class PartitionDrops {
 
     /** The partitions whose drop was interrupted before it took effect: no query sees their rows. */
     public List<String> interrupted(PartitionSpec spec) {
-        return PartitionCatalog.interrupted(jdbc, spec);
+        return PartitionCatalog.interrupted(jdbc, spec).stream()
+                .map(Child::name)
+                .toList();
     }
 
     /** The tables that were partitions of one of {@code tables} and are none now. They are never touched here. */
     public List<DetachedPartition> detached(Collection<String> tables) {
         return specs.orderedStream()
                 .filter(spec -> tables.contains(spec.table()))
-                .flatMap(spec -> PartitionCatalog.detached(jdbc, spec).stream())
+                .flatMap(spec -> PartitionCatalog.detached(jdbc, spec).stream()
+                        .map(table -> new DetachedPartition(table.name(), table.bytes(), held(spec, table.start()))))
                 .toList();
     }
 
-    /** Finishes an {@link #interrupted} drop in the caller's transaction. Nothing waits for it: no query sees it. */
-    public void finishDrop(PartitionSpec spec, String name) {
-        waiting(name, () -> {
-            finishDetach(spec, name);
-            jdbc.execute("DROP TABLE " + SqlIdentifier.quote(name));
-        });
-        log.info("Finished the interrupted drop of {} partition {}", spec.table(), name);
+    private PeriodHolds.Held held(PartitionSpec spec, LocalDate start) {
+        return holds.stream()
+                .filter(some -> some.table().equals(spec.table()))
+                .findFirst()
+                .map(some -> some.on(
+                        start.atStartOfDay().toInstant(ZoneOffset.UTC),
+                        spec.grain().next(start).atStartOfDay().toInstant(ZoneOffset.UTC)))
+                .orElse(PeriodHolds.Held.NOTHING);
     }
 
-    /** Undoes an {@link #interrupted} drop in the caller's transaction, so that its rows are back in every query. */
+    /**
+     * Undoes an {@link #interrupted} drop in the caller's transaction, so that its rows are back in every query, as they
+     * were. PostgreSQL leaves a partition that is being detached out when the table gets a column, and then neither
+     * finishes the detach nor adds the column to it. Such a partition is replaced by a copy that has all of them.
+     */
     public void undoDrop(PartitionSpec spec, String name) {
         LocalDate start = spec.grain().start(spec.table(), name);
+        jdbc.execute(StatementTimeout.setLocal(StatementTimeout.LONG));
         waiting(name, () -> {
-            finishDetach(spec, name);
-            // Identifiers and bounds cannot be bound: the names are the catalog's, the bounds are formatted dates.
-            jdbc.execute("ALTER TABLE " + SqlIdentifier.quote(spec.table()) + " ATTACH PARTITION "
-                    + SqlIdentifier.quote(name) + " FOR VALUES FROM (" + Grain.bound(start) + ") TO ("
-                    + Grain.bound(spec.grain().next(start)) + ")");
+            if (PartitionCatalog.lacksColumns(jdbc, spec, name)) {
+                copy(spec, name, start);
+            } else {
+                // Unlike the detach itself, finishing one is allowed in a transaction. It waits for older snapshots to
+                // end.
+                jdbc.execute("ALTER TABLE " + SqlIdentifier.quote(spec.table()) + " DETACH PARTITION "
+                        + SqlIdentifier.quote(name) + " FINALIZE");
+            }
+            PartitionCatalog.attach(jdbc, spec, name, start);
         });
         log.info("Put {} back into {}, out of which an interrupted drop had taken it", name, spec.table());
     }
 
-    /** Unlike the detach itself, finishing one is allowed in a transaction. It waits for older snapshots to end. */
-    private void finishDetach(PartitionSpec spec, String name) {
-        jdbc.execute("ALTER TABLE " + SqlIdentifier.quote(spec.table()) + " DETACH PARTITION "
-                + SqlIdentifier.quote(name) + " FINALIZE");
+    /**
+     * Replaces a partition by a table of the same name with the same rows, ready to be attached: with the indexes, and with
+     * a constraint that says what the bounds will, so that attaching neither builds nor reads anything. No trigger is on it
+     * yet, so what triggers set stays as it was. The table is locked from the drop on.
+     */
+    private void copy(PartitionSpec spec, String name, LocalDate start) {
+        String old = SqlIdentifier.quote(name);
+        String copy = SqlIdentifier.quote(name + "_copy");
+        String time = SqlIdentifier.quote(spec.column());
+        String columns = PartitionCatalog.columns(jdbc, name);
+        jdbc.execute("CREATE TABLE " + copy + " (LIKE " + SqlIdentifier.quote(spec.table())
+                + " INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING COMPRESSION INCLUDING INDEXES)"
+                + PartitionCatalog.with(spec));
+        jdbc.execute("ALTER TABLE " + copy + " ADD CONSTRAINT copy_bounds CHECK (" + time + " IS NOT NULL AND " + time
+                + " >= " + Grain.bound(start) + " AND " + time + " < "
+                + Grain.bound(spec.grain().next(start)) + ")");
+        jdbc.execute("INSERT INTO " + copy + " (" + columns + ") SELECT " + columns + " FROM " + old);
+        jdbc.execute("SET LOCAL lock_timeout = " + WAIT.toMillis());
+        jdbc.execute("DROP TABLE " + old);
+        jdbc.execute("ALTER TABLE " + copy + " RENAME TO " + old);
     }
 
     private static void waiting(String name, Runnable change) {

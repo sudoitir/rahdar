@@ -10,7 +10,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
-import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 import lombok.extern.slf4j.Slf4j;
@@ -43,24 +42,31 @@ public class PartitionMaintainer implements PartitionProvisioner, SmartLifecycle
     /** A closed partition can still receive a write from a clock that runs a little late. */
     private static final Duration FREEZE_AFTER = Duration.ofHours(1);
 
-    private static final DateTimeFormatter BOUND = DateTimeFormatter.ofPattern("yyyy-MM-dd '00:00:00+00'");
-
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
     private final ObjectProvider<PartitionSpec> specs;
+    private final PartitionDrops drops;
     private final Clock clock;
     private volatile boolean running;
 
     PartitionMaintainer(
-            JdbcTemplate jdbc, TransactionTemplate transactions, ObjectProvider<PartitionSpec> specs, Clock clock) {
+            JdbcTemplate jdbc,
+            TransactionTemplate transactions,
+            ObjectProvider<PartitionSpec> specs,
+            PartitionDrops drops,
+            Clock clock) {
         this.jdbc = jdbc;
         this.transactions = transactions;
         this.specs = specs;
+        this.drops = drops;
         this.clock = clock;
     }
 
-    /** The hourly run: partitions ahead, closed ones frozen, parents analyzed. */
+    /** The hourly run: interrupted drops undone, partitions ahead, closed ones frozen, parents analyzed. */
     public void maintain() {
+        for (PartitionSpec spec : specs.orderedStream().toList()) {
+            drops.undoInterrupted(spec);
+        }
         ensureAhead();
         for (PartitionSpec spec : specs.orderedStream().toList()) {
             freezeClosed(spec);
@@ -122,55 +128,40 @@ public class PartitionMaintainer implements PartitionProvisioner, SmartLifecycle
     private void create(PartitionSpec spec, LocalDate first, int ahead) {
         LocalDate start = first;
         for (int i = 0; i <= ahead; i++) {
-            LocalDate next = spec.grain().next(start);
             String name = spec.grain().name(spec.table(), start);
-            requireNotDetached(spec, name, next);
-            // Identifiers cannot be bound: the name is the spec's table plus a formatted date, and the
-            // bounds are formatted dates, so nothing here carries caller-supplied text.
+            // Identifiers cannot be bound: the name is the spec's table plus a formatted date, so nothing here carries
+            // caller-supplied text.
             String partition = SqlIdentifier.quote(name);
             String parent = SqlIdentifier.quote(spec.table());
             jdbc.execute(
                     "CREATE TABLE IF NOT EXISTS %s (LIKE %s INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING COMPRESSION)%s"
-                            .formatted(partition, parent, with(spec)));
+                            .formatted(partition, parent, PartitionCatalog.with(spec)));
             if (!PartitionCatalog.attached(jdbc, spec, name)) {
-                jdbc.execute("ALTER TABLE %s ATTACH PARTITION %s FOR VALUES FROM ('%s') TO ('%s')"
-                        .formatted(parent, partition, BOUND.format(start), BOUND.format(next)));
+                PartitionCatalog.attach(jdbc, spec, name, start);
                 log.info("Created {} partition {}", spec.table(), name);
             }
-            start = next;
-        }
-    }
-
-    /**
-     * A table of a past period that is none of the partitions may be somebody's archive. Attached, retention would drop
-     * it. For the current and coming periods there is no choice: without that partition nothing could be written.
-     */
-    private void requireNotDetached(PartitionSpec spec, String name, LocalDate next) {
-        if (!next.isAfter(today())
-                && PartitionCatalog.detached(jdbc, spec).stream()
-                        .anyMatch(table -> table.name().equals(name))) {
-            throw new IllegalStateException("The table " + name + " was taken out of " + spec.table()
-                    + " and is not attached again by itself. Rename it, move it to another schema or drop it");
+            start = spec.grain().next(start);
         }
     }
 
     /** Once per start: the tables that were partitions and are none now, which nothing here removes. */
     private void reportDetached() {
         for (PartitionSpec spec : specs.orderedStream().toList()) {
-            for (DetachedPartition table : PartitionCatalog.detached(jdbc, spec)) {
+            for (DetachedPartition table : drops.detached(List.of(spec.table()))) {
+                String advice = table.removal() == null
+                        ? "Keep it: active legal holds that cover its time: "
+                                + table.held().legal()
+                                + ", a plugin that may hold its records: "
+                                + (table.held().plugins() ? "yes" : "no")
+                        : "If nobody keeps it on purpose, remove it with: " + table.removal();
                 log.warn(
-                        "The table {} ({} bytes) was a partition of {} and is not part of it any more. Nothing removes it."
-                                + " If nobody keeps it on purpose, remove it with: {}",
+                        "The table {} ({} bytes) was a partition of {} and is not part of it any more. Nothing removes it. {}",
                         table.name(),
                         table.bytes(),
                         spec.table(),
-                        table.removal());
+                        advice);
             }
         }
-    }
-
-    private static String with(PartitionSpec spec) {
-        return spec.storageParams().isEmpty() ? "" : " WITH (" + spec.storageParams() + ")";
     }
 
     private static boolean dueToFreeze(PartitionSpec spec, Child child, Instant now) {

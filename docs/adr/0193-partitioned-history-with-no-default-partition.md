@@ -38,14 +38,23 @@ traffic as well, and were purged row by row: bloat, vacuum load and a long tail 
    a moment: it waits at most a second for each of its two locks, readers and writers of the table wait behind it as long, and
    the next run tries again. A month of the audit trail that cannot be dropped is purged in batches meanwhile.
 
-   A detach that an earlier release left pending is settled by the next purge. In the audit trail a month that still has a
-   record to keep, because of a hold or a receiver that is behind, becomes a partition again. Otherwise the drop is finished.
-   PostgreSQL finishes a detach and attaches the partition again in one transaction (tried on 18 and 19).
+   A detach that an earlier release left pending is settled. The hourly `partitions` job makes the partition part of its table
+   again, also when the retention is "forever". A purge that comes first finishes the drop when the partition is due. In the
+   audit trail a month that still has a record to keep, because of a hold or a receiver that is behind, comes back instead.
+   PostgreSQL finishes a detach and attaches the partition again in one transaction (tried on 18 and 19). It leaves a pending
+   partition out when the table gets a column. After that it neither finishes the detach nor adds the column to the
+   partition ("could not convert row type"), but it drops it. So such a month is copied into a table with all columns and
+   indexes, which takes its place in the same transaction. The positions of the records stay. Placing a hold is refused
+   while a purge does this.
+   When a month cannot be settled, that is logged, and the other months are purged. A receiver that is behind can be told of
+   the same gap twice: when the drop began, and when the month that came back is dropped.
 
-   A table that has the name of a partition and is none is never dropped, and for a past period never attached: an earlier
+   A table that has the name of a partition and is none is never dropped, and for a past period not attached: an earlier
    release may have failed to drop it, or somebody may keep it, and nothing tells the two apart. It is logged once per start
-   and shown with its store, with its size and the statement that removes it. If such a table has the name of the current or
-   a coming period, it is attached, because nothing could be written otherwise.
+   and shown with its store, with its size and the statement that removes it. For a month of the audit trail the number of
+   active legal holds on its time is shown, and no statement while there is one or a plugin may hold records. If such a table
+   has the name of the current or a coming period, it is attached, because nothing could be written otherwise. So is a past
+   day of `metric_chunk` and `metric_day` when samples are packed or folded into it, which would stop for good otherwise.
 5. **Writes never use broker time as the partition column.** The columns are the database's clock or
    the writer's. A write that still finds no partition fails with SQLState `23514`; the writer calls
    `ensureAhead()` and retries once, in a new transaction. The `partitions` health contributor is DOWN

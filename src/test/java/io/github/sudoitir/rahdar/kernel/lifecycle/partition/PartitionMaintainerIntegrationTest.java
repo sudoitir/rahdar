@@ -213,15 +213,8 @@ class PartitionMaintainerIntegrationTest extends PostgresIntegrationTest {
         assertThat(partitions("rr_event")).contains(day("rr_event", 0)).doesNotContain(day("rr_event", -9));
     }
 
-    @Test
-    void anInterruptedDropIsFinishedAndATableOfItsOwnIsLeftAlone() throws SQLException {
-        PartitionSpec spec = spec("rr_event");
-        LocalDate today = LocalDate.now(ZoneOffset.UTC);
-        String detached = day("rr_event", -9);
-        String pending = day("rr_event", -8);
-        TestPartitions.ensure(jdbc, "rr_event", today.minusDays(9));
-        TestPartitions.ensure(jdbc, "rr_event", today.minusDays(8));
-        jdbc.execute("ALTER TABLE rr_event DETACH PARTITION " + detached);
+    /** What an earlier release leaves when something reads {@code rr_event} while it drops a day. */
+    private void interruptTheDetachOf(String partition) throws SQLException {
         try (Connection reader = DriverManager.getConnection(
                         POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
                 Connection own = DriverManager.getConnection(
@@ -231,12 +224,60 @@ class PartitionMaintainerIntegrationTest extends PostgresIntegrationTest {
             reader.setAutoCommit(false);
             read.execute("SELECT count(*) FROM rr_event");
             detach.execute("SET lock_timeout = '200ms'");
-            assertThatThrownBy(
-                            () -> detach.execute("ALTER TABLE rr_event DETACH PARTITION " + pending + " CONCURRENTLY"))
+            assertThatThrownBy(() ->
+                            detach.execute("ALTER TABLE rr_event DETACH PARTITION " + partition + " CONCURRENTLY"))
                     .hasMessageContaining("lock timeout");
             reader.rollback();
         }
-        assertThat(drops.interrupted(spec)).containsExactly(pending);
+        assertThat(drops.interrupted(spec("rr_event"))).containsExactly(partition);
+    }
+
+    @Test
+    void anInterruptedDropOfADayThatIsNotDueAnyMoreIsUndone() throws SQLException {
+        PartitionSpec spec = spec("rr_event");
+        String kept = day("rr_event", -3);
+        TestPartitions.ensure(jdbc, "rr_event", LocalDate.now(ZoneOffset.UTC).minusDays(3));
+
+        interruptTheDetachOf(kept);
+        drops.dropOldest(spec, Instant.now().minus(Duration.ofDays(7)));
+        assertThat(drops.interrupted(spec)).isEmpty();
+        assertThat(partitions("rr_event")).contains(kept);
+
+        interruptTheDetachOf(kept);
+        drops.trimOldest(spec, Duration.ofDays(7));
+        assertThat(drops.interrupted(spec)).isEmpty();
+        assertThat(partitions("rr_event")).contains(kept);
+    }
+
+    /** Packing and folding of samples would stop for good if its past day could not be a partition again. */
+    @Test
+    void aPastDayThatPackingNeedsIsAttachedAgain() {
+        LocalDate then = LocalDate.now(ZoneOffset.UTC).minusDays(100);
+        Instant at = then.atStartOfDay().toInstant(ZoneOffset.UTC);
+        for (String table : List.of("metric_chunk", "metric_day")) {
+            Grain grain = spec(table).grain();
+            String past = grain.name(table, grain.startOf(then));
+            maintainer.ensureFor(table, at);
+            jdbc.execute("ALTER TABLE " + table + " DETACH PARTITION " + past);
+            assertThat(partitions(table)).doesNotContain(past);
+
+            maintainer.ensureFor(table, at);
+
+            assertThat(partitions(table)).contains(past);
+            jdbc.execute("DROP TABLE " + past);
+        }
+    }
+
+    @Test
+    void anInterruptedDropIsFinishedAndATableOfItsOwnIsLeftAlone() throws SQLException {
+        PartitionSpec spec = spec("rr_event");
+        LocalDate today = LocalDate.now(ZoneOffset.UTC);
+        String detached = day("rr_event", -9);
+        String pending = day("rr_event", -8);
+        TestPartitions.ensure(jdbc, "rr_event", today.minusDays(9));
+        TestPartitions.ensure(jdbc, "rr_event", today.minusDays(8));
+        jdbc.execute("ALTER TABLE rr_event DETACH PARTITION " + detached);
+        interruptTheDetachOf(pending);
         try {
             drops.dropOldest(spec, Instant.now().minus(Duration.ofDays(7)));
             drops.trimOldest(spec, Duration.ofDays(7));
@@ -255,8 +296,7 @@ class PartitionMaintainerIntegrationTest extends PostgresIntegrationTest {
     @Test
     void aTableOfItsOwnIsReportedOncePerStartAndNotAttachedAgain(CapturedOutput output) {
         String archive = day("rr_event", -9);
-        LocalDate then = LocalDate.now(ZoneOffset.UTC).minusDays(9);
-        TestPartitions.ensure(jdbc, "rr_event", then);
+        TestPartitions.ensure(jdbc, "rr_event", LocalDate.now(ZoneOffset.UTC).minusDays(9));
         jdbc.execute("ALTER TABLE rr_event DETACH PARTITION " + archive);
         try {
             maintainer.start();
@@ -264,10 +304,6 @@ class PartitionMaintainerIntegrationTest extends PostgresIntegrationTest {
 
             assertThat(output.getAll().split("The table " + archive, -1)).hasSize(2);
             assertThat(output).contains("DROP TABLE " + SqlIdentifier.quote(archive) + ";");
-            assertThatThrownBy(() ->
-                            maintainer.ensureFor("rr_event", then.atStartOfDay().toInstant(ZoneOffset.UTC)))
-                    .isInstanceOf(IllegalStateException.class)
-                    .hasMessageContaining(archive);
             assertThat(partitions("rr_event")).doesNotContain(archive);
         } finally {
             jdbc.execute("DROP TABLE " + archive);
