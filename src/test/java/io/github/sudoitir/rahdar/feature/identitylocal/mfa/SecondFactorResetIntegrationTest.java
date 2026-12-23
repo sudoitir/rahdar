@@ -6,6 +6,7 @@ import com.jayway.jsonpath.JsonPath;
 import io.github.sudoitir.rahdar.support.AccountIntegrationTest;
 import io.github.sudoitir.rahdar.support.Browser;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
@@ -89,14 +90,26 @@ class SecondFactorResetIntegrationTest extends AccountIntegrationTest {
         newAdministrator("rs-list-admin");
         Browser admin = signedIn("rs-list-admin");
 
-        var users = admin.send("GET", "/api/v1/users?size=500", null).body();
+        assertThat(listed(admin, "rs-list-enrolled").get("secondFactors")).isEqualTo(List.of("TOTP"));
+        assertThat(listed(admin, "rs-list-bare"))
+                .containsEntry("secondFactors", List.of())
+                .containsEntry("secondFactorRequired", false);
+    }
 
-        assertThat((List<String>) JsonPath.read(users, "$.data[?(@.username == 'rs-list-enrolled')].secondFactors[*]"))
-                .containsExactly("TOTP");
-        assertThat((List<Object>) JsonPath.read(users, "$.data[?(@.username == 'rs-list-bare')].secondFactors[*]"))
-                .isEmpty();
-        assertThat((List<Boolean>) JsonPath.read(users, "$.data[?(@.username == 'rs-list-bare')].secondFactorRequired"))
-                .containsExactly(false);
+    /** The user's row in the list. The database is shared with other tests, so it may be on any page. */
+    private static Map<String, Object> listed(Browser admin, String username) throws Exception {
+        boolean more = true;
+        for (int page = 1; more; page++) {
+            var answer = admin.send("GET", "/api/v1/users?size=500&page=" + page, null)
+                    .body();
+            List<Map<String, Object>> found =
+                    JsonPath.read(answer, "$.data[?(@.username == '%s')]".formatted(username));
+            if (!found.isEmpty()) {
+                return found.getFirst();
+            }
+            more = JsonPath.read(answer, "$.hasNext");
+        }
+        throw new AssertionError(username + " is not listed");
     }
 
     @Test
