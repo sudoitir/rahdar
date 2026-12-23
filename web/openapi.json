@@ -50487,7 +50487,7 @@
         "properties" : {
           "plane" : {
             "type" : "string",
-            "description" : "MANAGEMENT or DATA."
+            "description" : "MANAGEMENT or DATA, or for Kafka the service: SCHEMA_REGISTRY or CONNECT."
           },
           "address" : {
             "type" : "string",
@@ -50495,7 +50495,7 @@
           },
           "outcome" : {
             "type" : "string",
-            "description" : "OK or UNREACHABLE."
+            "description" : "OK, UNREACHABLE, or UNUSABLE when it answered but cannot serve this cluster."
           },
           "cause" : {
             "type" : [ "string", "null" ],

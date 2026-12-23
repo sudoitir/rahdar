@@ -1,15 +1,22 @@
-import { Code, Stack, Text } from '@mantine/core';
+import { Stack, Text } from '@mantine/core';
 import { Link } from '@tanstack/react-router';
 
 import { DescriptionList, type DescriptionItem } from '../../ui/DescriptionList.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
 import { Notice } from '../../ui/Notice.tsx';
-import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
+import { AccessReport } from './AccessReport.tsx';
 import type { ConnectionCheck } from './api.ts';
 import { CAUSE_WORDS, CHECK_ENDPOINT_COLUMNS, CHECK_NODE_COLUMNS } from './checkColumns.tsx';
-import { GATE_PREFIX, systemWords, twoServing, unreachedNodes, untestedNodes } from './connectionCheck.ts';
+import {
+  failedServices,
+  isService,
+  systemWords,
+  twoServing,
+  unreachedNodes,
+  untestedNodes,
+} from './connectionCheck.ts';
 
 function quorumWords(check: ConnectionCheck): string {
   const { quorum } = check;
@@ -40,7 +47,8 @@ function facts(check: ConnectionCheck): DescriptionItem[] {
 /** What the check warns of before the facts: the failure, a cluster already registered, and nodes or endpoints not reached. */
 function CheckNotices({ check, selfId }: Readonly<{ check: ConnectionCheck; selfId?: string }>) {
   const unreached = unreachedNodes(check);
-  const endpoints = check.endpoints ?? [];
+  const services = failedServices(check);
+  const endpoints = (check.endpoints ?? []).filter((e) => !isService(e));
   const downEndpoints = endpoints.filter((e) => e.outcome !== 'OK');
   const rabbit = check.system === 'rabbitmq';
   const other = check.alreadyRegistered && check.alreadyRegistered.id !== selfId ? check.alreadyRegistered : null;
@@ -98,6 +106,11 @@ function CheckNotices({ check, selfId }: Readonly<{ check: ConnectionCheck; self
           {`${downEndpoints.map((e) => e.address).join(', ')} did not answer. The endpoints that did are enough to register the cluster; fix the others or remove them from the connection.`}
         </Notice>
       ) : null}
+      {services ? (
+        <Notice title={services.title} tone="warning">
+          {services.words}
+        </Notice>
+      ) : null}
       {untested.length > 0 ? (
         <Notice title={`Newer ${systemWords(check.system)} than Rahdar has tested`} tone="warning">
           {`${newerThanTested}. Registration will go ahead, but this release is outside the range Rahdar's tests cover, so a management call may behave differently. The supported versions page lists the tested range.`}
@@ -115,8 +128,6 @@ function CheckNotices({ check, selfId }: Readonly<{ check: ConnectionCheck; self
  */
 export function ConnectionCheckPanel({ check, selfId }: Readonly<{ check: ConnectionCheck; selfId?: string }>) {
   const endpoints = check.endpoints ?? [];
-  // A feature the system cannot have is a fact about it, not something this account lacks.
-  const lacking = check.access.filter((a) => a.status !== 'AVAILABLE' && a.applicable !== false);
   const passiveBackup = check.nodes.some((n) => n.artemis?.core === 'NOT_TRIED' && n.artemis.haRole === 'BACKUP');
   return (
     <Stack gap="sm" aria-live="polite">
@@ -158,35 +169,7 @@ export function ConnectionCheckPanel({ check, selfId }: Readonly<{ check: Connec
         </Text>
       ) : null}
 
-      {lacking.length > 0 ? (
-        <Section title="What this account cannot do" headingLevel={3}>
-          <Stack gap="xs" component="ul" m={0} pl="md">
-            {lacking.map((a) => (
-              <li key={a.capability}>
-                <Text size="sm">
-                  <strong>
-                    {a.capability.startsWith(GATE_PREFIX) ? a.capability.slice(GATE_PREFIX.length) : a.capability}
-                  </strong>
-                  {a.status === 'UNKNOWN' ? ' (not established)' : ' (unavailable)'}
-                  {a.reason ? `: ${a.reason}` : ''}
-                </Text>
-                {(a.remedy ?? a.snippet) ? (
-                  <Stack gap="xs" mt="xs">
-                    {a.remedy ? (
-                      <Text size="xs" c="dimmed">
-                        {a.remedy.text}
-                      </Text>
-                    ) : null}
-                    <Code block fz="xs" style={{ whiteSpace: 'pre-wrap' }}>
-                      {(a.remedy?.snippet ?? a.snippet ?? '').trimEnd()}
-                    </Code>
-                  </Stack>
-                ) : null}
-              </li>
-            ))}
-          </Stack>
-        </Section>
-      ) : null}
+      <AccessReport access={check.access} />
     </Stack>
   );
 }
