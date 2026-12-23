@@ -33,7 +33,8 @@ public final class LegalHoldViews {
 
             @Schema(
                     nullable = true,
-                    description = "Who acted, also with an API token. The spelling of an account is corrected.")
+                    description =
+                            "Who acted, also with an API token. When no record has this spelling, that of the account is used.")
             String username,
 
             @Schema(nullable = true) String action,
