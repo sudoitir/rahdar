@@ -1,7 +1,11 @@
 package io.github.sudoitir.rahdar.kernel.lifecycle.partition;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.mock;
 
 import io.github.sudoitir.rahdar.kernel.core.RahdarHealth;
 import io.github.sudoitir.rahdar.kernel.core.SqlIdentifier;
@@ -12,6 +16,7 @@ import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -23,6 +28,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.health.contributor.Health;
 import org.springframework.boot.health.contributor.Status;
@@ -30,6 +36,8 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.TransactionSystemException;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /** The partition maintainer and the drops against a real Postgres (ADR-0193). */
 @ExtendWith(OutputCaptureExtension.class)
@@ -51,6 +59,12 @@ class PartitionMaintainerIntegrationTest extends PostgresIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    TransactionTemplate transactions;
+
+    @Autowired
+    ObjectProvider<PartitionSpec> specProvider;
 
     private PartitionSpec spec(String table) {
         return specs.stream().filter(s -> s.table().equals(table)).findFirst().orElseThrow();
@@ -275,6 +289,52 @@ class PartitionMaintainerIntegrationTest extends PostgresIntegrationTest {
         assertThat(partitions("rr_event")).contains(day);
         assertThat(comment(day)).isEqualTo("frozen");
         assertThat(health.health().getStatus()).isEqualTo(Status.UP);
+    }
+
+    @Test
+    void whileAnotherInstancePutsAPartitionBackNothingFailsAndThePartitionsAheadAreMade() throws SQLException {
+        maintainer.ensureAhead();
+        String day = day("rr_event", -3);
+        String tomorrow = day("rr_event", 1);
+        TestPartitions.ensure(jdbc, "rr_event", LocalDate.now(ZoneOffset.UTC).minusDays(3));
+        interruptTheDetachOf(day);
+        String comment = comment(day);
+        jdbc.execute("DROP TABLE " + tomorrow);
+        // Now the day has to be copied, which is what takes the other instance so long.
+        jdbc.execute("ALTER TABLE rr_event ADD CONSTRAINT ck_test CHECK (ts IS NOT NULL)");
+        try (Connection other = DriverManager.getConnection(
+                        POSTGRES.getJdbcUrl(), POSTGRES.getUsername(), POSTGRES.getPassword());
+                Statement lock = other.createStatement()) {
+            other.setAutoCommit(false);
+            lock.execute("LOCK TABLE " + day + " IN SHARE ROW EXCLUSIVE MODE");
+
+            assertThatCode(maintainer::maintain).doesNotThrowAnyException();
+
+            assertThat(comment(day)).isEqualTo(comment);
+            assertThat(health.health().getStatus()).isEqualTo(Status.UP);
+            assertThat(partitions("rr_event")).contains(tomorrow);
+            other.rollback();
+        } finally {
+            maintainer.maintain();
+            jdbc.execute("ALTER TABLE rr_event DROP CONSTRAINT ck_test");
+        }
+        assertThat(drops.interrupted(spec("rr_event"))).isEmpty();
+    }
+
+    @Test
+    void thePartitionsAheadAreMadeAlsoWhenPuttingBackBreaks() {
+        maintainer.ensureAhead();
+        String tomorrow = day("rr_event", 1);
+        jdbc.execute("DROP TABLE " + tomorrow);
+        PartitionDrops broken = mock(PartitionDrops.class);
+        doThrow(new TransactionSystemException("connection lost")).when(broken).undoInterrupted(any());
+        try {
+            new PartitionMaintainer(jdbc, transactions, specProvider, broken, Clock.systemUTC()).maintain();
+
+            assertThat(partitions("rr_event")).contains(tomorrow);
+        } finally {
+            maintainer.ensureAhead();
+        }
     }
 
     @Test
