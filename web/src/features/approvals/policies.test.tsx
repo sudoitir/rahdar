@@ -53,7 +53,14 @@ const held = (summary: string) =>
 /** What the plugin that decides would leave behind: its policies, or nothing. */
 const handsOver = (handedOverAt: string | null) =>
   http.get('*/api/v1/admin/plugins/:id/removal', () =>
-    HttpResponse.json({ approvals: { handedOverAt, policies: handedOverAt ? [{ id: 'p1', name: 'Purges' }] : [] } }),
+    HttpResponse.json({
+      approvals: {
+        handedOverAt,
+        policies: handedOverAt ? [{ id: 'p1', name: 'Purges', version: 1, says: 'purges' }] : [],
+        given: [],
+        noticeRoutes: [],
+      },
+    }),
   );
 
 function serve({
@@ -272,6 +279,8 @@ describe('a new policy', () => {
     renderAppAt('/admin/approvals/new?from=destructive');
 
     expect(await screen.findByRole('checkbox', { name: 'Destructive changes' })).toBeChecked();
+    expect(screen.getByText('Always held once a policy exists. Choose it to ask for more.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'From this many messages' })).toHaveAccessibleDescription(/bulk runs/);
     expect(screen.getByRole('textbox', { name: 'Name' })).toHaveValue('Destructive changes in production');
     const verdict = screen.getByRole('status', { name: 'When you save' });
     await waitFor(() => expect(verdict).toHaveTextContent('It takes effect at once.'));

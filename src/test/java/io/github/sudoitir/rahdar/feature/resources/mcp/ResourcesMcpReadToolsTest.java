@@ -8,6 +8,8 @@ import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.rahdar.feature.resources.CrossNodeAggregator;
 import io.github.sudoitir.rahdar.feature.resources.PagedListService;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.platform.mcp.McpProperties;
 import io.github.sudoitir.rahdar.platform.mcp.McpRouteRows;
 import io.github.sudoitir.rahdar.platform.mcp.McpViews;
@@ -48,7 +50,7 @@ class ResourcesMcpReadToolsTest {
 
     @Test
     void routesOfEveryKindAreListedWithTheirIdsAndKindLabels() {
-        when(routes.rows(any(), any())).thenReturn(List.of(DIVERT, BRIDGE));
+        when(routes.rows(any(), any())).thenReturn(PagedView.whole(List.of(DIVERT, BRIDGE)));
 
         McpViews.Page<McpViews.ResourceRow> page = list(routes, "route", null);
 
@@ -58,7 +60,7 @@ class ResourcesMcpReadToolsTest {
 
     @Test
     void aKindKeepsTheRowsOfThatKind() {
-        when(routes.rows(any(), any())).thenReturn(List.of(DIVERT, BRIDGE));
+        when(routes.rows(any(), any())).thenReturn(PagedView.whole(List.of(DIVERT, BRIDGE)));
 
         assertThat(list(routes, "route", "artemis.bridge").items()).containsExactly(BRIDGE);
     }
@@ -75,5 +77,15 @@ class ResourcesMcpReadToolsTest {
                 .hasMessageContaining("role must be one of")
                 .hasMessageContaining("subscription")
                 .hasMessageContaining("route");
+    }
+
+    @Test
+    void aListThatMayBeShortSaysSoWhateverTheKind() {
+        ListGap silent = ListGap.missing("broker-2 did not answer. Its routes are missing.");
+        when(routes.rows(any(), any()))
+                .thenReturn(PagedView.whole(List.of(DIVERT, BRIDGE)).withGaps(List.of(silent)));
+
+        assertThat(list(routes, "route", "artemis.bridge").gaps()).containsExactly(silent);
+        assertThat(list(routes, "route", null).gaps()).containsExactly(silent);
     }
 }

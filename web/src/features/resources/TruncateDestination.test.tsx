@@ -60,6 +60,28 @@ describe('TruncateDestinationDialog', () => {
     expect(calls[1].body).toEqual({ before: { offsets: { '0': 120 } }, etag: 'e1' });
   });
 
+  it('does not say that no group loses records when the account may not see every group', async () => {
+    server.use(
+      http.post('*/api/v1/clusters/k1/destinations/kafka.topic/orders\\:truncate', () =>
+        HttpResponse.json({
+          records: 10,
+          groups: [],
+          etag: 'e1',
+          gaps: [{ certain: false, reason: 'This account may not see every group, so others may be affected' }],
+        }),
+      ),
+    );
+    const user = userEvent.setup();
+    open();
+    const dialog = await screen.findByRole('dialog', { name: 'Truncate orders' });
+    await user.type(within(dialog).getByRole('textbox', { name: /Delete records before/ }), '0:120');
+    await user.click(within(dialog).getByRole('button', { name: 'Preview the cut' }));
+    expect(
+      await within(dialog).findByText('No group this account may see loses a record it has not read.'),
+    ).toBeInTheDocument();
+    expect(within(dialog).getByText(/others may be affected/)).toBeInTheDocument();
+  });
+
   it('says the log changed when the preview is stale, keeps the dialog open and previews again', async () => {
     let previews = 0;
     server.use(

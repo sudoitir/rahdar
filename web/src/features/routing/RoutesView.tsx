@@ -12,7 +12,8 @@ import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Pager } from '../../ui/Pager.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
-import { useCluster } from '../clusters/index.ts';
+import type { ListGap } from '../../kernel/api/paging.ts';
+import { ClusterListGaps, ShortListEmpty, useCluster } from '../clusters/index.ts';
 import { routeColumns } from './columns.ts';
 import { CreateDivertAction } from './DivertActions.tsx';
 import { ResourceActions } from '../../kernel/actions/ResourceActions.tsx';
@@ -38,10 +39,17 @@ function routesIntro(hasBuilder: boolean, canCreate: boolean): string {
 /** Why the list has no rows: the filter, nodes that did not answer, or genuinely nothing yet. */
 function RoutesEmpty({
   intro,
+  gaps,
   filtered,
   unreachable,
   onClearFilters,
-}: Readonly<{ intro: string; filtered: boolean; unreachable: string[]; onClearFilters: () => void }>) {
+}: Readonly<{
+  intro: string;
+  gaps: readonly ListGap[];
+  filtered: boolean;
+  unreachable: string[];
+  onClearFilters: () => void;
+}>) {
   if (filtered) {
     return (
       <EmptyState
@@ -52,6 +60,7 @@ function RoutesEmpty({
       />
     );
   }
+  if (gaps.length > 0) return <ShortListEmpty gaps={gaps} nouns="routes" />;
   if (unreachable.length > 0) {
     return <EmptyState kind="unreachable" title="No routes could be listed" nodes={unreachable} />;
   }
@@ -144,6 +153,7 @@ function RoutesListing({ clusterId, hasBuilder }: Readonly<{ clusterId: string; 
   const mayCreateRoute = cluster.data?.kinds.some((k) => k.resourceClass === 'ROUTE' && k.verbs.includes('create'));
 
   const total = query.data?.count ?? 0;
+  const gaps = query.data?.gaps ?? [];
 
   return (
     <>
@@ -163,6 +173,7 @@ function RoutesListing({ clusterId, hasBuilder }: Readonly<{ clusterId: string; 
         primary={mayCreateRoute ? <CreateDivertAction clusterId={clusterId} /> : undefined}
       />
 
+      <ClusterListGaps clusterId={clusterId} gaps={gaps} empty={query.data?.data.length === 0 && !search.q} />
       <DataTable
         label="Routes"
         storageKey="routing.routes"
@@ -176,15 +187,17 @@ function RoutesListing({ clusterId, hasBuilder }: Readonly<{ clusterId: string; 
         error={query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : undefined}
         toolbar={{
           // Not before the first page lands: "No routes" while loading would claim there are none.
-          end: query.data ? (
-            <Pager
-              page={page}
-              pageSize={PAGE_SIZE}
-              total={total}
-              onChange={(next) => setSearch({ page: next > 1 ? next : undefined })}
-              label="routes"
-            />
-          ) : undefined,
+          // Nor when the list may be short: none that can be seen is not none.
+          end:
+            query.data && (total > 0 || gaps.length === 0) ? (
+              <Pager
+                page={page}
+                pageSize={PAGE_SIZE}
+                total={total}
+                onChange={(next) => setSearch({ page: next > 1 ? next : undefined })}
+                label="routes"
+              />
+            ) : undefined,
         }}
         rowMenu={{
           label: (r) => r.name,
@@ -199,6 +212,7 @@ function RoutesListing({ clusterId, hasBuilder }: Readonly<{ clusterId: string; 
         }}
         empty={
           <RoutesEmpty
+            gaps={gaps}
             intro={routesIntro(hasBuilder, Boolean(mayCreateRoute))}
             filtered={Boolean(search.q)}
             unreachable={unreachable}

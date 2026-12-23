@@ -172,6 +172,34 @@ describe('ResourceView', () => {
     expect(screen.queryByText('No consumers right now')).not.toBeInTheDocument();
   });
 
+  const silent = { certain: true, reason: 'node-b did not answer. Its consumers are missing.' };
+  const serveShort = () => {
+    serve();
+    server.use(
+      http.get('*/api/v1/clusters/c1/consumers', () =>
+        HttpResponse.json({ data: [], count: 0, page: 1, pageSize: 200, hasNext: false, gaps: [silent] }),
+      ),
+    );
+  };
+
+  it('names the node that did not answer, and does not say there are none', async () => {
+    serveShort();
+    renderWithProviders(<ResourceView kind="consumers" />);
+
+    expect(await screen.findByText('No consumers where Rahdar could look')).toBeInTheDocument();
+    expect(screen.getByText(silent.reason)).toBeInTheDocument();
+    expect(screen.queryByText('No consumers right now')).not.toBeInTheDocument();
+  });
+
+  it('keeps the reason above a filtered list', async () => {
+    search = { q: 'zzz' };
+    serveShort();
+    renderWithProviders(<ResourceView kind="consumers" />);
+
+    expect(await screen.findByText('No consumer matches "zzz"')).toBeInTheDocument();
+    expect(screen.getByText(silent.reason)).toBeInTheDocument();
+  });
+
   it('states why the rows could not be listed, and offers to retry', async () => {
     server.use(
       http.get('*/api/v1/clusters/c1/consumers', () =>

@@ -25,7 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 /**
  * What the audit purge must wait for and leave alone (ADR-0190). It does not delete the records a
  * receiver has not acknowledged until they are older than {@code audit.delivery.max-unacknowledged-age},
- * nor any record that a legal hold (ADR-0303) or a plugin's retention hold covers. When it deletes
+ * nor any record that a legal hold (ADR-0305) or a plugin's retention hold covers. When it deletes
  * records a receiver never acknowledged, the receiver gets a gap.
  *
  * <p>Records are deleted only inside {@link #purging}, which takes turns with placing and releasing a legal

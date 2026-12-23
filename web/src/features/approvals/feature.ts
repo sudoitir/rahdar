@@ -21,6 +21,12 @@ const newPolicyRoute = createRoute({
   validateSearch: startSearch,
 });
 
+const importRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: 'admin/approvals/import',
+  component: lazyFeatureView('approvals', () => import('./ImportPage.tsx'), 'ImportPage'),
+});
+
 const policyRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: 'admin/approvals/$policyId',
@@ -38,7 +44,7 @@ const editPolicyRoute = createRoute({
 export const approvalsFeature = defineFeature({
   contract: CONTRACT,
   id: 'approvals',
-  routes: { root: [policiesRoute, newPolicyRoute, policyRoute, editPolicyRoute] },
+  routes: { root: [policiesRoute, newPolicyRoute, importRoute, policyRoute, editPolicyRoute] },
   slots: {
     'admin.tabs': [
       {

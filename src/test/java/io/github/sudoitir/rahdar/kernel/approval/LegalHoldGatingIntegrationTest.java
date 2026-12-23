@@ -14,7 +14,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
-/** A legal hold is placed at once, and ends only when a second person approves its release (ADR-0303). */
+/** A legal hold is placed at once, and ends only when a second person approves its release (ADR-0305). */
 class LegalHoldGatingIntegrationTest extends GatedAccessTestBase {
 
     private static final String TYPE = "legal-hold.release";

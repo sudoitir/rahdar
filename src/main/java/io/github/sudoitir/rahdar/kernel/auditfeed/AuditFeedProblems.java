@@ -4,7 +4,7 @@ import static org.springframework.http.HttpStatus.CONFLICT;
 
 import io.github.sudoitir.rahdar.kernel.core.ProblemType;
 
-/** The problem types of legal holds (ADR-0260, ADR-0303). */
+/** The problem types of legal holds (ADR-0260, ADR-0305). */
 public final class AuditFeedProblems {
 
     public static final ProblemType LEGAL_HOLD_LIMIT = ProblemType.define(

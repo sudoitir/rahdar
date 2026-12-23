@@ -2,6 +2,7 @@ import { IconServer2, IconSettings, IconSitemap } from '@tabler/icons-react';
 import { createRoute } from '@tanstack/react-router';
 
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
+import { clusterKey } from '../../kernel/api/request.ts';
 import { clusterRoute, rootRoute } from '../../kernel/routing/roots.ts';
 import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
 import { keys } from './api.ts';
@@ -13,6 +14,20 @@ import { ConnectionSection } from './ClusterSettings.tsx';
 import { SupportedFeatures } from './SupportedFeatures.tsx';
 import { EnvironmentsPanel } from './EnvironmentsPanel.tsx';
 import { validateTopologySearch } from './topologySearch.ts';
+
+/** The lists that say what the brokers leave out for the account, by the start of their query keys. */
+const SHORT_LISTS = [
+  ['destinations'],
+  ['subscriptions'],
+  ['consumers'],
+  ['channels'],
+  ['connections'],
+  ['producers'],
+  ['routes'],
+  ['kafka', 'groups'],
+  ['kafka', 'transactions'],
+  ['kafka', 'replication'],
+];
 
 const topologyRoute = createRoute({
   getParentRoute: () => clusterRoute,
@@ -109,5 +124,9 @@ export const clustersFeature = defineFeature({
       invalidate(keys.topologyGraph(clusterId));
     },
     health: ({ clusterId, invalidate }) => invalidate(keys.health(clusterId)),
+    // What the cluster can do changed, or what its brokers hide from the account.
+    features: ({ clusterId, invalidate }) => {
+      for (const list of SHORT_LISTS) invalidate(clusterKey(clusterId, ...list));
+    },
   },
 });

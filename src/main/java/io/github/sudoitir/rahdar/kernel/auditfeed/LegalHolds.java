@@ -36,7 +36,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
 /**
- * Legal holds on the audit trail (ADR-0303): what one covers is not deleted until it is released. Placing a hold is never
+ * Legal holds on the audit trail (ADR-0305): what one covers is not deleted until it is released. Placing a hold is never
  * held for approval, because the records could be deleted while it waited. Releasing one goes through the gate.
  *
  * <p>Why a hold was placed or released is personal data. Only holders of {@link AuditFeedPermissions#HOLD} read it here,

@@ -2,7 +2,9 @@ package io.github.sudoitir.rahdar.system.kafka.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.List;
 
@@ -98,7 +100,10 @@ public final class KafkaReplicationViews {
                     description = "Why sizes and lag are missing: the log directories were refused or a broker did not"
                             + " answer them. Every partition is still listed. Absent when every broker's log"
                             + " directories answered.")
-            String unanswered) {}
+            String unanswered,
+
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) @Schema(description = ListGap.GAPS)
+            List<ListGap> gaps) {}
 
     @Schema(name = "KafkaReplicaSuggestion")
     public record ReplicaSuggestion(

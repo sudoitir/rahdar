@@ -1,4 +1,4 @@
-# ADR-0303: Legal holds are part of the audit trail
+# ADR-0305: Legal holds are part of the audit trail
 
 - Status: accepted. Amends [ADR-0190](0190-audit-records-reach-plugins-in-commit-order-and-retention-waits-for-them.md):
   retention also leaves alone what Rahdar's own holds cover.

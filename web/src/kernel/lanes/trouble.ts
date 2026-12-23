@@ -37,6 +37,8 @@ export interface Trouble {
   sentence?: string;
   /** The same without how long it has lasted, for a reader who is told when it changes and not every minute. */
   steady?: string;
+  /** What a finding means and what to do, for a page that opens with it: beside the sentence, and not in it. */
+  why?: string;
   /** What a subscription reads, where that is not its own name again. */
   on?: string;
   /** The rules that fire on it. */

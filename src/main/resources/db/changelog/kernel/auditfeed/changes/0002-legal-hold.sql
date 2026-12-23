@@ -1,6 +1,6 @@
 --liquibase formatted sql
 
--- Legal holds (ADR-0303). A hold keeps the audit records written within from_ts and to_ts, either of which may be open,
+-- Legal holds (ADR-0305). A hold keeps the audit records written within from_ts and to_ts, either of which may be open,
 -- that match every filter that is set. A hold ends by getting a row in audit_legal_hold_release. Neither table is ever
 -- changed, only added to. Ids, authors and times are the writer's to choose, and users and clusters are not foreign keys,
 -- so holds placed elsewhere can be added as they are and outlive what they name.

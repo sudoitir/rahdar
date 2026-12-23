@@ -14,6 +14,7 @@ import io.github.sudoitir.openbroker.model.ResourceClass;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.openbroker.model.ResourcePath;
 import io.github.sudoitir.rahdar.feature.resources.LifecycleRequests.CreateDestinationRequest;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.Attempt;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
@@ -203,6 +204,29 @@ class KafkaReadAsOneTest {
         verify(topics, never()).deleteGroup(any(), any(), any());
     }
 
+    /** A list that is short of groups must not say that there is none. */
+    @Test
+    void aDeletePreviewSaysThatGroupsMayBeHidden() {
+        UUID clusterId = UUID.randomUUID();
+        ListGap hidden =
+                new ListGap(false, "This account may not see every group, so others may be affected", null, null);
+
+        when(topics.previewDelete(any(), eq("orders")))
+                .thenReturn(emptyPreview().withGaps(List.of(hidden)), preview().withGaps(List.of(hidden)));
+
+        assertThat(ok(door.deleteDestination(clusterId, topic(), true, false, null, null))
+                        .nodes()
+                        .getFirst()
+                        .error())
+                .contains("No group this account may see has offsets on this topic. " + hidden.reason() + ".")
+                .doesNotContain("No group has offsets");
+        assertThat(ok(door.deleteDestination(clusterId, topic(), true, false, null, null))
+                        .nodes()
+                        .getFirst()
+                        .error())
+                .contains("Groups that still have offsets: billing. " + hidden.reason() + ".");
+    }
+
     private static PreviewView preview() {
         return new PreviewView(
                 "orders",
@@ -216,7 +240,8 @@ class KafkaReadAsOneTest {
                 null,
                 6,
                 1000,
-                false);
+                false,
+                List.of());
     }
 
     private static PreviewView emptyPreview() {
@@ -232,7 +257,8 @@ class KafkaReadAsOneTest {
                 null,
                 null,
                 1000,
-                false);
+                false,
+                List.of());
     }
 
     private static Target topic() {

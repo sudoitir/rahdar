@@ -352,7 +352,7 @@ export function PolicyForm({
           <FieldRow>
             <NumberInput
               label="From this many messages"
-              description="Counts messages and records only. Anything else, and an unknown number, is always held."
+              description="Counts messages and records only. All else is always held: bulk runs, which count queues, and unknown numbers."
               min={0}
               allowNegative={false}
               allowDecimal={false}

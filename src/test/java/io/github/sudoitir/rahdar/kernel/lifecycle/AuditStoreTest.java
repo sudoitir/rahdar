@@ -556,8 +556,10 @@ class AuditStoreTest extends PostgresIntegrationTest {
     @Test
     void anInterruptedDropDoesNotKeepOtherMonthsFromBeingPurged() throws SQLException {
         String month = ancient();
-        interruptTheDetachOf(month);
+        // Making the ancient month dropped every other one that is due, this one too on some days of the month.
+        TestPartitions.ensure(jdbc, "audit_event", LocalDate.now(ZoneOffset.UTC).minusDays(60));
         insert(OLD, null, "60 days");
+        interruptTheDetachOf(month);
 
         whileTheTrailIsRead(this::purgeAll);
 
