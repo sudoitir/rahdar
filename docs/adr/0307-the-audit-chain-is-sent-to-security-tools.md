@@ -1,0 +1,103 @@
+# ADR-0307: The audit chain is sent to security tools
+
+- Status: accepted. Builds on [ADR-0306](0306-the-audit-trail-can-be-chained-so-that-nobody-changes-it-unseen.md) and
+  [ADR-0190](0190-audit-records-reach-plugins-in-commit-order-and-retention-waits-for-them.md).
+- Date: 2026-12-23
+
+## Context
+
+An installation has to be able to send its audit records to the tools its security team watches. A copy that stands somewhere
+else is also what the chain needs to be proof against whoever administers the database.
+
+## Decision
+
+The feature `auditexport` sends the entries of the chain to **audit destinations**: syslog over TLS, a webhook, Splunk's HTTP
+Event Collector and Elasticsearch.
+
+### What is sent
+
+- **Entries of the chain, not records of the trail.** Every message has the entry's number, its hash and the one before, so a
+  receiver can drop duplicates and see that nothing is missing. Receivers parse these messages, so the formats do not change;
+  tests hold them to files that were written from their description.
+- **Adding a destination turns the chain on,** which is recorded and shown to whoever approves it. The chain cannot be turned off
+  while there is a destination, also a paused one.
+- **A destination gets what is recorded after it was added.** What was there before is not sent.
+- **A message that is not on the chain has the number 0:** a test, and a GAP that only this destination gets.
+
+### Delivery
+
+- **At least once, in order, without a hole.** A destination moves on in the transaction that follows the receiver's answer. A
+  batch that was not accepted is sent again as a whole.
+- **For syslog, delivered means written to the connection.** Syslog has no acknowledgement. So a connection is used for one run
+  and ended properly, because on one that was kept the first messages after the receiver went away would be lost
+  without an error. What a receiver loses after that nobody knows, and the API says so (`delivery.confirmed` is false).
+- **One sender for each destination,** by a lease of 60 seconds that is renewed before each batch, which is given up after 30. After
+  a crash another replica goes on where the last answer was stored, and repeats at most one batch.
+- **At most 200 entries or 1 MiB in a batch.** After a failure it begins with one message and doubles. So the entries before one that
+  is refused arrive, and the refused one is known by its number.
+- **An entry that is always refused is left out only by hand:** `POST /audit-destinations/{id}/skip` with its number. It works only
+  for the entry that was refused alone and is next, it is recorded, and the destination gets a GAP in its place. An outage never offers it.
+- **Its place in the trail, its failures and the time of the next attempt are a row in `audit_receiver`,**
+  `feature:auditexport:<id>`. So retention waits for it, the audit delivery alert fires for it under its name, and there is no
+  second alert system. A paused destination is waited for and alerted on like one that is down.
+- **After `audit.delivery.max-unacknowledged-age` retention waits no longer,** in the chain as in the trail. What it removes
+  then becomes an `AUDIT_GAP` record and a GAP message.
+
+### Where it may be sent
+
+- **Private addresses are allowed,** because security tools stand there. Refused are this machine, link-local, multicast and
+  unspecified addresses, and the metadata services of clouds, also when an IPv6 address has one of them in it.
+- **What counts is the address that is connected to.** The socket itself checks it, for every connection. A name that stands for
+  another address by then gets nothing. When a destination is saved, its host is checked too, so that a mistake shows at once.
+- **A redirect is a refusal.** No proxy is used: behind one, nobody could check the address.
+- **TLS always, with the certificate and the name checked.** There is no way to turn that off. A destination can trust its own
+  certificate authority besides the well-known ones.
+
+### Secrets
+
+- **They are sealed with the installation's key,** bound to the destination, and are part of a key rotation. No answer, record,
+  request for approval, log line or error has one in it, or the content of a record, or what a receiver answered. The path of an address can hold
+  a token, so records and requests for approval show host and port only. Whoever may change the destination sees all of it.
+- **Another host, port or certificate authority needs them again.** Otherwise somebody who may not know a secret could have it
+  sent to a place of their own. Another path does not.
+
+### Who may
+
+- **`audit:forward`,** a global permission in no built-in role: whoever has it can read every audit record at a place of their choice.
+- **Every change is a described operation.** Changing, pausing, deleting and leaving out an entry carry `GATE_INTEGRITY`: they can
+  hide what happens next, so a second person is asked under any approval policy. Adding one takes nothing away and is a
+  change of access. A test is recorded and not held, because it goes where the records go already.
+
+### Importing destinations later
+
+Destinations that another sender on the same machine serves today can be taken over with their place in the chain. It is not built
+yet. These have to hold:
+
+- An import is paused and keeps its number; the numbers of the chain go on. It can be repeated. Secrets are sealed again. The
+  limit of 20 destinations does not apply.
+- **Two kinds cannot be sent to from here, and that has to be shown before the old sender is stopped,** as "will be paused" with the
+  reason. Nobody may find out from a feed that is silent:
+  1. **The address is this machine, link-local or multicast,** such as a forwarder on the same host. There is no list of exceptions;
+     the forwarder needs an address of its own.
+  2. **A proxy is configured in this JVM for the host.** The other sender may have gone through it, and Rahdar does not. This is
+     enough to say so. When a direct connection works in a test, an administrator turns the destination on.
+- `DestinationAddresses.hindrance` answers this and neither creates nor connects anything.
+- A paused import counts as behind: retention waits and the alert fires.
+- "Send again from a date" is needed for what the old sender lost at the end, above all over syslog.
+
+## Consequences
+
+- **During a rolling upgrade** an older replica keeps the new rows of `audit_receiver`, waits for them and alerts on them by their id
+  instead of their name. It does not send. When it purges the trail past the limit it notes a gap for a destination, although
+  the chain still has the entries. Then no GAP is sent, only the `AUDIT_GAP` record stays.
+- **After going back to an older release** nothing is sent. Retention waits up to the limit and the alert fires.
+- With a destination there is always a chain, with its cost (ADR-0306).
+- An installation that reaches its security tools only through a proxy cannot use this directly.
+
+## Alternatives considered
+
+- **Sending the trail without the chain.** Messages would have no number and hash, and a receiver could not see a hole.
+- **Routes and alerts of its own.** The delivery alert exists and goes where alerts go.
+- **Keeping connections between runs.** It saves a handshake and loses messages over syslog.
+- **Leaving out a refused entry after some attempts.** A receiver that is set up wrongly would lose the whole trail that way.
+- **A list of allowed exceptions for addresses.** Nobody has needed one yet, and it would be a way around the check.
