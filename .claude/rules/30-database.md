@@ -29,7 +29,9 @@ check the catalog and the changesets. A plugin's schema follows the same rules.
 
 ## PostgreSQL 18 and 19
 
-- Both are supported, and tests run on 19. Try SQL and changesets on 18 too: `-Dpostgres.version=18`. Nothing may need 19.
+Both are supported, and tests run on 19. Try SQL and changesets on 18 too: `-Dpostgres.version=18`. Nothing may need 19.
+
+## Tables
 
 - Column order by alignment: 8-byte types (timestamptz, bigint, double precision), then 4-byte and varlena (integer,
   text, jsonb, bytea, inet), then uuid and boolean.
