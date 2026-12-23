@@ -81,10 +81,24 @@ class AuditChainGatingIntegrationTest extends GatedAccessTestBase {
     }
 
     @Test
+    void aShorterRetentionOfTheTrailItselfIsHeldInTheSameWay() {
+        Person carol = newUser("data:write");
+        String key = "lifecycle.audit.retention";
+        assertThat(settings.value(key)).isEqualTo("forever");
+
+        hold(carol, () -> settings.put(key, "365d"));
+
+        assertTraits("settings.apply", Trait.SETTINGS, Trait.GATE_INTEGRITY);
+        assertThat(settings.value(key)).isEqualTo("forever");
+    }
+
+    @Test
     void aRequestForAChainThatWasTurnedOffAndOnSinceIsRefused() {
         chain.start();
+        // The same request of the same person would be one request.
+        Person dave = newUser(AuditExportPermissions.CHAIN);
         UUID first = hold(alice, () -> chain.stop());
-        UUID second = hold(alice, () -> chain.stop());
+        UUID second = hold(dave, () -> chain.stop());
         approve(bob, first);
         awaitState(first, HeldState.SUCCEEDED);
         signIn(alice);

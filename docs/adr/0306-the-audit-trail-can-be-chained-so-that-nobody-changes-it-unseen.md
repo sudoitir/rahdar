@@ -106,7 +106,7 @@ The feature `auditexport` keeps a hash chain over the audit trail and verifies i
 - **Turning it on is not held** for approval: it only adds evidence. **Turning it off is `audit-chain.stop`, `GATE_INTEGRITY`:**
   with any approval policy a second person is asked. **A shorter retention of the chain is the same:** `settings.apply` carries
   `GATE_INTEGRITY` for it, which a module can now say of its own settings (`EvidenceSetting`). A longer one is an ordinary
-  setting. The retention of the trail itself is still an ordinary setting too.
+  setting. A shorter retention of the trail itself carries it too: it deletes the records the chain is there to protect.
 
 ## Consequences
 
