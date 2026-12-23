@@ -57,6 +57,14 @@ description: "在一个页面查看所有 Kafka、RabbitMQ 和 Artemis 集群中
 
 跨集群的全部订阅表格现在是独立页面：全局视图侧边栏 Messaging 下的 **Subscriptions**。它的筛选条件、集群、排序和页码都保存在地址中，形如 `/subscriptions?q=…`。
 
+## Catalog {#the-catalog}
+
+Messaging 下的 **Catalog** 列出你有权读取的所有主题、队列、exchange 和消费组，以及各自的用途、标签和所属团队。可以按文本、所属团队、标签或集群筛选。在 Owner 中选择 **No owner**，可以找出没有团队负责的资源。
+
+打开一个名称并选择 **Describe**，即可填写用途、添加链接和标签。这需要该资源的 `destination:update` 或 `subscription:update` 权限，更改会记入审计。说明保存在 Rahdar 中，不会改动 Broker。所属团队是[名称模式](/zh/guide/teams-and-permissions)覆盖该资源的团队。
+
+说明属于该集群上的这个名称。删除主题或队列后说明仍会保留，再次创建同名资源时会重新显示。
+
 ## API 与助手 {#for-the-api-and-the-assistant}
 
-`GET /api/v1/estate/overview` 用一次有上限的响应返回整个页面的数据。`GET /api/v1/estate/find?q=…` 是搜索接口。助手通过 `estate_overview` 工具读取同一份概览。参见 [API](/zh/guide/api) 和 [助手](/zh/guide/mcp)。
+`GET /api/v1/estate/overview` 用一次有上限的响应返回整个页面的数据。`GET /api/v1/estate/find?q=…` 是搜索接口，`GET /api/v1/estate/catalog` 返回 Catalog。助手通过 `estate_overview` 工具读取同一份概览。参见 [API](/zh/guide/api) 和 [助手](/zh/guide/mcp)。

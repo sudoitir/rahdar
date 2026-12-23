@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.feature.resources.ResourceDescriptions;
 import io.github.sudoitir.rahdar.feature.resources.ResourceDescriptions.Description;
 import io.github.sudoitir.rahdar.feature.resources.ResourceDescriptions.Key;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.DescriptionView;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
@@ -23,9 +24,11 @@ import io.github.sudoitir.rahdar.kernel.security.TeamRef;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
@@ -55,6 +58,7 @@ public class EstateCatalogService {
     private final DestinationNames destinationNames;
     private final ResourceDescriptions descriptions;
     private final TeamIndex teams;
+    private final ListGaps gaps;
 
     /**
      * What to keep of the catalog; null keeps everything.
@@ -97,11 +101,34 @@ public class EstateCatalogService {
                 .toList();
         PagedView<CatalogItem> page = query.paginate(kept, comparator(query.sortField()));
         return new CatalogPage(
-                page,
+                page.withGaps(gaps(visible, wanted.type())),
                 List.copyOf(tags),
                 owners.values().stream()
                         .sorted(Comparator.comparing(TeamRef::name, String.CASE_INSENSITIVE_ORDER))
                         .toList());
+    }
+
+    /** Why the names of the clusters may not be all of them, each reason naming its cluster. */
+    private List<ListGap> gaps(List<RegisteredCluster> visible, ResourceType type) {
+        Map<UUID, List<ListGap>> seen = new HashMap<>();
+        for (RegisteredCluster c : visible) {
+            List<ListGap> own = new ArrayList<>(ListGaps.notRead(directory.nodes(c.getId()), "names"));
+            if (type != ResourceType.SUBSCRIPTION
+                    && !destinationNames.status(c.getId()).listed()) {
+                own.add(ListGap.missing("Its destinations have not been listed yet."));
+            }
+            seen.put(c.getId(), own);
+        }
+        List<Map<UUID, List<ListGap>>> found = Arrays.stream(ResourceType.values())
+                .filter(t -> type == null || type == t)
+                .map(t -> gaps.of(seen, t.name()))
+                .toList();
+        return visible.stream()
+                .flatMap(c -> found.stream()
+                        .flatMap(f -> f.get(c.getId()).stream())
+                        .distinct()
+                        .map(g -> new ListGap(g.certain(), c.getName() + ": " + g.reason(), g.grant(), g.snippet())))
+                .toList();
     }
 
     private static final Comparator<CatalogItem> BY_NAME = Comparator.comparing(

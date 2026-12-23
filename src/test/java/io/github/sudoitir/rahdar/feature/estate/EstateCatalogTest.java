@@ -183,6 +183,17 @@ class EstateCatalogTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aClusterThatWasNeverListedIsNamedAsShort() {
+        assertThat(list(null, kafka, ALL).items().gaps())
+                .anySatisfy(g -> assertThat(g.reason()).startsWith("kafka-").contains("not been listed yet"));
+        jdbc.update(
+                "INSERT INTO discovery_status (destinations_read_at, cluster_id) VALUES (now(), :c)",
+                Map.of("c", kafka));
+        assertThat(list(null, kafka, ALL).items().gaps())
+                .noneSatisfy(g -> assertThat(g.reason()).contains("not been listed yet"));
+    }
+
+    @Test
     void theIdOfARowDescribesThatRow() {
         for (CatalogItem item : list(null, null, ALL).items().data()) {
             if (!item.cluster().id().equals(kafka) && !item.cluster().id().equals(artemis)) {
