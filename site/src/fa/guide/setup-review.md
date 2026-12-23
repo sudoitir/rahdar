@@ -1,7 +1,7 @@
 ---
 title: "بازبینی پیکربندی"
 seoTitle: "بازبینی پیکربندی Kafka، RabbitMQ و ActiveMQ | Rahdar"
-description: "Rahdar در هر کلاستر Kafka، RabbitMQ، Artemis و ActiveMQ تنظیماتی را پیدا می‌کند که به قیمت داده یا در دسترس بودن تمام می‌شوند، نشان می‌دهد چه خوانده و راه‌حل هر مورد را می‌دهد."
+description: "Rahdar در هر کلاستر Kafka، RabbitMQ، Artemis و ActiveMQ تنظیماتی را پیدا می‌کند که به قیمت داده یا در دسترس بودن تمام می‌شوند، همراه با آنچه خوانده و راه‌حل هر مورد."
 ---
 
 # بازبینی پیکربندی (Setup review) {#setup-review}
