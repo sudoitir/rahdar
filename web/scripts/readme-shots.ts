@@ -42,10 +42,14 @@ interface Shot {
  * A query in Message search over every cluster, run, so the picture shows the cluster column, each cluster's answer
  * in the strip and the histogram rather than an empty editor.
  */
-async function searchQuery(page: Page) {
+const searchQuery = (page: Page) => runQuery(page, process.env.SEARCH_QUERY ?? 'SELECT * FROM "orders*"\nLIMIT 200');
+
+const patternQuery = (page: Page) => runQuery(page, 'SELECT * FROM "ORDERS.*"\nWHERE priority = 4\nLIMIT 50');
+
+async function runQuery(page: Page, query: string) {
   await page.getByRole('textbox', { name: 'Query' }).click();
   await page.keyboard.press('ControlOrMeta+A');
-  await page.keyboard.type(process.env.SEARCH_QUERY ?? 'SELECT * FROM "*"\nLIMIT 200');
+  await page.keyboard.type(query);
   await page.keyboard.press('ControlOrMeta+Enter');
   await page
     .getByText('Running query')
@@ -64,13 +68,23 @@ async function searchQuery(page: Page) {
 const overviewDrawn = (page: Page) =>
   page.getByRole('region', { name: /^(Largest backlogs|Also waiting)$/ }).waitFor({ timeout: 30_000 });
 
+/** The graph and the first rates of its clients, which take two samples. */
+async function flowDrawn(page: Page) {
+  await page.locator('.react-flow__node').first().waitFor({ timeout: 60_000 });
+  await page
+    .getByText(/^Measuring client rates/)
+    .waitFor({ state: 'detached', timeout: 60_000 })
+    .catch(() => undefined);
+  await page.waitForTimeout(1500);
+}
+
 /** The backlog of a group that has fallen behind, opened from its row. */
 async function partitionsOpen(page: Page) {
   await page
     .getByRole('row', { name: /analytics/ })
-    .getByRole('button', { name: /backlog|waiting|partition/i })
-    .first()
+    .getByRole('button', { name: /estimate, why/ })
     .click();
+  await page.getByRole('button', { name: 'Show partitions' }).click();
   await page.getByRole('dialog').getByRole('row').nth(1).waitFor({ timeout: 30_000 });
   await settle(page);
 }
@@ -107,8 +121,11 @@ const SETS: Record<string, Shot[]> = {
     { id: 'dead-letters', route: 'dead-letters', scene: 'redrive-preview-stub' },
     // Browsed from an offset, so the table has records: following live shows rows only while traffic runs.
     { id: 'messages', route: 'messages-orders', scene: 'from-offset' },
-    { id: 'flow', route: 'flow' },
+    // Rates of clients appear after two samples; the figures and controls above the graph scroll away.
+    { id: 'flow', route: 'flow', before: flowDrawn, section: 'Paths' },
     { id: 'message-search', route: 'home', path: '/search', before: searchQuery },
+    // One pattern over the queues of a cluster, for the post on how one query reaches several brokers.
+    { id: 'console-query', route: 'home', path: '/search', before: patternQuery },
     { id: 'config-first-run', route: 'configuration-addresses' },
     { id: 'config-recommended', route: 'configuration-recommended', section: 'Rahdar can apply these' },
   ],
