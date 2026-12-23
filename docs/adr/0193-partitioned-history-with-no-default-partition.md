@@ -43,11 +43,21 @@ traffic as well, and were purged row by row: bloat, vacuum load and a long tail 
    audit trail a month that still has a record to keep, because of a hold or a receiver that is behind, comes back instead.
    PostgreSQL finishes a detach and attaches the partition again in one transaction (tried on 18 and 19). It leaves a pending
    partition out when the table gets a column. After that it neither finishes the detach nor adds the column to the
-   partition ("could not convert row type"), but it drops it. So such a month is copied into a table with all columns and
-   indexes, which takes its place in the same transaction. The positions of the records stay. Placing a hold is refused
-   while a purge does this.
-   When a month cannot be settled, that is logged, and the other months are purged. A receiver that is behind can be told of
-   the same gap twice: when the drop began, and when the month that came back is dropped.
+   partition ("could not convert row type"), but it drops it. The same goes for a check. So such a month is copied into a
+   table with everything the trail has, which takes its place in the same transaction. The positions of the records stay.
+
+   The copy of 2 million audit records (625 MB, with indexes 943 MB) took 23 seconds on PostgreSQL 19 with 1 GB of memory on
+   a busy machine. The trail was locked for the last 0.1 seconds of it. No statement of it may take longer than 10 minutes.
+   Placing a legal hold does not wait for it. **Delivery to receivers and approval events do:** the transaction holds back
+   `commit_horizon()`, below which both read, so what is written meanwhile is sent when it ends.
+
+   When putting back fails, the reason is in the comment of the partition's table, and the `partitions` health check is
+   DEGRADED and names both. The next try is after two hours, then twice as long each time, up to a day. Without the comment
+   (`COMMENT ON TABLE ... IS NULL`) the next hourly run tries. The other months are purged all the same. Waiting for
+   something that reads for long is no failure: the next hourly run tries again.
+
+   A receiver that is behind can be told of the same gap twice: when the drop began, and when the month that came back is
+   dropped.
 
    A table that has the name of a partition and is none is never dropped, and for a past period not attached: an earlier
    release may have failed to drop it, or somebody may keep it, and nothing tells the two apart. It is logged once per start

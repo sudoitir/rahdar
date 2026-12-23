@@ -223,16 +223,15 @@ class AuditStore implements ManagedStore, HousekeepingContributor, HoldsBack, Pe
 
     /** The rows that were dropped with {@code month}. */
     private long settle(String month, Instant cutoff, Plan plan) {
-        boolean keep = keepsAny(month, cutoff, plan);
-        long rows = keep ? 0 : count(month);
-        boolean settled = unlessHoldsChanged(plan, () -> {
-            if (keep) {
-                drops.undoDrop(PARTITIONS, month);
-            } else {
-                drops.dropWithin(PARTITIONS, month);
+        if (keepsAny(month, cutoff, plan)) {
+            // It deletes nothing, so legal holds need not wait for it.
+            if (!drops.putBack(PARTITIONS, month)) {
+                noSettlingBefore = Instant.now().plus(DROP_AGAIN);
             }
-        });
-        return settled ? rows : 0;
+            return 0;
+        }
+        long rows = count(month);
+        return unlessHoldsChanged(plan, () -> drops.dropWithin(PARTITIONS, month)) ? rows : 0;
     }
 
     /**

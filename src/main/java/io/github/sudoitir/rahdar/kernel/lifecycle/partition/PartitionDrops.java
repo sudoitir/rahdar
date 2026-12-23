@@ -12,7 +12,9 @@ import java.time.ZoneOffset;
 import java.time.temporal.ChronoUnit;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.TreeMap;
 import java.util.function.ToLongFunction;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -39,6 +41,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class PartitionDrops {
 
     static final Duration WAIT = Duration.ofSeconds(1);
+
+    private static final Duration COPY_WAIT = Duration.ofSeconds(5);
+    private static final String COPY_BOUNDS = "copy_bounds";
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transactions;
@@ -132,19 +137,16 @@ public class PartitionDrops {
         long dropped = 0;
         for (Child child : PartitionCatalog.interrupted(jdbc, spec)) {
             String name = child.name();
-            boolean due = !end(spec, child).isAfter(cutoff);
+            if (end(spec, child).isAfter(cutoff)) {
+                putBack(spec, name);
+                continue;
+            }
             try {
-                long held = due ? size.applyAsLong(name) : 0;
-                transactions.executeWithoutResult(_ -> {
-                    if (due) {
-                        dropWithin(spec, name);
-                    } else {
-                        undoDrop(spec, name);
-                    }
-                });
+                long held = size.applyAsLong(name);
+                transactions.executeWithoutResult(_ -> dropWithin(spec, name));
                 dropped += held;
             } catch (DataAccessException e) {
-                log.warn("Could not settle the interrupted drop of {}; the next run tries again", name, e);
+                log.warn("Could not finish the interrupted drop of {}; the next run tries again", name, e);
             }
         }
         return dropped;
@@ -155,11 +157,7 @@ public class PartitionDrops {
      * purge, which knows what holds its records and is audited.
      */
     void undoInterrupted(PartitionSpec spec) {
-        try {
-            settleInterrupted(spec, Instant.MIN, _ -> 0);
-        } catch (PartitionInUseException e) {
-            log.info("{}", e.getMessage());
-        }
+        interrupted(spec).forEach(name -> putBack(spec, name));
     }
 
     private long bytes(String partition) {
@@ -232,31 +230,97 @@ public class PartitionDrops {
     }
 
     /**
-     * Undoes an {@link #interrupted} drop in the caller's transaction, so that its rows are back in every query, as they
-     * were. PostgreSQL leaves a partition that is being detached out when the table gets a column, and then neither
-     * finishes the detach nor adds the column to it. Such a partition is replaced by a copy that has all of them.
+     * Undoes an {@link #interrupted} drop in a transaction of its own, so that the rows are back in every query, as they
+     * were. When it fails, that is logged and kept for {@link #notPutBack}, and nothing is tried before
+     * {@link PutBackFailure#again}: a copy can take long and fail at its end. Only waiting for a reader is no failure.
+     *
+     * @return false when the partition is still out of its table
      */
-    public void undoDrop(PartitionSpec spec, String name) {
+    public boolean putBack(PartitionSpec spec, String name) {
+        Optional<Child> pending = pending(spec, name);
+        if (pending.isEmpty()) {
+            return true;
+        }
+        PutBackFailure before = PutBackFailure.of(pending.get().comment());
+        if (before != null && Instant.now().isBefore(before.again())) {
+            return false;
+        }
+        try {
+            transactions.executeWithoutResult(_ -> undoDrop(spec, name));
+            return true;
+        } catch (DataAccessException e) {
+            if (pending(spec, name).isEmpty()) {
+                return true; // another instance was faster
+            }
+            if (LockTimeouts.is(e) && !PartitionCatalog.outdated(jdbc, spec, name)) {
+                // Something reads for long. Nothing was copied, so the next run may well try again.
+                log.info("Could not put {} back into {} yet: something is reading", name, spec.table());
+                return false;
+            }
+            PutBackFailure failure = PutBackFailure.after(before, Instant.now(), e.getMostSpecificCause());
+            PartitionCatalog.comment(jdbc, name, failure.comment());
+            log.warn(
+                    "Could not put {} back into {}, out of which an interrupted drop had taken it, so its records are in no"
+                            + " query. The next try is after {}: {}",
+                    name,
+                    spec.table(),
+                    failure.again(),
+                    failure.reason());
+            return false;
+        }
+    }
+
+    /** The partitions that could not be put back, each with the reason. */
+    Map<String, String> notPutBack() {
+        Map<String, String> failed = new TreeMap<>();
+        for (PartitionSpec spec : specs.orderedStream().toList()) {
+            for (Child child : PartitionCatalog.interrupted(jdbc, spec)) {
+                PutBackFailure failure = PutBackFailure.of(child.comment());
+                if (failure != null) {
+                    failed.put(child.name(), failure.reason());
+                }
+            }
+        }
+        return failed;
+    }
+
+    private Optional<Child> pending(PartitionSpec spec, String name) {
+        return PartitionCatalog.interrupted(jdbc, spec).stream()
+                .filter(child -> child.name().equals(name))
+                .findFirst();
+    }
+
+    /**
+     * PostgreSQL leaves a partition that is being detached out when the table gets a column or a check. After that it
+     * neither finishes the detach nor adds what is missing. Such a partition is replaced by a copy that has everything.
+     */
+    private void undoDrop(PartitionSpec spec, String name) {
         LocalDate start = spec.grain().start(spec.table(), name);
         jdbc.execute(StatementTimeout.setLocal(StatementTimeout.LONG));
-        waiting(name, () -> {
-            if (PartitionCatalog.lacksColumns(jdbc, spec, name)) {
-                copy(spec, name, start);
-            } else {
-                // Unlike the detach itself, finishing one is allowed in a transaction. It waits for older snapshots to
-                // end.
-                jdbc.execute("ALTER TABLE " + SqlIdentifier.quote(spec.table()) + " DETACH PARTITION "
-                        + SqlIdentifier.quote(name) + " FINALIZE");
-            }
+        // Another instance may be at it, or have done it by the time this one gets the lock.
+        jdbc.execute("LOCK TABLE " + SqlIdentifier.quote(name) + " IN SHARE ROW EXCLUSIVE MODE");
+        if (pending(spec, name).isEmpty()) {
+            return;
+        }
+        if (PartitionCatalog.outdated(jdbc, spec, name)) {
+            copy(spec, name, start);
             PartitionCatalog.attach(jdbc, spec, name, start);
-        });
+            jdbc.execute("ALTER TABLE " + SqlIdentifier.quote(name) + " DROP CONSTRAINT " + COPY_BOUNDS);
+        } else {
+            // Unlike the detach itself, finishing one is allowed in a transaction. It waits for older snapshots to end.
+            jdbc.execute("ALTER TABLE " + SqlIdentifier.quote(spec.table()) + " DETACH PARTITION "
+                    + SqlIdentifier.quote(name) + " FINALIZE");
+            PartitionCatalog.attach(jdbc, spec, name, start);
+            // It may say that this failed before. Without a comment the partition is frozen once more.
+            PartitionCatalog.comment(jdbc, name, null);
+        }
         log.info("Put {} back into {}, out of which an interrupted drop had taken it", name, spec.table());
     }
 
     /**
      * Replaces a partition by a table of the same name with the same rows, ready to be attached: with the indexes, and with
-     * a constraint that says what the bounds will, so that attaching neither builds nor reads anything. No trigger is on it
-     * yet, so what triggers set stays as it was. The table is locked from the drop on.
+     * a check that says what the bounds will, so that attaching neither builds nor reads anything. No trigger is on it yet,
+     * so what triggers set stays as it was. The partitioned table is locked only from the drop on.
      */
     private void copy(PartitionSpec spec, String name, LocalDate start) {
         String old = SqlIdentifier.quote(name);
@@ -264,13 +328,14 @@ public class PartitionDrops {
         String time = SqlIdentifier.quote(spec.column());
         String columns = PartitionCatalog.columns(jdbc, name);
         jdbc.execute("CREATE TABLE " + copy + " (LIKE " + SqlIdentifier.quote(spec.table())
-                + " INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING COMPRESSION INCLUDING INDEXES)"
-                + PartitionCatalog.with(spec));
-        jdbc.execute("ALTER TABLE " + copy + " ADD CONSTRAINT copy_bounds CHECK (" + time + " IS NOT NULL AND " + time
-                + " >= " + Grain.bound(start) + " AND " + time + " < "
+                + " INCLUDING DEFAULTS INCLUDING CONSTRAINTS INCLUDING COMPRESSION)" + PartitionCatalog.with(spec));
+        jdbc.execute("ALTER TABLE " + copy + " ADD CONSTRAINT " + COPY_BOUNDS + " CHECK (" + time + " IS NOT NULL AND "
+                + time + " >= " + Grain.bound(start) + " AND " + time + " < "
                 + Grain.bound(spec.grain().next(start)) + ")");
         jdbc.execute("INSERT INTO " + copy + " (" + columns + ") SELECT " + columns + " FROM " + old);
-        jdbc.execute("SET LOCAL lock_timeout = " + WAIT.toMillis());
+        PartitionCatalog.index(jdbc, spec, name + "_copy");
+        // Longer than for an ordinary drop, because all the work would be for nothing.
+        jdbc.execute("SET LOCAL lock_timeout = " + COPY_WAIT.toMillis());
         jdbc.execute("DROP TABLE " + old);
         jdbc.execute("ALTER TABLE " + copy + " RENAME TO " + old);
     }

@@ -3,6 +3,7 @@ package io.github.sudoitir.rahdar.kernel.lifecycle.partition;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
+import io.github.sudoitir.rahdar.kernel.core.RahdarHealth;
 import io.github.sudoitir.rahdar.kernel.core.SqlIdentifier;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.support.TestPartitions;
@@ -16,7 +17,9 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -247,6 +250,47 @@ class PartitionMaintainerIntegrationTest extends PostgresIntegrationTest {
         drops.trimOldest(spec, Duration.ofDays(7));
         assertThat(drops.interrupted(spec)).isEmpty();
         assertThat(partitions("rr_event")).contains(kept);
+    }
+
+    @Test
+    void aFailedPutBackIsInTheHealthCheckAndIsTriedAgainAfterAWhile() throws SQLException {
+        maintainer.ensureAhead();
+        String day = day("rr_event", -3);
+        TestPartitions.ensure(jdbc, "rr_event", LocalDate.now(ZoneOffset.UTC).minusDays(3));
+        interruptTheDetachOf(day);
+        PartitionCatalog.comment(
+                jdbc, day, new PutBackFailure(2, Instant.now().minus(Duration.ofHours(3)), "it's full").comment());
+
+        maintainer.maintain();
+
+        assertThat(drops.interrupted(spec("rr_event"))).containsExactly(day);
+        assertThat(health.health().getStatus()).isEqualTo(RahdarHealth.DEGRADED);
+        assertThat(health.health().getDetails()).containsEntry("notPutBack", Map.of(day, "it's full"));
+
+        PartitionCatalog.comment(
+                jdbc, day, new PutBackFailure(2, Instant.now().minus(Duration.ofHours(5)), "it's full").comment());
+        maintainer.maintain();
+
+        assertThat(drops.interrupted(spec("rr_event"))).isEmpty();
+        assertThat(partitions("rr_event")).contains(day);
+        assertThat(comment(day)).isEqualTo("frozen");
+        assertThat(health.health().getStatus()).isEqualTo(Status.UP);
+    }
+
+    @Test
+    void theWaitAfterAFailedPutBackDoublesUpToADay() {
+        Instant at = Instant.parse("2026-12-23T00:00:00Z");
+        PutBackFailure failure = null;
+        List<Long> hours = new ArrayList<>();
+        for (int i = 0; i < 7; i++) {
+            failure = PutBackFailure.after(failure, at, new SQLException("ERROR: no space left\n  Detail: a value"));
+            assertThat(PutBackFailure.of(failure.comment())).isEqualTo(failure);
+            hours.add(Duration.between(at, failure.again()).toHours());
+        }
+        assertThat(hours).containsExactly(2L, 4L, 8L, 16L, 24L, 24L, 24L);
+        assertThat(failure.reason()).isEqualTo("ERROR: no space left");
+        assertThat(PutBackFailure.of("frozen")).isNull();
+        assertThat(PutBackFailure.of("not put back|x|y|z")).isNull();
     }
 
     /** Packing and folding of samples would stop for good if its past day could not be a partition again. */

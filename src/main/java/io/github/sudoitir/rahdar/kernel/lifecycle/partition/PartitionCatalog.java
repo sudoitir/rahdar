@@ -7,6 +7,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.stream.Stream;
 import org.springframework.jdbc.core.JdbcTemplate;
 
 /**
@@ -17,7 +18,12 @@ import org.springframework.jdbc.core.JdbcTemplate;
 final class PartitionCatalog {
 
     /** A partition of a spec's table; {@code start} is {@code null} when its name is not one Rahdar made. */
-    record Child(String name, LocalDate start, boolean detachPending, boolean frozen) {}
+    record Child(String name, LocalDate start, boolean detachPending, String comment) {
+
+        boolean frozen() {
+            return FROZEN.equals(comment);
+        }
+    }
 
     /** A table named like the partition that starts on {@code start}, which is none. */
     record Detached(String name, LocalDate start, long bytes) {}
@@ -25,10 +31,10 @@ final class PartitionCatalog {
     static final String FROZEN = "frozen";
 
     private static final String CHILDREN = """
-            SELECT c.relname, i.inhdetachpending, obj_description(c.oid, 'pg_class') = '%s'
+            SELECT c.relname, i.inhdetachpending, obj_description(c.oid, 'pg_class')
               FROM pg_inherits i JOIN pg_class c ON c.oid = i.inhrelid
              WHERE i.inhparent = to_regclass(?)
-             ORDER BY c.relname""".formatted(FROZEN);
+             ORDER BY c.relname""";
 
     private static final String DETACHED = """
             SELECT c.relname, pg_total_relation_size(c.oid)
@@ -46,6 +52,21 @@ final class PartitionCatalog {
                AND NOT EXISTS (SELECT 1 FROM pg_attribute c
                     WHERE c.attrelid = to_regclass(?) AND c.attname = p.attname AND NOT c.attisdropped)
              ORDER BY p.attnum""";
+
+    private static final String MISSING_CHECKS = """
+            SELECT p.conname FROM pg_constraint p
+             WHERE p.conrelid = to_regclass(?) AND p.contype = 'c'
+               AND NOT EXISTS (SELECT 1 FROM pg_constraint c
+                    WHERE c.conrelid = to_regclass(?) AND c.contype = 'c' AND c.conname = p.conname)""";
+
+    /** What gives a table the indexes of another, each to follow {@code ALTER TABLE x} or {@code CREATE INDEX ON x}. */
+    private static final String INDEXES = """
+            SELECT pg_get_constraintdef(c.oid), i.indisunique, substring(pg_get_indexdef(i.indexrelid) from ' USING .*')
+              FROM pg_index i
+              LEFT JOIN pg_constraint c
+                ON c.conindid = i.indexrelid AND c.conrelid = i.indrelid AND c.contype IN ('p', 'u')
+             WHERE i.indrelid = to_regclass(?)
+             ORDER BY i.indexrelid""";
 
     private PartitionCatalog() {}
 
@@ -70,10 +91,30 @@ final class PartitionCatalog {
                 + Grain.bound(spec.grain().next(start)) + ")");
     }
 
-    /** Whether the parent has a column that {@code name} has not. */
-    static boolean lacksColumns(JdbcTemplate jdbc, PartitionSpec spec, String name) {
-        return !jdbc.query(MISSING_COLUMNS, (rs, i) -> rs.getString(1), spec.table(), name)
-                .isEmpty();
+    /** Whether the parent has a column or a check that {@code name} has not. */
+    static boolean outdated(JdbcTemplate jdbc, PartitionSpec spec, String name) {
+        return Stream.of(MISSING_COLUMNS, MISSING_CHECKS)
+                .anyMatch(missing -> !jdbc.query(missing, (rs, i) -> rs.getString(1), spec.table(), name)
+                        .isEmpty());
+    }
+
+    /** Builds on {@code table} the indexes, keys included, that the parent has. */
+    static void index(JdbcTemplate jdbc, PartitionSpec spec, String table) {
+        String quoted = SqlIdentifier.quote(table);
+        jdbc.query(
+                        INDEXES,
+                        (rs, i) -> rs.getString(1) != null
+                                ? "ALTER TABLE " + quoted + " ADD " + rs.getString(1)
+                                : "CREATE " + (rs.getBoolean(2) ? "UNIQUE " : "") + "INDEX ON " + quoted
+                                        + rs.getString(3),
+                        spec.table())
+                .forEach(jdbc::execute);
+    }
+
+    /** Sets the comment of a table; null removes it. */
+    static void comment(JdbcTemplate jdbc, String table, String comment) {
+        jdbc.execute(jdbc.queryForObject(
+                "SELECT format('COMMENT ON TABLE %I IS %L', ?::text, ?::text)", String.class, table, comment));
     }
 
     /** The columns of a table, quoted and separated by commas. */
@@ -99,7 +140,7 @@ final class PartitionCatalog {
                         rs.getString(1),
                         spec.grain().start(spec.table(), rs.getString(1)),
                         rs.getBoolean(2),
-                        rs.getBoolean(3)),
+                        rs.getString(3)),
                 spec.table());
     }
 
