@@ -259,4 +259,28 @@ describe('ConsumerHealthView', () => {
 
     expect(await screen.findByText(/No subscription matches "nope"/)).toBeInTheDocument();
   });
+
+  it('says which node hides its queues, and never that there are none', async () => {
+    withCluster();
+    const gap = {
+      certain: true,
+      reason: 'broker-1 does not let this account list its queues',
+      grant: "Access to listQueues for the account's role",
+      snippet: '<access method="listQueues"/>',
+    };
+    server.use(http.get('*/api/v1/clusters/c1/consumer-health', () => HttpResponse.json({ ...page([]), gaps: [gap] })));
+    currentSearch = {};
+    const { unmount } = renderWithProviders(<ConsumerHealthView />);
+    expect(await screen.findByText('No subscriptions where Rahdar could look')).toBeInTheDocument();
+    expect(screen.getByText(gap.reason)).toBeInTheDocument();
+    expect(screen.queryByText(/^No subscriptions( on this page)?$/)).not.toBeInTheDocument();
+    unmount();
+
+    currentSearch = { q: 'nope' };
+    renderWithProviders(<ConsumerHealthView />);
+    expect(await screen.findByRole('region', { name: 'No subscription matches "nope"' })).toHaveTextContent(
+      'There may be others.',
+    );
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
+  });
 });

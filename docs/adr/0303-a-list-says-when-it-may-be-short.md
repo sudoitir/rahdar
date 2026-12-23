@@ -22,7 +22,8 @@ looked complete, or empty, and an operator who deletes a topic because "no group
    page view asks nothing. The answer is stored beside the feature ledger with a digest of the account, because a replica of
    the previous release edits a connection without knowing the column.
 3. **A gap needs evidence.** An empty list is none, and neither is a missing right on the cluster: an account may see every
-   group without it. When the brokers do not answer, the last answer stands.
+   group without it. When the brokers do not answer, the last answer stands; when one of them does not, what was last
+   found on it does.
 4. **On Kafka the evidence is a refusal.** Kafka hides a name in a list but refuses it when it is asked about, so it is asked
    about a random name nobody uses. Refused: the account sees only what it was granted. An account that may read the ACLs
    is also asked about names the rules are on, those that deny first, at most twenty for each kind of name and none after a

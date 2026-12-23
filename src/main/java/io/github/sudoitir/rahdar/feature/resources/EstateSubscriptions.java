@@ -4,6 +4,7 @@ import io.github.sudoitir.rahdar.feature.resources.CrossNodeAggregator.Listed;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.ClusterRef;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.EstateSubscriptionView;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionView;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.security.PermissionResolver;
@@ -74,7 +75,17 @@ public class EstateSubscriptions {
                 page.page(),
                 page.pageSize(),
                 page.count(),
-                page.hasNext());
+                page.hasNext(),
+                gaps(refs));
+    }
+
+    /** The clusters' gaps, in the clusters' order, each naming its cluster. */
+    private List<ListGap> gaps(Map<UUID, ClusterRef> refs) {
+        Map<UUID, List<ListGap>> found = aggregator.gaps(refs.keySet());
+        return refs.values().stream()
+                .flatMap(cluster -> found.getOrDefault(cluster.id(), List.of()).stream()
+                        .map(g -> new ListGap(g.certain(), cluster.name() + ": " + g.reason(), g.grant(), g.snippet())))
+                .toList();
     }
 
     private static Comparator<Listed> comparatorFor(String field, Map<UUID, ClusterRef> refs) {

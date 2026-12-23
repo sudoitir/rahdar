@@ -42,6 +42,7 @@ _Others_
 * `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
 * `i.g.s.r.p.b.BrokerMessages` (in Broker connectivity)
 * `i.g.s.r.p.s.QueueSnapshots` (in Scraping)
+* `i.g.s.r.p.c.ListGaps` (in Clusters)
 * `i.g.s.r.p.g.ContentPolicy` (in Data governance)
 * `i.g.s.r.k.s.StreamTickets` (in Event stream)
 * `i.g.s.r.p.g.ClearViewAudit` (in Data governance)

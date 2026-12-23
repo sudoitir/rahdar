@@ -196,7 +196,9 @@ describe('ResourceView', () => {
     serveShort();
     renderWithProviders(<ResourceView kind="consumers" />);
 
-    expect(await screen.findByText('No consumer matches "zzz"')).toBeInTheDocument();
+    const empty = await screen.findByRole('region', { name: 'No consumer matches "zzz"' });
+    expect(empty).toHaveTextContent('There may be others.');
+    expect(within(empty).getByRole('button', { name: 'Clear filters' })).toBeInTheDocument();
     expect(screen.getByText(silent.reason)).toBeInTheDocument();
   });
 

@@ -5,6 +5,7 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.sudoitir.rahdar.kernel.core.DecodedRecordView;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceViews.RedactionView;
 import io.github.sudoitir.rahdar.platform.governance.GovernanceViews.WithheldView;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -765,7 +766,17 @@ public final class MessageViews {
             @Schema(requiredMode = REQUIRED) boolean settingsAvailable,
 
             @Schema(nullable = true, description = "Null on a system without dead-letter topics.")
-            DeadLetterNaming naming) {}
+            DeadLetterNaming naming,
+
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) @Schema(description = ListGap.GAPS)
+            List<ListGap> gaps) {
+
+        /** One that is not known to leave anything out. */
+        public DeadLetterView(
+                List<DeadLetterDestination> destinations, boolean settingsAvailable, DeadLetterNaming naming) {
+            this(destinations, settingsAvailable, naming, List.of());
+        }
+    }
 
     public record DeadLetterRule(
             @Schema(

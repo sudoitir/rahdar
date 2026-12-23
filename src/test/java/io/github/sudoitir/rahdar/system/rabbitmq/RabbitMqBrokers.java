@@ -105,6 +105,21 @@ final class RabbitMqBrokers implements AutoCloseable {
         }
     }
 
+    /** Runs a command in the broker's container, as an operator pastes it into a shell there. */
+    void shell(String command) {
+        try {
+            var result = container.execInContainer("sh", "-c", command);
+            if (result.getExitCode() != 0) {
+                throw new IllegalStateException(command + " failed: " + result.getStderr());
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException(e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        }
+    }
+
     private void require(Answer answer, String what) {
         if (answer.status() >= 300) {
             throw new IllegalStateException(what + " answered " + answer.status() + ": " + answer.body());

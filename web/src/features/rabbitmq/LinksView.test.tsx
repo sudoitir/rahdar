@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 
 import { cursorPaged } from '../../kernel/api/paging.ts';
 import { holdButton } from '../../test/hold.ts';
+import { hiddenHosts } from '../../test/listGaps.ts';
 import { mockRabbitMqCluster } from '../../test/rabbitmqCluster.ts';
 import { ledger } from '../../test/features.ts';
 import { renderAppAt } from '../../test/render.tsx';
@@ -164,5 +165,23 @@ describe('the shovels and federation links', () => {
     renderAppAt('/clusters/r1/rabbitmq/links');
     await user.click(await screen.findByRole('button', { name: 'Delete shovel copy-orders' }));
     expect(await screen.findByText(/A static shovel cannot be deleted/)).toBeInTheDocument();
+  });
+
+  it('says once which virtual hosts are hidden, and claims of neither list that it is empty', async () => {
+    const gap = hiddenHosts('billing', 'orders');
+    const short = { ...page([]), gaps: [gap] };
+    serve(short, short);
+    renderAppAt('/clusters/r1/rabbitmq/links');
+    expect(await screen.findByText('No shovels where Rahdar could look')).toBeInTheDocument();
+    expect(await screen.findByText('No federation links where Rahdar could look')).toBeInTheDocument();
+    expect(screen.getAllByText(gap.reason)).toHaveLength(1);
+  });
+
+  it('says what one list leaves out when the other is whole', async () => {
+    const gap = hiddenHosts('orders');
+    serve(page([SHOVEL]), { ...page([]), gaps: [gap] });
+    renderAppAt('/clusters/r1/rabbitmq/links');
+    expect(await screen.findByText(gap.reason)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'What to grant' })).toHaveAttribute('aria-expanded', 'false');
   });
 });

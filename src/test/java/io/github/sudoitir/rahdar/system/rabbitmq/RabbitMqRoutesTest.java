@@ -36,9 +36,12 @@ import io.github.sudoitir.openbroker.model.Serving;
 import io.github.sudoitir.openbroker.model.StandardAttributes;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
+import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.Change;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.RouteCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.RouteDelete;
@@ -70,6 +73,7 @@ class RabbitMqRoutesTest {
     private final RabbitMqOps ops = mock(RabbitMqOps.class);
     private final RabbitMqChanges changes = mock(RabbitMqChanges.class);
     private final BrokerGateway gateway = mock(BrokerGateway.class);
+    private final RabbitMqGaps gaps = mock(RabbitMqGaps.class);
     private final ClusterConnection connection;
     private final RabbitMqBindings bindings;
 
@@ -108,7 +112,7 @@ class RabbitMqRoutesTest {
             default -> List.of();
         });
         when(gateway.cluster(CLUSTER)).thenReturn(connection);
-        bindings = new RabbitMqBindings(gateway, access, ops, changes);
+        bindings = new RabbitMqBindings(gateway, access, ops, changes, gaps);
     }
 
     @Test
@@ -186,7 +190,7 @@ class RabbitMqRoutesTest {
 
     @Test
     void aShovelNeverShowsACredential() {
-        ShovelPage page = new RabbitMqShovels(gateway, access).list(CLUSTER, null, null, null);
+        ShovelPage page = new RabbitMqShovels(gateway, access, gaps).list(CLUSTER, null, null, null);
 
         verify(access).requireCluster(CLUSTER, Permissions.DESTINATION_READ);
         assertThat(page.available()).isTrue();
@@ -217,13 +221,59 @@ class RabbitMqRoutesTest {
         BrokerGateway other = mock(BrokerGateway.class);
         when(other.cluster(CLUSTER)).thenReturn(broken);
 
-        ShovelPage shovels = new RabbitMqShovels(other, access).list(CLUSTER, "/", null, null);
-        FederationPage links = new RabbitMqFederation(other, access).list(CLUSTER, "/", null, null);
+        ShovelPage shovels = new RabbitMqShovels(other, access, gaps).list(CLUSTER, "/", null, null);
+        FederationPage links = new RabbitMqFederation(other, access, gaps).list(CLUSTER, "/", null, null);
 
         assertThat(shovels.available()).isFalse();
         assertThat(shovels.remedy()).contains("rabbitmq_shovel_management");
         assertThat(links.available()).isFalse();
         assertThat(links.remedy()).contains("rabbitmq_federation_management");
+    }
+
+    /** RabbitMQ 4.4 answers not found for it, which is also how a missing plugin looks. */
+    @Test
+    void aVirtualHostTheAccountMayNotEnterIsNoMissingPlugin() {
+        BrokerException absent = new BrokerException(
+                Status.NOT_FOUND, ErrorInfo.of("RESOURCE_GONE"), Dispatch.NOT_SENT, null, "Not Found");
+        Resources resources = mock(Resources.class);
+        when(resources.read(any(ResourceQuery.class))).thenThrow(absent);
+        ClusterConnection broken = mock(ClusterConnection.class);
+        when(broken.resources()).thenReturn(resources);
+        BrokerGateway other = mock(BrokerGateway.class);
+        when(other.cluster(CLUSTER)).thenReturn(broken);
+        // However many are hidden, the one that was asked for is named, with its own command alone.
+        ListGap hidden = RabbitMqListVisibility.hidden(List.of("billing"));
+        assertThat(hidden.reason()).isEqualTo("1 virtual host is hidden from this account: billing");
+        assertThat(hidden.snippet()).isEqualTo("rabbitmqctl set_permissions -p 'billing' <account> '^$' '^$' '^$'");
+        ListGaps stored = mock(ListGaps.class);
+        when(stored.any(CLUSTER, "rabbitmq.vhost/billing")).thenReturn(true);
+        when(stored.of(eq(CLUSTER), eq(""), any())).thenAnswer(call -> call.getArgument(2));
+        RabbitMqGaps known = new RabbitMqGaps(stored);
+
+        ShovelPage shovels = new RabbitMqShovels(other, access, known).list(CLUSTER, "billing", null, null);
+        FederationPage links = new RabbitMqFederation(other, access, known).list(CLUSTER, "billing", null, null);
+        CursorPage<Binding> bound = new RabbitMqBindings(other, access, ops, changes, known)
+                .list(CLUSTER, "billing", null, null, null, null);
+
+        assertThat(shovels.available()).isTrue();
+        assertThat(shovels.gaps()).containsExactly(hidden);
+        assertThat(links.available()).isTrue();
+        assertThat(links.gaps()).containsExactly(hidden);
+        assertThat(bound.data()).isEmpty();
+        assertThat(bound.gaps()).containsExactly(hidden);
+        // Federation links are not refused but left out, so an empty list says it as well.
+        assertThat(known.of(CLUSTER, RabbitMqIds.FEDERATION_LINK, "billing", true, List.of()))
+                .containsExactly(hidden);
+        assertThat(known.of(CLUSTER, RabbitMqIds.FEDERATION_LINK, "billing", false, List.of()))
+                .isEmpty();
+        // One that is not there at all, or a plugin that is not, is told as before.
+        assertThat(new RabbitMqShovels(other, access, known)
+                        .list(CLUSTER, "gone", null, null)
+                        .available())
+                .isFalse();
+        var others = new RabbitMqBindings(other, access, ops, changes, known);
+        assertThatThrownBy(() -> others.list(CLUSTER, "gone", null, null, null, null))
+                .isInstanceOf(NotFoundException.class);
     }
 
     @Test
@@ -237,14 +287,14 @@ class RabbitMqRoutesTest {
         BrokerGateway other = mock(BrokerGateway.class);
         when(other.cluster(CLUSTER)).thenReturn(broken);
 
-        var rabbitMqFederation = new RabbitMqFederation(other, access);
+        var rabbitMqFederation = new RabbitMqFederation(other, access, gaps);
         assertThatThrownBy(() -> rabbitMqFederation.list(CLUSTER, null, null, null))
                 .isNotInstanceOf(BrokerException.class);
     }
 
     @Test
     void aFederationLinkHasItsUpstreamAndStatus() {
-        FederationPage page = new RabbitMqFederation(gateway, access).list(CLUSTER, null, null, null);
+        FederationPage page = new RabbitMqFederation(gateway, access, gaps).list(CLUSTER, null, null, null);
 
         assertThat(page.available()).isTrue();
         assertThat(page.data()).hasSize(1);

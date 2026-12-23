@@ -542,4 +542,22 @@ describe('without the permission to manage dead letters', () => {
     );
     expect(screen.getByRole('menuitem', { name: /^Map as an operator/ })).toHaveAttribute('aria-disabled', 'true');
   });
+
+  it('does not say that no dead-letter topic exists when the account may not see every topic', async () => {
+    mockWorld();
+    const gap = {
+      certain: false,
+      reason: 'Shows only the topics this account may see',
+      grant: 'Describe on every topic',
+    };
+    server.use(
+      http.get('*/api/v1/clusters/k1/dead-letters', () =>
+        HttpResponse.json({ destinations: [], settingsAvailable: true, naming: NAMING, gaps: [gap] }),
+      ),
+    );
+    render();
+    expect(await screen.findByText('No dead-letter topics this account may see')).toBeInTheDocument();
+    expect(screen.getByText(gap.reason)).toBeInTheDocument();
+    expect(screen.queryByText('No dead-letter topic found')).not.toBeInTheDocument();
+  });
 });

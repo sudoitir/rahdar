@@ -18,6 +18,7 @@ import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.Backlog.Acc
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.SubscriptionView;
 import io.github.sudoitir.rahdar.feature.triage.ConsumerHealth.Verdict;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -132,6 +133,18 @@ class ConsumerHealthUnknownBacklogTest {
         return service.page(CLUSTER, ResourceQuery.of(null, 1, 50, sort)).data().stream()
                 .map(ConsumerHealth::subscription)
                 .toList();
+    }
+
+    @Test
+    void theListSaysWhyItMayBeShortInEveryOrder() {
+        ListGap hidden = ListGap.missing("1 virtual host is hidden from this account: orders");
+        when(subscriptions.gaps(CLUSTER)).thenReturn(List.of(hidden));
+
+        for (String sort : new String[] {null, "-depth"}) {
+            assertThat(service.page(CLUSTER, ResourceQuery.of(null, 1, 50, sort))
+                            .gaps())
+                    .containsExactly(hidden);
+        }
     }
 
     @Test
