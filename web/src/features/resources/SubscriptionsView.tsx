@@ -20,6 +20,7 @@ import { DataTable } from '../../ui/table/index.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
+import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Pager } from '../../ui/Pager.tsx';
@@ -378,7 +379,7 @@ export function SubscriptionsView() {
   const firing = useFiring(clusterId);
   // Rates and alerts decide the order of the rows and whether the pane is open, so the list waits for them, once.
   const drawn = useDrawnOnce(query.isLoading || lanes.isLoading || firing.isLoading);
-  const listed = useMemo(() => (drawn ? (query.data?.data ?? []) : []), [query.data, drawn]);
+  const listed = useMemo(() => query.data?.data ?? [], [query.data]);
   const known = useMemo(() => {
     const beside = [selected, held].filter((r) => r !== null && !listed.some((l) => l.id === r.id));
     return [...listed, ...(beside as SubscriptionView[])];
@@ -448,6 +449,14 @@ export function SubscriptionsView() {
     selection,
   } = useSubscriptionSelection(rows, total, search.q, search.marked);
 
+  if (!drawn) {
+    return (
+      <Page fill>
+        <PageHeader title={title} />
+        <LoadingState label={`Loading ${many}`} blockSize="24rem" />
+      </Page>
+    );
+  }
   return (
     <Page fill>
       <PageHeader title={title} />
@@ -488,7 +497,7 @@ export function SubscriptionsView() {
             height="fill"
             columns={columns}
             data={rows}
-            loading={query.isPending || !drawn}
+            loading={query.isPending}
             error={query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : undefined}
             sort={sort}
             onSortChange={setSort}
