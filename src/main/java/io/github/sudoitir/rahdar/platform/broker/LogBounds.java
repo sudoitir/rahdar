@@ -47,8 +47,10 @@ public interface LogBounds extends SystemExtension {
      *
      * @param id tells the log from a later one of the same name; null when the system has no such id
      * @param ends by partition number, records of open transactions included; -1 for one that could not say it
+     * @param compacted whether it keeps the last message of each key instead of a span of time; null when not known
      */
-    record Ends(@Nullable String id, List<Long> ends) {}
+    record Ends(
+            @Nullable String id, List<Long> ends, @Nullable Boolean compacted) {}
 
     /**
      * The ends of every partitioned log of the cluster that the account may see, by the log's name, in as few requests as

@@ -28,6 +28,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 class KafkaLogBounds implements LogBounds {
 
+    private static final String CLEANUP = KafkaKinds.CONFIG_PREFIX + "cleanup.policy";
+
     private static final String LOG_START_OFFSET = "kafka.log_start_offset";
     private static final String LOG_END_OFFSET = "kafka.log_end_offset";
 
@@ -98,7 +100,7 @@ class KafkaLogBounds implements LogBounds {
             Optional<String> next = Optional.empty();
             do {
                 ResourceQuery query = ResourceQuery.of(KafkaKinds.TOPIC)
-                        .project(Set.of(KafkaKinds.LOG_ENDS, KafkaKinds.TOPIC_ID))
+                        .project(Set.of(KafkaKinds.LOG_ENDS, KafkaKinds.TOPIC_ID, CLEANUP))
                         .limit(TOPICS_AT_ONCE);
                 var page = gateway.cluster(clusterId)
                         .resources()
@@ -107,7 +109,8 @@ class KafkaLogBounds implements LogBounds {
                 for (Resource topic : page.items()) {
                     topic.attributes()
                             .raw(KafkaKinds.LOG_ENDS)
-                            .ifPresent(of -> ends.put(topic.id().name(), new Ends(topicId(topic), numbers(of))));
+                            .ifPresent(of -> ends.put(
+                                    topic.id().name(), new Ends(topicId(topic), numbers(of), compacted(topic))));
                 }
                 next = page.continueToken();
             } while (next.isPresent());
@@ -119,6 +122,13 @@ class KafkaLogBounds implements LogBounds {
 
     private static @Nullable String topicId(Resource topic) {
         return topic.attributes().raw(KafkaKinds.TOPIC_ID).map(String::valueOf).orElse(null);
+    }
+
+    private static @Nullable Boolean compacted(Resource topic) {
+        return topic.attributes()
+                .raw(CLEANUP)
+                .map(policy -> String.valueOf(policy).contains("compact"))
+                .orElse(null);
     }
 
     private static List<Long> numbers(Object ends) {

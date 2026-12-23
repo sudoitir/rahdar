@@ -60,7 +60,7 @@ class LogEndsTest extends PostgresIntegrationTest {
     }
 
     private static Ends of(String id, Long... byPartition) {
-        return new Ends(id, List.of(byPartition));
+        return new Ends(id, List.of(byPartition), null);
     }
 
     private Instant read(Map<String, Ends> found) {
@@ -91,7 +91,7 @@ class LogEndsTest extends PostgresIntegrationTest {
 
         assertThat(topic("busy").movedAt()).isAfter(second);
         assertThat(topic("busy").watchedSince()).isBefore(second.minus(Duration.ofDays(9)));
-        assertThat(topic("still")).isEqualTo(new LogEnd("still", 7, before.watchedSince(), null, second));
+        assertThat(topic("still")).isEqualTo(new LogEnd("still", 7, before.watchedSince(), null, second, null));
 
         tenDaysPass();
         Instant moved = topic("busy").movedAt();
@@ -212,5 +212,17 @@ class LogEndsTest extends PostgresIntegrationTest {
 
         tenDaysPass();
         assertThat(ends.due(clusterId)).isTrue();
+    }
+
+    @Test
+    void whetherATopicHoldsStateIsKeptWhenItsSettingsCannotBeReadOnce() {
+        read(Map.of("state", new Ends("a", List.of(1L), true)));
+        assertThat(topic("state").compacted()).isTrue();
+        read(Map.of("state", new Ends("a", List.of(1L), null)));
+        assertThat(topic("state").compacted()).isTrue();
+        read(Map.of("state", new Ends("a", List.of(1L), false)));
+        assertThat(topic("state").compacted()).isFalse();
+        read(Map.of("state", new Ends("b", List.of(1L), null)));
+        assertThat(topic("state").compacted()).as("another topic of the name").isNull();
     }
 }

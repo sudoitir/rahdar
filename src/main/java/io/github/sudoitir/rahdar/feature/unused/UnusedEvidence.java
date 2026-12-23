@@ -24,9 +24,15 @@ import org.jspecify.annotations.Nullable;
  * @param uses what the stored history says of each subscription, those that are gone included
  * @param left whether a queue is meant to have no use, such as one for dead letters
  * @param own whether a name is the system's own
+ * @param name what people call a queue, which its stored name may not be
  */
 record UnusedEvidence(
-        List<Totals> subscriptions, List<Use> uses, Predicate<Totals> left, Predicate<String> own, Instant now) {
+        List<Totals> subscriptions,
+        List<Use> uses,
+        Predicate<Totals> left,
+        Predicate<String> own,
+        Function<Totals, String> name,
+        Instant now) {
 
     /**
      * @param id its id in the system's own terms, as links and actions name it; null when its kind was not stored
@@ -66,7 +72,8 @@ record UnusedEvidence(
             long consumers = rows.stream().mapToLong(Totals::consumers).sum();
             Judged of = UnusedRules.subscription(bySubject.get(e.getKey()), consumers, false, now);
             if (of.verdict() == Verdict.UNUSED) {
-                unused.add(new Found(id(rows.getFirst()), e.getKey(), waiting(rows), of.since(), of.everUsed()));
+                unused.add(new Found(
+                        id(rows.getFirst()), name.apply(rows.getFirst()), waiting(rows), of.since(), of.everUsed()));
             } else if (of.verdict() == Verdict.NOT_KNOWN) {
                 notKnown++;
             }
@@ -75,7 +82,8 @@ record UnusedEvidence(
     }
 
     /**
-     * The topics of a system whose groups read them.
+     * The topics of a system whose groups read them. A compacted one is left out: it holds state, such as the settings of
+     * connectors, which its owner reads without a group and may not change for months.
      *
      * @param listed the id of each topic the cluster has; one that was deleted keeps its record for a while
      * @param everyReader whether the cluster shows its account every group; without that, no topic is known to be unread
@@ -87,12 +95,13 @@ record UnusedEvidence(
         int notKnown = 0;
         for (LogEnd end : ends) {
             String id = listed.get(end.topic());
-            if (id == null || own.test(end.topic())) {
+            if (id == null || own.test(end.topic()) || Boolean.TRUE.equals(end.compacted())) {
                 continue;
             }
             judged++;
             Judged of = UnusedRules.topic(end, readers.getOrDefault(end.topic(), List.of()), now);
-            if (of.verdict() == Verdict.NOT_KNOWN || of.verdict() == Verdict.UNUSED && !everyReader) {
+            if (of.verdict() == Verdict.NOT_KNOWN
+                    || of.verdict() == Verdict.UNUSED && !(everyReader && end.compacted() != null)) {
                 notKnown++;
             } else if (of.verdict() == Verdict.UNUSED) {
                 // How many records are left is not read here: retention may have removed them all.
@@ -124,7 +133,7 @@ record UnusedEvidence(
         return readers;
     }
 
-    private static @Nullable String id(Totals row) {
+    static @Nullable String id(Totals row) {
         if (row.kind() == null || row.kind().isBlank()) {
             return null;
         }

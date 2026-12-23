@@ -34,13 +34,19 @@ class UnusedEvidenceTest {
     }
 
     private static UnusedEvidence evidence(List<Totals> rows, List<Use> uses) {
-        return new UnusedEvidence(rows, uses, q -> q.subscription().startsWith("DLQ"), n -> n.startsWith("__"), NOW);
+        return new UnusedEvidence(
+                rows,
+                uses,
+                q -> q.subscription().startsWith("DLQ"),
+                n -> n.startsWith("__"),
+                Totals::subscription,
+                NOW);
     }
 
     private static Result topic(List<Totals> rows, List<Use> uses, boolean everyReader) {
         return evidence(rows, uses)
                 .topics(
-                        List.of(new LogEnd("orders", 5, ago(80), ago(60), NOW)),
+                        List.of(new LogEnd("orders", 5, ago(80), ago(60), NOW, false)),
                         Map.of("orders", "topic/orders"),
                         everyReader);
     }
@@ -90,9 +96,21 @@ class UnusedEvidenceTest {
     }
 
     @Test
+    void aTopicThatHoldsStateIsLeftOutAndOneOfUnknownSettingsIsNotKnown() {
+        assertThat(evidence(List.of(), List.of())
+                        .topics(
+                                List.of(
+                                        new LogEnd("connect-configs", 5, ago(80), ago(60), NOW, true),
+                                        new LogEnd("orders", 5, ago(80), ago(60), NOW, null)),
+                                Map.of("connect-configs", "topic/connect-configs", "orders", "topic/orders"),
+                                true))
+                .isEqualTo(new Result(List.of(), 1, 1));
+    }
+
+    @Test
     void aTopicThatWasDeletedIsNotListed() {
         assertThat(evidence(List.of(), List.of())
-                        .topics(List.of(new LogEnd("orders", 5, ago(80), ago(60), NOW)), Map.of(), true))
+                        .topics(List.of(new LogEnd("orders", 5, ago(80), ago(60), NOW, false)), Map.of(), true))
                 .isEqualTo(new Result(List.of(), 0, 0));
     }
 

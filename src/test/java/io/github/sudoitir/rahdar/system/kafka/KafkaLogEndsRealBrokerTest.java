@@ -66,7 +66,9 @@ class KafkaLogEndsRealBrokerTest extends PostgresIntegrationTest {
     @BeforeEach
     void register() throws Exception {
         try (Admin admin = Admin.create(Map.of("bootstrap.servers", kafka.getBootstrapServers()))) {
-            admin.createTopics(List.of(new NewTopic(wide, PARTITIONS, (short) 1), new NewTopic(empty, 2, (short) 1)))
+            admin.createTopics(List.of(
+                            new NewTopic(wide, PARTITIONS, (short) 1),
+                            new NewTopic(empty, 2, (short) 1).configs(Map.of("cleanup.policy", "compact,delete"))))
                     .all()
                     .get();
         }
@@ -108,5 +110,7 @@ class KafkaLogEndsRealBrokerTest extends PostgresIntegrationTest {
         assertThat(ends.get(wide).id()).isNotBlank();
         assertThat(ends.get(wide).ends()).hasSize(PARTITIONS).containsOnly(1L);
         assertThat(ends.get(empty).ends()).containsExactly(0L, 0L);
+        assertThat(ends.get(wide).compacted()).isFalse();
+        assertThat(ends.get(empty).compacted()).isTrue();
     }
 }

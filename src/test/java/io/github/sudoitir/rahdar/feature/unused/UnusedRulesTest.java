@@ -25,7 +25,7 @@ class UnusedRulesTest {
     }
 
     private static LogEnd end(int since, Integer moved, int read) {
-        return new LogEnd("t", 5, ago(since), moved == null ? null : ago(moved), ago(read));
+        return new LogEnd("t", 5, ago(since), moved == null ? null : ago(moved), ago(read), false);
     }
 
     @Test

@@ -37,13 +37,14 @@ public class LogEnds {
      * that came meanwhile is never denied. A topic is first known by a read in which every partition answered.
      */
     private static final String RECORD = """
-            INSERT INTO log_end AS e (watched_since, read_at, listed_at, moved_at, ends, topic, topic_id, cluster_id)
+            INSERT INTO log_end AS e (watched_since, read_at, listed_at, moved_at, ends, topic, topic_id, cluster_id, compacted)
             SELECT CASE WHEN k.topic IS NULL OR c.fresh THEN a.until ELSE k.watched_since END,
                    CASE WHEN c.whole THEN a.of ELSE k.read_at END, a.of,
                    CASE WHEN k.topic IS NULL OR c.fresh THEN NULL WHEN c.moved THEN a.until ELSE k.moved_at END,
-                   CASE WHEN c.fresh THEN r.ends ELSE c.ends END, r.topic, coalesce(r.id, k.topic_id), a.cluster
+                   CASE WHEN c.fresh THEN r.ends ELSE c.ends END, r.topic, coalesce(r.id, k.topic_id), a.cluster,
+                   CASE WHEN c.fresh THEN r.compacted ELSE coalesce(r.compacted, k.compacted) END
               FROM (SELECT ?::timestamptz AS of, now() AS until, ?::uuid AS cluster) a
-             CROSS JOIN jsonb_to_recordset(?::jsonb) AS r(topic text, id text, ends bigint[])
+             CROSS JOIN jsonb_to_recordset(?::jsonb) AS r(topic text, id text, ends bigint[], compacted boolean)
               LEFT JOIN log_end k ON k.cluster_id = a.cluster AND k.topic = r.topic
              CROSS JOIN LATERAL (
                     SELECT array_agg(CASE WHEN u.now >= 0 THEN u.now ELSE coalesce(u.before, -1) END ORDER BY u.at) AS ends,
@@ -59,7 +60,8 @@ public class LogEnds {
                listed_at     = EXCLUDED.listed_at,
                moved_at      = EXCLUDED.moved_at,
                ends          = EXCLUDED.ends,
-               topic_id      = EXCLUDED.topic_id
+               topic_id      = EXCLUDED.topic_id,
+               compacted     = EXCLUDED.compacted
              WHERE e.listed_at <= EXCLUDED.listed_at
             """;
 
@@ -74,7 +76,7 @@ public class LogEnds {
             """;
 
     private static final String OF_CLUSTER = """
-            SELECT topic, (SELECT sum(o) FROM unnest(ends) AS o WHERE o > 0) AS written, watched_since, moved_at, read_at FROM log_end WHERE cluster_id = ? ORDER BY topic
+            SELECT topic, (SELECT sum(o) FROM unnest(ends) AS o WHERE o > 0) AS written, watched_since, moved_at, read_at, compacted FROM log_end WHERE cluster_id = ? ORDER BY topic
             """;
 
     /**
@@ -82,13 +84,15 @@ public class LogEnds {
      * @param watchedSince the first read
      * @param movedAt the read that found new messages; null when none has since {@code watchedSince}
      * @param readAt the last read in which every partition answered; nothing is known of the time after it
+     * @param compacted whether it holds state, the last message of each key; null when not known
      */
     public record LogEnd(
             String topic,
             long written,
             Instant watchedSince,
             @Nullable Instant movedAt,
-            Instant readAt) {}
+            Instant readAt,
+            @Nullable Boolean compacted) {}
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper;
@@ -104,7 +108,8 @@ public class LogEnds {
                             rs.getLong("written"),
                             rs.getTimestamp("watched_since").toInstant(),
                             moved == null ? null : moved.toInstant(),
-                            rs.getTimestamp("read_at").toInstant());
+                            rs.getTimestamp("read_at").toInstant(),
+                            rs.getObject("compacted", Boolean.class));
                 },
                 clusterId);
     }
@@ -125,7 +130,11 @@ public class LogEnds {
     @Transactional
     void record(UUID clusterId, Map<String, Ends> ends, Instant asOf) {
         List<Read> read = ends.entrySet().stream()
-                .map(e -> new Read(e.getKey(), e.getValue().id(), e.getValue().ends()))
+                .map(e -> new Read(
+                        e.getKey(),
+                        e.getValue().id(),
+                        e.getValue().ends(),
+                        e.getValue().compacted()))
                 .toList();
         long silent = ends.values().stream()
                 .flatMap(e -> e.ends().stream())
@@ -142,5 +151,9 @@ public class LogEnds {
         jdbc.update(REAP, clusterId, ends.keySet().toArray(String[]::new), at, (double) UNLISTED.toSeconds());
     }
 
-    private record Read(String topic, @Nullable String id, List<Long> ends) {}
+    private record Read(
+            String topic,
+            @Nullable String id,
+            List<Long> ends,
+            @Nullable Boolean compacted) {}
 }

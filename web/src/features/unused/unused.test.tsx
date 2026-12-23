@@ -33,6 +33,7 @@ describe('the unused topics and queues', () => {
     expect(within(grid).getByText('50d ago')).toBeInTheDocument();
     expect(within(grid).getByText('Not counted')).toBeInTheDocument();
     expect(within(grid).getByText('Never in the 40d watched')).toBeInTheDocument();
+    expect(screen.getByText('Readers without a consumer group are not seen')).toBeInTheDocument();
     expect(screen.getByText(/2 of 9 unused · 4 not known yet/)).toBeInTheDocument();
   });
 
@@ -40,6 +41,11 @@ describe('the unused topics and queues', () => {
     answer({ notKnown: 9 });
     expect(await screen.findByText('None found yet')).toBeInTheDocument();
     expect(screen.queryByText('Everything is in use')).not.toBeInTheDocument();
+  });
+
+  it('claims nothing of a cluster that was not read yet', async () => {
+    answer({ judged: 0 });
+    expect(await screen.findByText('Nothing to check yet')).toBeInTheDocument();
   });
 
   it('says when everything is in use', async () => {

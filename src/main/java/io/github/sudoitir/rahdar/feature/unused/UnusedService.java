@@ -8,17 +8,21 @@ import io.github.sudoitir.rahdar.feature.unused.web.UnusedViews.UnusedView;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
+import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.ListVisibility;
 import io.github.sudoitir.rahdar.platform.broker.LogBounds;
 import io.github.sudoitir.rahdar.platform.broker.ReservedNames;
+import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames.Name;
 import io.github.sudoitir.rahdar.platform.scrape.LastUse;
 import io.github.sudoitir.rahdar.platform.scrape.LogEnds;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
+import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Totals;
 import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
 import io.github.sudoitir.rahdar.platform.scrape.QuietMarks.Mark;
 import io.github.sudoitir.rahdar.platform.scrape.UnattendedQueues;
@@ -61,6 +65,7 @@ public class UnusedService {
     private final QuietMarks marks;
     private final UnattendedQueues unattended;
     private final ListGaps gaps;
+    private final ClusterKinds kinds;
     private final Clock clock;
 
     private final ConcurrentMap<UUID, Answer> answers = new ConcurrentHashMap<>();
@@ -85,7 +90,17 @@ public class UnusedService {
         clusters.cluster(clusterId).orElseThrow(() -> new NotFoundException("cluster", clusterId));
         Instant now = clock.instant();
         answers.values().removeIf(a -> !a.at().plus(KEPT).isAfter(now));
-        return answers.computeIfAbsent(clusterId, id -> new Answer(now, judge(id, now)));
+        Answer answer = answers.computeIfAbsent(clusterId, id -> new Answer(now, judge(id, now)));
+        if (answer.result().judged() == 0) {
+            // A cluster just added has not been read yet, and that is over in a minute.
+            answers.remove(clusterId, answer);
+        }
+        return answer;
+    }
+
+    private static String name(List<KindInfo> kinds, Totals row) {
+        String id = row.path() == null ? null : UnusedEvidence.id(row);
+        return id == null ? row.subscription() : ResourceIds.ownerName(kinds, ResourceId.parse(id));
     }
 
     private Map<String, String> listed(UUID clusterId) {
@@ -97,6 +112,7 @@ public class UnusedService {
     private Result judge(UUID clusterId, Instant now) {
         Optional<ReservedNames> reserved = extensions.forCluster(clusterId, ReservedNames.class);
         Map<String, Mark> marked = marks.of(clusterId);
+        List<KindInfo> registered = kinds.registered(clusterId);
         UnusedEvidence evidence = new UnusedEvidence(
                 snapshots.totals(List.of(clusterId)),
                 lastUse.of(clusterId, now, BACK),
@@ -106,6 +122,7 @@ public class UnusedService {
                                 .purposeOf(clusterId, q.subscription(), q.destination())
                                 .isPresent(),
                 name -> reserved.flatMap(r -> r.reason(name)).isPresent(),
+                row -> name(registered, row),
                 now);
         if (extensions.forCluster(clusterId, LogBounds.class).isEmpty()) {
             return evidence.queues();

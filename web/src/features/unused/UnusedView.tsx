@@ -8,6 +8,7 @@ import { absoluteLabel, clockLabel, elapsedLabel, useServerNow } from '../../ker
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
+import { Notice } from '../../ui/Notice.tsx';
 import { formatNumber } from '../../ui/number.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
@@ -62,6 +63,15 @@ function columns(now: number): Column<UnusedItem>[] {
 
 /** Why the list is empty: nothing is unused, or nothing could be told yet. */
 function Nothing({ view: v }: Readonly<{ view: Unused }>) {
+  if (v.judged === 0) {
+    return (
+      <EmptyState
+        kind="empty"
+        title="Nothing to check yet"
+        description="Its topics and queues have not been read yet."
+      />
+    );
+  }
   return v.notKnown > 0 ? (
     <EmptyState
       kind="empty"
@@ -72,7 +82,7 @@ function Nothing({ view: v }: Readonly<{ view: Unused }>) {
     <EmptyState
       kind="empty"
       title="Everything is in use"
-      description={`Each one was used in the last ${v.quietDays} days.`}
+      description={`Each one checked was used in the last ${v.quietDays} days.`}
     />
   );
 }
@@ -88,6 +98,11 @@ export function UnusedView() {
   return (
     <Page fill>
       <PageHeader title="Unused" description="Nothing sent, read or attached for 35 days or more." />
+      {v?.unused.some((i) => i.id?.startsWith(TOPIC)) && (
+        <Notice tone="warning" title="Readers without a consumer group are not seen">
+          Ask the owner before you delete a topic.
+        </Notice>
+      )}
       {v && v.unused.length > 0 && (
         <Toolbar
           label="What was checked"

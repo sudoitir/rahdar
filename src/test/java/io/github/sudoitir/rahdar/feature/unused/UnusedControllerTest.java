@@ -58,9 +58,9 @@ class UnusedControllerTest extends PostgresIntegrationTest {
 
     private void topic(String name, int watchedDays, Integer movedDays, long end) {
         jdbc.update("""
-                INSERT INTO log_end (watched_since, read_at, listed_at, moved_at, ends, topic, cluster_id)
+                INSERT INTO log_end (watched_since, read_at, listed_at, moved_at, ends, topic, cluster_id, compacted)
                 VALUES (now() - make_interval(days => ?), now(), now(), now() - make_interval(days => ?), ARRAY[?::bigint],
-                        ?, ?)""", watchedDays, movedDays, end, name, kafka);
+                        ?, ?, false)""", watchedDays, movedDays, end, name, kafka);
         jdbc.update("""
                 INSERT INTO destination_name (read_at, name, kind, kind_label, cluster_id)
                 VALUES (now(), ?, 'kafka.topic', 'Topic', ?)""", name, kafka);

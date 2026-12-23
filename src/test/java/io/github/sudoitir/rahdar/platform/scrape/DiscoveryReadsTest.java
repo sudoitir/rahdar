@@ -48,7 +48,7 @@ import org.mockito.ArgumentCaptor;
 class DiscoveryReadsTest {
 
     private static final Instant NOW = Instant.parse("2026-12-23T12:00:00Z");
-    private static final Map<String, Ends> ENDS = Map.of("orders", new Ends("a", List.of(7L)));
+    private static final Map<String, Ends> ENDS = Map.of("orders", new Ends("a", List.of(7L), false));
 
     private final UUID clusterId = UUID.randomUUID();
     private final ClusterDirectory directory = mock(ClusterDirectory.class);
