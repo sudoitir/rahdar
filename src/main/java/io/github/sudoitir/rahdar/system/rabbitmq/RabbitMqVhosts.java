@@ -70,9 +70,8 @@ public class RabbitMqVhosts {
                     .map(MetricValue::asLong)
                     .orElse(0L);
         }
-        // One that lists no queue is empty, or it is one the account may not see into, which is asked and not taken
-        // from
-        // the last look: it may have been made since.
+        // One that lists no queue is empty, or it is one the account may not see into. That is asked now and not taken
+        // from the last look: it may have been made since.
         if (page.items().stream().anyMatch(v -> !counts.containsKey(v.id().name()))) {
             RabbitMqListVisibility.entered(connection).forEach(v -> counts.putIfAbsent(v, new long[2]));
         }
@@ -145,9 +144,8 @@ public class RabbitMqVhosts {
                             .where(Map.of(RabbitMqIds.VHOST_SELECTOR, name))
                             .project(Set.of(MetricKeys.BACKLOG.name())));
         } catch (NotFoundException | BrokerConnectionException e) {
-            // RabbitMQ says not found of one the account may not enter, and only an administrator, who enters every
-            // one,
-            // may delete it.
+            // RabbitMQ says not found of one the account may not enter. Only an administrator may delete it, and
+            // enters every one.
             if (RabbitMqGaps.refused(e)
                     && RabbitMqListVisibility.unseen(connection).contains(name)) {
                 throw BrokerConnectionException.of(
