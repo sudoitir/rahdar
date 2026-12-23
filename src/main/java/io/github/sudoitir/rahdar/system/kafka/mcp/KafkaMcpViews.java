@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.system.kafka.mcp;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigEntry;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigSource;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.GroupDetail;
@@ -54,7 +56,8 @@ final class KafkaMcpViews {
             List<MemberAssignment> members,
             Instant sampledAt,
             boolean truncated,
-            String note) {}
+            String note,
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ListGap> gaps) {}
 
     /** The group with a total per topic and its slowest partitions, or, for {@code topic}, that topic's page. */
     static GroupSummary group(GroupDetail detail, String topic, String cursor, Integer limit) {
@@ -79,7 +82,8 @@ final class KafkaMcpViews {
                 members,
                 detail.sampledAt(),
                 truncated,
-                groupNote(truncated, topic, size));
+                groupNote(truncated, topic, size),
+                detail.gaps());
     }
 
     private static TopicLag topicLag(GroupTopic t, String topic, int from, int size) {

@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.kernel.security.ResourceIdTexts.Of;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
 import io.github.sudoitir.rahdar.platform.scrape.QuietMarks.Mark;
+import io.swagger.v3.oas.annotations.Parameter;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -47,7 +48,13 @@ public class TriageController {
             @RequestParam(required = false) String subscription,
             @RequestParam(required = false) String sort,
             @RequestParam(required = false) Integer page,
-            @RequestParam(required = false) Integer size) {
+            @RequestParam(required = false) Integer size,
+            @Parameter(
+                            description =
+                                    "True for the subscriptions an operator marked with how many messages may wait"
+                                            + " without consumers, false for the others.")
+                    @RequestParam(required = false)
+                    Boolean marked) {
         Of idTexts = ids.of(clusterId);
         if (subscription != null && !subscription.isBlank()) {
             ConsumerHealth health = consumerHealth
@@ -56,13 +63,19 @@ public class TriageController {
             ConsumerHealthView one = view(idTexts, health, marks.of(clusterId));
             return new PagedView<>(List.of(one), 1, 1, 1L, false);
         }
-        PagedView<ConsumerHealth> result = consumerHealth.page(clusterId, ResourceQuery.of(q, page, size, sort));
-        Map<String, Mark> marked = marks.of(clusterId);
-        return result.map(h -> view(idTexts, h, marked));
+        Map<String, Mark> byName = marks.of(clusterId);
+        PagedView<ConsumerHealth> result = consumerHealth.page(
+                clusterId,
+                ResourceQuery.of(q, page, size, sort),
+                h -> marked == null || marked == byName.containsKey(subjectOf(h)));
+        return result.map(h -> view(idTexts, h, byName));
     }
 
     private static ConsumerHealthView view(Of ids, ConsumerHealth health, Map<String, Mark> marked) {
-        String subject = ResourceIds.subjectOf(ResourceId.parse(health.subscriptionId()));
-        return ConsumerHealthView.of(ids, health, QuietMarkView.of(marked.get(subject)));
+        return ConsumerHealthView.of(ids, health, QuietMarkView.of(marked.get(subjectOf(health))));
+    }
+
+    private static String subjectOf(ConsumerHealth health) {
+        return ResourceIds.subjectOf(ResourceId.parse(health.subscriptionId()));
     }
 }

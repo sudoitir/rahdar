@@ -16,6 +16,7 @@ import { NodeGlyph } from '../../ui/lane/NodeGlyph.tsx';
 import { destinationOf, routingTypeOf, type SubscriptionView } from './api.ts';
 import { PaneMenu } from './PaneMenu.tsx';
 import type { Standing } from './standing.ts';
+import { markWords } from './quietMark.ts';
 import { OwnerCell } from './laneCells.tsx';
 import classes from './SubscriptionPane.module.css';
 
@@ -104,6 +105,19 @@ export function SubscriptionPane({
       : ([['Destination', destination || 'None']] as [string, ReactNode][])),
     ['Owner', <OwnerCell key="owner" team={s.ownerTeam} />],
     ['Type', kindWords(s)],
+    ...(s.quietMark
+      ? ([
+          [
+            members ? 'No members' : 'No consumers',
+            <span key="mark">
+              {markWords(s.quietMark)}
+              <span className={classes.by}>
+                {s.quietMark.note ? `${s.quietMark.note}, ` : ''}set by {s.quietMark.by}
+              </span>
+            </span>,
+          ],
+        ] as [string, ReactNode][])
+      : []),
   ];
   return (
     <>

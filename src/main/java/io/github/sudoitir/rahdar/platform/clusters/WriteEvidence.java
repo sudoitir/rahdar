@@ -40,7 +40,7 @@ public class WriteEvidence {
      * The connection's own accounts as they are stored now, digested; the stored secrets are encrypted. The table also
      * holds the accounts that declared bridges use on other brokers, which do not count.
      */
-    private static final String ACCOUNT = "(SELECT coalesce(encode(sha256(convert_to("
+    static final String ACCOUNT = "(SELECT coalesce(encode(sha256(convert_to("
             + "string_agg(kind || ':' || coalesce(username, '') || ':' || encode(sealed, 'hex'), ',' ORDER BY kind),"
             + " 'UTF8')), 'hex'), '') FROM broker_credential"
             + " WHERE cluster_id = :cluster AND kind IN ('MANAGEMENT', 'DATA'))";

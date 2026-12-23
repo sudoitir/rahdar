@@ -1,7 +1,7 @@
 package io.github.sudoitir.rahdar.platform.mcp;
 
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -11,6 +11,6 @@ import java.util.UUID;
  */
 public interface McpRouteRows {
 
-    /** The routes the caller may see on the cluster that match the query. */
-    List<McpViews.ResourceRow> rows(UUID clusterId, ResourceQuery query);
+    /** The routes the caller may see on the cluster that match the query, and why there may be more. */
+    PagedView<McpViews.ResourceRow> rows(UUID clusterId, ResourceQuery query);
 }

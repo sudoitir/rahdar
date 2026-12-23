@@ -300,6 +300,42 @@ A Kafka record is immutable and shared, so moving, copying, retrying and deletin
 Those actions are not shown, Supported features lists them with the reason, and the API refuses them with the same one.
 The same holds for any action the system's kind does not have.
 
+## What the account cannot see
+
+Kafka leaves out of its lists what the cluster's account may not describe, and does not say so. Rahdar does: such a list
+carries a line with what is left out and what to grant. The line says "may", because an account that sees only what it was
+granted may still see everything there is.
+
+| List | The account needs |
+| --- | --- |
+| Topics, partitions and a group's lag | `Describe` on every topic |
+| Groups on topics | `Describe` on every topic and every group |
+| Consumer groups, and the groups named before a topic is deleted or truncated | `Describe` on every group |
+| Transactions | `Describe` on every transactional id |
+
+```bash
+kafka-acls.sh --bootstrap-server <host:port> --add --allow-principal User:<account> --operation Describe --topic '*'
+kafka-acls.sh --bootstrap-server <host:port> --add --allow-principal User:<account> --operation Describe --group '*'
+kafka-acls.sh --bootstrap-server <host:port> --add --allow-principal User:<account> --operation Describe --transactional-id '*'
+```
+
+`READ` includes `Describe`. `Describe` on the cluster alone is not enough for groups: Kafka then lists them and refuses their
+details, and one refused group is enough to leave the list of groups on topics empty or out of date. Where Rahdar cannot
+tell whether there are groups or transactions it is not shown, `Describe` on the topic `__consumer_offsets` or
+`__transaction_state` settles it. Choose **Check again** after a grant; otherwise the line goes within ten minutes. In the API and in MCP answers the same facts are in the field `gaps`, which is absent when nothing is known to be
+left out.
+
+Rahdar finds out by asking about a random name that nobody uses, which creates nothing. If the account is refused, the
+broker's authorizer log gets a line for each question, at most five each time however much is hidden: every ten minutes, after a
+change and on **Check again**. The Transactions page is different: while it is open, Kafka logs a line for each transactional id that it hides. Where
+the account may read the ACLs, Rahdar also asks about up to 20 names of each kind that the rules are on, those that deny
+first, and stops at the first refusal. **On a cluster with `allow.everyone.if.no.acl.found=true`, do not add a
+first rule for every topic**: it takes access from everybody who had it because no rule named their topic. Allow the
+account on the topics whose rules leave it out.
+
+Rahdar cannot notice a rule that hides some topics when the account may not read the ACLs, nor names that a custom
+authorizer hides without a rule.
+
 ## Permissions
 
 | Permission | Allows |

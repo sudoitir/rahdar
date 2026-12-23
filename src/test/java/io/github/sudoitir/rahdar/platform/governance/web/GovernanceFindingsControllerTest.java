@@ -34,7 +34,8 @@ import org.springframework.web.context.WebApplicationContext;
 @ExtendWith(AdminAuthenticationExtension.class)
 class GovernanceFindingsControllerTest extends PostgresIntegrationTest {
 
-    private static final String ADDRESS = "inbox." + UUID.randomUUID();
+    /** One for each test: what another test's masking notes late is then never counted here. */
+    private final String address = "inbox." + UUID.randomUUID();
 
     MockMvc mvc;
 
@@ -54,8 +55,8 @@ class GovernanceFindingsControllerTest extends PostgresIntegrationTest {
 
     @AfterEach
     void cleanUp() {
-        jdbc.update("DELETE FROM classification_finding WHERE destination = ?", ADDRESS);
-        jdbc.update("DELETE FROM governance_rule WHERE destination_pattern = ?", ADDRESS);
+        jdbc.update("DELETE FROM classification_finding WHERE destination = ?", address);
+        jdbc.update("DELETE FROM governance_rule WHERE destination_pattern = ?", address);
         jdbc.update("DELETE FROM audit_event WHERE target_type = 'CLASSIFICATION_FINDING'");
     }
 
@@ -65,7 +66,7 @@ class GovernanceFindingsControllerTest extends PostgresIntegrationTest {
                 INSERT INTO classification_finding
                     (first_seen_at, last_seen_at, hit_count, destination, location, field_path, data_class, id)
                 VALUES (now(), now(), 12, ?, 'PROPERTY', ?, ?, ?)
-                """, ADDRESS, fieldPath, dataClass, id);
+                """, address, fieldPath, dataClass, id);
         return id;
     }
 
@@ -73,7 +74,7 @@ class GovernanceFindingsControllerTest extends PostgresIntegrationTest {
         return jdbc.queryForList(
                 "SELECT action FROM audit_event WHERE target_type = 'CLASSIFICATION_FINDING' AND target_name LIKE ?",
                 String.class,
-                ADDRESS + "%");
+                address + "%");
     }
 
     @Test
@@ -82,11 +83,11 @@ class GovernanceFindingsControllerTest extends PostgresIntegrationTest {
 
         mvc.perform(get("/api/v1/governance/findings"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[?(@.destination == '" + ADDRESS + "')].fieldPath")
+                .andExpect(jsonPath("$.data[?(@.destination == '" + address + "')].fieldPath")
                         .value("contact"))
-                .andExpect(jsonPath("$.data[?(@.destination == '" + ADDRESS + "')].dataClassLabel")
+                .andExpect(jsonPath("$.data[?(@.destination == '" + address + "')].dataClassLabel")
                         .value("email"))
-                .andExpect(jsonPath("$.data[?(@.destination == '" + ADDRESS + "')].hitCount")
+                .andExpect(jsonPath("$.data[?(@.destination == '" + address + "')].hitCount")
                         .value(12));
     }
 
@@ -102,11 +103,11 @@ class GovernanceFindingsControllerTest extends PostgresIntegrationTest {
                         "SELECT target || ':' || selector || ':' || data_class FROM governance_rule"
                                 + " WHERE destination_pattern = ? AND NOT is_exception",
                         String.class,
-                        ADDRESS))
+                        address))
                 .containsExactly("PROPERTY:customerRef:PERSONAL");
         assertThat(auditActions()).containsExactly("CONFIRM_FINDING");
         assertThat(policy.govern(
-                                new GovernContext(null, ADDRESS, false),
+                                new GovernContext(null, address, false),
                                 new MessageContent(Map.of(), Map.of("customerRef", "Jane Doe"), null, false, null))
                         .properties())
                 .containsEntry("customerRef", "[redacted personal data]");
@@ -117,7 +118,7 @@ class GovernanceFindingsControllerTest extends PostgresIntegrationTest {
         UUID id = finding("orderNumber", "PHONE");
         MessageContent phoneShaped =
                 new MessageContent(Map.of(), Map.of("orderNumber", "+4915112345678"), null, false, null);
-        assertThat(policy.govern(new GovernContext(null, ADDRESS, false), phoneShaped)
+        assertThat(policy.govern(new GovernContext(null, address, false), phoneShaped)
                         .properties())
                 .containsEntry("orderNumber", "[redacted phone number]");
 
@@ -125,7 +126,7 @@ class GovernanceFindingsControllerTest extends PostgresIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("DISMISSED"));
 
-        assertThat(policy.govern(new GovernContext(null, ADDRESS, false), phoneShaped)
+        assertThat(policy.govern(new GovernContext(null, address, false), phoneShaped)
                         .properties())
                 .containsEntry("orderNumber", "+4915112345678");
         assertThat(auditActions()).containsExactly("DISMISS_FINDING");

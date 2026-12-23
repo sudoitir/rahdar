@@ -5,7 +5,7 @@ import { pendingChange, plan, policy } from '../../features/approvals/fixtures.t
 import { accessFor } from '../accessSummary.ts';
 import { pluginsAnswer } from './plugins.ts';
 import { NEVER, Refusal } from './refusal.ts';
-import { CLUSTER_IDS, DECIDING_PLUGIN, POLICY, WAITING_REQUEST } from './screens.ts';
+import { CLUSTER_IDS, DECIDING_PLUGIN, POLICY, IMPORT_DELETES, WAITING_REQUEST } from './screens.ts';
 
 /**
  * What the server would answer about approvals, in each state their screens have. The rest of the estate is the one of
@@ -160,6 +160,7 @@ function gate(state: string): S['GateStatusView'] {
     case 'release':
       return OFF;
     case 'plugin':
+    case 'manager':
       return { ...GATE, providerId: DECIDING_PLUGIN };
     case 'ungated':
       return { ...GATE, ungatedReplicas: 1 };
@@ -200,11 +201,87 @@ function preview(state: string, type: string): unknown {
   return plan({ type, cancelsRequests: state === 'last' ? 3 : null });
 }
 
+/** What importing a file would do, by what the file and the installation are like. */
+function imported(state: string): unknown {
+  const fate = (over: Partial<S['ImportedPolicyView']>): S['ImportedPolicyView'] => ({
+    id: POLICIES[0].id,
+    name: 'Access changes',
+    version: 1,
+    outcome: 'NEW',
+    versionsAdded: 1,
+    reason: null,
+    ...over,
+  });
+  const list = [
+    fate({ id: 'n1', name: 'Topic deletion on us-east-kafka', versionsAdded: 4, version: 4 }),
+    fate({ id: 'n2', name: 'Settings changes' }),
+    fate({ id: POLICIES[2].id, name: POLICIES[2].name, outcome: 'EXTENDED', versionsAdded: 2, version: 4 }),
+    fate({ id: IMPORT_DELETES, name: 'Broker configuration in staging', outcome: 'EXTENDED', version: 3 }),
+    fate({ id: POLICIES[1].id, name: POLICIES[1].name, outcome: 'NEWER_HERE', versionsAdded: 0, version: 3 }),
+    fate({ outcome: 'UNCHANGED', versionsAdded: 0 }),
+  ];
+  const leftOut = fate({
+    id: 'n3',
+    name: 'Night changes',
+    outcome: 'LEFT_OUT',
+    versionsAdded: 0,
+    version: 2,
+    reason: 'Version 2: "archive.run" is no operation type that is known here.',
+  });
+  const plain = { staged: false, stored: false, grants: [], notificationRoutes: [] };
+  const noPlugin =
+    'No plugin decides now, so there is nothing to take over. Set what the channel is told on the channel instead.';
+  switch (state) {
+    case 'same':
+      return { ...plain, policies: [fate({ outcome: 'UNCHANGED', versionsAdded: 0 })] };
+    case 'plugin':
+    case 'manager':
+      return {
+        ...plain,
+        staged: true,
+        policies: [list[0], list[1]],
+        grants: [
+          {
+            roleId: 'r1',
+            role: 'On call',
+            heldPermission: 'acme-gate:decide',
+            permission: 'approval:decide',
+            users: 6,
+          },
+          {
+            roleId: 'r2',
+            role: 'Platform',
+            heldPermission: 'acme-gate:manage',
+            permission: 'approval:manage',
+            users: 2,
+          },
+        ],
+        notificationRoutes: [
+          { channelId: 'c1', channel: 'on-call', outcome: 'NEW', reason: null },
+          {
+            channelId: 'c2',
+            channel: 'platform-operations',
+            outcome: 'KEPT_HERE',
+            reason: 'Somebody made its route here.',
+          },
+          { channelId: 'c3-91b0c3d4', channel: null, outcome: 'LEFT_OUT', reason: 'There is no such channel here.' },
+        ],
+      };
+    default:
+      return {
+        ...plain,
+        policies: [...list, leftOut],
+        notificationRoutes: [{ channelId: 'c1', channel: null, outcome: 'LEFT_OUT', reason: noPlugin }],
+      };
+  }
+}
+
 /** The answer in `state`, or `undefined` for what is not about approvals. */
 export function approvalsAnswer(state: string, method: string, url: URL): unknown {
   const path = url.pathname.replace('/api/v1', '');
   const none = ['empty', 'approver', 'release'].includes(state);
   if (method === 'POST') {
+    if (path === '/approval-policies/import') return imported(state);
     const type = /^\/operations\/types\/([^/]+)\/preview$/.exec(path)?.[1];
     return type ? preview(state, type) : undefined;
   }
@@ -214,9 +291,14 @@ export function approvalsAnswer(state: string, method: string, url: URL): unknow
     case '/gate/operations':
       return { items: TYPES.map((type) => ({ type, version: 1, mode: 'ON_APPROVAL' as const })) };
     case '/me/access':
-      if (state !== 'forbidden') return undefined;
+      if (state !== 'forbidden' && state !== 'manager') return undefined;
       return accessFor(
-        [{ scopeType: 'GLOBAL', permissions: ['user:admin', 'cluster:read', 'environment:read'] }],
+        [
+          {
+            scopeType: 'GLOBAL',
+            permissions: [state === 'manager' ? 'approval:manage' : 'user:admin', 'cluster:read', 'environment:read'],
+          },
+        ],
         url.searchParams.get('clusterId'),
       );
     case '/approval-policies':

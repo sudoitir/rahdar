@@ -513,6 +513,15 @@ export const GALLERY = [
     states('neutral|Neutral', 'info|Info', 'warning|Warning', 'danger|Danger', 'with-action|With an action'),
   ),
   part(
+    'list-gap-notice',
+    'ListGapNotice',
+    'Feedback',
+    'ui',
+    ['ListGapNotice'],
+    'Why a list may be short and what to grant: a quiet line when rows may be missing, a warning when they are.',
+    states('info|May be short', 'grant|What to grant', 'warning|Known to be short', 'many|Many nodes'),
+  ),
+  part(
     'identity-basis-note',
     'IdentityBasisNote',
     'Feedback',
@@ -553,7 +562,7 @@ export const GALLERY = [
     'RemedyBlock',
     'Safety',
     'ui',
-    ['RemedyBlock'],
+    ['RemedyBlock', 'Snippet'],
     "How to turn a feature the cluster cannot do on: a release, a setting to copy, a broker plugin, the account's rights.",
     states(
       'version|A release to upgrade to',

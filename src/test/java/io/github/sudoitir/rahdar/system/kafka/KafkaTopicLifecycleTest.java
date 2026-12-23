@@ -44,6 +44,7 @@ import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.ClusterOutcome;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.CreateRequest;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicLifecycle.PartitionsRequest;
@@ -70,6 +71,7 @@ class KafkaTopicLifecycleTest {
     private final OperationGate gate = mock(OperationGate.class);
     private final AuditService audit = mock(AuditService.class);
     private final SettingsService settings = mock(SettingsService.class);
+    private final ListGaps gaps = mock(ListGaps.class);
     private final KafkaTopicLifecycle lifecycle;
 
     KafkaTopicLifecycleTest() {
@@ -89,7 +91,7 @@ class KafkaTopicLifecycleTest {
                 })
                 .when(gate)
                 .run(any(), any());
-        lifecycle = new KafkaTopicLifecycle(gateway, access, gate, audit, actors, settings);
+        lifecycle = new KafkaTopicLifecycle(gateway, access, gate, audit, actors, settings, gaps);
     }
 
     @BeforeEach

@@ -48,6 +48,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.jspecify.annotations.Nullable;
@@ -110,17 +111,25 @@ public class ConsumerHealthService {
 
     private final SharedReads<UUID, List<ConsumerHealth>> shared = new SharedReads<>();
 
+    /** As {@link #page(UUID, ResourceQuery, Predicate)}, of every queue. */
+    public PagedView<ConsumerHealth> page(UUID clusterId, ResourceQuery query) {
+        return page(clusterId, query, _ -> true);
+    }
+
     /**
      * Every queue in the cluster, ranked worst-first unless the caller asked for another
      * order. A request path, so it keeps to the queues the caller may read before ranking, paging or counting.
+     *
+     * @param only which of those to keep besides what the query matches
      */
-    public PagedView<ConsumerHealth> page(UUID clusterId, ResourceQuery query) {
+    public PagedView<ConsumerHealth> page(UUID clusterId, ResourceQuery query, Predicate<ConsumerHealth> only) {
         clusterAccess.requireVisible(clusterId);
         ResourceFilter readable = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
         List<ConsumerHealth> rows = shared(clusterId);
         List<ConsumerHealth> matched = rows.stream()
                 .filter(h -> readable.readable(h.subscription()))
                 .filter(h -> query.matches(h.subscription()) || query.matches(h.destination()))
+                .filter(only)
                 .toList();
         if (query.sortField() == null) {
             // Worst first, then the biggest backlog, then by name so the order is stable

@@ -521,6 +521,37 @@ describe('the Dashboard', () => {
     expect(within(happened).getByText('alice')).toBeInTheDocument();
   });
 
+  it('says in one line how many dead letters and expired messages rest, and on which clusters', async () => {
+    const resting = (count: number, expired: number | null) => ({
+      deadLetters: { state: 'OK' as const, count, reason: null, expired },
+    });
+    let clusters = [row('c1', 'prod-emea', resting(4210, 955)), row('c2', 'prod-apac')];
+    let totals = { ...TOTALS, deadLetters: measure(4210), expired: measure(955) };
+    mockReads(() => overview({ systems: [{ system: artemis, clusters }], totals }));
+    const { unmount } = renderWithProviders(<EstateOverview />);
+    const one = (await screen.findByText('4,210')).closest('p')!;
+    expect(one).toHaveTextContent('4,210 dead letters · 955 expired in prod-emea');
+    expect(within(one).getByRole('link', { name: 'Dead letters in prod-emea' })).toHaveAttribute(
+      'href',
+      '/clusters/c1/dead-letters',
+    );
+    unmount();
+
+    clusters = ['a', 'b', 'c', 'd', 'e'].map((id, i) => row(id, `cluster-${id}`, resting(10 - i, null)));
+    totals = { ...TOTALS, deadLetters: measure(40), expired: measure(0) };
+    renderWithProviders(<EstateOverview />);
+    expect((await screen.findByText('40')).closest('p')).toHaveTextContent(
+      '40 dead letters in cluster-a, cluster-b, cluster-c and 2 more',
+    );
+  });
+
+  it('says nothing of dead letters where there are none', async () => {
+    mockReads(() => overview());
+    renderWithProviders(<EstateOverview />);
+    await screen.findByRole('region', { name: 'Clusters' });
+    expect(screen.queryByText(/dead letters/)).not.toBeInTheDocument();
+  });
+
   it('names no columns over a list whose backlogs are all in trouble above', async () => {
     const billing = {
       ...backlogRow('s2', 'billing', { consumers: 0, standing: { ...STANDING, verdict: 'NO_CONSUMERS' } }),

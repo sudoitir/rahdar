@@ -77,26 +77,26 @@ meaning.
 
 ## Approval requests
 
-A channel can also hear about [approval](./approvals.md) requests: when one is made, approved, rejected, cancelled or expired, and how it
-ended. Choose it for each channel with `PUT /api/v1/approval-notice-routes/{channelId}`, where the id
-comes from `GET /api/v1/channels`:
+A channel can also hear about [approval](./approvals.md) requests: when one is made, approved, rejected, cancelled or
+expired, and how it ended. Open **Settings → Approval notices** and choose **Choose…** beside the channel:
 
-```json
-{ "events": ["REQUESTED", "EXPIRED", "FAILED"], "content": "SUMMARY", "clusterIds": [] }
-```
+- **When a request**: what the channel is told about. A new choice starts with what somebody has to act on, such as
+  *Waits for a decision* and *Fails when it runs*.
+- **How much**: what is asked, by whom, where and until when, or **Only that there is a request**. Both link to the request when
+  `RAHDAR_PUBLIC_URL` is set, and neither has parameters or secrets.
+- **Environments** and **Clusters** limit what the channel hears. When a request also acts on another cluster, such as a copy of
+  messages, the channel hears only that there is a request. Requests for the whole installation, such as a change of roles, reach
+  only a channel without limits.
 
-- **`SUMMARY`** says what is asked, by whom, where and until when. **`MINIMAL`** says only that there is a request. Both
-  link to it when `RAHDAR_PUBLIC_URL` is set, and neither has parameters or secrets.
-- **`events`** are `REQUESTED`, `APPROVED`, `REJECTED`, `CANCELLED`, `EXPIRED`, `SUCCEEDED`, `FAILED`, `REFUSED` (approved, but not
-  run) and `OUTCOME_UNKNOWN`.
-- **`environmentIds` and `clusterIds`** limit what the channel hears. When a request also acts on another cluster, such as a
-  copy of messages, it hears the minimal text. Requests for the whole installation reach only a channel without limits.
-- It needs `alert:write`, and once approvals are on, a second person approves the change.
-- Maintenance does not hold these messages back.
-- **If a plugin decides about approvals and tells your channels itself**, nothing changes until you make a route. A new
-  route for a channel that the plugin has used in the last 30 days stays silent until the plugin is disabled. That is read
-  from the delivery log, so with a shorter alert history check `alsoToldBy` and `standsAsideFor` yourself. What the plugin
-  has not sent when you disable it is lost: look at its last deliveries first.
+It needs `alert:write`, and an approval policy for *Settings changes* holds it like any other. Maintenance does not hold these
+messages back. **Stop telling it…** ends it, and the channel keeps its alerts.
+
+**If a plugin decides about approvals and tells your channels itself**, nothing changes until you choose something here. A channel the
+plugin has used in the last 30 days then stays **Silent** until the plugin is disabled. That is read from the delivery log, so with a
+shorter alert history the channel may be told twice: check it yourself. What the plugin has not sent when you disable it is lost, so
+look at its last deliveries first.
+
+To automate it, use `/api/v1/approval-notice-routes` in the [REST API](./api.md).
 
 ## Test before you save
 

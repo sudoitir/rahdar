@@ -10,8 +10,10 @@ import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.rahdar.feature.routing.web.RoutingViews.RouteNodeCell;
 import io.github.sudoitir.rahdar.feature.routing.web.RoutingViews.RouteView;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
+import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnections;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerTarget;
@@ -215,6 +217,18 @@ class RoutingServiceTest extends PostgresIntegrationTest {
         RouteView row = diverts().data().get(0);
         assertThat(row.owner()).isEqualTo("MESSAGE_CAPTURE");
         assertThat(row.nativeAttributes()).containsEntry("captureSubscriptionId", subscription.toString());
+    }
+
+    @Test
+    void aNodeThatDidNotAnswerIsNamedBesideTheRoutesOfTheOthers() {
+        nodeHolds(nodeA, divert("audit", "ORDER.IN", "AUDIT.IN"));
+        when(settings.retroactiveDiverts(targets.get(nodeB)))
+                .thenThrow(BrokerConnectionException.of(BrokerConnectionException.Kind.UNREACHABLE));
+
+        PagedView<RouteView> page = diverts();
+
+        assertThat(page.data()).extracting(RouteView::name).containsExactly("audit");
+        assertThat(page.gaps()).containsExactly(ListGap.missing("node-b did not answer. Its routes are missing."));
     }
 
     /** "What touches this address" has to match either end, not only the name. */
