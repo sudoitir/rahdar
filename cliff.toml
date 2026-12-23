@@ -86,7 +86,7 @@ commit_preprocessors = [
 commit_parsers = [
   # CI's own release commits, and merge bubbles, describe no change.
   { message = '^[Rr]elease [0-9]{4}\.[0-9]{2}\.[0-9]+', skip = true },
-  { message = '^Merge (pull request|branch|remote-tracking)', skip = true },
+  { message = '^Merge (pull request|branch|remote-tracking|commit)', skip = true },
 
   { message = '^feat', group = "<!-- 0 -->Added" },
   { message = '^(perf|revert)', group = "<!-- 1 -->Changed" },

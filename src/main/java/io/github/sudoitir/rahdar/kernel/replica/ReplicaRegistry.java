@@ -58,12 +58,15 @@ public class ReplicaRegistry implements SmartLifecycle {
     /** This release holds changes for the approval policies, and keeps what they held (ADR-0298). */
     public static final String APPROVAL_POLICIES = "approval-policies";
 
+    /** This release deletes no audit record that a legal hold covers (ADR-0305). */
+    public static final String LEGAL_HOLDS = "legal-holds";
+
     /**
      * What this release does that an installation may not start to rely on while a replica of an older one runs. Each
      * replica records it, and a release that does not know the column records nothing, which says that it does none of
      * it. Names are only added.
      */
-    private static final List<String> CAPABILITIES = List.of(APPROVAL_POLICIES);
+    private static final List<String> CAPABILITIES = List.of(APPROVAL_POLICIES, LEGAL_HOLDS);
 
     private final UUID id = UUID.randomUUID();
     private final JdbcTemplate jdbc;

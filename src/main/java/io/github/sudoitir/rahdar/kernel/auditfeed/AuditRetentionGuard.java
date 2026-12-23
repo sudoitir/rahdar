@@ -13,16 +13,23 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.function.Function;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * What the audit purge must wait for and leave alone (ADR-0190). It does not delete the records a
  * receiver has not acknowledged until they are older than {@code audit.delivery.max-unacknowledged-age},
- * nor any record a plugin's retention hold covers. When it deletes records a receiver never
- * acknowledged, the receiver gets a gap.
+ * nor any record that a legal hold (ADR-0305) or a plugin's retention hold covers. When it deletes
+ * records a receiver never acknowledged, the receiver gets a gap.
+ *
+ * <p>Records are deleted only inside {@link #purging}, which takes turns with placing and releasing a legal
+ * hold: one that was placed before a batch commits is respected by it.
  */
 @Component
 @RequiredArgsConstructor
@@ -36,12 +43,24 @@ public class AuditRetentionGuard {
      *
      * @param floor the lowest position any receiver has acknowledged, null when there is no receiver
      * @param maxAgeCutoff records older than this are purged whether or not a receiver has them
-     * @param holds every record they cover is kept
+     * @param pluginHolds what plugins hold back
+     * @param legalHolds what the active legal holds cover
      */
-    public record Plan(AuditPosition floor, Instant maxAgeCutoff, List<AuditHold> holds) {
+    public record Plan(
+            AuditPosition floor, Instant maxAgeCutoff, List<AuditHold> pluginHolds, List<AuditHold> legalHolds) {
 
         public Plan {
-            holds = List.copyOf(holds);
+            pluginHolds = List.copyOf(pluginHolds);
+            legalHolds = List.copyOf(legalHolds);
+        }
+
+        /** Every record one of these covers is kept. */
+        public List<AuditHold> holds() {
+            return Stream.concat(pluginHolds.stream(), legalHolds.stream()).toList();
+        }
+
+        private Plan with(List<AuditHold> legalHoldsNow) {
+            return new Plan(floor, maxAgeCutoff, pluginHolds, legalHoldsNow);
         }
     }
 
@@ -53,27 +72,82 @@ public class AuditRetentionGuard {
     private final PluginCalls calls;
     private final SettingsService settings;
     private final Clock clock;
+    private final LegalHoldStore legalHolds;
+    private final HeldRecords heldRecords;
+    private final TransactionTemplate transactions;
 
     /**
-     * Asks every plugin that declares a retention hold, each call bounded by {@code audit.delivery.timeout}. A
-     * disabled one still counts, because it cannot say what it holds: only uninstalling it ends its holds.
+     * Reads the legal holds and asks every plugin that declares a retention hold, each call bounded by {@code
+     * audit.delivery.timeout}. A disabled one still counts, because it cannot say what it holds: only uninstalling it
+     * ends its holds.
      *
      * @throws AuditPurgeRefused when a declared plugin is disabled or not running on this replica, throws, times out or
-     *     names more than 200 holds
+     *     names more than 200 holds, or when the legal holds cannot be read
      */
     public Plan plan() {
         List<AuditHold> holds = new ArrayList<>();
-        for (Holder holder : jdbc.query(
+        for (Holder holder : holders()) {
+            holds.addAll(holdsOf(holder));
+        }
+        return new Plan(
+                floor(),
+                clock.instant().minus(settings.duration(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE)),
+                holds,
+                legalHolds());
+    }
+
+    /**
+     * How many active legal holds cover some of the time from {@code from} on and before {@code to}, whatever else they ask
+     * of a record.
+     *
+     * @throws AuditPurgeRefused when the legal holds cannot be read
+     */
+    public int legalHoldsOn(Instant from, Instant to) {
+        return (int) legalHolds().stream()
+                .filter(hold -> hold.from() == null || hold.from().isBefore(to))
+                .filter(hold -> hold.to() == null || !hold.to().isBefore(from))
+                .count();
+    }
+
+    /** Whether a plugin that may hold records back is installed, a disabled one included. It is not asked. */
+    public boolean pluginsMayHold() {
+        return !holders().isEmpty();
+    }
+
+    private List<Holder> holders() {
+        return jdbc.query(
                 """
                 SELECT id, status FROM plugin_install
                 WHERE status <> ? AND coalesce((descriptor->'audit'->>'retentionHold')::boolean, false)
                 ORDER BY id""",
                 (rs, i) -> new Holder(rs.getString(1), PluginInstallStatus.fromDbValue(rs.getString(2))),
-                PluginInstallStatus.UNINSTALLED.dbValue())) {
-            holds.addAll(holdsOf(holder));
+                PluginInstallStatus.UNINSTALLED.dbValue());
+    }
+
+    private List<AuditHold> legalHolds() {
+        try {
+            return legalHolds.active();
+        } catch (DataAccessException e) {
+            throw new AuditPurgeRefused("The legal holds could not be read, so nothing was purged", e);
         }
-        return new Plan(
-                floor(), clock.instant().minus(settings.duration(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE)), holds);
+    }
+
+    /** How many records older than {@code cutoff} stay because a hold of {@code plan} covers them. */
+    public HeldRecords.Count heldBack(Plan plan, Instant cutoff) {
+        return heldRecords.count(plan.holds(), cutoff);
+    }
+
+    /**
+     * Runs {@code batch}, which deletes records, in a transaction in which no legal hold can be placed or released. Keep
+     * it short: placing a hold waits for it, and is refused after some seconds.
+     *
+     * @param asked what {@link #plan} answered; {@code batch} gets it with the legal holds there are now
+     */
+    public <T> T purging(Plan asked, Function<Plan, T> batch) {
+        return transactions.execute(_ -> {
+            legalHolds.lock();
+            return batch.apply(asked.with(legalHolds()));
+        });
     }
 
     /** A plugin that is installed and declares a retention hold. */
@@ -130,13 +204,15 @@ public class AuditRetentionGuard {
     /**
      * Records that {@code purged} was removed: a gap for every receiver that had not acknowledged
      * some of it, and the time the trail is complete from. Joins the purge's transaction, so a
-     * record is never gone without its gap.
+     * record is never gone without its gap. It also tells the database that this release respects legal
+     * holds, without which the update of {@code audit_feed_state} is refused while there is one.
      */
     @Transactional
     public void recordPurged(List<Purged> purged) {
         if (purged.isEmpty()) {
             return;
         }
+        jdbc.query("SELECT set_config('rahdar.legal_holds', 'respected', true)", _ -> {});
         Instant newest =
                 purged.stream().map(Purged::ts).max(Comparator.naturalOrder()).orElseThrow();
         jdbc.update(

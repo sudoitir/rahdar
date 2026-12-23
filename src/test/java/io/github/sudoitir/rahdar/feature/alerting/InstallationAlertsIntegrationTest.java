@@ -116,7 +116,8 @@ class InstallationAlertsIntegrationTest extends PostgresIntegrationTest {
                 false,
                 mib < 0 ? null : new StoreUsage(0, mib * 1024 * 1024),
                 null,
-                null);
+                null,
+                List.of());
     }
 
     /** Stubs the lifecycle after the stores are built, since building one stubs its own mock. */

@@ -1,10 +1,17 @@
 package io.github.sudoitir.rahdar.kernel.lifecycle;
 
+import io.github.sudoitir.rahdar.kernel.auditfeed.HeldRecords;
+import io.github.sudoitir.rahdar.kernel.core.HeavyRequests;
+import io.github.sudoitir.rahdar.kernel.core.StatementTimeout;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.DetachedPartition;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
+import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.settings.SettingChange;
 import io.github.sudoitir.rahdar.kernel.settings.SettingDef;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,6 +33,7 @@ public class LifecycleService {
      * @param quotaTrims whether housekeeping removes the oldest data over the quota; {@code null} when the store can
      *     only warn
      * @param lastPurge {@code null} before the first purge
+     * @param detached tables that were partitions of the store's tables and are none now; nothing removes them
      */
     public record StoreState(
             RegisteredStore store,
@@ -35,7 +43,8 @@ public class LifecycleService {
             Boolean quotaTrims,
             StoreUsage usage,
             String usageError,
-            PurgeStatus.Last lastPurge) {
+            PurgeStatus.Last lastPurge,
+            List<DetachedPartition> detached) {
 
         /** Usage as a share of the quota, in percent; {@code null} without a quota or usage. */
         public Integer quotaUsedPercent() {
@@ -54,9 +63,23 @@ public class LifecycleService {
         }
     }
 
+    /**
+     * What a purge would remove.
+     *
+     * @param held how many old enough records stay because something holds them; {@code null} where nothing can
+     */
+    public record Preview(PurgeEstimate estimate, HeldRecords.Count held) {}
+
+    /** A preview counts the rows of whole partitions. */
+    private static final HeavyRequests.Endpoint PREVIEW =
+            new HeavyRequests.Endpoint("retention previews", 2, StatementTimeout.LONG, Integer.MAX_VALUE);
+
     private final LifecycleRegistry registry;
     private final SettingsService settings;
+    private final HeavyRequests heavy;
+    private final ActorResolver actors;
     private final PurgeStatus status;
+    private final PartitionDrops drops;
     private final Clock clock;
 
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.lifecycle.DataPermissions).DATA_READ)")
@@ -71,8 +94,10 @@ public class LifecycleService {
                 .map(store -> {
                     StoreUsage usage = null;
                     String error = null;
+                    List<DetachedPartition> detached = List.of();
                     try {
                         usage = store.call(ManagedStore::usage);
+                        detached = drops.detached(store.def().tables());
                     } catch (RuntimeException e) {
                         error = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
                     }
@@ -84,21 +109,27 @@ public class LifecycleService {
                             registry.quotaTrims(store.id()).orElse(null),
                             usage,
                             error,
-                            last.get(store.id()));
+                            last.get(store.id()),
+                            detached);
                 })
                 .toList();
     }
 
     /** What a purge with {@code retention} would remove now. Validated like a write; deletes nothing. */
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.lifecycle.DataPermissions).DATA_READ)")
-    public PurgeEstimate preview(String storeId, String retention) {
+    public Preview preview(String storeId, String retention) {
         RegisteredStore store = registry.require(storeId);
         settings.check(registry.key(storeId, LifecycleSettings.RETENTION), retention);
         if (SettingDef.FOREVER.equalsIgnoreCase(retention.trim())) {
-            return new PurgeEstimate(0, 0);
+            return new Preview(new PurgeEstimate(0, 0), null);
         }
-        Duration keep = Duration.parse(SettingsService.toIso(retention));
-        return store.call(s -> s.preview(clock.instant().minus(keep)));
+        Instant cutoff = clock.instant().minus(Duration.parse(SettingsService.toIso(retention)));
+        return heavy.run(
+                PREVIEW,
+                actors.resolve().displayName(),
+                _ -> store.store() instanceof HoldsBack holding
+                        ? holding.previewWithHeld(cutoff)
+                        : new Preview(store.call(s -> s.preview(cutoff)), null));
     }
 
     /**

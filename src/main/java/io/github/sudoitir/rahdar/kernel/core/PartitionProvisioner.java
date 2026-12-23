@@ -31,7 +31,11 @@ public interface PartitionProvisioner {
     /** Creates every missing partition for the current and coming periods. Idempotent. */
     void ensureAhead();
 
-    /** Creates the partition of {@code table} that holds {@code at}, which may be long past, when it is missing. */
+    /**
+     * Creates the partition of {@code table} that holds {@code at}, which may be long past, when it is missing. A table that
+     * has its name already, because it was taken out, becomes the partition again. Use it only for data that nobody would
+     * keep that way.
+     */
     void ensureFor(String table, Instant at);
 
     /** Runs {@code write}; when it finds no partition, creates the partitions and runs it once more. */

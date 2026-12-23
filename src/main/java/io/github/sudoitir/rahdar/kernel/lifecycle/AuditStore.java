@@ -1,28 +1,29 @@
 package io.github.sudoitir.rahdar.kernel.lifecycle;
 
-import io.github.sudoitir.rahdar.kernel.audit.AuditHold;
 import io.github.sudoitir.rahdar.kernel.audit.AuditPosition;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHoldSql;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditPurgeRefused;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditRetentionGuard;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditRetentionGuard.Plan;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditRetentionGuard.Purged;
 import io.github.sudoitir.rahdar.kernel.core.SqlIdentifier;
+import io.github.sudoitir.rahdar.kernel.core.StatementTimeout;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.Grain;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionDrops;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionInUseException;
 import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PartitionSpec;
-import java.sql.Array;
-import java.sql.Connection;
-import java.sql.SQLException;
+import io.github.sudoitir.rahdar.kernel.lifecycle.partition.PeriodHolds;
 import java.sql.Timestamp;
 import java.sql.Types;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.function.Function;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.PreparedStatementSetter;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The audit trail as a store. Kept forever unless an administrator sets a retention of at least 30
@@ -30,17 +31,26 @@ import org.springframework.transaction.support.TransactionTemplate;
  *
  * <p>Rows are deleted by {@code ts}, then spared what {@link AuditRetentionGuard} says to keep
  * (ADR-0190): a record a receiver has not acknowledged, until it is older than the longest
- * unacknowledged age, and every record a retention hold covers. Nothing references {@code audit_event} with a foreign
- * key (audit outlives what it names, ADR-0072), and {@code parent_id} has none either, so a parent
- * may go before its children without a constraint failing. The {@code PURGE_STORE} event of the
- * running purge is newer than any cutoff, so the purge never removes its own record.
+ * unacknowledged age, and every record a legal hold (ADR-0305) or a plugin's retention hold covers.
+ * Nothing references {@code audit_event} with a foreign key (audit outlives what it names, ADR-0072),
+ * and {@code parent_id} has none either, so a parent may go before its children without a constraint
+ * failing. The {@code PURGE_STORE} event of the running purge is newer than any cutoff, so the purge never
+ * removes its own record.
  *
  * <p>The table is partitioned by month (ADR-0193). A month that ended before the cutoff is dropped whole
  * when every row in it is eligible, which is far cheaper than deleting it; a month with one row that is
- * not (unacknowledged, or held) is purged row by row, so the gap records are written as they always were.
+ * not (unacknowledged, or held) is purged row by row, so the gap records are written as they always were. So
+ * is one that cannot be dropped because something reads the trail for long.
+ *
+ * <p>What to delete is looked up first. Then the guard keeps legal holds from being placed for as long as the
+ * deleting takes, and says which there are now.
+ *
+ * <p>It gives nothing up for a quota or for the size limit of the database (ADR-0291), so {@link #trimOldest},
+ * {@link #trimOldestBytes} and {@link #reclaimOrder} stay as they are.
  */
 @Component
-class AuditStore implements ManagedStore, HousekeepingContributor {
+@Slf4j
+class AuditStore implements ManagedStore, HousekeepingContributor, HoldsBack, PeriodHolds {
 
     private static final String TABLE = "audit_event";
 
@@ -57,38 +67,49 @@ class AuditStore implements ManagedStore, HousekeepingContributor {
 
     /**
      * Older than the cutoff, and either older than the longest a receiver is waited for, or acknowledged by every
-     * receiver (no floor, or at or below it), and covered by no hold. A hold is one row of the unnest: a null field
-     * matches anything, so a hold with no fields keeps everything and no holds keep nothing back.
+     * receiver (no floor, or at or below it), and covered by no hold.
      */
     private static final String ELIGIBLE = """
             e.ts < ?
               AND (e.ts < ? OR ? OR (e.pos_txid, e.pos_seq) <= (?::text::xid8, ?::bigint))
-              AND NOT EXISTS (
-                SELECT 1 FROM unnest(?::timestamptz[], ?::timestamptz[], ?::uuid[], ?::text[], ?::text[], ?::text[], ?::text[])
-                    AS h(f, t, c, u, a, tt, tn)
-                WHERE (h.f IS NULL OR e.ts >= h.f)
-                  AND (h.t IS NULL OR e.ts <= h.t)
-                  AND (h.c IS NULL OR e.cluster_id = h.c)
-                  AND (h.u IS NULL OR e.username = h.u)
-                  AND (h.a IS NULL OR e.action = h.a)
-                  AND (h.tt IS NULL OR e.target_type = h.tt)
-                  AND (h.tn IS NULL OR e.target_name = h.tn))""";
+              AND NOT
+            """ + AuditHoldSql.COVERED;
 
     private static final String COUNT = "SELECT count(*) FROM audit_event e WHERE " + ELIGIBLE;
 
-    private static final String DELETE = "DELETE FROM audit_event WHERE id IN (SELECT e.id FROM audit_event e WHERE "
-            + ELIGIBLE + " ORDER BY e.id LIMIT ?) RETURNING pos_txid::text, pos_seq, ts";
+    private static final String CANDIDATES =
+            "SELECT e.id FROM audit_event e WHERE " + ELIGIBLE + " ORDER BY e.id LIMIT ?";
+
+    /** The time says again that they are old, and keeps the newer months out of it. */
+    private static final String DELETE = "DELETE FROM audit_event e WHERE e.id = ANY (?) AND e.ts < ? AND NOT "
+            + AuditHoldSql.COVERED + " RETURNING e.pos_txid::text, e.pos_seq, e.ts";
+
+    /** After a month could not be dropped, nothing tries again for this long: the next purge is an hour away. */
+    private static final Duration DROP_AGAIN = Duration.ofMinutes(30);
 
     private final JdbcTemplate jdbc;
-    private final TransactionTemplate tx;
     private final AuditRetentionGuard guard;
     private final PartitionDrops drops;
 
-    AuditStore(JdbcTemplate jdbc, TransactionTemplate tx, AuditRetentionGuard guard, PartitionDrops drops) {
+    private volatile Instant noDropBefore = Instant.EPOCH;
+
+    /** The same for a month whose interrupted drop could not be settled. There is at most one at a time. */
+    private volatile Instant noSettlingBefore = Instant.EPOCH;
+
+    AuditStore(JdbcTemplate jdbc, AuditRetentionGuard guard, PartitionDrops drops) {
         this.jdbc = jdbc;
-        this.tx = tx;
         this.guard = guard;
         this.drops = drops;
+    }
+
+    @Override
+    public String table() {
+        return TABLE;
+    }
+
+    @Override
+    public Held on(Instant from, Instant to) {
+        return new Held(guard.legalHoldsOn(from, to), guard.pluginsMayHold());
     }
 
     @Override
@@ -109,31 +130,44 @@ class AuditStore implements ManagedStore, HousekeepingContributor {
 
     @Override
     public PurgeEstimate preview(Instant cutoff) {
-        Long rows = jdbc.query(COUNT, binder(cutoff, guard.plan(), null), rs -> rs.next() ? rs.getLong(1) : 0L);
+        return estimate(cutoff, guard.plan());
+    }
+
+    @Override
+    public LifecycleService.Preview previewWithHeld(Instant cutoff) {
+        Plan plan = guard.plan();
+        return new LifecycleService.Preview(estimate(cutoff, plan), guard.heldBack(plan, cutoff));
+    }
+
+    private PurgeEstimate estimate(Instant cutoff, Plan plan) {
+        Long rows = StatementTimeout.inLongTransaction(
+                jdbc, () -> jdbc.query(COUNT, binder(cutoff, plan, null), rs -> rs.next() ? rs.getLong(1) : 0L));
         StoreUsage usage = usage();
         long bytesPerRow = usage.rows() > 0 ? usage.bytes() / usage.rows() : 0;
         long n = rows == null ? 0 : rows;
         return new PurgeEstimate(n, n * bytesPerRow);
     }
 
-    /**
-     * Asks the guard before every batch, so a hold added meanwhile is respected, and refuses the
-     * whole run ({@link io.github.sudoitir.rahdar.kernel.auditfeed.AuditPurgeRefused}) when it cannot answer.
-     */
+    /** Asks the guard before every batch, and refuses the whole run ({@link AuditPurgeRefused}) when it cannot answer. */
     @Override
     public long purgeBatch(Instant cutoff, int limit) {
         Plan plan = guard.plan();
-        for (String partition : drops.expired(PARTITIONS, cutoff)) {
-            long dropped = dropIfWhollyEligible(partition, cutoff, plan);
-            if (dropped > 0) {
-                return dropped;
-            }
+        long dropped = dropMonth(cutoff, plan);
+        if (dropped > 0) {
+            return dropped;
         }
-        PreparedStatementSetter binder = binder(cutoff, plan, limit);
-        List<Purged> purged = tx.execute(status -> {
+        List<Long> candidates = jdbc.query(CANDIDATES, binder(cutoff, plan, limit), (rs, i) -> rs.getLong(1));
+        if (candidates.isEmpty()) {
+            return 0;
+        }
+        List<Purged> purged = guard.purging(plan, current -> {
             List<Purged> removed = jdbc.query(
                     DELETE,
-                    binder,
+                    ps -> {
+                        ps.setArray(1, ps.getConnection().createArrayOf("bigint", candidates.toArray()));
+                        ps.setTimestamp(2, Timestamp.from(cutoff));
+                        AuditHoldSql.bind(ps, 3, current.holds());
+                    },
                     (rs, i) -> new Purged(
                             new AuditPosition(Long.parseLong(rs.getString(1)), rs.getLong(2)),
                             rs.getTimestamp(3).toInstant()));
@@ -143,20 +177,74 @@ class AuditStore implements ManagedStore, HousekeepingContributor {
         return purged == null ? 0 : purged.size();
     }
 
+    /** Clears away one month, or one whose drop was interrupted; 0 when there is none, or none that can go now. */
+    private long dropMonth(Instant cutoff, Plan plan) {
+        if (Instant.now().isBefore(noDropBefore)) {
+            return 0;
+        }
+        try {
+            long dropped = settleInterrupted(cutoff, plan);
+            for (String partition : drops.expired(PARTITIONS, cutoff)) {
+                if (dropped > 0) {
+                    break;
+                }
+                dropped = dropIfWhollyEligible(partition, cutoff, plan);
+            }
+            return dropped;
+        } catch (PartitionInUseException e) {
+            // Each attempt makes everything that is audited wait, so it is not repeated with every batch.
+            noDropBefore = Instant.now().plus(DROP_AGAIN);
+            log.info("{}; its records are purged in batches meanwhile", e.getMessage());
+            return 0;
+        }
+    }
+
     /**
-     * Drops {@code partition} when every row in it is {@link #ELIGIBLE}, after recording the gaps for the
-     * rows a receiver had not acknowledged, exactly as the row purge would have. The gaps are committed
-     * before the drop, so a record is never gone without its gap.
+     * A month that an earlier release began to drop and did not finish. It has been out of every query since. One with a
+     * row that is not {@link #ELIGIBLE}, because of a hold for example, becomes a month of the trail again. Any other is
+     * dropped; its gaps were recorded when the drop began. When a legal hold was placed or released since it was looked
+     * through, it waits for the next batch or run. When it cannot be settled at all, the other months and the batches go on.
+     */
+    private long settleInterrupted(Instant cutoff, Plan plan) {
+        if (Instant.now().isBefore(noSettlingBefore)) {
+            return 0;
+        }
+        long dropped = 0;
+        for (String month : drops.interrupted(PARTITIONS)) {
+            try {
+                dropped += settle(month, cutoff, plan);
+            } catch (DataAccessException e) {
+                noSettlingBefore = Instant.now().plus(DROP_AGAIN);
+                log.warn("Could not settle the interrupted drop of {}; a later run tries again", month, e);
+            }
+        }
+        return dropped;
+    }
+
+    /** The rows that were dropped with {@code month}. */
+    private long settle(String month, Instant cutoff, Plan plan) {
+        if (keepsAny(month, cutoff, plan)) {
+            // It deletes nothing, so legal holds need not wait for it.
+            if (!drops.putBack(PARTITIONS, month)) {
+                noSettlingBefore = Instant.now().plus(DROP_AGAIN);
+            }
+            return 0;
+        }
+        long rows = count(month);
+        return unlessHoldsChanged(plan, () -> drops.dropWithin(PARTITIONS, month)) ? rows : 0;
+    }
+
+    /**
+     * Drops {@code partition} when every row in it is {@link #ELIGIBLE}, and records the gaps for the
+     * rows a receiver had not acknowledged, exactly as the row purge would have. Both happen in one
+     * transaction, so a record is never gone without its gap, and no gap is told for a record that is there.
+     * The rows are looked through before legal holds have to wait. When one was placed or released since, the
+     * month waits for the next batch.
      *
      * @return the rows dropped, counted: the purge is audited with this number. 0 when the partition was kept
      */
     private long dropIfWhollyEligible(String partition, Instant cutoff, Plan plan) {
-        // Names come from the catalog, not from a caller: see PartitionDrops.expired.
-        Boolean keep = jdbc.query(
-                "SELECT EXISTS (SELECT 1 FROM " + SqlIdentifier.quote(partition) + " e WHERE NOT (" + ELIGIBLE + "))",
-                binder(cutoff, plan, null),
-                rs -> rs.next() && rs.getBoolean(1));
-        if (Boolean.TRUE.equals(keep)) {
+        if (keepsAny(partition, cutoff, plan)) {
             return 0;
         }
         List<Purged> unacknowledged = plan.floor() == null ? List.of() : unacknowledged(partition, plan.floor());
@@ -171,9 +259,36 @@ class AuditStore implements ManagedStore, HousekeepingContributor {
             // Stands for the acknowledged rows: it moves "complete from" and is behind every cursor.
             purged.add(new Purged(plan.floor() == null ? AuditPosition.START : plan.floor(), newest));
         }
-        tx.executeWithoutResult(status -> guard.recordPurged(purged));
+        long rows = count(partition);
+        boolean dropped = unlessHoldsChanged(plan, () -> {
+            guard.recordPurged(purged);
+            drops.dropWithin(PARTITIONS, partition);
+        });
+        return dropped ? rows : 0;
+    }
+
+    /** Runs {@code change} while no legal hold can be placed, if they are still those of {@code plan}; whether it did. */
+    private boolean unlessHoldsChanged(Plan plan, Runnable change) {
+        return Boolean.TRUE.equals(guard.purging(plan, current -> {
+            if (!current.legalHolds().equals(plan.legalHolds())) {
+                return false;
+            }
+            change.run();
+            return true;
+        }));
+    }
+
+    /** Whether {@code partition} has a row that is not {@link #ELIGIBLE}. */
+    private boolean keepsAny(String partition, Instant cutoff, Plan plan) {
+        // Names come from the catalog, not from a caller: see PartitionDrops.
+        return Boolean.TRUE.equals(jdbc.query(
+                "SELECT EXISTS (SELECT 1 FROM " + SqlIdentifier.quote(partition) + " e WHERE NOT (" + ELIGIBLE + "))",
+                binder(cutoff, plan, null),
+                rs -> rs.next() && rs.getBoolean(1)));
+    }
+
+    private long count(String partition) {
         Long rows = jdbc.queryForObject("SELECT count(*) FROM " + SqlIdentifier.quote(partition), Long.class);
-        drops.drop(PARTITIONS, partition);
         return rows == null ? 0 : rows;
     }
 
@@ -189,13 +304,11 @@ class AuditStore implements ManagedStore, HousekeepingContributor {
     }
 
     /**
-     * Binds {@link #ELIGIBLE}: the cutoff, the longest an unacknowledged record is kept, the floor, and the holds as
-     * parallel arrays. Values are only ever bound, never written into the SQL.
+     * Binds {@link #ELIGIBLE}: the cutoff, the longest an unacknowledged record is kept, the floor, and the holds.
+     * Values are only ever bound, never written into the SQL.
      */
     private static PreparedStatementSetter binder(Instant cutoff, Plan plan, Integer limit) {
         return ps -> {
-            var connection = ps.getConnection();
-            List<AuditHold> holds = plan.holds();
             int i = 1;
             ps.setTimestamp(i++, Timestamp.from(cutoff));
             ps.setTimestamp(i++, Timestamp.from(plan.maxAgeCutoff()));
@@ -207,25 +320,10 @@ class AuditStore implements ManagedStore, HousekeepingContributor {
                 ps.setString(i++, Long.toString(plan.floor().txid()));
                 ps.setLong(i++, plan.floor().seq());
             }
-            ps.setArray(
-                    i++,
-                    array(connection, "timestamptz", holds, h -> h.from() == null ? null : Timestamp.from(h.from())));
-            ps.setArray(
-                    i++, array(connection, "timestamptz", holds, h -> h.to() == null ? null : Timestamp.from(h.to())));
-            ps.setArray(i++, array(connection, "uuid", holds, AuditHold::clusterId));
-            ps.setArray(i++, array(connection, "text", holds, AuditHold::username));
-            ps.setArray(i++, array(connection, "text", holds, AuditHold::action));
-            ps.setArray(i++, array(connection, "text", holds, AuditHold::targetType));
-            ps.setArray(i++, array(connection, "text", holds, AuditHold::targetName));
+            i = AuditHoldSql.bind(ps, i, plan.holds());
             if (limit != null) {
                 ps.setInt(i, limit);
             }
         };
-    }
-
-    private static Array array(
-            Connection connection, String type, List<AuditHold> holds, Function<AuditHold, Object> field)
-            throws SQLException {
-        return connection.createArrayOf(type, holds.stream().map(field).toArray());
     }
 }

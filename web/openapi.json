@@ -9888,6 +9888,430 @@
         }
       }
     },
+    "/api/v1/legal-holds" : {
+      "get" : {
+        "tags" : [ "Legal hold" ],
+        "operationId" : "legalHoldList",
+        "parameters" : [ {
+          "name" : "active",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LegalHoldPage"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "Legal hold" ],
+        "operationId" : "legalHoldPlace",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LegalHoldRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "201" : {
+            "description" : "Created",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PlacedLegalHoldView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/legal-holds/{id}/release" : {
+      "post" : {
+        "tags" : [ "Legal hold" ],
+        "operationId" : "legalHoldRelease",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        }, {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LegalHoldReleaseRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LegalHoldView"
+                }
+              }
+            }
+          },
+          "202" : {
+            "description" : "Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request.",
+            "headers" : {
+              "X-Rahdar-Held-Operation" : {
+                "description" : "The held operation's id, when the operation was held.",
+                "schema" : {
+                  "type" : "string",
+                  "format" : "uuid"
+                }
+              }
+            },
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldOutcome"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/legal-holds/preview" : {
+      "post" : {
+        "tags" : [ "Legal hold" ],
+        "operationId" : "legalHoldPreview",
+        "parameters" : [ {
+          "name" : "Idempotency-Key",
+          "in" : "header",
+          "description" : "Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs.",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 255,
+            "minLength" : 1
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LegalHoldRecords"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/HeldRecordsView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inbox/read" : {
       "post" : {
         "tags" : [ "Inbox" ],
@@ -31826,6 +32250,93 @@
         }
       }
     },
+    "/api/v1/legal-holds/{id}" : {
+      "get" : {
+        "tags" : [ "Legal hold" ],
+        "operationId" : "legalHoldGet",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/LegalHoldView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/inbox" : {
       "get" : {
         "tags" : [ "Inbox" ],
@@ -48943,6 +49454,134 @@
         },
         "required" : [ "display", "effect", "etag", "outcome", "reversible", "summary", "traits", "type", "typeVersion" ]
       },
+      "LegalHoldRecords" : {
+        "type" : "object",
+        "description" : "Which audit records a hold covers: those that match everything that is set. Set at least one.",
+        "properties" : {
+          "from" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "The earliest time, inclusive."
+          },
+          "to" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "The latest time, inclusive. Without it, future records are held too."
+          },
+          "clusterId" : {
+            "type" : [ "string", "null" ],
+            "format" : "uuid"
+          },
+          "username" : {
+            "type" : [ "string", "null" ],
+            "description" : "Who acted, also with an API token. When no record has this spelling, that of the account is used."
+          },
+          "action" : {
+            "type" : [ "string", "null" ]
+          },
+          "targetType" : {
+            "type" : [ "string", "null" ]
+          },
+          "targetName" : {
+            "type" : [ "string", "null" ],
+            "description" : "Exactly as recorded, spaces included."
+          }
+        }
+      },
+      "LegalHoldRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "description" : "Why, up to 1000 characters. Shown to whoever may place and release holds, and to whoever decides about a release."
+          },
+          "records" : {
+            "$ref" : "#/components/schemas/LegalHoldRecords"
+          }
+        },
+        "required" : [ "reason", "records" ]
+      },
+      "HeldRecordsView" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "atLeast" : {
+            "type" : "boolean",
+            "description" : "Counting stopped early, so there are at least this many."
+          }
+        },
+        "required" : [ "atLeast", "rows" ]
+      },
+      "LegalHoldView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "string",
+            "format" : "uuid"
+          },
+          "active" : {
+            "type" : "boolean"
+          },
+          "reason" : {
+            "type" : "string"
+          },
+          "records" : {
+            "$ref" : "#/components/schemas/LegalHoldRecords"
+          },
+          "clusterName" : {
+            "type" : [ "string", "null" ],
+            "description" : "What the cluster was called when the hold was placed."
+          },
+          "placedBy" : {
+            "type" : "string"
+          },
+          "placedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "releasedBy" : {
+            "type" : [ "string", "null" ]
+          },
+          "releasedAt" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "releaseReason" : {
+            "type" : [ "string", "null" ]
+          }
+        },
+        "required" : [ "active", "id", "placedAt", "placedBy", "reason", "records" ]
+      },
+      "PlacedLegalHoldView" : {
+        "type" : "object",
+        "properties" : {
+          "hold" : {
+            "$ref" : "#/components/schemas/LegalHoldView"
+          },
+          "covers" : {
+            "anyOf" : [ {
+              "$ref" : "#/components/schemas/HeldRecordsView"
+            }, {
+              "type" : "null"
+            } ],
+            "description" : "How many records the hold covers now; null when they could not be counted."
+          }
+        },
+        "required" : [ "hold" ]
+      },
+      "LegalHoldReleaseRequest" : {
+        "type" : "object",
+        "properties" : {
+          "reason" : {
+            "type" : "string",
+            "description" : "Why it is released, up to 1000 characters."
+          }
+        },
+        "required" : [ "reason" ]
+      },
       "ReadRequest" : {
         "type" : "object",
         "properties" : {
@@ -49333,9 +49972,18 @@
           "bytes" : {
             "type" : "integer",
             "format" : "int64"
+          },
+          "heldRows" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "How many records are old enough and stay because a hold covers them; null when nothing can hold records of this store."
+          },
+          "heldRowsAtLeast" : {
+            "type" : "boolean",
+            "description" : "Counting heldRows stopped early, so there are at least that many."
           }
         },
-        "required" : [ "bytes", "rows" ]
+        "required" : [ "bytes", "heldRowsAtLeast", "rows" ]
       },
       "ActiveMqConnection" : {
         "type" : "object",
@@ -58742,6 +59390,44 @@
         },
         "required" : [ "contract", "features", "identityProviders", "permissionCatalogue", "safeMode", "version" ]
       },
+      "LegalHoldPage" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LegalHoldView"
+            }
+          },
+          "pageSize" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasNext" : {
+            "type" : "boolean"
+          },
+          "next" : {
+            "type" : [ "string", "null" ],
+            "description" : "Pass as `cursor` for the page that follows; null on the last page."
+          },
+          "active" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many holds are active, whatever the page shows."
+          },
+          "maxActive" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many may be active at once."
+          },
+          "instancesWithoutHolds" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many running instances have an older release that does not know legal holds. The first hold cannot be placed until there is none. While a hold is active, they delete nothing from the audit trail."
+          }
+        },
+        "required" : [ "active", "data", "hasNext", "instancesWithoutHolds", "maxActive", "pageSize" ]
+      },
       "CursorPageItemView" : {
         "type" : "object",
         "properties" : {
@@ -60144,6 +60830,29 @@
         },
         "required" : [ "contractVersion", "database", "java", "os", "rahdarVersion" ]
       },
+      "DetachedPartitionView" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "bytes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Its size on disk, indexes included."
+          },
+          "legalHolds" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "How many active legal holds cover some of its time. Keep the table while there is one."
+          },
+          "removeStatement" : {
+            "type" : [ "string", "null" ],
+            "description" : "The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal hold covers some of its time, or a plugin is installed that may hold its records."
+          }
+        },
+        "required" : [ "bytes", "legalHolds", "name" ]
+      },
       "StoreView" : {
         "type" : "object",
         "properties" : {
@@ -60216,9 +60925,16 @@
           },
           "lastPurgeError" : {
             "type" : "string"
+          },
+          "detachedPartitions" : {
+            "type" : "array",
+            "description" : "Tables that were partitions of this store and are none now. Nothing shows their data or removes them.",
+            "items" : {
+              "$ref" : "#/components/schemas/DetachedPartitionView"
+            }
           }
         },
-        "required" : [ "defaultRetention", "id", "label", "maxRetention", "minRetention", "overWarning", "quota", "quotaUnit", "quotaWarnPercent", "retention", "source", "tables" ]
+        "required" : [ "defaultRetention", "detachedPartitions", "id", "label", "maxRetention", "minRetention", "overWarning", "quota", "quotaUnit", "quotaWarnPercent", "retention", "source", "tables" ]
       },
       "StoresResponse" : {
         "type" : "object",

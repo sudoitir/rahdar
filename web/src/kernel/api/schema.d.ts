@@ -852,6 +852,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/legal-holds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["legalHoldList"];
+        put?: never;
+        post: operations["legalHoldPlace"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/legal-holds/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["legalHoldRelease"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/legal-holds/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["legalHoldPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/inbox/read": {
         parameters: {
             query?: never;
@@ -3500,6 +3548,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["manifest"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/legal-holds/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["legalHoldGet"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7032,6 +7096,63 @@ export interface components {
              */
             cancelsRequests?: number | null;
         };
+        /** @description Which audit records a hold covers: those that match everything that is set. Set at least one. */
+        LegalHoldRecords: {
+            /**
+             * Format: date-time
+             * @description The earliest time, inclusive.
+             */
+            from?: string | null;
+            /**
+             * Format: date-time
+             * @description The latest time, inclusive. Without it, future records are held too.
+             */
+            to?: string | null;
+            /** Format: uuid */
+            clusterId?: string | null;
+            /** @description Who acted, also with an API token. When no record has this spelling, that of the account is used. */
+            username?: string | null;
+            action?: string | null;
+            targetType?: string | null;
+            /** @description Exactly as recorded, spaces included. */
+            targetName?: string | null;
+        };
+        LegalHoldRequest: {
+            /** @description Why, up to 1000 characters. Shown to whoever may place and release holds, and to whoever decides about a release. */
+            reason: string;
+            records: components["schemas"]["LegalHoldRecords"];
+        };
+        HeldRecordsView: {
+            /** Format: int64 */
+            rows: number;
+            /** @description Counting stopped early, so there are at least this many. */
+            atLeast: boolean;
+        };
+        LegalHoldView: {
+            /** Format: uuid */
+            id: string;
+            active: boolean;
+            reason: string;
+            records: components["schemas"]["LegalHoldRecords"];
+            /** @description What the cluster was called when the hold was placed. */
+            clusterName?: string | null;
+            placedBy: string;
+            /** Format: date-time */
+            placedAt: string;
+            releasedBy?: string | null;
+            /** Format: date-time */
+            releasedAt?: string | null;
+            releaseReason?: string | null;
+        };
+        PlacedLegalHoldView: {
+            hold: components["schemas"]["LegalHoldView"];
+            /** @description How many records the hold covers now; null when they could not be counted. */
+            covers?: components["schemas"]["HeldRecordsView"] | null;
+        };
+        LegalHoldReleaseRequest: {
+            /** @description Why it is released, up to 1000 characters. */
+            reason: string;
+        };
         ReadRequest: {
             /** @description The notices to mark read. Exactly one of ids and upTo. */
             ids?: number[] | null;
@@ -7201,6 +7322,13 @@ export interface components {
             rows: number;
             /** Format: int64 */
             bytes: number;
+            /**
+             * Format: int64
+             * @description How many records are old enough and stay because a hold covers them; null when nothing can hold records of this store.
+             */
+            heldRows?: number | null;
+            /** @description Counting heldRows stopped early, so there are at least that many. */
+            heldRowsAtLeast: boolean;
         };
         ActiveMqConnection: {
             /**
@@ -11061,6 +11189,29 @@ export interface components {
             /** @description The running release as CalVer; null for a nightly, snapshot or local build. */
             productVersion?: string | null;
         };
+        LegalHoldPage: {
+            data: components["schemas"]["LegalHoldView"][];
+            /** Format: int32 */
+            pageSize: number;
+            hasNext: boolean;
+            /** @description Pass as `cursor` for the page that follows; null on the last page. */
+            next?: string | null;
+            /**
+             * Format: int32
+             * @description How many holds are active, whatever the page shows.
+             */
+            active: number;
+            /**
+             * Format: int32
+             * @description How many may be active at once.
+             */
+            maxActive: number;
+            /**
+             * Format: int32
+             * @description How many running instances have an older release that does not know legal holds. The first hold cannot be placed until there is none. While a hold is active, they delete nothing from the audit trail.
+             */
+            instancesWithoutHolds: number;
+        };
         CursorPageItemView: {
             data: components["schemas"]["ItemView"][];
             /** Format: int32 */
@@ -11715,6 +11866,21 @@ export interface components {
             os: string;
             database: string;
         };
+        DetachedPartitionView: {
+            name: string;
+            /**
+             * Format: int64
+             * @description Its size on disk, indexes included.
+             */
+            bytes: number;
+            /**
+             * Format: int32
+             * @description How many active legal holds cover some of its time. Keep the table while there is one.
+             */
+            legalHolds: number;
+            /** @description The SQL statement that removes it, for whoever knows that nobody needs it. Null while a legal hold covers some of its time, or a plugin is installed that may hold its records. */
+            removeStatement?: string | null;
+        };
         StoreView: {
             id: string;
             label: string;
@@ -11743,6 +11909,8 @@ export interface components {
             /** Format: int64 */
             lastPurged?: number;
             lastPurgeError?: string;
+            /** @description Tables that were partitions of this store and are none now. Nothing shows their data or removes them. */
+            detachedPartitions: components["schemas"]["DetachedPartitionView"][];
         };
         StoresResponse: {
             stores: components["schemas"]["StoreView"][];
@@ -20691,6 +20859,264 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["OperationPlanView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    legalHoldList: {
+        parameters: {
+            query?: {
+                active?: boolean;
+                cursor?: string;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LegalHoldPage"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    legalHoldPlace: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalHoldRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PlacedLegalHoldView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    legalHoldRelease: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalHoldReleaseRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LegalHoldView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    legalHoldPreview: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LegalHoldRecords"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["HeldRecordsView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -33632,6 +34058,63 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["ManifestView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    legalHoldGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["LegalHoldView"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
