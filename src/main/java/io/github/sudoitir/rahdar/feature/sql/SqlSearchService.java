@@ -83,6 +83,11 @@ public class SqlSearchService {
         }
         if (plan.verdict() == EstatePlan.Verdict.OVER_BUDGET) {
             throw new CostRefusedException(
+                    plan.marks().stream()
+                            .filter(m -> QueryPlanner.OVER_BUDGET.equals(m.code()))
+                            .map(QueryMark::message)
+                            .findFirst()
+                            .orElse("This search reads more than one search may."),
                     plan.estimate().messages() == null ? 0 : plan.estimate().messages(),
                     plan.budget().costCeiling(),
                     plan.fixes().isEmpty()
