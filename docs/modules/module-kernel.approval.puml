@@ -56,7 +56,7 @@ Rel(RahdarApplication.RahdarApplication.Auditlog, RahdarApplication.RahdarApplic
 Rel(RahdarApplication.RahdarApplication.Auditlog, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Approvalgatecontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Auditlog, "uses", $techn="", $tags="", $link="")
-Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Core, "depends on", $techn="", $tags="", $link="")
+Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Core, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Plugincontract, "depends on", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Scheduledjobs, "uses", $techn="", $tags="", $link="")
 Rel(RahdarApplication.RahdarApplication.Datalifecycle, RahdarApplication.RahdarApplication.Security, "uses", $techn="", $tags="", $link="")

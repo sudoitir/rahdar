@@ -12,7 +12,7 @@
 _Others_
 
 * `i.g.s.r.k.l.ManagedStore`, `i.g.s.r.k.l.HousekeepingContributor` (via `i.g.s.r.k.l.AccessChangeLogStore`)
-* `i.g.s.r.k.l.ManagedStore`, `i.g.s.r.k.l.HousekeepingContributor` (via `i.g.s.r.k.l.AuditStore`)
+* `i.g.s.r.k.l.ManagedStore`, `i.g.s.r.k.l.HousekeepingContributor`, `i.g.s.r.k.l.HoldsBack` (via `i.g.s.r.k.l.AuditStore`)
 * `i.g.s.r.k.l.DatabaseLimit`
 * `i.g.s.r.k.l.ManagedStore`, `i.g.s.r.k.l.HousekeepingContributor` (via `i.g.s.r.k.l.ExpiredSessionStore`)
 * `i.g.s.r.k.l.HousekeepingContributor` (via `i.g.s.r.k.l.ExpiringTables`)
@@ -32,4 +32,5 @@ _Others_
 * `i.g.s.r.k.a.AuditService` (in Audit log)
 * `i.g.s.r.k.j.JobRunner` (in Scheduled jobs)
 * `i.g.s.r.k.s.ActorResolver` (in Security)
+* `i.g.s.r.k.c.HeavyRequests` (in Core)
 |===
