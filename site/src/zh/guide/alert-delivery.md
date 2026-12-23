@@ -64,18 +64,17 @@ description: "把 broker 告警发送到 Slack、Microsoft Teams、PagerDuty、�
 
 ## 审批请求 {#approval-requests}
 
-渠道也可以接收[审批](./approvals.md)请求的通知：请求发起、批准、拒绝、取消或过期，以及最终结果。用 `PUT /api/v1/approval-notice-routes/{channelId}` 为每个渠道设置，渠道 id 可从 `GET /api/v1/channels` 获取：
+渠道也可以接收[审批](./approvals.md)请求的通知：请求发起、批准、拒绝、取消或过期，以及最终结果。打开 **Settings → Approval notices**，点击渠道旁边的 **Choose…**：
 
-```json
-{ "events": ["REQUESTED", "EXPIRED", "FAILED"], "content": "SUMMARY", "clusterIds": [] }
-```
+- **When a request**：渠道会收到哪些通知。新设置默认选中需要有人处理的情况，例如 *Waits for a decision* 和 *Fails when it runs*。
+- **How much**：写明请求的内容、发起人、位置和截止时间，或者只说明有一个请求（**Only that there is a request**）。设置了 `RAHDAR_PUBLIC_URL` 时，两者都带有请求的链接，也都不包含参数或密钥。
+- **Environments** 和 **Clusters** 限制渠道能收到哪些请求。如果请求还涉及其他集群，例如复制消息，渠道只会得知有一个请求。针对整个安装的请求，例如修改角色，只发送到没有限制的渠道。
 
-- **`SUMMARY`** 写明请求的内容、发起人、位置和截止时间。**`MINIMAL`** 只说明有一个请求。设置了 `RAHDAR_PUBLIC_URL` 时，两者都带有请求的链接，也都不包含参数或密钥。
-- **`events`** 可以是 `REQUESTED`、`APPROVED`、`REJECTED`、`CANCELLED`、`EXPIRED`、`SUCCEEDED`、`FAILED`、`REFUSED`（已批准但没有执行）和 `OUTCOME_UNKNOWN`。
-- **`environmentIds` 和 `clusterIds`** 限制渠道能收到哪些请求。如果请求还涉及其他集群，例如复制消息，渠道只会收到简短的通知。针对整个安装的请求只发送到没有限制的渠道。
-- 需要 `alert:write`；开启审批后，这项修改本身也要由第二个人批准。
-- 维护期间不会暂停这些通知。
-- **如果由插件负责审批，并且它自己会通知渠道**，在你设置之前什么都不会变。对于插件最近 30 天内用过的渠道，新的设置会保持静默，直到插件停用。这是根据投递日志判断的，所以如果告警历史保留得更短，请自行检查 `alsoToldBy` 和 `standsAsideFor`。停用插件时它还没有发送的通知会丢失，请先查看它最近的投递。
+需要 `alert:write`；覆盖 *Settings changes* 的审批策略也会照常挂起这项修改。维护期间不会暂停这些通知。点击 **Stop telling it…** 可以停止通知，渠道的告警不受影响。
+
+**如果由插件负责审批，并且它自己会通知渠道**，在你设置之前什么都不会变。对于插件最近 30 天内用过的渠道，设置之后会显示为 **Silent**，直到插件停用。这是根据投递日志判断的，所以如果告警历史保留得更短，渠道可能会收到两次通知，请自行检查。停用插件时它还没有发送的通知会丢失，请先查看它最近的投递。
+
+如需自动化，请使用 [REST API](./api.md) 中的 `/api/v1/approval-notice-routes`。
 
 ## 保存前先测试 {#test-before-you-save}
 

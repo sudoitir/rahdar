@@ -34,7 +34,7 @@ Rahdar 可以把一项变更挂起，等第二个人批准后再执行，例如�
 | --- | --- |
 | **What to hold** | 按 **Kinds of change** 选（见下文），或按 **Single actions** 选，例如 *Purge a queue or subscription*、*Reset the offsets of a group* |
 | **Environments**、**Clusters** | 适用范围，留空表示全部。两项都填时，集群必须属于所选环境之一 |
-| **From this many messages** | 低于这个数量的变更直接执行。只统计消息和记录 |
+| **From this many messages** | 低于这个数量的变更直接执行。只统计消息和记录；批量执行统计的是队列，所以始终会挂起 |
 | **May grow by** | 执行时的影响范围最多可以比批准时多出多少。设为 10% 时，按 10,000 条消息批准的清空操作最多可以清空 11,000 条 |
 | **Waits at most** | 请求多久后过期，从 1 分钟到 30 天 |
 | **Approving needs a second factor** | 只有登录 Rahdar 时使用了第二因素的人才能批准 |
@@ -46,7 +46,7 @@ Rahdar 可以把一项变更挂起，等第二个人批准后再执行，例如�
 - **Access changes**：用户、角色、团队、API 密钥、插件和集群连接。
 - **Settings changes**：设置、告警规则、通知渠道和 broker 配置。
 - **Bulk changes**：批量执行，以及一次关闭大量连接。
-- **Changes to approvals**：只要存在任何策略就会被挂起，最多等待一天。只有想要求得更严格，例如需要第二因素时，才需要选它。
+- **Changes to approvals**：只要存在任何策略就始终会挂起，最多等待一天，影响范围也不允许增长。只有想要求得更严格时才需要选它：缩短等待时间，或要求第二因素。策略无法放宽这条规则。
 
 三个例子：
 
@@ -107,27 +107,21 @@ Rahdar 可以把一项变更挂起，等第二个人批准后再执行，例如�
 
 ## 通知到渠道 {#tell-a-channel}
 
-审批人总会在收件箱里收到提醒。如果还想通知 Slack、Teams、邮件或 webhook，请参见[告警投递](./alert-delivery.md#approval-requests)。
+审批人总会在收件箱里收到提醒。如果还想通知 Slack、Teams、邮件或 webhook，请打开 **Settings → Approval notices**，说明见[告警投递](./alert-delivery.md#approval-requests)。
 
 ## 从审批插件迁移过来 {#move-from-a-plugin}
 
 由插件负责审批期间，Rahdar 自带的策略不会挂起任何变更。迁移时，插件的策略先移交过来等待；插件一停用，就由 Rahdar 接手。中间不会出现无人把关的时刻。
 
 1. 升级所有 Rahdar 实例。
-2. 把策略移交过来。支持移交的插件会自己完成：更新插件，并按它的文档操作。否则，请把策略写成[策略文件](https://github.com/sudoitir/rahdar/blob/main/docs/approval-policies-file.md)再导入，第一次请带上 `?dryRun=true`：
-
-   ```bash
-   curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-     -d @import.json "https://rahdar.example.com/api/v1/approval-policies/import?dryRun=true"
-   ```
-
+2. 把策略移交过来。支持移交的插件会自己完成：更新插件，并按它的文档操作。否则，请把策略写成[策略文件](https://github.com/sudoitir/rahdar/blob/main/docs/approval-policies-file.md)，然后打开 **Administration → Approvals**，点击 **Import from a file** 并选择该文件。页面会显示每条策略、每个角色和每个渠道会怎样，在你确认之前什么都不会改变。之后，这些策略会在 **Waiting to take over** 下等待。
 3. 处理完未决的请求。切换时仍未处理的请求会被取消，发起人会收到通知。
 4. 在 **Administration → Plugins** 中打开该插件，点击 **Disable**。对话框会列出之后由哪些策略负责、哪些没有移交成功，以及有什么阻碍，还会说明有多少角色得到或失去批准的权限，以及之后哪些渠道会收到请求通知。如果有些变更现在会挂起、之后却不会，就会出现 **Let changes run without approval**：勾选之前请先看清原因。停用插件本身也可能需要第二个人批准。
 5. 检查 **Administration → Approvals**。
 
-导入需要 `approval:manage`；由于会改动角色，还需要 `user:admin`：在插件中可以批准的角色会得到 `approval:decide`。策略的历史会保留。移交之后又在插件里做的修改不会带过来，除非插件再次移交。
+导入需要 `approval:manage`；如果会改动角色，还需要 `user:admin`：在插件中可以批准的角色会得到 `approval:decide`。策略的历史会保留。移交之后又在插件里做的修改不会带过来，除非插件再次移交。
 
-如果想在切换前放弃，请发送 `DELETE /api/v1/approval-policies/hand-over`。
+如果想在切换前放弃，请点击 **Waiting to take over** 旁边的 **Withdraw…**。等待中的策略会被丢弃，角色因此得到的权限也会收回。
 
 ## 退回 {#go-back}
 
@@ -136,3 +130,9 @@ Rahdar 可以把一项变更挂起，等第二个人批准后再执行，例如�
 **退回旧版 Rahdar：** 请在退回**之前**启用插件。旧版本不认识内置策略，没有插件时会不经审批直接执行所有变更。
 
 **不再使用审批：** 删除最后一条策略。这一操作需要第二个人批准，未处理的请求会被取消。
+
+## 复制策略或自动化 {#copy-or-automate}
+
+**Administration → Approvals** 中的 **Export** 会保存所有策略及其历史，**Import from a file** 可以读取这个文件，也可以在另一个安装中导入。策略用 id 指定环境和集群，所以导入后请检查 **Where**。已有策略时，导入需要第二个人批准。
+
+脚本可以通过 [REST API](./api.md) 完成同样的操作：`GET /api/v1/approval-policies/export` 和 `POST /api/v1/approval-policies/import`，后者带上 `?dryRun=true` 时只说明会发生什么。所有字段见[文件格式](https://github.com/sudoitir/rahdar/blob/main/docs/approval-policies-file.md)。

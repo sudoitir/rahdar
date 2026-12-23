@@ -41,7 +41,7 @@ is itself held for a second person, and so is deleting one.
 | --- | --- |
 | **What to hold** | **Kinds of change**, listed below, or **Single actions**, such as *Purge a queue or subscription* or *Reset the offsets of a group* |
 | **Environments**, **Clusters** | Where. Empty means everywhere. With both set, the cluster has to be in one of the environments |
-| **From this many messages** | Smaller changes run at once. It counts messages and records only |
+| **From this many messages** | Smaller changes run at once. It counts messages and records only: a bulk run counts queues, so it is always held |
 | **May grow by** | How much more than approved the change may affect when it runs. With 10%, a purge approved at 10,000 messages runs up to 11,000 |
 | **Waits at most** | When the request expires, from a minute to 30 days |
 | **Approving needs a second factor** | Only somebody who signed in to Rahdar with one can approve |
@@ -53,8 +53,8 @@ The kinds:
 - **Access changes**: users, roles, teams, API keys, plugins and cluster connections.
 - **Settings changes**: settings, alert rules, notification channels and broker configuration.
 - **Bulk changes**: bulk runs, and closing many connections at once.
-- **Changes to approvals**: held as soon as there is any policy, for a day at most. Choose it only to ask for more, such as a
-  second factor.
+- **Changes to approvals**: always held once there is a policy, for a day at most, and they may not grow. Choose it only to ask
+  for more: a shorter wait or a second factor. A policy cannot loosen this.
 
 Three examples:
 
@@ -126,8 +126,8 @@ asked to and cancels open requests. Upgrade or stop it. The first policy cannot 
 
 ## Tell a channel {#tell-a-channel}
 
-Approvers always get an inbox item. To tell Slack, Teams, email or a webhook too, see
-[Alert delivery](./alert-delivery.md#approval-requests).
+Approvers always get an inbox item. To tell Slack, Teams, email or a webhook too, open
+**Settings → Approval notices**: see [Alert delivery](./alert-delivery.md#approval-requests).
 
 ## Move from an approval plugin {#move-from-a-plugin}
 
@@ -136,14 +136,9 @@ wait, and Rahdar decides from the moment the plugin is disabled. At no moment is
 
 1. Upgrade every Rahdar instance.
 2. Get the policies across. A plugin that supports it hands them over itself: update it and follow its documentation. Otherwise
-   write them into a [policy file](https://github.com/sudoitir/rahdar/blob/main/docs/approval-policies-file.md) and import it, first with
-   `?dryRun=true`:
-
-   ```bash
-   curl -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
-     -d @import.json "https://rahdar.example.com/api/v1/approval-policies/import?dryRun=true"
-   ```
-
+   write them into a [policy file](https://github.com/sudoitir/rahdar/blob/main/docs/approval-policies-file.md). Then open
+   **Administration → Approvals**, choose **Import from a file** and choose the file. The page shows what happens to each policy, role and
+   channel, and nothing changes until you confirm. The policies then wait under **Waiting to take over**.
 3. Decide the open requests. Those still open at the switch are cancelled, and their requesters are told.
 4. Open the plugin under **Administration → Plugins** and choose **Disable**. The dialog names the policies that decide afterwards,
    those that were not taken over, and what is in the way. It also says how many roles gain or lose the right to approve, and which
@@ -151,11 +146,12 @@ wait, and Rahdar decides from the moment the plugin is disabled. At no moment is
    today would not be: read why before you tick it. Disabling the plugin can itself need a second person.
 5. Check **Administration → Approvals**.
 
-The import needs `approval:manage`, and `user:admin` because it changes roles: those that let people approve in the plugin get
-`approval:decide`. Policies keep their history. What you change in the plugin after the
-hand-over is not taken, unless it hands over again.
+The import needs `approval:manage`. It needs `user:admin` too when it changes roles: those that let people approve in the plugin get
+`approval:decide`. Policies keep their history. What you change in the plugin after the hand-over is not taken, unless it
+hands over again.
 
-To give up before the switch, send `DELETE /api/v1/approval-policies/hand-over`.
+To give up before the switch, choose **Withdraw…** beside **Waiting to take over**. The policies that waited are forgotten, and roles
+lose what they got for them.
 
 ## Go back {#go-back}
 
@@ -166,3 +162,13 @@ not passed to the plugin.
 a plugin it runs every change without approval.
 
 **To no approvals:** delete the last policy. A second person approves that, and open requests are cancelled.
+
+## Copy policies or automate {#copy-or-automate}
+
+**Export** under **Administration → Approvals** saves every policy with its history, and **Import from a file** reads it, also in another
+installation. A policy names environments and clusters by their ids, so check **Where** there. Once there is a policy, a second
+person approves the import.
+
+Scripts can do the same through the [REST API](./api.md): `GET /api/v1/approval-policies/export` and
+`POST /api/v1/approval-policies/import`, which says what would happen with `?dryRun=true`. The
+[file format](https://github.com/sudoitir/rahdar/blob/main/docs/approval-policies-file.md) has every field.
