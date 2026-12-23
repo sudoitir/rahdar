@@ -52,6 +52,11 @@ public interface LogBounds extends SystemExtension {
     record Ends(
             @Nullable String id, List<Long> ends, @Nullable Boolean compacted) {}
 
+    /** Whether the system's destinations are logs that {@link #ends} lists, rather than some of its queues being one. */
+    default boolean listsEnds() {
+        return false;
+    }
+
     /**
      * The ends of every partitioned log of the cluster that the account may see, by the log's name, in as few requests as
      * the system allows. Empty for a system that cannot list them together.

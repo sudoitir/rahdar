@@ -98,4 +98,23 @@ class UnusedRulesTest {
                 .as("a reader that is not known")
                 .isEqualTo(Verdict.NOT_KNOWN);
     }
+
+    @Test
+    void aNameSaysThatDeadLettersGoThere() {
+        assertThat(List.of(
+                        "DLQ",
+                        "DLQ.qa.orders",
+                        "EXPIRY.orders",
+                        "ExpiryQueue",
+                        "orders.DLT",
+                        "orders_dlq",
+                        "orders-dlq2",
+                        "orders.dead-letter",
+                        "ActiveMQ.DLQ",
+                        "%2F/orders.dlq",
+                        "DeadLetterQueue"))
+                .allMatch(UnusedRules::namedForDeadLetters);
+        assertThat(List.of("orders", "deadline.reminders", "expirydates", "adlqx", "dltools"))
+                .noneMatch(UnusedRules::namedForDeadLetters);
+    }
 }

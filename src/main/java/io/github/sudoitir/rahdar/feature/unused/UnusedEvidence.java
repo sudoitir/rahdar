@@ -23,7 +23,7 @@ import org.jspecify.annotations.Nullable;
  *
  * @param uses what the stored history says of each subscription, those that are gone included
  * @param left whether a queue is meant to have no use, such as one for dead letters
- * @param own whether a name is the system's own
+ * @param own whether a name is the system's own, or that of a place for dead letters
  * @param name what people call a queue, which its stored name may not be
  */
 record UnusedEvidence(

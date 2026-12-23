@@ -5,7 +5,9 @@ import io.github.sudoitir.rahdar.platform.scrape.LogEnds.LogEnd;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Collection;
+import java.util.Locale;
 import java.util.Objects;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import org.jspecify.annotations.Nullable;
 
@@ -41,7 +43,19 @@ final class UnusedRules {
         private static final Judged NOT_KNOWN = new Judged(Verdict.NOT_KNOWN, null, false);
     }
 
+    /** A whole word of the name, so that {@code deadline} and {@code expirydate} are not among them. */
+    private static final Pattern DEAD_LETTERS = Pattern.compile(
+            "(?<![a-z0-9])(dlq|dlt|dlx|dla|dead[-_.]?letters?|expiry|expired)(?![a-z])|expiryqueue|deadletterqueue");
+
     private UnusedRules() {}
+
+    /**
+     * Whether a name says that dead letters or expired messages go there. An empty one is no sign that it is not needed, and
+     * a broker's settings may name it for one address where Rahdar reads only the defaults.
+     */
+    static boolean namedForDeadLetters(String name) {
+        return DEAD_LETTERS.matcher(name.toLowerCase(Locale.ROOT)).find();
+    }
 
     /** A queue, or a consumer group's reading of a topic. For the second it says only whether anybody still reads. */
     static Judged subscription(@Nullable Use use, long consumersNow, boolean group, Instant now) {

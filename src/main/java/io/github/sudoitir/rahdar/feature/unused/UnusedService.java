@@ -121,10 +121,13 @@ public class UnusedService {
                         || unattended
                                 .purposeOf(clusterId, q.subscription(), q.destination())
                                 .isPresent(),
-                name -> reserved.flatMap(r -> r.reason(name)).isPresent(),
+                name -> reserved.flatMap(r -> r.reason(name)).isPresent() || UnusedRules.namedForDeadLetters(name),
                 row -> name(registered, row),
                 now);
-        if (extensions.forCluster(clusterId, LogBounds.class).isEmpty()) {
+        if (extensions
+                .forCluster(clusterId, LogBounds.class)
+                .filter(LogBounds::listsEnds)
+                .isEmpty()) {
             return evidence.queues();
         }
         boolean everyReader =

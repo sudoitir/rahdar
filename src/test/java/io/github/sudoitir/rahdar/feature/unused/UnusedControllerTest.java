@@ -100,4 +100,28 @@ class UnusedControllerTest extends PostgresIntegrationTest {
     void aClusterThatDoesNotExistIsNotFound() throws Exception {
         mvc.perform(get("/api/v1/clusters/{id}/unused", UUID.randomUUID())).andExpect(status().isNotFound());
     }
+
+    @Test
+    void aSystemWithStreamsIsStillJudgedByItsQueues() throws Exception {
+        UUID rabbit = cluster("rabbitmq");
+        try {
+            UUID node = jdbc.queryForObject(
+                    "INSERT INTO broker_node (id, cluster_id, name) VALUES (?, ?, 'rabbit') RETURNING id",
+                    UUID.class,
+                    UUID.randomUUID(),
+                    rabbit);
+            jdbc.update("""
+                    INSERT INTO subscription_snapshot (ts, backlog, consumer_count, in_flight, scheduled, enqueued,
+                        acknowledged, expired, subscription, kind, native_attributes, cluster_id, node_id, durable, paused)
+                    VALUES (now(), 3, 0, 0, 0, 0, 0, 0, '%2F/orders', 'rabbitmq.quorum-queue',
+                        '{"rahdar.path": "%2F/orders"}', ?, ?, true, false)""", rabbit, node);
+
+            mvc.perform(get("/api/v1/clusters/{id}/unused", rabbit))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.judged").value(1))
+                    .andExpect(jsonPath("$.notKnown").value(1));
+        } finally {
+            clusters.deleteById(rabbit);
+        }
+    }
 }

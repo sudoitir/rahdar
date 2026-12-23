@@ -17,7 +17,9 @@ _Others_
 * `i.g.s.r.p.s.QueueSnapshots` (in Scraping)
 * `i.g.s.r.p.s.LastUse` (in Scraping)
 * `i.g.s.r.p.s.LogEnds` (in Scraping)
+* `i.g.s.r.p.s.DestinationNames` (in Scraping)
 * `i.g.s.r.p.s.QuietMarks` (in Scraping)
 * `i.g.s.r.p.s.UnattendedQueues` (in Scraping)
 * `i.g.s.r.p.c.ListGaps` (in Clusters)
+* `i.g.s.r.p.c.ClusterKinds` (in Clusters)
 |===

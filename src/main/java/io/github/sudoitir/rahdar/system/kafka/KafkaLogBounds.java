@@ -92,6 +92,11 @@ class KafkaLogBounds implements LogBounds {
         }
     }
 
+    @Override
+    public boolean listsEnds() {
+        return true;
+    }
+
     /** The topic listing, not that of partitions: it has every topic, and a partition without a leader does not fail it. */
     @Override
     public Optional<Map<String, Ends>> ends(UUID clusterId) {
