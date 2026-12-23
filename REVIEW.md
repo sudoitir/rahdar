@@ -72,6 +72,9 @@ CI already enforces these, and a comment about them costs a round for nothing:
   (`kind` and `priority`, never pixel widths); pages use the `ui/` page parts; toasts go
   through `ui/notify.ts`. A hand-rolled empty state, red `Alert`, `Title order`, or
   `notifications.show` is a finding.
+- **Unknown stays unknown to the end**: storage, sort, preview and alert as well as the cell. A `?? 0` or `COALESCE(…, 0)`
+  that turns an unknown broker figure into a fact, an alert that resolves because readings stopped, or a line drawn
+  across missing samples is Important.
 - **Tokens only**: no colour literal in `.tsx`/`.css` under `web/src/features` or
   `web/src/ui`; logical CSS properties, never `left`/`right`.
 - **A new screen has a test at the user's altitude**, queried by role and accessible
