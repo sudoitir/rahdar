@@ -37,7 +37,7 @@ features:
     link: /fa/guide/
 ---
 
-![داشبورد Rahdar: نود artemis-b2 هفت دقیقه است که پاسخ نداده و ۶۱٬۲۱۸ پیام در ledger.postings منتظر است. برنامه واقعی است و کلاسترها دادهٔ نمونه‌اند](/img/readme/dashboard-light.webp)
+![داشبورد: نود artemis-b2 هفت دقیقه است که پاسخ نداده، ۶۱٬۲۱۸ پیام در ledger.postings منتظر است و هر ثانیه ۱۴۳ پیام بیشتر می‌شود، و چهار کلاستر روی Artemis، Kafka، RabbitMQ و ActiveMQ Classic هرکدام نشان می‌دهند چه می‌رسد، چه منتظر است و چه می‌رود.](/img/readme/dashboard-light.webp)
 
 ## چهار سیستم، با زبان خودشان
 

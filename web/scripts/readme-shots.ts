@@ -42,9 +42,15 @@ interface Shot {
  * A query in Message search over every cluster, run, so the picture shows the cluster column, each cluster's answer
  * in the strip and the histogram rather than an empty editor.
  */
-const searchQuery = (page: Page) => runQuery(page, process.env.SEARCH_QUERY ?? 'SELECT * FROM "orders*"\nLIMIT 200');
+const searchQuery = (page: Page) =>
+  runQuery(page, process.env.SEARCH_QUERY ?? "SELECT * FROM regex('(?i)^orders.*')\nLIMIT 200");
 
-const patternQuery = (page: Page) => runQuery(page, 'SELECT * FROM "ORDERS.*"\nWHERE priority = 4\nLIMIT 50');
+/** What each node answered to one pattern whose condition the brokers check themselves. */
+async function patternQuery(page: Page) {
+  await runQuery(page, `SELECT * FROM "ORDERS.#"\nWHERE props.tenant = 'acme'\nLIMIT 50`);
+  await page.getByRole('tab', { name: /^Outcome/ }).click();
+  await settle(page);
+}
 
 async function runQuery(page: Page, query: string) {
   await page.getByRole('textbox', { name: 'Query' }).click();
@@ -65,15 +71,21 @@ async function runQuery(page: Page, query: string) {
 }
 
 /** The skeleton is not busy to `settle`: wait for the list of what waits, which only a read overview has. */
-const overviewDrawn = (page: Page) =>
-  page.getByRole('region', { name: /^(Largest backlogs|Also waiting)$/ }).waitFor({ timeout: 30_000 });
+async function overviewDrawn(page: Page) {
+  await page.getByRole('region', { name: /^(Largest backlogs|Also waiting)$/ }).waitFor({ timeout: 30_000 });
+  // The chart comes last.
+  await page.getByText(/^Out /).first().waitFor({ timeout: 60_000 });
+}
 
 /** The graph and the first rates of its clients, which take two samples. */
 async function flowDrawn(page: Page) {
+  // Few enough paths to read their names, and a new choice fits the graph again.
+  await page.getByRole('combobox', { name: 'Show' }).click();
+  await page.getByRole('option').first().click();
   await page.locator('.react-flow__node').first().waitFor({ timeout: 60_000 });
+  // Every route says "measuring…" until its rate is known, and new nodes move the graph: it is fitted once they are.
   await page
-    .getByText(/^Measuring client rates/)
-    .waitFor({ state: 'detached', timeout: 60_000 })
+    .waitForFunction("!document.body.innerText.includes('easuring')", undefined, { timeout: 120_000 })
     .catch(() => undefined);
   await page.waitForTimeout(1500);
 }

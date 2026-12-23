@@ -35,9 +35,9 @@ tags:
 
 **چه چیزی همین حالا عوض شد؟** حذف topicها، ریست offsetها، تغییر پیکربندی و اینکه چه کسی انجامشان داده. وقتی کلاستر درست بعد از یک تغییر خراب می‌شود، تغییر اولین مظنون است.
 
-![Overview یک کلاستر Kafka سالم در Rahdar: چیزی به توجه نیاز ندارد، اعدادی که Kafka گزارش نمی‌کند با دلیلشان نام برده شده‌اند، اعداد Kafka، تغییرهای اخیر و سه broker](/blog/2026-12-kafka-dashboard/overview-kafka-light.webp)
+![نمای کلی یک کلاستر Kafka با همان چیدمان: با ۳ topic که فقط یک replica دارند و خطر آن شروع می‌شود، بعد آنچه می‌رسد، منتظر است و می‌رود، سه broker، و گروه‌هایی که هیچ عضوی ندارند.](/blog/2026-12-kafka-dashboard/overview-kafka-light.webp)
 
-در Rahdar هر کلاستر روی یک [Overview](/fa/guide/cluster-overview) باز می‌شود که از بالا به پایین به همین پرسش‌ها جواب می‌دهد: Health، Needs attention، Key figures، Recent activity و Nodes. partitionهای آفلاین با شدت و زمان شروع‌شان زیر Needs attention می‌آیند. ردیف Kafka در اعداد کلیدی، topicها و partitionها را به اعداد مشترک اضافه می‌کند.
+در Rahdar هر کلاستر روی یک [Overview](/fa/guide/cluster-overview) باز می‌شود که از بالا به پایین به همین پرسش‌ها جواب می‌دهد: چه چیزی خراب است، چقدر منتظر است و جابه‌جا می‌شود، چه چیز دیگری به شما نیاز دارد، و چه رخ داده است. partitionهای آفلاین با زمان شروعشان در بالا می‌آیند. topicها و partitionها کنار consumerها شمرده می‌شوند.
 
 ## Kafka چه چیزی را گزارش نمی‌کند {#what-kafka-does-not-report}
 
@@ -64,13 +64,13 @@ Kafka از راه Admin API برای یک broker عدد حافظه، دیسک ی
 
 lag یک group برابر است با انتهای هر partition منهای offsetی که group commit کرده، جمع‌شده. partitionای که group هرگز در آن commit نکرده lagی برای افزودن ندارد، و دو عدد در زمان‌های متفاوت خوانده می‌شوند. پس Rahdar وقتی lag تخمین است آن را به شکل **≈ 12 400** نشان می‌دهد، با دلیلی که یک کلیک آن‌طرف‌تر است و partitionهایی که کندترین‌اند در ابتدای فهرست. lagی که اصلاً خوانده نشود **Unavailable** است، هرگز 0 نه. روایت مفصل‌تر در [lag مصرف‌کنندهٔ Kafka شما یک تخمین است](/fa/blog/2026-12-kafka-consumer-lag-is-an-estimate) آمده است.
 
-![یک consumer group در Kafka داخل Rahdar: lag برای هر topic و partition، offset ثبت‌شده و انتهای هر partition، و اعضا با partitionهای واگذارشده‌شان](/blog/2026-12-kafka-dashboard/kafka-group-light.webp)
+![صفحهٔ یک consumer group در Kafka: نوع، وضعیت، اعضا و هر partition با lag، offset ثبت‌شده و end offset، کندترین در ابتدا](/blog/2026-12-kafka-dashboard/kafka-group-light.webp)
 
 ## یک داشبورد برای همهٔ کلاسترها {#one-dashboard-for-every-cluster}
 
-بالای کلاسترها [Dashboard](/fa/guide/dashboard) قرار دارد: هشدارهای فعال، کلاسترهای در دسترس‌نبودن و تنزل‌یافته، جمع backlog، پیام‌های در حال پردازش، consumerها و dead letterها، و بعد ردیف هر کلاستر با یک sparkline یک‌ساعتهٔ پیام‌های افزوده‌شده. زیر آن‌ها عمیق‌ترین backlogها و subscriptionهای متوقف در همهٔ کلاسترها می‌آیند.
+بالای کلاسترها [Dashboard](/fa/guide/dashboard) قرار دارد: آنچه همین حالا خراب است، backlogهایی که به کسی نیاز دارند، و بعد یک خط برای هر کلاستر با آنچه می‌رسد، منتظر است و می‌رود. زیر آن‌ها ساعت اخیر در دو نمودار، backlogهای دیگر و رویدادها می‌آیند.
 
-![Dashboard در Rahdar: یک کلاستر Artemis که به توجه نیاز دارد با علتش کامل نشان داده شده، کلاسترهای سالم Kafka و RabbitMQ فشرده، و زیر آن‌ها عمیق‌ترین backlogها و subscriptionهای متوقف](/blog/2026-12-kafka-dashboard/dashboard-clusters-light.webp)
+![هر کلاستر در یک خط، روی Artemis، Kafka، RabbitMQ و ActiveMQ Classic: چه می‌رسد، چه روی یک مقیاس مشترک منتظر است، چه می‌رود و چند نود پاسخ می‌دهد، با ۵ از ۶ به رنگ قرمز. زیر آن‌ها نمودارها، backlogهای دیگر و رویدادها.](/blog/2026-12-kafka-dashboard/dashboard-clusters-light.webp)
 
 Dashboard از چیزی خوانده می‌شود که scrape در Rahdar از قبل ذخیره کرده، پس باز کردنش هیچ‌وقت درخواستی به broker نمی‌فرستد، هر چند نفر که بازش کرده باشند. Overview کلاستر بیش از خواندن مشترک topology چیزی نمی‌فرستد. هر دو تا وقتی تب دیده می‌شود هر 15 ثانیه تازه می‌شوند.
 

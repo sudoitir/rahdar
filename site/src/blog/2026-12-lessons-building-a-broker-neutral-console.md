@@ -36,11 +36,11 @@ The mechanics are plain. For Artemis, management reads go to the Jolokia endpoin
 
 The rate limiter taught us a lesson about placement. We first took a permit at each call site, once per logical operation. An audit then found callers that sent many requests per permit: a by-id message operation sent one request per id, and a capture install sent eight to ten requests under one permit. Each gap was a new caller that forgot, or one that grew a second request. [ADR-0076](/reference/adr/0076-rate-limit-every-jolokia-request-inside-the-client) moved the permit inside the client, before every HTTP request, keyed by the node's URL. A batch costs one permit per 50 operations, so batching cannot be used to exceed the ceiling. A thousand ids now cost twenty requests, not a thousand.
 
-The same thinking decides what a screen may do. The [Dashboard](/guide/dashboard) is read from what the scrape already stored, so opening it sends nothing to a broker. The SQL Console is read-only, and it bounds what it touches:
+The same thinking decides what a screen may do. The [Dashboard](/guide/dashboard) is read from what the scrape already stored, so opening it sends nothing to a broker. Message search is read-only, and it bounds what it touches:
 
-![The SQL Console running a query over ORDERS.*: the notice that the brokers filter and Rahdar examines at most 200 messages, and each node's answered and examined counts](/blog/2026-12-lessons-building-a-broker-neutral-console/console-query-light.webp)
+![The Outcome tab of a message search over ORDERS.# for one tenant: a row for each cluster with how many messages it examined and how many matched, and why the three clusters without such a queue have nothing.](/blog/2026-12-lessons-building-a-broker-neutral-console/console-query-light.webp)
 
-The notice under the query reads "Broker-filtered: Rahdar examines at most 200 messages from 2 subscriptions", and every node reports how many messages it answered and examined. The cost is stated before it is paid. See the [SQL Console guide](/guide/sql-console).
+Every cluster reports how many messages were examined and how many matched. Here the brokers checked the condition themselves, so four were examined and all four matched. A search that would read too much is refused before it starts, and the refusal names the limit. See the [Message search guide](/guide/message-search).
 
 ## Lesson 2: every destructive action has a dry run and a hold
 
@@ -76,9 +76,9 @@ So every count carries its accuracy: exact, estimate, or unavailable with a reas
 
 The rule scales up. The estate Dashboard sums every cluster you may read:
 
-![The Dashboard's Throughput and Backlog charts across clusters: a backlog of about 251K marked with an approximately-equal sign and an estimate note, and a note that two clusters are left out because their system does not report throughput](/blog/2026-12-lessons-building-a-broker-neutral-console/dashboard-trends-light.webp)
+![The lower half of the Dashboard: messages a second and messages waiting over the last hour, both with a mark where artemis-b2 stopped answering and the gap between what arrives and what leaves filled in, over the other backlogs and what happened when.](/blog/2026-12-lessons-building-a-broker-neutral-console/dashboard-trends-light.webp)
 
-The backlog reads `≈ 251K`, with a line under it saying the figure includes backlogs the system estimates. The throughput chart says "2 clusters left out: 2 not reported by their system" and links to which ones. A sum is only as exact as its least exact term, and the tile names those terms. Rahdar shows this on one screen. It is open source, and a star on [GitHub](https://github.com/sudoitir/rahdar) helps other operators find it.
+The backlog reads `≥ 88,616`, because one node gives no answer, and the mark beside its title says that part of it is an estimate. The chart of messages a second says "2 of 4 clusters", and the mark names the ones whose system reports no rate. A sum is only as exact as its least exact term, and the chart names those terms. Rahdar shows this on one screen. It is open source, and a star on [GitHub](https://github.com/sudoitir/rahdar) helps other operators find it.
 
 The same rule covers previews. [ADR-0221](/reference/adr/0221-a-log-purge-preview-asks-the-driver) records that a count the driver does not report is unavailable, never zero, and the purge is then not offered.
 
@@ -103,7 +103,7 @@ Rahdar began as an Artemis console, and Artemis reached into every layer: 18 cla
 
 [ADR-0203](/reference/adr/0203-rahdar-reaches-every-broker-through-openbroker) moved all of it behind OpenBroker, a separate public, framework-free Java SDK with one vocabulary for every broker: resources by class and kind, standard attributes and metric keys, operations with previews, a message model, and a driver interface with a conformance kit. Architecture rules hold that no broker client package appears in Rahdar's main code. A new system is a new driver in OpenBroker plus, where it has features of its own, a module in Rahdar. The shared features, the schema and the REST surface need no change.
 
-![The Flow page of a cluster: totals of messages in, messages out and backlog, and a graph of destinations routing into subscriptions](/blog/2026-12-lessons-building-a-broker-neutral-console/flow-light.webp)
+![The Flow page of an Artemis cluster: the layers to show, and the graph from producers through destinations to the subscriptions they route to, each route labelled with its rate and each subscription without a consumer in red.](/blog/2026-12-lessons-building-a-broker-neutral-console/flow-light.webp)
 
 The words in this capture, Destinations and Subscriptions, are the shared vocabulary rather than the nouns of one broker. The cost is real, and the ADR lists it: Rahdar's release now depends on an OpenBroker release, so a driver bug blocks Rahdar until a patch release is published.
 

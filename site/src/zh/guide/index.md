@@ -46,7 +46,7 @@ description: "面向 Apache Kafka、RabbitMQ 和 ActiveMQ Artemis 的跨集群�
 
 | 仪表盘 | 按系统分组的集群 |
 |---|---|
-| ![仪表盘：先说明哪里出了问题，再列出需要处理的积压、每个集群流入、等待与流出的消息，以及随时间变化的图表](/img/readme/dashboard-light.webp) | ![按系统分组的集群：最需要关注的集群及其原因排在最前，然后是积压最多的队列和停滞的订阅](/img/readme/dashboard-clusters-light.webp) |
+| ![仪表盘：节点 artemis-b2 已有 7 分钟没有应答，ledger.postings 中有 61,218 条消息在等待，每秒增加 143 条；Artemis、Kafka、RabbitMQ 与 ActiveMQ Classic 上的四个集群各自显示流入、等待与流出的消息。](/img/readme/dashboard-light.webp) | ![每个集群占一行，涵盖 Artemis、Kafka、RabbitMQ 与 ActiveMQ Classic：流入多少、在同一刻度上等待多少、流出多少、有几个节点应答，其中“6 个中的 5 个”以红色标出。下方是图表、其他积压以及发生过的事情。](/img/readme/dashboard-clusters-light.webp) |
 
 ## 下一步 {#next}
 

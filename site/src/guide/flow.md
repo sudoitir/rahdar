@@ -6,7 +6,7 @@ description: "See which applications produce to which addresses, how messages ro
 
 # Flow
 
-![The Flow page: totals across every path, the layers to show, and the graph of destinations and the subscriptions they route to, each route labelled with its rate](/img/readme/flow-light.webp)
+![The Flow page of an Artemis cluster: the layers to show, and the graph from producers through destinations to the subscriptions they route to, each route labelled with its rate and each subscription without a consumer in red.](/img/readme/flow-light.webp)
 
 The question an operator asks mid-incident is rarely *"what is in this queue"*. It is
 *"who sends here, where does it go, and why is it piling up?"* Artemis answers each

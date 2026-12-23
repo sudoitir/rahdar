@@ -61,7 +61,7 @@ Kafbat UI controls who may do what through RBAC and records actions in its audit
 
 Rahdar adds "does this person know what the reset will do, and is it still the same reset?". Every destructive operation is previewed first. A Kafka [offset reset](/blog/2026-12-reset-kafka-consumer-group-offsets-safely) shows each partition's current and target offset with the records skipped or read again; a [topic delete](/blog/2026-12-delete-kafka-topic-safely) names the groups that still have offsets and estimates the records lost. The action then runs only against the preview's etag, so if a member joined or the topic was recreated in between, it is refused as stale. The confirm button names the count and has to be pressed and held. Where an approval gate is on, a second person approves before it runs.
 
-![A Kafka consumer group's page in Rahdar: type, state, members, and every partition with its lag, committed offset and end offset](/blog/2026-12-kafka-ui-alternative-kafbat-ui-vs-rahdar/kafka-group-light.webp)
+![A Kafka consumer group's page: type, state, members, and every partition with its lag, committed offset and end offset, the slowest first.](/blog/2026-12-kafka-ui-alternative-kafbat-ui-vs-rahdar/kafka-group-light.webp)
 
 Numbers are honest about themselves too. A Kafka lag that is summed from partitions the account could not all read is shown as "≈ 12 400" with the reason, and a figure that cannot be read is **Unavailable**, never 0. We wrote about [why lag is an estimate](/blog/2026-12-kafka-consumer-lag-is-an-estimate) separately.
 

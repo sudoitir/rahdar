@@ -123,7 +123,7 @@ Rahdar 是面向 Apache Kafka、RabbitMQ 和 Apache ActiveMQ Artemis 的开源�
 
 消费者组的页面按 topic 显示已提交位移、每个分区的末尾位移，以及两者之间的 lag。
 
-![Rahdar 中 Kafka 消费者组的页面，显示每个分区的已提交位移、末尾位移和 lag](/blog/2026-12-kafka-durability-acks-min-insync-replicas/kafka-group-light.webp)
+![Kafka 消费者组的页面：类型、状态、成员，以及每个分区的 lag、已提交偏移量和末尾偏移量，最慢的排在最前](/blog/2026-12-kafka-durability-acks-min-insync-replicas/kafka-group-light.webp)
 
 为什么 lag 数字被标为估算值，见[Kafka 消费者 lag 只是估算值](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)。
 

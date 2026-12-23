@@ -36,11 +36,11 @@ image: /blog/2026-12-lessons-building-a-broker-neutral-console/dashboard-trends-
 
 限流器的位置让我们吃了亏。最初我们在每个调用点各取一个许可，每个逻辑操作取一次。后来审计发现，有些调用方一个许可对应了很多请求：按 id 操作消息时，每个 id 发一次请求；安装抓取时，一个许可下发出了八到十个请求。每个漏洞，要么来自忘了限流的新调用方，要么来自后来多发了一个请求的老调用方。[ADR-0076](/reference/adr/0076-rate-limit-every-jolokia-request-inside-the-client) 把许可移进客户端内部，在每个 HTTP 请求之前获取，并以节点 URL 为键。一个批次每 50 个操作消耗一个许可，所以无法借批量绕过上限。一千个 id 现在是二十次请求，而不是一千次。
 
-同样的思路也决定了页面能做什么。[Dashboard](/zh/guide/dashboard) 读的是抓取已经存下的数据，打开它不会向任何 broker 发请求。SQL Console 是只读的，并且限定了它会碰到的范围：
+同样的思路也决定了页面能做什么。[Dashboard](/zh/guide/dashboard) 读的是抓取已经存下的数据，打开它不会向任何 broker 发请求。Message search 是只读的，并且限定了它会碰到的范围：
 
-![SQL Console 对 ORDERS.* 运行查询：提示由 broker 过滤，Rahdar 最多检查 200 条消息，并列出每个节点的应答数和检查数](/blog/2026-12-lessons-building-a-broker-neutral-console/console-query-light.webp)
+![对 ORDERS.# 中某个租户的消息搜索的 Outcome 标签页：每个集群一行，列出检查了多少条、匹配了多少条，并说明另外三个没有这类队列的集群为何没有结果](/blog/2026-12-lessons-building-a-broker-neutral-console/console-query-light.webp)
 
-查询下方的提示写着“Broker-filtered: Rahdar examines at most 200 messages from 2 subscriptions”，每个节点还会报告它应答了多少条、检查了多少条。成本在付出之前就已经说清楚。详见 [SQL Console 指南](/zh/guide/sql-console)。
+每个集群都会报告检查了多少条、匹配了多少条。这里由 broker 自己检查条件，所以检查了四条，四条全部匹配。会读取过多消息的搜索在开始之前就会被拒绝，并说明超过了哪个上限。详见 [Message search 指南](/zh/guide/message-search)。
 
 ## 经验 2：每个破坏性操作都有预演和按住确认 {#lesson-2-every-destructive-action-has-a-dry-run-and-a-hold}
 
@@ -76,9 +76,9 @@ Artemis 的 live 与 backup 一对节点共用一个 NodeID。两者中谁在提
 
 这条规则可以向上推广。跨集群的 Dashboard 会汇总你有权读取的所有集群：
 
-![Dashboard 上跨集群的 Throughput 和 Backlog 图表：积压约 251K，带约等于号和估算说明，另有说明指出两个集群因其系统不报告吞吐量而未计入](/blog/2026-12-lessons-building-a-broker-neutral-console/dashboard-trends-light.webp)
+![仪表盘的下半部分：最近一小时每秒消息数与等待中的消息数，两张图都标出 artemis-b2 停止应答的时刻，并填充了流入与流出之间的差距；下方是其他积压，以及何时发生了什么。](/blog/2026-12-lessons-building-a-broker-neutral-console/dashboard-trends-light.webp)
 
-积压显示为 `≈ 251K`，下面一行写明这个数字包含系统估算的积压。吞吐量图表写着“2 clusters left out: 2 not reported by their system”，并链接到具体是哪几个。总和的精确程度，不会超过其中最不精确的那一项，而这块卡片会指明是哪几项。Rahdar 在一个页面上展示这些。它是开源的，如果它对你有用，欢迎在 [GitHub](https://github.com/sudoitir/rahdar) 上点个 Star，让更多运维同行找到它。
+积压显示为 `≥ 88,616`，因为有一个节点没有应答；标题旁的标记说明其中一部分是估算值。每秒消息数的图表写着“2 of 4 clusters”，标记会指出哪些集群的系统不报告速率。总和的精确程度，不会超过其中最不精确的那一项，而图表会指明是哪几项。Rahdar 在一个页面上展示这些。它是开源的，如果它对你有用，欢迎在 [GitHub](https://github.com/sudoitir/rahdar) 上点个 Star，让更多运维同行找到它。
 
 预览遵循同样的规则。[ADR-0221](/reference/adr/0221-a-log-purge-preview-asks-the-driver) 规定，driver 没有报告的计数就是不可用，绝不当作零，此时也不提供清除操作。
 
@@ -103,7 +103,7 @@ Rahdar 最初是一个 Artemis 控制台，而 Artemis 渗透进了每一层：1
 
 [ADR-0203](/reference/adr/0203-rahdar-reaches-every-broker-through-openbroker) 把这一切都移到了 OpenBroker 之后。OpenBroker 是一个独立的公开 Java SDK，不依赖任何框架，为所有 broker 提供同一套词汇：按类别和种类划分的资源、标准属性和指标键、带预览的操作、消息模型，以及带一致性测试套件的 driver 接口。架构规则规定，Rahdar 的主代码里不能出现任何 broker 客户端包。接入新系统，就是在 OpenBroker 里新增一个 driver，如果该系统有自己独有的功能，再在 Rahdar 里加一个模块。共享的功能、数据库 schema 和 REST 接口都不用改。
 
-![集群的 Flow 页面：流入消息、流出消息和积压的合计，以及目的地路由到订阅的关系图](/blog/2026-12-lessons-building-a-broker-neutral-console/flow-light.webp)
+![Artemis 集群的 Flow 页面：可显示的图层，以及从生产者经目的地到其路由到的订阅的关系图；每条路由标有速率，没有消费者的订阅以红色标出。](/blog/2026-12-lessons-building-a-broker-neutral-console/flow-light.webp)
 
 这张截图里的 Destinations 和 Subscriptions 是共用词汇，而不是某一种 broker 的名词。代价是真实存在的，ADR 里也列出了：Rahdar 的发布现在依赖 OpenBroker 的发布，所以 driver 出了 bug，就要等补丁版本发布之后才能解除对 Rahdar 的阻塞。
 

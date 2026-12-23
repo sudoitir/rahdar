@@ -66,7 +66,7 @@ AKHQ 在 Kafka 生态上的广度是实打实的。一个集群条目可以带�
 - 在开启审批关卡的地方，执行前要第二个人批准，届时会再检查一遍；
 - 审计事件在调用 broker 之前写入，结束后补上结果，并带上相关的 offset 或估算值。
 
-![在 Rahdar 中从 offset 5 开始浏览一个 Kafka topic 的消息：每条记录的分区、offset、时间、key、大小、header 和 body，上方是 SQL WHERE 过滤](/blog/2026-12-akhq-alternative-akhq-vs-rahdar/messages-light.webp)
+![从 offset 5 开始的一个 Kafka topic 的消息：读取它的消费组及各自的 lag，每条记录一行，包含键、分区、offset 和 JSON 正文的字段，列表旁边是所打开记录的完整正文。](/blog/2026-12-akhq-alternative-akhq-vs-rahdar/messages-light.webp)
 
 ### 数字会说明自己有多可靠 {#numbers-say-how-sure-they-are}
 

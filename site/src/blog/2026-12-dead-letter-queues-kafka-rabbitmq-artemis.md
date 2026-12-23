@@ -73,7 +73,7 @@ The failure that made them dead is usually still there. Replaying into a broken 
 7. **Move a bounded batch first.** Ten messages, then a hundred, then the rest.
 8. **Write down who did it.** An audit record of what moved, from where, to where.
 
-![The Messages screen of an orders topic: a filter box, a browse by partition and offset, and a table of records with partition, offset, time, key, size and headers](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/messages-light.webp)
+![The messages of a Kafka topic from offset 5: the groups that read it with their lag, one row for each record with its key, partition, offset and the fields of its JSON body, and beside the list the whole body of the open record.](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/messages-light.webp)
 
 Browsing before moving is what that screen is for. It shows records by partition and offset, with a filter over the records' keys, headers and bodies. Note that its page of records is the next window of each partition, not one global order, because a Kafka offset belongs to its own partition.
 

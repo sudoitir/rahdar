@@ -95,9 +95,9 @@ RabbitMQ 和 Artemis 把消息推给消费者，直到达到 prefetch 或窗口�
 
 在 Rahdar 里，**destination**（目的地）指 topic、exchange 或 address，**subscription**（订阅）指读取 topic 或队列的消费者组。每一行仍然带着各系统自己的名称，所以你看到的是“Topic”或“Quorum queue”，而不是一个中性的词。
 
-Dashboard 是第一个页面。它告诉你该先打开哪个集群，并列出七项汇总，例如 Backlog、In flight 和 Consumers，范围是你有权查看的所有系统。每个数字都会说明自己是精确值还是估算值，读不到的数字显示 **Unavailable**，绝不显示 0。
+Dashboard 是第一个页面。它先说明哪里出了问题，再列出需要处理的积压，并为你有权查看的每个集群给出一行：流入、等待与流出多少。不精确的数字带有标记，≥ 表示至少，≈ 表示估算；读不到的数字会直接说明，绝不显示 0。
 
-![Rahdar 的 Dashboard，管理一个包含 Kafka、RabbitMQ 和 ActiveMQ Artemis 的环境：先列出需要关注的事项，再是七项汇总，每项都注明是精确值还是估算值，下方是随时间变化的图表](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate/dashboard-light.webp)
+![仪表盘：节点 artemis-b2 已有 7 分钟没有应答，ledger.postings 中有 61,218 条消息在等待，每秒增加 143 条；Artemis、Kafka、RabbitMQ 与 ActiveMQ Classic 上的四个集群各自显示流入、等待与流出的消息。](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate/dashboard-light.webp)
 
 Dashboard 读取的是 Rahdar 已经存下来的数据，所以打开它不会向任何 broker 发请求。读取还按节点批量进行，并按变化快慢分层：在 Artemis 上，每个节点只发一次 Jolokia POST，而不是每个队列发一次。
 
