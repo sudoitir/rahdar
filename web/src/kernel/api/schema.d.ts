@@ -8538,6 +8538,18 @@ export interface components {
             /** Format: int64 */
             cap: number;
             overCap: boolean;
+            /** @description Why other groups than those listed may be affected. Absent when none is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
+        };
+        ListGap: {
+            /** @description True when rows are known to be missing, false when they may be. */
+            certain: boolean;
+            /** @description Why, as a sentence to show as it is. */
+            reason: string;
+            /** @description What to allow the cluster's account; null when no right would help. */
+            grant?: string | null;
+            /** @description The command or configuration that allows it, when there is one. */
+            snippet?: string | null;
         };
         KafkaPartitionsRequest: {
             /** Format: int32 */
@@ -8764,6 +8776,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         HangingTransaction: {
             /** @description Its canonical id, such as kafka.hanging-transaction/orders/0/4711; what kafka_abort_transaction takes. */
@@ -9094,6 +9108,8 @@ export interface components {
             records?: number;
             groups?: components["schemas"]["GroupLoss"][];
             etag?: string;
+            /** @description Why other groups than those listed may lose records. Absent when none is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         DeadLetterRuleRequest: {
             pattern: string;
@@ -9923,6 +9939,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         AccountSessionView: {
             handle: string;
@@ -9946,6 +9964,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         EffectivePermissionView: {
             action: string;
@@ -9972,6 +9992,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         /** @description One catalogue permission for a user, here, with every source that allows it. */
         AccessCheckView: {
@@ -10015,6 +10037,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PagedViewTokenView: {
             data: components["schemas"]["TokenView"][];
@@ -10028,6 +10052,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         UsageDayView: {
             /** Format: date */
@@ -10078,6 +10104,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         TeamSummary: {
             /** Format: uuid */
@@ -10136,6 +10164,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         /** @description A user a team admin may add as a member: enabled accounts only. Usernames are unique across providers. */
         UserLookup: {
@@ -10170,6 +10200,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         SupportedSystemView: {
             id?: string;
@@ -10247,6 +10279,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         JobRunView: {
             /** Format: date-time */
@@ -10396,6 +10430,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         SubscriptionNodeCell: {
             /** Format: uuid */
@@ -10764,6 +10800,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         CursorPageHistoryItemView: {
             data: components["schemas"]["HistoryItemView"][];
@@ -10772,6 +10810,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         HistoryItemView: {
             /** Format: uuid */
@@ -10871,6 +10911,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PagedViewPermissionView: {
             data: components["schemas"]["PermissionView"][];
@@ -10884,6 +10926,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         OperationPageView: {
             data: components["schemas"]["OperationView"][];
@@ -10919,6 +10963,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         /** @description What the caller holds, for the console to offer or withhold controls. The server stays the enforcement point. */
         AccessSummary: {
@@ -10971,6 +11017,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         ManifestFeatureView: {
             id: string;
@@ -11020,6 +11068,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         ItemView: {
             /** Format: int64 */
@@ -11070,6 +11120,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PolicyView: {
             /** Format: int32 */
@@ -11091,6 +11143,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         GateStatusView: {
             /** @description Whether an approval provider is installed and meant to run. */
@@ -11650,6 +11704,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         SummaryView: {
             rahdarVersion: string;
@@ -11770,6 +11826,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PagedViewUnownedView: {
             data: components["schemas"]["UnownedView"][];
@@ -11783,6 +11841,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         UnownedView: {
             name: string;
@@ -11799,6 +11859,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         OrphanView: {
             /** Format: uuid */
@@ -11820,6 +11882,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         TopologyAction: {
             /** @enum {string} */
@@ -12006,6 +12070,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         Breakdown: {
             /** Format: date-time */
@@ -12046,6 +12112,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         DestinationStatsView: {
             destination: string;
@@ -12131,6 +12199,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         RrEventView: {
             /** Format: int64 */
@@ -12156,6 +12226,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         ClockDiagnosticsView: {
             /** @description UNKNOWN, IN_AGREEMENT, BROKER_SKEWED, or RAHDAR_SUSPECT — the last meaning every node disagrees the same way, so the common factor is Rahdar's own host */
@@ -12228,6 +12300,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         RouteNodeCell: {
             /** Format: uuid */
@@ -12610,6 +12684,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         User: {
             name: string;
@@ -12646,6 +12722,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         Policy: {
             id: string;
@@ -12674,6 +12752,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         Permission: {
             vhost: string;
@@ -12730,6 +12810,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PagedViewProducerView: {
             data: components["schemas"]["ProducerView"][];
@@ -12743,6 +12825,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         ProducerView: {
             /** Format: uuid */
@@ -12991,6 +13075,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         CursorPageTransactionRow: {
             data: components["schemas"]["TransactionRow"][];
@@ -12999,6 +13085,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         TransactionRow: {
             id: string;
@@ -13020,6 +13108,8 @@ export interface components {
             next?: string | null;
             /** @description Why sizes and lag are missing: the log directories were refused or a broker did not answer them. Every partition is still listed. Absent when every broker's log directories answered. */
             unanswered?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PartitionRow: {
             topic: string;
@@ -13111,6 +13201,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         SchemaSubjectRow: {
             name?: string;
@@ -13139,6 +13231,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PagedViewReassignmentRow: {
             data: components["schemas"]["ReassignmentRow"][];
@@ -13152,6 +13246,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         ReassignmentRow: {
             topic: string;
@@ -13174,6 +13270,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         GroupRow: {
             id: string;
@@ -13196,6 +13294,8 @@ export interface components {
             members: components["schemas"]["GroupMember"][];
             /** Format: date-time */
             sampledAt: string;
+            /** @description Why the topics may be more than are listed. Absent when none is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         GroupMember: {
             id: string;
@@ -13249,6 +13349,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         ConnectorList: {
             /** @description False when the Connect cluster did not answer. */
@@ -13315,6 +13417,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         FlowBrokerNodeView: {
             nodeId?: string;
@@ -13541,6 +13645,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         DeadLetterDepth: {
             /** Format: uuid */
@@ -13649,6 +13755,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         DeadLetterRuleMatch: {
             /** @description The topic's canonical id. */
@@ -13683,6 +13791,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PagedViewDeadLetterExclusion: {
             data: components["schemas"]["DeadLetterExclusion"][];
@@ -13696,6 +13806,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         ConsumerView: {
             /** Format: uuid */
@@ -13738,6 +13850,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         ConsumerHealthView: {
             /** @description The destination's id; absent for a system whose queues are fed through routes. */
@@ -13841,6 +13955,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         ConnectionView: {
             /** Format: uuid */
@@ -13873,6 +13989,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         ChannelView: {
             /** Format: uuid */
@@ -13907,6 +14025,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PagedViewBulkRunView: {
             data: components["schemas"]["BulkRunView"][];
@@ -13920,6 +14040,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         AuditEventView: {
             /** Format: int64 */
@@ -14013,6 +14135,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         /** @description One capability gap and what would close it */
         ConfigRecommendationView: {
@@ -14074,6 +14198,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         /** @description One address-setting key: its two names, type, allowed values and hazard class */
         ConfigAddressSettingKeyView: {
@@ -14109,6 +14235,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         /** @description One past apply */
         ConfigApplyHistoryView: {
@@ -14142,6 +14270,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         /** @description One past apply with the plan that was shown and the per-node outcome */
         ConfigApplyDetailView: {
@@ -14226,6 +14356,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PagedViewPluginMetricView: {
             data: components["schemas"]["PluginMetricView"][];
@@ -14239,6 +14371,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PluginMetricView: {
             metric: string;
@@ -14276,6 +14410,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PagedViewNotificationChannelView: {
             data: components["schemas"]["NotificationChannelView"][];
@@ -14289,6 +14425,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PagedViewAlertDeliveryView: {
             data: components["schemas"]["AlertDeliveryView"][];
@@ -14302,6 +14440,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         IdentityProviderView: {
             id: string;
@@ -14326,6 +14466,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         MfaStatusView: {
             passwordAccount: boolean;
@@ -14362,6 +14504,8 @@ export interface components {
             hasNext: boolean;
             /** @description Pass as `cursor` for the page that follows; null on the last page. */
             next?: string | null;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PagedViewPendingPolicyChangeView: {
             data: components["schemas"]["PendingPolicyChangeView"][];
@@ -14375,6 +14519,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PendingPolicyChangeView: {
             /**
@@ -14408,6 +14554,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         ClusterFiringCountView: {
             /**
@@ -14435,6 +14583,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PluginBudgetView: {
             /** Format: int32 */
@@ -14559,6 +14709,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         TrustedKeysView: {
             keys: components["schemas"]["TrustedKeyView"][];
@@ -14579,6 +14731,8 @@ export interface components {
              */
             count?: number | null;
             hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         PluginInstallerView: {
             /** Format: uuid */

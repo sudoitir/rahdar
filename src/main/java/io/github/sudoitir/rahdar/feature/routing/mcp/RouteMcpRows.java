@@ -2,10 +2,10 @@ package io.github.sudoitir.rahdar.feature.routing.mcp;
 
 import io.github.sudoitir.rahdar.feature.routing.RoutingService;
 import io.github.sudoitir.rahdar.feature.routing.web.RoutingViews.RouteView;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.platform.mcp.McpRouteRows;
 import io.github.sudoitir.rahdar.platform.mcp.McpViews;
-import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
@@ -18,10 +18,8 @@ public class RouteMcpRows implements McpRouteRows {
     private final RoutingService routing;
 
     @Override
-    public List<McpViews.ResourceRow> rows(UUID clusterId, ResourceQuery query) {
-        return routing.routes(clusterId, query).data().stream()
-                .map(RouteMcpRows::row)
-                .toList();
+    public PagedView<McpViews.ResourceRow> rows(UUID clusterId, ResourceQuery query) {
+        return routing.routes(clusterId, query).map(RouteMcpRows::row);
     }
 
     private static McpViews.ResourceRow row(RouteView r) {

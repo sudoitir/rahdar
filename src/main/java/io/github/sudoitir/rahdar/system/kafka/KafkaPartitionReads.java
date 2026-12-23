@@ -10,6 +10,7 @@ import io.github.sudoitir.openbroker.model.ResourcePath;
 import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.rahdar.kernel.core.CursorPage;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
@@ -17,6 +18,7 @@ import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException;
 import io.github.sudoitir.rahdar.platform.broker.BrokerConnectionException.Kind;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.PartitionPage;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.PartitionRow;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReplicaSuggestion;
@@ -80,6 +82,7 @@ public class KafkaPartitionReads {
 
     private final BrokerGateway gateway;
     private final ClusterAccessGuard access;
+    private final ListGaps gaps;
 
     /** One page of a topic's partitions, in the cluster's order. */
     public PartitionPage partitions(UUID clusterId, String topic, String cursor, Integer size) {
@@ -109,7 +112,12 @@ public class KafkaPartitionReads {
                 .map(KafkaPlacement::row)
                 .map(row -> unanswered ? row.withLogDirsUnavailable(LOG_DIRS_REFUSED) : row)
                 .toList();
-        return page(rows, pageSize, page.continueToken().orElse(null), unanswered(refused, page.items().stream()));
+        return page(
+                rows,
+                pageSize,
+                page.continueToken().orElse(null),
+                unanswered(refused, page.items().stream()),
+                List.of());
     }
 
     /**
@@ -123,6 +131,9 @@ public class KafkaPartitionReads {
         } else {
             access.requireCluster(clusterId, Permissions.DESTINATION_READ);
         }
+        // A topic asked for by name is refused, not left out.
+        List<ListGap> hidden =
+                topic == null || topic.isBlank() ? gaps.of(clusterId, KafkaKinds.PARTITION.value()) : List.of();
         boolean refused = false;
         List<Resource> all;
         try {
@@ -143,17 +154,18 @@ public class KafkaPartitionReads {
         int from = KafkaPlacement.cursor(cursor);
         int to = Math.min(interesting.size(), from + pageSize);
         if (from > interesting.size()) {
-            return page(List.of(), pageSize, null, unansweredReason);
+            return page(List.of(), pageSize, null, unansweredReason, hidden);
         }
         List<PartitionRow> rows = interesting.subList(from, to).stream()
                 .map(KafkaPlacement::row)
                 .map(row -> unanswered ? row.withLogDirsUnavailable(LOG_DIRS_REFUSED) : row)
                 .toList();
-        return page(rows, pageSize, to < interesting.size() ? Integer.toString(to) : null, unansweredReason);
+        return page(rows, pageSize, to < interesting.size() ? Integer.toString(to) : null, unansweredReason, hidden);
     }
 
-    private static PartitionPage page(List<PartitionRow> rows, int pageSize, String next, String unanswered) {
-        return new PartitionPage(rows, pageSize, next != null, next, unanswered);
+    private static PartitionPage page(
+            List<PartitionRow> rows, int pageSize, String next, String unanswered, List<ListGap> gaps) {
+        return new PartitionPage(rows, pageSize, next != null, next, unanswered, gaps);
     }
 
     /**

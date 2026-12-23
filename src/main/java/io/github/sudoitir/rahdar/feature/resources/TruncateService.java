@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.feature.resources;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.sudoitir.openbroker.BrokerException;
 import io.github.sudoitir.openbroker.ErrorReasons;
 import io.github.sudoitir.openbroker.Status;
@@ -17,6 +18,7 @@ import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
@@ -25,7 +27,10 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.broker.BrokerFailures;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.ListVisibility;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -78,7 +83,16 @@ public class TruncateService {
      * What a cut removes, or removed: the records, and every group that loses records it has not read. The
      * {@code etag} is the state the effect was counted against; a real run sends it back.
      */
-    public record TruncateEffect(Long records, List<GroupLoss> groups, String etag) {}
+    public record TruncateEffect(
+            Long records,
+            List<GroupLoss> groups,
+            String etag,
+
+            @JsonInclude(JsonInclude.Include.NON_EMPTY)
+            @Schema(
+                    description = "Why other groups than those listed may lose records. Absent when none is known to be"
+                            + " left out.")
+            List<ListGap> gaps) {}
 
     /** The records of a group's that the cut removes before the group has read them. */
     public record GroupLoss(String group, long records) {}
@@ -92,6 +106,7 @@ public class TruncateService {
     private final AuditService audit;
     private final ActorResolver actors;
     private final OperationGate gate;
+    private final ListGaps gaps;
 
     /** What the cut would do, with no audit row of its own beyond the dry run's; nothing is cut. */
     public TruncateEffect preview(UUID clusterId, String kind, String path, Cut cut) {
@@ -124,11 +139,14 @@ public class TruncateService {
         ResourceId destination = destination(p.clusterId(), p.kind(), p.path());
         Preview preview = preview(p.clusterId(), destination, p.cut());
         TruncateEffect effect = effectOf(preview);
-        return new Reach(effect.records() == null ? 0 : effect.records(), preview.etag());
+        return new Reach(
+                effect.records() == null ? 0 : effect.records(),
+                preview.etag(),
+                gaps.any(p.clusterId(), ListVisibility.READERS) ? ListGaps.READERS_NOTE : null);
     }
 
-    /** How many records, and the state they were counted against. */
-    public record Reach(long records, String stateKey) {}
+    /** How many records, the state they were counted against, and what the count may be short of, or null. */
+    public record Reach(long records, String stateKey, String note) {}
 
     private TruncateEffect run(UUID clusterId, String kind, String path, Cut cut, String etag, boolean dryRun) {
         ResourceId destination = destination(clusterId, kind, path);
@@ -143,9 +161,10 @@ public class TruncateService {
         try {
             Preview preview = preview(clusterId, destination, cut);
             TruncateEffect effect = effectOf(preview);
+            List<ListGap> hidden = gaps.of(clusterId, ListVisibility.READERS);
             if (dryRun) {
                 audit.succeed(event, effect.records() == null ? 0 : effect.records());
-                return effect;
+                return new TruncateEffect(effect.records(), effect.groups(), effect.etag(), hidden);
             }
             if (!preview.etag().equals(etag)) {
                 throw new StalePreviewException("The log changed since the preview. Preview again.");
@@ -158,7 +177,7 @@ public class TruncateService {
                     .orThrow();
             long removed = result.affected().orElse(effect.records() == null ? 0 : effect.records());
             audit.finish(event, false, removed, null, starts);
-            return new TruncateEffect(removed, effect.groups(), effect.etag());
+            return new TruncateEffect(removed, effect.groups(), effect.etag(), hidden);
         } catch (BrokerException e) {
             audit.fail(event, e.getMessage());
             throw refused(e);
@@ -238,7 +257,7 @@ public class TruncateService {
             }
         });
         groups.sort((a, b) -> Long.compare(b.records(), a.records()));
-        return new TruncateEffect(records, groups, preview.etag());
+        return new TruncateEffect(records, groups, preview.etag(), List.of());
     }
 
     /** The log start of each partition the cut moves, before and after, by partition. */

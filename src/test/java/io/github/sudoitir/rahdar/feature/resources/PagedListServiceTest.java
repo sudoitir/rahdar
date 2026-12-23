@@ -13,6 +13,7 @@ import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.ChannelView
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.ConnectionView;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.ConsumerView;
 import io.github.sudoitir.rahdar.feature.resources.web.ResourceViews.DestinationView;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.PagedView;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
@@ -31,6 +32,7 @@ import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKindStore;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.BrokerNodeEntity;
 import io.github.sudoitir.rahdar.support.FixtureJolokia;
 import java.io.IOException;
@@ -89,6 +91,10 @@ class PagedListServiceTest {
     @Mock
     TeamIndex teams;
 
+    /** What the brokers leave out by themselves is not under test here, only what the read saw. */
+    @Mock
+    ListGaps gaps;
+
     PagedListService service;
 
     @BeforeEach
@@ -96,6 +102,7 @@ class PagedListServiceTest {
         when(permissions.filter(any(), any())).thenReturn(everything);
         when(everything.readable(any())).thenReturn(true);
         when(everything.allowedActions(any())).thenReturn(List.of());
+        when(gaps.of(any(), any(), any())).thenAnswer(call -> call.getArgument(2));
         service = new PagedListService(
                 nodes,
                 new ResourceViewMapper(),
@@ -110,7 +117,8 @@ class PagedListServiceTest {
                         nodes,
                         mock(ClusterKindStore.class),
                         Clock.systemUTC()),
-                new SharedLists(mock(RahdarBus.class)));
+                new SharedLists(mock(RahdarBus.class)),
+                gaps);
     }
 
     /** An agent that answers with these fixtures, in order. */
@@ -188,6 +196,33 @@ class PagedListServiceTest {
         assertThat(page.data()).hasSize(1);
         assertThat(page.data().get(0).nodeName()).isEqualTo("node-b");
         assertThat(page.data().get(0).subscriptionName()).isEqualTo("SPIKE.A.q000");
+        assertThat(page.gaps()).containsExactly(ListGap.missing("node-a did not answer. Its consumers are missing."));
+    }
+
+    @Test
+    void aNodeThatAnsweredIsShownThoughItListsNothingTheCallerMaySeeAndAnotherIsDown() {
+        UUID clusterId = UUID.randomUUID();
+        BrokerNodeEntity a = node(clusterId, "node-a", URL_A);
+        BrokerNodeEntity b = node(clusterId, "node-b", URL_B);
+        when(nodes.nodes(clusterId)).thenReturn(List.of(a, b));
+        serving(
+                clusterId,
+                orderedMap(a.getId(), unreachable(), b.getId(), agent("search-broker.json", "list-consumers.json")));
+        readable(clusterId, new String[] {"another.queue"}, new String[] {});
+
+        PagedView<ConsumerView> page = service.consumers(clusterId, ResourceQuery.of("anything", 1, 50, null));
+
+        assertThat(page.data()).isEmpty();
+        assertThat(page.gaps()).hasSize(1);
+    }
+
+    @Test
+    void aListEveryNodeAnsweredHasNoGap() {
+        UUID clusterId = oneNodeServing("search-broker.json", "list-consumers.json");
+
+        assertThat(service.consumers(clusterId, ResourceQuery.of(null, 1, 50, null))
+                        .gaps())
+                .isEmpty();
     }
 
     @Test

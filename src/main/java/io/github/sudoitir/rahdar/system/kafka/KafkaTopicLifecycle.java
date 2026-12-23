@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.system.kafka;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import io.github.sudoitir.openbroker.ClusterConnection;
 import io.github.sudoitir.openbroker.kafka.admin.KafkaKinds;
 import io.github.sudoitir.openbroker.messaging.Count;
@@ -15,6 +16,7 @@ import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
@@ -25,6 +27,8 @@ import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
+import io.github.sudoitir.rahdar.platform.broker.ListVisibility;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -68,6 +72,7 @@ public class KafkaTopicLifecycle {
     private final AuditService audit;
     private final ActorResolver actors;
     private final SettingsService settingsService;
+    private final ListGaps gaps;
 
     @Schema(name = "KafkaTopicCreateRequest")
     public record CreateRequest(
@@ -93,7 +98,32 @@ public class KafkaTopicLifecycle {
             @Schema(nullable = true) Integer replicationFactor,
             @Schema(nullable = true) Integer currentPartitions,
             long cap,
-            boolean overCap) {}
+            boolean overCap,
+
+            @JsonInclude(JsonInclude.Include.NON_EMPTY)
+            @Schema(
+                    requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+                    description = "Why other groups than those listed may be affected. Absent when none is known to be"
+                            + " left out.")
+            List<ListGap> gaps) {
+
+        PreviewView withGaps(List<ListGap> found) {
+            return new PreviewView(
+                    name,
+                    etag,
+                    fingerprint,
+                    note,
+                    groups,
+                    estimate,
+                    accuracy,
+                    partitions,
+                    replicationFactor,
+                    currentPartitions,
+                    cap,
+                    overCap,
+                    found);
+        }
+    }
 
     @Schema(name = "KafkaClusterOutcome", requiredMode = Schema.RequiredMode.REQUIRED)
     public record ClusterOutcome(String scope, String status) {}
@@ -180,6 +210,9 @@ public class KafkaTopicLifecycle {
                 ? "More than the bulk limit of " + preview.cap()
                         + ", so it is refused unless the request overrides the limit."
                 : preview.note();
+        if (gaps.any(p.clusterId(), ListVisibility.READERS)) {
+            note = (note.isEmpty() ? "" : note + " ") + ListGaps.READERS_NOTE;
+        }
         return new Effect(preview.estimate() == null ? 0 : preview.estimate(), "records", preview.etag(), note);
     }
 
@@ -330,7 +363,7 @@ public class KafkaTopicLifecycle {
     private PreviewView deleteView(UUID clusterId, String topic) {
         Preview preview = KafkaFailures.call(
                 () -> operations(clusterId).preview(topic(topic), Operation.delete(), Scope.whole()));
-        return view(topic, preview, null, null);
+        return view(topic, preview, null, null).withGaps(gaps.of(clusterId, ListVisibility.READERS));
     }
 
     private PreviewView view(String name, Preview preview, Integer partitions, Integer replicationFactor) {
@@ -369,7 +402,8 @@ public class KafkaTopicLifecycle {
                 replicationFactor,
                 current == null ? null : current.intValue(),
                 cap,
-                over);
+                over,
+                List.of());
     }
 
     private static List<String> fingerprintParts(List<String> groups, Long estimate) {

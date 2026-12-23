@@ -21,13 +21,17 @@ import io.github.sudoitir.openbroker.operation.PreconditionEnforcement;
 import io.github.sudoitir.openbroker.operation.Preview;
 import io.github.sudoitir.rahdar.feature.resources.TruncateService.Cut;
 import io.github.sudoitir.rahdar.feature.resources.TruncateService.TruncateEffect;
+import io.github.sudoitir.rahdar.feature.resources.TruncateService.TruncateParams;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.broker.ListVisibility;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets;
 import java.time.Instant;
 import java.util.List;
@@ -132,6 +136,23 @@ class TruncateServiceTest {
         TruncateEffect effect = f.service.preview(f.cluster, "kafka.topic", "orders", new Cut(Map.of(0, 5L), null));
 
         assertThat(effect.etag()).isEqualTo("e1");
+        assertThat(effect.gaps()).isEmpty();
+    }
+
+    @Test
+    void groupsTheClusterLeavesOutMayLoseRecordsTooAndTheApproverIsTold() {
+        Fixture f = new Fixture();
+        ListGap groups = new ListGap(false, "Not every group", "Describe", null);
+        when(f.gaps.of(f.cluster, ListVisibility.READERS)).thenReturn(List.of(groups));
+        when(f.gaps.any(f.cluster, ListVisibility.READERS)).thenReturn(true);
+        Cut cut = new Cut(Map.of(0, 5L), null);
+
+        assertThat(f.service.preview(f.cluster, "kafka.topic", "orders", cut).gaps())
+                .containsExactly(groups);
+        assertThat(f.service
+                        .reach(new TruncateParams(f.cluster, "kafka.topic", "orders", cut, "e1"))
+                        .note())
+                .contains("may not see every group");
     }
 
     /** A service over a log with one partition, whose preview has the etag {@code e1}. */
@@ -139,6 +160,7 @@ class TruncateServiceTest {
         final UUID cluster = UUID.randomUUID();
         final Operations operations = mock(Operations.class);
         final AuditService audit = mock(AuditService.class);
+        final ListGaps gaps = mock(ListGaps.class);
         final TruncateService service;
 
         @SuppressWarnings("unchecked")
@@ -164,7 +186,7 @@ class TruncateServiceTest {
             when(audit.begin(any(), any(), any(), any(), any(), any(), any(), anyBoolean()))
                     .thenReturn(mock(AuditEvent.class));
             service = new TruncateService(
-                    targets, gateway, mock(ClusterAccessGuard.class), audit, mock(ActorResolver.class), gate);
+                    targets, gateway, mock(ClusterAccessGuard.class), audit, mock(ActorResolver.class), gate, gaps);
         }
     }
 }

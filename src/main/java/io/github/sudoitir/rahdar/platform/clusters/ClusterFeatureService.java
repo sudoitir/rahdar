@@ -7,6 +7,9 @@ import io.github.sudoitir.rahdar.kernel.plugin.FeatureRegistry;
 import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.replica.ReplicaSignal;
 import io.github.sudoitir.rahdar.kernel.stream.SseHub;
+import io.github.sudoitir.rahdar.platform.broker.ListVisibility;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
+import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Look;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureStore.Stored;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.Entry;
 import io.github.sudoitir.rahdar.platform.clusters.FeatureLedger.FeatureState;
@@ -58,6 +61,12 @@ public class ClusterFeatureService {
      */
     static final Duration REREAD_AFTER = Duration.ofMinutes(10);
 
+    /**
+     * How often a cluster is asked what its lists leave out for the account (ADR-0303). Not every minute, because a
+     * broker logs what it refuses.
+     */
+    static final Duration LOOK_EVERY = Duration.ofMinutes(10);
+
     /** How often the brokers are asked again because someone asked for it. */
     static final Duration CHECK_EVERY = Duration.ofSeconds(10);
 
@@ -99,11 +108,13 @@ public class ClusterFeatureService {
     private final CapabilityAssessments assessments;
     private final SseHub hub;
     private final RahdarBus bus;
+    private final SystemExtensions extensions;
     private final Clock clock;
 
     private final Map<UUID, Instant> lastRun = new ConcurrentHashMap<>();
     private final Map<UUID, Map<String, FeatureState>> held = new ConcurrentHashMap<>();
     private final Map<UUID, Instant> lastReread = new ConcurrentHashMap<>();
+    private final Map<UUID, Instant> lastLook = new ConcurrentHashMap<>();
     private final Set<UUID> running = ConcurrentHashMap.newKeySet();
     /** Clusters that had an event while a pass was running, so one more pass follows it. */
     private final Set<UUID> again = ConcurrentHashMap.newKeySet();
@@ -245,7 +256,8 @@ public class ClusterFeatureService {
             List<Entry> next = FeatureLedger.evaluate(definitions(), read.facts());
             List<Entry> applied =
                     before.isPresent() ? settle(clusterId, before.get().entries(), next, cause) : next;
-            boolean changed = store.save(clusterId, applied, clock.instant());
+            boolean changed = store.save(
+                    clusterId, applied, read.reached() ? look(clusterId, cause) : Optional.empty(), clock.instant());
             if (!read.reached()) {
                 store.markStale(clusterId);
             }
@@ -263,6 +275,33 @@ public class ClusterFeatureService {
             if (again.remove(clusterId)) {
                 assess(clusterId, Cause.EVENT);
             }
+        }
+    }
+
+    /**
+     * What the brokers leave out of the cluster's lists, when it is time to ask or something changed. Empty when they
+     * were not asked or did not answer: the last answer stands, and the next assessment asks again.
+     */
+    private Optional<Look> look(UUID clusterId, Cause cause) {
+        Instant now = clock.instant();
+        Instant last = lastLook.get(clusterId);
+        if (cause == Cause.PERIODIC && last != null && now.isBefore(last.plus(LOOK_EVERY))) {
+            return Optional.empty();
+        }
+        Optional<ListVisibility> visibility = extensions.forCluster(clusterId, ListVisibility.class);
+        if (visibility.isEmpty()) {
+            return Optional.empty();
+        }
+        // Read first: an edit of the account meanwhile makes the answer count for nobody, and has its own assessment.
+        String account = store.account(clusterId);
+        try {
+            Look look = new Look(account, visibility.get().find(clusterId));
+            lastLook.put(clusterId, now);
+            return Optional.of(look);
+        } catch (RuntimeException e) {
+            lastLook.remove(clusterId);
+            log.debug("What the lists of cluster {} leave out could not be established: {}", clusterId, e.toString());
+            return Optional.empty();
         }
     }
 
@@ -360,6 +399,7 @@ public class ClusterFeatureService {
     void onDutyReleased(ClusterDutyReleased released) {
         lastRun.remove(released.clusterId());
         lastReread.remove(released.clusterId());
+        lastLook.remove(released.clusterId());
         held.remove(released.clusterId());
     }
 }

@@ -1,0 +1,108 @@
+/* Why a list may be short. A list that may be short gets one quiet line on the page itself; one that is known to be short
+   gets the warning tint and edge of a notice. The words carry the difference, the tone repeats it. */
+
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+}
+
+.root[data-tone='warning'] {
+  padding-block: var(--mantine-spacing-xs);
+  padding-inline: var(--mantine-spacing-md);
+  border: var(--as-border-w) solid color-mix(in srgb, var(--as-tone-warning-fg) 40%, var(--as-tone-warning-border));
+  border-inline-start: var(--as-border-w-strong) solid var(--as-tone-warning-fg);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-tone-warning-bg);
+}
+
+/* The reasons and what to do about them share a line while there is room, and wrap when there is not. */
+.head {
+  /* Centres a line of text on the buttons beside it, which are this tall. */
+  --line-inset: calc((1.625rem - 1lh) / 2);
+
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  column-gap: var(--mantine-spacing-md);
+  row-gap: 0.125rem;
+}
+
+.reasons {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin: 0;
+  padding-block: var(--line-inset);
+  padding-inline: 0;
+  list-style: none;
+  font-size: var(--mantine-font-size-sm);
+}
+
+/* The icon stands on the first line of a reason that wraps. */
+.reason {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: var(--mantine-spacing-xs);
+  color: var(--as-text);
+  overflow-wrap: anywhere;
+}
+
+.reason > svg {
+  block-size: 1lh;
+}
+
+.root[data-tone='info'] .reason > svg {
+  color: var(--as-text-dimmed);
+}
+
+.root[data-tone='warning'] .reason > svg {
+  color: var(--as-tone-warning-fg);
+}
+
+.link {
+  padding-block: var(--line-inset);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.grants {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-sm);
+  max-inline-size: 56rem;
+  padding-block-end: var(--mantine-spacing-xs);
+}
+
+.grant {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-inline-size: 0;
+  font-size: var(--mantine-font-size-sm);
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
+  font-size: var(--mantine-font-size-sm);
+}
+
+.chevron {
+  transition: transform 150ms ease-out;
+}
+
+.chevron[data-open] {
+  transform: rotate(90deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chevron {
+    transition: none;
+  }
+}

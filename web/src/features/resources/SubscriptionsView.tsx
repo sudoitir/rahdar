@@ -5,7 +5,8 @@ import { featureStatus } from '../../kernel/shell/useClusterFeature.ts';
 import { Button, Group, Text, TextInput } from '@mantine/core';
 import { Link, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
-import { useCluster } from '../clusters/index.ts';
+import type { ListGap } from '../../kernel/api/paging.ts';
+import { ClusterListGaps, ShortListEmpty, useCluster } from '../clusters/index.ts';
 import {
   destinationOf,
   routingTypeOf,
@@ -112,6 +113,7 @@ function SelectionBar({
 /** Why the grid is empty: the filter, nodes that did not answer, or genuinely nothing yet. */
 function SubscriptionsEmpty({
   clusterId,
+  gaps,
   filterText,
   unreachable,
   reach,
@@ -123,6 +125,7 @@ function SubscriptionsEmpty({
   onCreate,
 }: Readonly<{
   clusterId: string;
+  gaps: readonly ListGap[];
   filterText: string;
   unreachable: string[];
   /** How the caller reaches subscriptions on this cluster; a team member sees only theirs, and may see none. */
@@ -147,6 +150,10 @@ function SubscriptionsEmpty({
         onClearFilters={onClearFilter}
       />
     );
+  }
+  if (gaps.length > 0 && reach !== 'none') {
+    const title = reach === 'teams' ? `No ${many} in your teams on this cluster` : undefined;
+    return <ShortListEmpty gaps={gaps} nouns={many} title={title} />;
   }
   if (unreachable.length > 0) {
     return (
@@ -413,6 +420,7 @@ export function SubscriptionsView() {
     [book, clusterId, system, beside],
   );
   const total = query.data?.count ?? 0;
+  const gaps = query.data?.gaps ?? [];
 
   const {
     allMatching,
@@ -430,6 +438,7 @@ export function SubscriptionsView() {
   return (
     <Page fill>
       <PageHeader title={title} />
+      <ClusterListGaps clusterId={clusterId} gaps={gaps} empty={query.isSuccess && rows.length === 0 && !search.q} />
       <Split
         detailLabel="The open subscription"
         offered={offered !== undefined}
@@ -558,6 +567,7 @@ export function SubscriptionsView() {
             empty={
               <SubscriptionsEmpty
                 clusterId={clusterId}
+                gaps={gaps}
                 filterText={search.q ?? ''}
                 unreachable={unreachable}
                 reach={reach('subscription:read', clusterId)}

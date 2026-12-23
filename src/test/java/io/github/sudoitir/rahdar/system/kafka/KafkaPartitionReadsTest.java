@@ -38,11 +38,13 @@ import io.github.sudoitir.openbroker.model.ResourceQuery;
 import io.github.sudoitir.openbroker.model.Resources;
 import io.github.sudoitir.openbroker.model.Scope;
 import io.github.sudoitir.openbroker.model.Serving;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.PartitionPage;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.PartitionRow;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaReplicationViews.ReplicaSuggestion;
@@ -63,6 +65,7 @@ class KafkaPartitionReadsTest {
     private final Nodes nodes = mock(Nodes.class);
     private final ClusterConnection connection = mock(ClusterConnection.class);
     private final ClusterAccessGuard access = mock(ClusterAccessGuard.class);
+    private final ListGaps gaps = mock(ListGaps.class);
     private final KafkaPartitionReads reads;
 
     KafkaPartitionReadsTest() {
@@ -70,7 +73,7 @@ class KafkaPartitionReadsTest {
         when(gateway.cluster(CLUSTER)).thenReturn(connection);
         when(connection.resources()).thenReturn(resources);
         when(connection.nodes()).thenReturn(nodes);
-        reads = new KafkaPartitionReads(gateway, access);
+        reads = new KafkaPartitionReads(gateway, access, gaps);
     }
 
     @BeforeEach
@@ -135,6 +138,17 @@ class KafkaPartitionReadsTest {
         assertThat(reads.partitions(CLUSTER, "orders", "more", 2).data()).hasSize(1);
         assertThat(reads.replication(CLUSTER, "orders", "9", null).data()).isEmpty();
         assertThat(reads.replication(CLUSTER, " ", null, null).data()).isNotEmpty();
+    }
+
+    @Test
+    void onlyTheListOfTheWholeClusterMayBeShortOfATopic() {
+        listing(partition("orders", 0, 2, List.of(1, 2), List.of(1), null));
+        ListGap topics = new ListGap(false, "Some topics", null, null);
+        when(gaps.of(CLUSTER, "kafka.partition")).thenReturn(List.of(topics));
+
+        assertThat(reads.replication(CLUSTER, null, null, null).gaps()).containsExactly(topics);
+        assertThat(reads.replication(CLUSTER, "orders", null, null).gaps()).isEmpty();
+        assertThat(reads.partitions(CLUSTER, "orders", null, null).gaps()).isEmpty();
     }
 
     @Test

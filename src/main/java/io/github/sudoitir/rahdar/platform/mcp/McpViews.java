@@ -1,5 +1,7 @@
 package io.github.sudoitir.rahdar.platform.mcp;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+import io.github.sudoitir.rahdar.kernel.core.ListGap;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -106,12 +108,23 @@ public final class McpViews {
             String user, String tokenName, List<GrantEntry> grants, List<String> mcpTools, boolean readOnly) {}
 
     /** A generic capped page. {@code truncated} is stated, never inferred from {@code items.size()}. */
-    public record Page<T>(List<T> items, int returned, boolean truncated, String orderedBy) {
+    public record Page<T>(
+            List<T> items,
+            int returned,
+            boolean truncated,
+            String orderedBy,
+            /** Why there may be rows that the cluster did not list; left out when there are none (ADR-0303). */
+            @JsonInclude(JsonInclude.Include.NON_EMPTY) List<ListGap> gaps) {
+
+        /** The same page, saying why its list may be shorter than the truth. */
+        public Page<T> withGaps(List<ListGap> found) {
+            return new Page<>(items, returned, truncated, orderedBy, found);
+        }
 
         public static <T> Page<T> of(List<T> all, int limit, String orderedBy) {
             boolean truncated = all.size() > limit;
             List<T> items = truncated ? all.subList(0, limit) : all;
-            return new Page<>(List.copyOf(items), items.size(), truncated, orderedBy);
+            return new Page<>(List.copyOf(items), items.size(), truncated, orderedBy, List.of());
         }
     }
 

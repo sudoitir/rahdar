@@ -16,6 +16,7 @@ import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.platform.broker.BacklogBreakdown;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.QueueRow;
+import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshot;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.GroupDetail;
@@ -44,11 +45,15 @@ import org.springframework.stereotype.Service;
 public class KafkaGroups {
 
     private static final String NO_OFFSETS = "The group has no committed offsets, so its lag is not known.";
+    private static final String NO_OFFSETS_SEEN =
+            "The group has no committed offsets on a topic this account may see, so its lag is not known.";
+    private static final String TOPICS_LEFT_OUT = "It may leave out topics this account cannot see.";
 
     private final BrokerGateway gateway;
     private final ClusterAccessGuard access;
     private final KafkaAdminReads admin;
     private final QueueSnapshots snapshots;
+    private final ListGaps gaps;
 
     public CursorPage<GroupRow> list(UUID clusterId, String type, String state, String q, String cursor, Integer size) {
         int pageSize = CursorPage.size(size);
@@ -71,11 +76,13 @@ public class KafkaGroups {
         ResourcePage page = read(connection, query);
         // One listing of the groups answers the page; their lag is the scrape's last sample, read from the snapshot
         // beside it, so the page costs one broker round however many groups it holds and never one per row.
-        Map<String, Backlog> lagByGroup = lagOf(clusterId, page.items());
+        boolean topicsHidden = gaps.any(clusterId, KafkaKinds.GROUP_TOPIC.value());
+        Map<String, Backlog> lagByGroup = lagOf(clusterId, page.items(), topicsHidden);
         List<GroupRow> rows = page.items().stream()
-                .map(g -> row(g, lagByGroup.get(g.id().name())))
+                .map(g -> row(g, lagByGroup.get(g.id().name()), topicsHidden))
                 .toList();
-        return CursorPage.of(rows, pageSize, page.continueToken().orElse(null));
+        return CursorPage.of(rows, pageSize, page.continueToken().orElse(null))
+                .withGaps(gaps.of(clusterId, KafkaKinds.GROUP.value()));
     }
 
     public GroupDetail detail(UUID clusterId, String id) {
@@ -111,7 +118,8 @@ public class KafkaGroups {
                 "streams".equals(text(group, KafkaKinds.GROUP_TYPE))
                         ? List.of()
                         : admin.members(clusterId, id, "share".equals(text(group, KafkaKinds.GROUP_TYPE))),
-                Instant.now());
+                Instant.now(),
+                gaps.of(clusterId, KafkaKinds.GROUP_TOPIC.value()));
     }
 
     /** The group's resource; absent groups are not found. */
@@ -153,9 +161,9 @@ public class KafkaGroups {
                 .orElse(null);
     }
 
-    private static GroupRow row(Resource group, Backlog lag) {
+    private static GroupRow row(Resource group, Backlog lag, boolean topicsHidden) {
         String readOnly = readOnly(group);
-        Backlog shown = shownLag(lag, readOnly);
+        Backlog shown = shownLag(lag, readOnly, topicsHidden);
         long members = group.attributes()
                 .raw(KafkaKinds.MEMBERS)
                 .map(v -> ((Number) v).longValue())
@@ -172,9 +180,9 @@ public class KafkaGroups {
     /**
      * The lag of each group that has a subscription kind, summed over its topics from the last scrape: an estimate
      * with the scrape's own reason, or unavailable for a group the scrape has not sampled (a new group, or one with no
-     * committed offsets).
+     * committed offsets). Where the cluster may leave out topics, a lag says that it does not count theirs.
      */
-    private Map<String, Backlog> lagOf(UUID clusterId, List<Resource> groups) {
+    private Map<String, Backlog> lagOf(UUID clusterId, List<Resource> groups, boolean topicsHidden) {
         Set<String> wanted = new HashSet<>();
         groups.forEach(g -> wanted.add(g.id().name()));
         Map<String, Long> sums = new HashMap<>();
@@ -206,7 +214,9 @@ public class KafkaGroups {
                         new Backlog(
                                 null,
                                 Accuracy.UNAVAILABLE,
-                                "No topic of the group has a committed offset, so it has no lag to report.",
+                                topicsHidden
+                                        ? NO_OFFSETS_SEEN
+                                        : "No topic of the group has a committed offset, so it has no lag to report.",
                                 false));
             } else if (missing > 0) {
                 out.put(
@@ -214,20 +224,34 @@ public class KafkaGroups {
                         new Backlog(
                                 sums.get(group),
                                 Accuracy.ESTIMATE,
-                                "Excludes " + missing + " of " + rows + " topics with no committed offset.",
+                                counted(
+                                        "Excludes " + missing + " of " + rows + " topics with no committed offset.",
+                                        topicsHidden),
                                 true));
             } else {
-                out.put(group, new Backlog(sums.get(group), Accuracy.ESTIMATE, reasons.get(group), true));
+                out.put(
+                        group,
+                        new Backlog(
+                                sums.get(group), Accuracy.ESTIMATE, counted(reasons.get(group), topicsHidden), true));
             }
         });
         return out;
     }
 
-    private static Backlog shownLag(Backlog lag, String readOnly) {
+    /** Why the lag is an estimate, with the topics it may be short of. */
+    private static String counted(String reason, boolean topicsHidden) {
+        if (!topicsHidden) {
+            return reason;
+        }
+        return reason == null ? TOPICS_LEFT_OUT : reason + " " + TOPICS_LEFT_OUT;
+    }
+
+    private static Backlog shownLag(Backlog lag, String readOnly, boolean topicsHidden) {
         if (lag != null) {
             return lag;
         }
-        return new Backlog(null, Accuracy.UNAVAILABLE, readOnly != null ? readOnly : NO_OFFSETS, false);
+        String noOffsets = topicsHidden ? NO_OFFSETS_SEEN : NO_OFFSETS;
+        return new Backlog(null, Accuracy.UNAVAILABLE, readOnly != null ? readOnly : noOffsets, false);
     }
 
     /** A name as a glob that matches only it. */
