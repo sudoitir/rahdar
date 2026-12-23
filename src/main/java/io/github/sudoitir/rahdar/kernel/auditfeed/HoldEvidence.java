@@ -29,8 +29,7 @@ public class HoldEvidence {
             String targetType,
             String targetName) {}
 
-    private static final String KEPT =
-            """
+    private static final String KEPT = """
             SELECT e.id FROM unnest(?::bigint[], ?::timestamptz[], ?::uuid[], ?::text[], ?::text[], ?::text[], ?::text[])
                 AS e(id, ts, cluster_id, username, action, target_type, target_name)
             WHERE """ + " " + AuditHoldSql.COVERED;

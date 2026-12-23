@@ -96,8 +96,7 @@ class VerifierTest extends PostgresIntegrationTest {
         return record(id, T0.plusSeconds(id), username, outcome, position);
     }
 
-    private static AuditRecord record(
-            long id, Instant ts, String username, String outcome, AuditPosition position) {
+    private static AuditRecord record(long id, Instant ts, String username, String outcome, AuditPosition position) {
         return new AuditRecord(
                 id,
                 ts,
@@ -463,7 +462,8 @@ class VerifierTest extends PostgresIntegrationTest {
     @Test
     void recordsThatShouldHaveBeenChainedLongAgoMakeItIncomplete() {
         trail.add(record(6, "alice", "SUCCESS", new AuditPosition(2, 1)));
-        verifier = new Verifier(store, feed, followers, holds, stores, Clock.fixed(T0.plusSeconds(3600), ZoneOffset.UTC));
+        verifier =
+                new Verifier(store, feed, followers, holds, stores, Clock.fixed(T0.plusSeconds(3600), ZoneOffset.UTC));
 
         VerificationProgress p = verify();
 

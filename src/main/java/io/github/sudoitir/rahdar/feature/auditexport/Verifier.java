@@ -117,7 +117,7 @@ class Verifier {
                 .uncountedGaps(uncounted)
                 .lost(lost)
                 .youngest(youngest)
-                // Retention can have removed the entry of what the record said before, so that it was changed in between
+                // Retention can have removed the entry of what the record said before, so a change in between
                 // would not be seen. One that is pending first is no exception: it can have been made so.
                 .notProvable(p.notProvable() + store.countOldestOfTheirRecord(late))
                 .build();

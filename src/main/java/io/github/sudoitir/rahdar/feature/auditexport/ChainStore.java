@@ -138,12 +138,22 @@ class ChainStore {
                 WHERE NOT EXISTS (SELECT 1 FROM audit_chain_entry e
                                   WHERE e.kind = 'EVENT' AND e.event_id = late.event_id AND e.seq < late.seq)""",
                 ps -> {
-                    ps.setArray(1, ps.getConnection().createArrayOf("bigint", entries.stream()
-                            .map(ChainEntry::seq)
-                            .toArray()));
-                    ps.setArray(2, ps.getConnection().createArrayOf("bigint", entries.stream()
-                            .map(ChainEntry::eventId)
-                            .toArray()));
+                    ps.setArray(
+                            1,
+                            ps.getConnection()
+                                    .createArrayOf(
+                                            "bigint",
+                                            entries.stream()
+                                                    .map(ChainEntry::seq)
+                                                    .toArray()));
+                    ps.setArray(
+                            2,
+                            ps.getConnection()
+                                    .createArrayOf(
+                                            "bigint",
+                                            entries.stream()
+                                                    .map(ChainEntry::eventId)
+                                                    .toArray()));
                 },
                 rs -> rs.next() ? rs.getLong(1) : 0L);
         return count == null ? 0 : count;
