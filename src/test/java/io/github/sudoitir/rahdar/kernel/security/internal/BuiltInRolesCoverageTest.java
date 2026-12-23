@@ -38,6 +38,7 @@ class BuiltInRolesCoverageTest extends PostgresIntegrationTest {
             Map.entry(
                     "audit:chain",
                     "ends what proves that nobody changed the audit trail: whoever is responsible for that is not an operator"),
+            Map.entry("audit:forward", "sends the whole audit trail to a place of one's own choice"),
             Map.entry("audit:export", "takes the whole audit trail out of Rahdar as a file"),
             Map.entry(
                     "audit:hold",

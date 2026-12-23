@@ -44,6 +44,7 @@ public class AuditChain {
 
     private final ChainStore store;
     private final ChainWriter writer;
+    private final DestinationStore destinations;
     private final AuditFollowers followers;
     private final OperationGate gate;
     private final AuditService audit;
@@ -74,6 +75,26 @@ public class AuditChain {
 
     @PreAuthorize(MAY)
     public Overview start() {
+        turnOn();
+        return overview();
+    }
+
+    /** A destination receives the entries of the chain, so adding one turns it on. Nothing happens when it is on. */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.feature.auditexport.AuditExportPermissions).FORWARD)")
+    public void turnOnForDestination() {
+        if (store.state().running()) {
+            return;
+        }
+        try {
+            turnOn();
+        } catch (ConflictException e) {
+            if (e.type() != AuditExportProblems.AUDIT_CHAIN_ON) {
+                throw e;
+            }
+        }
+    }
+
+    private void turnOn() {
         String by = actors.resolve().displayName();
         Instant beginning = writer.beginning();
         // A verification takes this as the reason why older records have no entry.
@@ -92,7 +113,6 @@ public class AuditChain {
             throw e;
         }
         log.info("audit-chain on entry={}", state.headSeq());
-        return overview();
     }
 
     @PreAuthorize(MAY)
@@ -106,7 +126,17 @@ public class AuditChain {
         if (!state.running()) {
             throw new ConflictException(AuditExportProblems.AUDIT_CHAIN_OFF, "The audit chain is off already.");
         }
+        requireNoDestination();
         return seen(state);
+    }
+
+    /** A paused one counts: it would never get what is recorded while the chain is off. */
+    private void requireNoDestination() {
+        if (destinations.count() > 0) {
+            throw new ConflictException(
+                    AuditExportProblems.AUDIT_CHAIN_NEEDED,
+                    "Audit destinations receive the entries of the chain. Delete them before you turn it off.");
+        }
     }
 
     /** What turning it off is pinned to: a chain that was turned off and on since is another decision. */
@@ -132,6 +162,7 @@ public class AuditChain {
             AuditEvent event = begin("STOP_AUDIT_CHAIN", Map.of());
             ChainState state = changes.run(event, () -> {
                 SeenState.requireSame(p, seen(store.lock()));
+                requireNoDestination();
                 return writer.stop(by);
             });
             log.info("audit-chain off entry={}", state.headSeq());
