@@ -920,11 +920,10 @@ class KafkaRegistrar implements ClusterRegistrar {
 
     /** The token endpoint gave no token, so no broker was asked. */
     private static ConnectionCheck signInFailed(BrokerException e) {
-        String cause = causeOf(e);
         String next = ErrorReasons.CREDENTIALS_REJECTED.equals(e.reason())
                 ? "Check the client id, its secret and the scope."
                 : "Check the token endpoint's address, and that Rahdar can reach it.";
-        return failed(new Failure(cause, Objects.toString(e.getMessage(), ""), next));
+        return failed(new Failure(causeOf(e), Objects.toString(e.getMessage(), ""), next));
     }
 
     private ConnectionCheck failed(BrokerException e, List<String> bootstrap) {
