@@ -92,7 +92,7 @@ class ApiTokenScopeIntersectionTest extends PostgresIntegrationTest {
         var minted = tokens.mint(
                 userId,
                 "k-" + UUID.randomUUID(),
-                Instant.now().plusSeconds(3600),
+                TokenExpiry.at(Instant.now().plusSeconds(3600)),
                 List.of(tokenGrant),
                 List.of(),
                 false);
@@ -181,7 +181,12 @@ class ApiTokenScopeIntersectionTest extends PostgresIntegrationTest {
                 ResourcePattern.parse("orders.#"));
 
         var minted = tokens.mint(
-                user, "k-" + UUID.randomUUID(), Instant.now().plusSeconds(3600), List.of(limited), List.of(), false);
+                user,
+                "k-" + UUID.randomUUID(),
+                TokenExpiry.at(Instant.now().plusSeconds(3600)),
+                List.of(limited),
+                List.of(),
+                false);
 
         assertThat(tokens.grantsOf(minted.entity().getId())).containsExactly(limited);
         assertThat(((TokenPrincipal) tokens.authenticate(minted.plaintext())).grants())
@@ -200,7 +205,7 @@ class ApiTokenScopeIntersectionTest extends PostgresIntegrationTest {
         var minted = tokens.mint(
                 user,
                 "k-" + UUID.randomUUID(),
-                Instant.now().plusSeconds(3600),
+                TokenExpiry.at(Instant.now().plusSeconds(3600)),
                 List.of(here, everywhere),
                 List.of(),
                 false);

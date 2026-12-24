@@ -64,12 +64,16 @@ public class ReplicaRegistry implements SmartLifecycle {
     /** This release sends the audit chain to its destinations (ADR-0307). */
     public static final String AUDIT_DESTINATIONS = "audit-destinations";
 
+    /** This release never takes a service account for a person who approves, administers or reads a notice. */
+    public static final String SERVICE_ACCOUNTS = "service-accounts";
+
     /**
      * What this release does that an installation may not start to rely on while a replica of an older one runs. Each
      * replica records it, and a release that does not know the column records nothing, which says that it does none of
      * it. Names are only added.
      */
-    private static final List<String> CAPABILITIES = List.of(APPROVAL_POLICIES, LEGAL_HOLDS, AUDIT_DESTINATIONS);
+    private static final List<String> CAPABILITIES =
+            List.of(APPROVAL_POLICIES, LEGAL_HOLDS, AUDIT_DESTINATIONS, SERVICE_ACCOUNTS);
 
     private final UUID id = UUID.randomUUID();
     private final JdbcTemplate jdbc;

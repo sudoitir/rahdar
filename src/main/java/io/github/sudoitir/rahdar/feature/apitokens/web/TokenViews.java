@@ -2,11 +2,12 @@ package io.github.sudoitir.rahdar.feature.apitokens.web;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import io.github.sudoitir.rahdar.feature.apitokens.TokenExpiry;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -35,11 +36,26 @@ public final class TokenViews {
 
     public record CreateTokenRequest(
             @NotBlank String name,
-            @NotNull @Schema(requiredMode = REQUIRED) Instant expiresAt,
+
+            @Schema(description = "When the token stops working. Give this or lifetimeDays.", nullable = true)
+            Instant expiresAt,
+
+            @Positive @Schema(
+                    description =
+                            "How many days the token works once created. Prefer it when approvals are on: the same"
+                                    + " request, sent again after approval, is still the one that was approved.",
+                    nullable = true)
+            Integer lifetimeDays,
+
             @NotEmpty @Schema(requiredMode = REQUIRED) List<@Valid TokenGrantRequest> grants,
 
             @Schema(description = "MCP tools the token may call; empty or absent means every tool", nullable = true)
-            List<@NotBlank String> mcpTools) {}
+            List<@NotBlank String> mcpTools) {
+
+        TokenExpiry expiry() {
+            return new TokenExpiry(expiresAt, lifetimeDays);
+        }
+    }
 
     public record TokenGrantView(
             @Schema(requiredMode = REQUIRED) String action,

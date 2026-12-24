@@ -1159,6 +1159,12 @@
     "statuses" : [ 400 ],
     "title" : "A topic is produced to, not sent to"
   }, {
+    "description" : "An instance of an older release still runs, and it would take a service account for a person. Finish the upgrade, then create the account.",
+    "module" : "kernel.security",
+    "slug" : "service-account-releases-differ",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
+  }, {
     "description" : "The action needs a person signed in to the console, not an API token or an assistant. Sign in in a browser and repeat it.",
     "module" : "kernel.security",
     "slug" : "session-required",

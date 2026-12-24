@@ -14,6 +14,7 @@ import { pluginsAnswer } from './plugins.ts';
 import { quietAnswer } from './quiet.ts';
 import { NEVER, Refusal } from './refusal.ts';
 import { NOW_ISO, SCREENS, type ScreenName } from './screens.ts';
+import { serviceAccountsAnswer } from './serviceAccounts.ts';
 import { SilentEventSource } from './stream.ts';
 
 /**
@@ -68,6 +69,7 @@ function answerTo(method: string, url: URL): unknown {
   if (shown.startsWith('approvals')) own = approvalsAnswer(state, method, url);
   if (shown.startsWith('holds')) own = holdsAnswer(state, method, url);
   if (shown.startsWith('destinations')) own = destinationsAnswer(state, method, url);
+  if (shown === 'service-accounts') own = serviceAccountsAnswer(state, method, url);
   if (shown === 'integrity') own = integrityAnswer(state, method, url);
   if (shown === 'approval-plugin') own = pluginsAnswer(state, method, url);
   if (shown === 'approval-notices') own = noticesAnswer(state, method, url);

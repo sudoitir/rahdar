@@ -101,6 +101,11 @@ const ZOOMED = { window: { width: 640, height: 400 }, zoom: 2 };
 /** The integrity of the audit trail, in a state of `integrity.ts`. */
 const integrity = (name?: string, act?: State['act'], more?: State): State =>
   approvals({ screens: ['integrity'], case: name, act, ...more });
+/** Service accounts, in a state of `serviceAccounts.ts`. */
+const services = (name?: string, act?: State['act'], more?: State): State =>
+  approvals({ screens: ['service-accounts'], case: name, act, ...more });
+const itsKeys = (page: Page) => page.getByRole('button', { name: 'API keys of orders-deploy-pipeline' }).click();
+
 const comparing = (page: Page) => page.getByRole('button', { name: 'Compare with a saved head…' }).click();
 const turningOff = (page: Page) => page.getByRole('button', { name: 'Turn off…' }).click();
 
@@ -439,6 +444,20 @@ const STATES: Record<string, State> = {
   'h-event': holds(['holds-audit'], undefined, (page) =>
     page.getByRole('grid').getByRole('row').nth(3).getByRole('rowheader').click(),
   ),
+  // Service accounts: the list, the keys of one, and creating one.
+  's-narrow': services(),
+  's-zoomed': services(undefined, undefined, { screens: ['service-accounts'], ...ZOOMED }),
+  's-empty': services('empty'),
+  's-loading': services('loading'),
+  's-error': services('error', (page) => page.getByRole('alert').first().waitFor()),
+  's-keys': services(undefined, async (page) => {
+    await itsKeys(page);
+    await page.getByText('github-actions').first().waitFor();
+  }),
+  's-new': services(undefined, async (page) => {
+    await page.getByRole('button', { name: 'New service account' }).click();
+    await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).waitFor();
+  }),
   // The integrity of the audit trail: the chain, what a check said, and the ways on.
   'i-narrow': integrity(),
   'i-zoomed': integrity(undefined, undefined, { screens: ['integrity'], ...ZOOMED }),

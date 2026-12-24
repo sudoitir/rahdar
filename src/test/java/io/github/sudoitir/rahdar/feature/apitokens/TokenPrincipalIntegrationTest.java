@@ -29,7 +29,7 @@ class TokenPrincipalIntegrationTest extends AccountIntegrationTest {
         return tokens.mint(
                 owner,
                 "tp-token",
-                Instant.now().plusSeconds(3600),
+                TokenExpiry.at(Instant.now().plusSeconds(3600)),
                 List.of(new TokenGrant(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, "cluster:read", null, null)),
                 List.of("list_queues"),
                 true);

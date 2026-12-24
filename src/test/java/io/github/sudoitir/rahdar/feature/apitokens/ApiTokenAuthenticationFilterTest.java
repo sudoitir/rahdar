@@ -89,7 +89,7 @@ class ApiTokenAuthenticationFilterTest extends PostgresIntegrationTest {
         var minted = apiTokenService.mint(
                 user.getId(),
                 "ci",
-                Instant.now().plusSeconds(3600),
+                TokenExpiry.at(Instant.now().plusSeconds(3600)),
                 List.of(TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, "cluster:read")),
                 List.of(),
                 false);
@@ -105,7 +105,7 @@ class ApiTokenAuthenticationFilterTest extends PostgresIntegrationTest {
         var minted = apiTokenService.mint(
                 user.getId(),
                 "ci",
-                Instant.now().plusSeconds(3600),
+                TokenExpiry.at(Instant.now().plusSeconds(3600)),
                 List.of(TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, "cluster:read")),
                 List.of(),
                 false);
@@ -130,7 +130,7 @@ class ApiTokenAuthenticationFilterTest extends PostgresIntegrationTest {
         var minted = apiTokenService.mint(
                 user.getId(),
                 "ci",
-                Instant.now().plusSeconds(3600),
+                TokenExpiry.at(Instant.now().plusSeconds(3600)),
                 List.of(TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, "cluster:read")),
                 List.of(),
                 false);
@@ -149,7 +149,7 @@ class ApiTokenAuthenticationFilterTest extends PostgresIntegrationTest {
         var minted = apiTokenService.mint(
                 user.getId(),
                 "ci",
-                Instant.now().plusSeconds(3600),
+                TokenExpiry.at(Instant.now().plusSeconds(3600)),
                 List.of(TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, "cluster:read")),
                 List.of(),
                 false);
@@ -166,7 +166,7 @@ class ApiTokenAuthenticationFilterTest extends PostgresIntegrationTest {
         var minted = apiTokenService.mint(
                 user.getId(),
                 "ci",
-                Instant.now().plusSeconds(3600),
+                TokenExpiry.at(Instant.now().plusSeconds(3600)),
                 List.of(TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, "cluster:read")),
                 List.of(),
                 false);
@@ -184,7 +184,7 @@ class ApiTokenAuthenticationFilterTest extends PostgresIntegrationTest {
         var minted = apiTokenService.mint(
                 user.getId(),
                 "ci",
-                Instant.now().plusSeconds(3600),
+                TokenExpiry.at(Instant.now().plusSeconds(3600)),
                 List.of(TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, "environment:read")),
                 List.of(),
                 false);
@@ -207,7 +207,7 @@ class ApiTokenAuthenticationFilterTest extends PostgresIntegrationTest {
         var minted = apiTokenService.mint(
                 user.getId(),
                 "ci",
-                Instant.now().plusSeconds(3600),
+                TokenExpiry.at(Instant.now().plusSeconds(3600)),
                 List.of(TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, "cluster:read")),
                 List.of(),
                 false);
@@ -265,7 +265,7 @@ class ApiTokenAuthenticationFilterTest extends PostgresIntegrationTest {
         var minted = apiTokenService.mint(
                 user.getId(),
                 "ci-name",
-                Instant.now().plusSeconds(3600),
+                TokenExpiry.at(Instant.now().plusSeconds(3600)),
                 List.of(TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, "cluster:read")),
                 List.of(),
                 false);

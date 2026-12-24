@@ -147,7 +147,9 @@ function AddMember({
   });
   const group = form.values.type === 'GROUP';
   const memberIds = new Set(team.members.map((m) => m.userId));
-  const found = (users.data ?? []).filter((u) => !memberIds.has(u.id)).map((u) => ({ value: u.id, label: u.username }));
+  const found = (users.data ?? [])
+    .filter((u) => !memberIds.has(u.id))
+    .map((u) => ({ value: u.id, label: u.service ? `${u.username} (service account)` : u.username }));
   // The chosen user stays in the list while a different name is being typed.
   const userOptions = chosen && !found.some((o) => o.value === chosen.value) ? [chosen, ...found] : found;
   const external = (providers.data ?? []).filter((p) => p.id !== 'local');

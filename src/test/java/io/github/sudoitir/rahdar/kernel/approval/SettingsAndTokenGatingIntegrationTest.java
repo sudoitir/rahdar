@@ -12,6 +12,7 @@ import static org.springframework.security.test.web.servlet.setup.SecurityMockMv
 
 import com.jayway.jsonpath.JsonPath;
 import io.github.sudoitir.rahdar.feature.apitokens.ApiTokenService;
+import io.github.sudoitir.rahdar.feature.apitokens.TokenExpiry;
 import io.github.sudoitir.rahdar.feature.apitokens.TokenPermissions;
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.FakeHandle;
 import io.github.sudoitir.rahdar.kernel.approval.GateTestKit.TestProvider;
@@ -692,7 +693,7 @@ class SettingsAndTokenGatingIntegrationTest extends PostgresIntegrationTest {
         whileDisarmed(() -> created[0] = tokens.mint(
                         owner.id(),
                         name,
-                        Instant.now().plus(1, ChronoUnit.DAYS),
+                        TokenExpiry.at(Instant.now().plus(1, ChronoUnit.DAYS)),
                         List.of(TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, "cluster:read")),
                         List.of(),
                         false)

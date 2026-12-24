@@ -182,6 +182,7 @@ export function answer(url: URL): unknown {
     case '/time':
       return { nowMs: NOW } satisfies S['TimeView'];
     case '/users':
+    case '/service-accounts':
     case '/legal-holds':
       return pageOf([], url);
     case '/environments':

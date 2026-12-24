@@ -47,6 +47,7 @@ _Others_
 * `i.g.s.r.k.g.ApprovalProviderRegistry` (in Approval gate contract)
 * `i.g.s.r.k.g.OperationGate` (in Approval gate contract)
 * `i.g.s.r.k.p.PluginProperties` (in Plugin contract)
+* `i.g.s.r.k.r.ReplicaRegistry` (in Replicas)
 * `i.g.s.r.k.p.IdentityProviderListing` (in Plugin contract)
 |Events listened to
 |* `i.g.s.r.k.r.BusResumed` 
