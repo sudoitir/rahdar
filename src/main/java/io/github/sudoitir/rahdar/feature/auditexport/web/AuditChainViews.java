@@ -130,7 +130,8 @@ public final class AuditChainViews {
                                     + " retention or because the chain began later. INCOMPLETE: what was checked holds, but"
                                     + " something that has to be there could not be checked, such as lost or unchained records."
                                     + " BROKEN: something does not hold. FAILED: the run could not go on, which says nothing"
-                                    + " about the chain.")
+                                    + " about the chain. Without a head from outside, this does not show that the newest"
+                                    + " entries were removed with their records, or that the whole chain was written anew.")
             AuditVerificationStatus status,
 
             @Schema(requiredMode = REQUIRED) String requestedBy,
@@ -259,7 +260,9 @@ public final class AuditChainViews {
                     description =
                             "Records whose oldest entry was added more than seven days after they were written. An older"
                                     + " entry may have been removed by retention, so nobody can say whether they were changed"
-                                    + " before that. A record that got its outcome so late is one of them too.")
+                                    + " before that. A record that got its outcome so late is one of them too. So is a"
+                                    + " record or an entry that is gone because of a purge that is not chained yet: verify"
+                                    + " again when it is.")
             long notProvable) {}
 
     @Schema(description = "The heads from outside this installation.")

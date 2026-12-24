@@ -116,7 +116,8 @@ final class Canonical {
             JsonNode node = MAPPER.readTree(body);
             return eventId != null
                     && position != null
-                    && node.path("id").asLong(-1) == eventId
+                    && node.path("id").isIntegralNumber()
+                    && node.path("id").asLong() == eventId
                     && node.path(POSITION).path("txid").asLong(-1) == position.txid()
                     && node.path(POSITION).path("seq").asLong(-1) == position.seq()
                     && ts.toString().equals(node.path("ts").asString(null));
@@ -174,6 +175,19 @@ final class Canonical {
         } catch (DateTimeParseException _) {
             return false;
         }
+    }
+
+    /** The time that the record of an EVENT names in {@code param}; null when it is not of this action and target. */
+    static Instant named(String body, String action, String targetName, String param) {
+        // Most bodies need not be parsed for it.
+        if (!body.contains(action)) {
+            return null;
+        }
+        JsonNode node = MAPPER.readTree(body);
+        JsonNode at = node.path("params").path(param);
+        return action.equals(string(node, "action")) && targetName.equals(string(node, "targetName")) && isTime(at)
+                ? Instant.parse(at.asString())
+                : null;
     }
 
     /** What a legal hold can name of the record of an EVENT. */

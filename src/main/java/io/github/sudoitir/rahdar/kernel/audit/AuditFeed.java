@@ -50,10 +50,17 @@ public class AuditFeed {
                         LIMIT ?""", AuditFeed::record, Long.toString(after.txid()), after.seq(), capped(limit));
     }
 
-    /** The records with an id above {@code afterId}, in id order: the order they were begun in. */
+    /**
+     * The records from the id {@code fromId} on, in id order: the order they were begun in. Rahdar gives each its own id,
+     * above 0, but the table does not enforce either. So those with the last id are all there, also beyond {@code limit}.
+     */
     @Transactional(readOnly = true)
-    public List<AuditRecord> byId(long afterId, int limit) {
-        return jdbc.query(SELECT + " WHERE id > ? ORDER BY id LIMIT ?", AuditFeed::record, afterId, capped(limit));
+    public List<AuditRecord> byId(long fromId, int limit) {
+        return jdbc.query(
+                SELECT + " WHERE id >= ? ORDER BY id FETCH FIRST (?) ROWS WITH TIES",
+                AuditFeed::record,
+                fromId,
+                capped(limit));
     }
 
     /**

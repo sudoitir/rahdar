@@ -9827,7 +9827,7 @@ export interface components {
         };
         AuditChainFindingView: {
             /** @enum {string} */
-            code: "ENTRY_MISSING" | "LINK_BROKEN" | "ENTRY_CHANGED" | "NEWEST_MISSING" | "HEAD_CHANGED" | "RECORD_CHANGED" | "RECORD_REWRITTEN" | "RECORD_DELETED" | "RECORD_NOT_CHAINED" | "RECORD_OUT_OF_REACH" | "ENTRY_REMOVED" | "HEAD_DIFFERS" | "HEAD_BEYOND";
+            code: "ENTRY_MISSING" | "LINK_BROKEN" | "ENTRY_CHANGED" | "NEWEST_MISSING" | "HEAD_CHANGED" | "RECORD_CHANGED" | "RECORD_REWRITTEN" | "RECORD_DELETED" | "RECORD_NOT_CHAINED" | "RECORD_OUT_OF_REACH" | "RECORD_REPEATED" | "ENTRY_REMOVED" | "HEAD_DIFFERS" | "HEAD_BEYOND";
             /** Format: int64 */
             entry: number;
             /** Format: int64 */
@@ -9838,7 +9838,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /**
-             * @description VERIFIED: everything there is was checked and holds. VERIFIED_WITHIN_RETENTION: the same for everything that has to be there; older entries or records are out of reach because of retention or because the chain began later. INCOMPLETE: what was checked holds, but something that has to be there could not be checked, such as lost or unchained records. BROKEN: something does not hold. FAILED: the run could not go on, which says nothing about the chain.
+             * @description VERIFIED: everything there is was checked and holds. VERIFIED_WITHIN_RETENTION: the same for everything that has to be there; older entries or records are out of reach because of retention or because the chain began later. INCOMPLETE: what was checked holds, but something that has to be there could not be checked, such as lost or unchained records. BROKEN: something does not hold. FAILED: the run could not go on, which says nothing about the chain. Without a head from outside, this does not show that the newest entries were removed with their records, or that the whole chain was written anew.
              * @enum {string}
              */
             status: "RUNNING" | "VERIFIED" | "VERIFIED_WITHIN_RETENTION" | "INCOMPLETE" | "BROKEN" | "CANCELLED" | "FAILED";
@@ -9942,7 +9942,7 @@ export interface components {
             notChained: number;
             /**
              * Format: int64
-             * @description Records whose oldest entry was added more than seven days after they were written. An older entry may have been removed by retention, so nobody can say whether they were changed before that. A record that got its outcome so late is one of them too.
+             * @description Records whose oldest entry was added more than seven days after they were written. An older entry may have been removed by retention, so nobody can say whether they were changed before that. A record that got its outcome so late is one of them too. So is a record or an entry that is gone because of a purge that is not chained yet: verify again when it is.
              */
             notProvable: number;
         };

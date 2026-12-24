@@ -121,24 +121,24 @@ class ChainStore {
                 limit);
     }
 
-    /** The ids of the records with an entry up to {@code through}, from the one after {@code eventId} on. */
-    List<Long> eventIds(long eventId, long through, int limit) {
+    /** The ids of the records with an entry up to {@code through}, from {@code fromEventId} on. */
+    List<Long> eventIds(long fromEventId, long through, int limit) {
         return jdbc.queryForList(
-                "SELECT DISTINCT event_id FROM audit_chain_entry WHERE kind = 'EVENT' AND event_id > ? AND seq <= ?"
+                "SELECT DISTINCT event_id FROM audit_chain_entry WHERE kind = 'EVENT' AND event_id >= ? AND seq <= ?"
                         + " ORDER BY event_id LIMIT ?",
                 Long.class,
-                eventId,
+                fromEventId,
                 through,
                 limit);
     }
 
     /** All entries up to {@code through} of the records with an id in this range, each record's in order. */
-    List<ChainEntry> versions(long afterEventId, long throughEventId, long through) {
+    List<ChainEntry> versions(long fromEventId, long throughEventId, long through) {
         return jdbc.query(
                 "SELECT " + COLUMNS + " FROM audit_chain_entry"
-                        + " WHERE kind = 'EVENT' AND event_id > ? AND event_id <= ? AND seq <= ? ORDER BY event_id, seq",
+                        + " WHERE kind = 'EVENT' AND event_id >= ? AND event_id <= ? AND seq <= ? ORDER BY event_id, seq",
                 (rs, _) -> entry(rs),
-                afterEventId,
+                fromEventId,
                 throughEventId,
                 through);
     }

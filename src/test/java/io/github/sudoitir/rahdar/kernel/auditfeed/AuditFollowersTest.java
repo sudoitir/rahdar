@@ -177,10 +177,15 @@ class AuditFollowersTest extends PostgresIntegrationTest {
                     at);
         }
 
-        assertThat(followers.latest("AUDIT_GAP", feature, "cutoff", WEEK))
+        assertThat(followers.latest(AuditPosition.START, "AUDIT_GAP", feature, "cutoff", WEEK))
                 .contains(Instant.parse("2026-01-05T00:00:00Z"));
-        assertThat(followers.latest("AUDIT_GAP", feature, "other", WEEK)).isEmpty();
-        assertThat(followers.latest("OTHER", feature, "cutoff", WEEK)).isEmpty();
+        assertThat(followers.latest(new AuditPosition(Long.MAX_VALUE, 1), "AUDIT_GAP", feature, "cutoff", WEEK))
+                .as("only those behind a place")
+                .isEmpty();
+        assertThat(followers.latest(AuditPosition.START, "AUDIT_GAP", feature, "other", WEEK))
+                .isEmpty();
+        assertThat(followers.latest(AuditPosition.START, "OTHER", feature, "cutoff", WEEK))
+                .isEmpty();
     }
 
     private void evidence(String written, String cutoff) {
@@ -211,10 +216,12 @@ class AuditFollowersTest extends PostgresIntegrationTest {
             jdbc.execute("ALTER TABLE audit_event ENABLE TRIGGER tg_audit_event_position");
         }
 
-        assertThat(followers.latest("AUDIT_GAP", feature, "cutoff", WEEK)).isEmpty();
+        assertThat(followers.latest(AuditPosition.START, "AUDIT_GAP", feature, "cutoff", WEEK))
+                .isEmpty();
 
         evidence("0", "-7 days");
-        assertThat(followers.latest("AUDIT_GAP", feature, "cutoff", WEEK)).isPresent();
+        assertThat(followers.latest(AuditPosition.START, "AUDIT_GAP", feature, "cutoff", WEEK))
+                .isPresent();
     }
 
     @Test
