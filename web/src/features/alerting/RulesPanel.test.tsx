@@ -304,6 +304,24 @@ describe('RulesPanel', () => {
     ]);
   });
 
+  it('puts a switched rule back with Undo', async () => {
+    let stored = rule();
+    server.use(
+      http.get('*/api/v1/clusters/c1/alerts/rules', () => HttpResponse.json(paged([stored]))),
+      http.get('*/api/v1/channels', () => HttpResponse.json(paged([]))),
+      http.put('*/api/v1/clusters/c1/alerts/rules/r1', async ({ request }) => {
+        stored = rule({ enabled: ((await request.json()) as { enabled: boolean }).enabled });
+        return HttpResponse.json(stored);
+      }),
+    );
+    const user = userEvent.setup();
+    renderRules();
+    await user.click(await screen.findByRole('switch', { name: 'Disable Deep queue' }));
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Put back rule "Deep queue"')).toBeInTheDocument();
+    expect(await screen.findByRole('switch', { name: 'Disable Deep queue' })).toBeInTheDocument();
+  });
+
   it('shows the rule as it is now, and never the old form, when someone else changed it meanwhile', async () => {
     let stored = rule();
     server.use(

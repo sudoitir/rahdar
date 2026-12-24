@@ -97,6 +97,26 @@ describe('notify', () => {
     await waitFor(() => expect(screen.queryByRole('status')).not.toBeInTheDocument());
   });
 
+  it('says that a change was put back, or that it still stands', async () => {
+    mount();
+    act(() => {
+      notify.undoable({ message: 'Deleted "a".', subject: 'the query "a"', onUndo: () => Promise.resolve() });
+    });
+    act(() => screen.getByRole('button', { name: 'Undo' }).click());
+    expect(await screen.findByText('Put back the query "a"')).toBeInTheDocument();
+    act(() => {
+      notify.undoable({
+        message: 'Deleted "b".',
+        subject: 'the query "b"',
+        onUndo: () => Promise.reject(new Error('The name is taken.')),
+      });
+    });
+    act(() => screen.getByRole('button', { name: 'Undo' }).click());
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Could not undo the query "b"');
+    expect(alert).toHaveTextContent('The name is taken. The change still stands.');
+  });
+
   it('confirms a copy briefly, and says for longer that it could not', async () => {
     mount();
     vi.useFakeTimers({ shouldAdvanceTime: true });

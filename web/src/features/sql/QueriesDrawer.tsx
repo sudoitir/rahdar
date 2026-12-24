@@ -107,6 +107,7 @@ export function QueriesDrawer({
   opened,
   onClose,
   onLoad,
+  onDeleted,
   systems,
   instant,
 }: Readonly<{
@@ -114,6 +115,8 @@ export function QueriesDrawer({
   onClose: () => void;
   /** Places a query in the editor; `saved` is set when it came from the caller's own saved list. */
   onLoad: (query: string, saved: SavedSearch | null) => void;
+  /** A saved query is gone; the editor may still hold it. */
+  onDeleted: (id: string) => void;
   /** The systems of the clusters the caller can search; examples for others are left out. */
   systems: ReadonlySet<SearchSystem>;
   /** Opened with the keyboard: no slide. */
@@ -144,7 +147,7 @@ export function QueriesDrawer({
           <Tabs.Tab value="examples">Examples</Tabs.Tab>
         </Tabs.List>
         <Tabs.Panel value="saved" className={classes.panel}>
-          <SavedTab onLoad={load} />
+          <SavedTab onLoad={load} onDeleted={onDeleted} />
         </Tabs.Panel>
         <Tabs.Panel value="history" className={classes.panel}>
           <HistoryTab onLoad={load} />
@@ -157,7 +160,12 @@ export function QueriesDrawer({
   );
 }
 
-function SavedTab({ onLoad }: Readonly<{ onLoad: (query: string, saved: SavedSearch) => void }>) {
+type SavedProps = Readonly<{
+  onLoad: (query: string, saved: SavedSearch) => void;
+  onDeleted: (id: string) => void;
+}>;
+
+function SavedTab({ onLoad, onDeleted }: SavedProps) {
   const saved = useSavedSearches();
   if (saved.isPending) return <LoadingState label="Loading saved queries" blockSize="10rem" />;
   if (saved.isError) return <ErrorState error={saved.error} onRetry={() => void saved.refetch()} />;
@@ -182,7 +190,7 @@ function SavedTab({ onLoad }: Readonly<{ onLoad: (query: string, saved: SavedSea
         ) : (
           <ul className={classes.list}>
             {yours.map((s) => (
-              <SavedRow key={s.id} saved={s} onLoad={onLoad} />
+              <SavedRow key={s.id} saved={s} onLoad={onLoad} onDeleted={onDeleted} />
             ))}
           </ul>
         )}
@@ -195,7 +203,7 @@ function SavedTab({ onLoad }: Readonly<{ onLoad: (query: string, saved: SavedSea
         ) : (
           <ul className={classes.list}>
             {shared.map((s) => (
-              <SavedRow key={s.id} saved={s} onLoad={onLoad} />
+              <SavedRow key={s.id} saved={s} onLoad={onLoad} onDeleted={onDeleted} />
             ))}
           </ul>
         )}
@@ -204,15 +212,14 @@ function SavedTab({ onLoad }: Readonly<{ onLoad: (query: string, saved: SavedSea
   );
 }
 
-function SavedRow({
-  saved,
-  onLoad,
-}: Readonly<{ saved: SavedSearch; onLoad: (query: string, saved: SavedSearch) => void }>) {
+function SavedRow({ saved, onLoad, onDeleted }: SavedProps & Readonly<{ saved: SavedSearch }>) {
   const update = useSaveSearch();
   const remove = useDeleteSavedSearch();
   const [renaming, setRenaming] = useState(false);
   const [name, setName] = useState(saved.name);
   const [deleting, setDeleting] = useState(false);
+  // Others may hold a shared query's id, and one that is made again has a new one: that is confirmed, not undone.
+  const shared = saved.visibility === 'SHARED';
 
   const change = (changes: { name?: string; visibility?: SavedSearch['visibility'] }) =>
     update.mutate(
@@ -227,6 +234,32 @@ function SavedRow({
             next: error.status === 409 ? 'Choose another name.' : 'Try again.',
           }),
       },
+    );
+
+  // The row goes with the reloaded list, so what follows hangs on the promise, not on the row.
+  const deleteIt = () =>
+    remove.mutateAsync(saved.id).then(
+      () => {
+        setDeleting(false);
+        onDeleted(saved.id);
+        const subject = `the query "${saved.name}"`;
+        if (shared) {
+          notify.succeeded({ action: DELETE, subject });
+          return;
+        }
+        notify.undoable({
+          message: `Deleted ${subject}`,
+          subject,
+          onUndo: () => update.mutateAsync({ name: saved.name, query: saved.query, visibility: saved.visibility }),
+        });
+      },
+      (error: Error) =>
+        notify.failed({
+          action: DELETE,
+          subject: `the query "${saved.name}"`,
+          cause: error.message,
+          next: 'Try again.',
+        }),
     );
 
   if (renaming) {
@@ -285,7 +318,7 @@ function SavedRow({
               <Menu.Item onClick={() => change({ visibility: saved.visibility === 'SHARED' ? 'PRIVATE' : 'SHARED' })}>
                 {saved.visibility === 'SHARED' ? 'Make private' : 'Share with everyone'}
               </Menu.Item>
-              <Menu.Item onClick={() => setDeleting(true)}>Delete</Menu.Item>
+              <Menu.Item onClick={() => (shared ? setDeleting(true) : void deleteIt())}>Delete</Menu.Item>
             </Menu.Dropdown>
           </Menu>
           <ConfirmDialog
@@ -293,25 +326,10 @@ function SavedRow({
             onClose={() => setDeleting(false)}
             tone="danger"
             title={`Delete saved query "${saved.name}"`}
-            consequence={
-              saved.visibility === 'SHARED'
-                ? 'The query is removed for you and for everyone it was shared with. Searches already run are not affected.'
-                : 'The query is removed. Searches already run are not affected.'
-            }
+            consequence="The query is removed for you and for everyone it was shared with. Searches already run are not affected."
             confirmLabel="Delete 1 saved query"
             pending={remove.isPending}
-            onConfirm={() =>
-              remove.mutate(saved.id, {
-                onSuccess: () => setDeleting(false),
-                onError: (error) =>
-                  notify.failed({
-                    action: DELETE,
-                    subject: `the query "${saved.name}"`,
-                    cause: error.message,
-                    next: 'Try again.',
-                  }),
-              })
-            }
+            onConfirm={() => void deleteIt()}
           />
         </>
       ) : null}

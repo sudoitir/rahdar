@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { Notifications } from '@mantine/notifications';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
@@ -32,8 +33,20 @@ const theirs: SavedSearch = {
   hiddenClusters: 1,
 };
 
-function open(onLoad = vi.fn()) {
-  renderWithProviders(<QueriesDrawer opened onClose={vi.fn()} onLoad={onLoad} systems={new Set(['kafka'])} instant />);
+function open(onLoad = vi.fn(), onDeleted = vi.fn()) {
+  renderWithProviders(
+    <>
+      <Notifications />
+      <QueriesDrawer
+        opened
+        onClose={vi.fn()}
+        onLoad={onLoad}
+        onDeleted={onDeleted}
+        systems={new Set(['kafka'])}
+        instant
+      />
+    </>,
+  );
   return onLoad;
 }
 
@@ -62,10 +75,39 @@ describe('QueriesDrawer', () => {
     expect(screen.getByText('Saved by Bo')).toBeInTheDocument();
   });
 
-  it('deletes a saved query only when the button is held', async () => {
+  it('deletes a private query at once, and puts it back with Undo', async () => {
+    let list = [mine];
+    const made: unknown[] = [];
+    server.use(
+      http.get('/api/v1/sql/saved', () => HttpResponse.json(paged(list))),
+      http.delete('/api/v1/sql/saved/s1', () => {
+        list = [];
+        return new HttpResponse(null, { status: 204 });
+      }),
+      http.post('/api/v1/sql/saved', async ({ request }) => {
+        made.push(await request.json());
+        list = [{ ...mine, id: 's9' }];
+        return HttpResponse.json(list[0], { status: 201 });
+      }),
+    );
+    const onDeleted = vi.fn();
+    open(vi.fn(), onDeleted);
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for "Failed orders"' }));
+    await userEvent.click(await screen.findByRole('menuitem', { name: 'Delete' }));
+    expect(await screen.findByText('Deleted the query "Failed orders"')).toBeInTheDocument();
+    expect(await screen.findByText('No saved queries yet')).toBeInTheDocument();
+    expect(onDeleted).toHaveBeenCalledWith('s1');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByText('Put back the query "Failed orders"')).toBeInTheDocument();
+    expect(made).toEqual([{ name: mine.name, query: mine.query, visibility: 'PRIVATE' }]);
+    expect(await screen.findByRole('button', { name: 'Actions for "Failed orders"' })).toBeInTheDocument();
+  });
+
+  it('deletes a shared query only when the button is held', async () => {
     let deleted = 0;
     server.use(
-      http.get('/api/v1/sql/saved', () => HttpResponse.json(paged([mine]))),
+      http.get('/api/v1/sql/saved', () => HttpResponse.json(paged([{ ...mine, visibility: 'SHARED' as const }]))),
       http.delete('/api/v1/sql/saved/s1', () => {
         deleted += 1;
         return new HttpResponse(null, { status: 204 });
