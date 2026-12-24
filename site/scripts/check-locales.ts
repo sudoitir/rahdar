@@ -7,6 +7,7 @@
  *  - a translated page links the translated guide and blog, not the English ones;
  *  - a translated heading keeps the English anchor (`{#id}`), so a link with a fragment works in every language;
  *  - no em dash, en dash or middle dot in a translated page's prose or in any post (the house style);
+ *  - the MCP guide names every tool the server offers;
  *  - a post's date is a plain day, the same in every language, and it links to no post that comes out later (`schedule.ts`).
  */
 import { readFile, readdir } from 'node:fs/promises';
@@ -89,6 +90,18 @@ for (const section of SECTIONS) {
       }
     }
   }
+}
+
+const JAVA = resolve(SRC, '../../src/main/java');
+const tools = new Set<string>();
+for (const name of await readdir(JAVA, { recursive: true })) {
+  if (!/Mcp[^/]*\.java$/.test(name)) continue;
+  for (const m of (await readFile(join(JAVA, name), 'utf8')).matchAll(/@McpTool\(\s*name = "([a-z_]+)"/g)) tools.add(m[1]);
+}
+if (!tools.size) problems.push('no MCP tool found in the source: how they are declared has changed, and this check with it');
+for (const lang of ['', ...LANGS]) {
+  const guide = await readFile(join(SRC, lang, 'guide/mcp.md'), 'utf8');
+  for (const tool of tools) if (!guide.includes(`\`${tool}\``)) problems.push(`${join(lang, 'guide/mcp.md')}: the tool ${tool} is not in the table`);
 }
 
 if (problems.length) {
