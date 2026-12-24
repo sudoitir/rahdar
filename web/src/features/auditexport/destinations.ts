@@ -68,16 +68,22 @@ export interface Cause {
   reason: Reason;
   /** In the server's words: never what the receiver said. */
   message: string;
+  /** Whether the receiver blames what is in the entry. Undefined when that is not said, as after a test. */
+  content?: boolean;
 }
 
 const REASONS: readonly Reason[] = ['ADDRESS', 'CERTIFICATE', 'CONNECTION', 'REFUSED', 'TIMEOUT', 'FAILED'];
 const reasonOf = (value: string | null | undefined): Reason => REASONS.find((reason) => reason === value) ?? 'FAILED';
 
-/** Takes a stored error apart, such as `REFUSED entry 12: The receiver answered 400.` */
+/**
+ * Takes a stored error apart: `REFUSED entry 12: The receiver answered 400.` blames the entry, and `REFUSED at entry 12: The
+ * receiver answered 401.` says only how far it got.
+ */
 export function causeOf(lastError: string | null | undefined): Cause | undefined {
   if (!lastError) return undefined;
   const [, reason, message] = /^([A-Z]+)(?: [^:]*)?: (.*)$/s.exec(lastError) ?? [];
-  return { reason: reasonOf(reason), message: message ?? lastError };
+  const content = reason === 'REFUSED' ? !lastError.startsWith('REFUSED at ') : undefined;
+  return { reason: reasonOf(reason), message: message ?? lastError, content };
 }
 
 export const causeOfTest = (reason: string | null | undefined, message: string | null | undefined): Cause => ({
@@ -86,12 +92,15 @@ export const causeOfTest = (reason: string | null | undefined, message: string |
 });
 
 /** What went wrong, in one sentence for somebody who does not know the reason's name. */
-export function causeText({ reason, message }: Cause): string {
+export function causeText({ reason, message, content }: Cause): string {
   if (reason === 'FAILED') return 'Something went wrong on this server.';
-  return message;
+  // An answer about one entry reads as if that entry were the trouble, also when the credentials or the index are.
+  return content ? message : message.replace(/^An entry was refused with status (\d+)\.$/, 'The receiver answered $1.');
 }
 
-function refusedAdvice(kind: Kind, status: number, index: string | null | undefined): string {
+const TRIED_AGAIN = 'What waits is sent again by itself.';
+
+function refusedAdvice(kind: Kind, status: number, index: string | null | undefined, content?: boolean): string {
   if (status === 401 || status === 403) {
     if (kind === 'SPLUNK_HEC') return 'The token is wrong or disabled, or may not write to its index.';
     if (kind === 'ELASTIC') return `The credentials are wrong, or may not create documents in ${index}.`;
@@ -103,10 +112,14 @@ function refusedAdvice(kind: Kind, status: number, index: string | null | undefi
     return 'Enter the address of the server alone, without the path of the API.';
   }
   if (status === 413) return 'Let the receiver accept larger requests.';
-  if (status === 429) return 'The receiver has too much to do. It is tried again by itself.';
-  if (status >= 500) return 'The receiver has a problem of its own. It is tried again by itself.';
+  if (status === 429) return `The receiver has too much to do. ${TRIED_AGAIN}`;
+  if (status >= 500) return `The receiver has a problem of its own. ${TRIED_AGAIN}`;
   if (status >= 300 && status < 400) return 'Enter the address it redirects to.';
-  if (kind === 'SPLUNK_HEC') return 'Turn indexer acknowledgment off for the token, and check that its index exists.';
+  if (kind === 'SPLUNK_HEC' && !content)
+    return 'Turn indexer acknowledgment off for the token, and check that its index exists.';
+  if (kind === 'ELASTIC' && (content === false || (status !== 400 && status !== 422))) {
+    return `Check the address, and that ${index} is a valid name and open for writing.`;
+  }
   if (kind === 'ELASTIC') {
     return `The mapping of ${index} may not fit. Create the index template that Edit shows, then replace the index by a new one: one that exists keeps its mapping.`;
   }
@@ -116,12 +129,12 @@ function refusedAdvice(kind: Kind, status: number, index: string | null | undefi
 /** What to do about it, for this kind of tool. */
 export function adviceFor(
   { kind, settings }: Pick<Destination, 'kind' | 'settings'>,
-  { reason, message }: Cause,
+  { reason, message, content }: Cause,
 ): string {
   const host = settings.host ?? hostOf(settings.url);
   switch (reason) {
     case 'ADDRESS':
-      return 'This machine, link-local and multicast addresses are not allowed. Give the receiver an address of its own.';
+      return 'Loopback, link-local and multicast addresses are not allowed. Enter the address the receiver has in the network.';
     case 'CERTIFICATE':
       return `The certificate has to name ${host}. If a private authority signed it, add that authority's certificate.`;
     case 'CONNECTION':
@@ -129,7 +142,7 @@ export function adviceFor(
     case 'TIMEOUT':
       return 'Check that the receiver runs, and that no firewall drops the connection.';
     case 'REFUSED':
-      return refusedAdvice(kind, Number(/\b[1-5]\d\d\b/.exec(message)?.[0] ?? 0), settings.index);
+      return refusedAdvice(kind, Number(/\b[1-5]\d\d\b/.exec(message)?.[0] ?? 0), settings.index, content);
     default:
       return 'The log of this server names the cause.';
   }
@@ -242,13 +255,24 @@ const pathOf = (url: string) => url.trim().replace(/^https:\/\/[^/?#]*/i, '');
 
 const target = (kind: Kind, { host, port, url }: { host?: string | null; port?: unknown; url?: string | null }) =>
   kind === 'SYSLOG' ? `${(host ?? '').trim().toLowerCase()}:${port}` : parsed(url)?.host;
-const lines = (pem: string | null | undefined) => (pem ?? '').replaceAll(/\s+/g, '\n').trim();
+/** The certificates alone, however their lines are broken: the server keeps nothing else of the text. */
+const certificates = (pem: string | null | undefined) =>
+  [...(pem ?? '').matchAll(/-----BEGIN CERTIFICATE-----(.*?)-----END CERTIFICATE-----/gs)]
+    .map(([, body]) => body!.replaceAll(/\s/g, ''))
+    .join('\n');
 
-/** Whether what is sent would be read by somebody else than before, so that what is stored has to be entered again. */
+/** Whether a path is entered, or the stored one removed. The stored path is not known here, so any counts as another. */
+function changesPath(stored: Destination, url: string): boolean {
+  const path = pathOf(url);
+  return path !== '' && (path !== '/' || stored.hasPath);
+}
+
+/** Whether what is sent might be read by somebody else than before, so that what is stored has to be entered again. */
 export function movesAway(stored: Destination, values: Values): boolean {
   return (
     target(stored.kind, stored.settings) !== target(stored.kind, values) ||
-    lines(stored.settings.caPem) !== lines(values.caPem)
+    changesPath(stored, values.url) ||
+    certificates(stored.settings.caPem) !== certificates(values.caPem)
   );
 }
 
@@ -316,9 +340,10 @@ export function problemOf(kind: Kind, field: Field, values: Values, stored?: Des
       return (name === 'token' || name === 'apiKey') && /[^!-~]/.test(text) ? 'It has no spaces in it.' : null;
     }
     case 'caPem':
-      return text === '' || text.includes('-----BEGIN CERTIFICATE-----')
-        ? null
-        : 'Paste a certificate in PEM format, from BEGIN to END.';
+      if (text.includes('PRIVATE KEY')) {
+        return 'This holds a private key. Paste the certificate alone, and replace the key if others can have seen it.';
+      }
+      return text === '' || certificates(text) ? null : 'Paste a certificate in PEM format, from BEGIN to END.';
     default:
       return null;
   }

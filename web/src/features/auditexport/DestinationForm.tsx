@@ -20,7 +20,6 @@ import { Section } from '../../ui/Section.tsx';
 import { CHAIN, useChain } from './api.ts';
 import classes from './Destinations.module.css';
 import {
-  addressOf,
   FIELDS,
   KIND_ORDER,
   kindOf,
@@ -66,7 +65,7 @@ const SECRET: Readonly<Record<string, string>> = {
 
 function urlHelp(kind: Kind, stored?: Destination): string {
   if (stored?.hasPath) {
-    return 'Its path is stored and not shown. Enter the whole address to change it, or end it with / to remove it.';
+    return 'Its path is stored and not shown. Enter the whole address to change it, or end it with / to remove it. Both need the secret below again.';
   }
   if (kind === 'WEBHOOK') return 'Its path is stored like a password and not shown again.';
   return 'Of the server alone, without the path of the API.';
@@ -120,7 +119,7 @@ function Secret({ kind, form, stored }: FieldsProps) {
   let description: string | undefined;
   if (stored && !needed) description = 'One is stored. Leave this empty to keep it.';
   if (stored && needed && stored.secretsSet.includes(name)) {
-    description = `Enter it again: the stored one was given for ${addressOf(stored)} and what it trusted.`;
+    description = 'Enter it again: the stored one was given for the address and certificates before this change.';
   }
   if (!stored && kind === 'WEBHOOK') description = 'The receiver needs the same one. It is not shown again.';
   return (

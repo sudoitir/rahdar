@@ -28,8 +28,8 @@ what the tool itself needs.
   while there is a destination, also a paused one.
 - **A test record is sent at once,** and the page says whether it arrived. **Send a test** does the same later.
 
-Connections use TLS, and the certificate is always checked. When a private authority signed it, paste the certificate of that authority.
-Addresses in your own network are allowed. This machine, link-local and multicast addresses are not. A proxy is not used and
+Connections use TLS, and the certificate is always checked. When a private authority signed it, paste the certificate of that authority. A private key is refused there.
+Addresses in your own network are allowed. Loopback, link-local and multicast addresses are not. A proxy is not used and
 a redirect is not followed.
 
 ### Syslog over TLS {#syslog}
@@ -48,7 +48,8 @@ Each request is a POST with a JSON array of up to 200 entries. Answer with 2xx o
 | `X-Audit-Delivery` | The numbers of the first and the last entry, such as `4711-4750` |
 | `X-Audit-Signature` | `t=<unix seconds>,v1=<hex>`, where `v1` is the HMAC-SHA256 of `t`, a dot and the body, with the signing key |
 
-Compute the signature over the body as it arrived, compare it in constant time, and refuse a `t` that is too old.
+Compute the signature over the body as it arrived, compare it in constant time, and refuse a `t` that is too old. Answer
+400, 413 or 422 only when you can never take an entry because of what is in it, and 401 when the signature is wrong.
 
 ### Splunk {#splunk}
 
@@ -92,7 +93,8 @@ Use a new index or data stream that receives nothing else, and do these steps **
 The template is needed because every action has parameters of its own. Without it, Elasticsearch takes the type of a field from the first
 record and refuses later ones whose parameters differ. Then delivery stops.
 
-The number of an entry is the id of its document, so an entry that is sent twice is stored once.
+The id of a document is the number and the hash of its entry, so an entry that is sent twice is stored once. A data stream may hold it twice
+when a rollover came in between.
 
 ## What arrives {#what-arrives}
 
@@ -108,7 +110,8 @@ The number of an entry is the id of its document, so an entry that is sent twice
 In syslog, `seq`, `hash` and `prev` are structured data, and the message is the `body`. It begins with a byte order mark (`EF BB BF`)
 before the JSON, as RFC 5424 asks for UTF-8. Remove it before you parse the JSON.
 
-An entry can arrive twice, never out of order. Drop it by its `seq`. A test and a gap that only this destination gets have the number 0.
+An entry can arrive twice, never out of order. Drop it when its `seq` and `hash` are there already: the number alone is not enough,
+because every chain begins at 1. A test and a gap that only this destination gets have the number 0.
 
 ## See whether it is up to date {#up-to-date}
 
@@ -129,8 +132,11 @@ when a destination is more than an hour behind. Send it to a [notification chann
 
 ### When it refuses an entry {#refused}
 
-When a tool refuses one entry, the page names its number. First look at the tool: a wrong token, a full index or a mapping that
-does not fit stops every entry, not this one.
+When a tool refuses an entry for what is in it, the page names its number. First look at the tool: a mapping that does not fit
+or a limit on the size refuses others too.
+
+A wrong token, too many requests or a tool that is down is not about an entry. The page then says what to do, everything is tried again, and
+nothing can be left out.
 
 If it can never take this one, choose **Leave entry … out…** and hold the button. The destination gets a `GAP` message in its place, and
 everything after it arrives. The record stays in the audit trail here.
@@ -138,7 +144,8 @@ everything after it arrives. The record stays in the audit trail here.
 ## Change, pause, delete {#change}
 
 - **Secrets are never shown again,** nor is the path of an address, which often is one. An empty field keeps what is stored.
-- **Another host, port or certificate needs them again,** so that nobody sends a secret they do not know to a place of their own.
+- **Another host, port, path or certificate needs them again,** so that nobody sends a secret they do not know to a place of their own.
+  Any path you enter counts as another one, also the stored one, and so does a `/` that removes it. Leave the path out to keep it.
 - **A paused destination** gets nothing and is waited for like one that is down. Records can be lost in the same way.
 - **A deleted one** gets no more records, not even those that wait. What it has stays there.
 

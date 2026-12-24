@@ -94,8 +94,11 @@ export const useSkipEntry = (id: string) =>
 
 /** Sends one test record. How it went is kept for a while, so the page that opens next can show it. */
 export function useSendTest() {
+  const qc = useQueryClient();
   return useMutation<TestResult, ApiError, string>({
     mutationKey: keys.test,
+    // It is refused when the destination was changed at that moment, so what is shown is old.
+    onError: () => qc.invalidateQueries({ queryKey: keys.all }),
     mutationFn: (id) => request(`/audit-destinations/${encodeURIComponent(id)}/test`, { method: 'POST' }),
   });
 }

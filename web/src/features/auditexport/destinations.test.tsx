@@ -10,7 +10,17 @@ import { holding } from '../../test/access.ts';
 import { holdButton, holdByKeyboard } from '../../test/hold.ts';
 import { renderAppAt } from '../../test/render.tsx';
 import { server } from '../../test/setup.ts';
-import { leadOf, movesAway, problemOf, stateOf, usedUp, valuesOf } from './destinations.ts';
+import {
+  adviceFor,
+  causeOf,
+  causeText,
+  leadOf,
+  movesAway,
+  problemOf,
+  stateOf,
+  usedUp,
+  valuesOf,
+} from './destinations.ts';
 import type { Destination, DestinationRequest, TestResult } from './destinationsApi.ts';
 import { chain, destination, DESTINATION_ID, elastic, syslog, TROUBLE, webhook } from './fixtures.ts';
 
@@ -18,6 +28,7 @@ const LIST = '/admin?tab=destinations';
 const ONE = `/admin/audit-destinations/${DESTINATION_ID}`;
 const NEW = '/admin/audit-destinations/new';
 const NOW = Date.parse('2026-12-18T14:07:20Z');
+const pem = (body: string) => `-----BEGIN CERTIFICATE-----\n${body}\n-----END CERTIFICATE-----`;
 const HELD_ID = '0198c1a0-0000-7000-8000-0000000000d9';
 
 interface World {
@@ -386,16 +397,45 @@ describe('changing one', () => {
     });
   });
 
+  it.each(['/audit', '/'])('asks for the secret again when %s is entered after the same host', async (path) => {
+    const sent = serve({ one: webhook({ id: DESTINATION_ID }) });
+    renderAppAt(EDIT);
+    await userEvent.type(await field('Address'), path);
+    expect(screen.getByText(/^Enter it again: the stored one was given for/)).toBeInTheDocument();
+    await press('Save');
+    expect(screen.getByText('Enter the signing key, or generate one.')).toBeInTheDocument();
+    expect(sent).toEqual({});
+    await userEvent.type(screen.getByLabelText('Signing key'), 'another key');
+    await press('Save');
+    await waitFor(() =>
+      expect(sent['PUT /one']).toMatchObject({
+        settings: { url: `https://hooks.example.com${path}` },
+        secrets: { signingKey: 'another key' },
+      }),
+    );
+  });
+
+  it('refuses a private key beside the field and sends nothing', async () => {
+    const sent = serve({ one: webhook({ id: DESTINATION_ID }) });
+    renderAppAt(EDIT);
+    await userEvent.click(await field('Certificate of a private authority'));
+    await userEvent.paste(`${pem('MIIB')}\n-----BEGIN PRIVATE KEY-----\nMIIE\n-----END PRIVATE KEY-----`);
+    await userEvent.type(screen.getByLabelText('Signing key'), 'another key');
+    await press('Save');
+    expect(await field('Certificate of a private authority')).toHaveAccessibleDescription(/This holds a private key/);
+    expect(sent).toEqual({});
+  });
+
   it('keeps the source type that searches in Splunk use, and does not let it be emptied', async () => {
-    const settings = { url: 'https://splunk.example.com:8088', sourceType: 'artemis:audit' };
+    const settings = { url: 'https://splunk.example.com:8088', sourceType: 'soc:audit' };
     const sent = serve({ one: destination({ settings }) });
     renderAppAt(EDIT);
-    expect(await field('Source type')).toHaveValue('artemis:audit');
+    expect(await field('Source type')).toHaveValue('soc:audit');
     await userEvent.clear(await field('Source type'));
     await press('Save');
     expect(screen.getByText('Enter the source type.')).toBeInTheDocument();
     expect(sent).toEqual({});
-    await userEvent.type(await field('Source type'), 'artemis:audit');
+    await userEvent.type(await field('Source type'), 'soc:audit');
     await userEvent.type(await field('Name'), '-2');
     await press('Save');
     await waitFor(() => expect(sent['PUT /one']).toMatchObject({ settings }));
@@ -427,6 +467,37 @@ describe('one destination', () => {
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('The test record did not arrive');
     expect(alert).toHaveTextContent('The certificate has to name splunk.example.com.');
+  });
+
+  it('says that no test was sent when the destination changed at the same moment', async () => {
+    serve();
+    server.use(
+      http.post('*/api/v1/audit-destinations/:id/test', () =>
+        HttpResponse.json(
+          { type: 'https://rahdar.dev/problems/stale-preview', title: 'The preview is stale', detail: 'Changed.' },
+          { status: 412 },
+        ),
+      ),
+    );
+    renderAppAt(ONE);
+    await press('Send a test');
+    expect(await screen.findByText('No test record was sent')).toBeInTheDocument();
+    expect(screen.getByText(/was changed at the same moment/)).toBeInTheDocument();
+  });
+
+  it.each([
+    [401, 'The token is wrong or disabled'],
+    [403, 'may not write to its index'],
+    [429, 'The receiver has too much to do'],
+    [503, 'The receiver has a problem of its own'],
+  ])('blames no entry and offers to leave none out after %i', async (status, advice) => {
+    const lastError = `REFUSED at entry 46903: The receiver answered ${status}.`;
+    serve({ one: destination({ delivery: { ...TROUBLE.unreachable, lastError } }) });
+    renderAppAt(ONE);
+    expect(await screen.findByRole('heading', { name: 'Not delivering' })).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`answered ${status}`))).toHaveTextContent(advice);
+    expect(screen.queryByText(/refuses entry|46903/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Leave entry/ })).not.toBeInTheDocument();
   });
 
   it('leaves out the refused entry by its number, with the keyboard alone', async () => {
@@ -504,11 +575,11 @@ describe('one destination', () => {
 
 describe('what to look for in the tool', () => {
   it('searches Splunk by the source type the destination has', async () => {
-    serve({ one: destination({ settings: { url: 'https://splunk.example.com:8088', sourceType: 'artemis:audit' } }) });
+    serve({ one: destination({ settings: { url: 'https://splunk.example.com:8088', sourceType: 'soc:audit' } }) });
     renderAppAt(ONE);
     await press('Send a test');
     expect(await screen.findByRole('textbox', { name: 'Search for the test record' })).toHaveTextContent(
-      'sourcetype="artemis:audit" body.test=true',
+      'sourcetype="soc:audit" body.test=true',
     );
   });
 
@@ -540,12 +611,32 @@ describe('what a destination says about itself', () => {
     expect(leadOf([past], NOW).more).toBe('Records are being lost now.');
   });
 
-  it('counts another port and other certificates as another place, and another path not', () => {
-    const stored = webhook();
+  it('blames an entry only when the receiver did', () => {
+    const said = (kind: Destination, lastError: string) => {
+      const cause = causeOf(lastError)!;
+      return `${causeText(cause)} ${adviceFor(kind, cause)}`;
+    };
+    const entry = 'An entry was refused with status';
+    expect(said(elastic(), `REFUSED entry 7: ${entry} 400.`)).toMatch(/^An entry was refused.*The mapping/);
+    expect(said(elastic(), `REFUSED at entry 7: ${entry} 400.`)).toMatch(/^The receiver answered 400.*valid name/);
+    expect(said(elastic(), `REFUSED at entries 7 to 9: ${entry} 403.`)).toMatch(/^The receiver answered 403.*credent/);
+    expect(said(elastic(), 'REFUSED at entry 7: The answer is not one of the bulk API.')).toMatch(/Check the address/);
+    expect(said(destination(), 'REFUSED entry 7: The receiver answered 400.')).toMatch(/Look in the log/);
+    expect(said(destination(), 'REFUSED at entry 7: The receiver answered 400.')).toMatch(/acknowledgment off/);
+  });
+
+  it('counts another port, any path and other certificates as another place', () => {
+    const stored = webhook({ settings: { url: 'https://hooks.example.com', caPem: pem('MIIB\nAAAA') } });
     const values = valuesOf(stored);
-    expect(movesAway(stored, { ...values, url: 'https://HOOKS.example.com:443/audit' })).toBe(false);
+    expect(movesAway(stored, values)).toBe(false);
+    expect(movesAway(stored, { ...values, url: 'https://HOOKS.example.com:443' })).toBe(false);
+    expect(movesAway(stored, { ...values, url: 'https://hooks.example.com/audit' })).toBe(true);
+    expect(movesAway(stored, { ...values, url: 'https://hooks.example.com?a=b' })).toBe(true);
+    expect(movesAway(stored, { ...values, url: 'https://hooks.example.com/' })).toBe(true);
+    expect(movesAway({ ...stored, hasPath: false }, { ...values, url: 'https://hooks.example.com/' })).toBe(false);
     expect(movesAway(stored, { ...values, url: 'https://hooks.example.com:8443' })).toBe(true);
-    expect(movesAway(stored, { ...values, caPem: '-----BEGIN CERTIFICATE-----' })).toBe(true);
+    expect(movesAway(stored, { ...values, caPem: pem('MIIC') })).toBe(true);
+    expect(movesAway(stored, { ...values, caPem: `Our authority\n${pem('MIIBAAAA')}\n` })).toBe(false);
   });
 
   it.each([

@@ -3,6 +3,7 @@ import { Button, Group, Text } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
 import type { ApiError } from '../../kernel/api/request.ts';
+import { problemSlug } from '../../kernel/approvals/api.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import { absoluteLabel, useServerNow } from '../../kernel/time/time.ts';
@@ -91,6 +92,13 @@ function TestOutcome({ destination, now }: Readonly<{ destination: Destination; 
     return (
       <Notice tone="info" title="Sending a test record">
         This takes up to 30 seconds.
+      </Notice>
+    );
+  }
+  if (problemSlug(test.error) === 'stale-preview') {
+    return (
+      <Notice tone="warning" title="No test record was sent">
+        The destination was changed at the same moment. Look at it, then send a test again.
       </Notice>
     );
   }

@@ -102,7 +102,11 @@ function Steps({ kind, index, sourceType }: SetupProps) {
             <Snippet code={SIGNATURE} label="How to check the signature" />
           </li>
           <li>
-            An entry can arrive twice. Drop it by its <code>seq</code>, except 0, which a test or a gap has.
+            Answer 401 when it does not match. Answer 400, 413 or 422 only if you can never take an entry: it is then
+            offered to be left out.
+          </li>
+          <li>
+            An entry can arrive twice. Drop it when its <code>seq</code> and <code>hash</code> are there already.
           </li>
         </>
       );

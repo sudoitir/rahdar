@@ -211,7 +211,7 @@ export const TROUBLE = {
     keptUntil: '2026-12-24T08:10:00Z',
     deliveredAt: '2026-09-25T08:09:40Z',
     failures: 4_120,
-    lastError: 'REFUSED entry 21378: The receiver answered 401.',
+    lastError: 'REFUSED at entry 21378: The receiver answered 401.',
     nextAttemptAt: '2026-12-18T14:11:00Z',
   },
 } satisfies Record<string, Partial<Destination['delivery']>>;

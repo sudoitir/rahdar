@@ -28,6 +28,10 @@ function oneIn(state: string): Destination {
       return destination({ delivery: TROUBLE.unreachable });
     case 'nearly-lost':
       return destination({ delivery: TROUBLE.nearlyLost });
+    case 'busy':
+      return webhook({
+        delivery: { ...TROUBLE.unreachable, lastError: 'REFUSED at entry 46903: The receiver answered 503.' },
+      });
     case 'refused':
     case 'held':
       return elastic({ delivery: TROUBLE.refused });
@@ -97,6 +101,9 @@ export function destinationsAnswer(state: string, method: string, url: URL): unk
             'An older release still runs (2026.11.4 on rahdar-2) and does not know audit destinations. Finish the upgrade first.',
           )
         : oneIn('new');
+    }
+    if (path.endsWith('/test') && state === 'test-stale') {
+      return refuse(412, 'stale-preview', 'What this changes was changed in the meantime, so nothing was changed.');
     }
     if (path.endsWith('/test')) {
       return (

@@ -432,7 +432,7 @@ const STATES: Record<string, State> = {
   'd-error': destinations(['destinations'], 'error', (page) => page.getByRole('alert').first().waitFor()),
   'd-gone': destinations(['destinations-one'], 'gone'),
   ...Object.fromEntries(
-    ['failing', 'nearly-lost', 'refused', 'paused', 'late', 'new', 'syslog', 'webhook'].map((name) => [
+    ['failing', 'nearly-lost', 'busy', 'refused', 'paused', 'late', 'new', 'syslog', 'webhook'].map((name) => [
       `d-${name}`,
       destinations(['destinations-one'], name),
     ]),
@@ -445,6 +445,20 @@ const STATES: Record<string, State> = {
   'd-edit-moved': destinations(['destinations-edit'], 'webhook', async (page) => {
     await page.getByRole('textbox', { name: 'Address' }).fill('https://other.example.com');
     await pressing('Save')(page);
+  }),
+  'd-edit-path': destinations(['destinations-edit'], 'webhook', async (page) => {
+    await page.getByRole('textbox', { name: 'Address' }).fill('https://hooks.example.com/audit');
+    await pressing('Save')(page);
+  }),
+  'd-private-key': destinations(['destinations-edit'], 'webhook', async (page) => {
+    await page
+      .getByRole('textbox', { name: 'Certificate of a private authority' })
+      .fill('-----BEGIN PRIVATE KEY-----\nExample\n-----END PRIVATE KEY-----');
+    await pressing('Save')(page);
+  }),
+  'd-tested-stale': destinations(['destinations-one'], 'test-stale', async (page) => {
+    await pressing('Send a test')(page);
+    await page.getByText('No test record was sent').waitFor();
   }),
   'd-tested': destinations(['destinations-one'], undefined, testing),
   'd-tested-syslog': destinations(['destinations-one'], 'syslog', testing),

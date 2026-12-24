@@ -116,6 +116,7 @@ const REFUSED: Readonly<Record<string, string>> = {
   'audit-destination-limit': 'There are as many destinations as there can be',
   'audit-destination-releases-differ': 'The upgrade is not finished',
   'audit-chain-busy': 'Old audit records are being deleted',
+  'stale-preview': 'It was changed in the meantime',
   'audit-entry-not-refused': 'It no longer refuses this entry',
 };
 
