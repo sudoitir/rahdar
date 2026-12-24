@@ -41,6 +41,7 @@ _Others_
 * `i.g.s.r.p.s.SeriesHistory`
 * `i.g.s.r.p.s.StreamSignals`
 * `i.g.s.r.p.s.UnattendedQueues`
+* `i.g.s.r.p.s.UnreadLosses`
 |Bean references
 |* `i.g.s.r.p.c.ClusterDirectory` (in Clusters)
 * `i.g.s.r.p.b.SystemExtensions` (in Broker connectivity)

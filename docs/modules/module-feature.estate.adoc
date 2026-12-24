@@ -11,6 +11,7 @@ _Services_
 
 * `i.g.s.r.f.e.EstateCatalogService`
 * `i.g.s.r.f.e.EstateFindService`
+* `i.g.s.r.f.e.EstateOutlookService`
 * `i.g.s.r.f.e.EstateOverviewService`
 * `i.g.s.r.f.e.EstateSeriesService`
 
@@ -38,6 +39,8 @@ _Others_
 * `i.g.s.r.k.s.ScopeHierarchy` (in Security)
 * `i.g.s.r.p.s.ScrapeCadence` (in Scraping)
 * `i.g.s.r.p.s.SeriesHistory` (in Scraping)
+* `i.g.s.r.p.c.NodeCapacity` (in Clusters)
+* `i.g.s.r.p.s.UnreadLosses` (in Scraping)
 * `i.g.s.r.p.c.ClusterEnvironmentIndex` (in Clusters)
 * `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
 * `i.g.s.r.k.a.Approvals` (in Approvals)
