@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.feature.flow;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 
 import io.github.sudoitir.rahdar.feature.flow.ApplicationName.By;
 import io.github.sudoitir.rahdar.feature.flow.ClientEdges.Kind;
@@ -12,10 +13,15 @@ import io.github.sudoitir.rahdar.feature.flow.KnownLinks.KnownRoute;
 import io.github.sudoitir.rahdar.feature.flow.LinkMap.Known;
 import io.github.sudoitir.rahdar.feature.flow.LinkMap.Node;
 import io.github.sudoitir.rahdar.feature.flow.LinkMap.Type;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 class LinkMapTest {
 
@@ -127,10 +133,44 @@ class LinkMapTest {
     void aConsumerOnAWildcardGetsWhatIsSentToTheAddressesItCovers() {
         List<KnownClient> clients = List.of(produces("shop", "orders.eu"), consumes("audit", "orders.#", null));
 
-        assertThat(map(new Known(EU, clients, List.of(), true)).after(List.of(app("shop"))))
+        assertThat(map(new Known(EU, clients, List.of(), LinkMap.wildcards(EU, clients, List.of(), 10, () -> true)))
+                        .after(List.of(app("shop"))))
                 .containsExactly(destination(EU, "orders.eu"), destination(EU, "orders.#"), app("audit"));
-        assertThat(map(new Known(EU, clients, List.of(), false)).after(List.of(app("shop"))))
+        assertThat(map(known(EU, clients, List.of())).after(List.of(app("shop"))))
                 .containsExactly(destination(EU, "orders.eu"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "orders.#,orders",
+        "orders.#,orders.eu.new",
+        "#.eu,orders.eu",
+        "*.eu,orders.eu",
+        "#,orders",
+        "a.*.c,a.b.c"
+    })
+    void aWildcardFindsEveryAddressItCovers(String wildcard, String address) {
+        List<KnownClient> clients =
+                List.of(produces("shop", address), produces("shop", "ordersother"), consumes("audit", wildcard, null));
+
+        assertThat(LinkMap.wildcards(EU, clients, List.of(), 10, () -> true))
+                .contains(new LinkMap.Link(destination(EU, address), destination(EU, wildcard), LinkMap.WILDCARD));
+    }
+
+    @Test
+    void manyWildcardsOverManyAddressesAreJoinedInTimeAndWithinTheLimit() {
+        List<KnownClient> clients = IntStream.range(0, 10_000)
+                .boxed()
+                .flatMap(i -> Stream.of(
+                        produces("shop", "site." + i + ".temperature"), consumes("reader", "site." + i + ".#", null)))
+                .toList();
+
+        assertThat(assertTimeoutPreemptively(
+                        Duration.ofSeconds(20),
+                        () -> LinkMap.wildcards(EU, clients, List.of(), Integer.MAX_VALUE, () -> true)))
+                .hasSize(10_000);
+        assertThat(LinkMap.wildcards(EU, clients, List.of(), 7, () -> true)).hasSize(7);
+        assertThat(LinkMap.wildcards(EU, clients, List.of(), 7, () -> false)).isEmpty();
     }
 
     @Test
@@ -169,7 +209,7 @@ class LinkMapTest {
     }
 
     private static Known known(UUID cluster, List<KnownClient> clients, List<KnownRoute> routes) {
-        return new Known(cluster, clients, routes, false);
+        return new Known(cluster, clients, routes, List.of());
     }
 
     private static Node app(String name) {

@@ -55,6 +55,12 @@ public class DependencyService {
     /** The most things one answer lists, and as many again of a cluster that it starts from. */
     static final int MAX_NODES = 500;
 
+    /** The most clusters read only to find that the caller may read no use of an application there. */
+    static final int MAX_LOOKS = 100;
+
+    /** The most links from addresses to the wildcards that cover them, per cluster. */
+    static final int MAX_WILDCARDS = 50_000;
+
     /** The most links one answer lists. */
     static final int MAX_LINKS = 2_000;
 
@@ -108,7 +114,7 @@ public class DependencyService {
         private final Map<UUID, Boolean> readWhole = new HashMap<>();
         private final HeavyRequests.Run run;
         private final Set<String> asked = new HashSet<>();
-        private int counted;
+        private int looks;
         private final FarEnds ends;
         private boolean cut;
         private final boolean hidden;
@@ -123,14 +129,14 @@ public class DependencyService {
             visible.forEach(id -> readWhole.put(id, readsAll(id)));
             // Told from the caller's rights alone, so that it never tells whether something hidden is there.
             hidden = directory.clusters().size() > visible.size() || readWhole.containsValue(false);
-            // Only the clusters the caller sees can be recognised: the far end of a link never tells of another one.
-            ends = new FarEnds(directory.allNodes().stream()
-                    .filter(n -> visible.contains(n.getClusterId()))
-                    .flatMap(Trail::addresses)
-                    .toList());
+            // Every cluster's addresses, seen or not: one that two clusters share is certain for nobody. A match the
+            // caller may not see ends as an unknown far end, because nothing on that cluster is readable.
+            ends = new FarEnds(
+                    directory.allNodes().stream().flatMap(Trail::addresses).toList());
             // A link between clusters is shown only to who reads the whole cluster it is on.
             between = links.linksBetweenClusters(
                     visible.stream().filter(readWhole::get).toList());
+            cut = between.values().stream().mapToInt(List::size).sum() == KnownLinks.MAX_LINKS_BETWEEN;
         }
 
         private static Stream<Address> addresses(ClusterNode node) {
@@ -230,14 +236,19 @@ public class DependencyService {
          * Reads a cluster once, while there is time and room.
          *
          * @param applications why it is read; empty when the trail is on it already. One where the caller may read none
-         *     of their uses takes no room, or the room left would tell of it.
+         *     of their uses is dropped again and never makes the answer {@code cut}, which would tell of it.
          */
         private boolean readIfRoom(UUID clusterId, Set<String> applications) {
             if (read.containsKey(clusterId)) {
                 return false;
             }
-            if (counted == MAX_CLUSTERS || !run.timeLeft().isPositive()) {
+            if (!run.timeLeft().isPositive()) {
                 cut = true;
+                return false;
+            }
+            boolean full = read.size() == MAX_CLUSTERS;
+            if (applications.isEmpty() ? full : looks == MAX_LOOKS) {
+                cut |= full;
                 return false;
             }
             ResourceFilter subscriptions = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
@@ -269,37 +280,54 @@ public class DependencyService {
                                             known.lastSeen()));
                 }
             }
-            if (applications.isEmpty()
-                    || clients.stream()
-                            .anyMatch(k -> applications.contains(
+            if (!applications.isEmpty()
+                    && clients.stream()
+                            .noneMatch(k -> applications.contains(
                                     k.client().application().name()))) {
-                counted++;
+                looks++;
+                return false;
             }
-            read.put(
-                    clusterId,
-                    new Known(
-                            clusterId,
-                            clients,
-                            readableRoutes(clusterId, links.routes(clusterId)),
-                            extensions
-                                    .forCluster(clusterId, FlowSampler.class)
-                                    .map(FlowSampler::wildcardAddresses)
-                                    .orElse(false)));
+            if (full) {
+                cut = true;
+                return false;
+            }
+            List<KnownRoute> routes = readableRoutes(clusterId, links.routes(clusterId));
+            read.put(clusterId, new Known(clusterId, clients, routes, wildcards(clusterId, clients, routes)));
             return true;
+        }
+
+        private List<Link> wildcards(UUID clusterId, List<KnownClient> clients, List<KnownRoute> routes) {
+            if (!extensions
+                    .forCluster(clusterId, FlowSampler.class)
+                    .map(FlowSampler::wildcardAddresses)
+                    .orElse(false)) {
+                return List.of();
+            }
+            List<Link> found = LinkMap.wildcards(
+                    clusterId,
+                    clients,
+                    routes,
+                    MAX_WILDCARDS,
+                    () -> run.timeLeft().isPositive());
+            cut |= found.size() == MAX_WILDCARDS || !run.timeLeft().isPositive();
+            return found;
         }
 
         private LinkMap map() {
             Map<UUID, Known> all = new LinkedHashMap<>();
-            between.forEach((id, routes) -> all.put(id, new Known(id, List.of(), routes, false)));
+            between.forEach((id, routes) -> all.put(id, new Known(id, List.of(), routes, List.of())));
             all.putAll(read);
             return LinkMap.of(
                     all.values(),
                     ends,
-                    (type, clusterId, name) -> permissions
-                            .filter(
-                                    clusterId,
-                                    type == Type.SUBSCRIPTION ? ResourceType.SUBSCRIPTION : ResourceType.DESTINATION)
-                            .readable(name));
+                    (type, clusterId, name) -> visible.contains(clusterId)
+                            && permissions
+                                    .filter(
+                                            clusterId,
+                                            type == Type.SUBSCRIPTION
+                                                    ? ResourceType.SUBSCRIPTION
+                                                    : ResourceType.DESTINATION)
+                                    .readable(name));
         }
 
         private void requireVisible(UUID clusterId) {

@@ -12,6 +12,7 @@ import io.github.sudoitir.rahdar.feature.flow.KnownLinks.KnownClient;
 import io.github.sudoitir.rahdar.feature.flow.KnownLinks.KnownRoute;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashSet;
@@ -19,9 +20,12 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.NavigableMap;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.UUID;
+import java.util.function.BooleanSupplier;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import org.springframework.web.util.UriUtils;
@@ -78,9 +82,10 @@ final class LinkMap {
     /**
      * What is known of one cluster.
      *
-     * @param wildcards whether a consumer on an address such as {@code orders.#} gets what is sent to those it covers
+     * @param wildcards from each address to the wildcards, such as {@code orders.#}, whose consumers get what is sent to it
      */
-    record Known(UUID clusterId, Collection<KnownClient> clients, Collection<KnownRoute> routes, boolean wildcards) {}
+    record Known(
+            UUID clusterId, Collection<KnownClient> clients, Collection<KnownRoute> routes, List<Link> wildcards) {}
 
     /** Whether the reader may read a destination or subscription of a cluster. */
     @FunctionalInterface
@@ -123,7 +128,7 @@ final class LinkMap {
             k.clients().forEach(c -> map.addClient(k.clusterId(), c.client()));
             k.routes().forEach(r -> map.addRoute(k.clusterId(), r));
         }
-        clusters.stream().filter(Known::wildcards).forEach(k -> map.addWildcards(k.clusterId()));
+        clusters.forEach(k -> k.wildcards().forEach(l -> map.link(l.from(), l.to(), l.via())));
         return map;
     }
 
@@ -141,21 +146,51 @@ final class LinkMap {
         }
     }
 
-    private void addWildcards(UUID clusterId) {
-        List<Node> here = Stream.concat(out.keySet().stream(), in.keySet().stream())
-                .filter(n -> n.type() == Type.DESTINATION && clusterId.equals(n.clusterId()))
-                .distinct()
-                .toList();
-        List<Node> wildcards =
-                here.stream().filter(n -> WildcardMatcher.isWildcard(n.name())).toList();
-        for (Node wildcard : wildcards) {
-            for (Node address : here) {
-                if (!WildcardMatcher.isWildcard(address.name())
-                        && WildcardMatcher.matches(wildcard.name(), address.name())) {
-                    link(address, wildcard, WILDCARD);
+    /**
+     * The links from a cluster's addresses to the wildcards that cover them. A broad wildcard is held against
+     * every address, so this is asked once per cluster.
+     *
+     * @param limit the most links to give
+     * @param go asked before each wildcard; false ends it
+     */
+    static List<Link> wildcards(
+            UUID clusterId,
+            Collection<KnownClient> clients,
+            Collection<KnownRoute> routes,
+            int limit,
+            BooleanSupplier go) {
+        NavigableMap<String, String[]> addresses = new TreeMap<>();
+        Map<String, String[]> patterns = new LinkedHashMap<>();
+        Stream.concat(
+                        clients.stream().map(k -> k.client().destination()),
+                        routes.stream()
+                                .filter(r -> r.kind() == RouteKind.DIVERT || r.kind() == RouteKind.BRIDGE)
+                                .flatMap(r -> r.kind() == RouteKind.DIVERT
+                                        ? Stream.of(r.source(), r.target())
+                                        : Stream.of(r.source())))
+                .filter(name -> name != null && !name.isEmpty())
+                .forEach(name -> (WildcardMatcher.isWildcard(name) ? patterns : addresses)
+                        .computeIfAbsent(name, WildcardMatcher::words));
+        List<Link> found = new ArrayList<>();
+        for (var pattern : patterns.entrySet()) {
+            if (!go.getAsBoolean()) {
+                return found;
+            }
+            Node wildcard = new Node(Type.DESTINATION, clusterId, pattern.getKey());
+            String start = WildcardMatcher.fixedStart(pattern.getValue());
+            // Only the addresses that begin as the wildcard does can match it.
+            for (var address : addresses
+                    .subMap(start, true, start + Character.MAX_VALUE, true)
+                    .entrySet()) {
+                if (WildcardMatcher.matches(pattern.getValue(), address.getValue())) {
+                    if (found.size() == limit) {
+                        return found;
+                    }
+                    found.add(new Link(new Node(Type.DESTINATION, clusterId, address.getKey()), wildcard, WILDCARD));
                 }
             }
         }
+        return found;
     }
 
     private void addClient(UUID clusterId, Client c) {

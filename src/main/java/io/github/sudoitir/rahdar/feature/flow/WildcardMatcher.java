@@ -1,5 +1,8 @@
 package io.github.sudoitir.rahdar.feature.flow;
 
+import java.util.Arrays;
+import java.util.stream.Collectors;
+
 /**
  * Artemis' default address wildcard syntax (flow-visualization spec): words are delimited by
  * {@code .}, {@code *} matches exactly one word and {@code #} matches zero or more. A broker can
@@ -18,11 +21,22 @@ final class WildcardMatcher {
         if (pattern == null || address == null) {
             return false;
         }
-        return match(pattern.split("\\.", -1), address.split("\\.", -1));
+        return matches(words(pattern), words(address));
+    }
+
+    static String[] words(String address) {
+        return address.split("\\.", -1);
+    }
+
+    /** What every address that matches begins with: the words before the first wildcard. */
+    static String fixedStart(String[] pattern) {
+        return Arrays.stream(pattern)
+                .takeWhile(word -> !word.equals("#") && !word.equals("*"))
+                .collect(Collectors.joining("."));
     }
 
     /** Going back only to the last {@code #} is enough, so a pattern with many of them stays cheap. */
-    private static boolean match(String[] pattern, String[] words) {
+    static boolean matches(String[] pattern, String[] words) {
         int i = 0;
         int j = 0;
         int hash = -1;

@@ -35,6 +35,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 class KnownLinks {
 
+    /** The most links between clusters read at once. */
+    static final int MAX_LINKS_BETWEEN = 20_000;
+
     /** The most connections remembered for one cluster; past it only the known ones are kept current. */
     static final int MAX_CLIENTS = 20_000;
 
@@ -213,14 +216,15 @@ class KnownLinks {
                 rs.getTimestamp("last_seen_at").toInstant());
     }
 
-    /** The links to other clusters that these clusters have. */
+    /** The links to other clusters that these clusters have, {@link #MAX_LINKS_BETWEEN} at most. */
     Map<UUID, List<KnownRoute>> linksBetweenClusters(Collection<UUID> clusterIds) {
         Map<UUID, List<KnownRoute>> found = new HashMap<>();
         if (!clusterIds.isEmpty()) {
             jdbc.query("""
                     SELECT * FROM flow_known_route
                      WHERE cluster_id IN (:clusterIds) AND native_kind IN ('SHOVEL', 'FEDERATION')
-                    """, Map.of("clusterIds", clusterIds), rs -> {
+                     LIMIT :limit
+                    """, Map.of("clusterIds", clusterIds, "limit", MAX_LINKS_BETWEEN), rs -> {
                 found.computeIfAbsent(rs.getObject("cluster_id", UUID.class), k -> new ArrayList<>())
                         .add(route(rs));
             });

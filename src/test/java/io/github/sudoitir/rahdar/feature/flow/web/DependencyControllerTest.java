@@ -187,6 +187,28 @@ class DependencyControllerTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void anAddressSharedWithAClusterTheReaderCannotSeeIsCertainForNobody() throws Exception {
+        UUID hidden = UUID.randomUUID();
+        cluster(hidden, usHost);
+        try {
+            TeamAccessFixture access = new TeamAccessFixture(teams, roles, users);
+            UUID member = access.member(access.team("relay", us, "shop/orders.us"), "TEAM_OPERATOR");
+            jdbc.update("""
+                    INSERT INTO user_role (scope_type, user_id, role_id, scope_id)
+                    SELECT 'CLUSTER', :user, id, :eu FROM role WHERE name = 'ADMIN'
+                    """, Map.of("user", member, "eu", eu));
+            SecurityContextHolder.getContext().setAuthentication(access.session(member));
+
+            ask("type", "APPLICATION", "name", "shop")
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.things[?(@.type == 'ELSEWHERE')]").isNotEmpty())
+                    .andExpect(content().string(not(containsString("billing"))));
+        } finally {
+            jdbc.update("DELETE FROM cluster WHERE id = :id", Map.of("id", hidden));
+        }
+    }
+
+    @Test
     void refusesAQuestionThatNamesNothing() throws Exception {
         ask("type", "DESTINATION", "name", "shop/orders").andExpect(status().is4xxClientError());
         ask("type", "APPLICATION").andExpect(status().is4xxClientError());
