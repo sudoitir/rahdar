@@ -40,9 +40,15 @@ steps, the checks and what is recorded are the same for every plugin, and a mist
   use reads the copy; a second comparison would miss what the first one finds. It runs once over everything and then over what was
   added since, so that little is left at the switch, and the switch waits until it has reached the last entry. What it finds is
   shown with the count and the first entry, is part of what is confirmed, and is in the record of the switch. It is not refused,
-  because it can be evidence of tampering. What was confirmed holds until the first finding is another one or the count has
-  doubled: a plugin that writes every entry differently adds one with each record, and could otherwise never be left. Only a wrong
-  number, link, hash or subject stops the copy, because a verification says nothing about any entry after it.
+  because it can be evidence of tampering. What was confirmed holds until the first finding is another one, one of
+  another kind is found, or the count has reached the next power of two: a plugin that writes every entry differently adds one with
+  each record, and could otherwise never be left. Only a wrong number, link, hash or subject stops the copy, because a verification
+  says nothing about any entry after it.
+- **Older records are compared once,** and not again at the switch. A run after the first one compares the records from the lowest id
+  on that got an entry or a place in the trail since. An outcome that the plugin does not chain is found, whichever entry it
+  belongs to. A record that somebody changes or deletes after it was compared may be found only by a verification after the switch.
+- **A very old record that gets its outcome at the last moment** makes that run long. When it takes more than the 15 seconds that the
+  plugin stands still for it, the switch is refused with "try again"; by then the copy job has caught up.
 - **A chain that began later is not taken while it is young.** A verification accepts that older records have no entry only when the
   chain began at least seven days ago, or whoever deletes entries could say the same. Until then the start and the switch are refused, and the message says that uninstalling
   without a hand-over is the way out.

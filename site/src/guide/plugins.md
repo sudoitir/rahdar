@@ -124,7 +124,8 @@ that over, and Rahdar goes on with it.
 While it copies, Rahdar verifies the plugin's chain against the audit trail. What does not match is no obstacle, because it
 can be evidence of tampering: the dialog says how many findings there are and which entry is the first, you accept them with
 the switch, and the audit record of the switch names them. The chain is kept as it is, so every later verification reports
-them again.
+them again. Older records are compared once, not again at the switch: a record that somebody changes or deletes after that may
+be found only by a verification afterwards, so run one.
 
 A hold without any limit is kept as a legal hold on everything from 1970 on, with no end. One that ends before it begins
 covers nothing: it is left out, and the dialog names it.
