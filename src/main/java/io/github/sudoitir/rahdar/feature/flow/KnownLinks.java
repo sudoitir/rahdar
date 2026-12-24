@@ -64,6 +64,9 @@ class KnownLinks {
 
     record Read(UUID nodeId, Instant at, String errorKind, boolean clientsCut) {}
 
+    private static final String COUNT_CLIENTS = "SELECT count(*) FROM flow_known_client WHERE cluster_id = :clusterId";
+    private static final String COUNT_ROUTES = "SELECT count(*) FROM flow_known_route WHERE cluster_id = :clusterId";
+
     private static final String TOUCH_CLIENT = """
             UPDATE flow_known_client SET last_seen_at = GREATEST(last_seen_at, :at)
              WHERE cluster_id = :clusterId AND kind = :kind AND named_by = :namedBy AND application = :application
@@ -99,7 +102,7 @@ class KnownLinks {
                 clusterId,
                 clients.stream().map(c -> params(clusterId, read.at(), c)).toList(),
                 CLIENT_KEY,
-                "flow_known_client",
+                COUNT_CLIENTS,
                 TOUCH_CLIENT,
                 ADD_CLIENT,
                 MAX_CLIENTS);
@@ -107,7 +110,7 @@ class KnownLinks {
                 clusterId,
                 routes.stream().map(r -> params(clusterId, read, r)).toList(),
                 ROUTE_KEY,
-                "flow_known_route",
+                COUNT_ROUTES,
                 TOUCH_ROUTE,
                 ADD_ROUTE,
                 MAX_ROUTES);
@@ -136,7 +139,7 @@ class KnownLinks {
             UUID clusterId,
             List<MapSqlParameterSource> rows,
             List<String> key,
-            String table,
+            String count,
             String touch,
             String add,
             int max) {
@@ -164,10 +167,7 @@ class KnownLinks {
         if (added.isEmpty()) {
             return cut;
         }
-        Long held = jdbc.queryForObject(
-                "SELECT count(*) FROM " + table + " WHERE cluster_id = :clusterId",
-                Map.of(CLUSTER_ID, clusterId),
-                Long.class);
+        Long held = jdbc.queryForObject(count, Map.of(CLUSTER_ID, clusterId), Long.class);
         int room = (int) Math.max(0, Math.min(added.size(), max - (held == null ? 0 : held)));
         if (room > 0) {
             jdbc.batchUpdate(add, added.subList(0, room).toArray(SqlParameterSource[]::new));

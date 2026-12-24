@@ -5,6 +5,7 @@ import java.util.regex.Pattern;
 /**
  * The application behind a client, as far as the broker tells. A client id is often made anew for each connection, so
  * the parts that change are taken off: otherwise one application would be a new one after every restart.
+ * Whoever connects chooses the id, so no pattern here may need more than one pass over it.
  *
  * @param name empty when the client gave nothing to name it by
  * @param by what the name was taken from
@@ -30,13 +31,14 @@ record ApplicationName(String name, By by) {
     private static final int LONGEST = 200;
 
     /** RabbitMQ's name for a connection that has none: {@code 10.0.0.5:51234 -> 10.0.0.9:5672}. */
-    private static final Pattern ADDRESS_PAIR = Pattern.compile("\\S+:\\d+ -> \\S+:\\d+.*");
+    private static final Pattern ADDRESS_PAIR = Pattern.compile(":\\d{1,5} -> ");
     /** What the JMS client makes up: {@code ID:host-51234-1700000000000-0:1}. */
-    private static final Pattern MADE_UP_ID = Pattern.compile("ID:.*-\\d+-\\d{10,}.*");
+    private static final Pattern MADE_UP_ID = Pattern.compile("-\\d{1,5}-\\d{10}");
 
     static ApplicationName of(String clientId, String user, String host) {
         String id = clientId == null ? "" : clientId.trim();
-        if (ADDRESS_PAIR.matcher(id).matches() || MADE_UP_ID.matcher(id).matches()) {
+        if (ADDRESS_PAIR.matcher(id).find()
+                || id.startsWith("ID:") && MADE_UP_ID.matcher(id).find()) {
             id = "";
         }
         id = COUNTED.matcher(UUID_PART.matcher(id).replaceAll(""))
