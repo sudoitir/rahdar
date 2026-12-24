@@ -10,7 +10,7 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Stat } from '../../ui/Stat.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { DataTable } from '../../ui/table/index.ts';
-import { useTokenUsage, type UsagePeriod } from './api.ts';
+import { useTokenUsage, type KeyOwner, type UsagePeriod } from './api.ts';
 import { usageColumns } from './columns.ts';
 import classes from './TokenParts.module.css';
 
@@ -60,9 +60,13 @@ const PERIODS = [
 ];
 
 /** One token's requests per day over the chosen period, with denials, limits and errors. */
-export function TokenUsagePanel({ scope, tokenId }: Readonly<{ scope: 'own' | 'admin'; tokenId: string }>) {
+export function TokenUsagePanel({
+  scope,
+  tokenId,
+  account,
+}: Readonly<{ scope: 'own' | 'admin'; tokenId: string; account?: KeyOwner }>) {
   const [days, setDays] = useState<UsagePeriod>(7);
-  const usage = useTokenUsage(scope, tokenId, days);
+  const usage = useTokenUsage(scope, tokenId, days, account);
 
   return (
     <Stack gap="md">

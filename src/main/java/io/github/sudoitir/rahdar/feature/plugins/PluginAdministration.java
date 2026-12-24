@@ -455,7 +455,9 @@ public class PluginAdministration {
     @Gated("plugin.installer.add")
     public void grantInstaller(String username) {
         requireInstaller();
+        // A service account cannot sign in, and plugins are installed only by a person who has.
         UserAccounts.Account account = accounts.byUsername(username)
+                .filter(found -> !found.service())
                 .orElseThrow(() -> new PluginRefusedException(List.of(
                         new Violation("not-found", "No user named '" + username + "'.", "Check the username."))));
         gate.run(

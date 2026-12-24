@@ -85,7 +85,8 @@ Somebody who
 - had an account before the request was made;
 - decides in the console. An API key or an assistant cannot approve, and after a while you have to sign in again to do it.
 
-A request can no longer be approved once its requester has changed somebody else's access after asking.
+A request can no longer be approved once its requester has changed somebody else's access after asking. The
+same goes for the [service accounts](./teams-and-permissions.md#service-accounts) they know a key of, and, when a service account asks, for whoever knows its keys.
 
 Rahdar refuses an access change that would leave fewer than two approvers while a policy is in force.
 

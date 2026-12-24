@@ -97,9 +97,9 @@ class ApiTokenPolicyIntegrationTest extends PostgresIntegrationTest {
         List<String> noTools = List.of();
         Instant beyondCap = Instant.now().plus(Duration.ofDays(91));
 
-        assertThatThrownBy(() -> tokens.mint(ownerId, "none", null, grants, noTools, false))
+        assertThatThrownBy(() -> tokens.mint(ownerId, "none", TokenExpiry.at(null), grants, noTools, false))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> tokens.mint(ownerId, "long", beyondCap, grants, noTools, false))
+        assertThatThrownBy(() -> tokens.mint(ownerId, "long", TokenExpiry.at(beyondCap), grants, noTools, false))
                 .isInstanceOf(IllegalArgumentException.class)
                 .hasMessageContaining("latest allowed");
     }
@@ -223,7 +223,7 @@ class ApiTokenPolicyIntegrationTest extends PostgresIntegrationTest {
         Instant tomorrow = Instant.now().plus(Duration.ofDays(1));
 
         refusedAtCommit(() -> tokens.rotate(key.userId(), tokenId));
-        refusedAtCommit(() -> tokens.mint(key.userId(), "never", tomorrow, grants, List.of(), false));
+        refusedAtCommit(() -> tokens.mint(key.userId(), "never", TokenExpiry.at(tomorrow), grants, List.of(), false));
 
         assertThat(tokens.authenticate(key.plaintext())).isNotNull();
         assertThat(tokens.listFor(key.userId())).hasSize(1);

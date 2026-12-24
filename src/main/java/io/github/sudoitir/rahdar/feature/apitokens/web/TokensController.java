@@ -91,7 +91,7 @@ public class TokensController {
         var minted = tokens.mint(
                 principal.userId(),
                 request.name(),
-                request.expiresAt(),
+                request.expiry(),
                 requested,
                 request.mcpTools() == null ? List.of() : request.mcpTools(),
                 facts.mfaVerifiedAt() != null);
@@ -141,7 +141,7 @@ public class TokensController {
                 ResourcePattern.parse(g.resourcePattern()));
     }
 
-    private static void requireSession(RahdarPrincipal principal) {
+    static void requireSession(RahdarPrincipal principal) {
         if (principal instanceof TokenPrincipal) {
             throw new SessionRequiredException(
                     "Sign in to Rahdar in your browser to manage API keys; a key cannot manage keys.");

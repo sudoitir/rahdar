@@ -1,5 +1,6 @@
 package io.github.sudoitir.rahdar.kernel.security.internal.persistence;
 
+import io.github.sudoitir.rahdar.kernel.security.ServiceAccounts;
 import jakarta.persistence.LockModeType;
 import java.util.List;
 import java.util.Optional;
@@ -20,7 +21,11 @@ public interface AppUserRepository extends JpaRepository<AppUserEntity, UUID> {
 
     Optional<AppUserEntity> findByProviderIdAndExternalSubject(String providerId, String externalSubject);
 
-    List<AppUserEntity> findAllByOrderByUsername();
+    List<AppUserEntity> findByCreatedBy(UUID createdBy);
+
+    List<AppUserEntity> findByProviderIdOrderByUsername(String providerId);
+
+    List<AppUserEntity> findByProviderIdNotOrderByUsername(String providerId);
 
     /** Enabled accounts whose name starts with the prefix, ignoring case, for picking a member. */
     List<AppUserEntity> findTop20ByDisabledFalseAndUsernameStartingWithIgnoreCaseOrderByUsername(String prefix);
@@ -36,6 +41,10 @@ public interface AppUserRepository extends JpaRepository<AppUserEntity, UUID> {
 
     List<EnabledAccount> findByProviderIdAndDisabledFalse(String providerId);
 
-    /** Every account that can still sign in, oldest first, for asking who holds a permission. */
-    List<EnabledAccount> findByDisabledFalseOrderByCreatedAt();
+    /** Every person who can still sign in, oldest first, for asking who holds a permission. */
+    default List<EnabledAccount> enabledPeople() {
+        return findByDisabledFalseAndProviderIdNotOrderByCreatedAt(ServiceAccounts.PROVIDER);
+    }
+
+    List<EnabledAccount> findByDisabledFalseAndProviderIdNotOrderByCreatedAt(String providerId);
 }

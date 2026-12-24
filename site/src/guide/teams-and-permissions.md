@@ -50,6 +50,27 @@ Rahdar ships **Administrator**, **Operator** and **Viewer**, and three team role
 (see and browse), **Team Operator** (send, move, delete, purge, pause, create inside the team's
 names) and **Team Admin** (also manages the team's user members).
 
+## Service accounts
+
+An API key acts as the person who made it, so it stops when they leave and are disabled. Give a pipeline or a script an
+account of its own instead, under **Settings → Access → Service accounts**. It needs `user:admin`.
+
+1. **New service account**: a name, which the audit trail shows for everything the account does.
+2. **Grant a role**, for the installation, an environment or a cluster. A new account may do nothing.
+3. **API keys → New key**: choose what the key may do out of what the account may do. The value is shown once.
+
+Nobody can sign in to a service account. It is not in the list of users, does not count as an administrator or as somebody
+who can approve, and gets no notices. When one of its roles requires two-step verification, whoever creates or rotates a key
+must have verified theirs.
+
+A change it asks for can wait for [approval](./approvals.md) like anybody's. Whoever created the account, or was ever shown
+one of its keys, cannot approve it, because they could have asked for it themselves. Have one person look after the account
+and leave at least two others who can approve.
+
+Disabling the account refuses all its keys at once; enabling it restores them. During an upgrade of several replicas, new
+accounts can be created once every replica runs the new release. Before you go back to a release without service accounts,
+disable them: it would take each for a person who may approve.
+
 ## Teams
 
 Create teams under **Settings → Access → Teams**. A team has:

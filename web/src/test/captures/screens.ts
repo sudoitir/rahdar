@@ -57,6 +57,7 @@ export const SCREENS = {
   'holds-audit': `/clusters/${CLUSTER_IDS['us-east-kafka']}/audit`,
   'holds-data': '/admin?tab=data',
   integrity: '/admin?tab=integrity',
+  'service-accounts': '/admin?tab=service-accounts',
   destinations: '/admin?tab=destinations',
   'destinations-one': '/admin/audit-destinations/0198c1a0-0000-7000-8000-0000000000f1',
   'destinations-edit': '/admin/audit-destinations/0198c1a0-0000-7000-8000-0000000000f1/edit',

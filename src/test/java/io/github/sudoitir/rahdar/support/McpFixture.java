@@ -1,6 +1,7 @@
 package io.github.sudoitir.rahdar.support;
 
 import io.github.sudoitir.rahdar.feature.apitokens.ApiTokenService;
+import io.github.sudoitir.rahdar.feature.apitokens.TokenExpiry;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
 import io.github.sudoitir.rahdar.kernel.security.TokenGrant;
@@ -87,7 +88,7 @@ public final class McpFixture {
         var minted = tokens.mint(
                 user.getId(),
                 "mcp-test-key",
-                Instant.now().plus(Duration.ofDays(1)),
+                TokenExpiry.at(Instant.now().plus(Duration.ofDays(1))),
                 permissions.stream()
                         .map(p -> TokenGrant.of(scopeType, scope, p))
                         .toList(),

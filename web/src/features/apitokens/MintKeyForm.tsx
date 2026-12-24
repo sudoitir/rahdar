@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Button, Input, MultiSelect, Select, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
@@ -6,10 +7,18 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { useClusters } from '../clusters/index.ts';
-import { PermissionPicker, usePermissionsCatalogue, type PermissionView } from '../security/index.ts';
+import { PermissionPicker, useAccessCheck, usePermissionsCatalogue, type PermissionView } from '../security/index.ts';
+import { ApiError } from '../../kernel/api/request.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { serverNow } from '../../kernel/time/time.ts';
-import { useCreateToken, useMcpTools, useTokenPolicy, type CreatedTokenView, type TokenGrantRequest } from './api.ts';
+import {
+  useCreateToken,
+  useMcpTools,
+  useTokenPolicy,
+  type CreatedTokenView,
+  type KeyOwner,
+  type TokenGrantRequest,
+} from './api.ts';
 import classes from './TokenParts.module.css';
 
 const CREATE: ActionVerb = { verb: 'Create', past: 'Created', progressive: 'Creating' };
@@ -70,10 +79,11 @@ function grantsFor(
  * key may call.
  */
 export function MintKeyForm({
+  account,
   onMinted,
   onCancel,
-}: Readonly<{ onMinted: (created: CreatedTokenView) => void; onCancel: () => void }>) {
-  const create = useCreateToken();
+}: Readonly<{ account?: KeyOwner; onMinted: (created: CreatedTokenView) => void; onCancel: () => void }>) {
+  const create = useCreateToken(account);
   const policy = useTokenPolicy();
   const tools = useMcpTools();
   const catalogue = usePermissionsCatalogue();
@@ -101,12 +111,13 @@ export function MintKeyForm({
   const chosenProps = form.getInputProps('chosen');
 
   const clusterId = scope === GLOBAL ? undefined : scope;
-  // What the user can actually delegate at the selected scope. A wildcard grant makes every
+  const held = useAccessCheck(account?.id ?? null, { clusterId: clusterId ?? null, kind: 'DESTINATION', name: '' });
+  const holds = (action: string) =>
+    account ? (held.data ?? []).some((h) => h.action === action && h.allowed) : can(action, clusterId);
+  // What the owner can actually delegate at the selected scope. A wildcard grant makes every
   // catalogued permission available; `can` resolves that. Computed while rendering, so it follows the
   // user's grants as they load or change, never a stale answer.
-  const available = (catalogue.data ?? []).filter(
-    (p) => can(p.action, clusterId) && (scope === GLOBAL || p.scope !== 'GLOBAL'),
-  );
+  const available = (catalogue.data ?? []).filter((p) => holds(p.action) && (scope === GLOBAL || p.scope !== 'GLOBAL'));
 
   const latest = policy.data ? Date.parse(policy.data.latestExpiry) : null;
   const maxDays = latest === null ? null : Math.round((latest - serverNow()) / DAY_MS);
@@ -118,13 +129,11 @@ export function MintKeyForm({
     const limit: Limit | null =
       limitKind === NO_LIMIT ? null : { kind: limitKind as Limit['kind'], pattern: pattern.trim() };
     const grants = grantsFor(scope, chosen, limit, catalogue.data ?? []);
-    // Never past the cap the server stated, however long the form stayed open.
-    const expiresAt = new Date(
-      Math.min(serverNow() + Number(selectedLifetime) * DAY_MS, latest ?? Infinity),
-    ).toISOString();
+    // Days, not a date: a request that waited for approval is sent again, and must be the one that was approved.
+    const lifetimeDays = Number(selectedLifetime);
     const subject = `key "${name.trim()}"`;
     create.mutate(
-      { name: name.trim(), expiresAt, grants, mcpTools },
+      { name: name.trim(), lifetimeDays, grants, mcpTools },
       {
         onSuccess: (created) => {
           onMinted(created);
@@ -175,15 +184,14 @@ export function MintKeyForm({
             Permissions
           </Text>
           <Text size="xs" c="dimmed" mb="xs">
-            Only what you hold at this scope is offered.
+            Only what {account ? account.name : 'you'} {account ? 'holds' : 'hold'} at this scope is offered.
           </Text>
-          {available.length === 0 ? (
-            <Text size="xs" c="dimmed">
-              You hold nothing at this scope, so a key made here could do nothing.
-            </Text>
-          ) : (
-            <PermissionPicker catalogue={available} value={chosen} onChange={chosenProps.onChange} />
-          )}
+          <Offered
+            account={account}
+            held={held}
+            empty={available.length === 0}
+            picker={<PermissionPicker catalogue={available} value={chosen} onChange={chosenProps.onChange} />}
+          />
           {form.errors.chosen ? (
             <Input.Error role="alert" mt="xs">
               {form.errors.chosen}
@@ -239,13 +247,44 @@ export function MintKeyForm({
   );
 }
 
+/** The permissions to tick, or why there are none: still loading, not readable, or no role gives one here. */
+function Offered({
+  account,
+  held,
+  empty,
+  picker,
+}: Readonly<{
+  account?: KeyOwner;
+  held: ReturnType<typeof useAccessCheck>;
+  empty: boolean;
+  picker: ReactNode;
+}>) {
+  if (account && held.isError) {
+    return <ErrorState variant="inline" error={held.error} onRetry={() => void held.refetch()} />;
+  }
+  if (!empty) return picker;
+  let why = 'You hold nothing at this scope, so a key made here could do nothing.';
+  if (account) {
+    why = held.isPending
+      ? 'Loading what the account may do…'
+      : `${account.name} holds nothing at this scope. Grant it a role first.`;
+  }
+  return (
+    <Text size="xs" c="dimmed">
+      {why}
+    </Text>
+  );
+}
+
 /** Why a key could not be made, and what to do about it, in one line. */
-function createFailure(error: { type: string }): string {
+function createFailure(error: Error): string | undefined {
+  // Held for approval: not a failure, and the notice says what comes next.
+  if (!(error instanceof ApiError)) return undefined;
   if (error.type.endsWith('/session-required')) {
     return 'A key can only be created from a signed-in console session, not with another key. Sign in to the console and create it there.';
   }
   if (error.type.endsWith('/mfa-required')) {
-    return 'Your role requires two-step verification, and this session has not completed it. Sign out, sign in with your second factor, then create the key.';
+    return 'The role requires two-step verification, and this session has not completed it. Sign out, sign in with your second factor, then create the key.';
   }
   return 'No key was created. Try again.';
 }

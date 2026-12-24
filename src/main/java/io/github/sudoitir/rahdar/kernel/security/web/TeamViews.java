@@ -132,7 +132,10 @@ public final class TeamViews {
                     "A user a team admin may add as a member: enabled accounts only. Usernames are unique across providers.")
     public record UserLookup(
             @Schema(requiredMode = REQUIRED) UUID id,
-            @Schema(requiredMode = REQUIRED) String username) {}
+            @Schema(requiredMode = REQUIRED) String username,
+
+            @Schema(requiredMode = REQUIRED, description = "A service account, which belongs to no person.")
+            boolean service) {}
 
     @Schema(description = "The team roles a team admin may give, and the catalogue entries their permissions name.")
     public record TeamRoleLookup(

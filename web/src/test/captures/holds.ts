@@ -219,6 +219,7 @@ export function holdsAnswer(state: string, method: string, url: URL): unknown {
     case `/legal-holds/${HOLD_ID}/release-preview`:
       return freed(state);
     case '/users':
+    case '/service-accounts':
       return { data: [], page: 1, pageSize: 500, count: 0, hasNext: false };
     case '/data/stores':
       return STORES;
