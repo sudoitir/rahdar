@@ -65,7 +65,8 @@ export function AuditMoves({ audit }: Readonly<{ audit: AuditOutlook }>) {
       ) : null}
       {audit.differences ? (
         <Text size="sm" fw="strong">
-          Its chain does not match the audit trail: {count(audit.differences.count, 'finding')}, the first at entry{' '}
+          Its chain does not match the audit trail: {formatNumber(audit.differences.count)}{' '}
+          {audit.differences.count === 1 ? 'finding' : 'findings'}, the first at entry{' '}
           {formatNumber(audit.differences.entry)}. {audit.differences.first} It is kept as it is, and every verification
           will report this.
         </Text>
