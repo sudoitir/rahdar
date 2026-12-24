@@ -866,7 +866,7 @@ public class TransferService {
                             + " Wait for one to finish.");
         }
         try {
-            if (runs.transition(run.getId(), from, to) == 0) {
+            if (runs.claim(run.getId(), from, to, replicas.id()) == 0) {
                 throw new ConflictException(
                         TransferProblems.TRANSFER_RUN_STATE,
                         "This transfer changed state meanwhile. Reload it and try again.");

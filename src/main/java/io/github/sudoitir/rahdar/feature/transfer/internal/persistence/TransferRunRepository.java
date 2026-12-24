@@ -32,10 +32,22 @@ public interface TransferRunRepository extends JpaRepository<TransferRunEntity, 
     List<TransferRunEntity> history(@Param("cluster") UUID clusterId, Limit limit);
 
     /**
-     * Move a run from one of {@code from} to {@code to}, once: zero when it was in none of them any
-     * more. Fails on the partial unique index when another run is active on the same source queue. A
-     * stop asked of the previous segment is forgotten, so a resumed run is not stopped at once.
+     * Move a run from one of {@code from} to the active state {@code to}, executed by {@code replicaId}, once: zero
+     * when it was in none of them any more. Fails on the partial unique index when another run is active on the same
+     * source queue. A stop asked of the previous segment is forgotten, so a resumed run is not stopped at once. The
+     * replica is written with the state: recovery interrupts an active run that names none, or one that is gone.
      */
+    @Modifying
+    @Transactional
+    @Query("update TransferRunEntity r set r.state = :to, r.replicaId = :replicaId, r.stopRequestedAt = null"
+            + " where r.id = :id and r.state in :from")
+    int claim(
+            @Param("id") UUID id,
+            @Param("from") Collection<TransferState> from,
+            @Param("to") TransferState to,
+            @Param("replicaId") UUID replicaId);
+
+    /** Move a run from one of {@code from} to {@code to}, once: zero when it was in none of them any more. */
     @Modifying
     @Transactional
     @Query("update TransferRunEntity r set r.state = :to, r.stopRequestedAt = null"

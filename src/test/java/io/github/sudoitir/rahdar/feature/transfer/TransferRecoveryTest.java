@@ -45,12 +45,13 @@ class TransferRecoveryTest extends TransferTestSupport {
                 .as("the run's thread is gone, its row not updated")
                 .isEqualTo(TransferState.RUNNING);
 
-        // The replica that was executing it is gone.
-        jdbc.update("UPDATE transfer_run SET replica_id = ? WHERE id = ?", UUID.randomUUID(), run.id());
+        // This replica lives on without the run, as after an outage of the database.
+        recovery.recover();
+        assertThat(get(run).state()).as("it may be about to start").isEqualTo(TransferState.RUNNING);
         recovery.recover();
         TransferRunView interrupted = get(run);
         assertThat(interrupted.state()).isEqualTo(TransferState.INTERRUPTED);
-        assertThat(interrupted.lastError()).isEqualTo(TransferRecovery.INTERRUPTED);
+        assertThat(interrupted.lastError()).isEqualTo(TransferRecovery.LOST_TRACK);
         assertThat(p.depth(src) + p.depth(StagingQueues.queueName(run.id())) + d.depth(dst))
                 .as("the held messages are intact: at most the cut-off batch is on both sides")
                 .isBetween(35L, 45L);

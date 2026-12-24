@@ -27,9 +27,18 @@ public interface BulkRunRepository extends JpaRepository<BulkRunEntity, UUID> {
             UUID clusterId, BulkRunStatus status, Pageable page);
 
     /**
-     * Move a preview to executing, once: zero when it was not a preview any more. Fails on the partial
-     * unique index when another run is executing on the cluster.
+     * Move a preview to executing by {@code replicaId}, once: zero when it was not a preview any more. Fails on the
+     * partial unique index when another run is executing on the cluster. The replica is written with the status:
+     * recovery interrupts an executing run that names none.
      */
+    @Modifying
+    @Transactional
+    @Query("update BulkRunEntity r set r.status = io.github.sudoitir.rahdar.feature.bulk.BulkRunStatus.RUNNING,"
+            + " r.replicaId = :replicaId"
+            + " where r.id = :id and r.status = io.github.sudoitir.rahdar.feature.bulk.BulkRunStatus.PREVIEWED")
+    int claim(@Param("id") UUID id, @Param("replicaId") UUID replicaId);
+
+    /** Move a run from {@code from} to {@code to}, once: zero when it was not in {@code from} any more. */
     @Modifying
     @Transactional
     @Query("update BulkRunEntity r set r.status = :to where r.id = :id and r.status = :from")
