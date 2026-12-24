@@ -7,6 +7,7 @@ import io.github.sudoitir.openbroker.model.ConditionStatus;
 import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.openbroker.model.Precision;
 import io.github.sudoitir.openbroker.model.Resource;
+import io.github.sudoitir.rahdar.feature.resources.ResourceDescriptions;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.kernel.security.TeamRef;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
@@ -128,6 +129,43 @@ public final class ResourceViews {
             return mark == null ? null : new QuietMarkView(mark.quietUpTo(), mark.note(), mark.by(), mark.at());
         }
     }
+
+    /** What people say of a destination or a subscription. Nothing is said when nobody described it. */
+    public record DescriptionView(
+            @Schema(nullable = true, description = "What it is for.")
+            String text,
+
+            @Schema(nullable = true, description = "Where to read more: a runbook or a page.")
+            String link,
+
+            @Schema(requiredMode = REQUIRED, description = "In lower case, by name.")
+            List<String> tags,
+
+            @Schema(nullable = true, description = "Who changed it last.")
+            String by,
+
+            @Schema(nullable = true) Instant at) {
+
+        public static DescriptionView of(ResourceDescriptions.Description d) {
+            return d == null
+                    ? new DescriptionView(null, null, List.of(), null, null)
+                    : new DescriptionView(
+                            d.said().text(), d.said().link(), d.said().tags(), d.by(), d.at());
+        }
+    }
+
+    public record DescriptionRequest(
+            @Schema(nullable = true) @Size(max = 2000) String text,
+
+            @Schema(nullable = true, description = "An http or https address.") @Size(max = 2000) String link,
+
+            @Schema(nullable = true, description = "At most 20, of at most 50 characters each.") @Size(max = 100) List<String> tags,
+
+            @Schema(
+                    nullable = true,
+                    description = "The `at` of the description this replaces, null when there was none. The change is"
+                            + " refused when someone else changed it since.")
+            Instant seenAt) {}
 
     public record QuietMarkRequest(
             @Schema(

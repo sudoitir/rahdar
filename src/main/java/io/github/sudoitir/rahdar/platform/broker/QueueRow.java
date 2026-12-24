@@ -107,7 +107,7 @@ public record QueueRow(
     public static final String ROUTING_TYPE = "artemis.routing_type";
 
     private static final List<AttributeKey<MetricValue>> COUNTERS =
-            List.of(MetricKeys.ENQUEUED, MetricKeys.ACKNOWLEDGED, MetricKeys.EXPIRED);
+            List.of(MetricKeys.ENQUEUED, MetricKeys.ACKNOWLEDGED, MetricKeys.EXPIRED, MetricKeys.CONSUMER_COUNT);
 
     /** A queue as the broker SDK lists it. */
     public static QueueRow of(UUID clusterId, UUID nodeId, Resource queue) {

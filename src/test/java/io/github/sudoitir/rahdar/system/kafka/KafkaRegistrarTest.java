@@ -4,10 +4,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import io.github.sudoitir.openbroker.BrokerDrivers;
@@ -38,8 +40,10 @@ import io.github.sudoitir.rahdar.platform.broker.CoreConnectionSettings;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Checked;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterRegistrar.Resolved;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.KafkaCredentials;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.KafkaOAuth;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.RegisterClusterRequest.KafkaConnection;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterRequests.UpdateClusterRequest.KafkaConnectionUpdate;
+import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.ConnectionCheck;
 import io.github.sudoitir.rahdar.platform.clusters.web.ClusterViews.KafkaConnectionDetail;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionEntity;
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionRepository;
@@ -55,6 +59,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 /** The Kafka connection is checked as a whole, and a check names every node and each failure's cause. */
 class KafkaRegistrarTest {
@@ -64,9 +69,19 @@ class KafkaRegistrarTest {
     private final ConnectionSettingsSource settings = mock(ConnectionSettingsSource.class);
     private final KafkaRegistrySecrets registrySecrets = mock(KafkaRegistrySecrets.class);
     private final KafkaConnectSecrets connectSecrets = mock(KafkaConnectSecrets.class);
+    private final KafkaOAuthSecrets oauthSecrets = mock(KafkaOAuthSecrets.class);
+    private final KafkaOAuthTokens tokens = mock(KafkaOAuthTokens.class);
     private boolean accepts;
     private final KafkaRegistrar registrar = new KafkaRegistrar(
-            gateway, BrokerDrivers.load(), connections, settings, host -> accepts, registrySecrets, connectSecrets);
+            gateway,
+            BrokerDrivers.load(),
+            connections,
+            settings,
+            host -> accepts,
+            registrySecrets,
+            connectSecrets,
+            oauthSecrets,
+            tokens);
 
     private static KafkaConnection plaintext(String... servers) {
         return new KafkaConnection(
@@ -553,6 +568,155 @@ class KafkaRegistrarTest {
         assertThat(resolved.account().secret()).isEqualTo("new-pw");
     }
 
+    // ---- OAuth client ---------------------------------------------------------------------------------------
+
+    private static final String TOKEN_URL = "https://login.example/token";
+
+    private static KafkaCredentials oauth(String url, String client, String secret) {
+        return new KafkaCredentials(null, null, null, new KafkaOAuth(url, client, secret, "kafka"));
+    }
+
+    private static KafkaConnectionUpdate signIn(List<String> servers, KafkaCredentials credentials) {
+        return new KafkaConnectionUpdate(KafkaModule.SYSTEM, servers, null, null, credentials, null, null);
+    }
+
+    private UUID storedClient() {
+        UUID id = UUID.randomUUID();
+        when(connections.findById(id))
+                .thenReturn(Optional.of(
+                        new KafkaConnectionEntity(id, "k1:9092", KafkaOptions.SASL_SSL, KafkaOptions.OAUTHBEARER, null)
+                                .withOAuth(TOKEN_URL, "rahdar", new byte[] {5}, "kafka")));
+        when(settings.coreSettings(id)).thenReturn(new CoreConnectionSettings(id, null, null, null, true));
+        when(oauthSecrets.client(eq(id), any(), any()))
+                .thenReturn(Optional.of(new KafkaOAuthTokens.Client(TOKEN_URL, "rahdar", "stored-pw", "kafka")));
+        return id;
+    }
+
+    @Test
+    void anOauthClientNeedsAUrlAnIdAndASecretAndBelongsToOauthbearerOnly() {
+        assertThat(KafkaRegistrar.validated(sasl(KafkaOptions.OAUTHBEARER, oauth(TOKEN_URL, "rahdar", "s"))))
+                .isNotNull();
+        assertThatThrownBy(() -> KafkaRegistrar.validated(sasl(KafkaOptions.PLAIN, oauth(TOKEN_URL, "rahdar", "s"))))
+                .hasMessageContaining("only for OAUTHBEARER");
+        assertThatThrownBy(() -> KafkaRegistrar.validated(
+                        sasl(KafkaOptions.OAUTHBEARER, oauth("ftp://login.example", "rahdar", "s"))))
+                .hasMessageContaining("http or https");
+        assertThatThrownBy(() -> KafkaRegistrar.validated(
+                        sasl(KafkaOptions.OAUTHBEARER, oauth("https://u:p@login.example", "rahdar", "s"))))
+                .hasMessageContaining("must not contain an account");
+        assertThatThrownBy(() -> KafkaRegistrar.validated(sasl(KafkaOptions.OAUTHBEARER, oauth(TOKEN_URL, " ", "s"))))
+                .hasMessageContaining("clientId");
+        assertThatThrownBy(() ->
+                        KafkaRegistrar.validated(sasl(KafkaOptions.OAUTHBEARER, oauth(TOKEN_URL, "rahdar", null))))
+                .hasMessageContaining("clientSecret");
+        assertThatThrownBy(() -> KafkaRegistrar.validated(sasl(
+                        KafkaOptions.OAUTHBEARER,
+                        new KafkaCredentials(null, null, "t", new KafkaOAuth(TOKEN_URL, "rahdar", "s", null)))))
+                .hasMessageContaining("one of the two");
+    }
+
+    @Test
+    void theTokenEndpointIsCheckedByTheEndpointPolicyAndAuditedWithoutTheSecret() {
+        KafkaConnection connection = sasl(KafkaOptions.OAUTHBEARER, oauth(TOKEN_URL, "rahdar", "hidden-value"));
+
+        assertThat(registrar.endpoints(connection)).containsEntry("credentials.oauth.tokenUrl", TOKEN_URL);
+        assertThat(registrar.auditParams(connection))
+                .containsEntry("account", "rahdar")
+                .containsEntry("oauthTokenUrl", TOKEN_URL);
+        assertThat(registrar.auditParams(connection).toString()).doesNotContain("hidden-value");
+        assertThat(connection.toString()).doesNotContain("hidden-value");
+        assertThat(registrar.accountOf(connection)).isNull();
+    }
+
+    @Test
+    void aRefusedClientFailsTheCheckBeforeAnyBrokerIsAsked() {
+        when(tokens.token(any())).thenThrow(refused(ErrorReasons.CREDENTIALS_REJECTED, null));
+
+        ConnectionCheck check = registrar
+                .check(sasl(KafkaOptions.OAUTHBEARER, oauth(TOKEN_URL, "rahdar", "s")))
+                .view();
+
+        assertThat(check.failure().cause()).isEqualTo("AUTHENTICATION");
+        assertThat(check.failure().next()).contains("client id");
+        verifyNoInteractions(gateway);
+    }
+
+    @Test
+    void theStoredClientSecretIsKeptOnlyWhereItAlreadyWent() {
+        UUID id = storedClient();
+
+        for (KafkaConnectionUpdate same : List.of(
+                signIn(null, null),
+                signIn(null, oauth(TOKEN_URL, "rahdar", null)),
+                signIn(null, oauth(TOKEN_URL, "rahdar", " ")))) {
+            Resolved kept = registrar.edited(id, same);
+            assertThat(((KafkaConnection) kept.connection())
+                            .credentials()
+                            .oauth()
+                            .clientSecret())
+                    .isEqualTo("stored-pw");
+            assertThat(kept.account().secret()).isNull();
+        }
+        for (KafkaConnectionUpdate elsewhere : List.of(
+                signIn(List.of("k9:9092"), null),
+                signIn(null, oauth("https://other.example/token", "rahdar", null)),
+                signIn(null, oauth(TOKEN_URL, "someone", null)))) {
+            assertThatThrownBy(() -> registrar.edited(id, elsewhere))
+                    .hasMessageContaining("Enter the client secret again");
+        }
+        Resolved rotated = registrar.edited(id, signIn(null, oauth(TOKEN_URL, "rahdar", "new-pw")));
+        assertThat(((KafkaConnection) rotated.connection())
+                        .credentials()
+                        .oauth()
+                        .clientSecret())
+                .isEqualTo("new-pw");
+    }
+
+    /** A replica without the OAuth columns would send a DATA credential to the brokers as the token. */
+    @Test
+    void theClientSecretIsSealedOnTheConnectionAndNeverStoredAsTheAccount() {
+        UUID id = UUID.randomUUID();
+        when(connections.findById(id)).thenReturn(Optional.empty());
+        when(oauthSecrets.seal(id, "s")).thenReturn(new byte[] {4});
+        KafkaConnection connection = sasl(KafkaOptions.OAUTHBEARER, oauth(TOKEN_URL, "rahdar", "s"));
+
+        registrar.store(id, connection);
+
+        ArgumentCaptor<KafkaConnectionEntity> saved = ArgumentCaptor.forClass(KafkaConnectionEntity.class);
+        verify(connections).save(saved.capture());
+        assertThat(saved.getValue().getOauthSecret()).containsExactly(4);
+        assertThat(saved.getValue().getOauthClientId()).isEqualTo("rahdar");
+        assertThat(registrar.accountOf(connection)).isNull();
+    }
+
+    /** What a release without the OAuth columns stored after them is the account. */
+    @Test
+    void columnsLeftBehindByAnOlderReplicaAreNotTheAccount() {
+        CoreConnectionSettings none = new CoreConnectionSettings(UUID.randomUUID(), null, null, null, true);
+        CoreConnectionSettings account = new CoreConnectionSettings(UUID.randomUUID(), "app", "pw", null, true);
+        KafkaConnectionEntity client = new KafkaConnectionEntity(
+                        UUID.randomUUID(), "k1:9092", KafkaOptions.SASL_SSL, KafkaOptions.OAUTHBEARER, null)
+                .withOAuth(TOKEN_URL, "rahdar", new byte[] {5}, null);
+        KafkaConnectionEntity scram = new KafkaConnectionEntity(
+                        UUID.randomUUID(), "k1:9092", KafkaOptions.SASL_SSL, KafkaOptions.SCRAM_SHA_512, null)
+                .withOAuth(TOKEN_URL, "rahdar", new byte[] {5}, null);
+
+        assertThat(KafkaOAuthSecrets.inUse(client, none)).isTrue();
+        assertThat(KafkaOAuthSecrets.inUse(client, account)).isFalse();
+        assertThat(KafkaOAuthSecrets.inUse(scram, account)).isFalse();
+    }
+
+    @Test
+    void aStoredClientSecretNeverBecomesAToken() {
+        UUID id = storedClient();
+
+        assertThatThrownBy(() -> registrar.edited(id, signIn(null, new KafkaCredentials(null, null, null))))
+                .hasMessageContaining("Enter the token again");
+        Resolved token = registrar.edited(id, signIn(null, new KafkaCredentials(null, null, "a-token")));
+        assertThat(((KafkaConnection) token.connection()).credentials().oauth()).isNull();
+        assertThat(token.account().username()).isNull();
+    }
+
     @Test
     void movingToAPlainProtocolClearsTheStoredAccount() {
         UUID id = storedScram();
@@ -879,7 +1043,9 @@ class KafkaRegistrarTest {
                     return false;
                 },
                 registrySecrets,
-                connectSecrets);
+                connectSecrets,
+                oauthSecrets,
+                tokens);
         String[] servers =
                 IntStream.rangeClosed(1, 10).mapToObj(n -> "k" + n + ":9092").toArray(String[]::new);
 

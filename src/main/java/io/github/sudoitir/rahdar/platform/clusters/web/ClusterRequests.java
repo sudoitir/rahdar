@@ -208,7 +208,7 @@ public final class ClusterRequests {
          * @param bootstrapServers {@code host:port} entries, the port defaulting to 9092; never a scheme or an account
          * @param securityProtocol PLAINTEXT, SSL, SASL_PLAINTEXT or SASL_SSL
          * @param saslMechanism PLAIN, SCRAM-SHA-256, SCRAM-SHA-512 or OAUTHBEARER, exactly when the protocol is SASL
-         * @param credentials a user name and password for PLAIN and SCRAM, a token for OAUTHBEARER
+         * @param credentials a user name and password for PLAIN and SCRAM, a token or an OAuth client for OAUTHBEARER
          * @param tlsBundle optional Spring SSL bundle: the trust store and a client certificate
          * @param clientId optional client id the brokers see in their logs
          * @param registryKind {@code none} or {@code confluent}; omitted means none
@@ -244,7 +244,11 @@ public final class ClusterRequests {
             @Schema(hidden = true)
             @AssertTrue(message = "Put the account in the credentials, not in a URL.") public boolean isWithoutAccountInUrl() {
                 return ManagementUrlPattern.withoutAccount(registryUrl)
-                        && ManagementUrlPattern.withoutAccount(connectUrl);
+                        && ManagementUrlPattern.withoutAccount(connectUrl)
+                        && (credentials == null
+                                || credentials.oauth() == null
+                                || ManagementUrlPattern.withoutAccount(
+                                        credentials.oauth().tokenUrl()));
             }
 
             /** A registration that names no Kafka Connect cluster. */
@@ -497,15 +501,51 @@ public final class ClusterRequests {
         }
     }
 
-    /** A Kafka account: a user name and password, or a bearer token. Never returned. */
-    public record KafkaCredentials(String username, String password, String token) {
+    /** A Kafka account: a user name and password, a bearer token, or an OAuth client. Never returned. */
+    public record KafkaCredentials(
+            String username,
+            String password,
+            String token,
+            @Schema(nullable = true) @Valid KafkaOAuth oauth) {
+
+        /** An account that is not an OAuth client. */
+        public KafkaCredentials(String username, String password, String token) {
+            this(username, password, token, null);
+        }
 
         /** The password and the token are never printed; whether each is set is. */
         @Override
         public String toString() {
             return "KafkaCredentials[username=" + username + PASSWORD_FIELD
                     + (password == null ? "none" : SecretRedactor.MASK) + ", token="
-                    + (token == null ? "none" : SecretRedactor.MASK) + "]";
+                    + (token == null ? "none" : SecretRedactor.MASK) + ", oauth=" + oauth + "]";
+        }
+    }
+
+    /**
+     * An OAuth 2.0 client that signs in at a token endpoint with the client credentials grant. Rahdar gets a new
+     * token before the one in use ends.
+     */
+    public record KafkaOAuth(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "The token endpoint, http or https.")
+            String tokenUrl,
+
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+            String clientId,
+
+            @Schema(
+                    nullable = true,
+                    description =
+                            "Required to register. In an edit, empty or omitted keeps the stored one unless where the account signs in, or the brokers, changed. Never returned.")
+            String clientSecret,
+
+            @Schema(nullable = true, description = "Omitted lets the endpoint decide.")
+            String scope) {
+
+        @Override
+        public String toString() {
+            return "KafkaOAuth[tokenUrl=" + tokenUrl + ", clientId=" + clientId + ", clientSecret="
+                    + (clientSecret == null ? "none" : SecretRedactor.MASK) + ", scope=" + scope + "]";
         }
     }
 
@@ -695,7 +735,11 @@ public final class ClusterRequests {
             @Schema(hidden = true)
             @AssertTrue(message = "Put the account in the credentials, not in a URL.") public boolean isWithoutAccountInUrl() {
                 return ManagementUrlPattern.withoutAccount(registryUrl)
-                        && ManagementUrlPattern.withoutAccount(connectUrl);
+                        && ManagementUrlPattern.withoutAccount(connectUrl)
+                        && (credentials == null
+                                || credentials.oauth() == null
+                                || ManagementUrlPattern.withoutAccount(
+                                        credentials.oauth().tokenUrl()));
             }
 
             /** An edit that does not touch Kafka Connect. */

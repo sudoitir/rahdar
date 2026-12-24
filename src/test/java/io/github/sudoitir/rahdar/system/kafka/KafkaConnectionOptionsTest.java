@@ -17,7 +17,9 @@ class KafkaConnectionOptionsTest {
             mock(KafkaConnectionRepository.class),
             mock(ConnectionSettingsSource.class),
             mock(KafkaRegistrySecrets.class),
-            mock(KafkaConnectSecrets.class));
+            mock(KafkaConnectSecrets.class),
+            mock(KafkaOAuthSecrets.class),
+            mock(KafkaOAuthTokens.class));
 
     @Test
     void theRegistryUrlIsADialledUrl() {

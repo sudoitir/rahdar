@@ -2,6 +2,14 @@ import { pairProblems } from '../../ui/formPairs.ts';
 import type { KafkaConnection, SaslMechanism, SecurityProtocol } from './api.ts';
 import { parseBootstrapServers } from './bootstrapServers.ts';
 
+/** How an OAUTHBEARER account gets its token: it signs in for one, or it was given one. */
+export type OauthSource = 'client' | 'token';
+
+export const OAUTH_SOURCES: { value: OauthSource; label: string }[] = [
+  { value: 'client', label: 'Client id and secret' },
+  { value: 'token', label: 'A token' },
+];
+
 /** What the Kafka connection form holds. */
 export interface KafkaFields {
   bootstrap: string;
@@ -10,6 +18,11 @@ export interface KafkaFields {
   username: string;
   password: string;
   token: string;
+  oauthSource: OauthSource;
+  oauthTokenUrl: string;
+  oauthClientId: string;
+  oauthClientSecret: string;
+  oauthScope: string;
   tlsBundle: string;
   clientId: string;
   registryKind: 'none' | 'confluent';
@@ -32,6 +45,11 @@ export const KAFKA_EMPTY: KafkaFields = {
   username: '',
   password: '',
   token: '',
+  oauthSource: 'client',
+  oauthTokenUrl: '',
+  oauthClientId: '',
+  oauthClientSecret: '',
+  oauthScope: '',
   tlsBundle: '',
   clientId: '',
   registryKind: 'none',
@@ -79,11 +97,19 @@ export function secretRequired(values: KafkaFields, stored: KafkaConnection | nu
   if (!stored) return true;
   const known = new Set(stored.bootstrapServers);
   const username = stored.credentials && 'username' in stored.credentials ? stored.credentials.username : '';
+  const oauth = stored.credentials?.oauth;
+  if (values.saslMechanism === 'OAUTHBEARER' && values.oauthSource !== (oauth ? 'client' : 'token')) return true;
+  if (
+    values.saslMechanism === 'OAUTHBEARER' &&
+    oauth &&
+    (values.oauthTokenUrl.trim() !== oauth.tokenUrl || values.oauthClientId.trim() !== oauth.clientId)
+  )
+    return true;
   return (
     bootstrapOf(values).servers.some((s) => !known.has(s)) ||
     values.securityProtocol !== stored.securityProtocol ||
     values.saslMechanism !== (stored.saslMechanism ?? '') ||
-    values.username !== username
+    values.username !== (username ?? '')
   );
 }
 
@@ -98,6 +124,16 @@ export function kafkaProblems(values: KafkaFields, stored: KafkaConnection | nul
     return problems;
   }
   const again = secretRequired(values, stored);
+  if (values.saslMechanism === 'OAUTHBEARER' && values.oauthSource === 'client') {
+    if (!/^https?:\/\/\S+$/i.test(values.oauthTokenUrl.trim()))
+      problems.oauthTokenUrl = 'Enter the token endpoint, as an http or https URL.';
+    if (!values.oauthClientId.trim()) problems.oauthClientId = 'Enter the client id.';
+    if (again && !values.oauthClientSecret.trim())
+      problems.oauthClientSecret = stored
+        ? 'Enter the client secret again: the connection changed.'
+        : 'Enter the client secret.';
+    return problems;
+  }
   if (values.saslMechanism === 'OAUTHBEARER') {
     if (again && !values.token) problems.token = 'Enter the token.';
     return problems;
@@ -132,7 +168,17 @@ export function kafkaProblems(values: KafkaFields, stored: KafkaConnection | nul
 export function kafkaConnection(values: KafkaFields): KafkaConnection {
   const sasl = usesSasl(values.securityProtocol);
   let credentials: KafkaConnection['credentials'];
-  if (sasl && values.saslMechanism === 'OAUTHBEARER') credentials = values.token ? { token: values.token } : undefined;
+  if (sasl && values.saslMechanism === 'OAUTHBEARER' && values.oauthSource === 'client')
+    credentials = {
+      oauth: {
+        tokenUrl: values.oauthTokenUrl.trim(),
+        clientId: values.oauthClientId.trim(),
+        ...(values.oauthClientSecret.trim() ? { clientSecret: values.oauthClientSecret } : {}),
+        ...(values.oauthScope.trim() ? { scope: values.oauthScope.trim() } : {}),
+      },
+    };
+  else if (sasl && values.saslMechanism === 'OAUTHBEARER')
+    credentials = values.token ? { token: values.token } : undefined;
   else if (sasl) credentials = { username: values.username, password: values.password || undefined };
   return {
     system: 'kafka',
@@ -230,6 +276,11 @@ export function kafkaFieldsOf(
     username: username ?? '',
     password: '',
     token: '',
+    oauthSource: stored.saslMechanism === 'OAUTHBEARER' && !stored.credentials?.oauth ? 'token' : 'client',
+    oauthTokenUrl: stored.credentials?.oauth?.tokenUrl ?? '',
+    oauthClientId: stored.credentials?.oauth?.clientId ?? '',
+    oauthClientSecret: '',
+    oauthScope: stored.credentials?.oauth?.scope ?? '',
     tlsBundle: stored.tlsBundle ?? '',
     clientId: stored.clientId ?? '',
     registryKind: stored.registryKind ?? 'none',
@@ -254,13 +305,25 @@ export function storedKafka(detail: {
   registryKind?: 'none' | 'confluent';
   registryUrl?: string | null;
   connectUrl?: string | null;
+  oauthTokenUrl?: string | null;
+  oauthScope?: string | null;
 }): KafkaConnection {
+  let credentials: KafkaConnection['credentials'];
+  if (detail.oauthTokenUrl)
+    credentials = {
+      oauth: {
+        tokenUrl: detail.oauthTokenUrl,
+        clientId: detail.username ?? '',
+        ...(detail.oauthScope ? { scope: detail.oauthScope } : {}),
+      },
+    };
+  else if (detail.username) credentials = { username: detail.username };
   return {
     system: 'kafka',
     bootstrapServers: detail.bootstrapServers,
     securityProtocol: detail.securityProtocol,
     ...(detail.saslMechanism ? { saslMechanism: detail.saslMechanism } : {}),
-    ...(detail.username ? { credentials: { username: detail.username } } : {}),
+    ...(credentials ? { credentials } : {}),
     ...(detail.tlsBundle ? { tlsBundle: detail.tlsBundle } : {}),
     ...(detail.clientId ? { clientId: detail.clientId } : {}),
     ...(detail.registryKind ? { registryKind: detail.registryKind } : {}),

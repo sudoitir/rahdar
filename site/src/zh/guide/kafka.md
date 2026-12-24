@@ -10,6 +10,21 @@ description: "管理 Kafka 消费者组与 lag，安全地重置偏移量，查�
 
 Rahdar 描述 Kafka 的用词与其他系统一致：**topic** 是一个目的地，**读取某个 topic 的消费者组**是一个订阅。每种对象都保留各自的原生名称，所以表格行里写的是“Topic”或“Group on topic”，而不是一个中性的词。
 
+## 托管 Kafka {#managed-kafka}
+
+以下设置来自各服务商自己的文档。
+
+| 服务 | 安全协议 | SASL 机制 | 账号 |
+| --- | --- | --- | --- |
+| Confluent Cloud | SASL over TLS | `PLAIN` | 用户名填集群 API key，密码填它的 secret |
+| Amazon MSK | SASL over TLS，AWS 内部使用端口 9096 | `SCRAM-SHA-512` | 集群在 Secrets Manager 中的 secret 所含的用户名和密码 |
+| Aiven | SASL over TLS，使用 SASL 端口 | `SCRAM-SHA-256` | 一个服务用户，并配上信任该项目 CA 的 TLS bundle |
+| Azure Event Hubs | SASL over TLS，端口 9093 | `PLAIN` | 用户名填 `$ConnectionString`，密码填命名空间的连接字符串 |
+
+不支持 Amazon MSK 的 IAM 访问控制，也不支持 Confluent Cloud 的 OAuth。Event Hubs 只实现了 Kafka 管理 API 的一部分；缺少哪些功能，见集群的 Supported features。
+
+**OAuth 客户端。**集群使用 `OAUTHBEARER` 时，填写 token 端点、客户端 id 和 secret，Rahdar 会自行登录并续期 token。直接粘贴的 token 只能用到过期为止，之后需要手动更换。
+
 ## 消费者组 {#consumer-groups}
 
 **Messaging → Consumer groups** 列出每个消费者组的类型（classic、consumer 或 share）、状态（stable、empty 或 rebalancing）、成员数和 lag（消费滞后），分页读取。可以按名称、类型或状态过滤。
