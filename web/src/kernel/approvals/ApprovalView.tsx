@@ -9,7 +9,6 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { WithSide } from '../../ui/WithSide.tsx';
-import { useCan } from '../auth/useCan.ts';
 import { isOver, type OperationDetail } from '../operations/api.ts';
 import { OperationOutcome, OperationSteps } from '../operations/OperationParts.tsx';
 import { PutBack } from '../operations/PutBack.tsx';
@@ -165,7 +164,12 @@ function Outcome({ detail }: Readonly<{ detail: HeldOperationDetail }>) {
   const outcome = detail.outcomeDetail;
   switch (operation.state) {
     case 'HELD':
-      return detail.noApprover ? <NobodyCanApprove reason={detail.noApprover} /> : null;
+      // No way to the users: access that the requester changes now is what makes a request one nobody may approve.
+      return detail.noApprover ? (
+        <Notice tone="warning" title="No approver">
+          {detail.noApprover}
+        </Notice>
+      ) : null;
     case 'APPROVED':
       return detail.mode === 'BY_REQUESTER' && detail.mine ? (
         <Notice tone="info" title="Complete it yourself">
@@ -212,24 +216,4 @@ function Outcome({ detail }: Readonly<{ detail: HeldOperationDetail }>) {
     default:
       return null;
   }
-}
-
-/** The requester's own request that would wait in vain, with the way to those who could be given the permission. */
-function NobodyCanApprove({ reason }: Readonly<{ reason: string }>) {
-  const { can } = useCan();
-  return (
-    <Notice
-      tone="warning"
-      title="No approver"
-      action={
-        can('user:admin') ? (
-          <Button component={Link} to="/admin" search={{ tab: 'users' } as never} variant="default" size="xs">
-            Open users
-          </Button>
-        ) : undefined
-      }
-    >
-      {reason}
-    </Notice>
-  );
 }

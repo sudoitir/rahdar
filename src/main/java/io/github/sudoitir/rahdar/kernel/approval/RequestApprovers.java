@@ -37,8 +37,9 @@ class RequestApprovers {
     static final String PLACES_UNKNOWN =
             "Which clusters this acts on can no longer be told, so it cannot be approved. Reject it, and they can ask again.";
     static final String NOBODY_NOW =
-            "Nobody else may approve this now, so it waits until it expires. Ask for a second person to be given the"
-                    + " approver permission on every cluster it acts on, or cancel it.";
+            "Nobody else may approve this now, so it waits until it expires. Another administrator can give a"
+                    + " second person the approver permission on every cluster it acts on. If you do that yourself,"
+                    + " nobody may approve it any more.";
     static final String ACCESS_CHANGED =
             "You, or somebody who could act for you with an API key, changed another user's access after asking, so"
                     + " nobody may approve this any more. Cancel it and ask again.";

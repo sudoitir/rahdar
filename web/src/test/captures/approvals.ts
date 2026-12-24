@@ -146,8 +146,9 @@ function request(state: string): S['HeldOperationDetailView'] {
       canCancel: true,
       decideRefusal: 'You made this request, so someone else must decide it.',
       noApprover:
-        'Nobody else may approve this now, so it waits until it expires. Ask for a second person to be given the' +
-        ' approver permission on every cluster it acts on, or cancel it.',
+        'Nobody else may approve this now, so it waits until it expires. Another administrator can give a' +
+        ' second person the approver permission on every cluster it acts on. If you do that yourself, nobody may' +
+        ' approve it any more.',
     };
   }
   if (state === 'factor') return { ...REQUEST, mfaVerified: false };

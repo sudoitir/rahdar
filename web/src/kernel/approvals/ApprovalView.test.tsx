@@ -280,12 +280,12 @@ describe('ApprovalRequest', () => {
     expect(screen.queryByText('Two people for destructive changes')).not.toBeInTheDocument();
   });
 
-  it('tells the requester that nobody can approve it, with what to do', async () => {
+  it('tells the requester that nobody can approve it, and offers no change of access that would settle it', async () => {
     serve(detail({ mine: true, canDecide: false, canCancel: true, noApprover: 'Nobody else may approve this now.' }));
     renderPage();
     expect(await screen.findByText('No approver')).toBeInTheDocument();
     expect(screen.getByText('Nobody else may approve this now.')).toBeInTheDocument();
-    expect(await screen.findByRole('link', { name: 'Open users' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Open users' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Cancel request' })).toBeInTheDocument();
   });
 
