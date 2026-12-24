@@ -14,6 +14,8 @@ export type Moment = Readonly<{
   who?: string;
   note?: string;
   failed?: boolean;
+  /** How often it happened in a row, when more than once. */
+  times?: number;
 }>;
 
 const ANSWERS: Readonly<Record<string, string>> = {
@@ -39,6 +41,23 @@ export function eventWords(type: string): string {
 }
 
 const named = (name: string | null | undefined) => (name ? ` ${name}` : '');
+
+/** The same thing done over and over is one line with a count, so it does not bury what else happened. */
+function folded(moments: readonly Moment[]): Moment[] {
+  const out: Moment[] = [];
+  for (const m of moments) {
+    const last = out.at(-1);
+    const again =
+      (m.kind === 'change' || m.kind === 'event') &&
+      last?.kind === m.kind &&
+      last.what === m.what &&
+      last.who === m.who &&
+      last.failed === m.failed;
+    if (again) out[out.length - 1] = { ...last, times: (last.times ?? 1) + 1 };
+    else out.push(m);
+  }
+  return out;
+}
 
 /** Everything around the alert, oldest first; two things of one moment keep the alert's own first. */
 export function timeline(
@@ -79,5 +98,5 @@ export function timeline(
   if (alert.resolvedAt) {
     moments.push({ key: 'ended', at: alert.resolvedAt, kind: 'alert', what: endedWords(alert.closedBecause) });
   }
-  return moments.sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return folded(moments.sort((a, b) => Date.parse(a.at) - Date.parse(b.at)));
 }

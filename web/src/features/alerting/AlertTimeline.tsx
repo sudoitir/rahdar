@@ -5,6 +5,7 @@ import type { ApiError } from '../../kernel/api/request.ts';
 import { absoluteLabel, clockLabel } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
+import { formatNumber } from '../../ui/number.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { Section } from '../../ui/Section.tsx';
@@ -41,6 +42,7 @@ function Entry({ moment }: Readonly<{ moment: Moment }>) {
           {moment.what}
           {moment.failed ? FAILED : ''}
         </span>
+        {moment.times ? <span className={classes.who}>, {formatNumber(moment.times)} times</span> : null}
         {moment.who ? <span className={classes.who}> by {moment.who}</span> : null}
         {moment.note ? <p className={classes.note}>{moment.note}</p> : null}
       </div>
