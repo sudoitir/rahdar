@@ -75,7 +75,7 @@ Between the two, new installations usually start with Artemis. Classic is still 
 | | Kafka | RabbitMQ | Artemis |
 | --- | --- | --- | --- |
 | What is replicated | The partition: a leader and followers | The quorum queue or stream: Raft members | The journal: replicated or on a shared store |
-| Setting that protects a write | `acks=all` with [`min.insync.replicas`](/blog/2026-12-kafka-durability-acks-min-insync-replicas) | Quorum queue and publisher confirms | Durable message, sent blocking |
+| Setting that protects a write | `acks=all` with [min.insync.replicas](/blog/2026-12-kafka-durability-acks-min-insync-replicas) | Quorum queue and publisher confirms | Durable message, sent blocking |
 | Failure to watch | In-sync replicas shrinking | Memory or disk alarm, lost majority | [Both brokers of a pair live](/blog/2026-12-artemis-high-availability-live-backup-split-brain) |
 
 One of these surprises people: a single RabbitMQ node with a memory or disk alarm blocks publishers across the whole cluster.

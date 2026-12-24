@@ -75,7 +75,7 @@ image: /blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate/dashboard-light.w
 | | Kafka | RabbitMQ | Artemis |
 | --- | --- | --- | --- |
 | 复制的对象 | 分区：一个 leader 和若干 follower | 仲裁队列或 stream：Raft 成员 | journal：复制，或放在共享存储上 |
-| 保护写入的设置 | `acks=all` 加 [`min.insync.replicas`](/zh/blog/2026-12-kafka-durability-acks-min-insync-replicas) | 仲裁队列加发布确认 | 持久消息，阻塞发送 |
+| 保护写入的设置 | `acks=all` 加 [min.insync.replicas](/zh/blog/2026-12-kafka-durability-acks-min-insync-replicas) | 仲裁队列加发布确认 | 持久消息，阻塞发送 |
 | 要盯的故障 | 同步副本变少 | 内存或磁盘告警，失去多数派 | [一对 broker 同时 live](/zh/blog/2026-12-artemis-high-availability-live-backup-split-brain) |
 
 其中有一点常让人意外：RabbitMQ 只要有一个节点触发内存或磁盘告警，整个集群的发布者都会被阻塞。

@@ -75,7 +75,7 @@ image: /blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate/dashboard-light.w
 | | Kafka | RabbitMQ | Artemis |
 | --- | --- | --- | --- |
 | چه چیزی تکثیر می‌شود | partition: یک leader و چند follower | quorum queue یا stream: اعضای Raft | ژورنال: با تکثیر یا روی store مشترک |
-| تنظیمی که از نوشتن محافظت می‌کند | `acks=all` با [`min.insync.replicas`](/fa/blog/2026-12-kafka-durability-acks-min-insync-replicas) | quorum queue و publisher confirm | پیام durable با ارسال blocking |
+| تنظیمی که از نوشتن محافظت می‌کند | `acks=all` با [min.insync.replicas](/fa/blog/2026-12-kafka-durability-acks-min-insync-replicas) | quorum queue و publisher confirm | پیام durable با ارسال blocking |
 | خرابی‌ای که باید دید | کم شدن replicaهای همگام | هشدار حافظه یا دیسک، از دست رفتن اکثریت | [live بودن هم‌زمان هر دو broker یک جفت](/fa/blog/2026-12-artemis-high-availability-live-backup-split-brain) |
 
 یکی از این‌ها خیلی‌ها را غافلگیر می‌کند: هشدار حافظه یا دیسک روی یک نود RabbitMQ، تولیدکننده‌های کل کلاستر را متوقف می‌کند.
