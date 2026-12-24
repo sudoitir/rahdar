@@ -1,0 +1,123 @@
+.heading {
+  margin: 0 0 var(--as-space-heading);
+  font-size: var(--as-font-size-sm);
+  font-weight: var(--as-font-weight-strong);
+}
+
+.boards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: var(--as-space-title);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.boards > li {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding: var(--as-space-controls);
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-surface-raised);
+}
+
+.boards > li:hover {
+  border-color: var(--as-border-strong);
+}
+
+/* The name is the one tab stop, and its target is the whole card. */
+.name {
+  margin-block-start: var(--as-space-controls);
+  overflow: hidden;
+  color: inherit;
+  font-weight: var(--as-font-weight-medium);
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.name:focus-visible {
+  outline: none;
+}
+
+.name:focus-visible::after {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+.says {
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
+}
+
+.miniature {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  grid-auto-rows: 1.75rem;
+  gap: 0.25rem;
+  block-size: 6.75rem;
+  padding: var(--as-space-control);
+  overflow: hidden;
+  border-radius: var(--as-radius-control);
+  background: var(--as-surface-sunken);
+}
+
+.miniature > span {
+  --ink: color-mix(in srgb, var(--as-chart-2) 70%, transparent);
+
+  overflow: hidden;
+  border-radius: 0.125rem;
+  background: var(--as-surface-raised);
+}
+
+.miniature > [data-width='2'] {
+  grid-column: span 2;
+}
+
+.miniature > [data-width='3'] {
+  grid-column: span 3;
+}
+
+.miniature > [data-width='4'] {
+  grid-column: span 4;
+}
+
+/* A figure is a block of ink, a chart a hill, a top list bars that get shorter, alerts a row of dots. */
+.miniature > [data-kind='FIGURE'] {
+  background: linear-gradient(var(--ink), var(--ink)) 0.3rem 0.5rem / 45% 0.5rem no-repeat var(--as-surface-raised);
+}
+
+.miniature > [data-kind='CHART']::before {
+  content: '';
+  display: block;
+  block-size: 100%;
+  background: var(--ink);
+  clip-path: polygon(0 100%, 0 70%, 18% 55%, 34% 66%, 52% 30%, 68% 48%, 84% 22%, 100% 38%, 100% 100%);
+}
+
+.miniature > [data-kind='TOP'] {
+  background:
+    linear-gradient(var(--ink), var(--ink)) 0.3rem 0.35rem / 80% 0.2rem no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0.3rem 0.8rem / 52% 0.2rem no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0.3rem 1.25rem / 28% 0.2rem no-repeat,
+    var(--as-surface-raised);
+}
+
+.miniature > [data-kind='ALERTS'] {
+  background:
+    radial-gradient(circle, var(--ink) 0.14rem, transparent 0.16rem) 0.2rem 0.2rem / 0.5rem 0.45rem repeat-y,
+    linear-gradient(var(--ink), var(--ink)) 0.9rem 0.35rem / 60% 0.15rem no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0.9rem 0.8rem / 45% 0.15rem no-repeat,
+    linear-gradient(var(--ink), var(--ink)) 0.9rem 1.25rem / 55% 0.15rem no-repeat,
+    var(--as-surface-raised);
+}

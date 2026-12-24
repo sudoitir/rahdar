@@ -191,6 +191,11 @@ const NON_TEXT = [
   '--as-series-3',
   '--as-series-4',
   '--as-series-5',
+  '--as-line-1',
+  '--as-line-2',
+  '--as-line-3',
+  '--as-line-4',
+  '--as-line-5',
 ];
 
 /** The marks of a lane, on the page it is drawn on: the two roads, the edge that says how much waits, and the walls. */
@@ -237,6 +242,11 @@ const DISTINCT_FROM_ACCENT = [
   '--as-chart-seq-1',
   '--as-chart-seq-2',
   '--as-chart-seq-3',
+  '--as-line-1',
+  '--as-line-2',
+  '--as-line-3',
+  '--as-line-4',
+  '--as-line-5',
 ];
 
 /** OKLab, from sRGB 0-255 (Ottosson). */

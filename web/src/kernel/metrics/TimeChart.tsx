@@ -1,8 +1,18 @@
-import { useId, useMemo, useState, type KeyboardEvent, type PointerEvent } from 'react';
+import {
+  useContext,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type PointerEvent,
+} from 'react';
 import { useElementSize } from '@mantine/hooks';
 
 import { displayZone, instantOfWallClock, zoneSuffix } from '../time/timezone.ts';
 import { formatInZone } from './axis.ts';
+import { ChartCursorContext, chartCursor } from './chartCursor.ts';
 import classes from './TimeChart.module.css';
 
 export interface TimeSeries {
@@ -12,11 +22,22 @@ export interface TimeSeries {
   /** Its last value in the page's own words, with the sign of a figure that is not exact. */
   end?: string;
   values: readonly (number | null)[];
-  /** `strong` for the one the chart is about. */
-  weight: 'strong' | 'quiet';
+  /** `strong` for the one the chart is about, `before` for the same measure in an earlier window. */
+  weight: 'strong' | 'quiet' | 'before';
+  /** Its colour among several that are equals, 1 to 5 (`--as-line-*`); a legend then names it. */
+  line?: number;
+}
+
+/** A value the reader compares with: a line across the chart, named at its start. */
+export interface ChartLimit {
+  at: number;
+  tone: 'warning' | 'danger';
+  label: string;
 }
 
 const MARGIN = { top: 18, end: 80, bottom: 24 };
+/** Around a chart without axes: the width of its line. */
+const BARE = { top: 3, end: 3, bottom: 2 };
 /** The room the figures of the value axis take, at least this and more where they are long. */
 const AXIS = 40;
 /** About how wide one character of a figure is on that axis. */
@@ -33,6 +54,10 @@ const MARK_GAP = 6;
 const LETTER = 6.2;
 /** The room the values beside the pointer need. */
 const READOUT = 150;
+/** A shorter drag is a click that slipped. */
+const DRAG = 8;
+/** The most values the readout lists: the largest. */
+const READ = 8;
 
 /** Round steps of 1, 2, 2.5 and 5 that cut a span in about `parts`. */
 function ticksOf(min: number, max: number, parts: number): number[] {
@@ -122,6 +147,10 @@ export function TimeChart({
   mark,
   between,
   window,
+  limits = [],
+  named = true,
+  bare = false,
+  onWindow,
 }: Readonly<{
   /** Names the chart for a reader who does not see it. */
   label: string;
@@ -141,23 +170,50 @@ export function TimeChart({
   between?: boolean;
   /** The first and the last moment of the time axis; without it, the first and the last of `times`. */
   window?: readonly [from: number, to: number];
+  /** Drawn where the values come near them; a limit far above them would flatten what is there. */
+  limits?: readonly ChartLimit[];
+  /** `false` where a legend names the lines: no names at their ends. */
+  named?: boolean;
+  /** Only the line, for the course of a figure that is written beside it: no axes, no names, no limits. */
+  bare?: boolean;
+  /** Dragging over a stretch of the chart, or Shift with the arrows and then Enter, asks for that window. */
+  onWindow?: (from: number, to: number) => void;
 }>) {
   const { ref, width } = useElementSize();
-  const [at, setAt] = useState<number | null>(null);
+  const [from, to] = window ?? [times[0] ?? 0, times.at(-1) ?? 1];
+  // The zone is written after the axis, so without names there the margin is as wide as that.
+  const margin = bare ? BARE : { ...MARGIN, end: named ? MARGIN.end : 12 + zoneSuffix(to).length * FIGURE };
+  const shared = useContext(ChartCursorContext);
+  const [own] = useState(chartCursor);
+  const cursor = shared ?? own;
+  // The sample nearest to the shared moment: a chart is drawn again only when that is another one.
+  const at = useSyncExternalStore(cursor.listen, () => {
+    const ms = cursor.at();
+    if (ms === null || times.length === 0) return null;
+    return times.reduce((best, t, i) => (Math.abs(t - ms) < Math.abs(times[best] - ms) ? i : best), 0);
+  });
+  const setAt = (i: number | null) => cursor.move(i === null ? null : times[i]);
+  // Only the chart that is read says so aloud.
+  const [reading, setReading] = useState(false);
+  const [drag, setDrag] = useState<readonly [from: number, to: number] | null>(null);
+  const pressed = useRef<number | null>(null);
   const clip = useId();
   const known = series.flatMap((s) => s.values.filter((v): v is number => v !== null));
-  const highest = Math.max(...known);
+  const near = (bare ? [] : limits).filter((limit) => limit.at <= 2 * Math.max(...known));
+  const highest = Math.max(...known, ...near.map((limit) => limit.at));
   const low = fromZero ? Math.min(0, ...known) : Math.min(...known);
   // With nothing but zeros, or one even value, the axis still has a height.
   const high = highest > low ? highest : low + (Math.abs(low) || 1);
   const pad = (high - low) * (fromZero ? 0.06 : 0.18);
   const [min, max] = [fromZero && low === 0 ? 0 : low - pad, high + pad];
-  const values = known.length > 0 ? ticksOf(min, max, 4) : [];
-  const start = Math.max(AXIS, ...values.map((v) => format(v).length * FIGURE + 8));
-  const inner = { w: Math.max(0, width - start - MARGIN.end), h: height - MARGIN.top - MARGIN.bottom };
-  const [from, to] = window ?? [times[0] ?? 0, times.at(-1) ?? 1];
+  const values = known.length > 0 && !bare ? ticksOf(min, max, 4) : [];
+  const start = bare ? BARE.end : Math.max(AXIS, ...values.map((v) => format(v).length * FIGURE + 8));
+  const inner = {
+    w: Math.max(0, width - start - margin.end),
+    h: height - margin.top - margin.bottom,
+  };
   const x = (ms: number) => start + ((ms - from) / Math.max(1, to - from)) * inner.w;
-  const y = (v: number) => MARGIN.top + (1 - (v - min) / Math.max(1e-9, max - min)) * inner.h;
+  const y = (v: number) => margin.top + (1 - (v - min) / Math.max(1e-9, max - min)) * inner.h;
   const point = (values: readonly (number | null)[], i: number) =>
     `${x(times[i]).toFixed(1)} ${y(values[i] ?? 0).toFixed(1)}`;
   const line = (values: readonly (number | null)[]) =>
@@ -202,7 +258,8 @@ export function TimeChart({
   const moments = useMemo(() => momentsOf(from, to, step), [from, to, step, zone]);
 
   // The names at the ends of the lines, pushed apart where the lines end together.
-  const names = series
+  const names = (named && !bare ? series : [])
+    .filter((s) => s.weight !== 'before')
     .flatMap((s) => {
       const last = lastOf(s.values);
       return last === null ? [] : [{ s, at: y(last) }];
@@ -217,16 +274,40 @@ export function TimeChart({
     }
   });
   // None stands lower than the axis: under it are the times.
-  let floor = MARGIN.top + inner.h;
+  let floor = margin.top + inner.h;
   for (const name of [...names].reverse()) {
     name.at = Math.min(name.at, floor);
     floor = name.at - NAME_GAP;
   }
 
-  const move = (event: PointerEvent<SVGSVGElement>) => {
+  const momentAt = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const ms = from + ((event.clientX - box.left - start) / Math.max(1, inner.w)) * (to - from);
-    setAt(times.reduce((best, t, i) => (Math.abs(t - ms) < Math.abs(times[best] - ms) ? i : best), 0));
+    return Math.min(to, Math.max(from, ms));
+  };
+  const move = (event: PointerEvent<SVGSVGElement>) => {
+    const ms = momentAt(event);
+    setReading(true);
+    cursor.move(ms);
+    if (pressed.current === null) return;
+    const far = Math.abs(x(ms) - x(pressed.current)) >= DRAG;
+    setDrag(far ? [Math.min(ms, pressed.current), Math.max(ms, pressed.current)] : null);
+  };
+  const down = (event: PointerEvent<SVGSVGElement>) => {
+    if (!onWindow || event.button !== 0 || event.pointerType === 'touch') return;
+    pressed.current = momentAt(event);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+  };
+  const choose = () => {
+    pressed.current = null;
+    if (!drag) return;
+    setDrag(null);
+    onWindow?.(...drag);
+  };
+  const leave = () => {
+    if (pressed.current !== null) return;
+    setReading(false);
+    setAt(null);
   };
 
   const press = (event: KeyboardEvent<SVGSVGElement>) => {
@@ -238,10 +319,32 @@ export function TimeChart({
       End: last,
       Escape: null,
     };
+    if (event.key === 'Enter' && drag) {
+      event.preventDefault();
+      choose();
+      return;
+    }
     if (!(event.key in to) || (event.key === 'Escape' && at === null)) return;
     event.preventDefault();
-    setAt(to[event.key]);
+    const next = to[event.key];
+    setReading(next !== null);
+    setAt(next);
+    if (!onWindow || !event.shiftKey || next === null) {
+      pressed.current = null;
+      setDrag(null);
+      return;
+    }
+    // The stretch grows from where Shift was first held.
+    const anchor = pressed.current ?? times[at ?? last];
+    pressed.current = anchor;
+    setDrag(times[next] === anchor ? null : [Math.min(anchor, times[next]), Math.max(anchor, times[next])]);
   };
+  // What the readout lists: every line with its value, the largest first where they are many.
+  const read = at === null ? [] : series.filter((s) => s.label || series.length === 1);
+  const listed =
+    at !== null && read.length > READ
+      ? [...read].sort((a, b) => (b.values[at] ?? -Infinity) - (a.values[at] ?? -Infinity)).slice(0, READ)
+      : read;
   const pattern = momentPattern(to - from, times.length > 1 ? times[1] - times[0] : HOUR);
 
   return (
@@ -252,11 +355,24 @@ export function TimeChart({
           height={height}
           role="img"
           aria-label={label}
+          aria-keyshortcuts={onWindow ? 'Shift+ArrowLeft Shift+ArrowRight Enter' : undefined}
+          data-window={onWindow ? '' : undefined}
           onPointerMove={move}
-          onPointerLeave={() => setAt(null)}
+          onPointerDown={down}
+          onPointerUp={choose}
+          onPointerLeave={leave}
+          onPointerCancel={() => {
+            pressed.current = null;
+            setDrag(null);
+          }}
           tabIndex={0}
           onKeyDown={press}
-          onBlur={() => setAt(null)}
+          onBlur={() => {
+            pressed.current = null;
+            setDrag(null);
+            setReading(false);
+            setAt(null);
+          }}
         >
           <clipPath id={clip}>
             <rect x={start} y={0} width={inner.w + 2} height={height} />
@@ -273,7 +389,7 @@ export function TimeChart({
             </g>
           ))}
           {/* A moment at the very end would run into the zone written after the axis. */}
-          {moments
+          {(bare ? [] : moments)
             .filter(({ ms }) => x(ms) <= start + inner.w - 12)
             .map(({ ms, text }) => (
               <text key={ms} x={x(ms)} y={height - 4} textAnchor="middle" className={classes.tick}>
@@ -281,25 +397,49 @@ export function TimeChart({
               </text>
             ))}
           <text x={start + inner.w + 8} y={height - 4} className={classes.tick}>
-            {zoneSuffix(to)}
+            {bare ? '' : zoneSuffix(to)}
           </text>
           {gaps.map(([a, b]) => (
-            <rect key={a} x={x(a)} y={MARGIN.top} width={x(b) - x(a)} height={inner.h} fill={`url(#${clip}-hatch)`} />
+            <rect key={a} x={x(a)} y={margin.top} width={x(b) - x(a)} height={inner.h} fill={`url(#${clip}-hatch)`} />
           ))}
+          {near.map((limit) => (
+            <g key={`${limit.tone}-${limit.at}`}>
+              <line
+                x1={start}
+                x2={start + inner.w}
+                y1={y(limit.at)}
+                y2={y(limit.at)}
+                data-tone={limit.tone}
+                className={classes.limit}
+              />
+              <text x={start + 4} y={y(limit.at) - 4} data-tone={limit.tone} className={classes.limitLabel}>
+                {limit.label}
+              </text>
+            </g>
+          ))}
+          {drag ? (
+            <rect
+              x={x(drag[0])}
+              y={margin.top}
+              width={x(drag[1]) - x(drag[0])}
+              height={inner.h}
+              className={classes.drag}
+            />
+          ) : null}
           <g clipPath={`url(#${clip})`}>
-            {fromZero && body ? <path d={area(body.values)} className={classes.area} /> : null}
+            {fromZero && body && !body.line ? <path d={area(body.values)} className={classes.area} /> : null}
             {lost ? <path d={lost} className={classes.lost} /> : null}
             {[...series].reverse().map((s) => (
-              <path key={s.key} d={line(s.values)} data-weight={s.weight} className={classes.line} />
+              <path key={s.key} d={line(s.values)} data-weight={s.weight} data-line={s.line} className={classes.line} />
             ))}
           </g>
           {gaps
-            .filter(([a, b]) => x(b) - x(a) >= NOTE)
+            .filter(([a, b]) => !bare && x(b) - x(a) >= NOTE)
             .map(([a, b]) => (
               <text
                 key={a}
                 x={(x(a) + x(b)) / 2}
-                y={MARGIN.top + inner.h - 8}
+                y={margin.top + inner.h - 8}
                 textAnchor="middle"
                 className={classes.gapLabel}
               >
@@ -308,7 +448,7 @@ export function TimeChart({
             ))}
           {mark ? (
             <g>
-              <line x1={x(mark.at)} x2={x(mark.at)} y1={0} y2={MARGIN.top + inner.h} className={classes.mark} />
+              <line x1={x(mark.at)} x2={x(mark.at)} y1={0} y2={margin.top + inner.h} className={classes.mark} />
               {mark.label ? (
                 <text {...besideMark(x(mark.at), mark.label, width)} y={11} className={classes.markLabel}>
                   {mark.label}
@@ -328,13 +468,20 @@ export function TimeChart({
               <line
                 x1={x(times[at])}
                 x2={x(times[at])}
-                y1={MARGIN.top}
-                y2={MARGIN.top + inner.h}
+                y1={margin.top}
+                y2={margin.top + inner.h}
                 className={classes.cross}
               />
               {series.map((s) =>
                 s.values[at] == null ? null : (
-                  <circle key={s.key} cx={x(times[at])} cy={y(s.values[at]!)} r={3} className={classes.dot} />
+                  <circle
+                    key={s.key}
+                    cx={x(times[at])}
+                    cy={y(s.values[at]!)}
+                    r={3}
+                    data-line={s.line}
+                    className={classes.dot}
+                  />
                 ),
               )}
             </g>
@@ -343,15 +490,17 @@ export function TimeChart({
       ) : null}
       {known.length === 0 ? <p className={classes.none}>No samples</p> : null}
       <div aria-live="polite">
-        {at !== null && times[at] !== undefined ? (
+        {reading && at !== null && times[at] !== undefined ? (
           <div className={classes.readout} style={{ insetInlineStart: Math.min(x(times[at]) + 10, width - READOUT) }}>
             <b>{formatInZone(times[at], pattern)}</b>
-            {series.map((s) => (
+            {listed.map((s) => (
               <span key={s.key}>
+                {s.line ? <i data-line={s.line} className={classes.swatch} /> : null}
                 {series.length > 1 ? `${s.label} ` : ''}
                 {s.values[at] == null ? 'no sample' : format(s.values[at]!)}
               </span>
             ))}
+            {read.length > listed.length ? <span>and {read.length - listed.length} more</span> : null}
           </div>
         ) : null}
       </div>

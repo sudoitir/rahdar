@@ -1,0 +1,300 @@
+.parent {
+  color: var(--as-text-dimmed);
+  text-decoration: none;
+}
+
+.parent:hover {
+  color: var(--as-text);
+}
+
+/* Four columns, and two or one where the board has less room: a panel is as wide as its quarters. */
+.board {
+  container: board / inline-size;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--as-space-controls);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.panel {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-inline-size: 0;
+  padding: var(--as-space-title);
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-surface-raised);
+}
+
+.panel[data-width='2'] {
+  grid-column: span 2;
+}
+
+.panel[data-width='3'] {
+  grid-column: span 3;
+}
+
+.panel[data-width='4'] {
+  grid-column: span 4;
+}
+
+@container board (max-width: 44rem) {
+  .grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .panel[data-width='3'],
+  .panel[data-width='4'] {
+    grid-column: span 2;
+  }
+}
+
+@container board (max-width: 34rem) {
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panel[data-width] {
+    grid-column: auto;
+  }
+}
+
+.panel[data-chosen] {
+  border-color: var(--as-accent);
+  box-shadow: inset 0 0 0 var(--as-border-w) var(--as-accent);
+}
+
+.panel[data-dragged] {
+  opacity: 0.5;
+}
+
+/* Where the dragged one lands: before this one, or after it. */
+.panel[data-drop]::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: calc(var(--as-space-controls) / -2 - 0.0625rem);
+  inline-size: 0.125rem;
+  background: var(--as-accent);
+}
+
+.panel[data-drop='after']::before {
+  inset-inline: auto calc(var(--as-space-controls) / -2 - 0.0625rem);
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: var(--as-space-label);
+  min-block-size: 1.75rem;
+  margin-block-end: var(--as-space-control);
+}
+
+.head h2 {
+  flex: 1;
+  margin: 0;
+  overflow: hidden;
+  font-size: var(--as-font-size-sm);
+  font-weight: var(--as-font-weight-strong);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Quiet until the panel is pointed at or holds the focus; there for the keyboard all the time. */
+.menu {
+  color: var(--as-text-dimmed);
+}
+
+.handle {
+  margin-inline-start: calc(var(--as-space-control) * -1);
+  color: var(--as-text-dimmed);
+  cursor: grab;
+}
+
+.waiting {
+  min-block-size: 12.5rem;
+}
+
+.none,
+.gaps,
+.change {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-sm);
+}
+
+.gaps {
+  margin-block-start: auto;
+  padding-block-start: var(--as-space-control);
+  font-size: var(--as-font-size-xs);
+}
+
+.figure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--as-space-control);
+  margin: 0;
+  font-size: var(--as-font-size-figure-panel);
+  font-weight: var(--as-font-weight-strong);
+  font-variant-numeric: tabular-nums;
+  line-height: var(--mantine-line-height-xs);
+}
+
+.figure[data-tone='danger'],
+.value[data-tone='danger'] {
+  color: var(--as-danger);
+}
+
+.figure[data-tone='warning'],
+.value[data-tone='warning'] {
+  color: var(--as-warning);
+}
+
+/* The chart does not hold the box open, so the box can take a new height and the chart follows. */
+.trend {
+  position: relative;
+  flex: 1;
+  min-block-size: 3.5rem;
+  max-block-size: 7rem;
+  margin-block-start: var(--as-space-control);
+}
+
+.trend > * {
+  position: absolute;
+  inset: 0;
+}
+
+.legend,
+.top,
+.alerts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--as-font-size-sm);
+}
+
+.legend {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  column-gap: var(--as-space-group);
+  margin-block-start: var(--as-space-control);
+}
+
+.legend li,
+.top li,
+.alerts li {
+  display: flex;
+  align-items: center;
+  gap: var(--as-space-control);
+  min-inline-size: 0;
+  min-block-size: 1.625rem;
+}
+
+.name {
+  overflow: hidden;
+  color: inherit;
+  text-decoration: none;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+a.name:hover,
+a.name:focus-visible {
+  text-decoration: underline;
+}
+
+a.name:focus-visible {
+  outline: var(--as-focus-ring);
+  outline-offset: var(--as-focus-offset);
+}
+
+.place {
+  flex: none;
+  max-inline-size: 45%;
+  overflow: hidden;
+  color: var(--as-text-dimmed);
+  font-size: var(--as-font-size-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value {
+  flex: none;
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.swatch {
+  flex: none;
+  inline-size: 0.75rem;
+  block-size: 0.1875rem;
+  border-radius: 0.0625rem;
+  background: var(--line, var(--as-chart-2));
+}
+
+.swatch[data-line='1'] {
+  --line: var(--as-line-1);
+}
+
+.swatch[data-line='2'] {
+  --line: var(--as-line-2);
+}
+
+.swatch[data-line='3'] {
+  --line: var(--as-line-3);
+}
+
+.swatch[data-line='4'] {
+  --line: var(--as-line-4);
+}
+
+.swatch[data-line='5'] {
+  --line: var(--as-line-5);
+}
+
+.top li {
+  flex-wrap: wrap;
+  row-gap: 0;
+  padding-block-end: var(--as-space-label);
+}
+
+.top .name {
+  max-inline-size: 50%;
+}
+
+.bar {
+  flex: 1 0 100%;
+  block-size: 0.1875rem;
+  border-radius: 0.0625rem;
+  background: var(--as-border);
+}
+
+.bar > span {
+  display: block;
+  block-size: 100%;
+  border-radius: inherit;
+  background: var(--as-chart-2);
+}
+
+.bar[data-tone='danger'] > span {
+  background: var(--as-danger);
+}
+
+.bar[data-tone='warning'] > span {
+  background: var(--as-warning);
+}
+
+.alerts li > :first-child {
+  flex: none;
+}
+
+.alerts .place {
+  margin-inline-start: auto;
+}
