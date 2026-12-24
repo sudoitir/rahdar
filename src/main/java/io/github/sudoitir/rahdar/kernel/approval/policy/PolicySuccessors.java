@@ -27,10 +27,20 @@ class PolicySuccessors implements PolicyOperationTypes {
     @Override
     public List<Extension> plan(Map<String, Set<String>> successors) {
         return store.current().stream()
-                .map(policy ->
-                        new Extension(policy.policyId(), policy.policy().name(), added(policy.policy(), successors)))
-                .filter(extension -> !extension.added().isEmpty())
+                .filter(policy -> successors.keySet().stream().anyMatch(type -> names(policy.policy(), type)))
+                .map(policy -> new Extension(
+                        policy.policyId(),
+                        policy.policy().name(),
+                        added(policy.policy(), successors),
+                        policy.policy().traits()))
+                .filter(extension ->
+                        !extension.added().isEmpty() || !extension.traits().isEmpty())
                 .toList();
+    }
+
+    /** A policy without types names any type. */
+    private static boolean names(PolicyDraft policy, String type) {
+        return policy.types().isEmpty() || holds(policy, type);
     }
 
     /** A policy without types holds any type already. */
@@ -52,6 +62,9 @@ class PolicySuccessors implements PolicyOperationTypes {
     public List<Extension> extend(Map<String, Set<String>> successors, UUID byId, String by) {
         List<Extension> planned = plan(successors);
         for (Extension extension : planned) {
+            if (extension.added().isEmpty()) {
+                continue;
+            }
             PolicyVersion now = store.current(extension.policyId()).orElseThrow();
             PolicyDraft policy = now.policy();
             List<String> types = new ArrayList<>(policy.types());

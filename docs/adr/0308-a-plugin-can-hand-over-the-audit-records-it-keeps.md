@@ -21,13 +21,23 @@ steps, the checks and what is recorded are the same for every plugin, and a mist
 1. **Start,** by an administrator with `audit:chain`, `audit:forward` and `audit:hold`. The plugin's holds become legal holds at once,
    and are brought up to date every few seconds. The plugin goes on as before.
 2. **Copy.** A job copies the chain into a table that nothing reads, in batches of 500, each with its place in one transaction. It
-   checks every number and hash, and rests as long as it worked. It goes on where it was cut off, on any replica.
+   checks each entry as a verification does (number, link, hash, and that the body is what the entry is about), and rests as long
+   as it worked. It goes on where it was cut off, on any replica.
 3. **Switch,** which is disabling or uninstalling the plugin. The plugin stops with its own locks in a transaction of its own, the
    last entries are copied, and in the transaction that disables the plugin the copied table and the chain's change names.
 
 ### What holds
 
-- **Both change or neither does.** What Rahdar takes over commits with the plugin's new status.
+- **Both change or neither does.** What Rahdar takes over commits with the plugin's new status. Right before that the plugin is
+  asked for its chain once more: when its transaction has ended, another replica may go on with it, and nothing is committed. When
+  the database does not say whether it committed, the record of the switch says so as well.
+- **Only what was seen happens.** With the plugin stopped and access locked, what follows is worked out again and compared with what
+  was confirmed: destinations with their settings, gains, losses, policies and alert channels.
+- **A chain that began later is not taken while it is young.** A verification accepts that older records have no entry only when the
+  chain began at least seven days ago, or whoever deletes entries could say the same. Until then the switch is refused.
+- **A verification that began on the chain that was replaced** ends as cancelled; it says nothing about the new one.
+- **A hold that covers other records by now** in the plugin gets a second legal hold. The first is never narrowed.
+- **Whoever reads the chain meanwhile,** such as a backup, makes the switch fail after 5 seconds with that as the likely reason.
 - **The plugin cannot stand still for good.** Its transaction ends after 60 seconds by itself, and Rahdar commits nothing later
   than 40 seconds after it asked. The last part is at most 5,000 entries and 15 seconds.
 - **No deadlock between the two connections:** Rahdar's transaction never touches the plugin's tables, and the plugin takes no lock
@@ -35,15 +45,19 @@ steps, the checks and what is recorded are the same for every plugin, and a mist
 - **A batch that was on its way is not added.** The plugin asks `AuditHandOver.handedOver()` under the lock of its chain.
 - **Elasticsearch can get the last batch twice.** The id of a document there is the number and the hash of its entry, and a plugin may
   have used the number alone. A batch that arrived without the plugin storing that is then sent again under another id. The preview says so.
-- **A chain of Rahdar's own is replaced** only by one that has all of its records. Its last number and hash are in the audit trail.
-  With destinations of its own it is refused, because their places are numbers of the chain that goes.
+- **A chain of Rahdar's own is replaced,** and no record loses its entry by that. At the switch, under the lock of the chain and
+  with purges of the trail held off, each own entry has its record in the copy, or the record is in the trail behind the end of the
+  copy and is chained next. Otherwise the switch is refused, also when the plugin's chain is empty. A record that got its
+  outcome before the plugin read it stands at a later place there and counts. The last own number and hash are in the audit trail. With destinations of its own it is refused, because their places are numbers of the chain that goes.
 - **Where the chain comes from is recorded** with the plugin, the first number, and the number and hash up to which it was copied.
-- **What cannot be sent to from here arrives paused** and is named before. So does what was off.
+- **What cannot be sent to from here arrives paused** and is named before. So does what was off. A destination whose credentials the
+  plugin does not give arrives paused too; only the plugin that stands still gives them, so it is named in the record of the switch.
 - **Credentials are in memory only,** between the plugin's answer and Rahdar's own seal. They are in no record, log line or error.
 - **Roles that could change the plugin's destinations or holds can change Rahdar's.** Only permissions that the plugin itself declares
   for the whole installation count, or a plugin could give rights away that nobody had.
 - **A policy that names an operation of the plugin names Rahdar's too.** Otherwise the second person would be gone without a word.
-  Policies that another plugin keeps cannot be changed; that is said.
+  Policies that another plugin keeps cannot be changed; that is said. So is a policy that also asks for a trait, because the new
+  operation can have another one.
 
 ### There is no way back
 
@@ -56,7 +70,8 @@ second person sees and in the guide, and needs `acceptAudit=true`. The database 
 
 - **Disabling is a pause:** nothing moves, and no audit record is deleted while the plugin cannot be asked.
 - **Uninstalling keeps the holds.** They become legal holds; the chain and the destinations end.
-- **A plugin that cannot be asked** may hold anything, so everything that was written until then is held by one legal hold. Somebody has to
+- **This is part of the kernel,** so it also holds where the feature with the chain is switched off.
+- **A plugin that cannot be asked,** because it does not run on this replica whatever its status says, may hold anything, so everything that was written until then is held by one legal hold. Somebody has to
   release it. An expired licence is no such case: it does not stop a plugin.
 - **Giving up** deletes the copy. The holds stay until each is released.
 
@@ -66,7 +81,8 @@ The start and the switch are refused while a replica of an older release runs. O
 
 - **During the copy** it runs the plugin as before and never touches the copy. If somebody disables the plugin there, nothing moves
   and the copy waits. If somebody uninstalls it there, the holds that were taken over stay.
-- **After the switch** the chain is where it looks for it, and the database refuses to start the plugin.
+- **After the switch** the chain is where it looks for it, and the database refuses to start the plugin. A purge there deletes the
+  hand-over with the plugin's row, by the foreign key, so the plugin can be installed again.
 - The first release with a chain does not know destinations, so its purge does not wait for one that is behind. Only entries past the
   retention of the chain are affected, and the destination is sent a GAP for them.
 

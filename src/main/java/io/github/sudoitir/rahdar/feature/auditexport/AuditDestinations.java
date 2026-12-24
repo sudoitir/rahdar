@@ -740,6 +740,16 @@ public class AuditDestinations {
         return secrets;
     }
 
+    /** Whether it can sign in with these secrets, which may have the path of its address among them. */
+    static boolean isComplete(AuditDestinationKind kind, AuditDestinationSettings settings, Set<String> names) {
+        try {
+            requireComplete(kind, settings, names);
+            return true;
+        } catch (IllegalArgumentException _) {
+            return false;
+        }
+    }
+
     private static void requireComplete(
             AuditDestinationKind kind, AuditDestinationSettings settings, Set<String> names) {
         Set<String> secrets = new TreeSet<>(names);

@@ -12,6 +12,7 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -35,6 +36,9 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
     /** More at once would need as much disk again to sort out. */
     private static final long FILLED_AT_ONCE = 10_000;
 
+    /** Long before anything a purge may name now. */
+    static final Instant FILLED_AT = Instant.now().minus(Duration.ofDays(400)).truncatedTo(ChronoUnit.SECONDS);
+
     private final HikariDataSource pool;
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -48,6 +52,12 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
     volatile String holdsPermission;
     volatile RuntimeException failure;
     volatile Runnable beforeAdding = () -> {};
+    volatile Runnable whenStopping = () -> {};
+    volatile Map<String, String> credentials = Map.of("token", TOKEN);
+    volatile List<String> alertChannels = List.of("on-call");
+    volatile String sourceType = "custom:audit";
+    volatile String caPem = "# made by alice\n" + CA;
+    private volatile Connection standing;
 
     KeeperFixture(HikariDataSource host, AuditFeed feed, AuditHandOver handOver, AuditPosition from) {
         this.feed = feed;
@@ -154,6 +164,50 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
         }));
     }
 
+    /** Begins its chain behind this place in the trail. */
+    void beginAt(AuditPosition from) {
+        jdbc.update(
+                "UPDATE keeper_fixture.head SET purged_txid = ?, purged_pos = ?, txid = ?, pos = ?",
+                from.txid(),
+                from.seq(),
+                from.txid(),
+                from.seq());
+    }
+
+    /** Ends a connection to the database, whoever's it is. */
+    void kill(int backend) {
+        jdbc.queryForObject("SELECT pg_terminate_backend(?, 5000)", Boolean.class, backend);
+    }
+
+    /** The process that holds it still ends, and its locks with it. */
+    void dieWhileStopped() {
+        try {
+            standing.abort(Runnable::run);
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    /** Adds an entry that follows from the one before it and says whatever a test wants it to. */
+    void forge(AuditChainEntryKind kind, AuditPosition position, Long eventId, Instant ts, String body) {
+        tx.executeWithoutResult(_ -> {
+            Head head = head(true);
+            String hash = ChainEntry.hash(head.hash(), body);
+            jdbc.update(
+                    "INSERT INTO keeper_fixture.entry VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                    head.seq() + 1,
+                    kind.name(),
+                    position == null ? null : position.txid(),
+                    position == null ? null : position.seq(),
+                    eventId,
+                    Timestamp.from(ts),
+                    head.hash(),
+                    hash,
+                    body);
+            jdbc.update("UPDATE keeper_fixture.head SET seq = seq + 1, hash = ?", hash);
+        });
+    }
+
     /** Removes the entries up to {@code seq}, as its retention does. */
     void purge(long seq) {
         tx.executeWithoutResult(_ -> {
@@ -180,17 +234,18 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
         jdbc.execute("ALTER TABLE keeper_fixture.entry SET (autovacuum_enabled = false)");
         for (long from = 0; from < entries; from += FILLED_AT_ONCE) {
             jdbc.update("""
-                WITH RECURSIVE chain AS (
+                WITH RECURSIVE written AS (SELECT ?::timestamptz AS at), chain AS (
                     SELECT ?::bigint AS seq, repeat('0', 64) AS prev, coalesce(
                         (SELECT hash FROM keeper_fixture.entry WHERE seq = ?), repeat('0', 64)) AS hash, ''::text AS body
                     UNION ALL
                     SELECT c.seq + 1, c.hash,
                         encode(sha256(convert_to(c.hash || chr(10) || b.body, 'UTF8')), 'hex'), b.body
-                    FROM chain c, LATERAL (SELECT '{"action":"FILLED","id":' || (c.seq + 1) || ',"padding":"'
-                        || repeat('x', 500) || '"}' AS body) b
+                    FROM chain c, written w, LATERAL (SELECT '{"action":"FILLED","id":' || -(c.seq + 1) || ',"padding":"'
+                        || repeat('x', 500) || '","position":{"seq":' || (c.seq + 1) || ',"txid":1},"ts":"'
+                        || to_char(w.at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') || '"}' AS body) b
                     WHERE c.seq < ?)
                 INSERT INTO keeper_fixture.entry
-                SELECT seq, 'EVENT', 1, seq, -seq, now() - interval '30 days', prev, hash, body FROM chain WHERE seq > ?""", from, from, Math.min(from + FILLED_AT_ONCE, entries), from);
+                SELECT seq, 'EVENT', 1, seq, -seq, (SELECT at FROM written), prev, hash, body FROM chain WHERE seq > ?""", Timestamp.from(FILLED_AT), from, from, Math.min(from + FILLED_AT_ONCE, entries), from);
         }
         jdbc.update("""
                 UPDATE keeper_fixture.head SET seq = e.seq, hash = e.hash, purged_txid = 0, purged_pos = 0
@@ -219,7 +274,7 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
                 destinationsPermission,
                 holdsPermission,
                 operationTypes,
-                List.of("on-call"),
+                alertChannels,
                 List.of("Its report of last month"));
     }
 
@@ -266,7 +321,7 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
         return destinations(jdbc);
     }
 
-    private static List<Destination> destinations(JdbcTemplate from) {
+    private List<Destination> destinations(JdbcTemplate from) {
         return from.query(
                 "SELECT id, name, url, enabled, last_entry FROM keeper_fixture.destination ORDER BY name",
                 (rs, _) -> new Destination(
@@ -274,7 +329,7 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
                         rs.getString(2),
                         DestinationKind.SPLUNK_HEC,
                         rs.getBoolean(4),
-                        Map.of("url", rs.getString(3), "sourceType", "custom:audit", "caPem", "# made by alice\n" + CA),
+                        Map.of("url", rs.getString(3), "sourceType", sourceType, "caPem", caPem),
                         rs.getLong(5),
                         AuditPosition.START,
                         Instant.EPOCH,
@@ -284,6 +339,7 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
     @Override
     public Stopped stop(Duration atMost) {
         maybeFail();
+        whenStopping.run();
         try {
             Connection connection = pool.getConnection();
             try {
@@ -292,6 +348,7 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
                 stopped.execute("SET LOCAL transaction_timeout = " + atMost.toMillis());
                 stopped.execute("SET LOCAL lock_timeout = '5s'");
                 stopped.queryForList("SELECT 1 FROM keeper_fixture.head FOR UPDATE");
+                standing = connection;
                 return new Standing(connection, stopped);
             } catch (RuntimeException | SQLException e) {
                 connection.rollback();
@@ -326,12 +383,12 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
 
         @Override
         public List<Destination> destinations() {
-            return KeeperFixture.destinations(stopped);
+            return KeeperFixture.this.destinations(stopped);
         }
 
         @Override
         public Map<String, String> credentials(UUID destinationId) {
-            return Map.of("token", TOKEN);
+            return credentials;
         }
 
         @Override

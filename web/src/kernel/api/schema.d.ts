@@ -10490,6 +10490,7 @@ export interface components {
             policyId: string;
             policy: string;
             added: string[];
+            onlyWith: string[];
         };
         AuditRoleGain: {
             /** Format: uuid */

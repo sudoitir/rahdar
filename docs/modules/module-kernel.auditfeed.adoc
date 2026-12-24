@@ -18,11 +18,13 @@ _Others_
 * `i.g.s.r.k.a.AuditFeedSettings`
 * `i.g.s.r.k.a.AuditHandOvers`
 * `i.g.s.r.k.a.AuditKeepers`
+* `i.g.s.r.k.a.AuditOutlooks`
 * `i.g.s.r.k.a.AuditRetentionGuard`
 * `i.g.s.r.k.a.HeldRecords`
 * `i.g.s.r.k.a.HoldEvidence`
 * `i.g.s.r.k.a.KeptHolds`
 * `i.g.s.r.k.a.LegalHoldStore`
+* `i.g.s.r.k.a.Standstill`
 |Bean references
 |* `i.g.s.r.k.s.SettingsService` (in Settings)
 * `i.g.s.r.k.a.AuditFeed` (in Audit log)

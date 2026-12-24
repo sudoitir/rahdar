@@ -5,20 +5,24 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditGap;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Chain;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Destination;
-import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Hold;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Keeping;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Stopped;
-import io.github.sudoitir.rahdar.kernel.audit.AuditPosition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
-import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditOutlook;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditPolicyChange;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditRoleGain;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.Taking;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers.HandOver;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditKeepers;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditOutlooks;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditOutlooks.Answers;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditTakeover;
 import io.github.sudoitir.rahdar.kernel.auditfeed.KeeperUnavailableException;
 import io.github.sudoitir.rahdar.kernel.auditfeed.KeptHolds;
-import io.github.sudoitir.rahdar.kernel.core.ConflictException;
-import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
+import io.github.sudoitir.rahdar.kernel.auditfeed.Standstill;
+import io.github.sudoitir.rahdar.kernel.auditfeed.Standstill.Work;
 import io.github.sudoitir.rahdar.kernel.gate.PolicyOperationTypes;
 import io.github.sudoitir.rahdar.kernel.security.Actor;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
@@ -33,34 +37,20 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
- * The moment the product goes on with what a plugin kept (ADR-0308). The plugin stands still in a transaction of its own while
- * the last entries are copied and the product takes over in the transaction that disables the plugin. When that commits, both
- * have changed; when it does not, the plugin goes on as before.
- *
- * <p>The two transactions wait for each other in no direction: this one never touches the plugin's tables, and the plugin
- * takes no lock of the product. Both have a time limit, and this one gives up well before the plugin's ends.
+ * The moment the product goes on with the chain and the destinations of a plugin (ADR-0308): the last entries are copied while
+ * the plugin stands still, and the product takes over in the transaction that disables it. {@link Standstill} is what ends both
+ * together.
  */
 @Component
 @RequiredArgsConstructor
 @Slf4j
-class KeeperSwitch implements AuditSwitch {
-
-    /** The plugin may stand still for this long; its own transaction ends then. */
-    static final Duration STANDSTILL = Duration.ofSeconds(60);
-
-    /** Nothing is committed later than this after the plugin was asked to stop. */
-    static final Duration COMMIT_BY = Duration.ofSeconds(40);
+class KeeperSwitch implements AuditTakeover {
 
     /** Copying the last part takes at most this long. */
     private static final Duration LAST_PART = Duration.ofSeconds(15);
@@ -70,19 +60,8 @@ class KeeperSwitch implements AuditSwitch {
 
     private static final String BECAUSE = "audit hand-over";
 
-    private static final Taking NOTHING = new Taking() {
-        @Override
-        public void takeOver(String pluginId) {
-            // It is not about the audit trail.
-        }
-
-        @Override
-        public void close() {
-            // Nothing was stopped.
-        }
-    };
-
     private final KeeperOutlooks outlooks;
+    private final Standstill standstill;
     private final HandOverCopy copy;
     private final AuditHandOvers handOvers;
     private final AuditKeepers keepers;
@@ -96,185 +75,77 @@ class KeeperSwitch implements AuditSwitch {
     private final PolicyOperationTypes policies;
     private final AuditService audit;
     private final ActorResolver actors;
-    private final JdbcTemplate jdbc;
     private final Clock clock;
 
     @Override
-    public Optional<AuditOutlook> outlook(Set<String> leaving, boolean uninstall) {
-        // Plugins that depend on the one that is uninstalled are only disabled.
-        String asked = leaving.stream().findFirst().orElse(null);
-        List<AuditOutlook> found = leaving.stream()
-                .flatMap(id -> outlooks.whenStopped(id, uninstall && id.equals(asked)).stream())
-                .toList();
-        if (found.size() < 2) {
-            return found.stream().findFirst();
-        }
-        List<AuditOutlook> lasting =
-                found.stream().filter(AuditOutlook::needsConfirmation).toList();
-        if (lasting.size() < 2) {
-            return lasting.isEmpty()
-                    ? found.stream().findFirst()
-                    : lasting.stream().findFirst();
-        }
-        return Optional.of(KeeperOutlooks.withObstacles(
-                lasting.getFirst(),
-                List.of(new AuditObstacle(
-                        "several-plugins",
-                        "Several of these plugins keep audit records. Stop one after the other: "
-                                + lasting.stream().map(AuditOutlook::pluginId).collect(Collectors.joining(", "))))));
+    public AuditOutlook outlook(String pluginId, HandOver handOver) {
+        return outlooks.switching(pluginId, Optional.of(handOver));
     }
 
     @Override
-    public String follows(Set<String> leaving, boolean uninstall) {
-        return outlook(leaving, uninstall).map(AuditOutlook::follows).orElse(null);
-    }
-
-    @Override
-    public void requireReady(Set<String> leaving, boolean uninstall, boolean accepted, String seen) {
-        ready(leaving, uninstall, accepted, seen);
-    }
-
-    private Optional<AuditOutlook> ready(Set<String> leaving, boolean uninstall, boolean accepted, String seen) {
-        Optional<AuditOutlook> now = outlook(leaving, uninstall);
-        if (seen != null && !seen.equals(now.map(AuditOutlook::follows).orElse(null))) {
-            throw new StalePreviewException("What follows for the audit trail when the plugin stops was changed in the"
-                    + " meantime, so it was not stopped. Look at it again.");
-        }
-        now.ifPresent(outlook -> {
-            requireNothingInTheWay(outlook);
-            if (outlook.needsConfirmation() && !accepted) {
-                throw new ConflictException(
-                        AuditExportProblems.AUDIT_HAND_OVER_UNCONFIRMED,
-                        "Stopping the plugin \"" + outlook.pluginId() + "\" "
-                                + (outlook.effect() == AuditEffect.SWITCH
-                                        ? "moves its audit records, and it cannot be enabled again."
-                                        : "ends its audit chain and its destinations. Its holds are kept.")
-                                + " Send acceptAudit=true to accept that.");
-            }
-        });
-        return now;
-    }
-
-    private static void requireNothingInTheWay(AuditOutlook outlook) {
-        if (!outlook.obstacles().isEmpty()) {
-            throw refused(
-                    outlook.obstacles().stream().map(AuditObstacle::message).collect(Collectors.joining(" ")));
-        }
-    }
-
-    private static ConflictException refused(String why) {
-        return new ConflictException(AuditExportProblems.AUDIT_HAND_OVER_REFUSED, why);
+    public void givenUp() {
+        incoming.clear();
     }
 
     // ---- the switch ----------------------------------------------------------------------------------
 
     @Override
-    public Taking begin(Set<String> leaving, boolean uninstall, boolean accepted, String seen) {
-        AuditOutlook outlook = ready(leaving, uninstall, accepted, seen)
-                .filter(AuditOutlook::needsConfirmation)
-                .orElse(null);
-        if (outlook == null) {
-            return NOTHING;
-        }
-        return switch (outlook.effect()) {
-            case PAUSE -> NOTHING;
-            case KEEP_HOLDS -> keepingHolds(outlook);
-            case SWITCH -> switching(outlook);
-        };
-    }
-
-    private Taking keepingHolds(AuditOutlook outlook) {
-        String pluginId = outlook.pluginId();
-        AuditEvent event = begin("KEEP_PLUGIN_AUDIT_HOLDS", "PLUGIN", pluginId, Map.of("known", outlook.running()));
-        if (!outlook.running()) {
-            return new Run(
-                    pluginId,
-                    event,
-                    null,
-                    Instant.MAX,
-                    () -> {
-                        holds.keepEverything(pluginId, actors.resolve(), now());
-                        giveUp(pluginId);
-                    },
-                    () -> {});
-        }
-        Instant asked = clock.instant();
-        Stopped stopped = stop(pluginId, event);
-        try {
-            List<Hold> last = keepers.askStopped(pluginId, stopped, "holds", Stopped::holds);
-            return new Run(
-                    pluginId,
-                    event,
-                    stopped,
-                    asked.plus(COMMIT_BY),
-                    () -> {
-                        holds.keep(pluginId, last);
-                        giveUp(pluginId);
-                    },
-                    () -> {});
-        } catch (RuntimeException e) {
-            throw failed(pluginId, stopped, event, e);
-        }
-    }
-
-    private void giveUp(String pluginId) {
-        if (handOvers.lock(pluginId).isPresent()) {
-            handOvers.delete(pluginId);
-            incoming.clear();
-        }
-    }
-
-    private Taking switching(AuditOutlook outlook) {
-        String pluginId = outlook.pluginId();
+    public Taking begin(AuditOutlook seen) {
+        String pluginId = seen.pluginId();
         catchUp(pluginId);
-        AuditEvent event = begin(AuditChain.START, AuditChain.TARGET_TYPE, AuditChain.TARGET, origin(outlook));
-        Instant asked = clock.instant();
-        Stopped stopped = stop(pluginId, event);
+        AuditEvent event = begin(AuditChain.START, AuditChain.TARGET_TYPE, AuditChain.TARGET, origin(seen));
+        Standstill.Plugin plugin = standstill.stop(pluginId, event);
         try {
-            Chain last = keepers.askStopped(pluginId, stopped, "chain", Stopped::chain);
-            copyLastPart(pluginId, last);
-            List<Hold> lastHolds = keepers.askStopped(pluginId, stopped, "holds", Stopped::holds);
-            List<Arriving> arriving = arriving(pluginId, stopped);
-            Keeping keeping = keepers.ask(pluginId, "chain", AuditKeeper::keeping);
+            copyLastPart(pluginId, plugin.chain());
+            Answers last = new Answers(
+                    with(plugin.chain(), keepers.ask(pluginId, "chain", AuditKeeper::keeping)),
+                    plugin.ask("holds", Stopped::holds),
+                    plugin.ask("destinations", Stopped::destinations));
+            List<Arriving> arriving = arriving(plugin, last.destinations());
             AtomicReference<ChainHead> replaced = new AtomicReference<>();
-            return new Run(
-                    pluginId,
+            return standstill.taking(
+                    plugin,
                     event,
-                    stopped,
-                    asked.plus(COMMIT_BY),
-                    () -> takeOver(pluginId, last, lastHolds, arriving, keeping, replaced),
-                    () -> recordReplaced(replaced.get(), last));
+                    new Work(
+                            () -> takeOver(seen, last, arriving, replaced),
+                            () -> handOvers
+                                    .find(pluginId)
+                                    .filter(HandOver::done)
+                                    .isPresent(),
+                            () -> {
+                                recordReplaced(replaced.get(), plugin.chain());
+                                return arrivedPaused(arriving);
+                            }));
         } catch (RuntimeException e) {
-            throw failed(pluginId, stopped, event, e);
+            throw standstill.failed(plugin, event, e);
         }
     }
 
-    private Stopped stop(String pluginId, AuditEvent event) {
-        try {
-            return keepers.stop(pluginId, STANDSTILL);
-        } catch (KeeperUnavailableException e) {
-            audit.fail(event, e.getMessage());
-            throw refused(e.getMessage());
-        }
+    private static Keeping with(Chain chain, Keeping keeping) {
+        return new Keeping(
+                chain,
+                keeping.retention(),
+                keeping.destinationsPermission(),
+                keeping.holdsPermission(),
+                keeping.operationTypes(),
+                keeping.alertChannels(),
+                keeping.notCarried());
     }
 
-    private RuntimeException failed(String pluginId, Stopped stopped, AuditEvent event, RuntimeException e) {
-        keepers.close(pluginId, stopped);
-        // Anything else can quote what the plugin said.
-        boolean worded = e instanceof ConflictException
-                || e instanceof KeeperUnavailableException
-                || e instanceof HandOverCopy.BrokenChainException;
-        audit.fail(event, worded ? e.getMessage() : e.getClass().getSimpleName());
-        return worded && !(e instanceof ConflictException) ? refused(e.getMessage()) : e;
+    /** The ones that nobody could name before, because only the plugin that stands still gives credentials. */
+    private static Map<String, List<String>> arrivedPaused(List<Arriving> arriving) {
+        List<String> names = arriving.stream()
+                .filter(a -> !a.complete())
+                .map(a -> a.destination().name())
+                .toList();
+        return names.isEmpty() ? null : Map.of("pausedWithoutCredentials", names);
     }
 
     /** What the trail says about where the chain begins, which its verification looks for (ADR-0306). */
     private Map<String, Object> origin(AuditOutlook outlook) {
         HandOver handOver = handOvers.find(outlook.pluginId()).orElseThrow();
         Map<String, Object> params = new LinkedHashMap<>();
-        if (handOver.firstSeq() > 1 || !handOver.purged().equals(AuditPosition.START)) {
-            incoming.beginning().ifPresent(at -> params.put(AuditChain.RECORDS_FROM, at.toString()));
-        }
+        outlooks.recordsFrom(handOver).ifPresent(at -> params.put(AuditChain.RECORDS_FROM, at.toString()));
         params.put("plugin", outlook.pluginId());
         params.put("firstEntry", handOver.firstSeq());
         params.put("copiedTo", handOver.copiedSeq());
@@ -307,7 +178,7 @@ class KeeperSwitch implements AuditSwitch {
                 // next batch
             }
         } catch (KeeperUnavailableException | HandOverCopy.BrokenChainException e) {
-            throw refused(e.getMessage());
+            throw Standstill.refused(e.getMessage());
         }
     }
 
@@ -316,16 +187,19 @@ class KeeperSwitch implements AuditSwitch {
         HandOver now = handOvers.find(pluginId).orElseThrow();
         for (int batches = 0; now.copiedSeq() < last.headSeq(); batches++) {
             if (batches > KeeperOutlooks.LAST_PART / HandOverCopy.BATCH || System.nanoTime() > until) {
-                throw refused("The plugin still has " + (last.headSeq() - now.copiedSeq())
+                throw Standstill.refused("The plugin still has " + (last.headSeq() - now.copiedSeq())
                         + " entries that are not copied, which is too many to wait for. Try again in a minute.");
             }
-            copy.copyBatch(pluginId);
-            now = handOvers.find(pluginId).orElseThrow(() -> refused("The hand-over was given up meanwhile."));
+            try {
+                copy.copyBatch(pluginId);
+            } catch (HandOverCopy.BrokenChainException e) {
+                throw Standstill.refused(e.getMessage());
+            }
+            now = handOvers
+                    .find(pluginId)
+                    .orElseThrow(() -> Standstill.refused("The hand-over was given up meanwhile."));
         }
-        Long missing = copy.compare(pluginId, until);
-        if (missing != null) {
-            throw refused(KeeperOutlooks.missing(missing).message());
-        }
+        copy.compare(pluginId, until);
     }
 
     /**
@@ -334,7 +208,10 @@ class KeeperSwitch implements AuditSwitch {
      * @param credentials the path of its address among them. They are in memory only, until they are sealed
      */
     private record Arriving(
-            Destination destination, AuditDestinationSettings settings, Map<String, String> credentials, boolean on) {
+            Destination destination,
+            AuditDestinationSettings settings,
+            Map<String, String> credentials,
+            boolean complete) {
 
         @Override
         public String toString() {
@@ -342,51 +219,54 @@ class KeeperSwitch implements AuditSwitch {
         }
     }
 
-    private List<Arriving> arriving(String pluginId, Stopped stopped) {
-        List<Destination> last = keepers.askStopped(pluginId, stopped, "destinations", Stopped::destinations);
+    private List<Arriving> arriving(Standstill.Plugin plugin, List<Destination> last) {
         return last.stream()
                 .map(d -> {
                     AuditDestinationSettings given = KeeperOutlooks.settings(d);
-                    Map<String, String> credentials = new HashMap<>(
-                            keepers.askStopped(pluginId, stopped, "credentials", s -> s.credentials(d.id())));
+                    AuditDestinationKind kind =
+                            AuditDestinationKind.valueOf(d.kind().name());
+                    Map<String, String> credentials = new HashMap<>();
+                    Map<String, String> answer = plugin.ask("credentials", s -> s.credentials(d.id()));
+                    kind.secretNames().stream()
+                            .filter(name -> answer != null
+                                    && answer.get(name) != null
+                                    && !answer.get(name).isBlank())
+                            .forEach(name -> credentials.put(name, answer.get(name)));
+                    boolean complete = AuditDestinations.isComplete(kind, given, credentials.keySet());
                     String path = given.path();
                     if (path != null && !"/".equals(path)) {
                         credentials.put(AuditDestination.URL_PATH, path);
                     }
-                    AuditDestinationSettings settings = given.withoutPath();
-                    boolean on = d.enabled()
-                            && d.pausedBecause() == null
-                            && outlooks.hindrance(settings).isEmpty();
-                    return new Arriving(d, settings, credentials, on);
+                    return new Arriving(d, given.withoutPath(), credentials, complete);
                 })
                 .toList();
     }
 
     /**
      * Inside the transaction that disables the plugin. The locks are taken in the order in which everything else takes them:
-     * access, legal holds, the hand-over, the chain, the places in the trail.
+     * access, legal holds, the hand-over, the chain, the places in the trail. Under them, and with the plugin standing still,
+     * what follows is worked out again: only what was seen may happen.
      */
     private void takeOver(
-            String pluginId,
-            Chain last,
-            List<Hold> lastHolds,
-            List<Arriving> arriving,
-            Keeping keeping,
-            AtomicReference<ChainHead> replaced) {
+            AuditOutlook seen, Answers last, List<Arriving> arriving, AtomicReference<ChainHead> replaced) {
+        String pluginId = seen.pluginId();
+        Chain end = last.keeping().chain();
         access.holdStill();
-        holds.keep(pluginId, lastHolds);
+        holds.keep(pluginId, last.holds());
         HandOver handOver = handOvers
                 .lock(pluginId)
                 .filter(h -> !h.done()
-                        && h.copiedSeq() == last.headSeq()
-                        && h.copiedHash().equals(last.headHash()))
-                .orElseThrow(() -> refused("The copy of the plugin's chain does not end where the chain ends."));
+                        && h.copiedSeq() == end.headSeq()
+                        && h.copiedHash().equals(end.headHash()))
+                .orElseThrow(() -> Standstill.refused(
+                        "The copy of the plugin's chain does not end where the chain ends. Try again."));
         ChainState own = chain.lock();
-        requireStillFree();
-        Long missing = incoming.compare(handOver.comparedSeq(), KeeperOutlooks.LAST_PART)
-                .missing();
-        if (missing != null) {
-            throw refused(KeeperOutlooks.missing(missing).message());
+        // Or it could delete a record that is to be chained from the trail once this is done.
+        followers.holdPurges();
+        AuditOutlook now = outlooks.switching(pluginId, Optional.of(handOver), last);
+        AuditOutlooks.requireNothingInTheWay(now);
+        if (!now.follows().equals(seen.follows())) {
+            throw AuditOutlooks.stale();
         }
         Instant accountedTo = incoming.newest().orElse(null);
         Actor by = actors.resolve();
@@ -395,8 +275,8 @@ class KeeperSwitch implements AuditSwitch {
                 handOver.firstSeq(),
                 handOver.boundaryHash(),
                 handOver.purged(),
-                last.headSeq(),
-                last.headHash(),
+                end.headSeq(),
+                end.headHash(),
                 accountedTo,
                 now(),
                 by.displayName());
@@ -405,18 +285,21 @@ class KeeperSwitch implements AuditSwitch {
         followers.unfollow(AuditExportModule.ID);
         followers.follow(AuditExportModule.ID, chain.newestPosition(state));
         followers.succeed(AuditExportModule.ID, pluginId);
-        arriving.forEach(a -> arrive(a, state));
-        for (AuditRoleGain gain : outlooks.gains(keeping)) {
+        for (int i = 0; i < arriving.size(); i++) {
+            Arriving a = arriving.get(i);
+            arrive(a, a.complete() && !now.destinations().get(i).paused(), state);
+        }
+        for (AuditRoleGain gain : now.gains()) {
             roles.add(gain.roleId(), gain.role(), gain.permission(), BECAUSE);
         }
-        policies.extend(KeeperOutlooks.successors(keeping), by.userId(), by.displayName());
+        policies.extend(KeeperOutlooks.successors(last.keeping()), by.userId(), by.displayName());
         handOvers.done(pluginId, now());
         log.warn(
                 "audit-hand-over done plugin={} entry={} destinations={} holds={}",
                 pluginId,
-                last.headSeq(),
+                end.headSeq(),
                 arriving.size(),
-                lastHolds.size());
+                last.holds().size());
     }
 
     /** The last entry that the replaced chain had, exactly: the record of the switch was written before it stood still. */
@@ -436,27 +319,15 @@ class KeeperSwitch implements AuditSwitch {
         }
     }
 
-    private void requireStillFree() {
-        if (destinations.count() > 0) {
-            throw refused("An audit destination was added meanwhile. Delete it first.");
-        }
-        outlooks.olderReplicas().ifPresent(older -> {
-            throw refused(older.message());
-        });
-    }
-
-    private void arrive(Arriving a, ChainState state) {
+    private void arrive(Arriving a, boolean on, ChainState state) {
         Destination d = a.destination();
-        if (d.lastEntry() > state.headSeq()) {
-            throw refused("The destination \"" + d.name() + "\" is further than the plugin's chain.");
-        }
         long gone = state.firstSeq() - 1 - d.lastEntry();
         long cursor = gone > 0 ? state.firstSeq() - 1 : d.lastEntry();
         destinations.insert(
                 d.id(),
                 d.name(),
                 AuditDestinationKind.valueOf(d.kind().name()),
-                a.on(),
+                on,
                 a.settings(),
                 a.credentials(),
                 cursor);
@@ -485,101 +356,5 @@ class KeeperSwitch implements AuditSwitch {
     /** As the database keeps it. */
     private Instant now() {
         return clock.instant().truncatedTo(ChronoUnit.MICROS);
-    }
-
-    /** One switch: what it does in the transaction, and that the plugin is let go on once that has ended. */
-    private final class Run implements Taking {
-
-        private final String pluginId;
-        private final AuditEvent event;
-        private final Stopped stopped;
-        private final Instant commitBy;
-        private final Runnable work;
-        private final Runnable afterwards;
-        private volatile boolean committed;
-        private boolean closed;
-        private String error = "The plugin was not stopped, so nothing was changed.";
-
-        Run(String pluginId, AuditEvent event, Stopped stopped, Instant commitBy, Runnable work, Runnable afterwards) {
-            this.pluginId = pluginId;
-            this.event = event;
-            this.stopped = stopped;
-            this.commitBy = commitBy;
-            this.work = work;
-            this.afterwards = afterwards;
-        }
-
-        @Override
-        public void takeOver(String leaving) {
-            if (!pluginId.equals(leaving)) {
-                return;
-            }
-            jdbc.execute("SET LOCAL lock_timeout = '5s'");
-            jdbc.execute("SET LOCAL statement_timeout = '20s'");
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void beforeCommit(boolean readOnly) {
-                    requireInTime();
-                }
-
-                @Override
-                public void afterCompletion(int status) {
-                    committed = status == STATUS_COMMITTED;
-                    // At once: closing the plugin's runtime can take a while.
-                    keepers.close(pluginId, stopped);
-                }
-            });
-            try {
-                work.run();
-                requireInTime();
-            } catch (ConflictException e) {
-                error = e.getMessage();
-                throw e;
-            } catch (RuntimeException e) {
-                error = e.getClass().getSimpleName();
-                throw e;
-            }
-        }
-
-        /** Later the plugin could have gone on by itself, and entries would be missing. */
-        private void requireInTime() {
-            if (clock.instant().isAfter(commitBy)) {
-                error = "It took too long, so nothing was changed.";
-                throw refused("It took too long, so nothing was changed and the plugin goes on. Try again.");
-            }
-        }
-
-        @Override
-        public void close() {
-            if (closed) {
-                return;
-            }
-            closed = true;
-            keepers.close(pluginId, stopped);
-            if (committed) {
-                audit.succeed(event, 1);
-                afterwards.run();
-            } else {
-                audit.fail(event, error);
-            }
-        }
-    }
-
-    // ---- afterwards ----------------------------------------------------------------------------------
-
-    @Override
-    public void requireMayStart(String pluginId) {
-        if (handOvers.find(pluginId).filter(HandOver::done).isPresent()) {
-            throw new ConflictException(
-                    AuditExportProblems.AUDIT_HANDED_OVER,
-                    "The audit chain of the plugin \"" + pluginId
-                            + "\" goes on without it. Started again, it would give"
-                            + " out the same numbers a second time. Purge its data first.");
-        }
-    }
-
-    @Override
-    public void purged(String pluginId) {
-        handOvers.delete(pluginId);
     }
 }

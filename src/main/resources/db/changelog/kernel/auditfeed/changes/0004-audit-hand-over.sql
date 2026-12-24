@@ -3,7 +3,8 @@
 -- A plugin that kept the audit trail hands it over (ADR-0308): one row for each plugin that does or has done so. While
 -- done_at is null its chain is being copied; copied_seq is the last entry that is here and compared_seq the last entry of
 -- the product's own chain that was looked for in the copy. Once done_at is set the plugin never starts again: its chain
--- goes on here. problem says why the copy stands still.
+-- goes on here. problem says why the copy stands still. Purging the plugin deletes its row of plugin_install and with it this
+-- one, in a release that does not know the table too, so it can be installed again.
 
 --changeset rahdar:kernel-auditfeed-0004-audit-hand-over splitStatements:true
 CREATE TABLE audit_hand_over (
@@ -19,7 +20,8 @@ CREATE TABLE audit_hand_over (
     boundary_hash text NOT NULL,
     copied_hash text NOT NULL,
     problem text,
-    CONSTRAINT pk_audit_hand_over PRIMARY KEY (plugin_id)
+    CONSTRAINT pk_audit_hand_over PRIMARY KEY (plugin_id),
+    CONSTRAINT fk_audit_hand_over_plugin FOREIGN KEY (plugin_id) REFERENCES plugin_install (id) ON DELETE CASCADE
 )
 WITH (fillfactor='50', autovacuum_vacuum_scale_factor='0.0', autovacuum_vacuum_threshold='50');
 --rollback DROP TABLE audit_hand_over;

@@ -5,6 +5,8 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Chain;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Entry;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.EntryKind;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers.GivenOut;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers.HandOver;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditKeepers;
@@ -15,6 +17,7 @@ import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -41,13 +44,17 @@ class HandOverCopy {
     private final AuditKeepers keepers;
     private final KeptHolds holds;
     private final IncomingChain incoming;
+    private final AuditFollowers followers;
     private final TransactionTemplate transactions;
 
     /** The chain is not one: a number is missing or a hash is not what it has to be. Nothing after it can be copied. */
     static final class BrokenChainException extends RuntimeException {
         BrokenChainException(long seq) {
-            super("Entry " + seq + " of its chain does not follow from the one before it, so the chain was changed and"
-                    + " cannot be gone on with. Verify it in the plugin.");
+            this(seq, "does not follow from the one before it, so the chain was changed");
+        }
+
+        BrokenChainException(long seq, String why) {
+            super("Entry " + seq + " of its chain " + why + " and cannot be gone on with. Verify it in the plugin.");
         }
     }
 
@@ -116,7 +123,11 @@ class HandOverCopy {
             if (!stands(from)) {
                 return false;
             }
-            incoming.add(entries);
+            try {
+                incoming.add(entries);
+            } catch (DuplicateKeyException _) {
+                throw new BrokenChainException(from.copiedSeq() + 1, "or one soon after it repeats a record");
+            }
             handOvers.copied(
                     pluginId, entries.getLast().seq(), entries.getLast().hash());
             return entries.size() == BATCH;
@@ -149,21 +160,22 @@ class HandOverCopy {
         }));
     }
 
-    private static List<ChainEntry> checked(HandOver from, List<Entry> found) {
+    /**
+     * What a verification asks of each entry is asked here: a chain that is broken for good must not take the place of one that is
+     * not. The kind and the position are not hashed, so they can be wrong although every hash is right.
+     */
+    private List<ChainEntry> checked(HandOver from, List<Entry> found) {
+        GivenOut given = followers.givenOut();
         List<ChainEntry> entries = new ArrayList<>(found.size());
         long seq = from.copiedSeq();
         String hash = from.copiedHash();
         for (Entry entry : found) {
             seq++;
-            boolean follows = entry.seq() == seq
-                    && hash.equals(entry.prevHash())
-                    && ChainEntry.hash(hash, entry.body()).equals(entry.hash())
-                    && (entry.kind() != EntryKind.EVENT || entry.position() != null && entry.eventId() != null);
-            if (!follows) {
+            if (entry.seq() != seq || !hash.equals(entry.prevHash())) {
                 throw new BrokenChainException(seq);
             }
             boolean event = entry.kind() == EntryKind.EVENT;
-            entries.add(new ChainEntry(
+            ChainEntry checked = new ChainEntry(
                     seq,
                     AuditChainEntryKind.valueOf(entry.kind().name()),
                     event ? entry.position() : null,
@@ -171,29 +183,35 @@ class HandOverCopy {
                     entry.ts(),
                     entry.prevHash(),
                     entry.hash(),
-                    entry.body()));
+                    entry.body());
+            if (!checked.intact()) {
+                throw new BrokenChainException(seq, "is not what it says it is, so the chain was changed");
+            }
+            if (event && !given.includes(entry.position())) {
+                throw new BrokenChainException(seq, "is about a record at a place that the audit trail never gave out");
+            }
+            entries.add(checked);
             hash = entry.hash();
         }
         return entries;
     }
 
     /**
-     * Looks for the records of the product's own chain in the copy, as far as that is.
-     *
-     * @return the first own entry whose record is not there, null when there is none so far
+     * Looks for the records of the product's own chain in the copy and remembers how far all of them are there, so that little is
+     * left for the switch.
      */
-    Long compare(String pluginId, long untilNanos) {
+    void compare(String pluginId, long untilNanos) {
         while (true) {
             HandOver now = handOvers.find(pluginId).filter(h -> !h.done()).orElse(null);
             if (now == null) {
-                return null;
+                return;
             }
-            Compared compared = incoming.compare(now.comparedSeq(), COMPARE);
+            Compared compared = incoming.compare(now.comparedSeq(), COMPARE, false);
             if (compared.through() > now.comparedSeq()) {
                 handOvers.compared(pluginId, compared.through());
             }
-            if (compared.missing() != null || !compared.more() || System.nanoTime() > untilNanos) {
-                return compared.missing();
+            if (!compared.all() || !compared.more() || System.nanoTime() > untilNanos) {
+                return;
             }
         }
     }

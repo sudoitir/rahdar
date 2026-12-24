@@ -3,15 +3,16 @@ package io.github.sudoitir.rahdar.feature.auditexport;
 import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Chain;
 import io.github.sudoitir.rahdar.kernel.audit.AuditService;
-import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditObstacle;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditOutlook;
 import io.github.sudoitir.rahdar.kernel.audit.AuditedChange;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers.HandOver;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditKeepers;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditOutlooks;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditOutlooks.Answers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.KeeperUnavailableException;
 import io.github.sudoitir.rahdar.kernel.auditfeed.KeptHolds;
-import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.auditfeed.Standstill;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import java.time.Clock;
@@ -20,9 +21,9 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
+import org.springframework.dao.DataAccessException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 
@@ -43,6 +44,7 @@ public class HandOverAdministration {
     private final AuditHandOvers handOvers;
     private final AuditKeepers keepers;
     private final KeeperOutlooks outlooks;
+    private final AuditOutlooks parts;
     private final KeptHolds holds;
     private final IncomingChain incoming;
     private final AuditService audit;
@@ -86,25 +88,21 @@ public class HandOverAdministration {
         if (handOvers.find(pluginId).isPresent()) {
             return standing(pluginId);
         }
-        AuditOutlook outlook = outlooks.switching(pluginId, Optional.empty());
-        if (!outlook.obstacles().isEmpty()) {
-            throw refused(
-                    outlook.obstacles().stream().map(AuditObstacle::message).collect(Collectors.joining(" ")));
-        }
-        KeeperOutlooks.Answers answers;
+        AuditOutlooks.requireNothingInTheWay(outlooks.switching(pluginId, Optional.empty()));
+        Answers answers;
         try {
-            answers = outlooks.ask(pluginId);
+            answers = parts.ask(pluginId);
         } catch (KeeperUnavailableException e) {
-            throw refused(e.getMessage());
+            throw Standstill.refused(e.getMessage());
         }
         Chain chain = answers.keeping().chain();
         AuditEvent event = begin("START_AUDIT_HAND_OVER", pluginId, Map.of("holds", answers.activeHolds()));
-        changes.run(event, () -> {
+        run(event, pluginId, () -> {
             // First, because its lock lets only one hand-over start at a time.
             holds.keep(pluginId, answers.holds());
             if (handOvers.all().stream()
                     .anyMatch(other -> !other.done() || other.pluginId().equals(pluginId))) {
-                throw refused("A hand-over was started meanwhile. Only one can run at a time.");
+                throw Standstill.refused("A hand-over was started meanwhile. Only one can run at a time.");
             }
             incoming.clear();
             handOvers.start(
@@ -114,7 +112,6 @@ public class HandOverAdministration {
                     chain.firstSeq(),
                     chain.boundaryHash(),
                     chain.purged());
-            return pluginId;
         });
         return standing(pluginId);
     }
@@ -126,19 +123,25 @@ public class HandOverAdministration {
             throw new NotFoundException("Hand-over of audit records by plugin", pluginId);
         }
         AuditEvent event = begin("GIVE_UP_AUDIT_HAND_OVER", pluginId, Map.of());
-        changes.run(event, () -> {
+        run(event, pluginId, () -> {
             handOvers
                     .lock(pluginId)
                     .filter(h -> !h.done())
                     .orElseThrow(() -> new NotFoundException("Hand-over of audit records by plugin", pluginId));
             handOvers.delete(pluginId);
             incoming.clear();
-            return pluginId;
         });
     }
 
-    private static ConflictException refused(String why) {
-        return new ConflictException(AuditExportProblems.AUDIT_HAND_OVER_REFUSED, why);
+    private void run(AuditEvent event, String pluginId, Runnable change) {
+        try {
+            changes.run(event, () -> {
+                change.run();
+                return pluginId;
+            });
+        } catch (DataAccessException e) {
+            throw Standstill.worded(pluginId, e);
+        }
     }
 
     private AuditEvent begin(String action, String pluginId, Map<String, ?> params) {

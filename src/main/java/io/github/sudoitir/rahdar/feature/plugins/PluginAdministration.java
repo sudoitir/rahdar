@@ -374,7 +374,6 @@ public class PluginAdministration {
             PurgePlan plan = host.purgePlan(id);
             return audited("PLUGIN_PURGE", id, Map.of("schema", plan.schema()), () -> {
                 host.purge(id, actor().username());
-                auditSwitches.ifAvailable(audits -> audits.purged(id));
                 return plan;
             });
         });

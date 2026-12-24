@@ -60166,9 +60166,15 @@
             "items" : {
               "type" : "string"
             }
+          },
+          "onlyWith" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
           }
         },
-        "required" : [ "added", "policy", "policyId" ]
+        "required" : [ "added", "onlyWith", "policy", "policyId" ]
       },
       "AuditRoleGain" : {
         "type" : "object",

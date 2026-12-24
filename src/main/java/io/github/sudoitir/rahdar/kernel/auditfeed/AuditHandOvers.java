@@ -47,9 +47,6 @@ public class AuditHandOvers {
         }
     }
 
-    /** @param holdsRecords whether it may hold audit records back */
-    public record Installed(boolean active, boolean holdsRecords) {}
-
     private final JdbcTemplate jdbc;
 
     public List<HandOver> all() {
@@ -124,13 +121,18 @@ public class AuditHandOvers {
         jdbc.update("DELETE FROM audit_hand_over WHERE plugin_id = ?", pluginId);
     }
 
-    /** What the installed plugin declares; empty when it is not installed. */
-    public Optional<Installed> installed(String pluginId) {
-        return jdbc.query("""
-                        SELECT status IN ('active', 'activating'),
-                               coalesce((descriptor->'audit'->>'retentionHold')::boolean, false)
-                        FROM plugin_install WHERE id = ? AND status <> 'uninstalled'""", (rs, _) -> new Installed(rs.getBoolean(1), rs.getBoolean(2)), pluginId).stream()
-                .findFirst();
+    /** Whether the plugin is installed and declares that it may hold audit records back. */
+    boolean mayHoldRecords(String pluginId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                SELECT EXISTS (SELECT 1 FROM plugin_install WHERE id = ? AND status <> 'uninstalled'
+                               AND coalesce((descriptor->'audit'->>'retentionHold')::boolean, false))""", Boolean.class, pluginId));
+    }
+
+    boolean isInstalled(String pluginId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM plugin_install WHERE id = ? AND status <> 'uninstalled')",
+                Boolean.class,
+                pluginId));
     }
 
     private static HandOver row(ResultSet rs) throws SQLException {

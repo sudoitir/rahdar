@@ -50,6 +50,10 @@ public interface AuditKeeper {
     @PluginApi
     interface Stopped extends AutoCloseable {
 
+        /**
+         * Asked again right before the switch is committed. Read it in the transaction that holds the locks, and throw when that has
+         * ended: another replica may then have gone on with the chain.
+         */
         Chain chain();
 
         List<Hold> holds();
@@ -119,7 +123,14 @@ public interface AuditKeeper {
      * lower-case hex.
      *
      * @param position of the record in the trail, as it was delivered; null for anything but an EVENT, like {@code eventId}
-     * @param body canonical JSON
+     * @param body canonical JSON: compact, with the keys of every object sorted. An entry whose body is something else is refused,
+     *     as its verification would fail for good.
+     *     <ul>
+     *       <li>EVENT: the fields of the {@link AuditRecord}. {@code id} is {@code eventId}, {@code ts} is {@code ts} as {@link
+     *           Instant#toString} writes it, and {@code position} has {@code seq} and {@code txid}
+     *       <li>GAP: {@code count}, null when it is not known, {@code from} and {@code to}
+     *       <li>ANCHOR: {@code at}, and {@code headHash} and {@code headSeq} of the entry before it
+     *     </ul>
      */
     @PluginApi
     record Entry(

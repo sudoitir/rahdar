@@ -10,7 +10,10 @@ import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -39,6 +42,8 @@ public class AuditFollowers {
 
     /** A plugin's id has no colon, so the two cannot be taken for each other. */
     static final String PREFIX = "feature:";
+
+    private static final int SAME_MOMENT = 1000;
 
     /** How far the clock of Rahdar, which sets a cutoff, and that of the database, which dates its record, may differ. */
     private static final Duration CLOCKS = Duration.ofMinutes(10);
@@ -288,6 +293,37 @@ public class AuditFollowers {
                         PREFIX + featureId)
                 .stream()
                 .findFirst();
+    }
+
+    /** Lets no purge of the trail begin until the transaction ends. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void holdPurges() {
+        jdbc.query("SELECT 1 FROM audit_feed_state FOR SHARE", _ -> {});
+    }
+
+    /** Where in the trail these records are now, by id; the ones that are gone are left out. */
+    public Map<Long, AuditPosition> positions(Collection<Long> eventIds) {
+        Map<Long, AuditPosition> found = new HashMap<>();
+        jdbc.query(
+                "SELECT id, pos_txid::text, pos_seq FROM audit_event WHERE id = ANY (?)",
+                ps -> ps.setArray(1, ps.getConnection().createArrayOf("bigint", eventIds.toArray())),
+                rs -> {
+                    AuditPosition at = new AuditPosition(Long.parseLong(rs.getString(2)), rs.getLong(3));
+                    found.merge(rs.getLong(1), at, (a, b) -> a.compareTo(b) > 0 ? a : b);
+                });
+        return found;
+    }
+
+    /**
+     * When the newest record up to and with this position was written; empty when there is none. Times and positions follow each
+     * other but for what was written at the same moment, so the last {@value #SAME_MOMENT} are looked at.
+     */
+    public Optional<Instant> newestUpTo(AuditPosition position) {
+        return Optional.ofNullable(jdbc.queryForObject(
+                        """
+                        SELECT max(ts) FROM (SELECT ts FROM audit_event WHERE (pos_txid, pos_seq) <= (?::text::xid8, ?)
+                                             ORDER BY pos_txid DESC, pos_seq DESC LIMIT ?) last""", Timestamp.class, Long.toString(position.txid()), position.seq(), SAME_MOMENT))
+                .map(Timestamp::toInstant);
     }
 
     /** When the record at this position was written; empty when there is none, or none any more. */

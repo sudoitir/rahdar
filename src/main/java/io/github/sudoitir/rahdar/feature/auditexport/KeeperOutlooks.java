@@ -1,10 +1,11 @@
 package io.github.sudoitir.rahdar.feature.auditexport;
 
+import io.github.sudoitir.rahdar.feature.auditexport.IncomingChain.Compared;
 import io.github.sudoitir.rahdar.feature.auditexport.wire.DestinationAddresses;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Destination;
-import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Hold;
 import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Keeping;
+import io.github.sudoitir.rahdar.kernel.audit.AuditPosition;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditAccessLoss;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditChainReplaced;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditDestinationAfter;
@@ -14,22 +15,27 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditOutlook;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditPolicyChange;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditRoleGain;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFeedPermissions;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers.HandOver;
-import io.github.sudoitir.rahdar.kernel.auditfeed.AuditKeepers;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditOutlooks;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditOutlooks.Answers;
 import io.github.sudoitir.rahdar.kernel.auditfeed.KeeperUnavailableException;
 import io.github.sudoitir.rahdar.kernel.gate.ApprovalProviderRegistry;
 import io.github.sudoitir.rahdar.kernel.gate.PolicyOperationTypes;
 import io.github.sudoitir.rahdar.kernel.gate.SeenState;
+import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import io.github.sudoitir.rahdar.kernel.lifecycle.DatabaseLimit;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleRegistry;
-import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry;
-import io.github.sudoitir.rahdar.kernel.replica.ReplicaRegistry.Replica;
 import io.github.sudoitir.rahdar.kernel.security.PluginGrants;
 import io.github.sudoitir.rahdar.kernel.security.RolePermissionCopies;
 import java.net.URI;
+import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -50,8 +56,9 @@ class KeeperOutlooks {
 
     private static final String WAS_OFF = "It is off in the plugin.";
 
+    private final AuditOutlooks parts;
     private final AuditHandOvers handOvers;
-    private final AuditKeepers keepers;
+    private final AuditFollowers followers;
     private final ChainStore chain;
     private final IncomingChain incoming;
     private final DestinationStore destinations;
@@ -59,91 +66,27 @@ class KeeperOutlooks {
     private final VerificationStore verifications;
     private final LifecycleRegistry stores;
     private final DatabaseLimit limit;
-    private final ReplicaRegistry replicas;
     private final RolePermissionCopies roles;
     private final PluginGrants grants;
     private final ApprovalProviderRegistry providers;
     private final PolicyOperationTypes policies;
-
-    /** What an approval is for. How far the copy is and how many entries there are goes on moving. */
-    private record Pinned(
-            String pluginId,
-            AuditEffect effect,
-            boolean running,
-            List<PinnedDestination> destinations,
-            boolean replaces,
-            List<AuditRoleGain> gains,
-            List<AuditPolicyChange> policies,
-            List<String> notCarried) {}
-
-    private record PinnedDestination(String id, String name, String address, boolean paused, boolean losesSome) {}
-
-    /** What the plugin says, asked once. */
-    record Answers(Keeping keeping, List<Hold> holds, List<Destination> destinations) {
-
-        int activeHolds() {
-            return (int) holds.stream().filter(h -> h.releasedAt() == null).count();
-        }
-    }
-
-    Answers ask(String pluginId) {
-        return new Answers(
-                keepers.ask(pluginId, "chain", AuditKeeper::keeping),
-                keepers.ask(pluginId, "holds", AuditKeeper::holds),
-                keepers.ask(pluginId, "destinations", AuditKeeper::destinations));
-    }
-
-    /** What follows when {@code pluginId} stops, or empty when that is not about the audit trail. */
-    Optional<AuditOutlook> whenStopped(String pluginId, boolean uninstall) {
-        Optional<HandOver> handOver = handOvers.find(pluginId);
-        if (handOver.filter(HandOver::done).isPresent()) {
-            return Optional.empty();
-        }
-        boolean running = keepers.isRunning(pluginId);
-        if (running && handOver.isPresent()) {
-            return Optional.of(switching(pluginId, handOver));
-        }
-        if (!uninstall) {
-            return running || handOver.isPresent()
-                    ? Optional.of(bare(pluginId, AuditEffect.PAUSE, running, handOver, null))
-                    : Optional.empty();
-        }
-        if (running) {
-            return Optional.of(ending(pluginId));
-        }
-        // What does not run cannot say what it holds. One that runs but cannot hand over ends its holds, as it always
-        // did.
-        boolean mayHold = handOvers
-                .installed(pluginId)
-                .filter(plugin -> plugin.holdsRecords() && !plugin.active())
-                .isPresent();
-        return mayHold || handOver.isPresent()
-                ? Optional.of(bare(pluginId, AuditEffect.KEEP_HOLDS, false, handOver, null))
-                : Optional.empty();
-    }
-
-    private AuditOutlook ending(String pluginId) {
-        try {
-            Answers answers = ask(pluginId);
-            return bare(pluginId, AuditEffect.KEEP_HOLDS, true, Optional.empty(), answers);
-        } catch (KeeperUnavailableException _) {
-            return bare(pluginId, AuditEffect.KEEP_HOLDS, false, Optional.empty(), null);
-        }
-    }
+    private final Clock clock;
 
     /** The whole of it, also before the hand-over was started. */
     AuditOutlook switching(String pluginId, Optional<HandOver> handOver) {
         Answers answers;
         try {
-            answers = ask(pluginId);
+            answers = parts.ask(pluginId);
         } catch (KeeperUnavailableException e) {
-            AuditOutlook unknown = bare(pluginId, AuditEffect.SWITCH, true, handOver, null);
-            return withObstacles(unknown, List.of(new AuditObstacle("plugin-unavailable", e.getMessage())));
+            AuditOutlook unknown = parts.bare(pluginId, AuditEffect.SWITCH, true, handOver, null);
+            return AuditOutlooks.withObstacles(
+                    unknown, List.of(new AuditObstacle("plugin-unavailable", e.getMessage())));
         }
         return switching(pluginId, handOver, answers);
     }
 
-    private AuditOutlook switching(String pluginId, Optional<HandOver> handOver, Answers answers) {
+    /** The same from what the plugin said, which a switch asks while it stands still. */
+    AuditOutlook switching(String pluginId, Optional<HandOver> handOver, Answers answers) {
         Keeping keeping = answers.keeping();
         List<AuditObstacle> obstacles = new ArrayList<>();
         long first = handOver.map(HandOver::firstSeq).orElse(keeping.chain().firstSeq());
@@ -156,6 +99,7 @@ class KeeperOutlooks {
                 .filter(type -> !policies.knows(type))
                 .forEach(type -> obstacles.add(new AuditObstacle(
                         "unknown-operation", "The plugin names the operation \"" + type + "\", which there is not.")));
+        repeatedNames(answers.destinations(), obstacles);
         inTheWay(keeping, handOver, obstacles);
         handOver.ifPresentOrElse(h -> behind(h, keeping, obstacles), () -> room(keeping, obstacles));
         ChainState own = chain.state();
@@ -175,7 +119,11 @@ class KeeperOutlooks {
                 gains,
                 losses(pluginId),
                 policies.plan(successors(keeping)).stream()
-                        .map(e -> new AuditPolicyChange(e.policyId(), e.policy(), e.added()))
+                        .map(e -> new AuditPolicyChange(
+                                e.policyId(),
+                                e.policy(),
+                                e.added(),
+                                e.traits().stream().map(Trait::name).toList()))
                         .toList(),
                 keeping.operationTypes().isEmpty()
                         ? null
@@ -186,7 +134,9 @@ class KeeperOutlooks {
                 keeping.notCarried(),
                 List.copyOf(obstacles),
                 "");
-        return pinned(outlook);
+        return AuditOutlooks.pinned(
+                outlook,
+                answers.destinations().stream().map(KeeperOutlooks::pinned).toList());
     }
 
     static Map<String, Set<String>> successors(Keeping keeping) {
@@ -302,10 +252,31 @@ class KeeperOutlooks {
         }
     }
 
+    private static void repeatedNames(List<Destination> all, List<AuditObstacle> obstacles) {
+        Set<String> names = new HashSet<>();
+        all.stream()
+                .map(Destination::name)
+                .filter(name -> name != null && !names.add(name))
+                .distinct()
+                .forEach(name -> obstacles.add(new AuditObstacle(
+                        "destination-refused",
+                        "Two destinations have the name \"" + name
+                                + "\", and here a name is taken once. Rename one in the" + " plugin.")));
+    }
+
+    /** All that decides how a destination is spoken to besides its address. What is refused is not taken at all. */
+    private static String pinned(Destination d) {
+        try {
+            return d.kind() + " " + SeenState.key(settings(d).withoutPath());
+        } catch (IllegalArgumentException _) {
+            return d.kind().name();
+        }
+    }
+
     // ---- what is in the way --------------------------------------------------------------------------
 
     private void inTheWay(Keeping keeping, Optional<HandOver> handOver, List<AuditObstacle> obstacles) {
-        olderReplicas().ifPresent(obstacles::add);
+        parts.olderReplicas().ifPresent(obstacles::add);
         if (destinations.count() > 0) {
             obstacles.add(new AuditObstacle(
                     "destinations-here",
@@ -337,22 +308,6 @@ class KeeperOutlooks {
                         "The plugin \"" + other.pluginId() + "\" is handing over. Only one can at a time.")));
     }
 
-    /** One that joins later does no harm: it does not know the copy, and after the switch the chain is where it looks. */
-    Optional<AuditObstacle> olderReplicas() {
-        List<Replica> older = replicas.without(ReplicaRegistry.AUDIT_HAND_OVER);
-        return older.isEmpty()
-                ? Optional.empty()
-                : Optional.of(new AuditObstacle(
-                        "releases-differ",
-                        "An older release still runs ("
-                                + older.stream()
-                                        .map(r -> r.version() + " on " + r.host())
-                                        .distinct()
-                                        .sorted()
-                                        .collect(Collectors.joining(", "))
-                                + "). Finish the upgrade first."));
-    }
-
     private void behind(HandOver handOver, Keeping keeping, List<AuditObstacle> obstacles) {
         if (handOver.problem() != null) {
             obstacles.add(new AuditObstacle("copy-stopped", handOver.problem()));
@@ -363,17 +318,47 @@ class KeeperOutlooks {
                     "not-copied-yet", "%,d entries of the plugin's chain are still to be copied.".formatted(left)));
             return;
         }
-        Long missing = incoming.compare(handOver.comparedSeq(), LAST_PART).missing();
-        if (missing != null) {
-            obstacles.add(missing(missing));
+        Compared compared = incoming.compare(handOver.comparedSeq(), LAST_PART, left <= 0);
+        if (compared.missing() != null) {
+            obstacles.add(new AuditObstacle(
+                    "chain-not-covered",
+                    "The audit chain here has a record that the plugin's does not have and that is gone from the audit trail"
+                            + " (entry " + compared.missing() + "), so the plugin's cannot take its place."));
+        } else if (compared.more()) {
+            obstacles.add(new AuditObstacle(
+                    "not-copied-yet",
+                    "%,d or more entries of the audit chain here are not compared with the plugin's yet, or the plugin is that far behind the audit trail."
+                            .formatted(LAST_PART)));
         }
+        tooYoung(handOver).ifPresent(obstacles::add);
     }
 
-    static AuditObstacle missing(long entry) {
-        return new AuditObstacle(
-                "chain-not-covered",
-                "The audit chain here has a record that the plugin's does not have (entry " + entry
-                        + "), so the plugin's cannot take its place.");
+    /**
+     * A verification takes the time from which on a chain has records as the reason why older ones have no entry, but only when that
+     * is as long ago as retention may remove entries. Otherwise whoever deletes entries could say the same.
+     */
+    private Optional<AuditObstacle> tooYoung(HandOver handOver) {
+        Instant now = clock.instant();
+        return recordsFrom(handOver)
+                .filter(from -> followers.newestUpTo(handOver.purged()).isPresent()
+                        && !AuditFollowers.canName(from, ChainRetention.LEAST, now, now))
+                .map(from -> new AuditObstacle(
+                        "chain-too-young",
+                        "The plugin's chain begins at " + from
+                                + ". Older audit records have no entry in it and would look"
+                                + " as if their entries had been removed. That is no longer so "
+                                + ChainRetention.LEAST.toDays() + " days after that time."));
+    }
+
+    /** From when on the copy has every record of the trail; empty when it has all there are. */
+    Optional<Instant> recordsFrom(HandOver handOver) {
+        if (handOver.firstSeq() == 1 && handOver.purged().equals(AuditPosition.START)) {
+            return Optional.empty();
+        }
+        // A record can have been written a moment later than one that is behind it in the trail.
+        return Stream.of(incoming.beginning(), followers.newestUpTo(handOver.purged()))
+                .flatMap(Optional::stream)
+                .max(Comparator.naturalOrder());
     }
 
     private void room(Keeping keeping, List<AuditObstacle> obstacles) {
@@ -389,86 +374,5 @@ class KeeperOutlooks {
                                     .formatted(DatabaseLimit.WARN_PERCENT)
                             + " or raise the limit."));
         }
-    }
-
-    // ---- the rest ------------------------------------------------------------------------------------
-
-    /** @param answers null when the plugin could not be asked, or did not have to be */
-    private AuditOutlook bare(
-            String pluginId, AuditEffect effect, boolean running, Optional<HandOver> handOver, Answers answers) {
-        List<AuditObstacle> obstacles =
-                effect == AuditEffect.KEEP_HOLDS ? olderReplicas().stream().toList() : List.of();
-        AuditOutlook outlook = new AuditOutlook(
-                pluginId,
-                effect,
-                running,
-                handOver.map(HandOver::startedAt).orElse(null),
-                answers == null
-                        ? 0
-                        : answers.keeping().chain().headSeq()
-                                - answers.keeping().chain().firstSeq()
-                                + 1,
-                handOver.map(h -> h.copiedSeq() - h.firstSeq() + 1).orElse(0L),
-                null,
-                answers == null ? null : answers.activeHolds(),
-                answers == null
-                        ? List.of()
-                        : answers.destinations().stream()
-                                .map(d -> new AuditDestinationAfter(d.id(), d.name(), "", true, null, 0, 0, false))
-                                .toList(),
-                null,
-                List.of(),
-                List.of(),
-                List.of(),
-                null,
-                answers == null ? List.of() : answers.keeping().alertChannels(),
-                answers == null ? List.of() : answers.keeping().notCarried(),
-                obstacles,
-                "");
-        return pinned(outlook);
-    }
-
-    static AuditOutlook withObstacles(AuditOutlook o, List<AuditObstacle> obstacles) {
-        return copy(o, obstacles, o.follows());
-    }
-
-    private static AuditOutlook pinned(AuditOutlook o) {
-        return copy(
-                o,
-                o.obstacles(),
-                SeenState.key(new Pinned(
-                        o.pluginId(),
-                        o.effect(),
-                        o.running(),
-                        o.destinations().stream()
-                                .map(d -> new PinnedDestination(
-                                        d.id().toString(), d.name(), d.address(), d.paused(), d.lost() > 0))
-                                .toList(),
-                        o.replaces() != null,
-                        o.gains(),
-                        o.policies(),
-                        o.notCarried())));
-    }
-
-    private static AuditOutlook copy(AuditOutlook o, List<AuditObstacle> obstacles, String follows) {
-        return new AuditOutlook(
-                o.pluginId(),
-                o.effect(),
-                o.running(),
-                o.startedAt(),
-                o.chainEntries(),
-                o.copied(),
-                o.bytes(),
-                o.activeHolds(),
-                o.destinations(),
-                o.replaces(),
-                o.gains(),
-                o.losses(),
-                o.policies(),
-                o.policiesElsewhere(),
-                o.alertChannels(),
-                o.notCarried(),
-                obstacles,
-                follows);
     }
 }

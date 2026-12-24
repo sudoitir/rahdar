@@ -52,7 +52,16 @@ final class AuditRows {
             list(
                     rows,
                     "Policy also holds",
-                    outlook.policies().stream().map(p -> p.policy() + ": " + String.join(", ", p.added())));
+                    outlook.policies().stream()
+                            .filter(p -> !p.added().isEmpty())
+                            .map(p -> p.policy() + ": " + String.join(", ", p.added())));
+            list(
+                    rows,
+                    "Policy may not hold",
+                    outlook.policies().stream()
+                            .filter(p -> !p.onlyWith().isEmpty())
+                            .map(p -> p.policy() + ": only a change with the trait "
+                                    + String.join(" or ", p.onlyWith())));
             if (outlook.policiesElsewhere() != null) {
                 rows.add(DisplayRow.of(
                         "Not held any more",

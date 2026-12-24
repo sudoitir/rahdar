@@ -60,10 +60,16 @@ public interface AuditSwitch {
             @Schema(requiredMode = REQUIRED) boolean token,
             @Schema(requiredMode = REQUIRED) List<String> permissions) {}
 
+    /**
+     * @param added the operations that the policy names from then on
+     * @param onlyWith the traits of which a change needs one for the policy to hold it; the new operations can have other ones
+     *     than the plugin's had. Empty when it holds any
+     */
     record AuditPolicyChange(
             @Schema(requiredMode = REQUIRED) UUID policyId,
             @Schema(requiredMode = REQUIRED) String policy,
-            @Schema(requiredMode = REQUIRED) List<String> added) {}
+            @Schema(requiredMode = REQUIRED) List<String> added,
+            @Schema(requiredMode = REQUIRED) List<String> onlyWith) {}
 
     record AuditObstacle(
             @Schema(requiredMode = REQUIRED) String code,
@@ -136,7 +142,4 @@ public interface AuditSwitch {
 
     /** Refuses to start a plugin whose chain the product goes on with: two chains would give out the same numbers. */
     void requireMayStart(String pluginId);
-
-    /** The plugin's data is gone, so it may start anew. */
-    void purged(String pluginId);
 }

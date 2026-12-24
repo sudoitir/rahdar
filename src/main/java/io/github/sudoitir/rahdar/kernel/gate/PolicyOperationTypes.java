@@ -13,10 +13,19 @@ import java.util.UUID;
  */
 public interface PolicyOperationTypes {
 
-    /** A policy and the types it gets. The ones it has stay. */
-    record Extension(UUID policyId, String policy, List<String> added) {}
+    /**
+     * A policy that holds one of the operations.
+     *
+     * @param added the types it gets besides the ones it has; empty when it holds the new ones already
+     * @param traits of which a change needs one for the policy to hold it; empty when it holds any
+     */
+    record Extension(UUID policyId, String policy, List<String> added, List<Trait> traits) {}
 
-    /** @param successors for each operation type what is held as well from then on */
+    /**
+     * Every policy that gets a type, or that may not hold the new operations because it asks for a trait.
+     *
+     * @param successors for each operation type what is held as well from then on
+     */
     List<Extension> plan(Map<String, Set<String>> successors);
 
     /** {@link #plan}, written as new versions in the caller's transaction, which holds access changes still. */
