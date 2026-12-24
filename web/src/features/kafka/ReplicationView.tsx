@@ -3,6 +3,8 @@ import { Button, TextInput } from '@mantine/core';
 import { useDebouncedCallback } from '@mantine/hooks';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { ApiError } from '../../kernel/api/request.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
@@ -74,7 +76,7 @@ export function ReplicationView() {
       </Page>
     );
   }
-  if (list.isError) {
+  if (unreadable(list) || (list.isError && isKafkaAclRefusal(list.error))) {
     return (
       <Page>
         <PageHeader title="Replication" />
@@ -157,6 +159,7 @@ export function ReplicationView() {
         title="Replication"
         description="Partitions that are under-replicated, offline or off their preferred leader."
       />
+      <NotRefreshed query={list} />
       <Toolbar
         label="Replication filter"
         start={

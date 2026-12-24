@@ -1,3 +1,5 @@
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import type { ResourceRef } from '../../kernel/api/resourceId.ts';
 import { useMemo } from 'react';
 import { Stack, Text } from '@mantine/core';
@@ -181,17 +183,20 @@ export function NodeSplitPanels({
     Math.max(15_000, spec.stepMs),
   );
 
-  if (metrics.isError) {
+  if (unreadable(metrics)) {
     return <ErrorState error={metrics.error} variant="inline" onRetry={() => void metrics.refetch()} />;
   }
   if (!metrics.data) return <LoadingState label="Loading history per node" blockSize="17rem" />;
   return (
-    <NodeSplitCharts
-      response={metrics.data}
-      range={range}
-      from={from}
-      to={to}
-      syncId={`flow-split-${clusterId}-${subscriptionName}`}
-    />
+    <>
+      <NotRefreshed query={metrics} />
+      <NodeSplitCharts
+        response={metrics.data}
+        range={range}
+        from={from}
+        to={to}
+        syncId={`flow-split-${clusterId}-${subscriptionName}`}
+      />
+    </>
   );
 }

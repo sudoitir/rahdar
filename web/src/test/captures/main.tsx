@@ -13,7 +13,7 @@ import { noticesAnswer } from './notices.ts';
 import { pluginsAnswer } from './plugins.ts';
 import { quietAnswer } from './quiet.ts';
 import { NEVER, Refusal } from './refusal.ts';
-import { SCREENS, type ScreenName } from './screens.ts';
+import { NOW_ISO, SCREENS, type ScreenName } from './screens.ts';
 import { SilentEventSource } from './stream.ts';
 
 /**
@@ -71,6 +71,8 @@ function answerTo(method: string, url: URL): unknown {
   if (shown === 'integrity') own = integrityAnswer(state, method, url);
   if (shown === 'approval-plugin') own = pluginsAnswer(state, method, url);
   if (shown === 'approval-notices') own = noticesAnswer(state, method, url);
+  // The one write a state makes: what no consumers mean for a queue, whose toast offers Undo.
+  if (method === 'PUT' && url.pathname.endsWith('/quiet-mark')) own = { quietUpTo: 1000, by: 'you', at: NOW_ISO };
   return own ?? (method === 'GET' ? respond(url) : undefined);
 }
 

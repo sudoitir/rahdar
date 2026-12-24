@@ -6,7 +6,7 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { heldOf } from '../../ui/held.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
-import { useAcceptRisk, type SetupFindingView } from './api.ts';
+import { useAcceptRisk, useRevokeRisk, type SetupFindingView } from './api.ts';
 
 const ACCEPT: ActionVerb = { verb: 'Accept', past: 'Accepted', progressive: 'Accepting' };
 
@@ -50,6 +50,7 @@ function Form({
   onClose: () => void;
 }>) {
   const accept = useAcceptRisk(clusterId);
+  const revoke = useRevokeRisk(clusterId);
   const form = useForm({
     initialValues: { reason: '', expiry: '30' },
     validateInputOnBlur: true,
@@ -63,7 +64,11 @@ function Form({
       { code: finding.code, subject: finding.subject, reason: reason.trim(), expiresAt },
       {
         onSuccess: () => {
-          notify.succeeded({ action: ACCEPT, subject: `${finding.code} as a known risk` });
+          notify.undoable({
+            message: `Accepted ${finding.code} as a known risk`,
+            subject: `the finding ${finding.code}`,
+            onUndo: () => revoke.mutateAsync({ code: finding.code, subject: finding.subject }),
+          });
           onClose();
         },
         onError: (error) => {

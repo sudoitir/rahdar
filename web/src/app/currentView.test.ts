@@ -36,24 +36,40 @@ describe('matchView (ADR-0109)', () => {
 });
 
 describe('sameViewOn', () => {
-  it('opens the same view on another cluster, without its search', () => {
-    expect(sameViewOn('c2', matchView('/clusters/c1/subscriptions', FEATURES))).toBe('/clusters/c2/subscriptions');
+  const on = (path: string) => matchView(path, FEATURES);
+
+  it('keeps the view, its filter, sort and time, and drops what names something of the cluster left behind', () => {
+    const search = { q: 'orders', sort: '-depth', subscription: 'artemis.queue/orders', page: 3 };
+    expect(sameViewOn('c2', on('/clusters/c1/subscriptions'), search)).toEqual({
+      to: '/clusters/c2/subscriptions',
+      search: { q: 'orders', sort: '-depth' },
+    });
+    expect(sameViewOn('c2', on('/clusters/c1/metrics'), { range: '24h', subject: 'orders' }).search).toEqual({
+      range: '24h',
+    });
   });
 
-  it('keeps a view only on a cluster whose ledger can do its feature', () => {
-    const view = matchView('/clusters/c1/artemis/configuration', FEATURES);
-    expect(sameViewOn('c2', view, { 'artemis.configuration': 'AVAILABLE' })).toBe('/clusters/c2/artemis/configuration');
-    expect(sameViewOn('c2', view, { 'artemis.configuration': 'NOT_APPLICABLE' })).toBe('/clusters/c2');
-    // A cluster that has not said anything about it is not told it cannot.
-    expect(sameViewOn('c2', view, {})).toBe('/clusters/c2/artemis/configuration');
+  it('drops the search of a page below the view: it is not the view that reads it', () => {
+    expect(sameViewOn('c2', on('/clusters/c1/subscriptions/orders/messages'), { q: 'x', sort: 'y' })).toEqual({
+      to: '/clusters/c2/subscriptions',
+      search: {},
+    });
   });
 
-  it('keeps the Overview as the cluster address, with no trailing slash', () => {
-    expect(sameViewOn('c2', matchView('/clusters/c1', FEATURES))).toBe('/clusters/c2');
+  it("goes to the cluster's landing page when it cannot do the view's feature", () => {
+    const view = on('/clusters/c1/artemis/configuration');
+    const kept = { to: '/clusters/c2/artemis/configuration', search: { tab: 'diverts' } };
+    const landing = { to: '/clusters/c2', search: {} };
+    const search = { tab: 'diverts', item: 'x' };
+    expect(sameViewOn('c2', view, search, { 'artemis.configuration': 'AVAILABLE' })).toEqual(kept);
+    expect(sameViewOn('c2', view, search, { 'artemis.configuration': 'NOT_APPLICABLE' })).toEqual(landing);
+    // Not known yet is not "cannot".
+    expect(sameViewOn('c2', view, search, {})).toEqual(kept);
   });
 
-  it("opens the cluster's landing page when there is no view to keep", () => {
-    expect(sameViewOn('c2', null)).toBe('/clusters/c2');
+  it('goes to the landing page from the Overview and from outside any cluster', () => {
+    expect(sameViewOn('c2', on('/clusters/c1'), {})).toEqual({ to: '/clusters/c2', search: {} });
+    expect(sameViewOn('c2', null, { q: 'orders' })).toEqual({ to: '/clusters/c2', search: {} });
   });
 });
 

@@ -175,7 +175,7 @@ describe('CommandPalette', () => {
     await user.click(action);
 
     // Already on the Topology view, so the other cluster opens on the same view.
-    expect(navigate).toHaveBeenCalledWith({ to: '/clusters/c1/topology' });
+    expect(navigate).toHaveBeenCalledWith({ to: '/clusters/c1/topology', search: {} });
   });
 
   it('searches subscriptions only once the palette is open and two characters are typed, and opens the subscription', async () => {

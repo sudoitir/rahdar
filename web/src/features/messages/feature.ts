@@ -110,6 +110,7 @@ export const messagesFeature = defineFeature({
       label: 'Dead letters',
       icon: IconAlertTriangle,
       path: 'dead-letters',
+      keeps: ['source'],
       feature: FEATURE.deadLetters,
       hotkey: 'd',
       permission: 'message:read',

@@ -1,3 +1,5 @@
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 import type { ResourceRef } from '../../kernel/api/resourceId.ts';
 import { Stack, Text } from '@mantine/core';
@@ -38,7 +40,8 @@ function Members({ placements }: Readonly<{ placements: Placement[] }>) {
 
 function Panel({ clusterId, subscription }: Readonly<{ clusterId: string; subscription: ResourceRef }>) {
   const queue = useQueueAttributes(clusterId, subscription.id);
-  if (queue.isError) return <ErrorState variant="inline" error={queue.error} onRetry={() => void queue.refetch()} />;
+  if (unreadable(queue))
+    return <ErrorState variant="inline" error={queue.error} onRetry={() => void queue.refetch()} />;
   if (!queue.data) return <LoadingState label="Loading the queue" blockSize="6rem" />;
   const attrs = queue.data.nativeAttributes ?? {};
   const type = TYPE_OF_KIND[subscription.kind];
@@ -61,6 +64,7 @@ function Panel({ clusterId, subscription }: Readonly<{ clusterId: string; subscr
   ];
   return (
     <Stack gap="md">
+      <NotRefreshed query={queue} />
       <DescriptionList label="Queue" columns={1} items={items} />
       {placements.length > 0 ? (
         <Section title="Members">

@@ -1,6 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Button, Group, NumberInput, Stack, Text, TextInput } from '@mantine/core';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { useClusterFeature } from '../../kernel/shell/useClusterFeature.ts';
@@ -454,7 +456,7 @@ export function Reassignments({ clusterId }: Readonly<{ clusterId: string }>) {
   let body;
   if (!loading && read === 'none') {
     body = <ErrorState error={new ApiError(403, { title: 'Forbidden', permission: 'destination:read' })} />;
-  } else if (query.isError) {
+  } else if (unreadable(query)) {
     body = <ErrorState error={query.error} onRetry={() => void query.refetch()} />;
   } else if (!query.data) {
     body = <LoadingState label="Loading replica moves" blockSize="6rem" />;
@@ -482,6 +484,7 @@ export function Reassignments({ clusterId }: Readonly<{ clusterId: string }>) {
   }
   return (
     <Section title="Replica moves in progress">
+      {unreadable(query) ? null : <NotRefreshed query={query} />}
       {body}
       {cancelling ? <CancelDialog clusterId={clusterId} row={cancelling} onClose={() => setCancelling(null)} /> : null}
     </Section>

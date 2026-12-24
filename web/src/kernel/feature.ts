@@ -98,6 +98,11 @@ export interface NavContribution {
    * and says why; the server enforces it regardless.
    */
   permission?: string;
+  /**
+   * The values of the view's search that mean the same on any cluster: a filter, the sort, the time. Switching cluster
+   * keeps these and drops the rest, such as the open row, which names something of the cluster left behind.
+   */
+  keeps?: readonly string[];
   /** Shown after the label, such as a count of what needs attention. */
   Badge?: ComponentType<{ clusterId: string }>;
   /**

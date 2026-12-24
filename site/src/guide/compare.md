@@ -1,6 +1,6 @@
 ---
 title: "Compared with other consoles"
-seoTitle: "Compared with Kafbat UI, AKHQ and RabbitMQ Management | Rahdar"
+seoTitle: "Kafbat UI, AKHQ and RabbitMQ management compared | Rahdar"
 description: "When Rahdar fits better than Kafbat UI, AKHQ or the RabbitMQ management UI, and when one of them is the better choice."
 ---
 

@@ -26,6 +26,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
 import org.junit.jupiter.api.Test;
+import org.springframework.context.ApplicationEventPublisher;
 
 /** An audit row begun before a broker call is finished whatever the call throws, so none is left open. */
 class RabbitMqAuditClosureTest {
@@ -37,7 +38,8 @@ class RabbitMqAuditClosureTest {
     private final AuditService audit = mock(AuditService.class);
     private final RabbitMqOps ops = mock(RabbitMqOps.class);
     private final OperationGate gate = mock(OperationGate.class);
-    private final RabbitMqChanges changes = new RabbitMqChanges(ops, gate, audit, mock(ActorResolver.class));
+    private final RabbitMqChanges changes =
+            new RabbitMqChanges(ops, gate, audit, mock(ActorResolver.class), mock(ApplicationEventPublisher.class));
 
     RabbitMqAuditClosureTest() {
         when(gate.run(any(), any())).thenAnswer(call -> ((Supplier<?>) call.getArgument(1)).get());

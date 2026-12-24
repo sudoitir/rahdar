@@ -12,7 +12,7 @@ import {
   IconRefresh,
   IconSelector,
 } from '@tabler/icons-react';
-import { useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { sameViewOn, useCurrentView } from '../../kernel/nav/currentView.ts';
@@ -166,6 +166,7 @@ export function ClusterSwitcher() {
   const clusters = useClusters();
   const environments = useEnvironments();
   const view = useCurrentView();
+  const location = useLocation();
   const titleParts = useTitleParts();
   // From the estate, a cluster opens where the operator last left it.
   const place = useLastPlace();
@@ -284,7 +285,8 @@ export function ClusterSwitcher() {
     else if (!view && place?.clusterId === value) void navigate({ to: place.to, search: place.search as never });
     else {
       const target = all.find((c) => c.id === value);
-      void navigate({ to: sameViewOn(value, view, target?.features) });
+      const { to, search } = sameViewOn(value, view, location.search, target?.features);
+      void navigate({ to, search: search as never });
     }
   }
 
