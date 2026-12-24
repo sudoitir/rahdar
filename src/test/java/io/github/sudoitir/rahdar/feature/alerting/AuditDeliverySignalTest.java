@@ -58,6 +58,15 @@ class AuditDeliverySignalTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void aReceiverWithATitleIsKnownByIt() {
+        jdbc.update("UPDATE audit_receiver SET title = ? WHERE plugin_id = ?", "Title of " + receiver, receiver);
+
+        assertThat(signal.evaluate().universe())
+                .contains("Title of " + receiver)
+                .doesNotContain(receiver);
+    }
+
+    @Test
     void aReceiverBehindByLessThanTheAlertAgeIsNotActive() {
         caughtUp();
         event("1 minute");

@@ -1,0 +1,601 @@
+package io.github.sudoitir.rahdar.feature.auditexport;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.Request;
+import io.github.sudoitir.rahdar.feature.auditexport.AuditDestinations.Status;
+import io.github.sudoitir.rahdar.feature.auditexport.wire.SendException;
+import io.github.sudoitir.rahdar.feature.auditexport.wire.Sender;
+import io.github.sudoitir.rahdar.feature.auditexport.wire.WireEvent;
+import io.github.sudoitir.rahdar.feature.auditexport.wire.WireEvent.Kind;
+import io.github.sudoitir.rahdar.kernel.audit.AuditEvent;
+import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditDeliveryHealth;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
+import io.github.sudoitir.rahdar.kernel.security.Actor;
+import io.github.sudoitir.rahdar.support.AuditChainFixture;
+import io.github.sudoitir.rahdar.support.GateProbe;
+import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import java.time.Clock;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+import java.util.function.Predicate;
+import net.javacrumbs.shedlock.core.LockProvider;
+import org.assertj.core.api.ThrowableAssert.ThrowingCallable;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.transaction.PlatformTransactionManager;
+
+/**
+ * Destinations over the real chain: what they get, in which order, and what happens to what they do not take. This context
+ * and every other one that is cached run the real job, so the test holds the lease of each destination that is on.
+ */
+@ExtendWith(OutputCaptureExtension.class)
+class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
+
+    private static final String ACTION = "AUDIT_DESTINATION_TEST";
+    private static final String OWNER = "this-test";
+    private static final String TOKEN = "hec-token-that-nobody-sees";
+    private static final String PATH = "path-token-that-nobody-sees";
+    private static final String CONTENT = "name-that-is-in-a-record";
+
+    @Autowired
+    AuditDestinations destinations;
+
+    @Autowired
+    DestinationStore store;
+
+    @Autowired
+    AuditDestinationSealedStore sealed;
+
+    @Autowired
+    AuditChain chain;
+
+    @Autowired
+    ChainStore chainStore;
+
+    @Autowired
+    ChainWriter writer;
+
+    @Autowired
+    ChainRetention retention;
+
+    @Autowired
+    AuditFollowers followers;
+
+    @Autowired
+    AuditDeliveryHealth health;
+
+    @Autowired
+    AuditService audit;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    PlatformTransactionManager transactionManager;
+
+    @Autowired
+    LockProvider locks;
+
+    @Autowired
+    Clock clock;
+
+    /** Takes everything except what {@link #refuses} is true for, and then nothing of the batch. */
+    private final class Receiver implements Sender {
+
+        final List<WireEvent> got = new ArrayList<>();
+        final List<Integer> sizes = new ArrayList<>();
+        Predicate<WireEvent> refuses = _ -> false;
+        boolean gone;
+
+        @Override
+        public void send(List<WireEvent> batch) throws SendException {
+            sizes.add(batch.size());
+            if (gone) {
+                throw SendException.timeout();
+            }
+            if (batch.stream().anyMatch(refuses)) {
+                throw SendException.refused("The receiver answered 400.");
+            }
+            got.addAll(batch);
+        }
+
+        @Override
+        public void abort() {
+            // Nothing is open.
+        }
+
+        @Override
+        public void close() {
+            // Nothing is open.
+        }
+
+        List<Long> numbers() {
+            return got.stream().map(WireEvent::seq).toList();
+        }
+    }
+
+    private final Receiver receiver = new Receiver();
+    private AuditChainFixture fixture;
+    private GateProbe user;
+    private DestinationDelivery delivery;
+
+    @BeforeEach
+    void start() {
+        fixture = new AuditChainFixture(jdbc, locks);
+        user = new GateProbe(jdbc);
+        user.signIn(AuditExportPermissions.FORWARD);
+        DestinationSenders senders = mock(DestinationSenders.class);
+        when(senders.open(any())).thenReturn(receiver);
+        delivery = new DestinationDelivery(store, chainStore, followers, senders, transactionManager, clock);
+    }
+
+    @AfterEach
+    void clear() {
+        fixture.close();
+        jdbc.update("DELETE FROM audit_event WHERE action = ? OR target_type = 'AUDIT_DESTINATION'", ACTION);
+        SecurityContextHolder.clearContext();
+    }
+
+    private static Request splunk(String name, String url, String token) {
+        return new Request(
+                name,
+                AuditDestinationKind.SPLUNK_HEC,
+                false,
+                AuditDestinationSettingsTest.at(url),
+                token == null ? null : Map.of("token", token));
+    }
+
+    /** Off, because on it would be sent to by the job. */
+    private UUID created() {
+        UUID id = destinations
+                .create(splunk("splunk", "https://10.1.2.3:8088", TOKEN))
+                .destination()
+                .id();
+        // What it was added after is not for it, and is of no interest here.
+        fixture.skipTheTrail();
+        chainAll();
+        long head = chainStore.state().headSeq();
+        jdbc.update("UPDATE audit_destination SET cursor_seq = ? WHERE id = ?", head, id);
+        return id;
+    }
+
+    private AuditEvent record() {
+        return audit.begin(Actor.ofSystem(), ACTION, "TEST", CONTENT, null, null, Map.of("n", 1), false);
+    }
+
+    private void chainAll() {
+        while (writer.appendBatch()) {
+            // until all of it is chained
+        }
+    }
+
+    /** Adds records and returns the numbers of all entries that wait for the destination. */
+    private List<Long> waiting(UUID id, int records) {
+        for (int i = 0; i < records; i++) {
+            record();
+        }
+        chainAll();
+        return chainStore.after(destination(id).cursor(), Long.MAX_VALUE, 10_000).stream()
+                .map(ChainEntry::seq)
+                .toList();
+    }
+
+    private AuditDestination destination(UUID id) {
+        return store.find(id).orElseThrow();
+    }
+
+    private Status status(UUID id) {
+        return destinations.get(id);
+    }
+
+    /** One run of this test's own sender. */
+    private void run(UUID id) throws InterruptedException {
+        jdbc.update(
+                "UPDATE audit_destination SET lease_owner = ?, lease_until = now() + interval '1 hour', enabled = true"
+                        + " WHERE id = ?",
+                OWNER,
+                id);
+        try {
+            delivery.send(id, OWNER);
+        } finally {
+            jdbc.update("UPDATE audit_destination SET enabled = false WHERE id = ?", id);
+        }
+    }
+
+    private static void assertProblem(ThrowingCallable call, ProblemType type) {
+        assertThatThrownBy(call)
+                .isInstanceOfSatisfying(
+                        ConflictException.class, e -> assertThat(e.type()).isEqualTo(type));
+    }
+
+    // ---- changes -------------------------------------------------------------------------------------
+
+    @Test
+    void addingOneTurnsTheChainOnWhichThenStaysOn() {
+        UUID id = destinations
+                .create(splunk("splunk", "https://10.1.2.3:8088", TOKEN))
+                .destination()
+                .id();
+
+        assertThat(chainStore.state().running()).isTrue();
+        assertThat(user.recorded()).containsExactly("audit-destination.create SUCCEEDED");
+        user.signIn(AuditExportPermissions.CHAIN, AuditExportPermissions.FORWARD);
+        assertProblem(() -> chain.stop(), AuditExportProblems.AUDIT_CHAIN_NEEDED);
+
+        destinations.delete(id);
+
+        assertThat(followers.position(AuditDestinations.follower(id))).isEmpty();
+        chain.stop();
+        assertThat(chainStore.state().running()).isFalse();
+    }
+
+    @Test
+    void nobodyDoesAnythingWithoutThePermission() {
+        UUID id = created();
+        user.signIn(AuditExportPermissions.CHAIN);
+
+        for (ThrowingCallable call : List.<ThrowingCallable>of(
+                () -> destinations.list(),
+                () -> destinations.get(id),
+                () -> destinations.create(splunk("other", "https://10.1.2.3", TOKEN)),
+                () -> destinations.update(id, splunk("other", "https://10.1.2.3", TOKEN)),
+                () -> destinations.delete(id),
+                () -> destinations.skip(id, 1),
+                () -> destinations.test(id))) {
+            assertThatThrownBy(call).isInstanceOf(AccessDeniedException.class);
+        }
+    }
+
+    @Test
+    void secretsAreSealedAndNeitherThemNorThePathIsRecordedOrPrinted(CapturedOutput output) {
+        Request request = new Request(
+                "hook",
+                AuditDestinationKind.WEBHOOK,
+                false,
+                AuditDestinationSettingsTest.at("https://10.1.2.3/" + PATH),
+                Map.of("signingKey", TOKEN));
+
+        AuditDestination created = destinations.create(request).destination();
+
+        assertThat(created.credentialNames()).containsExactly("signingKey");
+        assertThat(created.hasPath()).isTrue();
+        assertThat(created.settings().url()).isEqualTo("https://10.1.2.3");
+        assertThat(store.secrets(created.id())).isEqualTo(Map.of("signingKey", TOKEN, "urlPath", "/" + PATH));
+        assertThat(jdbc.queryForObject(
+                        "SELECT row_to_json(d)::text FROM audit_destination d WHERE id = ?",
+                        String.class,
+                        created.id()))
+                .doesNotContain(TOKEN, PATH);
+        assertThat(created + " " + request).doesNotContain(TOKEN, PATH);
+        assertThat(jdbc.queryForList(
+                        "SELECT row_to_json(e)::text FROM audit_event e WHERE target_type = 'AUDIT_DESTINATION'",
+                        String.class))
+                .isNotEmpty()
+                .allSatisfy(row -> assertThat(row).contains("10.1.2.3:443").doesNotContain(TOKEN, PATH));
+        assertThat(jdbc.queryForList("SELECT row_to_json(o)::text FROM operation_run o", String.class))
+                .allSatisfy(row -> assertThat(row).doesNotContain(TOKEN, PATH));
+        assertThat(output.getAll()).doesNotContain(TOKEN, PATH);
+        assertThat(sealed.countBelow(Integer.MAX_VALUE)).isPositive();
+    }
+
+    @Test
+    void aStoredSecretDoesNotGoAlongToAnotherHostOrPort() {
+        UUID id = created();
+
+        for (String elsewhere : List.of("https://10.1.2.4:8088", "https://10.1.2.3:8089")) {
+            assertThatThrownBy(() -> destinations.update(id, splunk("splunk", elsewhere, null)))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageStartingWith("secrets: ");
+        }
+        destinations.update(id, splunk("renamed", "https://10.1.2.3:8088/collector", null));
+        assertThat(store.secrets(id)).containsEntry("token", TOKEN);
+
+        destinations.update(id, splunk("renamed", "https://10.1.2.4:8088/", "another-token"));
+        assertThat(store.secrets(id)).isEqualTo(Map.of("token", "another-token"));
+        assertThat(destination(id).name()).isEqualTo("renamed");
+    }
+
+    @Test
+    void thePathOfAnAddressIsKeptReplacedRemovedAndGivenAgainLikeASecret() {
+        UUID id = created();
+        String at = "https://10.1.2.3:8088";
+        destinations.update(id, splunk("splunk", at + "/" + PATH, null));
+        assertThat(store.secrets(id)).containsEntry("urlPath", "/" + PATH);
+
+        destinations.update(id, splunk("renamed", at, null));
+        assertThat(store.secrets(id))
+                .as("nothing was said about it")
+                .containsEntry("urlPath", "/" + PATH)
+                .containsEntry("token", TOKEN);
+
+        assertThatThrownBy(() -> destinations.update(id, splunk("renamed", "https://10.1.2.4:8088", "another-token")))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("settings.url: ")
+                .hasMessageNotContaining(PATH);
+        assertThatThrownBy(() -> destinations.update(id, splunk("renamed", "https://10.1.2.4:8088/other", null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("secrets: ");
+
+        destinations.update(id, splunk("renamed", at + "/", null));
+        assertThat(destination(id).hasPath()).isFalse();
+        assertThat(store.secrets(id)).isEqualTo(Map.of("token", TOKEN));
+    }
+
+    @Test
+    void noneIsAddedWhileAnOlderReleaseStillRuns() {
+        UUID older = UUID.randomUUID();
+        jdbc.update(
+                "INSERT INTO rahdar_replica (started_at, heartbeat_at, host, version, state, capabilities, id)"
+                        + " VALUES (now(), now(), 'old-host', '2026.12.24', 'draining', '{legal-holds}', ?)",
+                older);
+        try {
+            assertProblem(() -> created(), AuditExportProblems.AUDIT_DESTINATION_RELEASES_DIFFER);
+            assertThat(chainStore.state().running()).isFalse();
+        } finally {
+            jdbc.update("DELETE FROM rahdar_replica WHERE id = ?", older);
+        }
+        created();
+    }
+
+    @Test
+    void ofTwoWaysToSignInTheNewOneCounts() {
+        AuditDestinationSettings withKey = new AuditDestinationSettings(
+                null, null, null, null, null, "https://10.1.2.3:9200", "audit", null, null);
+        AuditDestinationSettings withUser = new AuditDestinationSettings(
+                null, null, null, null, null, "https://10.1.2.3:9200", "audit", "writer", null);
+        UUID id = destinations
+                .create(new Request("elastic", AuditDestinationKind.ELASTIC, false, withKey, Map.of("apiKey", TOKEN)))
+                .destination()
+                .id();
+
+        assertThatThrownBy(() -> destinations.update(
+                        id,
+                        new Request(
+                                "elastic",
+                                AuditDestinationKind.ELASTIC,
+                                false,
+                                withUser,
+                                Map.of("apiKey", TOKEN, "password", "pass"))))
+                .isInstanceOf(IllegalArgumentException.class);
+        destinations.update(
+                id, new Request("elastic", AuditDestinationKind.ELASTIC, false, withUser, Map.of("password", "pass")));
+
+        assertThat(store.secrets(id)).isEqualTo(Map.of("password", "pass"));
+    }
+
+    @Test
+    void anAddressOfThisMachineATakenNameAndAMissingSecretAreRefused() {
+        created();
+
+        assertThatThrownBy(() -> destinations.create(splunk("other", "https://127.0.0.1:8088", TOKEN)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("settings: ");
+        assertThatThrownBy(() -> destinations.create(splunk("other", "https://10.1.2.3:8088", null)))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageStartingWith("secrets.token: ");
+        assertProblem(
+                () -> destinations.create(splunk("splunk", "https://10.1.2.3:8088", TOKEN)),
+                AuditExportProblems.DUPLICATE_AUDIT_DESTINATION_NAME);
+    }
+
+    // ---- delivery ------------------------------------------------------------------------------------
+
+    @Test
+    void itGetsWhatIsRecordedFromThenOnInOrderAndOnce() throws Exception {
+        record();
+        UUID id = destinations
+                .create(splunk("splunk", "https://10.1.2.3:8088", TOKEN))
+                .destination()
+                .id();
+        chainAll();
+        run(id);
+        assertThat(receiver.got)
+                .as("nothing that was written before")
+                .noneMatch(e -> e.body().contains(ACTION));
+        assertThat(destination(id).cursor()).isEqualTo(chainStore.state().headSeq());
+        receiver.got.clear();
+
+        List<Long> waiting = waiting(id, 3);
+        run(id);
+
+        assertThat(receiver.numbers()).containsExactlyElementsOf(waiting);
+        assertThat(receiver.got.getFirst().hash()).isEqualTo(receiver.got.get(1).prevHash());
+        assertThat(status(id).delivery()).hasValueSatisfying(d -> {
+            assertThat(d.failures()).isZero();
+            assertThat(d.deliveredAt()).isNotNull();
+        });
+    }
+
+    @Test
+    void whatWasNotAcceptedIsSentAgainAsAWhole(CapturedOutput output) throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 3);
+        long before = destination(id).cursor();
+        receiver.gone = true;
+        run(id);
+
+        assertThat(destination(id).cursor()).isEqualTo(before);
+        assertThat(status(id).delivery()).hasValueSatisfying(d -> {
+            assertThat(d.failures()).isEqualTo(1);
+            assertThat(d.lastError()).startsWith("TIMEOUT entries ").doesNotContain(CONTENT);
+        });
+        assertThat(status(id).refusedEntry()).as("nobody refused anything").isNull();
+
+        receiver.gone = false;
+        run(id);
+
+        assertThat(receiver.numbers()).containsExactlyElementsOf(waiting);
+        assertThat(output.getAll()).doesNotContain(TOKEN, CONTENT);
+    }
+
+    @Test
+    void anEntryItAlwaysRefusesIsFoundAndCanBeLeftOut() throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 5);
+        long bad = waiting.get(2);
+        receiver.refuses = e -> e.seq() == bad;
+        run(id);
+        assertThat(status(id).refusedEntry()).as("one of several").isNull();
+        assertProblem(() -> destinations.skip(id, bad), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
+
+        // The batches grow again after the first, so it can take a few runs until it is alone.
+        for (int i = 0; i < 5 && status(id).refusedEntry() == null; i++) {
+            run(id);
+        }
+
+        assertThat(receiver.numbers()).containsExactlyElementsOf(waiting.subList(0, 2));
+        assertThat(status(id).refusedEntry()).isEqualTo(bad);
+        assertProblem(() -> destinations.skip(id, bad + 1), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
+
+        destinations.skip(id, bad);
+        run(id);
+
+        List<Long> expected = new ArrayList<>(waiting);
+        expected.set(2, 0L);
+        assertThat(receiver.numbers().subList(0, waiting.size())).containsExactlyElementsOf(expected);
+        assertThat(receiver.got.get(2).kind()).isEqualTo(Kind.GAP);
+        assertThat(receiver.got.get(2).body()).contains("Entry " + bad + " ").doesNotContain(CONTENT);
+        assertThat(jdbc.queryForObject(
+                        "SELECT params ->> 'entry' FROM audit_event WHERE action = 'SKIP_AUDIT_ENTRY'", String.class))
+                .isEqualTo(Long.toString(bad));
+        assertThat(user.recorded()).contains("audit-destination.skip SUCCEEDED");
+        assertProblem(() -> destinations.skip(id, bad), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
+    }
+
+    @Test
+    void onlyWhoHoldsTheLeaseMovesItAndAnotherTakesOverWithoutAGap() throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 2);
+        jdbc.update("UPDATE audit_destination SET enabled = true, lease_owner = 'crashed',"
+                + " lease_until = now() + interval '1 hour'");
+        long from = destination(id).cursor();
+
+        delivery.send(id, OWNER);
+        assertThat(store.claim(id, OWNER)).isFalse();
+        assertThat(store.renew(id, OWNER)).isFalse();
+        assertThat(store.advance(id, OWNER, from, from + 1)).isFalse();
+        assertThat(receiver.got).isEmpty();
+        assertThat(destination(id).cursor()).isEqualTo(from);
+
+        run(id); // as after the lease has ended
+        assertThat(receiver.numbers()).containsExactlyElementsOf(waiting);
+        assertThat(store.advance(id, "crashed", from, from + 1))
+                .as("the one that comes back")
+                .isFalse();
+    }
+
+    @Test
+    void oneThatIsOffGetsNothingAndIsWaitedFor() throws Exception {
+        UUID id = created();
+        waiting(id, 1);
+        jdbc.update("UPDATE audit_destination SET lease_owner = ?, lease_until = now() + interval '1 hour'", OWNER);
+
+        delivery.send(id, OWNER);
+
+        assertThat(receiver.got).isEmpty();
+        assertThat(status(id).delivery())
+                .hasValueSatisfying(d -> assertThat(d.waitingSince()).isNotNull());
+        assertThat(health.receivers()).anyMatch(r -> "Audit destination splunk".equals(r.subject()));
+    }
+
+    // ---- retention -----------------------------------------------------------------------------------
+
+    private void makeOld(String age) {
+        jdbc.update("UPDATE audit_chain_entry SET ts = now() - ?::interval", age);
+    }
+
+    @Test
+    void retentionWaitsForItAndTellsItWhatItRemovedInTheEnd() throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 3);
+        Instant cutoff = Instant.now().minusSeconds(8 * 86_400);
+        makeOld("20 days");
+
+        retention.purgeBatch(cutoff, 10_000);
+        assertThat(chainStore.state().firstSeq())
+                .as("what it has not received stays")
+                .isLessThanOrEqualTo(waiting.getFirst());
+
+        makeOld("40 days");
+        assertThat(retention.preview(cutoff).rows()).isPositive();
+        retention.purgeBatch(cutoff, 10_000);
+        assertThat(chainStore.state().firstSeq()).isEqualTo(waiting.getLast());
+        assertThat(health.receivers())
+                .filteredOn(r -> "Audit destination splunk".equals(r.subject()))
+                .singleElement()
+                .satisfies(r -> assertThat(r.behind()).isTrue());
+
+        run(id);
+
+        assertThat(receiver.numbers()).containsExactly(0L, waiting.getLast());
+        assertThat(receiver.got.getFirst().kind()).isEqualTo(Kind.GAP);
+        assertThat(followers.untold(AuditDestinations.follower(id))).isEmpty();
+    }
+
+    @Test
+    void anOlderInstanceNotesAGapThatIsNoneAndNobodyIsToldOfIt() throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 2);
+        jdbc.update(
+                "INSERT INTO audit_receiver_gap (count, first_ts, last_ts, plugin_id) VALUES (2, now(), now(), ?)",
+                "feature:" + AuditDestinations.follower(id));
+
+        run(id);
+
+        assertThat(receiver.numbers()).containsExactlyElementsOf(waiting);
+        assertThat(followers.untold(AuditDestinations.follower(id))).isEmpty();
+    }
+
+    @Test
+    void oneThatWasForgottenWhileTheFeatureWasOffIsWaitedForAgain() {
+        UUID id = created();
+        String follower = AuditDestinations.follower(id);
+        followers.unfollow(follower);
+
+        delivery.tick();
+
+        assertThat(followers.position(follower)).isPresent();
+        assertThat(health.receivers()).anyMatch(r -> "Audit destination splunk".equals(r.subject()));
+    }
+
+    // ---- the test ------------------------------------------------------------------------------------
+
+    @Test
+    void aTestThatDoesNotArriveIsRecordedWithItsReasonAlone() {
+        UUID id = created();
+        destinations.update(id, splunk("splunk", "https://10.1.2.3:8088/" + PATH, null));
+        // An address that was allowed when it was saved.
+        jdbc.update("UPDATE audit_destination SET settings = jsonb_set(settings, '{url}', '\"https://127.0.0.1:1\"')");
+
+        AuditDestinations.TestResult result = destinations.test(id);
+
+        assertThat(result.sent()).isFalse();
+        assertThat(result.reason()).isEqualTo("ADDRESS");
+        assertThat(result.message()).doesNotContain(PATH);
+        assertThat(jdbc.queryForObject(
+                        "SELECT outcome || ' ' || error FROM audit_event WHERE action = 'TEST_AUDIT_DESTINATION'",
+                        String.class))
+                .startsWith("FAILURE ADDRESS: ")
+                .doesNotContain(TOKEN, PATH);
+        assertThat(user.recorded()).as("it is not held").doesNotContain("audit-destination.test SUCCEEDED");
+    }
+}

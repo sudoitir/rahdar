@@ -53,7 +53,7 @@ class AuditDeliveryJob {
             "DELETE FROM audit_receiver_gap WHERE audited_at IS NOT NULL AND delivered_at IS NOT NULL";
 
     /** A gap not yet delivered, with the id that orders it. */
-    private record Gap(long id, long count, Instant from, Instant to, String pluginId) {}
+    private record Gap(long id, long count, Instant from, Instant to, String pluginId, String title) {}
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate tx;
@@ -198,7 +198,8 @@ class AuditDeliveryJob {
                         rs.getLong(2),
                         rs.getTimestamp(3).toInstant(),
                         rs.getTimestamp(4).toInstant(),
-                        pluginId),
+                        pluginId,
+                        null),
                 pluginId);
     }
 
@@ -221,13 +222,17 @@ class AuditDeliveryJob {
         for (Long id : jdbc.queryForList(
                 "SELECT id FROM audit_receiver_gap WHERE audited_at IS NULL ORDER BY id", Long.class)) {
             List<Gap> claimed = jdbc.query(
-                    "UPDATE audit_receiver_gap SET audited_at = now() WHERE id = ? AND audited_at IS NULL RETURNING count, first_ts, last_ts, plugin_id",
+                    """
+                    UPDATE audit_receiver_gap g SET audited_at = now() WHERE id = ? AND audited_at IS NULL
+                    RETURNING count, first_ts, last_ts, plugin_id,
+                              (SELECT r.title FROM audit_receiver r WHERE r.plugin_id = g.plugin_id)""",
                     (rs, i) -> new Gap(
                             id,
                             rs.getLong(1),
                             rs.getTimestamp(2).toInstant(),
                             rs.getTimestamp(3).toInstant(),
-                            rs.getString(4)),
+                            rs.getString(4),
+                            rs.getString(5)),
                     id);
             for (Gap gap : claimed) {
                 writeGapEvent(gap);
@@ -241,6 +246,15 @@ class AuditDeliveryJob {
         jdbc.update(REMOVE_SETTLED_GAPS);
     }
 
+    private static String targetOf(Gap gap) {
+        if (gap.title() != null) {
+            return gap.title();
+        }
+        return gap.pluginId().startsWith(AuditFollowers.PREFIX)
+                ? gap.pluginId().substring(AuditFollowers.PREFIX.length())
+                : gap.pluginId();
+    }
+
     /** Only a failed {@code begin} gives the claim back; once the event exists, a second one would be a duplicate. */
     private void writeGapEvent(Gap gap) {
         boolean feature = gap.pluginId().startsWith(AuditFollowers.PREFIX);
@@ -250,7 +264,7 @@ class AuditDeliveryJob {
                     Actor.ofSystem(),
                     "AUDIT_GAP",
                     feature ? "FEATURE" : "PLUGIN",
-                    feature ? gap.pluginId().substring(AuditFollowers.PREFIX.length()) : gap.pluginId(),
+                    targetOf(gap),
                     null,
                     null,
                     Map.of(

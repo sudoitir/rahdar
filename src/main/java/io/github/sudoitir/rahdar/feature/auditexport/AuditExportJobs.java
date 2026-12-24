@@ -27,4 +27,15 @@ class AuditExportJobs {
                 () -> Duration.ofSeconds(10),
                 verifications::tick);
     }
+
+    /** On every instance, because each destination has a lease of its own: one that is down does not hold up another. */
+    @Bean
+    ScheduledJob auditDestinationsSchedule(DestinationDelivery delivery) {
+        return ScheduledJob.fixedDelay(
+                "audit-destinations",
+                AuditExportModule.ID,
+                ScheduledJob.Scope.INSTANCE,
+                () -> Duration.ofSeconds(1),
+                delivery::tick);
+    }
 }

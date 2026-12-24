@@ -1,5 +1,6 @@
 /**
- * The audit trail made provable: a hash chain over its records, how far it has come, and its verification (ADR-0306).
+ * The audit trail made provable and sent to security tools: a hash chain over its records and its verification (ADR-0306),
+ * and the destinations that receive it (ADR-0307).
  */
 @ApplicationModule(
         displayName = "Audit export",
@@ -11,6 +12,7 @@
             "kernel.jobs",
             "kernel.lifecycle",
             "kernel.plugin",
+            "kernel.replica",
             "kernel.security",
             "kernel.settings"
         })

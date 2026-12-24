@@ -107,6 +107,9 @@ class GateCoverageTest extends PostgresIntegrationTest {
                     "feature.auditexport.web.AuditChainController.start",
                     "only adds evidence; audit-chain.stop gates the way back"),
             Map.entry("feature.auditexport.web.AuditChainController.verify", READS),
+            Map.entry(
+                    "feature.auditexport.web.AuditDestinationController.test",
+                    "sends one test message where the destination's records go already; it is recorded"),
             Map.entry("feature.bulk.web.BulkController.stop", "only ends a run that was allowed or approved"),
             Map.entry(
                     "feature.plugins.web.PluginAdminController.checkUpdates",
