@@ -34,8 +34,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.DisposableBean;
@@ -43,6 +45,7 @@ import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DataAccessException;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.TransactionException;
 
 /**
  * Rahdar's one way to a broker (ADR-0203): a broker SDK connection per registered cluster, built
@@ -73,7 +76,12 @@ public class BrokerGateway implements DisposableBean {
     private final Map<UUID, Held> clusters = new ConcurrentHashMap<>();
 
     /** A cluster's connection, and the watch on its transport's links, closed with it. */
-    private record Held(ClusterConnection connection, ClusterSpec spec, AutoCloseable watch) {}
+    private record Held(ClusterConnection connection, AtomicReference<ClusterSpec> applied, AutoCloseable watch) {
+
+        ClusterSpec spec() {
+            return applied.get();
+        }
+    }
 
     public BrokerGateway(
             BrokerDrivers drivers,
@@ -107,16 +115,21 @@ public class BrokerGateway implements DisposableBean {
                 requireAllowedForConnection(spec, how);
             }
             if (existing == null) {
-                ClusterConnection connection = drivers.connect(request(id, system, how, spec));
+                AtomicReference<ClusterSpec> applied = new AtomicReference<>(spec);
+                ClusterConnection connection = drivers.connect(new ConnectRequest(
+                        system,
+                        spec,
+                        guarded(forWhatIsApplied(id, how, applied)),
+                        options(id, system, tlsOf(id, how))));
                 AutoCloseable watch = connection
                         .transport()
                         .map(t -> t.watch(telemetry.listener(id, system)))
                         .orElse(() -> {});
-                return new Held(connection, spec, watch);
+                return new Held(connection, applied, watch);
             }
             if (!existing.spec().equals(spec)) {
                 existing.connection().reconfigure(spec);
-                return new Held(existing.connection(), spec, existing.watch());
+                existing.applied().set(spec);
             }
             return existing;
         });
@@ -262,10 +275,11 @@ public class BrokerGateway implements DisposableBean {
      * when no connection is held.
      */
     public void rereadBrokers(UUID clusterId) {
-        Held held = clusters.get(clusterId);
-        if (held != null) {
+        // Not beside a move: it would put the connection back at the address it is leaving.
+        clusters.computeIfPresent(clusterId, (id, held) -> {
             held.connection().reconfigure(held.spec());
-        }
+            return held;
+        });
     }
 
     /** Closes a cluster's connection: it was removed. */
@@ -339,7 +353,7 @@ public class BrokerGateway implements DisposableBean {
         return plane -> {
             try {
                 return accounts.forPlane(plane);
-            } catch (DataAccessException e) {
+            } catch (DataAccessException | TransactionException e) {
                 throw new BrokerException(
                         Status.UNAVAILABLE,
                         ErrorInfo.of(ErrorReasons.UNREACHABLE),
@@ -352,11 +366,55 @@ public class BrokerGateway implements DisposableBean {
     }
 
     private ConnectRequest request(UUID clusterId, String system, ConnectionOptions how, ClusterSpec spec) {
-        TlsProvider clusterTls = how.tls(clusterId)
+        return new ConnectRequest(
+                system, spec, guarded(how.credentials(clusterId)), options(clusterId, system, tlsOf(clusterId, how)));
+    }
+
+    private TlsProvider tlsOf(UUID clusterId, ConnectionOptions how) {
+        return how.tls(clusterId)
                 .map(b -> tls(true, b.name(), b.verifyHostname()))
                 .orElseGet(TlsProvider::none);
-        return new ConnectRequest(
-                system, spec, guarded(how.credentials(clusterId)), options(clusterId, system, clusterTls));
+    }
+
+    /** Whether the stored cluster is elsewhere than the held one. A node that only joined or left is no move. */
+    private boolean moved(UUID clusterId, ConnectionOptions how, ClusterSpec held) {
+        ClusterSpec now = how.spec(clusterId, held.nodes());
+        if (!now.clusterEndpoints().equals(held.clusterEndpoints())
+                || !now.options().equals(held.options())) {
+            return true;
+        }
+        if (!held.clusterEndpoints().isEmpty()) {
+            return false;
+        }
+        Map<NodeId, NodeSpec> stored = how.spec(clusterId, specFor(clusterId).nodes()).nodes().stream()
+                .collect(Collectors.toMap(NodeSpec::id, Function.identity(), (a, b) -> a));
+        return held.nodes().stream()
+                .anyMatch(node -> stored.containsKey(node.id())
+                        && !stored.get(node.id()).endpoints().equals(node.endpoints()));
+    }
+
+    /**
+     * An edit is stored before the held connection follows it, and until then the connection is still at the old address.
+     * The new credentials are not for that one, so it gets none. They are read first: what they are for is then never
+     * newer than what is compared.
+     */
+    private CredentialSource forWhatIsApplied(
+            UUID clusterId, ConnectionOptions how, AtomicReference<ClusterSpec> applied) {
+        CredentialSource stored = how.credentials(clusterId);
+        return plane -> {
+            ClusterSpec held = applied.get();
+            Credentials credentials = stored.forPlane(plane);
+            if (applied.get() != held || moved(clusterId, how, held)) {
+                throw new BrokerException(
+                        Status.UNAVAILABLE,
+                        ErrorInfo.of(ErrorReasons.UNREACHABLE),
+                        Dispatch.NOT_SENT,
+                        null,
+                        "The cluster's connection was changed and is being opened again.",
+                        null);
+            }
+            return credentials;
+        };
     }
 
     private ConnectOptions options(UUID clusterId, String system, TlsProvider clusterTls) {
