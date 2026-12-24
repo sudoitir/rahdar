@@ -298,6 +298,9 @@ public class SeriesQueryService {
             return null;
         }
         String wanted = name.strip();
+        if (wanted.length() > 2 && wanted.startsWith("\"") && wanted.endsWith("\"")) {
+            return wanted.substring(1, wanted.length() - 1)::equals;
+        }
         if (wanted.indexOf('*') < 0) {
             String part = wanted.toLowerCase(Locale.ROOT);
             return n -> n.toLowerCase(Locale.ROOT).contains(part);

@@ -342,7 +342,13 @@ export const GALLERY = [
     'shell',
     [],
     'One measure over time: each line is named at its end, a stretch with no samples says so, and the pointer or the arrow keys read a moment.',
-    states('default|Default', 'trouble|In and out, with where trouble began', 'none|No samples'),
+    states(
+      'default|Default',
+      'trouble|In and out, with where trouble began',
+      'several|Several equals, with limits; a legend names them',
+      'bare|Only the line, beside a figure',
+      'none|No samples',
+    ),
   ),
   part(
     'activity-list',

@@ -55,6 +55,79 @@
   stroke-width: 1.75;
 }
 
+.line[data-weight='before'] {
+  stroke: var(--as-text-dimmed);
+  stroke-width: 1.25;
+  stroke-dasharray: 3 4;
+}
+
+/* Lines that are equals each have a hue of their own; past the fifth they share the quiet one. */
+[data-line='1'] {
+  --line: var(--as-line-1);
+}
+
+[data-line='2'] {
+  --line: var(--as-line-2);
+}
+
+[data-line='3'] {
+  --line: var(--as-line-3);
+}
+
+[data-line='4'] {
+  --line: var(--as-line-4);
+}
+
+[data-line='5'] {
+  --line: var(--as-line-5);
+}
+
+.line[data-line] {
+  stroke: var(--line);
+  stroke-width: 1.75;
+}
+
+.root svg[data-window] {
+  cursor: crosshair;
+}
+
+.drag {
+  fill: color-mix(in srgb, var(--as-accent) 16%, transparent);
+  stroke: var(--as-accent);
+}
+
+.limit {
+  stroke: var(--as-danger);
+  stroke-dasharray: 6 4;
+}
+
+.limit[data-tone='warning'] {
+  stroke: var(--as-warning);
+}
+
+.limitLabel {
+  fill: var(--as-danger);
+  stroke: var(--as-surface);
+  stroke-width: 3;
+  stroke-linejoin: round;
+  paint-order: stroke;
+  font-size: var(--as-font-size-xs);
+}
+
+.limitLabel[data-tone='warning'] {
+  fill: var(--as-warning);
+}
+
+.swatch {
+  display: inline-block;
+  inline-size: 0.625rem;
+  block-size: 0.1875rem;
+  margin-inline-end: 0.375rem;
+  border-radius: 0.0625rem;
+  background: var(--line, var(--as-text-dimmed));
+  vertical-align: middle;
+}
+
 .area {
   fill: color-mix(in srgb, var(--as-lane-load) 45%, transparent);
 }
@@ -98,6 +171,10 @@
   stroke: var(--as-border-strong);
 }
 
+.dot[data-line] {
+  fill: var(--line);
+}
+
 .dot {
   fill: var(--as-text);
   stroke: var(--as-surface);
@@ -117,4 +194,59 @@
   line-height: var(--mantine-line-height-lg);
   white-space: nowrap;
   pointer-events: none;
+}
+
+/* On the axis, so what happened never hides what was measured. The shapes differ, not only the colours. */
+.moment line {
+  stroke: var(--as-text-dimmed);
+  stroke-width: 1;
+  opacity: 0.4;
+}
+
+.moment path {
+  fill: var(--as-text-dimmed);
+  stroke: var(--as-surface);
+  stroke-width: 1.5;
+}
+
+.moment[data-moment='change'] path {
+  fill: var(--as-surface);
+  stroke: var(--as-text-dimmed);
+}
+
+.moment[data-tone='warning'] line {
+  stroke: var(--as-warning);
+}
+
+.moment[data-tone='warning'] path {
+  fill: var(--as-warning);
+}
+
+.moment[data-tone='danger'] line {
+  stroke: var(--as-danger);
+}
+
+.moment[data-tone='danger'] path {
+  fill: var(--as-danger);
+}
+
+.told {
+  max-inline-size: 18rem;
+  margin: 0.25rem 0 0;
+  padding: 0.25rem 0 0;
+  border-block-start: var(--as-border-w) solid var(--as-border);
+  list-style: none;
+}
+
+.told li {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.told li[data-tone='warning'] {
+  color: var(--as-warning);
+}
+
+.told li[data-tone='danger'] {
+  color: var(--as-danger);
 }

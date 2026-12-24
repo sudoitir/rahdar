@@ -32,6 +32,10 @@
     "kind" : "KERNEL",
     "required" : true
   }, {
+    "id" : "boards",
+    "kind" : "FEATURE",
+    "required" : false
+  }, {
     "id" : "broker",
     "kind" : "PLATFORM",
     "required" : true

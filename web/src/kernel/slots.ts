@@ -27,6 +27,13 @@ export type SubscriptionSelection = { kind: 'ids'; ids: string[] } | { kind: 'fi
 /** Messages picked by id, every message matching the messages screen's selector, or the whole subscription. */
 export type MessageSelection = { kind: 'ids'; ids: string[] } | { kind: 'filter'; filter: string } | { kind: 'all' };
 
+/** One metric as a chart shows it: of every cluster, of one, or of one subscription there. */
+export interface ChartShown {
+  metric: string;
+  clusterId?: string;
+  subscription?: string;
+}
+
 /**
  * The kernel-owned slots and what each hands its contributions (ADR-0070). A slot lets a screen
  * show another feature's panel without importing that feature, and without a placeholder when the
@@ -97,6 +104,8 @@ export interface SlotProps {
   };
   /** Beside a Kafka dead-letter topic's row: what can be done with the records it holds. */
   'dead-letters.actions': { clusterId: string; destination: components['schemas']['DeadLetterDestination'] };
+  /** In the heading of a chart: what can be done with it. `charts` are its metrics, each to be drawn on its own. */
+  'chart.actions': { title: string; charts: readonly ChartShown[] };
   /** At the foot of a cluster's metrics view. */
   'metrics.panels': { clusterId: string };
   /** In the flow view's monitoring pane, when a subscription is selected: its history over `range`, per node. */

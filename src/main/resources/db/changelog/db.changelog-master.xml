@@ -68,5 +68,6 @@
     <include file="db/changelog/feature/resources/changelog.xml"    relativeToChangelogFile="false"/>
     <include file="db/changelog/feature/auditexport/changelog.xml"  relativeToChangelogFile="false"/>
     <include file="db/changelog/feature/requests/changelog.xml"     relativeToChangelogFile="false"/>
+    <include file="db/changelog/feature/boards/changelog.xml"       relativeToChangelogFile="false"/>
 
 </databaseChangeLog>

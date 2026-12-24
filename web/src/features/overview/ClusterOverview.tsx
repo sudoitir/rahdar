@@ -22,6 +22,7 @@ import {
   type Trouble,
 } from '../../kernel/lanes/trouble.ts';
 import { formatCount } from '../../kernel/metrics/axis.ts';
+import { useChartMoments } from '../../kernel/metrics/useChartMoments.ts';
 import { TimeChart } from '../../kernel/metrics/TimeChart.tsx';
 import { useTitleParts } from '../../kernel/shell/pageTitle.ts';
 import { clockLabel } from '../../kernel/time/time.ts';
@@ -106,6 +107,14 @@ function LastHour({
     ? figures.rate.points.length > 0
     : figures.shared.some((f) => f.key === 'backlog' && f.value != null);
   const at = silent?.since ? Date.parse(silent.since) : null;
+  const [first, last] = [data?.times[0], data?.times.at(-1)];
+  const moments = useChartMoments({
+    clusters: [clusterId],
+    from: new Date(first ?? 0).toISOString(),
+    to: new Date(last ?? 0).toISOString(),
+    live: true,
+    enabled: first !== undefined && last !== undefined,
+  });
   let body;
   if (refused) body = <p className={classes.dim}>{reason}</p>;
   else if (data) {
@@ -119,6 +128,7 @@ function LastHour({
         format={rates ? rate : formatCount}
         fromZero
         between={rates}
+        moments={moments}
         mark={
           at !== null && at >= data.times[0]
             ? { at, label: `${silent!.name} ${silenceBegan(silent!.sinceKind)}` }

@@ -6,6 +6,10 @@
 |_Services_
 
 * `i.g.s.r.k.v.SavedViewService`
+
+_Others_
+
+* `i.g.s.r.k.v.Sharing`
 |Bean references
 |* `i.g.s.r.k.s.ActorResolver` (in Security)
 * `i.g.s.r.k.s.AccessLoader` (in Security)
