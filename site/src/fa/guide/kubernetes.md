@@ -67,7 +67,7 @@ pod با استاندارد امنیتی `restricted` در Kubernetes سازگا
 
 ```bash
 helm repo update
-helm upgrade rahdar rahdar/rahdar -n rahdar --reset-then-reuse-values --version 2026.12.34
+helm upgrade rahdar rahdar/rahdar -n rahdar --reset-then-reuse-values
 ```
 
 نسخهٔ تازه کنار نسخهٔ قدیمی بالا می‌آید و پایگاه‌داده را به‌روز می‌کند، و تا یک replica تازه آماده نشود هیچ replica قدیمی متوقف نمی‌شود. CI با هر تغییر در image نسخهٔ منتشرشدهٔ قبلی را نصب می‌کند، زیر درخواست‌های پیوسته ارتقا می‌دهد و هیچ درخواست ناموفقی را نمی‌پذیرد.

@@ -50,6 +50,14 @@ const held = (summary: string) =>
     { status: 202, headers: { 'X-Rahdar-Held-Operation': REQUEST_ID } },
   );
 
+/** Previews as the server gives them: a policy without a name is refused before anything else is looked at. */
+const previews = (answer: () => ReturnType<typeof problem>) =>
+  http.post('*/api/v1/operations/types/:type/preview', async ({ request }) => {
+    const { input } = (await request.json()) as { input: { policy?: { name: string } } };
+    if (input.policy?.name.trim() === '') return problem('validation', 400, 'One or more fields are invalid.');
+    return answer();
+  });
+
 /** What the plugin that decides would leave behind: its policies, or nothing. */
 const handsOver = (handedOverAt: string | null) =>
   http.get('*/api/v1/admin/plugins/:id/removal', () =>
@@ -95,13 +103,12 @@ function serve({
       const versions = policies.filter((version) => version.id === params.id);
       return versions.length > 0 ? HttpResponse.json(cursorPaged(versions)) : problem('not-found', 404, 'Gone.');
     }),
-    http.post('*/api/v1/operations/types/:type/preview', () => HttpResponse.json(plan())),
+    previews(() => HttpResponse.json(plan())),
   );
 }
 
 /** Answers every preview with one refusal. */
-const refusePreviews = (slug: string, detail: string) =>
-  server.use(http.post('*/api/v1/operations/types/:type/preview', () => problem(slug, 409, detail)));
+const refusePreviews = (slug: string, detail: string) => server.use(previews(() => problem(slug, 409, detail)));
 
 beforeEach(() => serve());
 afterEach(() => act(() => notifications.clean()));

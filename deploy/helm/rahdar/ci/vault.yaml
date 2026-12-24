@@ -1,0 +1,5 @@
+# The key from Vault, and a route of the Gateway API.
+database: { url: "jdbc:postgresql://db:5432/rahdar", existingSecret: rahdar-db }
+secretKey: { provider: vault }
+extraEnv: [{ name: RAHDAR_SECRETS_VAULT_ADDRESS, value: "https://vault.example.com" }]
+httpRoute: { enabled: true, parentRefs: [{ name: gateway, namespace: infra }], hostnames: [rahdar.example.com] }

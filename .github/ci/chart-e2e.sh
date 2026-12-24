@@ -1,13 +1,15 @@
 #!/usr/bin/env bash
 # Installs deploy/helm/rahdar on a throwaway kind cluster and asserts what an operator relies on:
-#   1. the previous release installs, two replicas become ready, and the pod is as locked down as the chart says;
-#   2. an upgrade to the image under test fails no request;
-#   3. a killed replica is replaced and the service answers again.
-# Needs docker, kind, kubectl and helm. IMAGE is a local image; FROM_IMAGE is a published one.
+#   1. the published chart installs with the release it is for, two replicas become ready, and the pod is as locked down as
+#      the chart says;
+#   2. an upgrade to this chart and the image under test, which keeps the values of the install, fails no request;
+#   3. a killed replica is replaced and the service answers again;
+#   4. the key can be read through the API server, which needs the chart's Role.
+# Needs docker, kind, kubectl and helm. IMAGE is a local image. chart-check.sh is the quick part, without a cluster.
 set -euo pipefail
 
 IMAGE=${IMAGE:-rahdar:ci}
-FROM_IMAGE=${FROM_IMAGE:-docker.io/sudoit1/rahdar:latest}
+REPO=${REPO:-https://rahdar.dev/charts}
 PORT=${PORT:-18190}
 CLUSTER=${CLUSTER:-rahdar-chart}
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -35,6 +37,12 @@ finish() {
   exit "$code"
 }
 trap finish EXIT
+
+say "the published chart"
+helm repo add published "$REPO" --force-update >/dev/null
+helm pull published/rahdar --untar -d "$WORK/published"
+FROM_IMAGE=docker.io/sudoit1/rahdar:$(sed -n 's/^appVersion: *//p' "$WORK/published/rahdar/Chart.yaml" | tr -d "\"'")
+echo "  $FROM_IMAGE"
 
 say "a kind cluster"
 cat > "$WORK/kind.yaml" <<EOF
@@ -87,14 +95,10 @@ spec: { selector: { app: postgres }, ports: [{ port: 5432 }] }
 EOF
 kubectl -n data wait --for=condition=Ready pod/postgres --timeout=180s
 
-# $1 is the image, the rest goes to helm.
+# $1 is the chart, the rest goes to helm.
 deploy() {
-  image=$1; shift
-  helm upgrade --install rahdar "$ROOT/deploy/helm/rahdar" -n "$NS" \
-    --set image.repository="${image%:*}" --set image.tag="${image##*:}" --set image.pullPolicy=Never \
-    --set database.url=jdbc:postgresql://postgres.data.svc:5432/rahdar \
-    --set database.existingSecret=rahdar-db --set secretKey.existingSecret=rahdar-keys \
-    --set service.type=NodePort --set resources.requests.memory=1Gi --set resources.requests.cpu=100m "$@" >/dev/null
+  chart=$1; shift
+  helm upgrade --install rahdar "$chart" -n "$NS" "$@" >/dev/null
   # The chart leaves the node port to the cluster; the test needs the one kind publishes.
   k patch service rahdar --type=json \
     -p '[{"op":"replace","path":"/spec/ports/0/nodePort","value":30080}]' >/dev/null
@@ -102,9 +106,10 @@ deploy() {
 }
 
 say "install $FROM_IMAGE"
-# One replica first: releases up to 2026.12.33 could collide when two started together on an empty database.
-deploy "$FROM_IMAGE" --set replicaCount=1
-deploy "$FROM_IMAGE"
+deploy "$WORK/published/rahdar" --set image.pullPolicy=Never \
+  --set database.url=jdbc:postgresql://postgres.data.svc:5432/rahdar \
+  --set database.existingSecret=rahdar-db --set secretKey.existingSecret=rahdar-keys \
+  --set service.type=NodePort --set resources.requests.memory=1Gi --set resources.requests.cpu=100m
 curl -sf "$URL/readyz" >/dev/null || fail "the service does not answer"
 # Not `grep -q`: it stops reading at the first match, and pipefail then reports kubectl's broken pipe.
 k logs -l app.kubernetes.io/name=rahdar --tail=-1 | grep 'password:' >/dev/null || fail "no replica logged the one-time password"
@@ -115,7 +120,7 @@ pod=$(k get pods -l app.kubernetes.io/name=rahdar -o jsonpath='{.items[0].metada
 if k exec "$pod" -- sh -c 'touch /app/x' 2>/dev/null; then fail "the root file system is writable"; fi
 if k exec "$pod" -- ls /var/run/secrets/kubernetes.io 2>/dev/null; then fail "a service account token is mounted"; fi
 
-say "upgrade to $IMAGE while requests run"
+say "upgrade to this chart and $IMAGE while requests run"
 : > "$WORK/failed"; : > "$WORK/ok"
 ( while :; do
     # A new connection each time, as another person's browser makes one. Nobody is signed in, so 401 is the answer;
@@ -125,7 +130,9 @@ say "upgrade to $IMAGE while requests run"
     sleep 0.1
   done ) &
 POLLER=$!
-deploy "$IMAGE"
+# As the guide says to: the values of the install are kept.
+deploy "$ROOT/deploy/helm/rahdar" --reset-then-reuse-values --set image.repository="${IMAGE%:*}" --set image.tag="${IMAGE##*:}"
+[ "$(k get deployment rahdar -o jsonpath='{.spec.template.spec.containers[0].image}')" = "$IMAGE" ] || fail "it does not run $IMAGE"
 sleep 10
 kill "$POLLER"; POLLER=
 failed=$(wc -l < "$WORK/failed" | tr -d ' '); ok=$(wc -l < "$WORK/ok" | tr -d ' ')
@@ -144,4 +151,9 @@ while [ "$good" -lt 20 ]; do
   sleep 0.2
 done
 k rollout status deployment/rahdar --timeout=300s
+
+say "read the key through the API server"
+deploy "$ROOT/deploy/helm/rahdar" --reset-then-reuse-values --set secretKey.provider=kubernetes
+curl -sf "$URL/readyz" >/dev/null || fail "the service does not answer"
+
 printf '\n✓ the chart installs, upgrades without a failed request, and survives a killed replica\n'

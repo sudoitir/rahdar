@@ -73,11 +73,12 @@ Read the [release notes](https://github.com/sudoitir/rahdar/releases) and back u
 
 ```bash
 helm repo update
-helm upgrade rahdar rahdar/rahdar -n rahdar --reset-then-reuse-values --version 2026.12.34
+helm upgrade rahdar rahdar/rahdar -n rahdar --reset-then-reuse-values
 ```
 
 The new version starts beside the old one and migrates the database, and no old replica stops before a new one is ready. CI
-installs the previous release on every change to the image, upgrades it under constant requests, and accepts no failed one.
+installs the published chart on every change to the image, upgrades it under constant requests, and accepts no failed one.
+`--version` picks another version than the newest.
 
 A chart has the version of the Rahdar it installs, without leading zeros: release `2027.01.3` is chart `2027.1.3`.
 
