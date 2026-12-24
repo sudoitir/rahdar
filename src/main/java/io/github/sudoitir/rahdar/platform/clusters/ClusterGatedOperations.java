@@ -107,7 +107,7 @@ class ClusterGatedOperations {
 
             @Override
             public String summary(EnvironmentUpdateParams p) {
-                return "Edit environment " + environments.labelOf(p.environmentId()) + " (now " + p.name() + ")";
+                return "Edit environment " + environments.labelOf(p.environmentId());
             }
 
             @Override

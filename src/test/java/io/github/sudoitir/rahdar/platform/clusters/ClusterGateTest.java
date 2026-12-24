@@ -259,6 +259,7 @@ class ClusterGateTest extends PostgresIntegrationTest {
         EnvironmentUpdateParams params = new EnvironmentUpdateParams(env.id(), name + "-b", "red", 9, null);
         String before = environmentUpdateOperation.estimate(params).etag();
 
+        assertThat(environmentUpdateOperation.summary(params)).isEqualTo("Edit environment " + name);
         assertThat(environmentUpdateOperation.display(params))
                 .containsExactly(
                         new DisplayRow("Name", name, name + "-b"),
