@@ -138,9 +138,9 @@ describe('DataTable', () => {
   describe('filtering by the value of a cell', () => {
     const cellOf = (row: string, text: string) =>
       within(screen.getByRole('rowheader', { name: row }).closest('[role="row"]') as HTMLElement).getByText(text);
-    const cellFilters: GridVariantProps<Row>['cellFilters'] = {};
     const apply = vi.fn();
-    cellFilters.cluster = (r: Row) => (r.cluster ? { label: r.cluster, apply: () => apply(r.cluster) } : undefined);
+    const byCluster = (r: Row) => (r.cluster ? { label: r.cluster, apply: () => apply(r.cluster) } : undefined);
+    const cellFilters = { cluster: byCluster };
 
     it('leads the menu of the cell under the pointer', async () => {
       const user = userEvent.setup();
@@ -157,7 +157,7 @@ describe('DataTable', () => {
 
     it('works from the keyboard in a list without a row menu, and only where there is a filter', async () => {
       const user = userEvent.setup();
-      show({ cellFilters: { cluster: (r) => ({ ...cellFilters.cluster!(r)!, loose: true }) } });
+      show({ cellFilters: { cluster: (r) => ({ ...byCluster(r)!, loose: true }) } });
       await user.tab();
       await user.tab();
       await user.keyboard('{Shift>}{F10}{/Shift}');
