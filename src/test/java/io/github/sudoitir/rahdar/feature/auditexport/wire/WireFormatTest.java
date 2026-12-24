@@ -135,6 +135,15 @@ class WireFormatTest {
         }
     }
 
+    /** An answer that something with this id is there already counts as delivered. */
+    @Test
+    void twoChainsNeverUseOneIdForDifferentEntries() {
+        WireEvent mine = EVENTS.get(1);
+        WireEvent theirs = new WireEvent(2, mine.kind(), mine.ts(), "41", "{}", "another-hash", "");
+
+        assertThat(theirs.id()).isNotEqualTo(mine.id());
+    }
+
     @Test
     void elasticsearchAlsoTakesAUserAndAPassword() throws Exception {
         String accepted = TlsReceiver.http("200 OK", "{\"errors\":false,\"items\":[]}");

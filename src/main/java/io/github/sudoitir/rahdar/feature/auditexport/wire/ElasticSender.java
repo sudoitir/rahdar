@@ -9,8 +9,9 @@ import java.util.Map;
 import tools.jackson.databind.JsonNode;
 
 /**
- * Posts a batch to the bulk API of Elasticsearch, one {@code create} for each entry, with the entry's number as the document's
- * id. So one that is sent again is not stored twice: 201 (created) and 409 (there already) both mean it was delivered.
+ * Posts a batch to the bulk API of Elasticsearch, one {@code create} for each entry, with the entry's number and hash as
+ * the document's id. So one that is sent again is not stored twice: 201 (created) and 409 (there already) both mean it was
+ * delivered. A different entry never has the same id.
  */
 public final class ElasticSender implements Sender {
 

@@ -56,7 +56,9 @@ Event Collector and Elasticsearch.
   }
   ```
 
-- **Elasticsearch keeps one document for each number in an index.** In a data stream that holds for the newest index behind it: a
+- **The id of a document is the entry's number and hash.** Every chain begins at 1, so with the number alone the records of a second
+  installation in the same index, or those after a restore from a backup, would be taken for ones that are there already.
+- **Elasticsearch keeps one document for each entry in an index.** In a data stream that holds for the newest index behind it: a
   batch that is sent again after a rollover is there twice.
 - **Adding a destination turns the chain on,** which is recorded and shown to whoever approves it. The chain cannot be turned off
   while there is a destination, also a paused one.
