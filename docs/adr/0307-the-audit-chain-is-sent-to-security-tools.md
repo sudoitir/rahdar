@@ -77,7 +77,10 @@ Event Collector and Elasticsearch.
 - **At most 200 entries or 1 MiB in a batch.** After a failure it begins with one message and doubles. So the entries before one that
   is refused arrive, and the refused one is known by its number.
 - **An entry that is always refused is left out only by hand:** `POST /audit-destinations/{id}/skip` with its number. It works only
-  for the entry that was refused alone and is next, it is recorded, and the destination gets a GAP in its place. An outage never offers it.
+  for the entry that was refused alone and is next, it is recorded, and the destination gets a GAP in its place. An outage never offers it:
+  the receiver's answer has to blame the content. That is 400, 413 or 422 from a webhook; 413, or 400 with the code 6, 12, 13 or 15,
+  from Splunk; and 413, or an entry with the status 400, 413 or 422, from Elasticsearch, unless the error is about the index. Wrong
+  credentials (401, 403), 404, 429, 5xx, a redirect and an answer that is not understood hold it up and are tried again.
 - **Its place in the trail, its failures and the time of the next attempt are a row in `audit_receiver`,**
   `feature:auditexport:<id>`. So retention waits for it, the audit delivery alert fires for it under its name, and there is no
   second alert system. A paused destination is waited for and alerted on like one that is down.

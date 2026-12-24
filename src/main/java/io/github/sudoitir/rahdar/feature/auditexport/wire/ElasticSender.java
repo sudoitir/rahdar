@@ -6,6 +6,7 @@ import java.time.Duration;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -17,6 +18,11 @@ public final class ElasticSender implements Sender {
 
     private static final int CREATED = 201;
     private static final int THERE_ALREADY = 409;
+    private static final int TOO_LARGE = 413;
+
+    /** Errors of an entry that have the status 400 and are not about the entry. */
+    private static final Set<String> OF_THE_INDEX =
+            Set.of("invalid_index_name_exception", "index_closed_exception", "validation_exception");
 
     private final String index;
     private final String authorization;
@@ -53,8 +59,11 @@ public final class ElasticSender implements Sender {
                     .append(event.json(), 1, event.json().length())
                     .append('\n');
         }
-        JsonNode answer = WireJson.parse(
-                http.post("application/x-ndjson", Map.of("Authorization", authorization), body.toString()));
+        JsonNode answer = WireJson.parse(http.post(
+                "application/x-ndjson",
+                Map.of("Authorization", authorization),
+                body.toString(),
+                (status, _) -> status == TOO_LARGE));
         if (!answer.path("items").isArray()) {
             throw SendException.refused("The answer is not one of the bulk API.");
         }
@@ -64,7 +73,11 @@ public final class ElasticSender implements Sender {
         for (JsonNode item : answer.path("items")) {
             int status = item.path("create").path("status").asInt(0);
             if (status != CREATED && status != THERE_ALREADY) {
-                throw SendException.refused("An entry was refused with status " + status + ".");
+                String message = "An entry was refused with status " + status + ".";
+                String error = item.path("create").path("error").path("type").asString("");
+                throw HttpPost.isOnContent(status) && !OF_THE_INDEX.contains(error)
+                        ? SendException.contentRefused(message)
+                        : SendException.refused(message);
             }
         }
     }

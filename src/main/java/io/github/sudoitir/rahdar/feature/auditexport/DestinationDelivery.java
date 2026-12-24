@@ -121,7 +121,8 @@ class DestinationDelivery {
                 return " gap: ";
             }
             long first = entries.getFirst().seq();
-            return entries.size() == 1 ? " entry " + first + ": " : " entries " + first + " to " + to + ": ";
+            return entries.size() == 1 && (gap == null || !missing)
+                    ? " entry " + first + ": " : " entries " + first + " to " + to + ": ";
         }
     }
 
@@ -227,7 +228,9 @@ class DestinationDelivery {
                 size = Math.min(BATCH, size * 2);
             }
         } catch (SendException e) {
-            failed(id, e.reason() + batch.shown() + e.getMessage(), e.reason().name());
+            // Only "REFUSED entry" offers to leave it out: nothing is wrong with one that arrived during an outage.
+            String at = e.reason() == SendException.Reason.REFUSED && !e.isContentRefused() ? " at" : "";
+            failed(id, e.reason() + at + batch.shown() + e.getMessage(), e.reason().name());
         } catch (RuntimeException e) {
             failed(id, "FAILED: " + kindOf(e), kindOf(e));
         } finally {

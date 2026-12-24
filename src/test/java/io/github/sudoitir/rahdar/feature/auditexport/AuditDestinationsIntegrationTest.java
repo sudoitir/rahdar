@@ -105,6 +105,7 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         final List<WireEvent> got = new ArrayList<>();
         final List<Integer> sizes = new ArrayList<>();
         Predicate<WireEvent> refuses = _ -> false;
+        boolean blames = true;
         boolean gone;
 
         @Override
@@ -114,7 +115,9 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                 throw SendException.timeout();
             }
             if (batch.stream().anyMatch(refuses)) {
-                throw SendException.refused("The receiver answered 400.");
+                throw blames
+                        ? SendException.contentRefused("The receiver answered 400.")
+                        : SendException.refused("The receiver answered 503.");
             }
             got.addAll(batch);
         }
@@ -495,6 +498,29 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                 .isEqualTo(Long.toString(bad));
         assertThat(user.recorded()).contains("audit-destination.skip SUCCEEDED");
         assertProblem(() -> destinations.skip(id, bad), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
+    }
+
+    /** A receiver that is not well, or does not know the credentials, refuses good entries, one by one too. */
+    @Test
+    void anEntryThatMetAnOutageCannotBeLeftOut() throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 2);
+        receiver.refuses = _ -> true;
+        receiver.blames = false;
+        run(id);
+        run(id);
+
+        assertThat(status(id).delivery()).hasValueSatisfying(d -> {
+            assertThat(d.failures()).isEqualTo(2);
+            assertThat(d.lastError()).startsWith("REFUSED at entry " + waiting.getFirst() + ": ");
+        });
+        assertThat(status(id).refusedEntry()).isNull();
+        assertProblem(
+                () -> destinations.skip(id, waiting.getFirst()), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
+
+        receiver.refuses = _ -> false;
+        run(id);
+        assertThat(receiver.numbers()).containsExactlyElementsOf(waiting);
     }
 
     @Test

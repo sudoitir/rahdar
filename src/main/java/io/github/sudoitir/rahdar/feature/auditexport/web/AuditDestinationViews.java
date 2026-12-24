@@ -132,8 +132,9 @@ public final class AuditDestinationViews {
             @Schema(
                     nullable = true,
                     description =
-                            "The entry the receiver refused when it was sent alone. Everything after it waits until"
-                                    + " the receiver takes it or it is left out.")
+                            "The entry the receiver refused when it was sent alone, with an answer that blames its"
+                                    + " content. Everything after it waits until the receiver takes it or it is left out."
+                                    + " Null when the receiver is not well or refuses the credentials.")
             Long refusedEntry) {
 
         static AuditDestinationDeliveryView of(Status status) {

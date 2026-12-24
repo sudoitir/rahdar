@@ -499,7 +499,7 @@ public class AuditDestinations {
         }
     }
 
-    /** The entry that is next, when the receiver refused it alone. Behind an outage no entry is to blame. */
+    /** The entry that is next, when the receiver refused it alone and its answer blames what was sent. */
     private Optional<ChainEntry> refused(AuditDestination destination, Optional<Delivery> delivery) {
         String error = delivery.map(Delivery::lastError).orElse(null);
         if (error == null || !error.startsWith(DestinationDelivery.REFUSED_ENTRY)) {
