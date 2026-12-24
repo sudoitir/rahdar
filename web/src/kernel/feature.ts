@@ -43,6 +43,7 @@ export const FEATURE_IDS = [
   'transfer',
   'setupreview',
   'unused',
+  'requests',
   'kafka',
   'diagnostics',
   'auditexport',

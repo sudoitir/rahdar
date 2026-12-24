@@ -31,6 +31,8 @@ import type { ActionKind, ActionTargets } from '../../kernel/actions/types.ts';
 import type { ApiError } from '../../kernel/api/request.ts';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useCan } from '../../kernel/auth/useCan.ts';
+import type { ResourceSearch } from '../../kernel/routing/search.ts';
+import { RequestButton } from './RequestButton.tsx';
 import { inSentence, verbRefusal } from '../../kernel/auth/kindVerbs.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import linkClasses from '../../ui/InlineLink.module.css';
@@ -277,7 +279,7 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
   const filterRef = useRef<HTMLInputElement>(null);
   useFilterShortcut(filterRef);
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };
-  const search = useSearch({ strict: false }) as { q?: string; sort?: string; page?: number };
+  const search = useSearch({ strict: false }) as ResourceSearch;
   const navigate = useNavigate();
   const config = CONFIG[kind] as unknown as KindConfig<{ nodeName: string }>;
 
@@ -345,6 +347,15 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
       to: '.',
       search: (prev: Record<string, unknown>) => ({ ...prev, sort, page: undefined }),
     });
+  const closeCreate = () => {
+    setCreateOpen(false);
+    if (search.create) {
+      void navigate({
+        to: '.',
+        search: (prev: Record<string, unknown>) => ({ ...prev, create: undefined, createKind: undefined }),
+      });
+    }
+  };
   const setPage = (next: number) =>
     navigate({
       to: '.',
@@ -394,11 +405,14 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
         }
         primary={
           offerCreate ? (
-            <PermissionGate verdict={createGate} what={`creating a ${noun}`}>
-              <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreateOpen(true)}>
-                {createName}
-              </Button>
-            </PermissionGate>
+            <>
+              {createRefusal ? null : <RequestButton clusterId={clusterId} type="destination" noun={noun} />}
+              <PermissionGate verdict={createGate} what={`creating a ${noun}`}>
+                <Button size="xs" disabled={createGate.kind === 'blocked'} onClick={() => setCreateOpen(true)}>
+                  {createName}
+                </Button>
+              </PermissionGate>
+            </>
           ) : undefined
         }
       />
@@ -466,7 +480,13 @@ export function ResourceView({ kind }: Readonly<{ kind: Kind }>) {
         }
       />
       {createSlot.map(({ id, Component }) => (
-        <Component key={id} clusterId={clusterId} opened={createOpen} onClose={() => setCreateOpen(false)} />
+        <Component
+          key={`${id}:${search.create ?? ''}`}
+          clusterId={clusterId}
+          opened={createOpen || (search.create !== undefined && createGate.kind === 'allowed')}
+          onClose={closeCreate}
+          name={search.create}
+        />
       ))}
     </Page>
   );

@@ -39,6 +39,7 @@ import type { GateVerdict } from '../../ui/permissionGate.ts';
 import { useFilterShortcut } from '../../kernel/keyboard/filterShortcut.ts';
 import { Split } from '../../ui/Split.tsx';
 import type { SubscriptionsSearch } from './feature.ts';
+import { RequestButton } from './RequestButton.tsx';
 import { SubscriptionPane } from './SubscriptionPane.tsx';
 import barClasses from './laneCells.module.css';
 import { laneColumns, type LaneBook } from './laneColumns.ts';
@@ -366,6 +367,11 @@ export function SubscriptionsView() {
       ? verbRefusal(cluster.data.system.name, subscriptionKinds[0].label, 'create')
       : undefined);
   const createGate = createRefusal ? null : capabilityGate;
+  const createOpened = createOpen || (search.create !== undefined && createGate?.kind === 'allowed');
+  const closeCreate = () => {
+    setCreateOpen(false);
+    if (search.create) setSearch({ create: undefined, createKind: undefined });
+  };
   const one = kafka ? inSentence(groupOnTopic?.label.singular ?? 'Group on topic') : 'subscription';
   const many = kafka ? inSentence(groupOnTopic?.label.plural ?? 'Groups on topics') : 'subscriptions';
   const title = kafka ? (groupOnTopic?.label.plural ?? 'Groups on topics') : 'Subscriptions';
@@ -598,7 +604,9 @@ export function SubscriptionsView() {
                       {createLabel}
                     </Button>
                   </PermissionGate>
-                ) : undefined,
+                ) : createRefusal || createGate === null ? undefined : (
+                  <RequestButton clusterId={clusterId} type="subscription" noun="subscription" />
+                ),
             }}
             rowMenu={{
               label: (r) => r.name,
@@ -642,10 +650,23 @@ export function SubscriptionsView() {
       <BacklogDrawer target={backlogOf} onClose={() => setBacklogOf(null)} />
       {kafka ? null : createSlot.length > 0 ? (
         createSlot.map(({ id, Component }) => (
-          <Component key={id} clusterId={clusterId} opened={createOpen} onClose={() => setCreateOpen(false)} />
+          <Component
+            key={`${id}:${search.create ?? ''}`}
+            clusterId={clusterId}
+            opened={createOpened}
+            onClose={closeCreate}
+            name={search.create}
+            kind={search.createKind}
+          />
         ))
       ) : (
-        <CreateSubscriptionForm clusterId={clusterId} opened={createOpen} onClose={() => setCreateOpen(false)} />
+        <CreateSubscriptionForm
+          key={search.create ?? ''}
+          clusterId={clusterId}
+          opened={createOpened}
+          onClose={closeCreate}
+          name={search.create}
+        />
       )}
     </Page>
   );
