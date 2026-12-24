@@ -3940,6 +3940,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/estate/outlook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["estateOutlook"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/estate/find": {
         parameters: {
             query?: never;
@@ -4796,6 +4812,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["deadLetterPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/clusters/{clusterId}/creation-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["clusterCreationRules"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7749,7 +7781,7 @@ export interface components {
             heldRows?: number | null;
             /** @description Not all of heldRows could be counted, so there are at least that many. */
             heldRowsAtLeast: boolean;
-            /** @description Some records that are old enough stay, or may stay. It does not say why. */
+            /** @description Some records that are old enough may stay. It does not say why. */
             keptLonger: boolean;
         };
         ActiveMqConnection: {
@@ -9175,7 +9207,7 @@ export interface components {
             after?: string | null;
             /** @description The value the setting falls back to, for a removal. */
             fallback?: string | null;
-            /** @description The broker's validation message; nothing is applied then. */
+            /** @description Why the broker or a creation rule refuses the value; nothing is applied then. */
             error?: string | null;
         };
         ConfigPreview: {
@@ -12531,6 +12563,36 @@ export interface components {
              */
             truncated: number;
         };
+        OutlookItem: {
+            /** @enum {string} */
+            kind: "LOST" | "EXPIRING" | "STORAGE";
+            cluster: components["schemas"]["EstateClusterRef"];
+            subject: string;
+            subjectId?: string | null;
+            destination?: string | null;
+            /** Format: int64 */
+            messages?: number | null;
+            /** Format: date-time */
+            since?: string | null;
+            /** Format: date-time */
+            by?: string | null;
+            /** Format: int32 */
+            usedPercent?: number | null;
+        };
+        OutlookView: {
+            /** Format: date-time */
+            at: string;
+            items: components["schemas"]["OutlookItem"][];
+            /** Format: int32 */
+            storageNotKnown: number;
+            /** Format: int32 */
+            storageNotReported: number;
+            /** Format: int32 */
+            notChecked: number;
+            /** Format: int32 */
+            clustersNotChecked: number;
+            readersNotSeen: boolean;
+        };
         FindItem: {
             /** @enum {string} */
             kind: "destination" | "subscription";
@@ -14755,6 +14817,21 @@ export interface components {
             hasNext: boolean;
             /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
             gaps?: components["schemas"]["ListGap"][];
+        };
+        CreationRules: {
+            /** @description Patterns a new name must match one of; empty when every name is allowed. */
+            namePatterns: string[];
+            /** @description Whether a new name may hold only a to z, 0 to 9, dot, dash and underscore. */
+            lowerCase: boolean;
+            /** Format: int32 */
+            maxPartitions?: number | null;
+            /** Format: int32 */
+            minReplicationFactor?: number | null;
+            /**
+             * Format: int64
+             * @description The longest retention of a topic, in milliseconds.
+             */
+            maxRetentionMs?: number | null;
         };
         ConsumerView: {
             /** Format: uuid */
@@ -36668,6 +36745,61 @@ export interface operations {
             };
         };
     };
+    estateOutlook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["OutlookView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     estateFind: {
         parameters: {
             query?: {
@@ -39930,6 +40062,63 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["DeadLetterRulePreview"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    clusterCreationRules: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                clusterId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["CreationRules"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

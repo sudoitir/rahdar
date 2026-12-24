@@ -3,7 +3,7 @@ import { Checkbox, Stack, Text, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 
 import { kindOfRole } from '../../kernel/api/resourceId.ts';
-import { useCluster } from '../clusters/index.ts';
+import { nameRule, nameRuleProblem, useCluster, useCreationRules } from '../clusters/index.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { focusFirstInvalid, serverFieldErrors } from '../../ui/formErrors.ts';
@@ -49,12 +49,17 @@ export function CreateDestinationForm({
   const [preview, setPreview] = useState<LifecycleOutcomeView | null>(null);
   const [result, setResult] = useState<LifecycleOutcomeView | null>(null);
   const create = useCreateDestination(clusterId);
+  const rules = useCreationRules(clusterId, opened);
   const form = useForm<FormState>({
     initialValues: { name: '', routingTypes: ['ANYCAST'] },
     validateInputOnBlur: true,
     validate: {
       name: (v) =>
-        v.trim() ? (/\s/.test(v.trim()) ? 'A name has no spaces.' : null) : `Enter the name of the ${noun}.`,
+        v.trim()
+          ? /\s/.test(v.trim())
+            ? 'A name has no spaces.'
+            : nameRuleProblem(rules, v)
+          : `Enter the name of the ${noun}.`,
       routingTypes: (v) => (routing && v.length === 0 ? 'Choose at least one routing type.' : null),
     },
   });
@@ -140,9 +145,10 @@ export function CreateDestinationForm({
             <TextInput
               label="Name"
               description={
-                routing
+                nameRule(rules) ??
+                (routing
                   ? 'The address clients send to, such as orders.created.'
-                  : `The ${noun} clients publish to, such as orders.created.`
+                  : `The ${noun} clients publish to, such as orders.created.`)
               }
               data-autofocus
               {...form.getInputProps('name')}

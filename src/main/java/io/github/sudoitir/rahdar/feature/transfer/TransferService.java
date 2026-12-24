@@ -56,9 +56,11 @@ import io.github.sudoitir.rahdar.platform.broker.TransferStaging;
 import io.github.sudoitir.rahdar.platform.broker.TransferStaging.TransferSource;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRules;
 import io.github.sudoitir.rahdar.platform.clusters.ServingNodes;
 import io.github.sudoitir.rahdar.platform.clusters.SplitBrainStatus;
 import io.github.sudoitir.rahdar.platform.clusters.WriteEvidence;
+import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator.QueueLocation;
 import java.nio.charset.StandardCharsets;
@@ -93,6 +95,9 @@ import tools.jackson.databind.ObjectMapper;
 @RequiredArgsConstructor
 public class TransferService {
 
+    /** The request field that names the target, for a refusal. */
+    private static final String TARGET = "target";
+
     static final Duration PREVIEW_LIFETIME = Duration.ofMinutes(10);
     static final String AUDIT_ACTION = "message.transfer";
     private static final String AUDIT_QUEUE = "SUBSCRIPTION";
@@ -117,6 +122,8 @@ public class TransferService {
     private final OperationGate gate;
     private final ResourceIdTexts ids;
     private final LogTransferService logs;
+    private final CreationRules rules;
+    private final DestinationNames destinations;
 
     /**
      * What the gate holds of a transfer: the run, the plan it was previewed with (its hash, mode and ends, so an
@@ -383,7 +390,22 @@ public class TransferService {
         access.requireAll(
                 cluster,
                 List.of(new Requirement(ResourceRef.destination(destination), MessagePermissions.MESSAGE_SEND)));
+        requireNamesAllowed(cluster, target.name(), destination);
         return destination;
+    }
+
+    /**
+     * Refuses a target the creation rules do not allow, when the broker would create it. A queue or destination the
+     * cluster has already, on any node, is not a new name.
+     */
+    private void requireNamesAllowed(UUID cluster, String subscription, String destination) {
+        if (!rules.allowsName(cluster, subscription)
+                && locator.locate(cluster, subscription).isEmpty()) {
+            rules.requireName(cluster, TARGET, subscription);
+        }
+        if (!rules.allowsName(cluster, destination) && !destinations.exists(cluster, destination)) {
+            rules.requireName(cluster, TARGET, destination);
+        }
     }
 
     /**
@@ -639,6 +661,10 @@ public class TransferService {
     }
 
     private TransferRunView start(TransferRunEntity preview, TransferExecuteRequest request) {
+        if (!preview.log()) {
+            // The rules may have changed since the preview, above all while the run waited for approval.
+            requireNamesAllowed(preview.getTargetClusterId(), preview.getTargetQueue(), preview.getTargetAddress());
+        }
         UUID runId = preview.getId();
         Operator operator = handoff.capture();
         claim(preview, Set.of(TransferState.PREVIEWED), TransferState.RUNNING);

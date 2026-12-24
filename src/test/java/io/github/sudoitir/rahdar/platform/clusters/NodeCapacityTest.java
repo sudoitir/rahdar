@@ -90,6 +90,7 @@ class NodeCapacityTest extends PostgresIntegrationTest {
 
         assertThat(only().measure()).isEqualTo(Measure.STORE_USED);
         assertThat(only().value()).isEqualTo(80);
+        assertThat(only().latest()).isEqualTo(60);
     }
 
     @Test
@@ -103,7 +104,11 @@ class NodeCapacityTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void whatHasNoBoundIsNotKept() {
+    void whatHasNoBoundOrWasNotMeasuredIsNotKept() {
+        read(Attributes.builder()
+                .put(MetricKeys.NODE_DISK_USAGE, MetricValue.exact(0))
+                .put(MetricKeys.NODE_DISK_USAGE_LIMIT, MetricValue.exact(0.9))
+                .build());
         read(store(50, 0));
         read(Attributes.builder()
                 .put(MetricKeys.NODE_DISK_USAGE, MetricValue.exact(0.5))

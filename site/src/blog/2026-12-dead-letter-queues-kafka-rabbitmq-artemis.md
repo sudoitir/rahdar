@@ -91,7 +91,7 @@ Whatever the tool, the same four rules hold: preview the count and the target, m
 
 ## How Rahdar shows and moves dead letters
 
-[Rahdar](https://github.com/sudoitir/rahdar) is an open-source (Apache-2.0) console for Kafka, RabbitMQ and Artemis. Its **Dead letters** screen is built on the rules above, and it is honest about the three systems differing.
+[Rahdar](https://github.com/sudoitir/rahdar) is an open-source (Apache-2.0) console for Kafka, RabbitMQ, ActiveMQ Classic and Artemis. Its **Dead letters** screen is built on the rules above, and it is honest about the three systems differing.
 
 **Artemis.** The screen lists the dead letter and expiry destinations the broker's address settings declare. Rahdar reads them from a cache that discovery fills, so opening the screen costs no broker read. Moving messages is [message transfer](/guide/message-transfer): a move or copy to a queue on another node or another registered cluster. Nothing touches a broker until you confirm, and the preview states what it found as refused, needs your acknowledgement, or could not be checked. A move is staged on the source broker in a durable queue, so Rahdar never holds the only copy. An interrupted run comes back as **Interrupted** with the messages still on the source broker, and offers **Resume** or **Return to source**.
 
@@ -99,7 +99,7 @@ Whatever the tool, the same four rules hold: preview the count and the target, m
 
 ![The re-drive preview for the orders.dlt topic: 9 records go to orders, 3 are not sent because their origin could not be resolved, partitions are kept, a warning to acknowledge, and a press-and-hold button](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/dead-letters-light.webp)
 
-The preview in that capture is the dry run. It says that 9 records (3.6 KB) go back to the topics they came from, that the source topic is unchanged and nothing is removed, that 3 records stay because their origin topic could not be resolved, and that the partition counts differ so records follow their key. You must tick that acknowledgement, then press and hold the button to confirm. The run is a copy: a cursor per partition advances only after the target acknowledged a batch, batches close at 500 records or 8 MiB, and delivery is at least once. A crash leaves at most one batch in doubt, and the run reports it as "up to N possibly duplicated". Re-driving the same span twice sends its records twice, and the preview warns when a span overlaps one already re-driven.
+The preview in that capture is the dry run. It says that 9 records (3.6 KB) go back to the topics they came from, that the source topic is unchanged and nothing is removed, that 3 records stay because their origin topic could not be resolved, and that partitions are kept because both topics have 3. Part of this span was re-driven before, so you must tick that acknowledgement, then press and hold the button to confirm. The run is a copy: a cursor per partition advances only after the target acknowledged a batch, batches close at 500 records or 8 MiB, and delivery is at least once. A crash leaves at most one batch in doubt, and the run reports it as "up to N possibly duplicated". Re-driving the same span twice sends its records twice. For a topic an operator has mapped, Rahdar remembers how far each partition was re-driven, and the preview warns when a span overlaps that.
 
 The one-line version: **a dead letter should be moved the way you would do it by hand, but only after the console has shown you the count, the target and the records it will leave behind.** Rahdar does this on one screen for Kafka and Artemis. It is open source, and a star on [GitHub](https://github.com/sudoitir/rahdar) helps other operators find it.
 
@@ -125,6 +125,6 @@ Enough to ride out a transient failure and few enough that a poison message does
 
 ### Can I delete a message from a dead letter queue after I move it?
 
-On RabbitMQ and Artemis, a move removes it from the source. On Kafka you cannot remove one record, so a re-drive copies and leaves the original. Rahdar keeps a watermark per partition so it can warn you before the same span is sent twice.
+On RabbitMQ and Artemis, a move removes it from the source. On Kafka you cannot remove one record, so a re-drive copies and leaves the original. For a mapped dead letter topic, Rahdar keeps a watermark per partition so it can warn you before the same span is sent twice.
 
 <small>Apache Kafka, Apache ActiveMQ Artemis and RabbitMQ are trademarks of their respective owners. Rahdar is not affiliated with or endorsed by them.</small>

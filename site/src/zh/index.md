@@ -48,6 +48,13 @@ features:
 
 Rahdar 通过开源的 Broker SDK [OpenBroker](https://github.com/sudoitir/openbroker) 与 Broker 通信，每个系统一个驱动。
 
+## 正在处理故障？
+
+- [安全重置 consumer group offset](/zh/blog/2026-12-reset-kafka-consumer-group-offsets-safely)
+- [删除 Kafka topic](/zh/blog/2026-12-delete-kafka-topic-safely)
+- [重投死信](/zh/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis)
+- [读懂 consumer lag](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)
+
 ## 简短的“不做”清单
 
 - 读不到的数字，它不会显示成 0。

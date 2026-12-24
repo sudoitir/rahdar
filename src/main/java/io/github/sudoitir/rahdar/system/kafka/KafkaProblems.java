@@ -39,7 +39,7 @@ public final class KafkaProblems {
     public static final ProblemType INVALID_CONFIG = ProblemType.define(
             "invalid-config",
             "Conflict",
-            "The broker refused a setting, so nothing was applied. The preview shows which one and why.",
+            "The broker or a creation rule refused a setting, so nothing was applied. The preview shows which one and why.",
             CONFLICT);
 
     public static final ProblemType READ_ONLY = ProblemType.define(

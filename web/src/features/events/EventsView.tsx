@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useState, useRef } from 'react';
-import { Code, Drawer, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
+import { Code, Select, Stack, Switch, Text, TextInput } from '@mantine/core';
 import { IconLink } from '@tabler/icons-react';
 import { useNavigate, useParams, useSearch } from '@tanstack/react-router';
 import { useDebouncedValue } from '@mantine/hooks';
@@ -10,7 +10,8 @@ import { useActionHost } from '../../kernel/actions/hostContext.ts';
 import { absoluteHref, clusterHref } from '../../kernel/routing/href.ts';
 import { useClusterStream } from '../../kernel/stream/useClusterStream.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
-import { DataTable } from '../../ui/table/index.ts';
+import { DataTable, focusList } from '../../ui/table/index.ts';
+import { DetailHead } from '../../ui/DetailHead.tsx';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { DescriptionList } from '../../ui/DescriptionList.tsx';
@@ -20,6 +21,7 @@ import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Pager } from '../../ui/Pager.tsx';
 import { ReplicaLagNotice } from '../../ui/ReplicaLagNotice.tsx';
 import { Section } from '../../ui/Section.tsx';
+import { Split } from '../../ui/Split.tsx';
 import { StatusBadge } from '../../ui/StatusBadge.tsx';
 import { Toolbar } from '../../ui/Toolbar.tsx';
 import styles from './EventsView.module.css';
@@ -31,6 +33,8 @@ import { formatNumber } from '../../ui/number.ts';
 const LIVE_BUFFER_MAX = 500;
 
 const PAGE_SIZE = 100;
+
+const LIST = 'Broker events';
 
 const eventKey = (e: BrokerEventView) => String(e.seq);
 
@@ -150,7 +154,7 @@ function EventDetail({
     <Stack gap="lg">
       <DescriptionList
         label="Event"
-        columns={2}
+        aligned
         items={[
           { term: 'Time', value: occurredAt(selected) },
           { term: 'Destination', value: selected.destination ?? 'no destination' },
@@ -218,11 +222,16 @@ export function EventsView() {
   // The open event is a destination, not a copy: held in the URL as its id and looked up in the rows
   // each render. A shared link can name an event that is not on the loaded page; it is fetched by
   // id then, rather than the link silently opening nothing.
-  const setOpen = (e: BrokerEventView | null) =>
+  const setOpen = (seq: number | undefined, replace = false) =>
     navigate({
       to: '.',
-      search: (prev: Record<string, unknown>) => ({ ...prev, event: e?.seq }),
+      replace,
+      search: (prev: Record<string, unknown>) => ({ ...prev, event: seq }),
     });
+  const close = () => {
+    focusList(LIST);
+    void setOpen(undefined);
+  };
 
   const total = query.data?.count ?? 0;
   const dropped = query.data?.dropped ?? 0;
@@ -301,60 +310,66 @@ export function EventsView() {
 
       <ReplicaLagNotice mayLag={query.data?.mayLag} />
 
-      <DataTable
-        label="Broker events"
-        storageKey="events"
-        height="fill"
-        columns={columns}
-        data={shown}
-        rowKey={eventKey}
-        loading={query.isPending}
-        error={query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : undefined}
-        onRowClick={setOpen}
-        onAtTopChange={onAtTopChange}
-        toolbar={{
-          // Beside the pager, so a notice that arrives with the data does not push the grid down.
-          start:
-            dropped > 0 ? (
-              <>
-                <StatusBadge tone="warning">Some events were dropped</StatusBadge>
-                <Text size="xs">
-                  {formatNumber(dropped)} notification{dropped === 1 ? '' : 's'} arrived faster than the write buffer
-                  could be flushed. Raise <code>events.buffer-size</code> in settings if this persists.
-                </Text>
-              </>
-            ) : null,
-          end: (
-            <Pager
-              page={page}
-              pageSize={PAGE_SIZE}
-              total={total}
-              onChange={(next) =>
-                navigate({
-                  to: '.',
-                  search: (p: Record<string, unknown>) => ({ ...p, page: next > 1 ? next : undefined }),
-                })
-              }
-              label="events"
-            />
-          ),
-        }}
-        rowMenu={{
-          label: (e) => `${e.type} at ${occurredAt(e)}`,
-          render: (e) => <CopyEventLink clusterId={clusterId} seq={e.seq} />,
-        }}
-        empty={<EventsEmpty filtered={filtered} unreachable={unreachable} onClearFilters={clearFilters} />}
+      <Split
+        detailLabel="The open event"
+        onClose={close}
+        detail={
+          search.event === undefined ? null : (
+            <>
+              <DetailHead title={selected?.type ?? 'Event'} closeLabel="Close the event" onClose={close} />
+              <EventDetail selected={selected} offPage={offPage} />
+            </>
+          )
+        }
+        list={
+          <DataTable
+            label={LIST}
+            openKey={selected ? eventKey(selected) : undefined}
+            storageKey="events"
+            height="fill"
+            columns={columns}
+            data={shown}
+            rowKey={eventKey}
+            loading={query.isPending}
+            error={query.isError ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : undefined}
+            onRowClick={(e) => void setOpen(e.seq)}
+            onFollow={(e) => void setOpen(e.seq, true)}
+            onAtTopChange={onAtTopChange}
+            toolbar={{
+              // Beside the pager, so a notice that arrives with the data does not push the grid down.
+              start:
+                dropped > 0 ? (
+                  <>
+                    <StatusBadge tone="warning">Some events were dropped</StatusBadge>
+                    <Text size="xs">
+                      {formatNumber(dropped)} notification{dropped === 1 ? '' : 's'} arrived faster than the write
+                      buffer could be flushed. Raise <code>events.buffer-size</code> in settings if this persists.
+                    </Text>
+                  </>
+                ) : null,
+              end: (
+                <Pager
+                  page={page}
+                  pageSize={PAGE_SIZE}
+                  total={total}
+                  onChange={(next) =>
+                    navigate({
+                      to: '.',
+                      search: (p: Record<string, unknown>) => ({ ...p, page: next > 1 ? next : undefined }),
+                    })
+                  }
+                  label="events"
+                />
+              ),
+            }}
+            rowMenu={{
+              label: (e) => `${e.type} at ${occurredAt(e)}`,
+              render: (e) => <CopyEventLink clusterId={clusterId} seq={e.seq} />,
+            }}
+            empty={<EventsEmpty filtered={filtered} unreachable={unreachable} onClearFilters={clearFilters} />}
+          />
+        }
       />
-
-      <Drawer
-        opened={search.event !== undefined}
-        onClose={() => setOpen(null)}
-        position="right"
-        size="lg"
-        title={selected ? selected.type : 'Event'}
-      >
-        {search.event === undefined ? null : <EventDetail selected={selected} offPage={offPage} />}
-      </Drawer>
     </Page>
   );
 }

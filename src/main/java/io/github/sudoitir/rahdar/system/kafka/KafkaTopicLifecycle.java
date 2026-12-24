@@ -28,6 +28,7 @@ import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
 import io.github.sudoitir.rahdar.platform.broker.BrokerSettings;
 import io.github.sudoitir.rahdar.platform.broker.BulkCapExceededException;
 import io.github.sudoitir.rahdar.platform.broker.ListVisibility;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRules;
 import io.github.sudoitir.rahdar.platform.clusters.ListGaps;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.util.ArrayList;
@@ -73,6 +74,7 @@ public class KafkaTopicLifecycle {
     private final ActorResolver actors;
     private final SettingsService settingsService;
     private final ListGaps gaps;
+    private final CreationRules rules;
 
     @Schema(name = "KafkaTopicCreateRequest")
     public record CreateRequest(
@@ -146,6 +148,7 @@ public class KafkaTopicLifecycle {
         access.requireCreate(
                 clusterId, ResourceRef.destination(request.name()), ResourcePermissions.DESTINATION_CREATE);
         refuseUnknownSettings(request.settings());
+        rules.require(clusterId, topic(request.name()), attributes(request));
         Preview preview = KafkaFailures.call(() -> operations(clusterId)
                 .preview(topic(request.name()), new Operation.Create(attributes(request)), Scope.whole()));
         return view(request.name(), preview, request.partitions(), request.replicationFactor());
@@ -176,6 +179,8 @@ public class KafkaTopicLifecycle {
 
     public PreviewView previewPartitions(UUID clusterId, String topic, int partitions) {
         access.requireResource(clusterId, ResourceRef.destination(topic), ResourcePermissions.DESTINATION_UPDATE);
+        CreationRules.refuse(KafkaCreationLimits.partitions(String.valueOf(partitions), rules.of(clusterId)).stream()
+                .toList());
         Preview preview = KafkaFailures.call(() -> operations(clusterId)
                 .preview(topic(topic), new Operation.Update(partitionPatch(partitions)), Scope.whole()));
         return view(topic, preview, partitions, null);

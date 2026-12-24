@@ -321,7 +321,11 @@ function Workspace({
     if (!openKey || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
     if (target.closest('.cm-editor, input, textarea, [role="menu"], [role="dialog"]')) return;
     if (e.key === 'Escape') setOpenKey(null);
-    else if (target.closest('[role="grid"]') && (e.key === 'j' || e.key === 'k')) step(e.key === 'j' ? 1 : -1);
+    else if (target.closest('[role="grid"]') && (e.key === 'j' || e.key === 'k')) {
+      // Steps from the open message, not from the focused row, which `j` moves in any other list.
+      e.preventDefault();
+      step(e.key === 'j' ? 1 : -1);
+    }
   });
 
   const catalogueNames = useMemo(() => (catalogue.data?.columns ?? []).map((c) => c.name), [catalogue.data]);

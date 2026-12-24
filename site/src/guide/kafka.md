@@ -390,3 +390,9 @@ are being produced. An hour at 1,000 records a second stored 123,510 of those ro
 store gained no Kafka rows in that hour. The live update for the subscription list is a signal about the
 cluster once the names would pass 100. The steady read's longest frame was 18 bytes, and the longest frame
 observed on this build was 549 bytes, both under the 8,192 byte budget.
+
+## Related posts
+
+- [Kafka dashboard: what to watch](/blog/2026-12-kafka-dashboard): the few numbers worth a screen, and what Kafka cannot report.
+- [acks=all and min.insync.replicas](/blog/2026-12-kafka-durability-acks-min-insync-replicas): which settings protect a record.
+- [Reset consumer group offsets safely](/blog/2026-12-reset-kafka-consumer-group-offsets-safely): a checklist for the runbook.

@@ -79,6 +79,30 @@ Create teams under **Settings → Access → Teams**. A team has:
 - Live updates, the audit trail, metrics, alerts, Message search (which needs `message:read` on each cluster it reads), captures, API tokens and the MCP
   tools follow the same rules.
 
+## Rules for new names and topics
+
+Under **Settings → Clusters → Creation rules** an administrator sets what a new resource must keep to. Nothing is limited
+until a rule is set.
+
+| Rule | Checked when |
+| --- | --- |
+| **Allowed names**: patterns such as `*.*.#` | a queue, topic, address or exchange is created |
+| **Lower-case names only** | the same |
+| **Most partitions of a topic** | a topic is created, or gets more partitions |
+| **Fewest replicas of a topic** | a topic is created |
+| **Longest retention of a topic** | a topic is created, or its `retention.ms` or `cleanup.policy` changes |
+
+The rules hold for everyone, administrators included, in the console, the API and MCP alike, and again when an approved
+change runs. The broker is not asked until they pass. While a topic limit is set, the topic has to name that value itself,
+because the cluster's default could be over it. A topic that is only compacted has no retention limit.
+
+**Exempt environments** leaves clusters alone by their environment's name, such as `development`. If the environment is
+renamed, the rules apply to it until the setting is changed too.
+
+What exists already is left as it is. The rules do not cover what applications create themselves, an
+address the broker creates when a message first reaches it, or what a
+[declared broker configuration](./broker-configuration.md) applies.
+
 ## Explaining access
 
 **Access check** (on a user, under Users) answers, for a cluster and optionally one subscription or

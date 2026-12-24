@@ -74,6 +74,7 @@ export const keys = {
   health: (id: string) => clusterKey(id, 'health'),
   topology: (id: string) => clusterKey(id, 'topology'),
   topologyGraph: (id: string) => clusterKey(id, 'topology', 'graph'),
+  creationRules: (id: string) => clusterKey(id, 'creation-rules'),
 };
 
 export function useClusters(): UseQueryResult<ClusterSummary[], ApiError> {

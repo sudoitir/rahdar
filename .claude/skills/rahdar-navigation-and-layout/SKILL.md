@@ -88,9 +88,10 @@ that fits. It never shows on a first paint that loads normally, so it is never a
   every cluster the user may read, each row names its cluster, and narrowing is a filter in the address.
 - **The address restores the view**: filters, sort, tab, open row and time. A link made from live data to something that
   happened carries fixed times, because a relative window has moved when a colleague opens it.
-- **Peek without leaving the list.** Enter opens the focused row beside the list, or on its page where it has one; Escape
-  closes the pane with focus, scroll, filter and selection as they were (the
-  page handles that key: `Split` does not). Space selects a row in our grid, so it is never the key that opens one.
+- **Peek without leaving the list.** Enter opens the focused row beside the list, or on its page where it has one; Space does
+  too where rows have no checkboxes. While the pane shows, the arrows and `j`/`k` take it along (`onFollow`, which replaces
+  the address so Back leaves the list). Escape closes it with focus, scroll, filter and selection as they were.
+  `Split` and `DataTable` do all of this: a page handles none of these keys.
 - **What appears in the header takes free space, not its neighbour's**, and the header stays one row at 200% zoom
   (640 x 400).
 

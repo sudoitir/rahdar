@@ -4,6 +4,7 @@ import io.github.sudoitir.openbroker.model.ResourceId;
 import io.github.sudoitir.rahdar.feature.resources.ResourcePermissions;
 import io.github.sudoitir.rahdar.kernel.gate.Effect;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRules;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.QueueCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
 import io.github.sudoitir.rahdar.system.rabbitmq.web.RabbitMqViews.CreatedView;
@@ -24,9 +25,11 @@ public class RabbitMqQueues {
     private final ClusterAccessGuard access;
     private final RabbitMqOps ops;
     private final RabbitMqChanges changes;
+    private final CreationRules rules;
 
     public RabbitMqChangePreview preview(UUID clusterId, QueueRequest request) {
         requireCreate(clusterId);
+        rules.requireName(clusterId, "name", id(request).name());
         ResourceId id = id(request);
         return RabbitMqOps.view(
                 ops.preview(clusterId, id, Verb.CREATE, attributes(request)),
@@ -46,11 +49,15 @@ public class RabbitMqQueues {
     /** The create as the gate holds it, which is also how an approved one runs again. */
     CreatedView create(QueueCreate change) {
         requireCreate(change.clusterId());
+        rules.requireName(
+                change.clusterId(), "name", ResourceId.parse(change.id()).name());
         return changes.create(change);
     }
 
     Effect effectOf(QueueCreate change) {
         requireCreate(change.clusterId());
+        rules.requireName(
+                change.clusterId(), "name", ResourceId.parse(change.id()).name());
         return changes.estimate(change);
     }
 

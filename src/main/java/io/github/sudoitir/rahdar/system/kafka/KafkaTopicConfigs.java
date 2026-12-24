@@ -9,6 +9,7 @@ import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceRef;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRules;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAdminReads.Setting;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigChangeRequest;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigChangeRow;
@@ -19,6 +20,7 @@ import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.TopicConfig;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -42,6 +44,7 @@ public class KafkaTopicConfigs {
     private final KafkaAdminReads admin;
     private final BrokerGateway gateway;
     private final ClusterAccessGuard access;
+    private final CreationRules rules;
 
     public TopicConfig read(UUID clusterId, String topic) {
         access.requireResource(clusterId, ResourceRef.destination(topic), Permissions.DESTINATION_READ);
@@ -76,6 +79,7 @@ public class KafkaTopicConfigs {
         List<ConfigChangeRow> rows = new ArrayList<>();
         boolean valid = overrides(clusterId, topic, current, set, rows);
         removals(current, remove, rows);
+        valid &= withinRules(clusterId, current, rows);
         List<String> key = new ArrayList<>();
         current.values().forEach(s -> key.add(s.name() + "=" + s.value() + "@" + s.source()));
         return new ConfigPreview(rows, valid, KafkaEtags.of(key));
@@ -91,6 +95,40 @@ public class KafkaTopicConfigs {
             request.remove().forEach(k -> patch.put(KafkaKinds.CONFIG_PREFIX + k, ""));
         }
         return patch;
+    }
+
+    /**
+     * Whether the topic's retention keeps the creation rules after the change. Only a change of its retention or its
+     * cleanup policy is asked, so a topic from before the rule can still have its other settings changed.
+     */
+    private boolean withinRules(UUID clusterId, Map<String, Setting> current, List<ConfigChangeRow> rows) {
+        Map<String, String> after = new HashMap<>();
+        for (String name : List.of(KafkaCreationLimits.CLEANUP_POLICY, KafkaCreationLimits.RETENTION_MS)) {
+            Setting setting = current.get(name);
+            after.put(name, setting == null ? null : setting.value());
+        }
+        int touched = -1;
+        for (int i = 0; i < rows.size(); i++) {
+            ConfigChangeRow row = rows.get(i);
+            if (after.containsKey(row.name())) {
+                after.put(row.name(), row.after() == null ? row.fallback() : row.after());
+                touched = i;
+            }
+        }
+        if (touched < 0) {
+            return true;
+        }
+        String problem = KafkaCreationLimits.retention(
+                        after.get(KafkaCreationLimits.CLEANUP_POLICY),
+                        after.get(KafkaCreationLimits.RETENTION_MS),
+                        rules.of(clusterId))
+                .orElse(null);
+        ConfigChangeRow row = rows.get(touched);
+        if (problem == null || row.error() != null) {
+            return row.error() == null;
+        }
+        rows.set(touched, new ConfigChangeRow(row.name(), row.before(), row.after(), row.fallback(), problem));
+        return false;
     }
 
     private boolean internal(UUID clusterId, String topic) {

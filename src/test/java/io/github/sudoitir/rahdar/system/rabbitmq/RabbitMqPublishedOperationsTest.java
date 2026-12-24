@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterFeatureGuard;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRulesFixture;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.ExchangeCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqChanges.QueueCreate;
 import io.github.sudoitir.rahdar.system.rabbitmq.RabbitMqOps.Verb;
@@ -39,11 +40,13 @@ class RabbitMqPublishedOperationsTest {
                 .thenReturn(RabbitMqFixtures.preview(RabbitMqFixtures.ETAG, 0));
 
         QueueCreate queue = published
-                .publishedRabbitMqQueueCreate(new RabbitMqQueues(access, ops, changes), guard)
+                .publishedRabbitMqQueueCreate(
+                        new RabbitMqQueues(access, ops, changes, CreationRulesFixture.none()), guard)
                 .resolve(new QueueCreateInput(
                         CLUSTER, "/", "q", "quorum", null, null, null, Map.of("x-delivery-limit", 5L)));
         ExchangeCreate exchange = published
-                .publishedRabbitMqExchangeCreate(new RabbitMqExchanges(access, ops, changes), guard)
+                .publishedRabbitMqExchangeCreate(
+                        new RabbitMqExchanges(access, ops, changes, CreationRulesFixture.none()), guard)
                 .resolve(new ExchangeCreateInput(CLUSTER, "/", "events", "topic", null, null, null, null));
 
         assertThat(queue.etag()).isEqualTo(RabbitMqFixtures.ETAG);
@@ -54,7 +57,8 @@ class RabbitMqPublishedOperationsTest {
     @Test
     void aCallerWithoutThePermissionLearnsNothingOfTheCluster() {
         doThrow(new NotFoundException("cluster", CLUSTER)).when(access).requireCluster(any(), any());
-        var create = published.publishedRabbitMqQueueCreate(new RabbitMqQueues(access, ops, changes), guard);
+        var create = published.publishedRabbitMqQueueCreate(
+                new RabbitMqQueues(access, ops, changes, CreationRulesFixture.none()), guard);
         var input = new QueueCreateInput(CLUSTER, "/", "q", "quorum", null, null, null, null);
 
         assertThatThrownBy(() -> create.resolve(input)).isInstanceOf(NotFoundException.class);

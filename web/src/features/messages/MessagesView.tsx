@@ -20,7 +20,7 @@ import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
-import { DataTable } from '../../ui/table/index.ts';
+import { DataTable, focusList } from '../../ui/table/index.ts';
 import { recordColumns } from './recordColumns.tsx';
 import { sharedFields } from './recordFields.ts';
 import { ListFoot, type Step } from './ListFoot.tsx';
@@ -48,7 +48,7 @@ import { useMessageGate } from './gates.ts';
 import { MessageDetailPanel } from './MessageDetailPanel.tsx';
 import { MessageActions, SelectorItem } from './MessageActions.tsx';
 import { PurgeSubscription } from './PurgeSubscription.tsx';
-import { focusList, useSubscription, useUrlFilter } from '../resources/index.ts';
+import { useSubscription, useUrlFilter } from '../resources/index.ts';
 import { searchLocation } from '../sql/index.ts';
 import { ProduceRecord } from './ProduceRecord.tsx';
 import { SendMessage } from './SendMessage.tsx';
@@ -650,8 +650,8 @@ export function MessagesView() {
   const asked = browseOf(search);
   const browse = singleLog ? { ...asked, partition: null } : asked;
   // What the address says changes in one place; a change of what is listed leaves the open record behind.
-  const setSearch = (next: Record<string, unknown>) =>
-    void navigate({ to: '.', search: (prev: Record<string, unknown>) => ({ ...prev, ...next }) });
+  const setSearch = (next: Record<string, unknown>, replace = false) =>
+    void navigate({ to: '.', replace, search: (prev: Record<string, unknown>) => ({ ...prev, ...next }) });
   const filter = useUrlFilter(search.filter, (next) =>
     setSearch({ filter: next, page: undefined, at: undefined, record: undefined }),
   );
@@ -1003,6 +1003,7 @@ export function MessagesView() {
       <Split
         detailLabel="The open record"
         offered={chosen === undefined && elsewhere === undefined}
+        onClose={closeRecord}
         detail={
           open ? (
             <RecordPane
@@ -1048,6 +1049,7 @@ export function MessagesView() {
                 following && tail.releasedKeys.has(`${m.partition}:${m.position}`) ? classes.released : undefined
               }
               onRowClick={(m) => setSearch({ record: messageKey(m), pane: undefined })}
+              onFollow={(m) => setSearch({ record: messageKey(m), pane: undefined }, true)}
               selectable
               selected={selected}
               onToggleRow={toggleRow}

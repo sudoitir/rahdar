@@ -29,7 +29,8 @@ function targetOf(e: AuditEventView): string {
 /**
  * The audit grid's columns. The time identifies a row and is never hidden; who did what to which
  * target, and how it ended, go next. The time is written in the display zone `zone`, which the
- * header states, so a view builds its columns again when the zone changes. With `heldBy`, which says how
+ * header states, so a view builds its columns again when the zone changes. How many messages it touched is the first to
+ * give way beside an open event, which says it; how it ended is not. With `heldBy`, which says how
  * many legal holds keep an event, a last column marks those that are held.
  */
 export function auditColumns(zone: string, heldBy?: (e: AuditEventView) => number): Column<AuditEventView>[] {
@@ -45,7 +46,7 @@ export function auditColumns(zone: string, heldBy?: (e: AuditEventView) => numbe
     { id: 'user', header: 'User', accessor: (e) => e.username ?? 'anonymous', kind: 'identifier', priority: 'high' },
     { id: 'action', header: 'Action', accessor: (e) => e.action, kind: 'code', priority: 'high', min: 20 },
     { id: 'target', header: 'Target', accessor: targetOf, kind: 'identifier', priority: 'high' },
-    { id: 'count', header: 'Count', accessor: (e) => e.affectedCount ?? '—', kind: 'number', priority: 'high' },
+    { id: 'count', header: 'Count', accessor: (e) => e.affectedCount ?? '—', kind: 'number', priority: 'low' },
     {
       id: 'outcome',
       header: 'Outcome',
@@ -56,7 +57,7 @@ export function auditColumns(zone: string, heldBy?: (e: AuditEventView) => numbe
       },
       kind: 'status',
       badge: true,
-      priority: 'high',
+      priority: 'essential',
     },
     ...(heldBy
       ? [

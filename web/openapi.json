@@ -35026,6 +35026,84 @@
         }
       }
     },
+    "/api/v1/estate/outlook" : {
+      "get" : {
+        "tags" : [ "Estate" ],
+        "operationId" : "estateOutlook",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/OutlookView"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/estate/find" : {
       "get" : {
         "tags" : [ "Estate" ],
@@ -40702,6 +40780,93 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/DeadLetterRulePreview"
+                }
+              }
+            }
+          },
+          "4XX" : {
+            "description" : "Client error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "5XX" : {
+            "description" : "Server error",
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          },
+          "429" : {
+            "description" : "Too many requests. Wait for Retry-After seconds.",
+            "headers" : {
+              "Retry-After" : {
+                "description" : "Seconds to wait before retrying.",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Limit" : {
+                "description" : "Requests allowed in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Remaining" : {
+                "description" : "Requests left in the window (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              },
+              "RateLimit-Reset" : {
+                "description" : "Seconds until the window resets (API tokens).",
+                "schema" : {
+                  "type" : "integer",
+                  "format" : "int32"
+                }
+              }
+            },
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/clusters/{clusterId}/creation-rules" : {
+      "get" : {
+        "tags" : [ "Cluster" ],
+        "operationId" : "clusterCreationRules",
+        "parameters" : [ {
+          "name" : "clusterId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "format" : "uuid"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/CreationRules"
                 }
               }
             }
@@ -52448,7 +52613,7 @@
           },
           "keptLonger" : {
             "type" : "boolean",
-            "description" : "Some records that are old enough stay, or may stay. It does not say why."
+            "description" : "Some records that are old enough may stay. It does not say why."
           }
         },
         "required" : [ "bytes", "heldRowsAtLeast", "keptLonger", "rows" ]
@@ -55883,7 +56048,7 @@
           },
           "error" : {
             "type" : [ "string", "null" ],
-            "description" : "The broker's validation message; nothing is applied then."
+            "description" : "Why the broker or a creation rule refuses the value; nothing is applied then."
           }
         },
         "required" : [ "name" ]
@@ -63665,6 +63830,79 @@
         },
         "required" : [ "items", "truncated" ]
       },
+      "OutlookItem" : {
+        "type" : "object",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "enum" : [ "LOST", "EXPIRING", "STORAGE" ]
+          },
+          "cluster" : {
+            "$ref" : "#/components/schemas/EstateClusterRef"
+          },
+          "subject" : {
+            "type" : "string"
+          },
+          "subjectId" : {
+            "type" : [ "string", "null" ]
+          },
+          "destination" : {
+            "type" : [ "string", "null" ]
+          },
+          "messages" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64"
+          },
+          "since" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "by" : {
+            "type" : [ "string", "null" ],
+            "format" : "date-time"
+          },
+          "usedPercent" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          }
+        },
+        "required" : [ "cluster", "kind", "subject" ]
+      },
+      "OutlookView" : {
+        "type" : "object",
+        "properties" : {
+          "at" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/OutlookItem"
+            }
+          },
+          "storageNotKnown" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "storageNotReported" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "notChecked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "clustersNotChecked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "readersNotSeen" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "at", "clustersNotChecked", "items", "notChecked", "readersNotSeen", "storageNotKnown", "storageNotReported" ]
+      },
       "FindItem" : {
         "type" : "object",
         "properties" : {
@@ -68987,6 +69225,36 @@
           }
         },
         "required" : [ "data", "hasNext", "page", "pageSize" ]
+      },
+      "CreationRules" : {
+        "type" : "object",
+        "properties" : {
+          "namePatterns" : {
+            "type" : "array",
+            "description" : "Patterns a new name must match one of; empty when every name is allowed.",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "lowerCase" : {
+            "type" : "boolean",
+            "description" : "Whether a new name may hold only a to z, 0 to 9, dot, dash and underscore."
+          },
+          "maxPartitions" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "minReplicationFactor" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32"
+          },
+          "maxRetentionMs" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int64",
+            "description" : "The longest retention of a topic, in milliseconds."
+          }
+        },
+        "required" : [ "lowerCase", "namePatterns" ]
       },
       "ConsumerView" : {
         "type" : "object",

@@ -24,6 +24,8 @@ import io.github.sudoitir.rahdar.kernel.gate.WayBack;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
 import io.github.sudoitir.rahdar.platform.broker.BrokerGateway;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRules.Rules;
+import io.github.sudoitir.rahdar.platform.clusters.CreationRulesFixture;
 import io.github.sudoitir.rahdar.system.kafka.KafkaAdminReads.Setting;
 import io.github.sudoitir.rahdar.system.kafka.KafkaTopicConfigChanges.ConfigChangeParams;
 import io.github.sudoitir.rahdar.system.kafka.web.KafkaViews.ConfigChangeRequest;
@@ -40,6 +42,8 @@ import org.mockito.ArgumentCaptor;
 
 /** A sensitive setting's value, old or new, is in no answer, preview, approval row or audit row. */
 class KafkaTopicConfigsTest {
+
+    private static final Rules ONE_DAY = new Rules(List.of(), false, null, null, 86_400_000L);
 
     private static final UUID CLUSTER = UUID.randomUUID();
     private static final String OLD = "old-secret-value";
@@ -67,7 +71,8 @@ class KafkaTopicConfigsTest {
                 .thenReturn(List.of(
                         new Setting("retention.ms", "1000", ConfigSource.TOPIC, "604800000", false, false),
                         new Setting("ssl.key.password", OLD, ConfigSource.TOPIC, DEFAULT, false, true)));
-        configs = new KafkaTopicConfigs(admin, gateway, mock(ClusterAccessGuard.class));
+        configs =
+                new KafkaTopicConfigs(admin, gateway, mock(ClusterAccessGuard.class), CreationRulesFixture.of(ONE_DAY));
     }
 
     @Test
@@ -106,6 +111,27 @@ class KafkaTopicConfigsTest {
         }
         assertThat(set.changes().getFirst().after()).isEqualTo(KafkaTopicConfigs.MASKED);
         assertThat(set.valid()).isFalse();
+    }
+
+    @Test
+    void aRetentionOverTheCreationRuleIsRefusedAndAnotherSettingIsNot() {
+        when(admin.validate(eq(CLUSTER), eq("orders"), any())).thenReturn(Optional.empty());
+
+        ConfigPreview tooLong = configs.preview(
+                CLUSTER, "orders", new ConfigChangeRequest(Map.of("retention.ms", "86400001"), null, null));
+        // Removing the override falls back to the cluster's week, which is over the day too.
+        ConfigPreview removed =
+                configs.preview(CLUSTER, "orders", new ConfigChangeRequest(null, List.of("retention.ms"), null));
+        ConfigPreview within = configs.preview(
+                CLUSTER, "orders", new ConfigChangeRequest(Map.of("retention.ms", "86400000"), null, null));
+        ConfigPreview other =
+                configs.preview(CLUSTER, "orders", new ConfigChangeRequest(null, List.of("ssl.key.password"), null));
+
+        assertThat(tooLong.valid()).isFalse();
+        assertThat(tooLong.changes().getFirst().error()).contains("86400000 (1 day)");
+        assertThat(removed.valid()).isFalse();
+        assertThat(within.valid()).isTrue();
+        assertThat(other.valid()).isTrue();
     }
 
     @Test

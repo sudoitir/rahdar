@@ -125,6 +125,7 @@ curl -s -X POST -H "Authorization: Bearer $RAHDAR_TOKEN" \
 
 - [安全重置 consumer group offset](/zh/blog/2026-12-reset-kafka-consumer-group-offsets-safely)：移动 group 时同样的预览和长按确认。
 - [为什么 Kafka consumer lag 是估算](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)：记录数背后的算法。
+- [acks=all 与 min.insync.replicas](/zh/blog/2026-12-kafka-durability-acks-min-insync-replicas)：保留下来的 topic 靠什么保护记录。
 - [Kafka 指南](/zh/guide/kafka)：Rahdar 中的 topic、group、ACL 和事务。
 
 Rahdar 以 Apache-2.0 开源，一个 compose 文件就能启动：[快速开始](/zh/guide/quickstart)只需几分钟。如果这份清单帮你躲过了一个糟糕的夜晚，在 [GitHub](https://github.com/sudoitir/rahdar) 上点个 Star，能帮更多运维找到它。

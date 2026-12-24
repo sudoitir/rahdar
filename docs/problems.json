@@ -361,6 +361,12 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
+    "description" : "The name or a property breaks a rule an administrator set for new resources. The errors property lists each field with its reason; correct it and retry. The rules are under Settings, Clusters.",
+    "module" : "platform.clusters",
+    "slug" : "creation-rule",
+    "statuses" : [ 409 ],
+    "title" : "Not allowed by the creation rules"
+  }, {
     "description" : "A state-changing browser request carried no valid CSRF token. Send the X-XSRF-TOKEN header with the value of the XSRF-TOKEN cookie.",
     "module" : "kernel.security",
     "slug" : "csrf",
@@ -589,7 +595,7 @@
     "statuses" : [ 409 ],
     "title" : "Conflict"
   }, {
-    "description" : "The broker refused a setting, so nothing was applied. The preview shows which one and why.",
+    "description" : "The broker or a creation rule refused a setting, so nothing was applied. The preview shows which one and why.",
     "module" : "system.kafka",
     "slug" : "invalid-config",
     "statuses" : [ 409 ],

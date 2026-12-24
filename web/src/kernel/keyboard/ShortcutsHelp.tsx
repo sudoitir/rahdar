@@ -270,7 +270,9 @@ export function ShortcutsHelp() {
                     ],
                     what: 'First or last row',
                   },
+                  ...(enabled ? [{ keys: [['j'], ['k']], what: 'Next or previous row' }] : []),
                   { keys: [['Enter']], what: 'Open the row' },
+                  { keys: [['Escape']], what: 'Close the open row' },
                   {
                     keys: [['Space']],
                     what: 'Select the row',
@@ -281,7 +283,7 @@ export function ShortcutsHelp() {
                   },
                   { keys: [['Ctrl', 'C']], what: "Copy the cell's full value" },
                 ]}
-                note="Space selects only where a list has checkboxes."
+                note="Space opens the row where a list has no checkboxes. While a row is open beside its list, moving opens the next."
               />
 
               <Shortcuts
