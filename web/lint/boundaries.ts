@@ -11,6 +11,7 @@ export const FEATURE_EDGES: Readonly<Record<string, readonly string[]>> = {
   activemq: ['messages'],
   apitokens: ['security'],
   audit: ['auditfeed', 'security'],
+  auditexport: ['auditfeed'],
   auditfeed: ['security'],
   brokerconfig: ['messages'],
   lifecycle: ['auditfeed'],

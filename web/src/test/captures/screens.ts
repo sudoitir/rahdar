@@ -53,6 +53,7 @@ export const SCREENS = {
   'holds-new': '/admin/legal-holds/new?user=jonas.weber&from=2026-06-01T00:00:00Z&to=2026-08-31T12:00:00Z',
   'holds-audit': `/clusters/${CLUSTER_IDS['us-east-kafka']}/audit`,
   'holds-data': '/admin?tab=data',
+  integrity: '/admin?tab=integrity',
 } as const;
 
 export type ScreenName = keyof typeof SCREENS;

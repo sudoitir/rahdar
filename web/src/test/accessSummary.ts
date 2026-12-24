@@ -10,6 +10,7 @@ const UNIVERSE = [
   'alert:write',
   'approval:decide',
   'approval:manage',
+  'audit:chain',
   'audit:export',
   'audit:hold',
   'audit:read',
