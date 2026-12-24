@@ -69,6 +69,7 @@ describe('the estate sidebar', () => {
       'Clusters',
       'Alerts',
       'Subscriptions',
+      'Catalog',
       'Message search',
       'Inbox',
       'Operations',
