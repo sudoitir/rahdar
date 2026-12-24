@@ -1,6 +1,6 @@
 ---
 title: "Apache Kafka"
-seoTitle: "Kafka 控制台：消费者组 lag、偏移量（offset）、topic、ACL | Rahdar"
+seoTitle: "Kafka UI 控制台：消费者组 lag、偏移量（offset）、topic、ACL | Rahdar"
 description: "管理 Kafka 消费者组与 lag，安全地重置偏移量，查看 topic 配置、分区分布、副本复制、ACL 和事务。"
 ---
 
@@ -218,3 +218,5 @@ group on topic 的指标历史是每分钟一个样本，共六个序列，不�
 - [Kafka 仪表盘：该看什么](/zh/blog/2026-12-kafka-dashboard)：值得放上屏幕的几个数字，以及 Kafka 无法报告的内容。
 - [acks=all 与 min.insync.replicas](/zh/blog/2026-12-kafka-durability-acks-min-insync-replicas)：哪些设置在保护记录。
 - [安全重置 consumer group offset](/zh/blog/2026-12-reset-kafka-consumer-group-offsets-safely)：可放进运维手册的检查清单。
+- [安全删除 Kafka topic](/zh/blog/2026-12-delete-kafka-topic-safely)：谁还在读，会丢失什么。
+- [死信队列](/zh/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis)：在 Kafka 中如何工作，以及怎样把记录移回去。

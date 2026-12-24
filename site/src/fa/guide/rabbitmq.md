@@ -1,6 +1,6 @@
 ---
 title: "RabbitMQ"
-seoTitle: "کنسول مدیریت کلاستر RabbitMQ | Rahdar"
+seoTitle: "رابط مدیریت (UI) برای کلاستر RabbitMQ | Rahdar"
 description: "مدیریت کلاستر RabbitMQ در Rahdar: گره‌ها، virtual hostها، bindingها، policyها، دسترسی‌ها، shovel و federation، و رفتار صفحه‌های مشترک با صف‌ها و streamها."
 ---
 
@@ -140,3 +140,9 @@ RabbitMQ منبعی را که دوباره ساخته شده از منبع قب�
 ## MCP {#mcp}
 
 یک دستیار می‌تواند کلاستر RabbitMQ را با پنج ابزار فقط‌خواندنی بخواند: `rabbitmq_list_vhosts`، `rabbitmq_list_bindings`، `rabbitmq_list_policies`، `rabbitmq_list_permissions` و `rabbitmq_list_shovels` (که federation linkها را هم فهرست می‌کند). این ابزارها فقط به کلیدی عرضه می‌شوند که بتواند یک کلاستر RabbitMQ را بخواند. تغییرها در UI و API می‌مانند. گره‌ها و alarmهایشان در `describe_topology` هستند که برای همه سیستم‌ها کار می‌کند. [MCP](/fa/guide/mcp) را ببینید.
+
+## نوشته‌های مرتبط {#related-posts}
+
+- [جایگزین رابط مدیریت RabbitMQ](/fa/blog/2026-12-rabbitmq-management-ui-alternative): رابط داخلی کجا کافی است و کجا متوقف می‌شود.
+- [dead letter queue](/fa/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis): در RabbitMQ، Kafka و Artemis چطور کار می‌کند و پیام‌ها را چطور برگردانیم.
+- [مقایسهٔ Kafka، RabbitMQ و Artemis](/fa/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate): کدام را کجا انتخاب کنیم.

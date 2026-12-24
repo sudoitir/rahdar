@@ -1,6 +1,6 @@
 ---
 title: RabbitMQ
-seoTitle: "RabbitMQ management console for clusters | Rahdar"
+seoTitle: "RabbitMQ management UI for clusters | Rahdar"
 description: "Manage a RabbitMQ cluster: nodes, virtual hosts, bindings, policies, permissions, shovels and federation, and how shared screens treat queues and streams."
 ---
 
@@ -212,3 +212,9 @@ An assistant can read a RabbitMQ cluster with five read-only tools: `rabbitmq_li
 (which also lists federation links). They are offered only to a key that can read a RabbitMQ cluster. Changes
 stay in the UI and the API. The nodes and their alarms are in `describe_topology`, which works for every
 system. See [MCP](/guide/mcp).
+
+## Related posts
+
+- [RabbitMQ management UI alternative](/blog/2026-12-rabbitmq-management-ui-alternative): when the built-in UI is enough, and where it stops.
+- [Dead letter queues](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis): how they work in RabbitMQ, Kafka and Artemis, and how to move messages back.
+- [Kafka vs RabbitMQ vs Artemis](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate): when to use which.
