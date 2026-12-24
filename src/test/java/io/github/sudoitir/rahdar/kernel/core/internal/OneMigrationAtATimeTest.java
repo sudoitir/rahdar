@@ -96,6 +96,34 @@ class OneMigrationAtATimeTest {
         assertThat(valid(admin, index)).isTrue();
     }
 
+    /** PostgreSQL can finish the statement of a client that is gone: a whole index that no changeset is recorded for. */
+    @Test
+    void anIndexThatWasBuiltButNeverRecordedDoesNotStopTheNextStart() throws Exception {
+        String database = "never_recorded";
+        new JdbcTemplate(dataSource(POSTGRES.getDatabaseName())).execute("CREATE DATABASE " + database);
+        JdbcTemplate admin = new JdbcTemplate(dataSource(database));
+        migrate(database);
+        admin.execute("CREATE INDEX of_an_administrator ON alert_delivery (seq)");
+        for (String changeset : OneMigrationAtATime.indexBuilds().keySet()) {
+            assertThat(admin.update("DELETE FROM databasechangelog WHERE id = ?", changeset))
+                    .as(changeset)
+                    .isOne();
+        }
+
+        migrate(database);
+
+        assertThat(OneMigrationAtATime.indexBuilds())
+                .containsEntry(CHANGESET, "ix_alert_delivery_waiting")
+                .allSatisfy((changeset, index) ->
+                        assertThat(valid(admin, index)).as(changeset).isTrue());
+        assertThat(valid(admin, "of_an_administrator")).isTrue();
+        try (HikariDataSource migration = migrationPool(database)) {
+            assertThat(new JdbcTemplate(migration)
+                            .queryForObject("SHOW client_connection_check_interval", String.class))
+                    .isEqualTo("5s");
+        }
+    }
+
     private static boolean valid(JdbcTemplate admin, String index) {
         return Boolean.TRUE.equals(admin.queryForObject(
                 "SELECT indisvalid FROM pg_index WHERE indexrelid = ?::regclass", Boolean.class, index));
@@ -103,13 +131,7 @@ class OneMigrationAtATimeTest {
 
     /** What one replica does at its start, with the session settings of the migration connection. */
     private static void migrate(String database) throws Exception {
-        try (HikariDataSource migration = new HikariDataSource()) {
-            DriverManagerDataSource target = dataSource(database);
-            migration.setJdbcUrl(target.getUrl());
-            migration.setUsername(target.getUsername());
-            migration.setPassword(target.getPassword());
-            migration.setMaximumPoolSize(3);
-            migration.setConnectionInitSql(DatabaseConfig.MIGRATION_INIT_SQL);
+        try (HikariDataSource migration = migrationPool(database)) {
             OneMigrationAtATime processor = new OneMigrationAtATime();
             SpringLiquibase liquibase = new SpringLiquibase();
             liquibase.setDataSource(migration);
@@ -119,6 +141,17 @@ class OneMigrationAtATimeTest {
             liquibase.afterPropertiesSet();
             processor.postProcessAfterInitialization(liquibase, "liquibase");
         }
+    }
+
+    private static HikariDataSource migrationPool(String database) {
+        HikariDataSource migration = new HikariDataSource();
+        DriverManagerDataSource target = dataSource(database);
+        migration.setJdbcUrl(target.getUrl());
+        migration.setUsername(target.getUsername());
+        migration.setPassword(target.getPassword());
+        migration.setMaximumPoolSize(3);
+        migration.setConnectionInitSql(DatabaseConfig.MIGRATION_INIT_SQL);
+        return migration;
     }
 
     private static DriverManagerDataSource dataSource(String database) {

@@ -73,7 +73,7 @@ Read the [release notes](https://github.com/sudoitir/rahdar/releases) and back u
 
 ```bash
 helm repo update
-helm upgrade rahdar rahdar/rahdar -n rahdar --reuse-values --version 2026.12.34
+helm upgrade rahdar rahdar/rahdar -n rahdar --reset-then-reuse-values --version 2026.12.34
 ```
 
 The new version starts beside the old one and migrates the database, and no old replica stops before a new one is ready. CI

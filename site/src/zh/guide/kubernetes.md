@@ -67,7 +67,7 @@ pod 符合 Kubernetes 的 `restricted` 安全标准：以用户 65532 运行，�
 
 ```bash
 helm repo update
-helm upgrade rahdar rahdar/rahdar -n rahdar --reuse-values --version 2026.12.34
+helm upgrade rahdar rahdar/rahdar -n rahdar --reset-then-reuse-values --version 2026.12.34
 ```
 
 新版本在旧版本旁边启动并迁移数据库，在新副本就绪之前不会停止任何旧副本。镜像每次变更时，CI 都会安装上一个发布版本，在持续请求下升级它，并且不允许任何请求失败。
