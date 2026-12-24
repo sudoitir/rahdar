@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '../../test/render.tsx';
-import type { CreationRules } from '../clusters/creationRules.ts';
+import type { components } from '../../kernel/api/schema.d.ts';
 import { CreateTopicForm } from './CreateTopicForm.tsx';
 import type { TopicCreateBody, TopicPreview } from './api.ts';
 
@@ -13,7 +13,7 @@ const calls = vi.hoisted(() => ({
   held: false,
   brokers: 3 as number | null,
   brokersReached: 3 as number | null,
-  rules: undefined as CreationRules | undefined,
+  rules: undefined as components['schemas']['CreationRules'] | undefined,
 }));
 
 vi.mock('./api.ts', () => ({
