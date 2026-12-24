@@ -41,7 +41,8 @@ Event Collector and Elasticsearch.
   `feature:auditexport:<id>`. So retention waits for it, the audit delivery alert fires for it under its name, and there is no
   second alert system. A paused destination is waited for and alerted on like one that is down.
 - **After `audit.delivery.max-unacknowledged-age` retention waits no longer,** in the chain as in the trail. What it removes
-  then becomes an `AUDIT_GAP` record and a GAP message.
+  then becomes an `AUDIT_GAP` record and a GAP message. The chain's own retention still counts, so what waits is lost after the
+  later of the two. The API says when that is for each destination (`keptUntil`), because neither setting alone does.
 
 ### Where it may be sent
 

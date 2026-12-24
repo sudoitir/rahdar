@@ -106,6 +106,7 @@ const GUIDE = [
       'approvals',
       'legal-holds',
       'audit-integrity',
+      'audit-destinations',
       'alert-delivery',
       'high-availability',
       'upgrading',

@@ -1,0 +1,479 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { http, HttpResponse } from 'msw';
+import { act, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { notifications } from '@mantine/notifications';
+
+import { paged } from '../../kernel/api/paging.ts';
+import { setDisplayZone } from '../../kernel/time/timezone.ts';
+import { holding } from '../../test/access.ts';
+import { holdButton, holdByKeyboard } from '../../test/hold.ts';
+import { renderAppAt } from '../../test/render.tsx';
+import { server } from '../../test/setup.ts';
+import { leadOf, movesAway, problemOf, stateOf, usedUp, valuesOf } from './destinations.ts';
+import type { Destination, DestinationRequest, TestResult } from './destinationsApi.ts';
+import { chain, destination, DESTINATION_ID, elastic, syslog, TROUBLE, webhook } from './fixtures.ts';
+
+const LIST = '/admin?tab=destinations';
+const ONE = `/admin/audit-destinations/${DESTINATION_ID}`;
+const NEW = '/admin/audit-destinations/new';
+const NOW = Date.parse('2026-12-18T14:07:20Z');
+const HELD_ID = '0198c1a0-0000-7000-8000-0000000000d9';
+
+interface World {
+  all?: Destination[];
+  one?: Destination;
+  permissions?: string[];
+  chainOn?: boolean;
+  tested?: TestResult;
+  /** Every change waits for a second person. */
+  held?: boolean;
+  refusal?: { status: number; slug: string; detail: string };
+  waiting?: string;
+}
+
+/** Answers for the destinations; `sent` has what was asked for, by method and path. */
+function serve({
+  all = [destination(), syslog(), webhook(), elastic()],
+  one = all[0] ?? destination(),
+  permissions = ['audit:forward', 'audit:chain', 'user:admin'],
+  chainOn = true,
+  tested = { sent: true, reason: null, message: null },
+  held = false,
+  refusal,
+  waiting,
+}: World = {}) {
+  const sent: Record<string, unknown> = {};
+  const change = async (request: Request, answer: () => Response) => {
+    const path = new URL(request.url).pathname.replace('/api/v1/audit-destinations', '').replace(`/${one.id}`, '/one');
+    const text = await request.text();
+    sent[`${request.method} ${path}`] = text ? JSON.parse(text) : true;
+    if (refusal) {
+      const { slug, ...rest } = refusal;
+      return HttpResponse.json({ type: `https://rahdar.dev/problems/${slug}`, title: slug, ...rest }, rest);
+    }
+    if (!held) return answer();
+    return HttpResponse.json(
+      { operation: { id: HELD_ID, summary: 'The change' } },
+      { status: 202, headers: { 'X-Rahdar-Held-Operation': HELD_ID } },
+    );
+  };
+  server.use(
+    holding(...permissions),
+    http.get('*/api/v1/auth/me', () =>
+      HttpResponse.json({
+        id: 'u-nadia',
+        username: 'nadia',
+        mustChangePassword: false,
+        grants: [{ scopeType: 'GLOBAL', scopeId: null, permissions }],
+      }),
+    ),
+    http.get('*/api/v1/clusters', () => HttpResponse.json(paged([]))),
+    http.get('*/api/v1/environments', () => HttpResponse.json(paged([]))),
+    http.get('*/api/v1/users', () => HttpResponse.json(paged([]))),
+    http.get('*/api/v1/alerts/firing/counts', () => HttpResponse.json(paged([]))),
+    http.get('*/api/v1/gate/status', () =>
+      HttpResponse.json({ armed: held, providerId: held ? 'builtin' : null, breakGlass: false, enforcing: held }),
+    ),
+    http.get('*/api/v1/audit-chain', () => HttpResponse.json(chain({ running: chainOn }))),
+    http.get('*/api/v1/operations', () =>
+      HttpResponse.json({
+        data: waiting
+          ? [
+              {
+                id: HELD_ID,
+                type: 'audit-destination.delete',
+                summary: waiting,
+                username: 'marek.nowak',
+                askedAt: '2026-12-18T13:12:00Z',
+              },
+              {
+                id: 'x',
+                type: 'subscription.purge',
+                summary: 'Purge orders',
+                username: 'a',
+                askedAt: '2026-12-18T13:12:00Z',
+              },
+            ]
+          : [],
+      }),
+    ),
+    http.get('*/api/v1/audit-destinations', () => HttpResponse.json(paged(all))),
+    http.get('*/api/v1/audit-destinations/:id', () => HttpResponse.json(one)),
+    http.post('*/api/v1/audit-destinations', ({ request }) =>
+      change(request, () => HttpResponse.json(one, { status: 201 })),
+    ),
+    http.put('*/api/v1/audit-destinations/:id', ({ request }) => change(request, () => HttpResponse.json(one))),
+    http.delete('*/api/v1/audit-destinations/:id', ({ request }) =>
+      change(request, () => new HttpResponse(null, { status: 204 })),
+    ),
+    http.post('*/api/v1/audit-destinations/:id/skip', ({ request }) => change(request, () => HttpResponse.json(one))),
+    http.post('*/api/v1/audit-destinations/:id/test', () => {
+      sent.tests = ((sent.tests as number | undefined) ?? 0) + 1;
+      return HttpResponse.json(tested);
+    }),
+  );
+  return sent;
+}
+
+const field = (name: string) => screen.findByRole('textbox', { name });
+const press = async (name: string | RegExp) => userEvent.click(await screen.findByRole('button', { name }));
+
+beforeEach(() => {
+  setDisplayZone('UTC');
+  vi.spyOn(Date, 'now').mockReturnValue(NOW);
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  setDisplayZone('auto');
+  act(() => notifications.clean());
+});
+
+describe('the list', () => {
+  it('says in one line that all is well', async () => {
+    serve();
+    renderAppAt(LIST);
+    expect(await screen.findByText('All 4 destinations are up to date.')).toBeInTheDocument();
+    const rows = within(screen.getByRole('list', { name: 'Destinations' })).getAllByRole('listitem');
+    expect(rows).toHaveLength(4);
+    expect(screen.getByText(/^Last written/)).toHaveTextContent('6m ago');
+  });
+
+  it('puts what is behind first, with why, how much, and when the first record is lost', async () => {
+    serve({ all: [syslog(), destination({ delivery: TROUBLE.nearlyLost })] });
+    renderAppAt(LIST);
+    expect(await screen.findByText(/1 of 2 destinations is not up to date/)).toHaveTextContent(
+      'The first record is lost at 2026-12-24 08:10:00Z.',
+    );
+    const [first] = within(screen.getByRole('list', { name: 'Destinations' })).getAllByRole('listitem');
+    expect(first).toHaveTextContent('splunk-security');
+    expect(first).toHaveTextContent('Not delivering');
+    expect(first).toHaveTextContent('The receiver answered 401.');
+    expect(first).toHaveTextContent('26,834 entries waiting');
+    expect(first).toHaveTextContent('Lost in 5d');
+  });
+
+  it('offers the first one, and says what it is for', async () => {
+    serve({ all: [] });
+    renderAppAt(LIST);
+    expect(await screen.findByText('The audit trail stays here')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Add a destination' })).toHaveAttribute('href', NEW);
+  });
+
+  it('adds no more than there may be, and says so', async () => {
+    serve({ all: Array.from({ length: 20 }, (_, i) => syslog({ id: String(i), name: `syslog-${i}` })) });
+    renderAppAt(LIST);
+    await screen.findByText('All 20 destinations are up to date.');
+    expect(screen.getByRole('button', { name: 'Add a destination' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Why adding a destination is unavailable' }));
+    expect(await screen.findByText(/There are 20 destinations, as many as there can be/)).toBeInTheDocument();
+  });
+
+  it('names the permission somebody lacks, and asks for nothing', async () => {
+    serve({ permissions: ['user:admin'] });
+    renderAppAt(LIST);
+    expect(await screen.findByText('You cannot see audit destinations')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add a destination' })).toBeDisabled();
+  });
+
+  it('shows the changes that wait for a second person, and only those of destinations', async () => {
+    serve({ waiting: 'Delete audit destination splunk-security' });
+    renderAppAt(LIST);
+    expect(await screen.findByText(/Delete audit destination splunk-security/)).toHaveTextContent('marek.nowak');
+    expect(screen.getByRole('link', { name: 'View request' })).toHaveAttribute('href', `/operations/${HELD_ID}`);
+    expect(screen.queryByText(/Purge orders/)).not.toBeInTheDocument();
+  });
+
+  it('is where Administration opens for somebody who may only do this', async () => {
+    serve({ permissions: ['audit:forward'] });
+    renderAppAt('/');
+    await waitFor(() => expect(screen.getByRole('link', { name: 'Administration' })).toHaveAttribute('href', LIST));
+  });
+});
+
+describe('adding one', () => {
+  it('says before the first one that it turns the chain on', async () => {
+    serve({ all: [], chainOn: false });
+    renderAppAt(NEW);
+    expect(await screen.findByText('This turns the audit chain on')).toBeInTheDocument();
+  });
+
+  it('says that it may, to somebody who cannot see the chain', async () => {
+    serve({ all: [], permissions: ['audit:forward'] });
+    renderAppAt(NEW);
+    expect(await screen.findByText('This turns the audit chain on if it is off')).toBeInTheDocument();
+  });
+
+  it('says nothing of the chain when it is on already', async () => {
+    serve();
+    renderAppAt(NEW);
+    await field('Host');
+    await waitFor(() => expect(screen.queryByText(/turns the audit chain on/)).not.toBeInTheDocument());
+  });
+
+  it('adds Splunk, sends a test and shows that it arrived, without the token anywhere', async () => {
+    const sent = serve({ all: [], one: destination() });
+    const { container } = renderAppAt(`${NEW}?kind=SPLUNK_HEC`);
+    await userEvent.type(await field('Name'), 'splunk-security');
+    await userEvent.type(await field('Address'), 'https://splunk.example.com:8088');
+    await userEvent.type(screen.getByLabelText('Token'), 'secret-token');
+    await press('Add and send a test');
+    expect(await screen.findByText('The test record arrived')).toBeInTheDocument();
+    expect(sent['POST ']).toEqual({
+      name: 'splunk-security',
+      kind: 'SPLUNK_HEC',
+      enabled: true,
+      settings: { url: 'https://splunk.example.com:8088' },
+      secrets: { token: 'secret-token' },
+    } satisfies DestinationRequest);
+    expect(sent.tests).toBe(1);
+    expect(container.ownerDocument.body.innerHTML).not.toContain('secret-token');
+  });
+
+  it('claims for syslog only that the test was written', async () => {
+    serve({ one: syslog({ id: DESTINATION_ID }) });
+    renderAppAt(NEW);
+    await userEvent.type(await field('Name'), 'syslog-archive');
+    await userEvent.type(await field('Host'), 'syslog.example.com');
+    await press('Add and send a test');
+    expect(await screen.findByText('The test record was written to the connection')).toBeInTheDocument();
+    expect(screen.queryByText('The test record arrived')).not.toBeInTheDocument();
+  });
+
+  it('keeps what fits when the kind changes, but no secret, and shows what that tool needs', async () => {
+    serve();
+    renderAppAt(`${NEW}?kind=WEBHOOK`);
+    await userEvent.type(await field('Name'), 'soc');
+    await press('Generate a key');
+    expect(screen.getByLabelText<HTMLInputElement>('Signing key').value).toHaveLength(43);
+    await userEvent.click(screen.getByRole('radio', { name: 'Elasticsearch' }));
+    await userEvent.type(await field('Index or data stream'), 'security-audit');
+    expect(await field('Name')).toHaveValue('soc');
+    expect(screen.getByLabelText('API key', { selector: '[type=password]' })).toHaveValue('');
+    expect(screen.getByRole('textbox', { name: 'Request for an API key' })).toHaveTextContent('"security-audit"');
+  });
+
+  it('leads to the first field that is wrong and sends nothing', async () => {
+    const sent = serve();
+    renderAppAt(NEW);
+    await field('Host');
+    await press('Add and send a test');
+    expect(await field('Name')).toHaveFocus();
+    expect(screen.getByText('Enter a host name or an IP address.')).toBeInTheDocument();
+    expect(sent).toEqual({});
+  });
+
+  it('puts a refusal beside the field it names', async () => {
+    serve({ refusal: { status: 400, slug: 'validation', detail: 'settings: The address is not allowed.' } });
+    renderAppAt(NEW);
+    await userEvent.type(await field('Name'), 'here');
+    await userEvent.type(await field('Host'), '127.0.0.1');
+    await press('Add and send a test');
+    expect(await screen.findByText('The address is not allowed.')).toBeInTheDocument();
+    expect(await field('Host')).toHaveFocus();
+  });
+
+  it('says that a name is taken, and that the upgrade is not finished', async () => {
+    serve({ refusal: { status: 409, slug: 'duplicate-audit-destination-name', detail: 'taken' } });
+    renderAppAt(NEW);
+    await userEvent.type(await field('Name'), 'syslog-archive');
+    await userEvent.type(await field('Host'), 'syslog.example.com');
+    await press('Add and send a test');
+    expect(await screen.findByText('Another destination has this name.')).toBeInTheDocument();
+    serve({ refusal: { status: 409, slug: 'audit-destination-releases-differ', detail: '2026.11.4 still runs.' } });
+    await userEvent.type(await field('Name'), '-2');
+    await press('Add and send a test');
+    expect(await screen.findByText('The upgrade is not finished')).toBeInTheDocument();
+    expect(screen.getByText('2026.11.4 still runs.')).toBeInTheDocument();
+  });
+
+  it('goes back to the list when it waits for a second person', async () => {
+    const sent = serve({ held: true });
+    renderAppAt(NEW);
+    await userEvent.type(await field('Name'), 'syslog-archive');
+    await userEvent.type(await field('Host'), 'syslog.example.com');
+    await press('Add, or ask for approval');
+    expect(await screen.findByRole('list', { name: 'Destinations' })).toBeInTheDocument();
+    expect(sent.tests).toBeUndefined();
+  });
+});
+
+describe('changing one', () => {
+  const EDIT = `${ONE}/edit`;
+
+  it('keeps what is stored when only the name changes, and never shows it', async () => {
+    const sent = serve({ one: webhook({ id: DESTINATION_ID }) });
+    renderAppAt(EDIT);
+    expect(await screen.findByLabelText('Signing key')).toHaveValue('');
+    expect(await field('Address')).toHaveValue('https://hooks.example.com');
+    expect(screen.queryByRole('radio', { name: 'Splunk' })).not.toBeInTheDocument();
+    await userEvent.type(await field('Name'), '-2');
+    await press('Save');
+    await waitFor(() =>
+      expect(sent['PUT /one']).toEqual({
+        name: 'soc-webhook-2',
+        kind: 'WEBHOOK',
+        enabled: true,
+        settings: { url: 'https://hooks.example.com' },
+      }),
+    );
+    expect(sent.tests).toBeUndefined();
+  });
+
+  it('asks for the secret and the path again when the host changes, and then sends a test', async () => {
+    const sent = serve({ one: webhook({ id: DESTINATION_ID }) });
+    renderAppAt(EDIT);
+    const address = await field('Address');
+    await userEvent.clear(address);
+    await userEvent.type(address, 'https://other.example.com');
+    await press('Save');
+    expect(screen.getByText('Enter the whole address with its path, or end it with / for none.')).toBeInTheDocument();
+    expect(screen.getByText('Enter the signing key, or generate one.')).toBeInTheDocument();
+    expect(sent).toEqual({});
+    await userEvent.type(address, '/audit');
+    await userEvent.type(screen.getByLabelText('Signing key'), 'another key');
+    await press('Save');
+    await waitFor(() => expect(sent.tests).toBe(1));
+    expect(sent['PUT /one']).toMatchObject({
+      settings: { url: 'https://other.example.com/audit' },
+      secrets: { signingKey: 'another key' },
+    });
+  });
+
+  it('asks before what was typed is lost', async () => {
+    serve();
+    renderAppAt(EDIT);
+    await userEvent.type(await field('Name'), 'x');
+    await press('Cancel');
+    expect(await screen.findByRole('dialog', { name: 'Leave without saving?' })).toBeInTheDocument();
+  });
+});
+
+describe('one destination', () => {
+  it('says why it is behind, what to do, and when it is tried again', async () => {
+    serve({ one: destination({ delivery: TROUBLE.unreachable }) });
+    renderAppAt(ONE);
+    expect(await screen.findByRole('heading', { name: 'Not delivering' })).toBeInTheDocument();
+    expect(screen.getByText(/could not be reached/)).toHaveTextContent('Check the host and the port');
+    expect(screen.getByText(/Failed 214 times in a row/)).toHaveTextContent('Next try in 3m');
+    expect(screen.queryByRole('button', { name: /^Leave entry/ })).not.toBeInTheDocument();
+  });
+
+  it('says why a test did not arrive and what to do', async () => {
+    serve({ tested: { sent: false, reason: 'CERTIFICATE', message: 'The certificate is not trusted.' } });
+    renderAppAt(ONE);
+    await press('Send a test');
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('The test record did not arrive');
+    expect(alert).toHaveTextContent('The certificate has to name splunk.example.com.');
+  });
+
+  it('leaves out the refused entry by its number, with the keyboard alone', async () => {
+    const sent = serve({ one: elastic({ id: DESTINATION_ID, delivery: TROUBLE.refused }) });
+    renderAppAt(ONE);
+    const open = await screen.findByRole('button', { name: 'Leave entry 47881 out…' });
+    open.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog', { name: 'Leave entry 47881 out?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Leave entry 47881 out' }));
+    expect(sent).toEqual({});
+    await holdByKeyboard(within(dialog).getByRole('button', { name: 'Leave entry 47881 out' }));
+    await waitFor(() => expect(sent['POST /one/skip']).toEqual({ entry: 47_881 }));
+  });
+
+  it('says that the entry is accepted by now instead of leaving out another', async () => {
+    serve({
+      one: elastic({ id: DESTINATION_ID, delivery: TROUBLE.refused }),
+      refusal: { status: 409, slug: 'audit-entry-not-refused', detail: 'Entry 47881 is not refused now.' },
+    });
+    renderAppAt(ONE);
+    await press('Leave entry 47881 out…');
+    await holdButton(await screen.findByRole('button', { name: 'Leave entry 47881 out' }));
+    expect(await screen.findByText('It no longer refuses this entry')).toBeInTheDocument();
+  });
+
+  it('is deleted by holding, with the keyboard alone, and says what is not sent', async () => {
+    const sent = serve({ one: destination({ delivery: TROUBLE.unreachable }) });
+    renderAppAt(ONE);
+    (await screen.findByRole('button', { name: 'Delete…' })).focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = await screen.findByRole('dialog', { name: 'Delete splunk-security?' });
+    expect(dialog).toHaveTextContent('not the 1,309 entries that wait');
+    await holdByKeyboard(within(dialog).getByRole('button', { name: 'Delete destination' }));
+    await waitFor(() => expect(sent['DELETE /one']).toBe(true));
+    expect(await screen.findByRole('list', { name: 'Destinations' })).toBeInTheDocument();
+  });
+
+  it('asks a second person when a policy is on, and stays as it is', async () => {
+    const sent = serve({ held: true });
+    renderAppAt(ONE);
+    await press('Delete…');
+    const dialog = await screen.findByRole('dialog', { name: 'Delete splunk-security?' });
+    expect(await within(dialog).findByText('A second person must approve it first.')).toBeInTheDocument();
+    await holdButton(within(dialog).getByRole('button', { name: 'Ask to delete destination' }));
+    await waitFor(() => expect(sent['DELETE /one']).toBe(true));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(screen.getByRole('heading', { name: 'splunk-security' })).toBeInTheDocument();
+  });
+
+  it('is paused with everything else unchanged, and says that records do not wait for ever', async () => {
+    const sent = serve({ one: webhook({ id: DESTINATION_ID }) });
+    renderAppAt(ONE);
+    await press('Pause…');
+    const dialog = await screen.findByRole('dialog', { name: 'Pause soc-webhook?' });
+    expect(dialog).toHaveTextContent('New records wait, but not for ever');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Pause' }));
+    await waitFor(() =>
+      expect(sent['PUT /one']).toEqual({
+        name: 'soc-webhook',
+        kind: 'WEBHOOK',
+        enabled: false,
+        settings: { url: 'https://hooks.example.com' },
+      }),
+    );
+  });
+
+  it('is resumed at once', async () => {
+    const sent = serve({ one: destination({ enabled: false }) });
+    renderAppAt(ONE);
+    await press('Resume');
+    await waitFor(() => expect(sent['PUT /one']).toMatchObject({ enabled: true }));
+  });
+});
+
+describe('what a destination says about itself', () => {
+  it('tells apart what it cannot help from what it can', () => {
+    const since = { waitingSince: '2026-12-18T12:00:00Z' };
+    expect(stateOf(destination(), NOW)).toBe('current');
+    expect(stateOf(destination({ delivery: { waitingSince: '2026-12-18T14:06:30Z' } }), NOW)).toBe('current');
+    expect(stateOf(destination({ delivery: { deliveredAt: null } }), NOW)).toBe('new');
+    expect(stateOf(destination({ delivery: { ...since, waitingEntries: 3 } }), NOW)).toBe('late');
+    expect(stateOf(destination({ delivery: since }), NOW)).toBe('chain');
+    expect(stateOf(destination({ enabled: false, delivery: TROUBLE.refused }), NOW)).toBe('paused');
+  });
+
+  it('does not name a time of loss when entries are kept for ever', () => {
+    const kept = destination({ delivery: { ...TROUBLE.unreachable, keptUntil: null } });
+    expect(usedUp(kept, NOW)).toBeUndefined();
+    expect(leadOf([kept], NOW)).toEqual({ text: 'The destination is not up to date.' });
+    const past = destination({ delivery: { ...TROUBLE.unreachable, keptUntil: '2026-12-18T14:00:00Z' } });
+    expect(leadOf([past], NOW).more).toBe('Records are being lost now.');
+  });
+
+  it('counts another port and other certificates as another place, and another path not', () => {
+    const stored = webhook();
+    const values = valuesOf(stored);
+    expect(movesAway(stored, { ...values, url: 'https://HOOKS.example.com:443/audit' })).toBe(false);
+    expect(movesAway(stored, { ...values, url: 'https://hooks.example.com:8443' })).toBe(true);
+    expect(movesAway(stored, { ...values, caPem: '-----BEGIN CERTIFICATE-----' })).toBe(true);
+  });
+
+  it.each([
+    ['http://hooks.example.com', 'Enter an address that begins with https://'],
+    ['https://a:b@hooks.example.com', 'Leave user name and password out of the address.'],
+    ['https://hooks.example.com/#x', 'Leave out the part from # on.'],
+    ['https://hooks.example.com/a?b=c', null],
+  ])('checks the address %s', (url, problem) => {
+    expect(problemOf('WEBHOOK', 'url', { ...valuesOf(), url })).toBe(problem);
+  });
+});

@@ -23,6 +23,7 @@ import io.github.sudoitir.rahdar.support.AuditChainFixture;
 import io.github.sudoitir.rahdar.support.GateProbe;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.time.Clock;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -549,6 +550,21 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         assertThat(receiver.numbers()).containsExactly(0L, waiting.getLast());
         assertThat(receiver.got.getFirst().kind()).isEqualTo(Kind.GAP);
         assertThat(followers.untold(AuditDestinations.follower(id))).isEmpty();
+    }
+
+    /** Entries are kept for 90 days, which is longer than somebody is waited for. */
+    @Test
+    void itSaysWhenTheOldestThatWaitsIsLost() throws Exception {
+        UUID id = created();
+        waiting(id, 1);
+        run(id);
+        assertThat(status(id).keptUntil()).isNull();
+
+        waiting(id, 1);
+
+        Status status = status(id);
+        Instant written = status.delivery().orElseThrow().waitingSince();
+        assertThat(status.keptUntil()).isEqualTo(written.plus(Duration.ofDays(90)));
     }
 
     @Test
