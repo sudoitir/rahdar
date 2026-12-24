@@ -37,7 +37,7 @@ describe('logStateWords', () => {
   it.each([
     ['PREVIEWED', 'Previewed, never started', undefined],
     ['RUNNING', 'Running', undefined],
-    ['PARTIAL', 'Partial: some selected records were gone before they were read', 'warning'],
+    ['PARTIAL', 'Partial: some selected records were not copied', 'warning'],
     ['INTERRUPTED', 'Interrupted: a broker or Rahdar stopped while it ran', 'danger'],
     ['STOPPED', 'Stopped', 'warning'],
     ['DONE', 'Done', undefined],

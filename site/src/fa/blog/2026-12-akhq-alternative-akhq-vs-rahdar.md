@@ -1,6 +1,6 @@
 ---
-title: "جایگزین AKHQ: مقایسهٔ AKHQ و Rahdar برای عملیات Kafka"
-description: "AKHQ یا Rahdar برای مدیریت Kafka؟ مقایسه‌ای مستند از امکانات، امنیت، audit، MCP و پشتیبانی چند broker، همراه با جاهایی که AKHQ انتخاب بهتری است."
+title: "جایگزین AKHQ برای مدیریت کافکا: مقایسه AKHQ و Rahdar"
+description: "AKHQ یا Rahdar برای مدیریت کافکا؟ مقایسهٔ امکانات، امنیت، audit، MCP و پشتیبانی از چند بروکر، با لینک به مستندات و جاهایی که AKHQ انتخاب بهتری است."
 date: 2026-12-12
 author: Mahdi Amirabdollahi
 image: /blog/2026-12-akhq-alternative-akhq-vs-rahdar/messages-light.webp
@@ -11,86 +11,88 @@ tags:
   - tools
 ---
 
-# جایگزین AKHQ: مقایسهٔ AKHQ و Rahdar برای عملیات Kafka {#akhq-alternative-akhq-vs-rahdar-for-kafka-operations}
+# جایگزین AKHQ برای مدیریت کافکا: مقایسه AKHQ و Rahdar {#akhq-alternative-akhq-vs-rahdar-for-kafka-operations}
 
-[AKHQ](https://github.com/tchiotludo/akhq)، که پیش‌تر KafkaHQ نام داشت، سال‌هاست اسب بارکش بی‌سروصدای رابط‌های گرافیکی Kafka است. README آن فهرست بلندی از شرکت‌های شناخته‌شده‌ای دارد که از آن استفاده می‌کنند، مجوزش Apache-2.0 است و آخرین نسخه‌اش، 0.29.2، در ۱ دسامبر ۲۰۲۶ منتشر شد. اگر AKHQ برایتان کار می‌کند، این نوشته قصد ندارد منصرفتان کند.
+[AKHQ](https://github.com/tchiotludo/akhq) که قبلاً اسمش KafkaHQ بود، سال‌هاست بی‌سروصدا کار خودش را می‌کند. در README آن فهرست بلندی از شرکت‌های شناخته‌شده‌ای هست که از آن استفاده می‌کنند. مجوزش Apache-2.0 است و آخرین نسخه‌اش، 0.29.2، ۱ دسامبر ۲۰۲۶ منتشر شد. اگر دارید با AKHQ کار می‌کنید و راضی هستید، قرار نیست اینجا نظرتان را عوض کنیم.
 
-این نوشته برای تیم‌هایی است که کم‌کم از کنسولشان بیش از آن چیزی می‌خواهند که AKHQ برایش ساخته شده: کنسول‌هایی که جای تغییر production شده‌اند، مجموعه‌هایی که RabbitMQ یا ActiveMQ Artemis را کنار Kafka دارند، یا دستیارهای هوش مصنوعی‌ای که باید بیش از خواندن اجازه داشته باشند. سازندهٔ Rahdar ما هستیم، پس بی‌طرف نیستیم. هر ادعا دربارهٔ AKHQ در ادامه به مستندات خود آن لینک داده شده، و بخشی هم دربارهٔ جاهایی هست که AKHQ انتخاب بهتری است.
+ولی بعضی تیم‌ها کم‌کم چیزهایی از کنسول می‌خواهند که AKHQ برای آن ساخته نشده. تغییرات production را از همان‌جا انجام می‌دهند، یا کنار کافکا RabbitMQ و ActiveMQ Artemis هم دارند، یا می‌خواهند دستیار هوش مصنوعی بتواند کاری بیشتر از خواندن انجام بدهد. این مقایسه برای آن‌هاست.
+
+Rahdar را خودمان می‌سازیم و بی‌طرف نیستیم. برای همین هر چه دربارهٔ AKHQ نوشته‌ایم به مستندات خودش لینک دارد و یک بخش هم گذاشته‌ایم برای جاهایی که AKHQ بهتر است.
 
 **خلاصه**
 
-- **AKHQ** یک رابط گرافیکی پخته و فقط برای Kafka است با پوشش گستردهٔ اکوسیستم: Kafka Connect، ksqlDB، سه نوع schema registry، رمزگشایی Avro و Protobuf، گزینه‌های ورود فراوان و یک سرور MCP فقط‌خواندنی. پایگاه داده لازم ندارد.
-- **Rahdar** کلاسترهای Kafka، RabbitMQ و Artemis را در یک estate می‌آورد و هر تغییر را چیزی می‌داند که باید پیش‌نمایش شود، با همان پیش‌نمایش سنجیده شود، هر جا لازم است برای تأیید نگه داشته شود و در audit ثبت شود. به PostgreSQL نیاز دارد.
-- بر اساس کاری که آدم‌ها در کنسول می‌کنند انتخاب کنید: بیشتر نگاه کردن، یا تغییر دادن هم.
+- **AKHQ** جاافتاده است و فقط برای کافکاست، با پشتیبانی گسترده از ابزارهای دور آن: Kafka Connect، ksqlDB، سه نوع schema registry، خواندن Avro و Protobuf، راه‌های مختلف ورود و یک MCP server فقط خواندنی. پایگاه داده نمی‌خواهد.
+- **Rahdar** کافکا، RabbitMQ و Artemis را یک جا می‌آورد. هر تغییر اول پیش‌نمایش دارد، موقع اجرا با همان پیش‌نمایش مقایسه می‌شود، اگر لازم باشد منتظر تأیید می‌ماند و در audit ثبت می‌شود. به PostgreSQL نیاز دارد.
+- ببینید تیمتان در کنسول بیشتر نگاه می‌کند یا تغییر هم می‌دهد. انتخاب از همین‌جا معلوم می‌شود.
 
-## کنار هم {#side-by-side}
+## AKHQ و Rahdar کنار هم {#side-by-side}
 
 | | AKHQ | Rahdar |
 | --- | --- | --- |
 | مجوز | Apache-2.0 | Apache-2.0 |
-| سیستم‌ها | Apache Kafka | Apache Kafka 2.1 به بعد، RabbitMQ 3.13 به بعد، ActiveMQ Classic 5.18 به بعد، ActiveMQ Artemis 2.33 به بعد |
-| اجرا | یک سرویس، پیکربندی YAML ([پیکربندی کلاستر](https://akhq.io/docs/configuration/brokers/)) | یک container به‌علاوهٔ PostgreSQL، دو replica برای HA ([شروع سریع](/fa/guide/quickstart)) |
-| Kafka Connect و ksqlDB | دارد ([پیکربندی کلاستر](https://akhq.io/docs/configuration/brokers/)) | Kafka Connect: فهرست، ساخت، تغییر، توقف موقت، ازسرگیری، راه‌اندازی مجدد و حذف connectorها، هر کدام با پیش‌نمایش ([راهنمای Kafka](/fa/guide/kafka#kafka-connect)). ksqlDB ندارد |
-| Schema registry | Confluent، TIBCO و AWS Glue ([صفحهٔ اصلی](https://akhq.io/)) | فقط سازگار با Confluent: ثبت نسخه‌ای از Avro، Protobuf یا JSON Schema، تغییر compatibility و حذف subjectها، هر کدام اول با پیش‌نمایش؛ binding هر topic رکوردها را رمزگشایی و رمزگذاری می‌کند |
-| جست‌وجوی پیام | گروه‌هایی از شرط روی key، value، headerها و subjectها، عبارت منظم RE2، URL قابل اشتراک ([جست‌وجوی دادهٔ topic](https://akhq.io/docs/topic-data-search/)) | SQL WHERE روی key، partition، offset، فیلدهای body و headerها، با سقف اسکن اعلام‌شده ([راهنمای Kafka](/fa/guide/kafka#filtering-a-topic)) |
-| Offsetها | به‌روزرسانی و حذف offset ([groups](https://akhq.io/docs/configuration/authentifications/groups/)) | ریست با پیش‌نمایش برای هر partition، بررسی etag و تأیید با نگه داشتن دکمه |
-| کنترل دسترسی | گروه‌هایی از نقش با الگوی منبع و کلاستر | نقش‌ها در سه سطح سراسری، محیط و کلاستر؛ مجوز ناموجود با دلیلش نشان داده می‌شود |
-| ورود | Basic، LDAP، OIDC، GitHub، header، JWT، AWS MSK IAM | کاربران محلی با عامل دوم، OIDC SSO، کلید API؛ یک directory مثل LDAP از راه پلاگین |
-| Audit | رویدادها به یک topic در Kafka برای اقدام‌های فهرست‌شده ([audit](https://akhq.io/docs/configuration/audit/)) | هر فراخوانی تغییردهنده، در PostgreSQL، پیش و پس از فراخوانی broker |
-| تأیید | در مستنداتش توضیح داده نشده | دروازهٔ تأیید با [سیاست‌هایی که خودتان می‌گذارید](/fa/guide/approvals)؛ دو تأییدکننده لازم است |
-| MCP | ابزارهای خواندن، `akhq.mcp.enabled` | ابزارهای خواندن و تغییر، فهرست ابزار برای هر کلید، پیش‌نمایش و تأیید ([راهنمای MCP](/fa/guide/mcp)) |
+| سیستم‌ها | کافکا | کافکا 2.1 به بعد، RabbitMQ 3.13 به بعد، ActiveMQ Classic 5.18 به بعد، ActiveMQ Artemis 2.33 به بعد |
+| نصب | یک سرویس با تنظیمات YAML ([تنظیم کلاستر](https://akhq.io/docs/configuration/brokers/)) | یک container به اضافهٔ PostgreSQL، برای HA دو replica ([شروع سریع](/fa/guide/quickstart)) |
+| Kafka Connect و ksqlDB | دارد ([تنظیم کلاستر](https://akhq.io/docs/configuration/brokers/)) | Kafka Connect: دیدن، ساختن، تغییر، pause، resume، restart و حذف connector، هر کدام با پیش‌نمایش ([راهنمای کافکا](/fa/guide/kafka#kafka-connect)). ksqlDB ندارد |
+| schema registry | Confluent، TIBCO و AWS Glue ([صفحهٔ اصلی](https://akhq.io/)) | فقط سازگار با Confluent: ثبت نسخهٔ جدید Avro، Protobuf یا JSON Schema، تغییر compatibility و حذف subject، همه با پیش‌نمایش؛ اگر تاپیک را به schema وصل کنید رکوردها decode و encode می‌شوند |
+| جستجوی پیام | گروه‌های شرط روی key، value، header و subject، عبارت منظم RE2، لینک قابل اشتراک ([جستجو در تاپیک](https://akhq.io/docs/topic-data-search/)) | SQL WHERE روی key، پارتیشن، آفست، فیلدهای body و headerها، با سقف اسکنی که اعلام می‌شود ([راهنمای کافکا](/fa/guide/kafka#filtering-a-topic)) |
+| آفست | تغییر و حذف آفست ([گروه‌ها](https://akhq.io/docs/configuration/authentifications/groups/)) | ریست با پیش‌نمایش هر پارتیشن، چک etag و نگه داشتن دکمه |
+| کنترل دسترسی | گروه‌هایی از نقش‌ها، با الگو برای منبع و کلاستر | نقش در سطح کل، محیط و کلاستر؛ مجوزی که ندارید با دلیلش نشان داده می‌شود |
+| ورود | Basic، LDAP، OIDC، GitHub، header، JWT، AWS MSK IAM | کاربر محلی با عامل دوم، OIDC SSO، کلید API؛ دایرکتوری مثل LDAP با پلاگین |
+| audit | رویداد در یک تاپیک کافکا، برای کارهایی که فهرست شده‌اند ([audit](https://akhq.io/docs/configuration/audit/)) | هر درخواستی که چیزی را تغییر بدهد، در PostgreSQL، قبل و بعد از درخواست به بروکر |
+| تأیید نفر دوم | در مستنداتش نیامده | دارد، با [policyهایی که خودتان تعریف می‌کنید](/fa/guide/approvals)؛ دست‌کم دو تأییدکننده لازم است |
+| MCP | ابزارهای خواندن، `akhq.mcp.enabled` | ابزارهای خواندن و تغییر، فهرست ابزار جدا برای هر کلید، پیش‌نمایش و تأیید ([راهنمای MCP](/fa/guide/mcp)) |
 
-## جایی که AKHQ می‌درخشد {#where-akhq-shines}
+## نقطه‌های قوت AKHQ {#where-akhq-shines}
 
-گستردگی AKHQ در اکوسیستم Kafka واقعی است. یک ورودی کلاستر می‌تواند یک schema registry، هر تعداد کلاستر Kafka Connect و نمونهٔ ksqlDB را، هر کدام با اعتبارنامهٔ خودش، در بر بگیرد. جست‌وجوی پیام واقعاً خوب است: می‌توانید گروه‌هایی از شرط‌ها را ترکیب کنید، از عبارت‌های منظم RE2 با تضمین زمان خطی استفاده کنید و جست‌وجو را به شکل لینک به اشتراک بگذارید، و همین مدل جست‌وجو پشت REST API و ابزار MCP به نام `akhq.find_message_in_topic` هم هست.
+برای هر کلاستر می‌شود یک schema registry و هر تعداد کلاستر Kafka Connect و ksqlDB تعریف کرد، هر کدام با نام کاربری و رمز خودش. جستجوی پیامش واقعاً خوب است. شرط‌ها را گروه‌بندی می‌کنید، عبارت منظم RE2 می‌نویسید که زمان اجرایش خطی می‌ماند، و لینک جستجو را برای همکارتان می‌فرستید. REST API و ابزار MCP به اسم `akhq.find_message_in_topic` هم از همین جستجو استفاده می‌کنند.
 
-با کمترین اصطکاک هم در ساختارهای هویتی موجود جا می‌افتد: LDAP، OIDC، GitHub، یک header مورد اعتماد از reverse proxy، یا AWS MSK IAM.
+وصل کردنش به سیستم احراز هویتی که از قبل دارید هم معمولاً ساده است. LDAP، OIDC، GitHub، header مطمئنی که reverse proxy می‌فرستد و AWS MSK IAM را پشتیبانی می‌کند.
 
-## دو نکتهٔ پیکربندی که خوب است بدانید {#two-configuration-details-worth-knowing}
+## دو تنظیم AKHQ که باید حواستان به آن‌ها باشد {#two-configuration-details-worth-knowing}
 
-این دو مستقیماً از مستندات AKHQ آمده‌اند و اگر آن را در production اجرا می‌کنید مهم‌اند:
+هر دو در مستندات خود AKHQ آمده و اگر آن را روی production دارید مهم‌اند:
 
-- صفحهٔ groups هشدار می‌دهد که اگر secret امضای JWT تنظیم نشده باشد، «the API will not enforce the group role, and the restriction is in the UI only» ([groups](https://akhq.io/docs/configuration/authentifications/groups/)). secret را تنظیم کنید.
-- صفحهٔ audit یادآوری می‌کند که برای دانستن اینکه چه کسی کاری کرده، امنیت باید روشن باشد؛ وگرنه نام کاربر در رویداد audit خالی می‌ماند ([audit](https://akhq.io/docs/configuration/audit/)). رویدادهای audit به topicی در Kafka می‌روند که خودتان انتخاب می‌کنید؛ این برای یک خط لولهٔ SIEM راحت است و یعنی سابقه در کلاستری می‌ماند که خودتان هم مدیرش هستید.
+- اگر secret امضای JWT را تنظیم نکرده باشید، محدودیت گروه‌ها در API اعمال نمی‌شود. متن خود مستندات این است: «the API will not enforce the group role, and the restriction is in the UI only» ([گروه‌ها](https://akhq.io/docs/configuration/authentifications/groups/)). پس حتماً تنظیمش کنید.
+- تا security روشن نباشد، اسم کاربر در رویدادهای audit خالی می‌ماند و معلوم نمی‌شود کار را چه کسی کرده است ([audit](https://akhq.io/docs/configuration/audit/)). این رویدادها در تاپیکی نوشته می‌شوند که خودتان انتخاب می‌کنید. برای فرستادن به SIEM راحت است، ولی یعنی سابقه روی کلاستری است که مدیرش هم خودتان هستید.
 
-هیچ‌کدام بیش از آنکه نقص باشد، انتخابی است که اپراتور باید آگاهانه انجامش دهد.
+این‌ها را نقص AKHQ نمی‌دانیم. فقط کسی که نصبش می‌کند باید از هر دو خبر داشته باشد.
 
-## جایی که Rahdar فرق دارد {#where-rahdar-is-different}
+## فرق Rahdar کجاست {#where-rahdar-is-different}
 
-### تغییرها اول پیش‌نمایش‌اند {#changes-are-previews-first}
+### هر تغییر اول پیش‌نمایش دارد {#changes-are-previews-first}
 
-در Rahdar هیچ کار مخربی با یک کلیک اجرا نمی‌شود. [ریست offset](/fa/blog/2026-12-reset-kafka-consumer-group-offsets-safely) یک consumer group، offset فعلی هر partition، مقصد، و رکوردهایی را که group رد می‌کند یا دوباره می‌خواند نشان می‌دهد. [حذف topic](/fa/blog/2026-12-delete-kafka-topic-safely) groupهایی را که هنوز روی آن offset دارند نام می‌برد و رکوردهایی را که پاک می‌کند تخمین می‌زند. truncate هر groupی را که رکوردهای نخوانده‌اش را از دست می‌دهد فهرست می‌کند. بعد:
+در Rahdar با یک کلیک چیزی پاک نمی‌شود. برای [ریست آفست](/fa/blog/2026-12-reset-kafka-consumer-group-offsets-safely) یک consumer group، آفست فعلی و مقصد هر پارتیشن را می‌بینید و اینکه گروه از چند رکورد می‌گذرد یا چند رکورد را دوباره می‌خواند. [حذف تاپیک](/fa/blog/2026-12-delete-kafka-topic-safely) اسم گروه‌هایی را می‌آورد که هنوز روی آن آفست دارند و تخمین می‌زند چند رکورد پاک می‌شود. truncate هم گروه‌هایی را فهرست می‌کند که رکورد نخوانده‌شان پاک می‌شود. از آن به بعد:
 
-- عملیات فقط با etag پیش‌نمایش اجرا می‌شود، پس اگر در این فاصله عضوی پیوسته یا topic از نو ساخته شده باشد، به عنوان کهنه رد می‌شود؛
-- دکمهٔ تأیید تعداد را می‌گوید و باید فشار داده و نگه داشته شود؛
-- هر جا دروازهٔ تأیید روشن باشد، نفر دومی پیش از اجرا تأیید می‌کند و بررسی‌ها آن موقع دوباره اجرا می‌شوند؛
-- رویداد audit پیش از فراخوانی broker نوشته و با نتیجه کامل می‌شود، همراه با offsetها یا تخمین‌های مربوط.
+- اجرا فقط با etag همان پیش‌نمایش ممکن است و اگر عضوی اضافه شده یا تاپیک دوباره ساخته شده باشد رد می‌شود؛
+- تعداد روی دکمهٔ تأیید نوشته شده و باید آن را فشار بدهید و نگه دارید؛
+- اگر approval gate روشن باشد نفر دومی باید تأیید کند، و همهٔ چک‌ها موقع اجرا دوباره انجام می‌شوند؛
+- رویداد audit قبل از درخواست به بروکر ثبت می‌شود و بعد نتیجه، همراه آفست‌ها یا تخمین‌ها، به آن اضافه می‌شود.
 
-![پیام‌های یک topic در Kafka از offset 5: گروه‌هایی که آن را می‌خوانند با lag هرکدام، یک ردیف برای هر رکورد با کلید، partition، offset و فیلدهای بدنهٔ JSON آن، و کنار فهرست بدنهٔ کامل رکورد بازشده.](/blog/2026-12-akhq-alternative-akhq-vs-rahdar/messages-light.webp)
+![پیام‌های یک تاپیک کافکا از آفست 5: گروه‌هایی که آن را می‌خوانند با lag هر کدام، یک ردیف برای هر رکورد با کلید، پارتیشن، آفست و فیلدهای JSON آن، و کنار فهرست، متن کامل رکوردی که باز شده است](/blog/2026-12-akhq-alternative-akhq-vs-rahdar/messages-light.webp)
 
-### عددها می‌گویند چقدر مطمئن‌اند {#numbers-say-how-sure-they-are}
+### عدد تخمینی علامت دارد {#numbers-say-how-sure-they-are}
 
-lag در Kafka که از partitionها جمع زده می‌شود اغلب یک تخمین است، و Rahdar همین را می‌گوید («≈ 12 400»، با دلیلش) به جای اینکه یک عدد صحیح مطمئن چاپ کند. عددی که نمی‌تواند بخواند **Unavailable** است، هرگز 0. [چرا lag یک تخمین است](/fa/blog/2026-12-kafka-consumer-lag-is-an-estimate) حسابش را توضیح می‌دهد.
+lag کافکا که از جمع پارتیشن‌ها به دست می‌آید خیلی وقت‌ها دقیق نیست. Rahdar آن را مثلاً «≈ 12 400» می‌نویسد و دلیلش را هم کنارش می‌گذارد. اگر عددی خوانده نشود **Unavailable** می‌بینید و هیچ‌وقت 0 نه. حسابش را در [consumer lag در کافکا چیست](/fa/blog/2026-12-kafka-consumer-lag-is-an-estimate) توضیح داده‌ایم.
 
-### دستیارهایی که می‌توانند عمل کنند، با همان قواعد {#assistants-that-can-act-under-the-same-rules}
+### دستیار هوش مصنوعی می‌تواند تغییر هم بدهد {#assistants-that-can-act-under-the-same-rules}
 
-AKHQ 0.29.2 یک سرور MCP دارد؛ ابزارهای موجود در کد آن همه خواندنی‌اند: جست‌وجوی topicها، groupها، schemaها و ACLها، پیدا کردن پیام‌ها و گرفتن جزئیات. اگر MCP روشن باشد و امنیت خاموش، هنگام راه‌اندازی هشدار می‌دهد، چون در آن حالت endpoint دادهٔ topicها را بی‌نام در دسترس می‌گذارد. طراحی معقول و محتاطانه‌ای است.
+AKHQ 0.29.2 یک MCP server دارد که در کدش همهٔ ابزارها فقط می‌خوانند: جستجوی تاپیک، گروه، schema و ACL، پیدا کردن پیام و گرفتن جزئیات. اگر MCP را روشن کنید و security خاموش باشد، موقع بالا آمدن هشدار می‌دهد، چون در آن حالت هر کسی بدون ورود دادهٔ تاپیک‌ها را می‌بیند. محتاطانه است و به نظرمان کار درستی کرده‌اند.
 
-سرور MCP در Rahdar به دستیار اجازهٔ تغییر هم می‌دهد، چون از پسش برمی‌آید: هر ابزار تغییر اول پیش‌نمایش می‌گیرد، فقط با etag همان پیش‌نمایش اجرا می‌شود، `confirm` باید نام group یا topic باشد، و هر جا دروازه روشن باشد برای تأیید نگه داشته می‌شود. یک کلید هیچ‌وقت از صاحبش فراتر نمی‌رود و می‌شود آن را به ابزارهای مشخصی محدود کرد، و هر فراخوانی، حتی خواندن، به نام آن شخص در audit ثبت می‌شود. [نوشتهٔ MCP](/fa/blog/2026-12-kafka-mcp-server-for-claude-and-cursor) پیکربندی کلاینت‌های Claude Code، Claude Desktop و Cursor را دارد.
+در Rahdar دستیار می‌تواند تغییر هم بدهد، چون همان محدودیت‌های رابط وب برایش هست. ابزارهای تغییر اول پیش‌نمایش می‌گیرند و فقط با etag همان پیش‌نمایش اجرا می‌شوند. در `confirm` باید اسم گروه یا تاپیک بیاید، و اگر approval gate روشن باشد کار منتظر تأیید می‌ماند. کلید هم از صاحبش دسترسی بیشتری ندارد، می‌شود آن را به چند ابزار محدود کرد، و هر درخواستش، حتی خواندن، به اسم همان شخص در audit می‌ماند. تنظیمات Claude Code، Claude Desktop و Cursor در [نوشتهٔ MCP](/fa/blog/2026-12-kafka-mcp-server-for-claude-and-cursor) هست.
 
-### یک estate برای سه سیستم {#one-estate-for-three-systems}
+### سه بروکر در یک کنسول {#one-estate-for-three-systems}
 
-اگر RabbitMQ یا ActiveMQ Artemis هم دارید، Rahdar آن‌ها را کنار Kafka نشان می‌دهد، با سلامتی روی یک مقیاس، و صفحه‌های مشترک (subscriptionها، destinationها، مرور، هشدارها، audit) روی هر سیستم با واژگان خودش کار می‌کنند. Rahdar روی [OpenBroker](/fa/blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis) ساخته شده، یک SDK متن‌باز جاوا با یک API برای هر سه.
+اگر RabbitMQ یا ActiveMQ Artemis هم دارید، کنار کافکا می‌آیند و سلامت همه با یک معیار سنجیده می‌شود. subscriptionها، destinationها، مرور پیام، هشدارها و audit مشترک‌اند ولی هر سیستم اصطلاح‌های خودش را نگه می‌دارد. زیر Rahdar یک SDK متن‌باز جاوا به اسم [OpenBroker](/fa/blog/2026-12-one-java-api-for-kafka-rabbitmq-and-artemis) است که برای هر سه یک API دارد.
 
 ## کجا AKHQ انتخاب بهتری است {#when-akhq-is-the-better-choice}
 
-- فقط Kafka اجرا می‌کنید و در رابط گرافیکی به ksqlDB یا schema registryهای TIBCO یا Glue نیاز دارید.
-- جست‌وجوی پیام با گروه‌های شرط، عبارت منظم RE2 و لینک‌های قابل اشتراک می‌خواهید.
-- ترجیح می‌دهید پایگاه داده نداشته باشید و رویدادهای audit در یک topic در Kafka برایتان کافی است.
-- کنسولتان بیشتر برای نگاه کردن است و تغییرها از مسیرهای دیگری می‌گذرند.
+- فقط کافکا دارید و در رابط گرافیکی ksqlDB یا schema registry از نوع TIBCO یا Glue لازم دارید.
+- جستجوی پیام با گروه‌های شرط، عبارت منظم RE2 و لینک قابل اشتراک می‌خواهید.
+- نمی‌خواهید پایگاه داده اضافه کنید و audit در یک تاپیک کافکا کافی است.
+- کنسول بیشتر برای نگاه کردن است و تغییرات از جای دیگری، مثلاً pipeline، انجام می‌شوند.
 
-Rahdar انتخاب بهتری است وقتی کنسول جایی است که تغییرهای production اتفاق می‌افتند و می‌خواهید هر کدام پیش‌نمایش، بررسی، هر جا مهم است تأیید و ثبت شود؛ وقتی دستیارها باید عمل کنند و نه فقط بخوانند؛ یا وقتی Kafka کنار RabbitMQ، ActiveMQ Classic یا Artemis زندگی می‌کند.
+Rahdar را وقتی انتخاب کنید که تغییرات production در خود کنسول انجام می‌شود و می‌خواهید قبلش پیش‌نمایش ببینید، برای کارهای حساس از نفر دوم تأیید بگیرید و سابقه‌اش بماند. دستیاری که باید کاری انجام بدهد، یا داشتن RabbitMQ، ActiveMQ Classic یا Artemis کنار کافکا هم دلیل خوبی است.
 
-## امتحانش کنید {#try-it}
+## امتحان کردن Rahdar {#try-it}
 
-Rahdar مجوز Apache-2.0 دارد و [شروع سریع](/fa/guide/quickstart) آن را در چند دقیقه با Docker Compose اجرا می‌کند. بیش از دو گزینه را می‌سنجید؟ [مقایسهٔ Kafbat UI و Rahdar](/fa/blog/2026-12-kafka-ui-alternative-kafbat-ui-vs-rahdar) را هم بخوانید. اگر جایی دربارهٔ AKHQ اشتباه کرده‌ایم، یک issue باز کنید تا درستش کنیم؛ و اگر این نوشته کمک کرد، یک ستاره در [GitHub](https://github.com/sudoitir/rahdar) به دیگران کمک می‌کند Rahdar را پیدا کنند.
+Rahdar با مجوز Apache-2.0 منتشر می‌شود و [شروع سریع](/fa/guide/quickstart) آن را در چند دقیقه با Docker Compose بالا می‌آورد. اگر گزینه‌های دیگری هم دارید [مقایسهٔ Kafbat UI و Rahdar](/fa/blog/2026-12-kafka-ui-alternative-kafbat-ui-vs-rahdar) را ببینید. جایی دربارهٔ AKHQ اشتباه نوشته‌ایم؟ issue باز کنید تا درستش کنیم. اگر هم مقایسه به کارتان آمد، استار دادن در [GitHub](https://github.com/sudoitir/rahdar) کمک می‌کند بقیه هم Rahdar را پیدا کنند.

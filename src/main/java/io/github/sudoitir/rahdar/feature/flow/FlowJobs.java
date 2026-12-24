@@ -18,4 +18,15 @@ class FlowJobs {
                 () -> FlowSettings.sampleInterval(settings),
                 sampler::sweepObserved);
     }
+
+    /** Remembers which applications use what on every cluster, for the estate map. */
+    @Bean
+    ScheduledJob flowMapJob(KnownLinksReader reader, SettingsService settings) {
+        return ScheduledJob.fixedDelay(
+                "flow-map",
+                "flow",
+                ScheduledJob.Scope.INSTANCE,
+                () -> FlowSettings.mapInterval(settings),
+                reader::readOwned);
+    }
 }

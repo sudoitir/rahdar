@@ -45,6 +45,24 @@ test('it waits for the new build and gives up when the old one stays', async () 
   assert.match(problems.join('\n'), /still serving old/);
 });
 
+test('a second build of the same commit is not the first: the daily run brings a post without a commit', async () => {
+  const served = { 'build.json': () => Response.json({ sha: SHA, builtAt: '2026-12-28T04:17:00.000Z' }) };
+  assert.deepEqual(await run(routes(served), { builtAt: '2026-12-28T04:17:00.000Z' }), []);
+  const problems = await run(routes(served), { builtAt: '2026-12-29T04:17:00.000Z' });
+  assert.match(problems.join('\n'), /still serving abcdef1234567 built at 2026-12-28.*, not abcdef1234567 built at 2026-12-29/);
+});
+
+test('the assets of a post whose address carries no date are checked too', async () => {
+  const problems = await run(
+    routes({
+      'sitemap.xml': () => new Response(`<urlset><url><loc>${ORIGIN}blog/</loc></url><url><loc>${ORIGIN}blog/kafka-lag</loc></url></urlset>`),
+      'blog/': () => html(),
+      'blog/kafka-lag': () => html('<script src="/assets/gone.js"></script>'),
+    }),
+  );
+  assert.match(problems.join('\n'), /assets\/gone\.js: HTTP 404, loaded by .*blog\/kafka-lag/);
+});
+
 test('a sitemap address that is gone fails', async () => {
   const problems = await run(routes({ 'blog/2026-12-x': () => new Response('x', { status: 404 }) }));
   assert.match(problems.join('\n'), /blog\/2026-12-x: HTTP 404/);

@@ -1,8 +1,8 @@
 ---
 layout: doc
 title: "وبلاگ"
-seoTitle: "وبلاگ Rahdar: اجرای Kafka، RabbitMQ و Artemis"
-description: "یادداشت‌های فنی سازندگان Rahdar دربارهٔ اجرای Apache Kafka، RabbitMQ و ActiveMQ Artemis در محیط عملیاتی."
+seoTitle: "وبلاگ Rahdar: کار با کافکا، RabbitMQ و Artemis"
+description: "نوشته‌های فنی سازندگان Rahdar دربارهٔ نگه‌داری کافکا، RabbitMQ و ActiveMQ Artemis در production."
 outline: false
 ---
 
@@ -13,7 +13,7 @@ const posts = data.filter((p) => p.locale === 'fa')
 
 # وبلاگ {#blog}
 
-اینجا می‌نویسیم Rahdar چطور ساخته شده و چرا این‌طور رفتار می‌کند، و آنچه هنگام نگه‌داری brokerها در production یاد گرفته‌ایم. برنامهٔ انتشار ثابتی نداریم: هر وقت نوشته‌ای ارزش خواندن داشته باشد، منتشر می‌شود. برای دنبال‌کردن، از [فید Atom](/fa/blog/feed.xml) استفاده کنید.
+اینجا از چیزهایی می‌نویسیم که موقع نگه‌داری بروکرها در production یاد گرفته‌ایم، و از اینکه Rahdar چطور ساخته شده و چرا این‌طور کار می‌کند. اگر می‌خواهید نوشته‌های تازه را از دست ندهید، [فید Atom](/fa/blog/feed.xml) را دنبال کنید.
 
 <ol class="blog-list">
   <li v-for="post in posts" :key="post.url">

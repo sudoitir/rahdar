@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { ORIGIN } from '../src/.vitepress/brand.ts';
 import { checkBuiltSite } from './built-site.ts';
 import { PAGE_MOVES } from './page-moves.ts';
+import { readPosts } from './schedule-files.ts';
+import { scheduledPaths, todayFrom } from './schedule.ts';
 import { parseCatalogue } from './problem-pages.ts';
 import { publishedRecords } from './published-records.ts';
 import { securityTxtProblems } from './security-txt.ts';
@@ -26,6 +28,7 @@ function walk(dir: string, out: string[] = []): string[] {
 
 const files = new Set(walk(DIST));
 const catalogue = parseCatalogue(readFileSync(resolve(HERE, '../../docs/problems.json'), 'utf8'));
+const scheduled = scheduledPaths(readPosts(resolve(HERE, '../src')), todayFrom(process.env));
 const problems = checkBuiltSite(
   { files, read: (path) => readFileSync(join(DIST, path), 'utf8') },
   {
@@ -35,6 +38,7 @@ const problems = checkBuiltSite(
     requireLastmod: Boolean(process.env.CI),
     moves: PAGE_MOVES,
     publishedRecords: publishedRecords(resolve(HERE, '../..')),
+    scheduled,
   },
 );
 

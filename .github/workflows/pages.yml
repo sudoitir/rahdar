@@ -17,7 +17,9 @@ on:
       - '.github/workflows/pages.yml'
   workflow_dispatch:
   # release.yml dispatches this run after every release, so releases.json (the console's update check) and the
-  # changelog follow within minutes. The daily run is the safety net for a release whose dispatch or build failed.
+  # changelog follow within minutes. The daily run is the safety net for a release whose dispatch or build failed,
+  # and it publishes a blog post whose date has come, without a commit (site/scripts/schedule.ts). GitHub starts it when
+  # it has room, often hours after the time below.
   schedule:
     - cron: '17 4 * * *'
 
@@ -36,6 +38,8 @@ jobs:
   build:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    outputs:
+      built-at: ${{ steps.built.outputs.at }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,12 +61,18 @@ jobs:
           path: site/.asset-history
           key: site-assets-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: site-assets-
-      # The build includes every check on the built site (check-built-site, check-built-origins).
-      - run: npm run build
+      # The build includes every check on the built site (check-built-site, check-built-origins). Posts that are not out
+      # yet were built in their pull request; here a broken one must not hold back a release.
+      - run: npm run build -- --today-only
         working-directory: site
         env:
           # Release notes after 2026.09.60 are fetched from GitHub Releases (ADR-0129).
           GITHUB_TOKEN: ${{ github.token }}
+      # The daily run builds a commit that is already live, so the smoke job needs more than the commit to know this build.
+      - name: Name this build
+        id: built
+        run: echo "at=$(jq -er .builtAt src/.vitepress/dist/build.json)" >> "$GITHUB_OUTPUT"
+        working-directory: site
       - name: Keep the earlier deploys' assets for open tabs and cached pages
         run: node --experimental-strip-types scripts/keep-assets.ts --dist src/.vitepress/dist --history .asset-history --days 7
         working-directory: site
@@ -101,10 +111,10 @@ jobs:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
-  # What a build cannot know: that the CDN now serves this commit and every address, asset, feed and data file
+  # What a build cannot know: that the CDN now serves this build and every address, asset, feed and data file
   # answers (ADR-0259). A red run is a deploy to look at; it does not gate a pull request.
   smoke:
-    needs: deploy
+    needs: [build, deploy]
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
@@ -118,7 +128,9 @@ jobs:
         with:
           node-version: "26"
       - name: The deployed site answers as built
-        run: node --experimental-strip-types site/scripts/smoke-live.ts https://rahdar.dev/ --sha "$GITHUB_SHA"
+        run: node --experimental-strip-types site/scripts/smoke-live.ts https://rahdar.dev/ --sha "$GITHUB_SHA" --built "$BUILT_AT"
+        env:
+          BUILT_AT: ${{ needs.build.outputs.built-at }}
 
   # Tells Bing and the other IndexNow engines which pages changed (ADR-0309). It sends public addresses only. The site is
   # already live, so nothing here may turn the run red.

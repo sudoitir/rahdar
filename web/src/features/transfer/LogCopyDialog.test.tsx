@@ -327,6 +327,7 @@ describe('LogCopyDialog preview and confirmation', () => {
             target: { clusterId: 'c1', clusterName: 'primary', topic: null },
             targets: [{ topic: 'kafka.topic/payments', count: 90, resolution: 'HEADER' }],
             unresolved: 3,
+            headersOnly: 5,
             estimate: 90,
           }),
           { status: 201 },
@@ -341,6 +342,8 @@ describe('LogCopyDialog preview and confirmation', () => {
     expect(await within(d).findByText('90 records')).toBeInTheDocument();
     expect(within(d).getByText('3 records')).toBeInTheDocument();
     expect(within(d).getByText(/their origin topic could not be resolved/i)).toBeInTheDocument();
+    expect(within(d).getByText('5 records')).toBeInTheDocument();
+    expect(within(d).getByText(/they do not hold the original record/i)).toBeInTheDocument();
     expect(within(d).getByRole('button', { name: 'Re-drive 90 records' })).toBeInTheDocument();
   });
 

@@ -59,6 +59,9 @@ function oneIn(state: string): Destination {
   }
 }
 
+/** How often the page of one was read: `not-current` answers the first time only. */
+let reads = 0;
+
 function allIn(state: string): Destination[] {
   switch (state) {
     case 'none':
@@ -152,6 +155,18 @@ export function destinationsAnswer(state: string, method: string, url: URL): unk
       if (!path.startsWith('/audit-destinations/')) return undefined;
       if (state === 'loading') return NEVER;
       if (state === 'gone') return refuse(404, 'not-found', 'Audit destination not found.');
+      if (path.endsWith('/resend')) {
+        if (state === 'resend-nothing') {
+          return refuse(409, 'audit-destination-nothing-to-resend', 'There is nothing to send again.');
+        }
+        return {
+          firstEntry: 42_900,
+          firstAt: '2026-12-15T00:00:12Z',
+          entries: 5_312,
+          complete: state !== 'resend-incomplete',
+        } satisfies S['AuditDestinationResendView'];
+      }
+      if (state === 'not-current' && ++reads > 1) return refuse(503, 'unavailable', 'The database did not answer.');
       return oneIn(state);
   }
 }

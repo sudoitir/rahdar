@@ -11,6 +11,7 @@ type Schemas = components['schemas'];
 export type Destination = Schemas['AuditDestinationView'];
 export type Kind = Destination['kind'];
 export type DestinationRequest = Schemas['AuditDestinationRequest'];
+export type ResendPreview = Schemas['AuditDestinationResendView'];
 export type TestResult = Schemas['AuditDestinationTestView'];
 
 /** Connecting the tools that receive the audit trail. */
@@ -28,6 +29,7 @@ const TYPES = 'audit-destination.';
 const keys = {
   all: ['audit-destinations'] as const,
   one: (id: string) => ['audit-destinations', id] as const,
+  resend: (id: string, from?: string) => ['audit-destination-resend', id, from] as const,
   test: ['audit-destination-test'] as const,
   /** Under the held operations, so a request that is made or decided refreshes it. */
   pending: [...heldOperationsKey, 'audit-destinations'] as const,
@@ -90,6 +92,23 @@ export const useDeleteDestination = (id: string) =>
 export const useSkipEntry = (id: string) =>
   useChange<Destination, number>((entry) =>
     request(`/audit-destinations/${encodeURIComponent(id)}/skip`, { method: 'POST', body: JSON.stringify({ entry }) }),
+  );
+
+/** What sending again from this time on would send. Read afresh for each question, because more arrives meanwhile. */
+export function useResendPreview(id: string, from: string | undefined) {
+  return useQuery<ResendPreview, ApiError>({
+    queryKey: keys.resend(id, from),
+    queryFn: () => request(`/audit-destinations/${encodeURIComponent(id)}/resend?from=${encodeURIComponent(from!)}`),
+    enabled: from !== undefined,
+    retry: (count, error) => error.status >= 500 && count < 2,
+    staleTime: 0,
+    gcTime: 0,
+  });
+}
+
+export const useResend = (id: string) =>
+  useChange<Destination, string>((from) =>
+    request(`/audit-destinations/${encodeURIComponent(id)}/resend`, { method: 'POST', body: JSON.stringify({ from }) }),
   );
 
 /** Sends one test record. How it went is kept for a while, so the page that opens next can show it. */
