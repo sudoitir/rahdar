@@ -209,6 +209,36 @@ class DependencyControllerTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void findsApplicationsByAPartOfTheirNameThoseThatBeginWithItFirst() throws Exception {
+        client(us, "PRODUCE", "shop", "shop/invoices", "");
+        client(eu, "PRODUCE", "web-shop", "shop/orders", "");
+        client(eu, "PRODUCE", "100%_shop", "shop/orders", "");
+
+        find("SHOP")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[*].name").value(contains("shop", "100%_shop", "web-shop")))
+                .andExpect(jsonPath("$.items[0].clusters.length()").value(2))
+                .andExpect(jsonPath("$.cut").value(false));
+        find("%_").andExpect(jsonPath("$.items[*].name").value(contains("100%_shop")));
+        find("s").andExpect(status().is4xxClientError());
+    }
+
+    @Test
+    void anApplicationIsFoundOnlyByAUseTheReaderMayRead() throws Exception {
+        TeamAccessFixture access = new TeamAccessFixture(teams, roles, users);
+        UUID member = access.member(access.team("audit", eu, "shop/orders.audit"), "TEAM_OPERATOR");
+        SecurityContextHolder.getContext().setAuthentication(access.session(member));
+
+        find("audit").andExpect(jsonPath("$.items[*].name").value(contains("audit")));
+        find("shop").andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+        find("billing").andExpect(status().isOk()).andExpect(jsonPath("$.items").isEmpty());
+    }
+
+    private ResultActions find(String text) throws Exception {
+        return mvc.perform(get("/api/v1/dependencies/applications").param("q", text));
+    }
+
+    @Test
     void refusesAQuestionThatNamesNothing() throws Exception {
         ask("type", "DESTINATION", "name", "shop/orders").andExpect(status().is4xxClientError());
         ask("type", "APPLICATION").andExpect(status().is4xxClientError());

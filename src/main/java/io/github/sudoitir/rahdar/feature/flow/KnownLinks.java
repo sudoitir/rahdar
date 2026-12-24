@@ -57,6 +57,9 @@ class KnownLinks {
     /** One application's use of a destination or a subscription. */
     record Client(Kind kind, ApplicationName application, String destination, String subscription) {}
 
+    /** A use on one cluster. */
+    record UseOn(UUID clusterId, Client client) {}
+
     record KnownClient(Client client, Instant firstSeen, Instant lastSeen) {}
 
     /** A route as one node has it: another node may have one of the same name in another state. */
@@ -188,13 +191,34 @@ class KnownLinks {
                 "SELECT * FROM flow_known_client WHERE cluster_id = :clusterId",
                 Map.of(CLUSTER_ID, clusterId),
                 (rs, i) -> new KnownClient(
-                        new Client(
-                                Kind.valueOf(rs.getString("kind")),
-                                new ApplicationName(rs.getString("application"), By.valueOf(rs.getString("named_by"))),
-                                rs.getString("destination"),
-                                rs.getString("subscription")),
+                        client(rs),
                         rs.getTimestamp("first_seen_at").toInstant(),
                         rs.getTimestamp("last_seen_at").toInstant()));
+    }
+
+    private static Client client(ResultSet rs) throws SQLException {
+        return new Client(
+                Kind.valueOf(rs.getString("kind")),
+                new ApplicationName(rs.getString("application"), By.valueOf(rs.getString("named_by"))),
+                rs.getString("destination"),
+                rs.getString("subscription"));
+    }
+
+    /** What the applications whose name contains {@code text} use, one application after another. */
+    List<UseOn> usesBy(String text, Collection<UUID> clusterIds, int limit, int offset) {
+        if (clusterIds.isEmpty()) {
+            return List.of();
+        }
+        return jdbc.query(
+                """
+                SELECT * FROM flow_known_client
+                 WHERE cluster_id IN (:clusterIds) AND position(lower(:text) IN lower(application)) > 0
+                 ORDER BY position(lower(:text) IN lower(application)) > 1, application, named_by, cluster_id, kind,
+                          destination, subscription
+                 LIMIT :limit OFFSET :offset
+                """,
+                Map.of("clusterIds", clusterIds, "text", text, "limit", limit, "offset", offset),
+                (rs, i) -> new UseOn(rs.getObject("cluster_id", UUID.class), client(rs)));
     }
 
     List<KnownRoute> routes(UUID clusterId) {

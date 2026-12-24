@@ -2,9 +2,7 @@ package io.github.sudoitir.rahdar.feature.flow;
 
 import io.github.sudoitir.openbroker.Plane;
 import io.github.sudoitir.rahdar.feature.flow.ApplicationName.By;
-import io.github.sudoitir.rahdar.feature.flow.ClientEdges.Kind;
 import io.github.sudoitir.rahdar.feature.flow.FarEnds.Address;
-import io.github.sudoitir.rahdar.feature.flow.KnownLinks.Client;
 import io.github.sudoitir.rahdar.feature.flow.KnownLinks.KnownClient;
 import io.github.sudoitir.rahdar.feature.flow.KnownLinks.KnownRoute;
 import io.github.sudoitir.rahdar.feature.flow.KnownLinks.Read;
@@ -25,7 +23,6 @@ import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
 import io.github.sudoitir.rahdar.platform.clusters.RegisteredCluster;
-import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -251,35 +248,11 @@ public class DependencyService {
                 cut |= full;
                 return false;
             }
-            ResourceFilter subscriptions = permissions.filter(clusterId, ResourceType.SUBSCRIPTION);
-            ResourceFilter destinations = permissions.filter(clusterId, ResourceType.DESTINATION);
-            List<KnownClient> clients = new ArrayList<>();
-            for (KnownClient known : links.clients(clusterId)) {
-                Client c = known.client();
-                if (FlowGraphService.internal(c.destination())
-                        || FlowGraphService.internal(c.subscription())
-                        || FlowGraphService.captureOwned(c.destination())
-                        || FlowGraphService.captureOwned(c.subscription())) {
-                    continue;
-                }
-                if (c.kind() == Kind.CONSUME && c.subscription().isEmpty() && !subscriptions.everything()) {
-                    // On a temporary queue, whose name was not kept to be checked.
-                    continue;
-                }
-                boolean subscription = subscriptions.readable(c.subscription());
-                boolean destination = destinations.readable(c.destination());
-                // A log's subscription carries the log's name, so it is shown only to a caller who may read both.
-                boolean named = !destination && c.subscription().endsWith("/" + c.destination());
-                if (c.subscription().isEmpty() ? destination : subscription && !named) {
-                    clients.add(
-                            destination || c.destination().isEmpty()
-                                    ? known
-                                    : new KnownClient(
-                                            new Client(c.kind(), c.application(), "", c.subscription()),
-                                            known.firstSeen(),
-                                            known.lastSeen()));
-                }
-            }
+            ReadableClients readable = ReadableClients.on(clusterId, permissions);
+            List<KnownClient> clients = links.clients(clusterId).stream()
+                    .flatMap(k -> readable.read(k.client()).stream()
+                            .map(c -> new KnownClient(c, k.firstSeen(), k.lastSeen())))
+                    .toList();
             if (!applications.isEmpty()
                     && clients.stream()
                             .noneMatch(k -> applications.contains(
