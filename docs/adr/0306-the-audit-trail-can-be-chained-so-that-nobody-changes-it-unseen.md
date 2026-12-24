@@ -96,7 +96,9 @@ The feature `auditexport` keeps a hash chain over the audit trail and verifies i
 - **Without a head from outside:** that the newest entries were not deleted with their records, or the whole chain computed anew.
   Chain and trail then agree. Until the chain is forwarded, somebody has to keep a number and hash from `GET /audit-chain`.
 - **That a record is true.** One that somebody inserts at the end of the trail, where the trigger puts it, is chained and then
-  looks like any other. It is found when it is put between records that are chained already, or where the chain never comes.
+  looks like any other. It is found when it is put between records that are chained already, or where the chain never comes. One
+  with an old time below the oldest entry left is not a finding: it is counted with the records that have no entry any more. So is
+  one a bit younger, when somebody also moves the place in `audit_chain` up to which entries were removed.
 - **What happened to a record after its entry was removed by retention.** One that is deleted then leaves no trace. One that is
   changed is not provable, as above, but only while its time stays the same: with a new time it looks like a new record.
 - **Who deleted a held record,** when the hold was placed after the record was 30 days old, or has been released, or was a
@@ -106,6 +108,12 @@ The feature `auditexport` keeps a hash chain over the audit trail and verifies i
 - **Which operation a record belongs to.** `operation_id` is not in an entry, because the format is older than it.
 - **That a purge was real.** Somebody who makes up an audit record of a purge, and the mark, can delete records up to its cutoff,
   which is at least 30 days back. The made-up record has to be at a place that is chained, so it stays to be seen.
+- **That a legal hold was there.** Holds are not chained. When somebody deletes one in the database, a record that it kept and that
+  was deleted counts as removed by retention, when a purge explains it.
+- **Anything against somebody who can write to this database when the answer is read.** The progress and the verdict of a
+  verification are rows in it and can be changed. The limit up to which places were given out is one too: raising it makes a
+  hidden record look late, so the verdict is `INCOMPLETE` instead of `BROKEN`. What shows this is a head kept elsewhere, compared with a
+  copy of the chain elsewhere.
 - **During a rolling upgrade** an older instance can drop a month without seeing that the chain was turned on in that second.
   Records in it are then lost without a GAP. Turn it on once every instance is upgraded.
 

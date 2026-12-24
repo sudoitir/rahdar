@@ -61,12 +61,15 @@ public class ReplicaRegistry implements SmartLifecycle {
     /** This release deletes no audit record that a legal hold covers (ADR-0305). */
     public static final String LEGAL_HOLDS = "legal-holds";
 
+    /** This release sends the audit chain to its destinations (ADR-0307). */
+    public static final String AUDIT_DESTINATIONS = "audit-destinations";
+
     /**
      * What this release does that an installation may not start to rely on while a replica of an older one runs. Each
      * replica records it, and a release that does not know the column records nothing, which says that it does none of
      * it. Names are only added.
      */
-    private static final List<String> CAPABILITIES = List.of(APPROVAL_POLICIES, LEGAL_HOLDS);
+    private static final List<String> CAPABILITIES = List.of(APPROVAL_POLICIES, LEGAL_HOLDS, AUDIT_DESTINATIONS);
 
     private final UUID id = UUID.randomUUID();
     private final JdbcTemplate jdbc;

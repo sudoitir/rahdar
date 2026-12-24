@@ -97,6 +97,12 @@
     "statuses" : [ 409 ],
     "title" : "The audit chain has no entries"
   }, {
+    "description" : "Audit destinations receive the entries of the chain, so it cannot be turned off while there is one. Delete the destinations first.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-chain-needed",
+    "statuses" : [ 409 ],
+    "title" : "The audit chain is needed"
+  }, {
     "description" : "No audit records are being added to the chain, so there is nothing to turn off.",
     "module" : "feature.auditexport",
     "slug" : "audit-chain-off",
@@ -108,6 +114,24 @@
     "slug" : "audit-chain-on",
     "statuses" : [ 409 ],
     "title" : "The audit chain is on already"
+  }, {
+    "description" : "There are as many audit destinations as an installation may add. Delete one first.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-destination-limit",
+    "statuses" : [ 409 ],
+    "title" : "Too many audit destinations"
+  }, {
+    "description" : "A replica of a release that does not know audit destinations is still running, so none can be added. Finish the upgrade first.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-destination-releases-differ",
+    "statuses" : [ 409 ],
+    "title" : "An older release still runs"
+  }, {
+    "description" : "Only the entry that a destination refuses now, sent alone, can be left out. Read the destination again: it may have accepted the entry since, or be unreachable, which leaving out an entry does not help.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-entry-not-refused",
+    "statuses" : [ 409 ],
+    "title" : "The destination does not refuse this entry"
   }, {
     "description" : "Only a running verification can be cancelled. Read this one to see how it ended.",
     "module" : "feature.auditexport",
@@ -384,6 +408,12 @@
     "slug" : "different-system",
     "statuses" : [ 409 ],
     "title" : "Conflict"
+  }, {
+    "description" : "Another audit destination has this name. Choose another one.",
+    "module" : "feature.auditexport",
+    "slug" : "duplicate-audit-destination-name",
+    "statuses" : [ 409 ],
+    "title" : "The name is taken"
   }, {
     "description" : "A notification channel with this name already exists. Choose another name.",
     "module" : "feature.alerting",
@@ -1026,6 +1056,12 @@
     "slug" : "request-closed",
     "statuses" : [ 409 ],
     "title" : "Request already closed"
+  }, {
+    "description" : "You belong to no team, or not to the one named, so there is nobody to give the access to. Ask an administrator to add you to a team.",
+    "module" : "feature.requests",
+    "slug" : "request-needs-team",
+    "statuses" : [ 409 ],
+    "title" : "Access is given to a team"
   }, {
     "description" : "You already asked for this name on this cluster, or have too many open requests. Withdraw one, or wait for its answer.",
     "module" : "feature.requests",

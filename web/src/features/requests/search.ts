@@ -9,6 +9,10 @@ export interface RequestsSearch {
   ask?: string;
   /** The kind the dialog starts on. */
   kind?: string;
+  /** The dialog starts on access to what is there already. */
+  access?: true;
+  /** The name the dialog starts on. */
+  name?: string;
 }
 
 const wholeAbove = (value: unknown, least: number) => {
@@ -25,5 +29,7 @@ export function validateRequestsSearch(raw: Record<string, unknown>): RequestsSe
   if (open) out.open = open;
   if (typeof raw.ask === 'string') out.ask = raw.ask;
   if (typeof raw.kind === 'string' && raw.kind) out.kind = raw.kind;
+  if (raw.access === true) out.access = true;
+  if (typeof raw.name === 'string' && raw.name) out.name = raw.name;
   return out;
 }

@@ -89,11 +89,17 @@ public class AuditRetentionGuard {
         for (Holder holder : holders()) {
             holds.addAll(holdsOf(holder));
         }
-        return new Plan(
-                floor(),
-                clock.instant().minus(settings.duration(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE)),
-                holds,
-                legalHolds());
+        return new Plan(floor(), waitsSince(), holds, legalHolds());
+    }
+
+    /** Nothing that was written before this is kept for somebody who has not received it. */
+    public Instant waitsSince() {
+        return clock.instant().minus(settings.duration(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE));
+    }
+
+    /** Until when somebody who has not received what was written at {@code written} is waited for. */
+    public Instant waitsUntil(Instant written) {
+        return written.plus(settings.duration(AuditFeedSettings.MAX_UNACKNOWLEDGED_AGE));
     }
 
     /**
@@ -229,7 +235,8 @@ public class AuditRetentionGuard {
             List<Purged> behind = purged.stream()
                     .filter(p -> p.position().compareTo(cursor) > 0)
                     .toList();
-            if (!behind.isEmpty()) {
+            // A part of a feature gets these records from the feature, which has them.
+            if (!behind.isEmpty() && !AuditFollowers.isPart(rs.getString(1))) {
                 addGap(rs.getString(1), behind);
             }
         });

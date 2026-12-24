@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.requests;
 
 import io.github.sudoitir.rahdar.feature.requests.ResourceRequest.State;
 import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
+import io.github.sudoitir.rahdar.kernel.security.TeamRef;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -20,20 +21,42 @@ class ResourceRequests {
 
     private static final String SELECT = """
             SELECT id, cluster_id, resource_type, kind, name, reason, requested_by, requested_by_name, requested_at,
-                   state, answered_by_name, answered_at, answer
+                   state, answered_by_name, answered_at, answer, access, team_id,
+                   (SELECT t.name FROM team t WHERE t.id = team_id) AS team_name
             FROM resource_request""";
 
     private final JdbcTemplate jdbc;
 
-    /** The new request's id, or nothing when the same user already has an open one for the name. */
+    /** The new request's id, for a team's access when {@code accessFor} names one; nothing when the same user already has an open one for the name. */
     Optional<Long> open(
-            UUID clusterId, ResourceType type, String kind, String name, String reason, UUID by, String byName) {
-        return jdbc.queryForList("""
+            UUID clusterId,
+            ResourceType type,
+            String kind,
+            String name,
+            String reason,
+            UUID by,
+            String byName,
+            UUID accessFor) {
+        return jdbc
+                .queryForList(
+                        """
                         INSERT INTO resource_request
-                            (cluster_id, resource_type, kind, name, reason, requested_by, requested_by_name)
-                        VALUES (?, ?, ?, ?, ?, ?, ?)
+                            (cluster_id, resource_type, kind, name, reason, requested_by, requested_by_name, access,
+                             team_id)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
                         ON CONFLICT (requested_by, cluster_id, resource_type, name) WHERE state = 'OPEN' DO NOTHING
-                        RETURNING id""", Long.class, clusterId, type.name(), kind, name, reason, by, byName).stream()
+                        RETURNING id""",
+                        Long.class,
+                        clusterId,
+                        type.name(),
+                        kind,
+                        name,
+                        reason,
+                        by,
+                        byName,
+                        accessFor != null,
+                        accessFor)
+                .stream()
                 .findFirst();
     }
 
@@ -50,10 +73,20 @@ class ResourceRequests {
                 .findFirst();
     }
 
-    /** Every open one for the name, oldest first. */
+    /** Every open one for the team's access on the cluster, oldest first. */
+    List<ResourceRequest> openAccessOf(UUID clusterId, UUID teamId) {
+        return jdbc.query(
+                SELECT + " WHERE cluster_id = ? AND team_id = ? AND access AND state = 'OPEN' ORDER BY id",
+                ResourceRequests::row,
+                clusterId,
+                teamId);
+    }
+
+    /** Every open one to create the name, oldest first. */
     List<ResourceRequest> openFor(UUID clusterId, ResourceType type, String name) {
         return jdbc.query(
-                SELECT + " WHERE cluster_id = ? AND resource_type = ? AND name = ? AND state = 'OPEN' ORDER BY id",
+                SELECT
+                        + " WHERE cluster_id = ? AND resource_type = ? AND name = ? AND NOT access AND state = 'OPEN' ORDER BY id",
                 ResourceRequests::row,
                 clusterId,
                 type.name(),
@@ -89,7 +122,13 @@ class ResourceRequests {
                 State.valueOf(rs.getString("state")),
                 rs.getString("answered_by_name"),
                 instant(rs.getTimestamp("answered_at")),
-                rs.getString("answer"));
+                rs.getString("answer"),
+                rs.getBoolean("access"),
+                team(rs.getObject("team_id", UUID.class), rs.getString("team_name")));
+    }
+
+    private static TeamRef team(UUID id, String name) {
+        return id == null || name == null ? null : new TeamRef(id, name);
     }
 
     private static Instant instant(Timestamp at) {

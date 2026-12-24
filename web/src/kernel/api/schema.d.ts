@@ -452,6 +452,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-destinations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["auditDestinationGet"];
+        put: operations["auditDestinationUpdate"];
+        post?: never;
+        delete: operations["auditDestinationDelete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approval-policies/{policyId}": {
         parameters: {
             query?: never;
@@ -878,6 +894,22 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["requestAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/{id}/access": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["requestGive"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2772,6 +2804,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-destinations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["auditDestinationList"];
+        put?: never;
+        post: operations["auditDestinationCreate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-destinations/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auditDestinationTest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-destinations/{id}/skip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["auditDestinationSkip"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/audit-chain/verifications": {
         parameters: {
             query?: never;
@@ -3548,6 +3628,22 @@ export interface paths {
             cookie?: never;
         };
         get: operations["requestRead"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/requests/teams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["requestTeams"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6685,6 +6781,113 @@ export interface components {
             boundRuleCount: number;
             health?: components["schemas"]["ChannelHealthView"] | null;
         };
+        AuditDestinationRequest: {
+            name: string;
+            /**
+             * @description It cannot be changed later.
+             * @enum {string}
+             */
+            kind: "SYSLOG" | "WEBHOOK" | "SPLUNK_HEC" | "ELASTIC";
+            /** @description False pauses it: it stays where it is. */
+            enabled: boolean;
+            settings: components["schemas"]["AuditDestinationSettings"];
+            /** @description By name: signingKey for a webhook, token for Splunk, apiKey or password for Elasticsearch, none for syslog. One that is left out stays as it is, unless the host, the port or the trusted certificates change or the address is given with a path: then it is needed again. */
+            secrets?: {
+                [key: string]: string;
+            } | null;
+        };
+        AuditDestinationSettings: {
+            /** @description Syslog: the host. */
+            host?: string;
+            /**
+             * Format: int32
+             * @description Syslog: the TLS port.
+             */
+            port?: number;
+            /**
+             * Format: int32
+             * @description Syslog: the facility, 0 to 23; 13 when it is left out.
+             */
+            facility?: number;
+            /** @description Syslog: the id of the structured data; audit@32473 when it is left out. */
+            structuredDataId?: string;
+            /** @description Syslog: what this installation calls itself. */
+            hostname?: string;
+            /** @description Webhook: the https address. Splunk and Elasticsearch: the https address of the server, without the path of the API. A path or query is kept as a secret: it is never returned, and hasPath says that there is one. On a change, an address without a path keeps the stored one, and one that ends with / after the host and port removes it. Another host or port needs it again. Whoever enters a path, the stored one too, or removes it enters the other secrets again. */
+            url?: string;
+            /** @description Elasticsearch: the index or data stream. */
+            index?: string;
+            /** @description Elasticsearch: the user, when it signs in with a password and not with an API key. */
+            username?: string;
+            /** @description Splunk: the source type of the events. A new destination gets rahdar:audit when it is left out, and one that is changed keeps the one it has. */
+            sourceType?: string;
+            /** @description Certificate authorities to trust besides the well-known ones, as PEM. Only certificates are kept, and a private key is refused. */
+            caPem?: string;
+        };
+        AuditDestinationDeliveryView: {
+            /** @description Whether the receiver confirms what it gets. Syslog has no confirmation: delivered means written to the connection. */
+            confirmed: boolean;
+            /**
+             * Format: int64
+             * @description The number of the last entry that was delivered.
+             */
+            deliveredEntry: number;
+            /**
+             * Format: int64
+             * @description How many entries of the chain are waiting.
+             */
+            waitingEntries: number;
+            /**
+             * Format: date-time
+             * @description When the oldest entry it does not have was written; null when there is none.
+             */
+            waitingSince?: string | null;
+            /**
+             * Format: date-time
+             * @description When retention may remove the oldest entry it does not have, which is then lost for it; null when none waits or entries are kept for ever.
+             */
+            keptUntil?: string | null;
+            /**
+             * Format: date-time
+             * @description When something was last delivered.
+             */
+            deliveredAt?: string | null;
+            /**
+             * Format: int32
+             * @description How often in a row it failed. It is tried again by itself.
+             */
+            failures: number;
+            lastError?: string | null;
+            /**
+             * Format: date-time
+             * @description When it is tried again; null when nothing failed.
+             */
+            nextAttemptAt?: string | null;
+            /**
+             * Format: int64
+             * @description The entry the receiver refused when it was sent alone, with an answer that blames its content. Everything after it waits until the receiver takes it or it is left out. Null when the receiver is not well or refuses the credentials.
+             */
+            refusedEntry?: number | null;
+        };
+        AuditDestinationView: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            kind: "SYSLOG" | "WEBHOOK" | "SPLUNK_HEC" | "ELASTIC";
+            enabled: boolean;
+            /** @description The address has its scheme, host and port only. */
+            settings: components["schemas"]["AuditDestinationSettings"];
+            /** @description Whether the address has a path or a query, which is kept as a secret. */
+            hasPath: boolean;
+            /** @description The names of the secrets that are stored. */
+            secretsSet: string[];
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: date-time */
+            updatedAt: string;
+            delivery: components["schemas"]["AuditDestinationDeliveryView"];
+        };
         ApprovalPolicyRequest: {
             /** @description 1 to 100 characters, unlike any other policy's. */
             name: string;
@@ -7287,7 +7490,7 @@ export interface components {
                 [key: string]: string;
             };
         };
-        /** @description Asks for a topic or a queue on a cluster. */
+        /** @description Asks for a new topic or queue on a cluster, or for a team's access to one that is there. */
         NewRequest: {
             /** Format: uuid */
             clusterId: string;
@@ -7296,13 +7499,20 @@ export interface components {
             name: string;
             /** @description What it is for. */
             reason: string;
+            /** @description Asks for access to what has this name instead of creating it. Whether it exists is not said. */
+            access?: boolean;
+            /**
+             * Format: uuid
+             * @description The caller's team the access is for. Needed with access when they are in several.
+             */
+            teamId?: string;
         };
         RequestCluster: {
             /** Format: uuid */
             id: string;
             name: string;
         };
-        /** @description A request for a topic or a queue. */
+        /** @description A request for a topic or a queue, or for access to one. */
         RequestView: {
             /** Format: int64 */
             id: number;
@@ -7326,8 +7536,20 @@ export interface components {
             answer?: string;
             /** @description Whether the caller asked for it. */
             mine: boolean;
-            /** @description Whether the caller may create it, and so may answer. */
+            /** @description Whether the caller may create it, or share it, and so may answer. */
             mayAnswer: boolean;
+            /** @description Whether it asks for access to what is there already. */
+            access: boolean;
+            /** @description The team the access is for. Absent once that team is deleted. */
+            team?: components["schemas"]["TeamRef"];
+            /** @description The team that owns the name, for those who may give access. Absent when none does. */
+            owner?: components["schemas"]["TeamRef"];
+        };
+        /** @description A team, by id and name. */
+        TeamRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
         };
         /** @description How a request ends. */
         RequestAnswer: {
@@ -7335,6 +7557,14 @@ export interface components {
             done: boolean;
             /** @description What the asker should know. A declined request needs it. */
             note?: string;
+        };
+        /** @description Gives the access a request asks for. */
+        RequestAccess: {
+            /**
+             * Format: uuid
+             * @description The team role to give, on this one name.
+             */
+            roleId: string;
         };
         OperationRunRequest: {
             /** @description The same input as was previewed. */
@@ -10109,6 +10339,20 @@ export interface components {
             username: string;
             password: string;
         };
+        AuditDestinationTestView: {
+            /** @description For syslog, that it was written to the connection. */
+            sent: boolean;
+            /** @description ADDRESS, CERTIFICATE, CONNECTION, REFUSED or TIMEOUT; null when it was sent. */
+            reason?: string | null;
+            message?: string | null;
+        };
+        AuditDestinationSkipRequest: {
+            /**
+             * Format: int64
+             * @description The entry the destination refuses now: refusedEntry.
+             */
+            entry: number;
+        };
         AuditChainHead: {
             /**
              * Format: int64
@@ -11204,12 +11448,6 @@ export interface components {
             /** @description How many messages an operator said may wait here without consumers; null when nobody marked it. In the lists of subscriptions only. */
             quietMark?: components["schemas"]["QuietMarkView"] | null;
         };
-        /** @description A team, by id and name. */
-        TeamRef: {
-            /** Format: uuid */
-            id: string;
-            name: string;
-        };
         SseEmitter: {
             /** Format: int64 */
             timeout?: number;
@@ -11624,6 +11862,21 @@ export interface components {
         };
         PagedViewRequestView: {
             data: components["schemas"]["RequestView"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
+        };
+        PagedViewTeamRef: {
+            data: components["schemas"]["TeamRef"][];
             /** Format: int32 */
             page: number;
             /** Format: int32 */
@@ -15463,6 +15716,21 @@ export interface components {
         WebAuthnAvailabilityView: {
             available: boolean;
             reason?: string | null;
+        };
+        PagedViewAuditDestinationView: {
+            data: components["schemas"]["AuditDestinationView"][];
+            /** Format: int32 */
+            page: number;
+            /** Format: int32 */
+            pageSize: number;
+            /**
+             * Format: int64
+             * @description The total across all pages; null when it is not known.
+             */
+            count?: number | null;
+            hasNext: boolean;
+            /** @description Why this list may be shorter than the truth. Absent when nothing is known to be left out. */
+            gaps?: components["schemas"]["ListGap"][];
         };
         CursorPageAuditChainVerificationView: {
             data: components["schemas"]["AuditChainVerificationView"][];
@@ -19481,6 +19749,207 @@ export interface operations {
             };
         };
     };
+    auditDestinationGet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditDestinationView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditDestinationUpdate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditDestinationRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditDestinationView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditDestinationDelete: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     approvalPolicyGet: {
         parameters: {
             query?: never;
@@ -21916,6 +22385,81 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RequestView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    requestGive: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestAccess"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["RequestView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */
@@ -31153,6 +31697,272 @@ export interface operations {
             };
         };
     };
+    auditDestinationList: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagedViewAuditDestinationView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditDestinationCreate: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditDestinationRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditDestinationView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditDestinationTest: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditDestinationTestView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    auditDestinationSkip: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description Makes the request safe to retry. Within 24 hours a repeat by the same user with the same method, path, query and body returns the first result with `Idempotent-Replayed: true` and applies nothing again. The same key with another request is 422 `idempotency-key-reused`; while the first is still running it is 409 `idempotency-in-progress`. 1 to 255 printable ASCII characters; not accepted on multipart uploads. Server errors and 401, 403 and 429 are not recorded, so the retry runs. */
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AuditDestinationSkipRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["AuditDestinationView"];
+                };
+            };
+            /** @description Held for approval: the operation has not run. X-Rahdar-Held-Operation names the request. */
+            202: {
+                headers: {
+                    /** @description The held operation's id, when the operation was held. */
+                    "X-Rahdar-Held-Operation"?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HeldOutcome"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
     auditChainVerifications: {
         parameters: {
             query?: {
@@ -35102,6 +35912,61 @@ export interface operations {
                 };
                 content: {
                     "*/*": components["schemas"]["RequestView"];
+                };
+            };
+            /** @description Too many requests. Wait for Retry-After seconds. */
+            429: {
+                headers: {
+                    /** @description Seconds to wait before retrying. */
+                    "Retry-After"?: number;
+                    /** @description Requests allowed in the window (API tokens). */
+                    "RateLimit-Limit"?: number;
+                    /** @description Requests left in the window (API tokens). */
+                    "RateLimit-Remaining"?: number;
+                    /** @description Seconds until the window resets (API tokens). */
+                    "RateLimit-Reset"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Client error */
+            "4XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description Server error */
+            "5XX": {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    requestTeams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "*/*": components["schemas"]["PagedViewTeamRef"];
                 };
             };
             /** @description Too many requests. Wait for Retry-After seconds. */

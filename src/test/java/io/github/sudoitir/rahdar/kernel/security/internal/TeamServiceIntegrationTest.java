@@ -377,7 +377,7 @@ class TeamServiceIntegrationTest extends PostgresIntegrationTest {
     }
 
     @Test
-    void aTeamAdminCannotChangePatternsOrSharesOrSeeOtherTeams() {
+    void aTeamAdminCannotChangePatternsOrSeeOtherTeams() {
         UUID orders = team("orders");
         UUID billing = team("billing");
         UUID boss = user();
@@ -387,8 +387,6 @@ class TeamServiceIntegrationTest extends PostgresIntegrationTest {
 
         var request7 = pattern(prod, PatternKind.ANY, "a.#");
         assertThatThrownBy(() -> teams.addPattern(orders, request7)).isInstanceOf(AccessDeniedException.class);
-        var share = new ShareRequest(billing, prod, PatternKind.ANY, "a.#", role("TEAM_VIEWER"));
-        assertThatThrownBy(() -> teams.addShare(orders, share)).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> teams.get(billing)).isInstanceOf(NotFoundException.class);
         var member5 = new MemberRequest(PrincipalType.USER, user(), null, null, role("TEAM_VIEWER"));
         assertThatThrownBy(() -> teams.addMember(billing, member5)).isInstanceOf(NotFoundException.class);
@@ -528,6 +526,46 @@ class TeamServiceIntegrationTest extends PostgresIntegrationTest {
     }
 
     // ---- shares -------------------------------------------------------------------------------------
+
+    @Test
+    void aTeamAdminSharesAndUnsharesWhatTheTeamOwnsAndNothingElse() {
+        UUID orders = team("orders");
+        UUID billing = team("billing");
+        UUID wider = widerRole();
+        teams.addPattern(orders, pattern(prod, PatternKind.ANY, "orders.#"));
+        teams.addPattern(billing, pattern(prod, PatternKind.ANY, "billing.#"));
+        var byAdministrator =
+                teams.addShare(orders, new ShareRequest(billing, prod, PatternKind.ANY, "orders.wide", wider));
+        asUser(teamAdminOf(orders));
+        UUID viewer = role("TEAM_VIEWER");
+
+        var share = teams.addShare(orders, new ShareRequest(billing, prod, PatternKind.ANY, "orders.events", viewer));
+        assertThat(share.covered()).isTrue();
+        teams.removeShare(orders, share.id());
+
+        var outside = new ShareRequest(billing, prod, PatternKind.ANY, "ledger.events", viewer);
+        assertThatThrownBy(() -> teams.addShare(orders, outside)).isInstanceOf(ConflictException.class);
+        var above = new ShareRequest(billing, prod, PatternKind.ANY, "orders.events", wider);
+        assertThatThrownBy(() -> teams.addShare(orders, above)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> teams.removeShare(orders, byAdministrator.id()))
+                .isInstanceOf(AccessDeniedException.class);
+        var others = new ShareRequest(orders, prod, PatternKind.ANY, "billing.events", viewer);
+        assertThatThrownBy(() -> teams.addShare(billing, others)).isInstanceOf(NotFoundException.class);
+    }
+
+    @Test
+    void aMemberWhoIsNoAdminOfTheTeamSharesNothing() {
+        UUID orders = team("orders");
+        UUID billing = team("billing");
+        teams.addPattern(orders, pattern(prod, PatternKind.ANY, "orders.#"));
+        UUID operator = user();
+        teams.addMember(orders, new MemberRequest(PrincipalType.USER, operator, null, null, role("TEAM_OPERATOR")));
+        var share = new ShareRequest(billing, prod, PatternKind.ANY, "orders.events", role("TEAM_VIEWER"));
+
+        asUser(operator);
+
+        assertThatThrownBy(() -> teams.addShare(orders, share)).isInstanceOf(NotFoundException.class);
+    }
 
     @Test
     void aSharedPatternMustLieWithinOneOfTheOwnersPatterns() {

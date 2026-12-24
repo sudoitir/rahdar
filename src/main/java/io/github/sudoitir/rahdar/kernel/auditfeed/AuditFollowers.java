@@ -12,6 +12,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
@@ -57,6 +60,19 @@ public class AuditFollowers {
      */
     public record Standing(int failures, Instant waitingSince) {}
 
+    /**
+     * The delivery to a follower that sends what it reads elsewhere.
+     *
+     * @param lastError null once it goes on
+     * @param deliveredAt null when nothing was delivered yet
+     * @param nextAttemptAt when it is tried again, which counts only after a failure
+     */
+    public record Delivery(
+            int failures, String lastError, Instant waitingSince, Instant deliveredAt, Instant nextAttemptAt) {}
+
+    /** What a follower was not told yet. {@code through} is for {@link #told}: more can be lost in the meantime. */
+    public record Untold(long through, AuditGap gap) {}
+
     private final JdbcTemplate jdbc;
     private final FeatureRegistry features;
 
@@ -96,6 +112,36 @@ public class AuditFollowers {
                                        ORDER BY e.pos_txid LIMIT 1), commit_horizon()), commit_horizon())::text""", (rs, _) -> new AuditPosition(Long.parseLong(rs.getString(1)), 0), Timestamp.from(oldest));
     }
 
+    /**
+     * The id of one part of a feature that receives what the feature has taken of the trail, such as an audit destination.
+     * It is followed, waited for and alerted on like a feature. What retention removes of the trail is no gap for it, because
+     * the feature has it already; when the feature gives something up, it says so with {@link #lost}.
+     */
+    public static String part(String featureId, UUID part) {
+        return featureId + ":" + part;
+    }
+
+    /** The parts of {@code featureId} that are followed for. */
+    public Set<String> parts(String featureId) {
+        return jdbc
+                .queryForList(
+                        "SELECT plugin_id FROM audit_receiver WHERE starts_with(plugin_id, ?)",
+                        String.class,
+                        PREFIX + featureId + ":")
+                .stream()
+                .map(id -> id.substring(PREFIX.length()))
+                .collect(Collectors.toSet());
+    }
+
+    static boolean isPart(String receiverId) {
+        return receiverId.startsWith(PREFIX) && receiverId.indexOf(':', PREFIX.length()) > 0;
+    }
+
+    /** What alerts and records call {@code featureId}. */
+    public void name(String featureId, String title) {
+        jdbc.update("UPDATE audit_receiver SET title = ? WHERE plugin_id = ?", title, PREFIX + featureId);
+    }
+
     /** Retention no longer waits for {@code featureId}. What it was not told about yet is forgotten. */
     public void unfollow(String featureId) {
         jdbc.update("DELETE FROM audit_receiver WHERE plugin_id = ?", PREFIX + featureId);
@@ -133,6 +179,44 @@ public class AuditFollowers {
         return gap;
     }
 
+    /** {@link #takeGap} for a follower that has to send the answer first, and says {@link #told} when it has arrived. */
+    public Optional<Untold> untold(String featureId) {
+        return jdbc
+                .query(
+                        """
+                        SELECT sum(count)::bigint, min(first_ts), max(last_ts), max(id)
+                        FROM audit_receiver_gap WHERE plugin_id = ? AND delivered_at IS NULL""",
+                        (rs, _) -> {
+                            long through = rs.getLong(4);
+                            return gap(rs).map(gap -> new Untold(through, gap));
+                        },
+                        PREFIX + featureId)
+                .stream()
+                .flatMap(Optional::stream)
+                .findFirst();
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void told(String featureId, Untold untold) {
+        jdbc.update(
+                "UPDATE audit_receiver_gap SET delivered_at = now() WHERE plugin_id = ? AND delivered_at IS NULL AND id <= ?",
+                PREFIX + featureId,
+                untold.through());
+        jdbc.update(AuditDeliveryJob.REMOVE_SETTLED_GAPS);
+    }
+
+    /** {@code featureId} will never get these records. It is alerted on until it was told, and an audit record says so. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lost(String featureId, AuditGap gap) {
+        jdbc.update(
+                "INSERT INTO audit_receiver_gap (count, first_ts, last_ts, plugin_id)"
+                        + " SELECT ?, ?, ?, plugin_id FROM audit_receiver WHERE plugin_id = ?",
+                gap.count(),
+                Timestamp.from(gap.from()),
+                Timestamp.from(gap.to()),
+                PREFIX + featureId);
+    }
+
     private static Optional<AuditGap> gap(ResultSet rs) throws SQLException {
         long count = rs.getLong(1);
         return rs.wasNull()
@@ -156,6 +240,55 @@ public class AuditFollowers {
     /** {@code featureId} could not go on. It is due again after 2 seconds, doubling up to 5 minutes. */
     public void failed(String featureId, String error) {
         jdbc.update(AuditDeliveryJob.FAILED, error, PREFIX + featureId);
+    }
+
+    /** {@code featureId} is due now, whatever failed before. */
+    public void retry(String featureId) {
+        jdbc.update("UPDATE audit_receiver SET next_attempt_at = now() WHERE plugin_id = ?", PREFIX + featureId);
+    }
+
+    /** Where {@code featureId} is; empty when it does not follow. */
+    public Optional<AuditPosition> position(String featureId) {
+        return jdbc
+                .query(
+                        "SELECT pos_txid::text, pos_seq FROM audit_receiver WHERE plugin_id = ?",
+                        (rs, _) -> new AuditPosition(Long.parseLong(rs.getString(1)), rs.getLong(2)),
+                        PREFIX + featureId)
+                .stream()
+                .findFirst();
+    }
+
+    /** When the record at this position was written; empty when there is none, or none any more. */
+    public Optional<Instant> writtenAt(AuditPosition position) {
+        return jdbc
+                .query(
+                        "SELECT ts FROM audit_event WHERE pos_txid = ?::text::xid8 AND pos_seq = ?",
+                        (rs, _) -> rs.getTimestamp(1).toInstant(),
+                        Long.toString(position.txid()),
+                        position.seq())
+                .stream()
+                .findFirst();
+    }
+
+    /** How the delivery to {@code featureId} stands; empty when it does not follow. */
+    public Optional<Delivery> delivery(String featureId) {
+        return jdbc
+                .query(
+                        """
+                        SELECT r.failures, r.last_error, r.acked_at, r.next_attempt_at,
+                               (SELECT e.ts FROM audit_event e WHERE (e.pos_txid, e.pos_seq) > (r.pos_txid, r.pos_seq)
+                                ORDER BY e.pos_txid, e.pos_seq LIMIT 1)
+                        FROM audit_receiver r WHERE r.plugin_id = ?""",
+                        (rs, _) -> new Delivery(
+                                rs.getInt(1), rs.getString(2), instant(rs, 5), instant(rs, 3), instant(rs, 4)),
+                        PREFIX + featureId)
+                .stream()
+                .findFirst();
+    }
+
+    private static Instant instant(ResultSet rs, int column) throws SQLException {
+        Timestamp at = rs.getTimestamp(column);
+        return at == null ? null : at.toInstant();
     }
 
     /** Whether {@code featureId} may go on now: it is not waiting after a failure. */
@@ -258,7 +391,7 @@ public class AuditFollowers {
     }
 
     /**
-     * A feature that is switched off in the configuration does not run here, so it cannot say itself that nobody has to
+     * With its parts. A feature that is switched off in the configuration does not run here, so it cannot say itself that nobody has to
      * wait for it. When another replica still runs it, it begins to follow again.
      */
     @EventListener(ApplicationReadyEvent.class)
@@ -268,7 +401,11 @@ public class AuditFollowers {
                 .filter(id -> !features.isEnabled(id))
                 .toList();
         for (String id : disabled) {
-            if (jdbc.update("DELETE FROM audit_receiver WHERE plugin_id = ?", PREFIX + id) > 0) {
+            if (jdbc.update(
+                            "DELETE FROM audit_receiver WHERE plugin_id = ? OR starts_with(plugin_id, ?)",
+                            PREFIX + id,
+                            PREFIX + id + ":")
+                    > 0) {
                 log.info("audit-follower removed feature={}: it is switched off, so retention no longer waits", id);
             }
         }
