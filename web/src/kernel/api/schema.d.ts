@@ -7377,8 +7377,16 @@ export interface components {
         };
         CreateTokenRequest: {
             name: string;
-            /** Format: date-time */
-            expiresAt: string;
+            /**
+             * Format: date-time
+             * @description When the token stops working. Give this or lifetimeDays.
+             */
+            expiresAt?: string | null;
+            /**
+             * Format: int32
+             * @description How many days the token works once created. Prefer it when approvals are on: the same request, sent again after approval, is still the one that was approved.
+             */
+            lifetimeDays?: number | null;
             grants: components["schemas"]["TokenGrantRequest"][];
             /** @description MCP tools the token may call; empty or absent means every tool */
             mcpTools?: string[] | null;

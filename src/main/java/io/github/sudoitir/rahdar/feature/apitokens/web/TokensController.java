@@ -91,7 +91,7 @@ public class TokensController {
         var minted = tokens.mint(
                 principal.userId(),
                 request.name(),
-                request.expiresAt(),
+                request.expiry(),
                 requested,
                 request.mcpTools() == null ? List.of() : request.mcpTools(),
                 facts.mfaVerifiedAt() != null);

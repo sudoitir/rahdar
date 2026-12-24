@@ -154,11 +154,11 @@ public class ApiTokenService implements PersonalTokens {
     public Minted mint(
             UUID userId,
             String name,
-            Instant expiresAt,
+            TokenExpiry expiry,
             List<TokenGrant> requestedGrants,
             List<String> mcpTools,
             boolean mintedWithMfa) {
-        return gatedMint(userId, userId, name, expiresAt, requestedGrants, mcpTools, mintedWithMfa);
+        return gatedMint(userId, userId, name, expiry, requestedGrants, mcpTools, mintedWithMfa);
     }
 
     /**
@@ -172,13 +172,13 @@ public class ApiTokenService implements PersonalTokens {
             UUID accountId,
             UUID minter,
             String name,
-            Instant expiresAt,
+            TokenExpiry expiry,
             List<TokenGrant> requestedGrants,
             List<String> mcpTools,
             boolean verified) {
         requireService(accountId);
         return gatedMint(
-                accountId, minter, name, expiresAt, requestedGrants, mcpTools, verified || signsInElsewhere(minter));
+                accountId, minter, name, expiry, requestedGrants, mcpTools, verified || signsInElsewhere(minter));
     }
 
     /** Single sign-on asks for its own second factor, which the session here cannot show. */
@@ -205,7 +205,7 @@ public class ApiTokenService implements PersonalTokens {
             UUID userId,
             UUID minter,
             String name,
-            Instant expiresAt,
+            TokenExpiry expiry,
             List<TokenGrant> requestedGrants,
             List<String> mcpTools,
             boolean mintedWithMfa) {
@@ -215,9 +215,7 @@ public class ApiTokenService implements PersonalTokens {
         }
         Instant now = Instant.now();
         Instant latest = now.plus(maxLifetime());
-        if (expiresAt == null) {
-            throw new IllegalArgumentException("A token needs an expiry, at the latest " + latest);
-        }
+        Instant expiresAt = expiry.from(now, maxLifetime());
         if (!expiresAt.isAfter(now)) {
             throw new IllegalArgumentException("The expiry must be in the future");
         }
@@ -229,7 +227,8 @@ public class ApiTokenService implements PersonalTokens {
         CreateToken params = new CreateToken(
                 userId,
                 name,
-                expiresAt,
+                expiry.at(),
+                expiry.days(),
                 requestedGrants.stream().map(CreateToken.Grant::of).toList(),
                 tools,
                 mintedWithMfa);

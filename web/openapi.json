@@ -53448,8 +53448,15 @@
             "minLength" : 1
           },
           "expiresAt" : {
-            "type" : "string",
-            "format" : "date-time"
+            "type" : [ "string", "null" ],
+            "format" : "date-time",
+            "description" : "When the token stops working. Give this or lifetimeDays."
+          },
+          "lifetimeDays" : {
+            "type" : [ "integer", "null" ],
+            "format" : "int32",
+            "description" : "How many days the token works once created. Prefer it when approvals are on: the same request, sent again after approval, is still the one that was approved.",
+            "exclusiveMinimum" : 0
           },
           "grants" : {
             "type" : "array",
@@ -53467,7 +53474,7 @@
             }
           }
         },
-        "required" : [ "expiresAt", "grants", "name" ]
+        "required" : [ "grants", "name" ]
       },
       "TokenGrantRequest" : {
         "type" : "object",

@@ -75,7 +75,11 @@ class TokenOperations {
                 accounts.byId(params.userId())
                         .filter(UserAccounts.Account::service)
                         .ifPresent(owner -> rows.add(DisplayRow.of("Service account", owner.username())));
-                rows.add(DisplayRow.of("Expires", params.expiresAt().toString()));
+                rows.add(DisplayRow.of(
+                        "Expires",
+                        params.lifetimeDays() == null
+                                ? params.expiresAt().toString()
+                                : params.lifetimeDays() + " days after it is created"));
                 for (CreateToken.Grant grant : params.grants()) {
                     rows.add(DisplayRow.of("Permission", describe(grant)));
                 }

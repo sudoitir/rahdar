@@ -126,9 +126,10 @@ class TokenMfaIntegrationTest extends AccountIntegrationTest {
         var expiry = inAnHour();
         var grants = List.of(grant);
 
-        assertThatThrownBy(() -> tokens.mint(id, "sneaky", expiry, grants, List.of(), false))
+        assertThatThrownBy(() -> tokens.mint(id, "sneaky", TokenExpiry.at(expiry), grants, List.of(), false))
                 .isInstanceOf(SecondFactorRequiredException.class);
-        assertThat(tokens.mint(id, "verified", expiry, grants, List.of(), true).plaintext())
+        assertThat(tokens.mint(id, "verified", TokenExpiry.at(expiry), grants, List.of(), true)
+                        .plaintext())
                 .isNotBlank();
     }
 
@@ -138,7 +139,7 @@ class TokenMfaIntegrationTest extends AccountIntegrationTest {
         requireMfa(sso.getId());
         TokenGrant grant = TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, "cluster:read");
 
-        String token = tokens.mint(sso.getId(), "sso", inAnHour(), List.of(grant), List.of(), false)
+        String token = tokens.mint(sso.getId(), "sso", TokenExpiry.at(inAnHour()), List.of(grant), List.of(), false)
                 .plaintext();
 
         assertThat(asToken(token, ME)).isEqualTo(200);

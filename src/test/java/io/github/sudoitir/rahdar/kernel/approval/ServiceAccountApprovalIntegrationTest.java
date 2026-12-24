@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import io.github.sudoitir.rahdar.feature.apitokens.ApiTokenService;
+import io.github.sudoitir.rahdar.feature.apitokens.TokenExpiry;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.security.Grant;
 import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
@@ -13,6 +14,7 @@ import io.github.sudoitir.rahdar.kernel.security.internal.UserService;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleEntity;
 import io.github.sudoitir.rahdar.kernel.security.web.UserViews.CreateUserRequest;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -45,7 +47,7 @@ class ServiceAccountApprovalIntegrationTest extends GatedAccessTestBase {
                         account.id(),
                         minter.id(),
                         "key",
-                        Instant.now().plusSeconds(3600),
+                        TokenExpiry.at(Instant.now().plusSeconds(3600)),
                         List.of(grant),
                         List.of(),
                         true)
@@ -109,7 +111,8 @@ class ServiceAccountApprovalIntegrationTest extends GatedAccessTestBase {
                 otherAccount.id());
         signIn(asker);
         TokenGrant grant = TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, GateTestKit.APPROVER_PERMISSION);
-        tokens.mint(asker.id(), "own", Instant.now().plusSeconds(3600), List.of(grant), List.of(), true);
+        tokens.mint(
+                asker.id(), "own", TokenExpiry.at(Instant.now().plusSeconds(3600)), List.of(grant), List.of(), true);
         approversAre(otherAccount, approver());
         arm();
 
@@ -165,6 +168,30 @@ class ServiceAccountApprovalIntegrationTest extends GatedAccessTestBase {
 
         assertThat(rotated.plaintext()).isNotBlank();
         assertThat(stateOf(held)).isEqualTo(HeldState.SUCCEEDED);
+    }
+
+    @Test
+    void aKeyWithALifetimeInDaysIsStillTheApprovedOneWhenItIsAskedForAgain() {
+        Person asker = approver();
+        Person approver = approver();
+        Person account = accountOf(approver());
+        TokenGrant grant = TokenGrant.of(Grant.ScopeType.GLOBAL, ScopeIds.GLOBAL, GateTestKit.APPROVER_PERMISSION);
+        approversAre(approver);
+        arm();
+
+        UUID held = hold(
+                asker,
+                () -> tokens.mintForService(
+                        account.id(), asker.id(), "ci", TokenExpiry.inDays(30), List.of(grant), List.of(), true));
+        approve(approver, held);
+        signIn(asker);
+        var made = tokens.mintForService(
+                account.id(), asker.id(), "ci", TokenExpiry.inDays(30), List.of(grant), List.of(), true);
+
+        assertThat(stateOf(held)).isEqualTo(HeldState.SUCCEEDED);
+        assertThat(made.entity().getExpiresAt())
+                .isBetween(
+                        Instant.now().plus(29, ChronoUnit.DAYS), Instant.now().plus(30, ChronoUnit.DAYS));
     }
 
     @Test

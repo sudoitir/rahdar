@@ -62,7 +62,7 @@ public class ServiceTokensController {
                 accountId,
                 principal.userId(),
                 request.name(),
-                request.expiresAt(),
+                request.expiry(),
                 request.grants().stream().map(TokensController::toGrant).toList(),
                 request.mcpTools() == null ? List.of() : request.mcpTools(),
                 verified);
