@@ -51,12 +51,17 @@ class Verifier {
     static final String TRAIL_STORE = "audit";
     static final String CUTOFF = "cutoff";
 
-    private final ChainStore store;
+    private final ReadableChain store;
     private final AuditFeed feed;
     private final AuditFollowers followers;
     private final HoldEvidence holds;
     private final LifecycleRegistry stores;
     private final Clock clock;
+
+    /** The same checks of another chain against the same audit trail. */
+    Verifier of(ReadableChain chain) {
+        return new Verifier(chain, feed, followers, holds, stores, clock);
+    }
 
     VerificationProgress begin() {
         ChainState state = store.state();

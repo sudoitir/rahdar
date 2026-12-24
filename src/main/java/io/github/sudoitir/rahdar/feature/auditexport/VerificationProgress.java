@@ -30,6 +30,7 @@ import lombok.Builder;
  * @param headsMatched how many of the given heads are the same here
  * @param headsTooOld how many of them are older than the oldest entry
  * @param findings how many things do not hold; {@code finding} is the one with the lowest entry
+ * @param knownTo what does not hold up to this entry was found by the run that this one goes on from, and is not counted again
  */
 @Builder(toBuilder = true)
 public record VerificationProgress(
@@ -59,7 +60,8 @@ public record VerificationProgress(
         int headsMatched,
         int headsTooOld,
         long findings,
-        Finding finding) {
+        Finding finding,
+        long knownTo) {
 
     /** How long a record may take to be chained: a batch waits for every transaction that is older. */
     static final Duration GRACE = Duration.ofMinutes(10);
@@ -156,6 +158,9 @@ public record VerificationProgress(
 
     /** One more thing that does not hold. */
     VerificationProgress with(Finding found) {
+        if (found.seq() <= knownTo) {
+            return this;
+        }
         boolean lowest = finding == null || found.seq() < finding.seq();
         return toBuilder()
                 .findings(findings + 1)
