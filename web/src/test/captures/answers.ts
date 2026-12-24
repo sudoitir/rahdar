@@ -188,6 +188,9 @@ export function answer(url: URL): unknown {
         listed(estateSubscriptions, url, (r) => r.subscription),
         url,
       );
+    // Only what the captures type: an action and a name, which names no resource.
+    case '/estate/find':
+      return { items: [], truncated: 0 } satisfies S['FindResult'];
     case '/estate/overview':
       return estateOverview;
     case '/estate/series':

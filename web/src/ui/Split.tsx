@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef, type ReactNode } from 'react';
 
 import classes from './Split.module.css';
+import { useShortcuts } from './shortcuts.ts';
 import { PaneShown } from './splitPane.ts';
 
 /** Where Escape already means something else: a field, or anything open over the page. */
@@ -51,6 +52,11 @@ export function Split({
   const shown = useCallback(() => pane.current !== null && getComputedStyle(pane.current).display !== 'none', []);
   useEscape(Boolean(detail), () => {
     if (shown()) onClose();
+  });
+  useShortcuts({
+    title: 'In a list',
+    order: 20,
+    shortcuts: detail ? [{ what: 'Close the pane', keys: [['Escape']] }] : [],
   });
   return (
     <div className={classes.split} data-open={detail ? (offered ? 'offered' : 'chosen') : undefined}>

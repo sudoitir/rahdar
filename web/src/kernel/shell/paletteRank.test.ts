@@ -92,6 +92,16 @@ describe('rankPalette', () => {
     expect(names(rankPalette('colour', groups, NONE))).toEqual(['Views', 'Console']);
   });
 
+  it('lists offers that take whatever is typed after what was found, and before Console', () => {
+    const groups = [
+      group('Console', row('purge', 'Purge ledger')),
+      { ...group('Search live views', row('search', 'Purge ledger')), fallback: true },
+      group('Actions', row('found', 'Of a kind', { description: 'purge ledger' })),
+    ];
+
+    expect(names(rankPalette('purge ledger', groups, NONE))).toEqual(['Actions', 'Search live views', 'Console']);
+  });
+
   it('drops a group with no match', () => {
     expect(names(rankPalette('topo', GROUPS, NONE))).toEqual(['Observe']);
   });
