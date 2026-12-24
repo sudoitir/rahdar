@@ -1,3 +1,5 @@
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { serverNow } from '../../kernel/time/time.ts';
 import type { ResourceRef } from '../../kernel/api/resourceId.ts';
 import { Stack, Text } from '@mantine/core';
@@ -34,7 +36,7 @@ export function SubscriptionHealthPanel({
     );
   }
 
-  if (query.isError) {
+  if (unreadable(query)) {
     // Unreachable is not healthy, and not empty either.
     return (
       <Section
@@ -59,6 +61,7 @@ export function SubscriptionHealthPanel({
 
   return (
     <Section variant="card" headingLevel={3} title="Consumer health" actions={<HealthVerdict row={row} />}>
+      <NotRefreshed query={query} />
       <Stack gap="xs">
         <Text size="sm">{copy.headline}</Text>
         <Text size="xs" c="dimmed">

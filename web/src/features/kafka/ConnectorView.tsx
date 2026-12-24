@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Button, Collapse, Group, Stack, Text } from '@mantine/core';
 import { Link, useNavigate, useParams } from '@tanstack/react-router';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { featureGate } from '../../kernel/auth/featureGate.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
@@ -210,12 +212,13 @@ export function ConnectorView() {
 
   let body;
   if (detail.isPending) body = <LoadingState label="Loading the connector" blockSize="12rem" />;
-  else if (detail.isError) {
+  else if (!detail.data || unreadable(detail)) {
     body = <ErrorState error={detail.error} onRetry={() => void detail.refetch()} />;
   } else {
     const c = detail.data;
     body = (
       <>
+        <NotRefreshed query={detail} />
         {c.error ? (
           <Notice
             tone="danger"
