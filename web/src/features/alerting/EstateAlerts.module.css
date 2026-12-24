@@ -1,0 +1,10 @@
+/* The tabs and the panel shown take the height the page has left, so the table fills the window. */
+.tabs,
+.panel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  gap: var(--as-space-controls);
+  min-block-size: 0;
+  min-inline-size: 0;
+}

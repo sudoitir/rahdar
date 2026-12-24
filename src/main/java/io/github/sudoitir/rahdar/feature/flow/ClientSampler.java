@@ -334,7 +334,7 @@ public class ClientSampler {
      * The nodes to sample: each serving node with a management endpoint, or, for a system whose one read answers
      * for the whole cluster, its first node alone, so no client is counted once per node.
      */
-    private List<ClusterNode> sampledNodes(UUID clusterId) {
+    List<ClusterNode> sampledNodes(UUID clusterId) {
         boolean clusterWide = extensions
                 .forCluster(clusterId, FlowSampler.class)
                 .map(FlowSampler::clusterWide)

@@ -10,6 +10,8 @@ import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookItem;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookKind;
 import io.github.sudoitir.rahdar.feature.estate.web.EstateViews.OutlookView;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
+import io.github.sudoitir.rahdar.kernel.lifecycle.DatabaseForecast;
+import io.github.sudoitir.rahdar.kernel.security.RahdarPrincipal;
 import io.github.sudoitir.rahdar.kernel.security.internal.TeamService;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.AppUserRepository;
 import io.github.sudoitir.rahdar.kernel.security.internal.persistence.RoleRepository;
@@ -27,6 +29,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.IntToDoubleFunction;
 import org.junit.jupiter.api.AfterEach;
@@ -35,6 +38,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -45,6 +49,9 @@ class EstateOutlookServiceTest extends PostgresIntegrationTest {
 
     @MockitoBean
     BrokerGateway gateway;
+
+    @MockitoBean
+    DatabaseForecast database;
 
     @Autowired
     EstateOutlookService outlook;
@@ -78,6 +85,7 @@ class EstateOutlookServiceTest extends PostgresIntegrationTest {
     @BeforeEach
     void seed() {
         when(gateway.cluster(any())).thenThrow(new IllegalStateException("no broker is reachable in this test"));
+        when(database.forecast()).thenReturn(new DatabaseForecast.Forecast(null, null));
         admin = SecurityContextHolder.getContext().getAuthentication();
         artemis = cluster("artemis");
         kafka = cluster("kafka");
@@ -144,6 +152,21 @@ class EstateOutlookServiceTest extends PostgresIntegrationTest {
         assertThat(mine().getLast().usedPercent()).isEqualTo(76);
         assertThat(mine().getLast().by())
                 .isBetween(Instant.now().plus(Duration.ofDays(9)), Instant.now().plus(Duration.ofDays(12)));
+    }
+
+    @Test
+    void rahdarsOwnDatabaseIsListedWhenItsLimitIsNearAndTheCallerMayReadIt() {
+        when(database.forecast()).thenReturn(new DatabaseForecast.Forecast(70, 400L));
+        assertThat(outlook.outlook().database()).isNull();
+
+        when(database.forecast()).thenReturn(new DatabaseForecast.Forecast(70, 12L));
+        assertThat(outlook.outlook().database().usedPercent()).isEqualTo(70);
+
+        RahdarPrincipal member = new RahdarPrincipal(null, "member", Set.of(), false);
+        SecurityContextHolder.getContext()
+                .setAuthentication(
+                        UsernamePasswordAuthenticationToken.authenticated(member, null, member.getAuthorities()));
+        assertThat(outlook.outlook().database()).isNull();
     }
 
     @Test

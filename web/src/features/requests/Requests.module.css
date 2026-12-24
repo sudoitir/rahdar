@@ -16,3 +16,10 @@
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-xs);
 }
+
+.may {
+  margin: 0;
+  padding-inline-start: var(--mantine-spacing-lg);
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-sm);
+}

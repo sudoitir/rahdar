@@ -41,8 +41,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Teams, their patterns, members and shares (team-access spec). Patterns, shares and the teams
- * themselves need {@code user:admin}; a team's members can also be managed by a holder of
+ * Teams, their patterns, members and shares (team-access spec). Patterns and the teams
+ * themselves need {@code user:admin}; a team's members and shares can also be managed by a holder of
  * {@code team:admin} in that team, who can also see who has access to a resource.
  */
 @RestController

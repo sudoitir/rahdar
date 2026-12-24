@@ -101,6 +101,46 @@ describe('the estate Alerts page', () => {
     expect(await screen.findByText('Backlog high')).toBeInTheDocument();
   });
 
+  it('compares the week with the one before, and leads to what still fires', async () => {
+    serve([]);
+    const row = (subjectKey: string, change: string, over: object = {}) => ({
+      clusterId: 'c1',
+      ruleId: 'r1',
+      ruleName: 'Backlog high',
+      subjectKey,
+      severity: 'WARNING',
+      firings: 3,
+      firingsBefore: 1,
+      seconds: 7200,
+      secondsBefore: 600,
+      openSeq: null,
+      change,
+      ...over,
+    });
+    server.use(
+      http.get('*/api/v1/alerts/week', () =>
+        HttpResponse.json({
+          from: '2026-12-01T00:00:00Z',
+          to: '2026-12-08T00:00:00Z',
+          comparable: true,
+          more: false,
+          rows: [row('orders', 'WORSE', { openSeq: 7 }), row('billing', 'GONE', { firings: 0, seconds: 0 })],
+        }),
+      ),
+    );
+    const { router } = renderAppAt('/alerts');
+    await userEvent.setup().click(await screen.findByRole('tab', { name: 'This week' }));
+
+    const grid = await screen.findByRole('grid', { name: 'Alerts this week' });
+    expect(await within(grid).findByText('Worse')).toBeInTheDocument();
+    expect(within(grid).getByText('3×, 2h')).toBeInTheDocument();
+    expect(within(grid).getByText('Still firing')).toBeInTheDocument();
+    expect(within(grid).getByRole('link', { name: /Backlog high/ })).toHaveAttribute('href', '/alerts/7');
+    expect(within(grid).getByText('Gone')).toBeInTheDocument();
+    expect(within(grid).getByText('None')).toBeInTheDocument();
+    expect(router.state.location.search).toEqual({ view: 'week' });
+  });
+
   it('names the permission when the viewer may read alerts nowhere', async () => {
     serve([], 403);
     renderAppAt('/alerts');

@@ -20,11 +20,14 @@ import { useRequest, useRequests, type RequestView } from './api.ts';
 import { AskDialog } from './AskDialog.tsx';
 import { RequestPane } from './RequestPane.tsx';
 import type { RequestsSearch } from './search.ts';
-import { stateOf } from './state.ts';
+import { stateOf, wantsOf } from './state.ts';
 
 const PAGE_SIZE = 50;
 
 const LIST = 'Requests';
+
+/** The search without the dialog. */
+const NOT_ASKING: RequestsSearch = { ask: undefined, kind: undefined, access: undefined, name: undefined };
 
 const COLUMNS: Column<RequestView>[] = [
   {
@@ -43,6 +46,7 @@ const COLUMNS: Column<RequestView>[] = [
     kind: 'identifier',
     priority: 'essential',
   },
+  { id: 'wants', header: 'Request', accessor: wantsOf, kind: 'status', priority: 'essential' },
   { id: 'kind', header: 'Kind', accessor: (r) => r.kindLabel, kind: 'status', priority: 'high' },
   { id: 'cluster', header: 'Cluster', accessor: (r) => r.cluster.name, kind: 'identifier', priority: 'essential' },
   { id: 'reason', header: 'What it is for', accessor: (r) => r.reason, kind: 'text', priority: 'high' },
@@ -152,7 +156,7 @@ export function RequestsPage() {
               <EmptyState
                 kind="empty"
                 title={search.closed ? 'Nothing closed yet' : 'Nothing is waiting'}
-                description="Ask for a topic or queue you may not create, and its owners are told."
+                description="Ask for a new topic or queue, or for access to one. Its owners are told."
               />
             }
           />
@@ -163,10 +167,10 @@ export function RequestsPage() {
           clusters={clusters.data}
           clusterId={search.ask}
           kind={search.kind}
-          onClose={() => write({ ask: undefined, kind: undefined })}
-          onSent={(sent) =>
-            write({ ask: undefined, kind: undefined, closed: undefined, page: undefined, open: sent.id })
-          }
+          access={search.access}
+          name={search.name}
+          onClose={() => write(NOT_ASKING)}
+          onSent={(sent) => write({ ...NOT_ASKING, closed: undefined, page: undefined, open: sent.id })}
         />
       ) : null}
     </Page>

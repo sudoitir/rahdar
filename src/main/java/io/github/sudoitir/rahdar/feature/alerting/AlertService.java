@@ -5,6 +5,7 @@ import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertFiri
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleRepository;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertFiringView;
+import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertWeekView;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.ClusterFiringCountView;
 import io.github.sudoitir.rahdar.kernel.core.Cursor;
 import io.github.sudoitir.rahdar.kernel.core.HeavyRequests;
@@ -20,12 +21,17 @@ import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.platform.clusters.RahdarInfo;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.Clock;
 import java.time.Duration;
 import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -52,6 +58,7 @@ public class AlertService {
     private final HeavyRequests heavy;
     private final ReadRouting routing;
     private final RahdarInfo info;
+    private final Clock clock;
 
     /** A page of the history: a few at once per user, the page size at most, and the database's 30 s. */
     static final HeavyRequests.Endpoint HISTORY =
@@ -74,14 +81,7 @@ public class AlertService {
         boolean installation = perm.can(AlertPermissions.ALERT_READ);
         List<UUID> readable =
                 List.copyOf(info.clustersHolding(AlertPermissions.ALERT_READ).keySet());
-        if (readable.isEmpty() && !installation) {
-            throw new ResourceForbiddenException(
-                    AlertPermissions.ALERT_READ,
-                    "cluster",
-                    "any",
-                    "Listing firing alerts needs the " + AlertPermissions.ALERT_READ
-                            + " permission on a cluster or installation-wide.");
-        }
+        requireSome(readable, installation);
         List<AlertFiringEntity> open = new ArrayList<>();
         if (clusterId == null) {
             readable.forEach(id -> open.addAll(openOf(id, false)));
@@ -97,6 +97,42 @@ public class AlertService {
         }
         open.sort(Comparator.comparing(AlertFiringEntity::getStartedAt).reversed());
         return views(open);
+    }
+
+    /**
+     * What fired in the last seven days beside the seven before, over the alerts the caller may see: the same ones as
+     * {@link #firingAcrossClusters} and each cluster's history show them. Refused for a caller who may read alerts nowhere.
+     */
+    public AlertWeekView week() {
+        boolean installation = perm.can(AlertPermissions.ALERT_READ);
+        Set<UUID> readable = info.clustersHolding(AlertPermissions.ALERT_READ).keySet();
+        requireSome(readable, installation);
+        List<UUID> whole = new ArrayList<>();
+        List<UUID> rules = new ArrayList<>();
+        for (UUID id : readable) {
+            if (clusterAccess.holds(id, Permissions.SUBSCRIPTION_READ)) {
+                whole.add(id);
+            } else {
+                rules.addAll(visibleRuleIds(id, false));
+            }
+        }
+        AlertWeek.Reach reach = new AlertWeek.Reach(whole, rules, installation);
+        return heavy.run(
+                        HISTORY,
+                        actors.resolve().displayName(),
+                        run -> run.read(routing, client -> AlertWeek.read(client, reach, clock.instant())))
+                .value();
+    }
+
+    private static void requireSome(Collection<UUID> readable, boolean installation) {
+        if (readable.isEmpty() && !installation) {
+            throw new ResourceForbiddenException(
+                    AlertPermissions.ALERT_READ,
+                    "cluster",
+                    "any",
+                    "Reading alerts needs the " + AlertPermissions.ALERT_READ
+                            + " permission on a cluster or installation-wide.");
+        }
     }
 
     /** A cluster's open firings the caller may see, and the installation's too when {@code installation}. */
@@ -118,6 +154,11 @@ public class AlertService {
      * deep it reads and has no total. Read from the replica when there is one and it is current.
      */
     public HistoryPage<AlertFiringView> history(UUID clusterId, ResourceQuery paging, Cursor after) {
+        return history(clusterId, paging, after, FiringTime.ANY);
+    }
+
+    /** The same, of the firings that were open at some moment of {@code time}. */
+    public HistoryPage<AlertFiringView> history(UUID clusterId, ResourceQuery paging, Cursor after, FiringTime time) {
         clusterAccess.requireCluster(clusterId, AlertPermissions.ALERT_READ);
         if (after == null) {
             HistoryPage.requireReachable(paging);
@@ -129,7 +170,8 @@ public class AlertService {
                 HISTORY,
                 actors.resolve().displayName(),
                 run -> run.read(
-                        routing, client -> slice(client, clusterId, installation, everything, ruleIds, paging, after)));
+                        routing,
+                        client -> slice(client, clusterId, installation, everything, ruleIds, paging, after, time)));
         Slice slice = routed.value();
         boolean more = slice.rows().size() > paging.size();
         List<AlertFiringView> shown = more ? slice.rows().subList(0, paging.size()) : slice.rows();
@@ -153,10 +195,20 @@ public class AlertService {
             boolean everything,
             List<UUID> ruleIds,
             ResourceQuery paging,
-            Cursor after) {
+            Cursor after,
+            FiringTime time) {
         StringBuilder visible = new StringBuilder("((f.cluster_id = :cluster");
         visible.append(everything ? "" : " AND f.rule_id IN (:ruleIds)").append(")");
         visible.append(installation ? " OR f.cluster_id IS NULL" : "").append(")");
+        Map<String, Object> bounds = new HashMap<>();
+        if (time.from() != null) {
+            visible.append(" AND (f.resolved_at IS NULL OR f.resolved_at >= :from)");
+            bounds.put("from", time.from().atOffset(ZoneOffset.UTC));
+        }
+        if (time.to() != null) {
+            visible.append(" AND f.started_at <= :to");
+            bounds.put("to", time.to().atOffset(ZoneOffset.UTC));
+        }
         JdbcClient.StatementSpec spec = client.sql(
                         "SELECT f.seq, f.rule_id, f.cluster_id, coalesce(r.name, f.rule_name) AS rule_name,"
                                 + " f.subject_key, f.severity, f.value, f.started_at, f.resolved_at, f.acknowledged_at,"
@@ -164,6 +216,7 @@ public class AlertService {
                                 + " LEFT JOIN alert_rule r ON r.id = f.rule_id WHERE " + visible
                                 + (after == null ? "" : " AND f.seq < :afterSeq")
                                 + " ORDER BY f.seq DESC LIMIT :limit OFFSET :offset")
+                .params(bounds)
                 .param("cluster", clusterId)
                 .param("limit", paging.size() + 1)
                 .param("offset", after == null ? paging.offset() : 0);
@@ -178,6 +231,7 @@ public class AlertService {
             return new Slice(rows, null);
         }
         JdbcClient.StatementSpec count = client.sql("SELECT count(*) FROM alert_firing f WHERE " + visible)
+                .params(bounds)
                 .param("cluster", clusterId);
         if (!everything) {
             count = count.param("ruleIds", ruleIds);

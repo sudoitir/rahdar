@@ -41,6 +41,7 @@ import org.apache.kafka.common.acl.AccessControlEntry;
 import org.apache.kafka.common.acl.AclBinding;
 import org.apache.kafka.common.acl.AclOperation;
 import org.apache.kafka.common.acl.AclPermissionType;
+import org.apache.kafka.common.errors.UnknownTopicOrPartitionException;
 import org.apache.kafka.common.resource.PatternType;
 import org.apache.kafka.common.resource.ResourcePattern;
 import org.apache.kafka.common.resource.ResourceType;
@@ -167,8 +168,10 @@ class KafkaListGapsRealBrokerTest extends PostgresIntegrationTest {
                 admin.createTopics(List.of(new NewTopic(name, 1, (short) 1)))
                         .all()
                         .get();
+                // A new topic is not known to every part of the broker at once.
                 await().pollInSameThread()
                         .atMost(Duration.ofSeconds(30))
+                        .ignoreExceptionsMatching(e -> e.getCause() instanceof UnknownTopicOrPartitionException)
                         .untilAsserted(() -> admin.alterConsumerGroupOffsets(
                                         "g-" + name, Map.of(new TopicPartition(name, 0), new OffsetAndMetadata(0)))
                                 .all()

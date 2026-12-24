@@ -116,7 +116,8 @@ export function NavItem({
         data-collapsed={collapsed || undefined}
         data-active={explicit && current ? 'true' : undefined}
         aria-current={explicit && current ? 'page' : undefined}
-        activeOptions={{ exact }}
+        // A view is the open one whatever its search, since its link brings the time window along; a section is its search.
+        activeOptions={{ exact, includeSearch: explicit }}
         activeProps={explicit ? undefined : { 'data-active': 'true', 'aria-current': 'page' }}
         aria-label={collapsed ? label : undefined}
         onPointerEnter={onIntent}

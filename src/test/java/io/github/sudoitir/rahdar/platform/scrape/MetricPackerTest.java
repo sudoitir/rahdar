@@ -63,6 +63,9 @@ class MetricPackerTest extends PostgresIntegrationTest {
         start = Instant.now().truncatedTo(ChronoUnit.HOURS).minus(3, ChronoUnit.HOURS);
         packedUntil = packedUntil();
         jdbc.update("UPDATE metric_packing SET packed_until = ?", Timestamp.from(start));
+        // When an hour ends during the run, the job has packed it for the series of other tests: it is packed again
+        // here.
+        jdbc.update("DELETE FROM metric_chunk WHERE hour >= ?", Timestamp.from(start));
         for (int hour = 0; hour <= 1; hour++) {
             TestPartitions.ensure(
                     jdbc, "metric_chunk", LocalDate.ofInstant(start.plus(hour, ChronoUnit.HOURS), ZoneOffset.UTC));
