@@ -51,6 +51,11 @@ class DatabaseConfig {
         };
     }
 
+    @Bean
+    static OneMigrationAtATime oneMigrationAtATime() {
+        return new OneMigrationAtATime();
+    }
+
     @Bean(PREFLIGHT)
     DatabasePreflight databasePreflight(DataSource dataSource) {
         return new DatabasePreflight(dataSource);
@@ -74,7 +79,8 @@ class DatabaseConfig {
             throw new IllegalStateException("The primary datasource is not a Hikari pool", e);
         }
         config.setPoolName("rahdar-migration");
-        config.setMaximumPoolSize(2);
+        // Liquibase's own, and the one that holds the lock of OneMigrationAtATime meanwhile.
+        config.setMaximumPoolSize(3);
         config.setMinimumIdle(0);
         config.setIdleTimeout(Duration.ofSeconds(10).toMillis());
         config.setLeakDetectionThreshold(0);
