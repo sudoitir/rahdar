@@ -34,6 +34,13 @@ class GovernanceAuditParamsFilter implements AuditParamsFilter {
     /** A bare name compared with a quoted literal; the name is group 1. */
     private static final Pattern NAME_COMPARISON = Pattern.compile("(?i)\\b([a-z_][\\w$.-]*)" + COMPARED_TO_LITERAL);
 
+    /**
+     * A value that is a digest or a UUID and nothing else. Its digits can pass for a card number by chance, and a masked
+     * digest no longer equals the one an approver was shown.
+     */
+    private static final Pattern DIGEST_OR_ID =
+            Pattern.compile("(?i)(?:[0-9a-f]{32}){1,2}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}");
+
     private final ContentPolicy policy;
 
     @Override
@@ -45,7 +52,7 @@ class GovernanceAuditParamsFilter implements AuditParamsFilter {
 
     private Object value(Object value) {
         if (value instanceof String text) {
-            return text(text);
+            return DIGEST_OR_ID.matcher(text).matches() ? text : text(text);
         }
         if (value instanceof Map<?, ?> map) {
             Map<Object, Object> out = new LinkedHashMap<>();
