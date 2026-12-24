@@ -217,4 +217,4 @@ system. See [MCP](/guide/mcp).
 
 - [RabbitMQ management UI alternative](/blog/2026-12-rabbitmq-management-ui-alternative): when the built-in UI is enough, and where it stops.
 - [Dead letter queues](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis): how they work in RabbitMQ, Kafka and Artemis, and how to move messages back.
-- [Kafka vs RabbitMQ vs Artemis](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate): when to use which.
+- [Kafka vs RabbitMQ vs ActiveMQ](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate): which to use, and when.

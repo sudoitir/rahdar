@@ -1,6 +1,6 @@
 ---
-title: "داشبورد ActiveMQ Classic برای brokerها و جفت‌های shared-store"
-description: "داشبوردی برای ActiveMQ Classic: چه کسی قفل store را دارد، split brain، هشدار store و حافظه، destinationها، dead letterها و جست‌وجو، کنار brokerهای دیگرتان."
+title: "داشبورد ActiveMQ Classic: صف‌ها خالی، store پر"
+description: "در آزمایش ما ۱۲ پیام مرده store یک ActiveMQ Classic را پر کرد و همهٔ producerها ایستادند. کدام عددها زودتر خبر می‌دهند، چطور رفعش کنید و چطور پیش نیاید."
 date: 2026-12-21
 author: Mahdi Amirabdollahi
 image: /blog/2026-12-activemq-classic-dashboard/overview-light.webp
@@ -11,65 +11,111 @@ tags:
   - operations
 ---
 
-# داشبورد ActiveMQ Classic برای brokerها و جفت‌های shared-store {#activemq-classic-dashboard-for-brokers-and-shared-store-pairs}
+# داشبورد ActiveMQ Classic: صف‌ها خالی، store پر {#activemq-classic-dashboard-a-full-store-with-empty-queues}
 
-ActiveMQ Classic روی هر broker یک کنسول وب همراه دارد، در `http://host:8161/admin` ([مستندات Apache ActiveMQ](https://activemq.apache.org/components/classic/documentation/web-console)). برای نگاه کردن به درون یک broker کافی است. وقتی دیگر کافی نیست که یک جفت shared-store اجرا می‌کنید و اولین پرسش پس از بیدار شدن این است که کدام یک قفل را دارد، یا وقتی Classic کنار Artemis، Kafka یا RabbitMQ است و یک جا برای دیدن همه می‌خواهید.
+producerهای همهٔ صف‌های یک broker از نوع ActiveMQ Classic گیر کرده‌اند. consumerها سالم‌اند، صف‌ها خالی‌اند و کنسول وب جز چند پیام در `ActiveMQ.DLQ` چیزی در انتظار نشان نمی‌دهد. علت همان چند پیام است.
 
-ما Rahdar را می‌سازیم، کنسول متن‌باز برای ActiveMQ Classic، Artemis، Kafka و RabbitMQ، پس این نوشته پشتیبانی آن از Classic را مثال می‌زند. هر رفتاری که شرح داده می‌شود در [راهنمای ActiveMQ Classic](/fa/guide/activemq) آمده است.
+ما این وضعیت را روی ActiveMQ Classic 6.4.0 بازسازی کردیم. این یک آزمایش است، نه حادثهٔ یک مشتری. برای اینکه در چند دقیقه به نتیجه برسیم، سقف store را از ۱۰۰ گیگابایتِ تنظیمات پیش‌فرض به ۲۵۶ مگابایت کم کردیم. بقیهٔ تنظیمات ذخیره‌سازی پیش‌فرض بود.
 
-**خلاصه**
+## در آزمایش چه شد {#what-happened-in-the-test}
 
-- داشبورد Classic باید بگوید کدام node سرو می‌کند، کدام در آماده‌باش است، و آیا دو node هم‌زمان سرو می‌کنند، با پرسیدن از هر node، نه با اعتماد به پیکربندی.
-- پیش از آنکه producerها مسدود شوند روی حدّ store، حافظه و temp store هشدار بدهید، و وقتی node حدّی گزارش نمی‌کند همین را بگویید.
-- آنچه Classic نمی‌تواند را غایب، با دلیل، نشان دهید، نه دکمه‌ای خراب.
+یک producer پیام‌های ماندگار ۱۰ کیلوبایتی به `INVOICES` می‌فرستاد و یک consumer آن‌ها را می‌خواند. از هر ۲٬۰۰۰ پیام یکی همیشه خطا می‌داد و بعد از شش بار تحویل دوباره به `ActiveMQ.DLQ` می‌رفت. بعد از ۱۷۰ ثانیه ارسال‌ها ایستاد.
 
-## چه کسی قفل را دارد {#who-holds-the-lock}
+| وقتی ارسال ایستاد | مقدار |
+| --- | --- |
+| پیام‌های فرستاده و خوانده‌شده در `INVOICES` | ۲۴٬۰۱۴ و ۲۴٬۰۱۴ |
+| در انتظار در `INVOICES` | ۰ |
+| در انتظار در `ActiveMQ.DLQ` | ۱۲ پیام، ۱۳۲ کیلوبایت |
+| store مصرف‌شده | ۱۰۱٪ از ۲۵۶ مگابایت |
+| حافظهٔ مصرف‌شده | ۰٪ |
 
-در یک جفت shared-store، nodeای که قفل store را دارد سرو می‌کند و دیگری منتظر می‌ماند. پیکربندی می‌گوید کدام را قرار بود زنده باشد؛ فقط brokerها می‌دانند کدام است. Rahdar در هر scrape از هر node می‌پرسد قفل را دارد یا نه، پس پس از failover topology آماده‌باش را در حال سرو نشان می‌دهد. دو node که هر دو سرو می‌کنند هشدار بحرانی **Split-brain** را می‌دهند، و ثبت جفتی که هر دو سرو می‌کنند رد می‌شود، چون آن یک split brain روی یک store است.
+به صف `ORDERS` هم که ربطی به ماجرا نداشت نمی‌شد پیام فرستاد. لاگ broker می‌گوید چرا متوقف کرده، ولی نام صفی را می‌آورد که متوقف شده، نه صفی که store را پر کرده است:
 
-برای همین ثبت‌نام روی هر node یک URL Jolokia می‌خواهد، نه فقط یکی: از هر node دربارهٔ قفل پرسیده می‌شود. هر node یک URL OpenWire هم می‌گیرد (`tcp://host:61616` یا `ssl://host:61617`). URLهای failover و discovery رد می‌شوند، چون Rahdar خودش به nodeها وصل می‌شود. **Check connection** فهرست می‌کند کدام node سرو می‌کند و کدام در آماده‌باش است، و کدام امکانات در دسترس خواهند بود، کدام نه با دلیل، و کدام هنوز معلوم نیستند. تا ثبت نکنید چیزی ذخیره نمی‌شود.
+~~~text
+WARN | Usage(default:store:queue://ORDERS:store) percentUsage=0%, usage=268443237, limit=268435456, ...
+Persistent store is Full, 100% of 268435456. Stopping producer (ID:...) to prevent flooding queue://ORDERS.
+See http://activemq.apache.org/producer-flow-control.html for more info (blocking for: 1s)
+~~~
 
-## هشدارهایی که روی Classic مهم‌اند {#the-alerts-that-matter-on-classic}
+## چطور ۱۳۲ کیلوبایت ۲۵۶ مگابایت را پر می‌کند {#why-132-kb-fill-256-mb}
 
-هر کلاستر Classic این قاعده‌ها را می‌گیرد:
+KahaDB، یعنی store پیش‌فرض، پیام‌ها را پشت سر هم در فایل‌های ژورنال ۳۲ مگابایتی می‌نویسد. هر فایل را فقط وقتی پاک می‌کند که دیگر به هیچ چیز داخلش نیازی نباشد. [یک پیام نخوانده کل فایل را نگه می‌دارد](https://activemq.apache.org/components/classic/documentation/why-do-kahadb-log-files-remain-after-cleanup).
 
-- **Store near limit**، **Memory near limit** و **Temp store near limit**: یک هشدار در 80% حدّ، برای 5 دقیقه.
-- **Split-brain**: دو node که هم‌زمان سرو می‌کنند.
-- **Node down**.
+این ۱۲ پیام مرده در طول آزمایش پخش شده بودند، پس تقریباً در هر فایل دست‌کم یکی از آن‌ها بود. جمع اندازهٔ صف‌ها ۱۳۲ کیلوبایت بود و store پر.
 
-nodeای که حدّی گزارش نمی‌کند قاعده‌اش را ساکت نمی‌گذارد بلکه ناموجود می‌کند، تا نبودِ حدّ هرگز با حدّ سالم اشتباه گرفته نشود.
+یک durable subscriber که هفته‌ها قطع بوده یا صفی که کسی نمی‌خواند هم همین کار را می‌کند.
 
-## همان Overview مثل هر broker دیگر {#the-same-overview-as-every-other-broker}
+وقتی سقف پر شود، [producer flow control](https://activemq.apache.org/components/classic/documentation/producer-flow-control) جلوی producer را می‌گیرد. در حالت پیش‌فرض ارسال بدون خطا منتظر می‌ماند، پس برنامه یخ‌زده به نظر می‌رسد و چیزی هم لاگ نمی‌کند.
 
-کلاستر Classic روی همان [Overview](/fa/guide/cluster-overview) باز می‌شود که Artemis، Kafka و RabbitMQ: یک حکم سلامت، آنچه اول به توجه نیاز دارد، اعداد کلیدی، فعالیت اخیر و nodeها. هر عدد می‌گوید دقیق است، تخمین، گزارش‌نشده، پنهان یا ناموجود، و هرگز به این دلیل 0 نمی‌خواند که خوانده نشده است.
+## چطور رفعش کنید {#clear-it}
+
+1. اول پیام‌های مرده را بخوانید و هرچه لازم دارید نگه دارید. property به نام `dlqDeliveryFailureCause` دلیل شکست هرکدام را می‌گوید.
+2. آن‌ها را منتقل یا حذف کنید.
+3. منتظر پاک‌سازی بعدی بمانید که هر ۳۰ ثانیه اجرا می‌شود.
+
+در آزمایش، ۴۵ ثانیه بعد از خواندن آن ۱۲ پیام، store روی ۲۶٪ بود و ارسال به `ORDERS` فقط ۲۰ میلی‌ثانیه طول کشید. یک فایل قدیمی ماند، چون تنها پیام `ORDERS` هنوز داخل آن بود.
+
+بعد از آن منتظر پیام تکراری باشید. یکی از ارسال‌ها در کلاینت timeout شده بود، ولی broker وقتی جا باز شد آن را پذیرفت.
+
+## چطور پیش نیاید {#prevent-it}
+
+**به هر صف dead letter queue خودش را بدهید.** آن وقت معلوم است پیام‌های چه کسی خطا می‌دهند. این تنظیم `ActiveMQ.DLQ.Queue.INVOICES` را می‌سازد:
+
+~~~xml
+<policyEntry queue=">">
+  <deadLetterStrategy>
+    <individualDeadLetterStrategy useQueueForQueueMessages="true"/>
+  </deadLetterStrategy>
+</policyEntry>
+~~~
+
+**بگذارید ارسال خطا بدهد، نه اینکه گیر کند.** با این تنظیم کلاینت بعد از سه ثانیه exception می‌گیرد:
+
+~~~xml
+<systemUsage>
+  <systemUsage sendFailIfNoSpaceAfterTimeout="3000">
+    ...
+  </systemUsage>
+</systemUsage>
+~~~
+
+**صف‌های کند را در store جدا بگذارید.** [Multi KahaDB](https://activemq.apache.org/components/classic/documentation/kahadb) به صف‌هایی که انتخاب می‌کنید ژورنال جدا می‌دهد، و از 5.15 سقف جدا هم. این‌طور یک صف رهاشده فایل‌های بقیه را نگه نمی‌دارد.
+
+**مرتب به پیام‌های مرده سر بزنید.** به‌صورت پیش‌فرض هیچ‌وقت منقضی نمی‌شوند.
+
+## داشبورد چه عددهایی لازم دارد {#the-numbers-a-dashboard-needs}
+
+- **درصد مصرف store، حافظه و temp store.** پر شدن store را از روی اندازهٔ هیچ صفی نمی‌شود فهمید.
+- **پیام‌های مردهٔ تازه.** عدد کل ۱۲ راحت از چشم می‌افتد، «تازه از دیروز» نه.
+- **durable subscriberهای قطع‌شده** و پیام‌هایی که منتظرشان مانده است.
+- **اینکه در یک جفت با store مشترک کدام نود سرویس می‌دهد.** از هر دو broker بپرسید، چون تنظیمات فقط می‌گوید قرار بود کدام باشد.
+
+سه درصد اول را می‌شود از Jolokia روی خود broker خواند:
+
+~~~bash
+curl -s -u admin:admin -H 'Origin: http://localhost:8161' \
+  -H 'Content-Type: application/json' http://localhost:8161/api/jolokia/ -d '{
+    "type": "read",
+    "mbean": "org.apache.activemq:type=Broker,brokerName=localhost",
+    "attribute": ["StorePercentUsage", "MemoryPercentUsage", "TempPercentUsage"]
+  }'
+~~~
+
+header به نام `Origin` لازم است چون تنظیمات 6.4.0 درخواست بدون مبدأ مجاز را رد می‌کند. همین تنظیمات فقط اجازهٔ خواندن می‌دهد.
+
+## همین نشانه‌ها در Rahdar {#the-same-signs-in-rahdar}
+
+[Rahdar](https://github.com/sudoitir/rahdar) کنسول متن‌بازی است که برای ActiveMQ Classic، Artemis، Kafka و RabbitMQ می‌سازیم. در این آزمایش آن را به broker وصل نکردیم. طبق قاعده‌هایش این‌ها را نشان می‌داد:
+
+- **Store near limit** وقتی store پنج دقیقه بالای ۸۰٪ بماند هشدار می‌دهد، و حافظه و temp store هم هرکدام قاعدهٔ خودشان را دارند. نودی که سقفی گزارش نمی‌کند نامعلوم نشان داده می‌شود، نه سالم. با سرعت آزمایش ما فاصلهٔ ۸۰٪ تا پر شدن کمتر از یک دقیقه بود، پس این هشدار دیر می‌رسید. با همان سرعت، پر شدن ۱۰۰ گیگابایت بیشتر یک روز طول می‌کشد.
+- **New dead letters** وقتی در ۲۴ ساعت گذشته چیزی به dead letter queue رسیده باشد، هرچند کم، روی [داشبورد](/fa/guide/dashboard) می‌آید.
+- **Dead letters** صف `ActiveMQ.DLQ` و صف‌های جدای `ActiveMQ.DLQ.Queue.*` را فهرست می‌کند. آنجا می‌شود پیام‌ها را خواند و بعد از پیش‌نمایش منتقل یا حذف کرد. صفی که پیشوند دیگری دارد به‌عنوان dead letter queue شناخته نمی‌شود.
+- **Split-brain** وقتی هر دو broker یک جفت سرویس بدهند.
 
 ![نمای کلی یک کلاستر Artemis با یک نود از کار افتاده: دست‌کم ۷۹٬۸۹۶ پیام منتظر، خوانده‌شده از ۵ نود از ۶، backlog هر نود live، نود standby که پاسخ نمی‌دهد، و سه صفی که به کسی نیاز دارند.](/blog/2026-12-activemq-classic-dashboard/overview-light.webp)
 
-روی [Dashboard](/fa/guide/dashboard) سطح estate، کلاستر Classic یک خط کنار بقیه است، با آنچه می‌رسد، منتظر است و می‌رود، روی همان مقیاس. Dashboard از چیزی خوانده می‌شود که Rahdar از قبل ذخیره کرده، پس باز کردنش درخواستی به broker نمی‌فرستد.
+تصویر یک کلاستر Artemis را نشان می‌دهد. کلاستر Classic هم روی همین صفحه باز می‌شود.
 
-## پیام‌ها، dead letterها و جست‌وجو {#messages-dead-letters-and-search}
+Rahdar از Classic 5.18 به بعد پشتیبانی می‌کند، روی هر نود Jolokia می‌خواهد و برای خودش PostgreSQL. برای یک broker که گاهی نگاهش می‌کنید، کنسول وب خود ActiveMQ کافی است. [راهنمای ActiveMQ Classic](/fa/guide/activemq) می‌گوید چه چیزی کار می‌کند و چه چیزی نه، و چطور [یک صف را به Artemis ببرید](/fa/guide/message-transfer).
 
-destinationها و subscriptionهای durable، مرور، ارسال، انتقال، کپی و حذف پیام‌ها، dead letterها، کار انبوه روی صف‌ها و انتقال‌ها همه روی Classic کار می‌کنند، هر کدام با پیش‌نمایش و یک ورودی audit.
-
-Classic از ابتدای صف تا `maxBrowsePageSize` آن مرور می‌کند. وقتی صف بلندتر است، صفحه می‌گوید یک پنجره نشان می‌دهد و نام تنظیم را می‌برد، و مجموع دقیق می‌ماند.
-
-صف‌های Classic همراه بقیهٔ estate در [جست‌وجوی پیام](/fa/guide/message-search) جست‌وجو می‌شوند. Classic با selector فیلتر می‌کند (اولویت، زمان، headerها، ویژگی‌های برنامه) و بدنه را نمی‌بیند، پس شرط روی بدنه یک scan از چیزی است که مرور برمی‌گرداند. صفی که بلندتر از آن است همین را می‌گوید و capture را پیشنهاد می‌کند. [Capture](/fa/guide/message-capture) روی Classic لازم دارد broker صف‌ها را روی topicها mirror کند (`useMirroredQueues="true"`)؛ وقتی topic آینه نیست، Rahdar رد می‌کند و `activemq.xml` دقیقی را که باید اضافه شود نشان می‌دهد.
-
-![Message search روی همهٔ کلاسترها: یک کوئری روی هر چیزی که نامش orders است، پاسخ هر کلاستر، نتایج در طول زمان با رنگی برای هر کلاستر، و پیام‌های Artemis و Kafka در یک فهرست همراه با متنشان.](/blog/2026-12-activemq-classic-dashboard/message-search-light.webp)
-
-## انتقال یک backlog به Artemis {#moving-a-backlog-to-artemis}
-
-اگر مهاجرت می‌کنید، یک صف Classic را می‌شود به یک صف Artemis در کلاستر دیگر منتقل کرد. پیش‌نمایش شمار دقیق و بایت‌های پیش‌بینی‌شده را می‌دهد و بررسی می‌کند مقصد آن‌ها را می‌پذیرد. اجرا پیام‌ها را دسته‌دسته جابه‌جا می‌کند، نتیجهٔ هر پیام را گزارش می‌دهد، می‌شود متوقف و از سر گرفته شود، و وقتی همه را جابه‌جا کند صف Classic را خالی می‌گذارد. [انتقال پیام](/fa/guide/message-transfer) را ببینید.
-
-## محدودیت‌ها، صادقانه {#limits-honestly}
-
-- نسخه‌های پشتیبانی‌شده ActiveMQ Classic 5.18 و بعد از آن‌اند؛ CI نسخه‌های 5.18.7 و 6.4.0 را آزمایش می‌کند ([نسخه‌های پشتیبانی‌شده](/fa/guide/supported-versions)).
-- Jolokia باید روی هر node در دسترس باشد.
-- آنچه Classic نمی‌تواند نشان داده نمی‌شود، و **Supported features** کلاستر آن را با دلیل فهرست می‌کند: منقضی کردن دستی پیام‌ها، ریست شمارنده‌ها، تنظیمات صف، tapها، routing، request-reply، پیکربندی broker و setup review.
-- Rahdar کنارش به PostgreSQL نیاز دارد. کنسول داخلی به هیچ چیز نیاز ندارد.
-
-اگر همیشه فقط به یک broker نگاه می‌کنید، کنسولی که همراهش می‌آید خوب است. Rahdar با یک جفت، با چند کلاستر، یا با چند broker از انواع مختلف جایش را باز می‌کند.
-
-## شروع کار {#try-it}
-
-Rahdar را از [شروع سریع](/fa/guide/quickstart) اجرا کنید و در **Clusters → Register cluster** گزینهٔ ActiveMQ Classic را انتخاب کنید. Rahdar متن‌باز و تحت Apache-2.0 است؛ کد در [GitHub](https://github.com/sudoitir/rahdar) است.
+اینکه brokerهای دیگر با پیامی که مدام خطا می‌دهد چه می‌کنند در [تفاوت dead letter queueها](/fa/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis) آمده است.

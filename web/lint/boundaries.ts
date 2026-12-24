@@ -16,6 +16,7 @@ export const FEATURE_EDGES: Readonly<Record<string, readonly string[]>> = {
   brokerconfig: ['messages'],
   lifecycle: ['auditfeed'],
   messages: ['resources', 'sql'],
+  requests: ['security'],
   resources: ['sql'],
   rr: ['resources', 'sql'],
   sql: ['messages', 'resources'],

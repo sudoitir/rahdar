@@ -79,8 +79,20 @@ export async function settle(signature: () => string, stableFrames = 4): Promise
 /** WCAG 2.2 AA, which is what ADR-0165 holds every page and part to. */
 const WCAG = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 
-/** What axe finds wrong inside `root`, one readable line each; an empty list is a pass. */
+/** Waits for the fades and moves running inside `root`; one that never ends (a loading pulse) is not waited for. */
+async function motionDone(root: Element): Promise<void> {
+  const ending = root
+    .getAnimations({ subtree: true })
+    .filter((a) => a.playState === 'running' && Number.isFinite(a.effect?.getComputedTiming().endTime));
+  await Promise.allSettled(ending.map((a) => a.finished));
+}
+
+/**
+ * What axe finds wrong inside `root`, one readable line each; an empty list is a pass. Text halfway through a fade has
+ * a contrast nobody reads it at, so what is moving comes to rest first.
+ */
 export async function axeViolations(root: Element): Promise<string[]> {
+  await motionDone(root);
   const { violations } = await axe.run(root, { runOnly: { type: 'tag', values: WCAG } });
   return violations.map(
     (v) =>

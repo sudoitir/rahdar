@@ -242,8 +242,8 @@ class DestinationDelivery {
         } catch (SendException e) {
             // Only "REFUSED entry" offers to leave it out: nothing is wrong with one that arrived during an outage.
             String at = e.reason() == SendException.Reason.REFUSED && !e.isContentRefused() ? " at" : "";
-            failed(
-                    id,
+            refused(
+                    batch.destination(),
                     e.reason() + at + batch.shown() + e.getMessage(),
                     e.reason().name());
         } catch (RuntimeException e) {
@@ -260,6 +260,13 @@ class DestinationDelivery {
                 .delivery(AuditDestinations.follower(id))
                 .map(Delivery::failures)
                 .orElse(0);
+    }
+
+    /** Unless it was changed since: the receiver it has now did not say that, and nothing may be left out because of it. */
+    private void refused(AuditDestination sentTo, String error, String kind) {
+        transactions.executeWithoutResult(_ -> store.lock(sentTo.id())
+                .filter(now -> now.updatedAt().equals(sentTo.updatedAt()))
+                .ifPresent(now -> failed(now.id(), error, kind)));
     }
 
     private void failed(UUID id, String error, String kind) {

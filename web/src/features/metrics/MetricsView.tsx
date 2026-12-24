@@ -7,9 +7,11 @@ import dayjs from 'dayjs';
 import duration from 'dayjs/plugin/duration';
 
 import { useRoleIds } from '../clusters/index.ts';
-import { elapsedLabel, useServerNow } from '../../kernel/time/time.ts';
-import { rangeSpec, type MetricRange } from './ranges.ts';
-import { RangePicker } from '../../kernel/metrics/RangePicker.tsx';
+import { elapsedLabel } from '../../kernel/time/time.ts';
+import { rangeSpec } from './ranges.ts';
+import { TimeControl } from '../../kernel/time/TimeControl.tsx';
+import { useTimeWindow } from '../../kernel/time/useTimeWindow.ts';
+import { rangeOfWidth } from '../../kernel/time/window.ts';
 import { ChartPanel } from '../../kernel/metrics/ChartPanel.tsx';
 import { DepthChart } from './DepthChart.tsx';
 import { ThroughputChart } from './ThroughputChart.tsx';
@@ -110,34 +112,18 @@ function formatCell(name: string, value: number): string {
 export function MetricsView() {
   const { clusterId } = useParams({ strict: false }) as { clusterId: string };
   const panels = useClusterSlot('metrics.panels', clusterId);
-  const search = useSearch({ strict: false }) as {
-    range?: MetricRange;
-    from?: string;
-    to?: string;
-    subject?: string;
-    split?: 'node';
-  };
-
-  const live = !search.from && !search.to;
-  const range = search.range ?? '1h';
-  const spec = rangeSpec(range);
-  const subject = search.subject;
+  const { subject, split: splitBy } = useSearch({ strict: false }) as { subject?: string; split?: 'node' };
   // The split is per subscription only (ADR-0110): a cluster total has no node series to add up to it.
-  const split = Boolean(subject) && search.split === 'node';
+  const split = Boolean(subject) && splitBy === 'node';
 
-  // Ticks at the bucket width, not at a second: the window can only move when a
-  // new bucket exists, and a key that changed every second would mint a cache
-  // entry a second.
-  const tick = useServerNow(spec.stepMs);
-
-  const { from, to } = useMemo(() => {
-    if (!live) return { from: search.from!, to: search.to! };
-    const end = Math.floor(tick / spec.stepMs) * spec.stepMs;
-    return {
-      from: new Date(end - spec.windowMs).toISOString(),
-      to: new Date(end).toISOString(),
-    };
-  }, [live, tick, spec.stepMs, spec.windowMs, search.from, search.to]);
+  const shown = useTimeWindow('1h');
+  const { live } = shown;
+  // A chart needs both ends; the page's address holds a window only when it has them.
+  const from = shown.from!;
+  const to = shown.to!;
+  // Two instants have no range of their own: the axis is labelled like the range that is as wide.
+  const range = shown.window?.range ?? rangeOfWidth(Date.parse(to) - Date.parse(from));
+  const spec = rangeSpec(range);
 
   const ids = useRoleIds(clusterId);
   const metrics = useMetrics(
@@ -220,7 +206,7 @@ export function MetricsView() {
 
       <Toolbar
         label="Metrics window"
-        start={<RangePicker />}
+        start={<TimeControl shown={shown} />}
         end={
           <Text size="xs" c="dimmed" role="status">
             {windowNote(isPending, metrics.data)}

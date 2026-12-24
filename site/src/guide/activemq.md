@@ -74,4 +74,4 @@ by default; **Settings → Installation** denies or allows ranges and denies hos
 
 ## Related posts
 
-- [ActiveMQ Classic dashboard](/blog/2026-12-activemq-classic-dashboard): what to watch on a broker or a shared-store pair.
+- [ActiveMQ Classic dashboard](/blog/2026-12-activemq-classic-dashboard): how twelve dead letters filled a store, and which numbers show it early.

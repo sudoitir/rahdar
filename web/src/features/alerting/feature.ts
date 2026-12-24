@@ -5,6 +5,7 @@ import { clusterKey } from '../../kernel/api/request.ts';
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
 import { clusterRoute, rootRoute } from '../../kernel/routing/roots.ts';
 import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
+import { carriesWindow, readWindow, type TimeWindow } from '../../kernel/time/window.ts';
 import { keys } from './api.ts';
 import { estateAlertsSearch } from './estateAlertsSearch.ts';
 import { FiringBadge } from './FiringBadge.tsx';
@@ -17,10 +18,14 @@ const alertsRoute = createRoute({
   getParentRoute: () => clusterRoute,
   path: 'alerts',
   component: lazyFeatureView('alerting', () => import('./AlertsView.tsx'), 'AlertsView'),
-  validateSearch: (raw: Record<string, unknown>): { tab?: 'firing' | 'history' | 'rules' | 'maintenance' } =>
-    raw.tab === 'firing' || raw.tab === 'history' || raw.tab === 'rules' || raw.tab === 'maintenance'
-      ? { tab: raw.tab }
-      : {},
+  validateSearch: (
+    raw: Record<string, unknown>,
+  ): TimeWindow & { tab?: 'firing' | 'history' | 'rules' | 'maintenance' } => {
+    // Only the history is of a time; the other tabs are the present.
+    if (raw.tab === 'history') return { tab: 'history', ...readWindow(raw) };
+    return raw.tab === 'firing' || raw.tab === 'rules' || raw.tab === 'maintenance' ? { tab: raw.tab } : {};
+  },
+  search: { middlewares: [carriesWindow({ when: (search) => search.tab === 'history' })] },
 });
 
 /** The estate's Alerts: what is firing across every cluster the viewer may read (ADR-0235). */
@@ -60,7 +65,7 @@ export const alertingFeature = defineFeature({
       label: 'Alerts',
       icon: IconBell,
       path: 'alerts',
-      keeps: ['tab'],
+      keeps: ['tab', 'range', 'from', 'to'],
       hotkey: 'l',
       permission: 'alert:read',
       Badge: FiringBadge,

@@ -1,8 +1,8 @@
 # Architecture
-
 Rahdar is one Spring Boot service, a React SPA it serves, and a PostgreSQL
 database. It talks to many Artemis clusters over their standard management
-endpoints.
+endpoints. Why it is built this way, decision by decision, is in the
+[decision records](adr/README.md).
 
 Inside, it is a **modular monolith** (ADR-0069): a small kernel that defines
 contracts, platform modules every feature builds on, and feature modules that plug

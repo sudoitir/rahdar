@@ -8,4 +8,8 @@ const STATES = {
 } as const;
 
 /** Where a request stands, in words. */
-export const stateOf = (r: RequestView) => STATES[r.state];
+export const stateOf = (r: RequestView) =>
+  r.access && r.state === 'DONE' ? { words: 'Access given', tone: 'neutral' as const } : STATES[r.state];
+
+/** What is asked for, for a list of both. */
+export const wantsOf = (r: RequestView) => (r.access ? 'Access' : 'New');

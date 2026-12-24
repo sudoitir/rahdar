@@ -397,4 +397,5 @@ observed on this build was 549 bytes, both under the 8,192 byte budget.
 - [acks=all and min.insync.replicas](/blog/2026-12-kafka-durability-acks-min-insync-replicas): which settings protect a record.
 - [Reset consumer group offsets safely](/blog/2026-12-reset-kafka-consumer-group-offsets-safely): a checklist for the runbook.
 - [Delete a Kafka topic safely](/blog/2026-12-delete-kafka-topic-safely): who still reads it, and what is lost.
+- [Kafka consumer lag](/blog/2026-12-kafka-consumer-lag-is-an-estimate): growing, flat or skewed, and why it is an estimate.
 - [Dead letter queues](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis): how they work in Kafka, and how to move records back.

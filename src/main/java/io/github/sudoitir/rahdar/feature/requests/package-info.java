@@ -8,6 +8,7 @@
             "feature.resources",
             "kernel.audit",
             "kernel.core",
+            "kernel.gate",
             "kernel.inbox",
             "kernel.lifecycle",
             "kernel.plugin",

@@ -1,7 +1,7 @@
 # The documentation site (rahdar.dev)
 
 VitePress, deployed by `pages.yml` (ADR-0061, ADR-0253, ADR-0259). Every guide page and blog post exists in en, fa and zh
-(`scripts/check-locales.ts`); the reference tree and the API problem types are English only.
+(`scripts/check-locales.ts`); the reference tree, the API problem types and `privacy.md` are English only.
 
 - **Generated, never committed** (`.gitignore`): `src/reference/`, `src/problems/` (from `docs/problems.json`, written by the
   backend's `ProblemCatalogueTest`), `src/public/releases.json`, `build.json`, `img/`, `brand/`. Run `npm run prepare-docs` first.
@@ -10,8 +10,14 @@ VitePress, deployed by `pages.yml` (ADR-0061, ADR-0253, ADR-0259). Every guide p
   canonical, hreflang reciprocal, sitemap = the pages that are not `noindex`, feeds and data files). A new page kind joins
   `NOINDEX` in `config.ts` only if it should stay out of search; a new language-only tree joins `ENGLISH_ONLY` in
   `theme/englishOnly.ts`, which also writes their redirect stubs under `fa/` and `zh/` (ADR-0276).
+- **A published address keeps answering** (ADR-0309): a page that moves gets a line in `scripts/page-moves.ts`. The build reads
+  from the history of `main` which decision records were published, and fails when one is gone without a redirect.
+- **`privacy.md` states facts about the theme** (storage keys, requests to other origins). Change it with them.
+- **A post with a future `date` (UTC) is scheduled**: no page, list, feed, sitemap or copy names it until that day's `pages.yml` run (`scripts/schedule.ts`).
+  `npm run build` builds all posts, then today's; `SITE_TODAY=2026-12-29` or `all` sets the day. Never link to a post that comes out later.
 - **After a deploy** the `smoke` job runs `scripts/smoke-live.ts` against the live site. Hashed assets of the last 7 days are
   carried forward (`scripts/keep-assets.ts`); `theme/recover.ts` reloads once a page that exists but rendered "not found".
+  Then `scripts/indexnow.ts` sends the addresses whose `lastmod` changed; it never fails the run.
 - Rules are pure modules with `node --test` units beside them (`built-site.ts`, `recover.ts`, `keep-assets.ts`); prove a new rule fails.
 - Every indexable page also has a Markdown copy at `<path>.md`, plus `llms.txt` and `llms-full.txt` (`scripts/agent-markdown.ts`, ADR-0276).
 - Posts and translated pages: no em dash, en dash or middle dot. A blog post loads nothing from another origin (ADR-0256).

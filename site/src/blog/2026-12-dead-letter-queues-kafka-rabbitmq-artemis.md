@@ -1,6 +1,6 @@
 ---
-title: "Dead letter queues in Kafka, RabbitMQ and Artemis"
-description: "How a dead letter queue works in Kafka, RabbitMQ and ActiveMQ Artemis, and how to move dead letters back safely: preview first, small batches, an audit trail."
+title: "Dead letter queue: how Kafka, RabbitMQ and Artemis differ"
+description: "What a dead letter queue is, who decides a message is dead in Kafka, RabbitMQ and Artemis, what happens when none is set, and how to replay one safely."
 date: 2026-12-07
 author: Mahdi Amirabdollahi
 tags:
@@ -12,40 +12,90 @@ tags:
 image: /blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/dead-letters-light.webp
 ---
 
-# Dead letter queues in Kafka, RabbitMQ and ActiveMQ Artemis
+# Dead letter queue: how Kafka, RabbitMQ and Artemis differ
 
-A dead letter queue holds the messages a consumer could not process or a broker could not deliver. RabbitMQ and ActiveMQ Artemis build it into the broker: a rule decides when a message is dead and where it goes. Kafka has no such rule, so a Kafka dead letter queue is a topic that an application or a connector writes to by convention. The rest of this post covers how each system decides, what to look at before you touch anything, and how to move dead letters back without making the incident bigger.
+A dead letter queue (DLQ) holds messages that could not be processed or delivered, so that they stop blocking the ones behind them and somebody can look at them. The idea is the same everywhere. What differs is who decides that a message is dead, and what happens when nobody configured a place for it.
 
-If you run these brokers in production, you have probably been handed a queue of 40,000 messages and the sentence "just replay them". Replay is the dangerous half. The first half, knowing why they are there, decides whether replaying works.
+| | Kafka consumer group | Kafka share group (4.4) | RabbitMQ | ActiveMQ Artemis |
+| --- | --- | --- | --- | --- |
+| Who decides | Your application or framework | The broker | The broker | The broker |
+| Attempts by default | Whatever your code does | 5 | Quorum queue: 20 redeliveries since 4.0. Classic queue: no limit | 10 |
+| With no DLQ set | Your code skips the record or stops | The record is archived and not delivered again | The message is dropped | The message is dropped |
+| Where the origin is written | Headers of the framework that wrote it | `__dlq.errors.*` headers | `x-death` and `x-first-death-*` headers | `_AMQ_ORIG_ADDRESS`, `_AMQ_ORIG_QUEUE` |
+| Replay | Produce a copy to the original topic | Produce a copy to the original topic | Shovel, or consume and publish | `retryMessages`, `moveMessages` |
+
+In three of the four columns a missing setting loses messages without an error in the application. Check that before you need it.
+
+ActiveMQ Classic is a separate broker with its own rule: after six redeliveries a persistent message goes to one shared queue, `ActiveMQ.DLQ`, without any configuration. That has [a cost of its own](/blog/2026-12-activemq-classic-dashboard).
 
 ## Does Kafka have a dead letter queue?
 
-No, not as a broker feature. A Kafka topic is an append-only log, and the broker never decides that a record has failed, because the broker does not know what your consumer does with it. A "dead letter topic" is therefore something your side writes:
+For consumer groups, no. For share groups, yes, since Kafka 4.4. Connect and Streams have their own.
 
-- **Application frameworks.** Spring Kafka's `DeadLetterPublishingRecoverer` publishes a failed record to a topic, `<original>.DLT` by default, with headers that name the original topic, partition, offset and the exception.
-- **Kafka Connect.** A sink connector with `errors.tolerance=all` and `errors.deadletterqueue.topic.name` set writes failed records to that topic. With `errors.deadletterqueue.context.headers.enable=true` it adds `__connect.errors.*` headers, including `__connect.errors.topic`.
-- **Your own code.** A catch block that produces to `orders-dlq`.
+### Consumer groups
 
-Three consequences follow. Nobody enforces the name, so `orders.DLT`, `orders-dlq` and `dlq.orders` are all valid. The record is a normal record, so retention deletes it like any other: a dead letter topic with `retention.ms` of seven days forgets after seven days. And a record cannot be given back or deleted one at a time, so "moving it back" always means producing a copy to the original topic.
+The broker stores a log and an offset for each group. It never learns that your code failed on a record, so a dead letter topic is something your side writes. Spring Kafka's `DeadLetterPublishingRecoverer` sends a failed record to `<topic>-dlt` by default (older releases used `<topic>.DLT`), with headers for the original topic, partition, offset and exception. Without a framework it is a catch block that produces to `orders-dlq`.
+
+No name is enforced, so `orders.DLT`, `orders-dlq` and `dlq.orders` can all exist on one cluster.
+
+### Connect and Streams
+
+A Kafka Connect sink with `errors.tolerance=all` and `errors.deadletterqueue.topic.name` writes the records it cannot handle to that topic. Set `errors.deadletterqueue.context.headers.enable=true` as well, or the records arrive without `__connect.errors.topic` and the other headers that say where they came from.
+
+Kafka Streams has had [dead letter support in its exception handlers](https://kafka.apache.org/blog/2026/02/17/apache-kafka-4.2.0-release-announcement/) since 4.2, through `errors.dead.letter.queue.topic.name`.
+
+### Share groups
+
+A share group acknowledges records one by one, so the broker knows how often each was delivered. From [Kafka 4.4](https://kafka.apache.org/blog/2026/10/22/apache-kafka-4.4.0-release-announcement/), a record that a consumer rejects, or that passes `share.delivery.count.limit` (5 by default), can be written to a dead letter topic by the broker itself:
+
+~~~bash
+kafka-features.sh --bootstrap-server localhost:9092 upgrade --feature share.version=2
+
+kafka-topics.sh --bootstrap-server localhost:9092 --create \
+  --topic dlq.shipping --partitions 1 \
+  --config errors.deadletterqueue.group.enable=true
+
+kafka-configs.sh --bootstrap-server localhost:9092 --alter \
+  --entity-type groups --entity-name shipping \
+  --add-config errors.deadletterqueue.topic.name=dlq.shipping
+~~~
+
+The topic must allow it, and its name must start with `dlq.` unless the cluster setting `errors.deadletterqueue.topic.name.prefix` says otherwise.
+
+We rejected five records on `apache/kafka:4.4.0` with exactly this setup. The console consumer printed the headers, then the key and the value:
+
+~~~text
+__dlq.errors.topic:orders,__dlq.errors.partition:0,__dlq.errors.offset:0,__dlq.errors.group:shipping,__dlq.errors.delivery.count:1,__dlq.errors.message:Offset rejected by client.  null  null
+~~~
+
+The key and value are `null`. By default the broker writes only where the record was, not the record. If retention removes the original first, the content is gone. Set `errors.deadletterqueue.copy.record.enable=true` on the group to copy the record too, and give the topic the same protection as the original, because it now holds the same data.
+
+One limit from [KIP-1191](https://cwiki.apache.org/confluence/display/KAFKA/KIP-1191%3A+Dead-letter+queues+for+share+groups): if the broker cannot write to the dead letter topic for a reason that a retry does not fix, it logs an error and archives the record anyway.
+
+Whoever writes it, a dead letter topic is an ordinary topic. Retention deletes its records like any others, so with `retention.ms` at seven days you have seven days to decide.
 
 ## How do dead letters work in RabbitMQ?
 
-A queue can name a dead letter exchange, either by policy (`dead-letter-exchange`, the recommended way) or by the `x-dead-letter-exchange` queue argument, with an optional `x-dead-letter-routing-key`. A message is dead-lettered for one of these reasons:
+A queue names a dead letter exchange, by policy (`dead-letter-exchange`, which RabbitMQ recommends) or by the `x-dead-letter-exchange` argument. A message goes there for one of four reasons:
 
 | Reason | Happens when |
 | --- | --- |
 | `rejected` | A consumer calls `basic.reject` or `basic.nack` with requeue set to false |
-| `expired` | The message TTL ran out before delivery |
-| `maxlen` | A queue with a length limit dropped its oldest message to make room |
-| `delivery_limit` | A quorum queue's delivery limit was reached |
+| `expired` | The message's TTL ran out |
+| `maxlen` | The queue reached its length limit |
+| `delivery_limit` | A quorum queue delivered it too often |
 
-The exchange routes the message like any other publish, so the dead letter queue is just a queue bound to that exchange. The broker records the history in the `x-death` header: one entry per queue and reason, with `count`, `reason`, `queue`, `exchange`, `routing-keys` and `time`. The headers `x-first-death-queue`, `x-first-death-reason` and `x-first-death-exchange` name the first death and stay fixed.
+The exchange routes it like any other publish, so the dead letter queue is simply a queue bound to that exchange. If the exchange does not exist, or no binding matches, the message is lost. The history is in `x-death`, one entry for each queue and reason, newest first. `x-first-death-queue` and `x-first-death-reason` keep the first one.
 
-Two details bite. A message that dies in a cycle without ever being rejected is dropped rather than looped. And a queue with no dead letter exchange configured discards its dead messages silently, which is the default.
+**The delivery limit applies even if you never set it.** Since RabbitMQ 4.0 a [quorum queue's limit is 20](https://www.rabbitmq.com/docs/quorum-queues). On 4.4.0 we put one message into a quorum queue with no dead letter exchange and rejected it with requeue again and again. It came back 21 times, then the queue was empty and nothing had been written anywhere.
+
+**`basic.nack` no longer counts.** Since 4.3, a message requeued with `basic.nack` does not move towards the limit, and one requeued with `basic.reject` does. A consumer that nacks a poison message can now receive it forever.
+
+**Dead lettering can lose messages.** By default the broker republishes without confirms, so a dead letter queue that is unavailable at that moment misses the message. Quorum queues have an [at-least-once strategy](https://www.rabbitmq.com/docs/quorum-queues#dead-lettering) for this.
 
 ## How do dead letters work in ActiveMQ Artemis?
 
-Artemis puts the rule in address settings in `broker.xml`, matched by address or wildcard:
+The rule is in the address settings of `broker.xml`, matched by address or wildcard:
 
 ```xml
 <address-setting match="orders.#">
@@ -56,75 +106,88 @@ Artemis puts the rule in address settings in `broker.xml`, matched by address or
 </address-setting>
 ```
 
-A message goes to the dead letter address when its delivery attempts pass `max-delivery-attempts` (the default is 10, and -1 means never). A message whose expiry passes goes to the expiry address instead, so the two failures land in different places. With `auto-create-dead-letter-resources` on, the broker creates the dead letter queue itself. The moved message keeps its body and properties and gains `_AMQ_ORIG_ADDRESS` and `_AMQ_ORIG_QUEUE`, which tell you where it came from.
+After `max-delivery-attempts` failed deliveries (10 by default, `-1` for no limit) the message moves to the dead letter address. An expired message goes to the expiry address instead, so the two kinds of failure do not mix. The message keeps its body and properties and gains `_AMQ_ORIG_ADDRESS` and `_AMQ_ORIG_QUEUE`.
 
-If an address setting names no dead letter address, a poison message is dropped after its last attempt. Rahdar's [setup review](/guide/setup-review) lists "no dead-letter address (poison messages are dropped)" as a finding for that reason.
+An address with no `dead-letter-address` drops the message after the last attempt. An address that has one, but no queue bound to it, has nowhere to keep it either. `auto-create-dead-letter-resources` lets the broker create that queue; it is off by default.
 
 ## What to check before you move anything
 
-The failure that made them dead is usually still there. Replaying into a broken consumer produces the same dead letters again, now with a higher `x-death` count or a doubled load. Work through this list first:
+Whatever killed the messages is usually still there. Replay into a broken consumer and the same messages come back, with a higher count.
 
-1. **Find the cause.** Read the reason (`x-first-death-reason`, the exception headers, `_AMQ_ORIG_QUEUE`). `expired` and `rejected` need different fixes.
-2. **Fix or confirm the consumer.** Deploy the fix, or know the bad input is gone.
-3. **Look at real messages.** Browse a sample and read bodies and headers. Do not trust the count alone.
-4. **Decide the target.** The original queue or topic, not a guess. If the origin is not in the headers, stop.
-5. **Check ordering and idempotency.** A replayed message arrives after newer ones. A replay can also duplicate work, so the consumer must tolerate that.
-6. **Check retention.** On Kafka, records are deleted by time, so a slow decision loses the evidence.
-7. **Move a bounded batch first.** Ten messages, then a hundred, then the rest.
-8. **Write down who did it.** An audit record of what moved, from where, to where.
+1. **Find the cause.** `expired` and `rejected` have different fixes.
+2. **Fix the consumer first**, or confirm that the bad input has stopped.
+3. **Read real messages**, bodies and headers. The count alone tells you nothing about the cause.
+4. **Take the target from the headers.** If the origin is not there, stop and find out.
+5. **Expect disorder and duplicates.** A replayed message arrives after newer ones, and a crash during the replay can send some of them twice. The consumer has to tolerate both.
+6. **On Kafka, check retention.** It may delete the evidence while you decide.
+7. **Move ten, look, then move the rest.**
+8. **Write down who moved what, from where, to where.**
 
 ![The messages of a Kafka topic from offset 5: the groups that read it with their lag, one row for each record with its key, partition, offset and the fields of its JSON body, and beside the list the whole body of the open record.](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/messages-light.webp)
 
-Browsing before moving is what that screen is for. It shows records by partition and offset, with a filter over the records' keys, headers and bodies. Note that its page of records is the next window of each partition, not one global order, because a Kafka offset belongs to its own partition.
-
 ## How to reprocess dead letters safely
 
-Each system has a native way to move messages, and each has a sharp edge.
+### RabbitMQ: shovel a bounded batch
 
-**RabbitMQ.** Shovel or a script that consumes from the dead letter queue and publishes to the original exchange. The edge: if the consumer acknowledges before the publish is confirmed, a crash loses the message. Publish with confirms, then acknowledge.
+The shovel plugin moves messages from one queue to another. With `ack-mode` `on-confirm` it acknowledges a message only after the target confirmed it, so a crash can duplicate messages but not lose them. `src-delete-after` stops it after a number of messages:
 
-**Artemis.** The queue management operation `moveMessages` moves the messages a filter selects to another address, and `retryMessages` sends every message in a dead letter queue back to its original address. The edge: an empty filter on `moveMessages` matches everything. Preview the count first and move in batches with `moveMessages`.
+~~~bash
+rabbitmq-plugins enable rabbitmq_shovel
 
-**Kafka.** Consume the dead letter topic and produce each record to its original topic, using the origin header. The edge: the source records stay, because a log cannot remove them. Run the same replay twice and the records go twice.
+rabbitmqctl set_parameter shovel replay-orders '{
+  "src-protocol": "amqp091", "src-uri": "amqp://",
+  "src-queue": "orders.dlq", "src-predeclared": true,
+  "src-delete-after": 10,
+  "dest-protocol": "amqp091", "dest-uri": "amqp://",
+  "dest-queue": "orders", "dest-predeclared": true,
+  "ack-mode": "on-confirm"
+}'
+~~~
 
-Whatever the tool, the same four rules hold: preview the count and the target, move a bounded batch, keep at-least-once delivery in mind and make the consumer idempotent, and keep an audit trail.
+We ran this on RabbitMQ 4.4.0 with 25 messages in `orders.dlq`. Ten moved, 15 stayed, and the shovel removed itself. For the rest, use `"src-delete-after": "queue-length"`, which moves what is in the queue when the shovel starts. Without `src-delete-after` the shovel keeps running and returns every new dead letter to the consumer that rejected it.
+
+### Artemis: retry or move
+
+`retryMessages` on the dead letter queue sends every message back to where it came from. `moveMessages` takes a filter and a target. An empty filter matches everything, so count first.
+
+### Kafka: produce a copy
+
+Read the dead letter topic and produce each record to the topic its headers name. The dead letter stays where it is, because a log cannot remove one record. Run the same replay twice and the records are sent twice, so note the offsets you have done.
 
 ## How Rahdar shows and moves dead letters
 
-[Rahdar](https://github.com/sudoitir/rahdar) is an open-source (Apache-2.0) console for Kafka, RabbitMQ, ActiveMQ Classic and Artemis. Its **Dead letters** screen is built on the rules above, and it is honest about the three systems differing.
+We build [Rahdar](https://github.com/sudoitir/rahdar), an open-source console for Kafka, RabbitMQ, ActiveMQ Classic and Artemis.
 
-**Artemis.** The screen lists the dead letter and expiry destinations the broker's address settings declare. Rahdar reads them from a cache that discovery fills, so opening the screen costs no broker read. Moving messages is [message transfer](/guide/message-transfer): a move or copy to a queue on another node or another registered cluster. Nothing touches a broker until you confirm, and the preview states what it found as refused, needs your acknowledgement, or could not be checked. A move is staged on the source broker in a durable queue, so Rahdar never holds the only copy. An interrupted run comes back as **Interrupted** with the messages still on the source broker, and offers **Resume** or **Return to source**.
-
-**Kafka.** The screen lists the dead letter topics. A broker only knows one where a share group names it, so an operator can also map a dead letter topic to the topics it collects for. Names are never guessed: topics that match `*.dlt`, `*.DLT`, `*-dlq` or `dlq.*` are only offered as suggestions, because a wrong guess re-drives records into the wrong topic. A re-drive reads the origin of each record from, in order, the `openbroker.origin.topic` header, `kafka_dlt-original-topic`, `__connect.errors.topic`, and the mapping when it has exactly one origin. A record with no resolvable origin is counted and not sent.
+**Kafka.** Dead letters lists the topics a share group names, the ones you mapped, and the ones whose name follows a common rule, such as `orders.dlq` or `orders-dlt`. A topic found by its name says **Matched by name** until the headers of its records confirm it. The preview of a re-drive says how many records go to which topic and how many stay because their origin is unknown. An origin taken only from the topic's name must be acknowledged before anything is sent.
 
 ![The re-drive preview for the orders.dlt topic: 9 records go to orders, 3 are not sent because their origin could not be resolved, partitions are kept, a warning to acknowledge, and a press-and-hold button](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis/dead-letters-light.webp)
 
-The preview in that capture is the dry run. It says that 9 records (3.6 KB) go back to the topics they came from, that the source topic is unchanged and nothing is removed, that 3 records stay because their origin topic could not be resolved, and that partitions are kept because both topics have 3. Part of this span was re-driven before, so you must tick that acknowledgement, then press and hold the button to confirm. The run is a copy: a cursor per partition advances only after the target acknowledged a batch, batches close at 500 records or 8 MiB, and delivery is at least once. A crash leaves at most one batch in doubt, and the run reports it as "up to N possibly duplicated". Re-driving the same span twice sends its records twice. For a topic an operator has mapped, Rahdar remembers how far each partition was re-driven, and the preview warns when a span overlaps that.
+Here 9 records return to `orders` and 3 stay. Part of the range was sent before, so that warning has to be ticked too. The re-drive is a copy with at-least-once delivery: after a crash at most one batch (500 records or 8 MiB) is in doubt, and the run says how many records that is.
 
-The one-line version: **a dead letter should be moved the way you would do it by hand, but only after the console has shown you the count, the target and the records it will leave behind.** Rahdar does this on one screen for Kafka and Artemis. It is open source, and a star on [GitHub](https://github.com/sudoitir/rahdar) helps other operators find it.
+It reads the headers written by Spring Kafka and Kafka Connect. It does not read `__dlq.errors.topic` of share groups yet, so map such a topic to its origin first, and only re-drive it if the group copies the record.
 
-**RabbitMQ.** Rahdar has no Dead letters screen or Transfers for RabbitMQ yet. A view is listed only where the system declares it, and the Dashboard says so: its Dead letters tile prints "Excludes N clusters whose system keeps no default dead-letter destinations". For RabbitMQ you still use the management tools above. Rahdar says so, rather than show an empty screen that implies there is nothing to find.
+**Artemis and ActiveMQ Classic.** Dead letters lists the broker's own dead letter queues. Messages can go to another queue, or [to another cluster](/guide/message-transfer), after a preview.
 
-Every move is audited. A cross-cluster run writes one event per cluster, and the audit record carries spans and offsets, not keys, values or header values.
+**RabbitMQ.** There is no Dead letters screen, because RabbitMQ configures an exchange and not a queue. Use the shovel above. [Capture](/guide/message-search#capture-per-system) can record what arrives in a queue without consuming from it.
 
-To try it, [Quickstart](/guide/quickstart) runs Rahdar with one compose file. The [message transfer](/guide/message-transfer), [Kafka](/guide/kafka), [RabbitMQ](/guide/rabbitmq) and [Artemis](/guide/artemis) guides cover each system in detail.
+Every move is audited with ranges and counts, never with message content. The [quickstart](/guide/quickstart) runs Rahdar with sample brokers.
 
 ## FAQ
 
 ### What is the difference between a dead letter queue and a retry queue?
 
-A retry queue holds messages you intend to try again after a delay, and a dead letter queue holds messages you have given up on automatically. In Artemis, `redelivery-delay` handles the retry and the dead letter address takes over after `max-delivery-attempts`. In RabbitMQ the same shape is a TTL queue that dead-letters back to the main exchange.
+A retry queue holds messages that will be tried again after a delay. A dead letter queue holds the ones that nobody tries again until a person decides. Artemis does both with `redelivery-delay` and the dead letter address. In RabbitMQ, quorum queues have a built-in delayed retry; the older pattern is a queue with a TTL that dead-letters back to the first exchange.
 
 ### Where do Kafka dead letters go?
 
-Into a topic by convention, written by your application framework, by Kafka Connect, or by your own code. Retention applies to it like any other topic.
+To an ordinary topic. For a consumer group your application or framework writes it, for Connect and Streams the configured topic, and for a share group on Kafka 4.4 the broker writes it to the topic named in the group's configuration.
 
 ### How many delivery attempts should I allow before dead-lettering?
 
-Enough to ride out a transient failure and few enough that a poison message does not block the queue. A small number such as 3 to 5 with a delay between attempts is common. An unbounded setting (`-1` in Artemis) means a poison message never leaves.
+Enough to survive a short outage of whatever the consumer depends on. Attempts without a delay are used up in milliseconds, so the delay matters more than the number: 3 to 5 attempts some seconds apart is a common start.
 
 ### Can I delete a message from a dead letter queue after I move it?
 
-On RabbitMQ and Artemis, a move removes it from the source. On Kafka you cannot remove one record, so a re-drive copies and leaves the original. For a mapped dead letter topic, Rahdar keeps a watermark per partition so it can warn you before the same span is sent twice.
+On RabbitMQ and Artemis a move already removes it. On Kafka you cannot delete one record. It stays until retention removes it, or until you delete everything before an offset.
 
 <small>Apache Kafka, Apache ActiveMQ Artemis and RabbitMQ are trademarks of their respective owners. Rahdar is not affiliated with or endorsed by them.</small>

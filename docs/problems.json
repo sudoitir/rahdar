@@ -121,6 +121,12 @@
     "statuses" : [ 409 ],
     "title" : "Too many audit destinations"
   }, {
+    "description" : "The audit chain has no entry from that time on which the destination has received. Choose an earlier time; what it has not received yet is sent anyway.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-destination-nothing-to-resend",
+    "statuses" : [ 409 ],
+    "title" : "There is nothing to send again"
+  }, {
     "description" : "A replica of a release that does not know audit destinations is still running, so none can be added. Finish the upgrade first.",
     "module" : "feature.auditexport",
     "slug" : "audit-destination-releases-differ",
@@ -1056,6 +1062,12 @@
     "slug" : "request-closed",
     "statuses" : [ 409 ],
     "title" : "Request already closed"
+  }, {
+    "description" : "You belong to no team, or not to the one named, so there is nobody to give the access to. Ask an administrator to add you to a team.",
+    "module" : "feature.requests",
+    "slug" : "request-needs-team",
+    "statuses" : [ 409 ],
+    "title" : "Access is given to a team"
   }, {
     "description" : "You already asked for this name on this cluster, or have too many open requests. Withdraw one, or wait for its answer.",
     "module" : "feature.requests",

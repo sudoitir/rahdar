@@ -237,6 +237,15 @@ public class AuditFollowers {
                 WHERE plugin_id = ?""", Long.toString(to.txid()), to.seq(), PREFIX + featureId);
     }
 
+    /** Moves {@code featureId} back to {@code to}, so that it takes what follows again. Nothing was delivered by that. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void moveBack(String featureId, AuditPosition to) {
+        jdbc.update("""
+                UPDATE audit_receiver
+                SET pos_txid = ?::text::xid8, pos_seq = ?, next_attempt_at = now(), failures = 0, last_error = NULL
+                WHERE plugin_id = ?""", Long.toString(to.txid()), to.seq(), PREFIX + featureId);
+    }
+
     /** {@code featureId} could not go on. It is due again after 2 seconds, doubling up to 5 minutes. */
     public void failed(String featureId, String error) {
         jdbc.update(AuditDeliveryJob.FAILED, error, PREFIX + featureId);
@@ -245,6 +254,16 @@ public class AuditFollowers {
     /** {@code featureId} is due now, whatever failed before. */
     public void retry(String featureId) {
         jdbc.update("UPDATE audit_receiver SET next_attempt_at = now() WHERE plugin_id = ?", PREFIX + featureId);
+    }
+
+    /**
+     * {@code featureId} is due now, and what was said about its last failure is not true any more: it goes somewhere else. It
+     * stays behind and is alerted on until something arrives.
+     */
+    public void retryElsewhere(String featureId) {
+        jdbc.update(
+                "UPDATE audit_receiver SET next_attempt_at = now(), last_error = NULL WHERE plugin_id = ?",
+                PREFIX + featureId);
     }
 
     /** Where {@code featureId} is; empty when it does not follow. */

@@ -107,7 +107,7 @@ Rahdar همین را برای هر partition در یک صفحه نشان می‌
 
 ## Rahdar برای این موضوع روی کلاستر Kafka چه نشان می‌دهد {#what-rahdar-shows-for-this-on-a-kafka-cluster}
 
-Rahdar یک کنسول عملیاتی متن‌باز برای Apache Kafka، RabbitMQ و Apache ActiveMQ Artemis است. برای Kafka، کلاستر را فقط از طریق Admin API می‌خواند. طبق [راهنمای Kafka](/fa/guide/kafka)، این‌ها صفحه‌هایی هستند که به زنجیرهٔ بالا مربوط می‌شوند.
+Rahdar یک کنسول عملیاتی متن‌باز برای Kafka، RabbitMQ، ActiveMQ Classic و ActiveMQ Artemis است. برای Kafka، کلاستر را فقط از طریق Admin API می‌خواند. طبق [راهنمای Kafka](/fa/guide/kafka)، این‌ها صفحه‌هایی هستند که به زنجیرهٔ بالا مربوط می‌شوند.
 
 **جایگذاری partitionها و replication.** ردیف هر topic یک بخش **Partitions** دارد. جدول، replicaهای هر partition را به ترتیب broker نگه می‌دارد و اولین replica، leader ترجیحی است. برای هر replica مشخص است که in-sync است یا نه، چند بایت روی آن broker دارد و offset lagش چقدر است، همان‌طور که broker گزارش می‌کند. **Observe → Replication** فقط partitionهایی را فهرست می‌کند که under-replicated هستند، replica آفلاین دارند، یا روی leader ترجیحی خود نیستند. کلاستر سالم همین را می‌گوید و جدولی نشان نمی‌دهد.
 
@@ -127,7 +127,7 @@ Rahdar یک کنسول عملیاتی متن‌باز برای Apache Kafka، Ra
 
 دربارهٔ اینکه چرا عدد lag تخمین نامیده می‌شود، [Kafka consumer lag فقط یک تخمین است](/fa/blog/2026-12-kafka-consumer-lag-is-an-estimate) را ببینید.
 
-محدودیت‌ها را صریح بگوییم: هیچ‌چیز در صفحهٔ Replication خودش چیزی نمی‌نویسد، و جای متریک‌های broker را در هشدارهای شما نمی‌گیرد. بازهٔ پشتیبانی‌شده در [نسخه‌های پشتیبانی‌شدهٔ broker](/fa/guide/supported-versions) آمده است: Rahdar از Kafka 2.8 به بعد را پشتیبانی می‌کند، هم در حالت KRaft و هم ZooKeeper. کلاستر با نسخهٔ 2.8 نمی‌تواند تراکنش‌ها را فهرست کند، چون به Kafka 3.0 نیاز دارد.
+محدودیت‌ها را صریح بگوییم: هیچ‌چیز در صفحهٔ Replication خودش چیزی نمی‌نویسد، و جای متریک‌های broker را در هشدارهای شما نمی‌گیرد. بازهٔ پشتیبانی‌شده در [نسخه‌های پشتیبانی‌شدهٔ broker](/fa/guide/supported-versions) آمده است: Rahdar از Kafka 2.1 به بعد را پشتیبانی می‌کند، هم در حالت KRaft و هم ZooKeeper. کلاستر قدیمی‌تر از 3.0 نمی‌تواند تراکنش‌ها را فهرست کند، چون این امکان در Kafka 3.0 اضافه شده است.
 
 برای امتحان، یک فایل compose و چند دقیقه کافی است: [شروع سریع](/fa/guide/quickstart).
 

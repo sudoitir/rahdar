@@ -1,9 +1,10 @@
 /**
  * The deployed site answers as it was built (ADR-0259). Run by pages.yml after the deploy:
  *
- *   node smoke-live.ts https://rahdar.dev/ --sha <commit>
+ *   node smoke-live.ts https://rahdar.dev/ --sha <commit> --built <builtAt of build.json>
  *
- * It waits for `/build.json` to name the commit (the CDN may still hold the previous site for a few minutes), then
+ * It waits for `/build.json` to name the build (the CDN may still hold the previous site for a few minutes). The commit
+ * alone does not: the daily run builds the same commit again, with the posts whose day has come. Then it
  * checks what a build cannot know: that every sitemap address answers 200, the data files and feeds are served as
  * their readers need, every asset the home and a post load exists, a missing address is a real 404, and the
  * http and www addresses reach the apex.
@@ -15,6 +16,8 @@ export type Fetch = (url: string, init?: { redirect?: 'manual' | 'follow' }) => 
 export interface Options {
   origin: string;
   sha: string;
+  /** `builtAt` of the build that was deployed. Without it any build of the commit will do. */
+  builtAt?: string;
   fetch?: Fetch;
   sleep?: (ms: number) => Promise<void>;
   /** How long to wait for the new build to be the one served. */
@@ -39,7 +42,7 @@ async function retry<T>(attempts: number, sleep: (ms: number) => Promise<void>, 
 }
 
 export async function smoke(options: Options): Promise<string[]> {
-  const { origin, sha } = options;
+  const { origin, sha, builtAt } = options;
   const get: Fetch = options.fetch ?? ((url, init) => fetch(url, init));
   const sleep = options.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
   const problems: string[] = [];
@@ -47,18 +50,24 @@ export async function smoke(options: Options): Promise<string[]> {
   const at = (path: string) => new URL(path, origin).href;
 
   // 1. The new build is the one being served.
+  const wanted = builtAt ? `${sha} built at ${builtAt}` : sha;
+  // A new query for every build, so no cache answers with the copy an earlier check of this commit asked for.
+  const fresh = `v=${encodeURIComponent(builtAt ? `${sha}-${builtAt}` : sha)}`;
   const deadline = Date.now() + (options.waitMs ?? 600_000);
   let served = '';
   for (;;) {
     try {
-      const res = await get(at(`build.json?v=${sha}`));
-      served = res.ok ? String(((await res.json()) as { sha?: string }).sha ?? '') : `HTTP ${res.status}`;
+      const res = await get(at(`build.json?${fresh}`));
+      if (res.ok) {
+        const build = (await res.json()) as { sha?: string; builtAt?: string };
+        served = builtAt ? `${build.sha ?? ''} built at ${build.builtAt ?? ''}` : String(build.sha ?? '');
+      } else served = `HTTP ${res.status}`;
     } catch (error) {
       served = String(error);
     }
-    if (served === sha) break;
+    if (served === wanted) break;
     if (Date.now() > deadline) {
-      bad('build.json', `still serving ${served || 'nothing'}, not ${sha}`);
+      bad('build.json', `still serving ${served || 'nothing'}, not ${wanted}`);
       return problems;
     }
     await sleep(options.pollMs ?? 15_000);
@@ -70,7 +79,7 @@ export async function smoke(options: Options): Promise<string[]> {
   };
 
   // 2. Every sitemap address answers 200 with HTML.
-  const sitemap = await status(at('sitemap.xml'));
+  const sitemap = await status(at(`sitemap.xml?${fresh}`));
   const locs = [...sitemap.body.matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => decode(m[1]));
   if (sitemap.status !== 200 || locs.length === 0) bad('sitemap.xml', 'not served, or empty');
   let next = 0;
@@ -128,7 +137,7 @@ export async function smoke(options: Options): Promise<string[]> {
   }
 
   // 5. Every asset the home and a post load still exists (the failure a deploy race causes).
-  const pagesToRead = [at(''), ...locs.filter((l) => /\/blog\/2026-/.test(l)).slice(0, 1)];
+  const pagesToRead = [at(''), ...locs.filter((l) => /\/blog\/[^/]+$/.test(l)).slice(0, 1)];
   for (const url of pagesToRead) {
     try {
       const html = (await status(url)).body;
@@ -166,10 +175,16 @@ export async function smoke(options: Options): Promise<string[]> {
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   const origin = process.argv[2];
-  const i = process.argv.indexOf('--sha');
-  const sha = i >= 0 ? process.argv[i + 1] : undefined;
-  if (!origin || !sha) throw new Error('usage: smoke-live.ts <origin> --sha <commit>');
-  const problems = await smoke({ origin, sha });
+  const option = (name: string) => {
+    const i = process.argv.indexOf(name);
+    return i >= 0 ? process.argv[i + 1] : undefined;
+  };
+  const sha = option('--sha');
+  if (!origin || !sha) throw new Error('usage: smoke-live.ts <origin> --sha <commit> [--built <builtAt>]');
+  const builtAt = option('--built');
+  // An empty value is a broken workflow, not a wish to skip the check.
+  if (process.argv.includes('--built') && !builtAt) throw new Error('--built has no value');
+  const problems = await smoke({ origin, sha, builtAt });
   if (problems.length) {
     console.error(`smoke-live failed (${problems.length}):\n  ` + problems.join('\n  '));
     process.exit(1);

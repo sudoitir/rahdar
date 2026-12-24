@@ -302,6 +302,7 @@ rahdar:
     sample-interval: 15s           # ClientSampler cadence, floored at 10s
     max-rows-per-node: 5000        # page size of each listing; the view states when a node has more
     demand-lease: 60s              # sampling continues this long after the last flow view closes
+    map-interval: 10m              # which applications use what, read on every cluster for the estate map
   alerting:
     # Notification delivery (Phase 7, ADR-0036). A separate RestClient from the
     # broker one — never shares the per-node rate limiter or a broker TLS bundle.

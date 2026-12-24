@@ -5,6 +5,7 @@ import { createRoute } from '@tanstack/react-router';
 import { CONTRACT, defineFeature } from '../../kernel/feature.ts';
 import { clusterRoute } from '../../kernel/routing/roots.ts';
 import { lazyFeatureView } from '../../kernel/routing/lazy.tsx';
+import { carriesWindow } from '../../kernel/time/window.ts';
 import { validateFlowSearch } from './flowSearch.ts';
 import {
   DestinationInFlow,
@@ -20,6 +21,8 @@ const flowRoute = createRoute({
   path: 'flow',
   component: lazyFeatureView('flow', () => import('./FlowView.tsx'), 'FlowView'),
   validateSearch: validateFlowSearch,
+  // Only the split pane has a history to show.
+  search: { middlewares: [carriesWindow({ relative: true, when: (search) => search.tab === 'split' })] },
 });
 
 /** Client connectivity and message flow: who sends where, how it routes, who consumes it. */

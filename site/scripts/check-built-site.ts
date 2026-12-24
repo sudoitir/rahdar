@@ -7,7 +7,11 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { ORIGIN } from '../src/.vitepress/brand.ts';
 import { checkBuiltSite } from './built-site.ts';
+import { PAGE_MOVES } from './page-moves.ts';
+import { readPosts } from './schedule-files.ts';
+import { scheduledPaths, todayFrom } from './schedule.ts';
 import { parseCatalogue } from './problem-pages.ts';
+import { publishedRecords } from './published-records.ts';
 import { securityTxtProblems } from './security-txt.ts';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -24,9 +28,18 @@ function walk(dir: string, out: string[] = []): string[] {
 
 const files = new Set(walk(DIST));
 const catalogue = parseCatalogue(readFileSync(resolve(HERE, '../../docs/problems.json'), 'utf8'));
+const scheduled = scheduledPaths(readPosts(resolve(HERE, '../src')), todayFrom(process.env));
 const problems = checkBuiltSite(
   { files, read: (path) => readFileSync(join(DIST, path), 'utf8') },
-  { origin: ORIGIN, problemSlugs: catalogue.types.map((t) => t.slug), requireReleases: Boolean(process.env.CI) },
+  {
+    origin: ORIGIN,
+    problemSlugs: catalogue.types.map((t) => t.slug),
+    requireReleases: Boolean(process.env.CI),
+    requireLastmod: Boolean(process.env.CI),
+    moves: PAGE_MOVES,
+    publishedRecords: publishedRecords(resolve(HERE, '../..')),
+    scheduled,
+  },
 );
 
 const securityTxt = '.well-known/security.txt';

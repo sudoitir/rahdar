@@ -1,5 +1,3 @@
-import { METRIC_RANGES, type MetricRange } from '../../kernel/time/ranges.ts';
-
 /** The estate Subscriptions page's navigable state: a name filter, a cluster, sort and page live in the URL. */
 export interface EstateSearch {
   q?: string;
@@ -36,14 +34,3 @@ export function validateCatalogSearch(raw: Record<string, unknown>): CatalogSear
   if (typeof raw.open === 'string' && raw.open) out.open = raw.open;
   return out;
 }
-
-/** The Dashboard's navigable state (non-negotiable #9): what is viewed lives in the URL, so a view can be shared. */
-export interface DashboardSearch {
-  /** The window of the history charts; `1h` when the URL names none. */
-  range: MetricRange;
-}
-
-/** Reads the Dashboard's search strictly: a value it does not know is ignored, never an error. */
-export const parseDashboardSearch = (raw: Record<string, unknown>): DashboardSearch => ({
-  range: METRIC_RANGES.find((r) => r === raw.range) ?? '1h',
-});

@@ -1,6 +1,6 @@
 ---
-title: "Kafka 消费者 lag 只是估算值，Rahdar 会如实标注"
-description: "Kafka 消费者 lag（消费滞后）是两个不同时刻读到的数字相减，而且偏移量不一定都对应记录。Rahdar 把它标成估算值并说明原因，读不到的分区绝不当成 0。"
+title: "Kafka 消费者 lag：它衡量什么，为什么只是估算值"
+description: "怎样查看 Kafka 消费者 lag，持续增长、居高不变和分布不均各说明什么，以及它为什么只是估算值：实测中 1,000 条记录的 lag 显示为 1,010。"
 date: 2026-12-05
 author: Mahdi Amirabdollahi
 image: /blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp
@@ -11,44 +11,73 @@ tags:
   - operations
 ---
 
-# Kafka 消费者 lag 只是估算值，Rahdar 会如实标注 {#your-kafka-consumer-lag-is-an-estimate-ours-says-so}
+# Kafka 消费者 lag：它衡量什么，为什么只是估算值 {#kafka-consumer-lag-what-it-measures-and-why-it-is-an-estimate}
 
-各种 Kafka 控制台把消费者 lag（消费滞后）显示成一个干净的整数。Rahdar 是面向 Apache Kafka、RabbitMQ 和 Apache ActiveMQ Artemis 的开源运维控制台，它显示的是 `≈ 13,200`，后面还带着原因。本文解释为什么这样做，一直讲到在类型层面强制这条规则的代码。
+消费者 lag 表示一个消费组落后 topic 末尾多远。对单个分区来说，它等于末尾 offset 减去消费组已提交的 offset；对整个消费组来说，就是各分区之和。
 
-## lag 是一次减法，两个操作数都在变 {#lag-is-a-subtraction-and-neither-operand-holds-still}
+它数的是 offset，不是消息，所以只是估算值。先看怎么读它。
 
-对单个分区，lag 等于末尾偏移量（end offset）减去消费者组已提交的偏移量。对某个 topic 上的整个消费者组，lag 是各分区差值之和。有三个原因使这个结果不等于记录条数。
+## 怎样查看消费者 lag {#how-to-check-consumer-lag}
 
-**读取的同时，末尾偏移量还在增长。** 已提交偏移量和末尾偏移量来自两次独立的请求。topic 繁忙时，这两个读数对应的是不同的时刻。
+~~~bash
+kafka-consumer-groups.sh --bootstrap-server localhost:9092 \
+  --describe --group billing
+~~~
 
-**不是每个偏移量都对应一条记录。** 事务生产者会往日志里写入提交或中止标记，标记也占一个偏移量。压缩（compaction）会删掉记录，但偏移量不会回收。所以两个偏移量之间的距离数的是位置，可能比实际记录数多。
+~~~text
+GROUP    TOPIC   PARTITION  CURRENT-OFFSET  LOG-END-OFFSET  LAG
+billing  orders  0          98              98              0
+billing  orders  1          96              96              0
+billing  orders  2          6               106             100
+~~~
 
-**日志的起点也在移动。** 如果保留策略已经删掉了消费者组已提交偏移量之前的记录，那么消费者组就不可能落后那些已经不存在的记录。
+这是在 Kafka 4.4.0 上测试的输出，去掉了空的客户端列。在分区 2 上，6 是 `billing` 下一条要读的记录，106 是生产者下一条要写的记录。如果显示的是 `-` 而不是数字，说明消费组在这个分区上没有提交过 offset，并不等于 0。
 
-下面是 [OpenBroker](https://github.com/sudoitir/openbroker) 的 Kafka 驱动里，单个分区 lag 的完整计算。OpenBroker 是开放的 SDK，Rahdar 通过它读取所有 broker：
+## 持续增长、居高不变，还是分布不均 {#growing-flat-or-skewed}
+
+只看一次说明不了什么。每隔一分钟看一次，多看几次，而且要逐个分区看。
+
+| 现象 | 通常的含义 | 该查什么 |
+| --- | --- | --- |
+| 所有分区都在增长 | 记录到达的速度超过了消费组的处理速度 | 每条记录的处理时间、对其他系统的慢调用、成员数量 |
+| 在增长，而且已提交的 offset 不动 | 消费组卡住了，或者在反复 rebalance | 消费组状态、`max.poll.interval.ms`、每次都失败的某条记录 |
+| 很高，但不再变化 | 消费组跟得上新数据，但追不上旧的积压 | 这个延迟能否接受；临时增加处理能力 |
+| 只有一个分区很高 | 大部分记录落在同一个 key 上，或者某个成员很慢 | 生产者使用的 key、负责该分区的成员 |
+| 有规律地起伏 | 生产者按批写入，或者提交间隔较长 | 只要能回到 0 附近，就不用处理 |
+
+上面的输出就是分布不均的例子：总数 100，全部在分区 2 上。再加一个成员也没用，因为这个分区已经由一个成员专门处理。只看总数是看不出来的。
+
+在消费组里，超出分区数量的成员只会闲着。如果同一个分区的工作要由多个消费者分担，应该用 [share group](/zh/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate#does-a-kafka-share-group-make-kafka-a-queue)。
+
+如果积压的数据已经不值得处理，可以[移动消费组的 offset](/zh/blog/2026-12-reset-kafka-consumer-group-offsets-safely)。被跳过的记录就不会再处理了。
+
+## 为什么只是估算值 {#why-the-number-is-an-estimate}
+
+**有些 offset 上没有记录。** 每个事务结束时会在日志里写入一个标记，标记也占一个 offset。我们用 10 个事务往一个分区写了 1,000 条记录，末尾 offset 是 1,010，停在 offset 0 的消费组 lag 也是 1,010。而使用 `read_committed` 的消费者读到的正好是 1,000 条。日志压缩删除记录后，也会留下同样的空位。
+
+**两个 offset 不是同一时刻读到的。** 它们来自两次请求，繁忙的 topic 在这中间还在变化。
+
+**日志的起点也在移动。** 保留策略删掉消费组还没读的记录之后，消费组就不可能再落后这些记录了，但简单相减仍然会把它们算进去。
+
+用于告警或扩容，这些误差影响不大。如果有人在等 lag 正好变成 0，或者把 lag 当成丢失的订单数，就有问题了。
+
+## 没有答案的分区，不等于 lag 为 0 {#a-partition-with-no-answer-is-not-a-partition-with-zero-lag}
+
+有些分区没有 lag 可加：消费组从没在那里提交过，或者末尾 offset 读取失败。最省事的写法是 `getOrDefault(partition, 0L)`，结果就是把这些分区报成已经追平。
+
+六个分区中的五个加起来是 12,400，和六个全部加起来是 12,400，是两回事。值班的人需要知道自己看到的是哪一种。凌晨三点，空白、短横线和 0 传达的都是同一个意思：这里没事，去别处看看。
+
+## 代码怎样保留这个区别 {#how-the-code-keeps-the-difference}
+
+[OpenBroker](https://github.com/sudoitir/openbroker) 是我们编写的开源 Java SDK，用来读取各种 broker。它的 Kafka 驱动用一行代码计算一个分区的 lag：
 
 ```java
 long lag = at.lag().orElse(Math.max(0, last - Math.max(at.offset(), first)));
 ```
 
-如果集群自己报告了该分区的 lag，`at.lag()` 就是这个值。否则取末尾偏移量 `last` 减去消费者组的位置，位置先限制到不小于日志起点 `first`，最后结果限制到不小于 0。
+如果集群自己报告了 lag，就用集群的值。否则用末尾 offset `last` 减去消费组的位置，这个位置不会早于日志起点 `first`，结果也不会小于 0。
 
-驱动清楚这个数字有几分可信，所以它给返回的每个消费者组都附上这样一句话：
-
-```java
-/** Why a lag is only an estimate. */
-static final String ESTIMATE_REASON =
-        "The end offset moves while it is read, and transaction markers and compaction leave offsets that"
-                + " hold no record, so the lag can overcount.";
-```
-
-## 没有答案的分区，不等于 lag 为 0 {#a-partition-with-no-answer-is-not-a-partition-with-zero-lag}
-
-第二个问题更糟，因为它给出的数字错在让人放心的方向上。
-
-对分区求和，前提是每个分区都有 lag。实际上有的分区没有：消费者组可能在某个分区上没有已提交偏移量，末尾偏移量也可能读取失败。最省事的写法是 `getOrDefault(tp, 0L)`，等于把这些分区报告为已经追平。
-
-驱动拒绝这样做。没有答案的分区连同原因放进单独的 map，不参与求和：
+没有答案的分区连同原因放进单独的 map，不参与求和：
 
 ```java
 if (at == null) {
@@ -60,13 +89,7 @@ if (at == null) {
 }
 ```
 
-总数会说明自己漏掉了什么：消费者组的原因里会多一句，“N partitions are left out of the total because their lag is unknown.”（N 个分区的 lag 未知，已从总数中排除）。
-
-六个分区里五个分区加起来是 12,400，和六个分区全部加起来是 12,400，是两件不同的事。值班的人需要知道自己看到的是哪一种。
-
-## 类型：精确值、估算值，或附带原因的不可用 {#the-type-exact-estimate-or-unavailable-with-a-reason}
-
-OpenBroker 在 API 里就保留了这种区分，调用方想不小心丢掉都不行。调用方要据以操作的计数，比如预览的受影响数量、浏览的总数，都使用这个类型。下面是[完整源码](https://github.com/sudoitir/openbroker/blob/main/openbroker-api/src/main/java/io/github/sudoitir/openbroker/messaging/Count.java)，只省略了三个静态工厂方法：
+会影响操作的计数，例如清空队列将删除多少条消息，使用[一个藏不住这种区别的类型](https://github.com/sudoitir/openbroker/blob/main/openbroker-api/src/main/java/io/github/sudoitir/openbroker/messaging/Count.java)：
 
 ```java
 /** A number that says how much it can be trusted. */
@@ -86,76 +109,26 @@ public sealed interface Count {
 }
 ```
 
-起作用的是两个细节：
+`Unavailable` 没有 `value`，所以没有东西会被读成 0。接口是 sealed 的，`switch` 漏掉一种情况就无法编译。代价是原本一个 `long` 就能解决的地方，要写三个分支。
 
-- **`Unavailable` 没有 `value` 字段。** 没有任何东西可以被读成 0。原因是必填的，所以“未知”总是带着解释出现。
-- **接口是 sealed 的。** 对 `Count` 做 `switch` 时必须处理全部三种情况，否则编译器会报错。Rahdar 自己的代码里到处都是 `case Count.Unavailable(var reason) ->` 分支，原因就在这里。
+## Rahdar 怎样显示 {#what-rahdar-shows}
 
-积压（backlog）指标遵循同一条规则，只是形态不同。它是一个 `MetricValue`，带有取值为 `EXACT` 或 `ESTIMATE` 的 `Precision`，以及按分区拆分的明细。Kafka 驱动构造消费者组的积压时，总是使用 `Precision.ESTIMATE`，代码里没有任何路径会把 Kafka 的 lag 报告为精确值。
-
-这个取舍是实打实的：SDK 的每个使用者都要多写一个三分支判断，本来一个 `long` 一行就够了。我们认为这个代价是对的。
-
-## 运维人员在界面上看到什么 {#what-the-operator-sees}
-
-界面上的规则只有一行 TypeScript：
-
-```ts
-return backlog.accuracy === 'ESTIMATE' ? `≈ ${figure}` : figure;
-```
-
-精确值直接显示。估算值带有约等于号，无障碍名称里还含有 “estimate”，屏幕阅读器也能读出来。不可用的值显示为 **Unavailable**，绝不显示 0。
-
-这个数值本身是个按钮。点开后能看到驱动给出的原因；如果系统有分区明细，还有 **Show partitions**。
+[Rahdar](/zh/guide/) 是我们基于 OpenBroker 开发的控制台，它在 Kafka 的 lag 前面加上 `≈`。点开数字，可以看到原因和各个分区，最慢的在前。
 
 ![一个消费者组在一个 topic 上按分区显示的积压：lag、已提交偏移量和末尾偏移量，最慢的分区排在最前，并标注采样时间](/blog/2026-12-kafka-consumer-lag-is-an-estimate/subscriptions-light.webp)
 
-抽屉里的分区按最慢优先排序，第一行写明采样时间：“Sampled 0s ago. The slowest partitions come first.”（0 秒前采样，最慢的分区在前）。这张截图里，topic `orders` 上的消费者组 `analytics` 有 6 个分区，其中 4 个的已提交偏移量为 0，六个 lag 加起来是 13,200。
+图中 `analytics` 在 `orders` 上落后 13,200，六个分区里有四个的已提交 offset 仍是 0。读不到的分区显示 **Unavailable** 和原因，总数会说明排除了几个分区。
 
-如果某个分区的 lag 读不到，Lag 列显示 **Unavailable**，下面附上原因；已提交偏移量或末尾偏移量缺失时，显示 **None** 或 **Unknown**。
-
-有一点要坦白：目前 lag 未知的分区会排在列表最下面，在已追平的分区之后。有人会认为它们更应该排在最上面，这个看法有道理。
-
-消费者组自己的页面按 topic 显示同样的表：
+消费组页面上有同样的表，还有状态和成员，正是上面的诊断所需要的：
 
 ![Kafka 消费者组的页面：类型、状态、成员，以及每个分区的 lag、已提交偏移量和末尾偏移量，最慢的排在最前](/blog/2026-12-kafka-consumer-lag-is-an-estimate/kafka-group-light.webp)
 
-全局视图（estate）的 Dashboard 把同样的规则用在更高一层。它的 Backlog 磁贴汇总用户有权读取的所有集群，横跨三种系统。当前截图里它显示 `≈ 297.5K`，下面写着：
+## 预览遵循同样的规则 {#the-same-rule-on-previews}
 
-> Estimate: events: 6 subscriptions report an estimated backlog; rabbit: 1 subscription reports no backlog, 5 subscriptions report an estimated backlog.
+预览也有同样的问题：从预览到执行，日志还在变化。清空消费组的积压，就是把它移到能读到的最后一个 offset。以前的预览直接用 lag 作为这个数字，而 lag 还包含未结束的事务所占的记录，所以确认框里写的移动，broker 并不会照做。
 
-总和的精确程度，取决于其中最不精确的那一项，而磁贴会按集群指出是哪几项。
+现在，[预览会就每个选中的消费组询问驱动](https://github.com/sudoitir/rahdar/blob/main/docs/adr/0221-a-log-purge-preview-asks-the-driver.md)。驱动答不上来，数量就显示为不可用，也不提供清空操作。审计记录写的是实际影响的数量。
 
-Rahdar 在一个界面里按分区展示这些信息，并且是开源的。如果它对你有用，欢迎在 [GitHub](https://github.com/sudoitir/rahdar) 上点个 Star；用一个 compose 文件，几分钟就能[跑起来](/zh/guide/quickstart)。
-
-## 预览用的是同一条规则 {#the-same-rule-on-previews}
-
-Rahdar 里每个破坏性操作都有 dry run，返回受影响的数量但不真正执行。这个数量和 lag 面临同样的问题：从预览到执行之间，队列或日志一直在变。
-
-[ADR-0022](https://github.com/sudoitir/rahdar/blob/main/docs/adr/0022-dry-run-estimate-and-server-enforced-bulk-cap.md) 很早就定了这件事，那时 Rahdar 只支持 Artemis。dry run 的数量是 broker 端的估算，在 API 和界面里都标明是某个时间点的估算。真正执行的操作，其审计记录里写的是 broker 实际影响的数量。按 ADR 的原话，这第二个数字“is the number of record”，即以它为准。两者不一致时，审计记录里两个数都有。
-
-Kafka 带来了新的情况，记录在 [ADR-0221](https://github.com/sudoitir/rahdar/blob/main/docs/adr/0221-a-log-purge-preview-asks-the-driver.md) 里。清空消费者组的积压，意思是把该组移到它能读到的最后一个偏移量。Rahdar 的批量预览过去用抓取到的 lag 来估算，而这个 lag 也包含尚未提交的事务所占的记录。结果是确认对话框写出的移动，broker 实际并不会执行。
-
-现在预览会对每个选中的消费者组向驱动询问一次，确认对话框上的数字就是驱动的答案。ADR 的决定是：
-
-> 驱动没有报告的计数就是不可用，绝不是零，并且不提供清空操作。
-
-代价是预览时每个消费者组调用一次驱动，调用次数受现有批量选择上限的约束。ADR 把批量预览列为备选方案，暂时否决了它，因为那需要新的 SDK 形态。
-
-## 缺失的数字会被读成零 {#an-absent-number-reads-as-zero}
-
-Rahdar 的前端规则里有一句话，上面所有做法都由它而来：缺失的数字会被读成零，这是最危险的误读。
-
-凌晨 3 点被叫醒的人扫一眼 lag 列。空白的单元格、一个短横线、一个 `0`，传达的是同一个意思：这个消费者没事，去别处看看。如果真相是“这个分区我们读不到”，控制台就把人从问题面前支开了。
-
-所以数字要说明自己是什么。精确值直接显示，估算值加标记并给出解释，未知的值写明 **Unavailable** 和原因。
-
-想在自己的集群上看看：
-
-- [快速开始](/zh/guide/quickstart)：运行 Rahdar 并注册集群。
-- [Kafka 指南](/zh/guide/kafka)：消费者组、lag 和偏移量重置。
-- [Kafka 仪表盘](/zh/blog/2026-12-kafka-dashboard)：除 lag 之外还值得关注的数字。
-- [Dashboard 指南](/zh/guide/dashboard)：全局视图的汇总值，以及每个值如何标明精确程度。
-
-Rahdar 和 OpenBroker 都使用 Apache-2.0 许可证。上面引用的 lag 代码在 Kafka 驱动的 [`Subscriptions.java`](https://github.com/sudoitir/openbroker/blob/main/openbroker-kafka/src/main/java/io/github/sudoitir/openbroker/kafka/admin/Subscriptions.java) 中。
+除了 lag 还该看哪些数字，见 [Kafka 仪表盘](/zh/blog/2026-12-kafka-dashboard)。[快速开始](/zh/guide/quickstart)会连同示例集群一起运行 Rahdar。计算 lag 的代码在 [`Subscriptions.java`](https://github.com/sudoitir/openbroker/blob/main/openbroker-kafka/src/main/java/io/github/sudoitir/openbroker/kafka/admin/Subscriptions.java)。
 
 <small>Apache Kafka、Apache ActiveMQ Artemis 和 RabbitMQ 是各自所有者的商标。Rahdar 与它们没有隶属关系，也未获其认可。</small>

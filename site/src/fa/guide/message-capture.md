@@ -6,7 +6,7 @@ description: "پیام‌های یک address در Artemis را در صفی حل�
 
 # ضبط پیام (Message capture) {#message-capture}
 
-ضبط پیام فقط برای Artemis است. [قابلیت‌ها به تفکیک سیستم](/fa/guide/supported-versions#features-by-system) را ببینید.
+ضبط پیام روی Artemis، ActiveMQ Classic و RabbitMQ کار می‌کند. این صفحه Artemis را شرح می‌دهد که در آن ضبط یک divert است؛ اینکه در هر سیستم چه چیزی ساخته می‌شود در [Message search](/fa/guide/message-search#capture-per-system) آمده است. [قابلیت‌ها به تفکیک سیستم](/fa/guide/supported-versions#features-by-system) را هم ببینید.
 
 live tail و message index هر دو به پرسشی ضعیف‌تر از ظاهرشان جواب می‌دهند. هر دو **polling** می‌کنند: هر چند ثانیه یک صف را browse می‌کنند و ثبت می‌کنند که در همان لحظه چه چیزی روی آن بوده است. صفی که سریع‌تر از این فاصله خالی می‌شود دیده نمی‌شود، و بیشتر صف‌های سالم در بیشتر اوقات همین‌طورند.
 
