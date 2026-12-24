@@ -6691,6 +6691,8 @@ export interface components {
             index?: string;
             /** @description Elasticsearch: the user, when it signs in with a password and not with an API key. */
             username?: string;
+            /** @description Splunk: the source type of the events. A new destination gets rahdar:audit when it is left out, and one that is changed keeps the one it has. */
+            sourceType?: string;
             /** @description Certificate authorities to trust besides the well-known ones, as PEM. */
             caPem?: string;
         };

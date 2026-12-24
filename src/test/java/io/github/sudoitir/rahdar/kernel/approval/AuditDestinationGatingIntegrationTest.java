@@ -59,7 +59,7 @@ class AuditDestinationGatingIntegrationTest extends GatedAccessTestBase {
                 AuditDestinationKind.WEBHOOK,
                 false,
                 new AuditDestinationSettings(
-                        null, null, null, null, null, "https://" + host + "/" + PATH, null, null, null),
+                        null, null, null, null, null, "https://" + host + "/" + PATH, null, null, null, null),
                 key == null ? null : Map.of("signingKey", key));
     }
 

@@ -243,7 +243,7 @@ public class AuditDestinations {
             throw new IllegalArgumentException("kind: is needed");
         }
         AuditDestinationSettings asked = settingsOf(request, request.kind());
-        AuditDestinationSettings settings = asked.withoutPath();
+        AuditDestinationSettings settings = asked.withoutPath().withSourceType(request.kind(), null);
         Map<String, String> secrets = withPath(given(request, request.kind()), asked.path());
         secrets.remove(AuditDestination.URL_PATH, NO_PATH);
         requireComplete(request.kind(), settings, secrets.keySet());
@@ -265,7 +265,7 @@ public class AuditDestinations {
         }
         String name = nameOf(request);
         AuditDestinationSettings asked = settingsOf(request, before.kind());
-        AuditDestinationSettings settings = asked.withoutPath();
+        AuditDestinationSettings settings = asked.withoutPath().withSourceType(before.kind(), before.settings());
         Map<String, String> secrets = given(request, before.kind());
         if (settings.isElsewhere(before.settings())) {
             requireGivenAgain(before, secrets, asked.path());

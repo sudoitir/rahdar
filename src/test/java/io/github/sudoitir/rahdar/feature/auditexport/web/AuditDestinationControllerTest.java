@@ -44,7 +44,7 @@ class AuditDestinationControllerTest {
                 "siem",
                 AuditDestinationKind.SYSLOG,
                 true,
-                new AuditDestinationSettings("siem.example", 6514, null, null, null, null, null, null, null),
+                new AuditDestinationSettings("siem.example", 6514, null, null, null, null, null, null, null, null),
                 List.of(),
                 null,
                 7,

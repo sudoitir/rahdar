@@ -11,11 +11,11 @@ import org.junit.jupiter.params.provider.ValueSource;
 class AuditDestinationSettingsTest {
 
     static AuditDestinationSettings syslog(String host, int port) {
-        return new AuditDestinationSettings(host, port, null, null, null, null, null, null, null);
+        return new AuditDestinationSettings(host, port, null, null, null, null, null, null, null, null);
     }
 
     static AuditDestinationSettings at(String url) {
-        return new AuditDestinationSettings(null, null, null, null, null, url, null, null, null);
+        return new AuditDestinationSettings(null, null, null, null, null, url, null, null, null, null);
     }
 
     @ParameterizedTest
@@ -46,9 +46,25 @@ class AuditDestinationSettingsTest {
     }
 
     @Test
+    void aSourceTypeIsForSplunkAlone() {
+        AuditDestinationSettings named =
+                at("https://siem.example/").withSourceType(AuditDestinationKind.SPLUNK_HEC, null);
+
+        assertThat(named.sourceType()).isEqualTo("rahdar:audit");
+        assertThatCode(() -> named.requireValid(AuditDestinationKind.SPLUNK_HEC))
+                .doesNotThrowAnyException();
+        assertThatThrownBy(() -> named.requireValid(AuditDestinationKind.WEBHOOK))
+                .hasMessageStartingWith("settings.sourceType: ");
+        assertThat(at("https://siem.example/")
+                        .withSourceType(AuditDestinationKind.ELASTIC, null)
+                        .sourceType())
+                .isNull();
+    }
+
+    @Test
     void whatIsNoCertificateIsRefused() {
         AuditDestinationSettings settings = new AuditDestinationSettings(
-                null, null, null, null, null, "https://siem.example/", null, null, "-----BEGIN nothing-----");
+                null, null, null, null, null, "https://siem.example/", null, null, null, "-----BEGIN nothing-----");
 
         assertThatThrownBy(() -> settings.requireValid(AuditDestinationKind.WEBHOOK))
                 .isInstanceOf(IllegalArgumentException.class)
