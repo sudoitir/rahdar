@@ -307,6 +307,12 @@
     "statuses" : [ 409 ],
     "title" : "These brokers are already registered"
   }, {
+    "description" : "The server's clusters file declares this cluster, so its connection is not changed and it is not removed here. Change the file, or take the cluster out of it first.",
+    "module" : "platform.clusters",
+    "slug" : "cluster-declared",
+    "statuses" : [ 409 ],
+    "title" : "The cluster is declared in a file"
+  }, {
     "description" : "The brokers did not report an identity for the cluster, so Rahdar cannot tell whether it is already registered. Check the connection and the brokers' health, then retry.",
     "module" : "platform.clusters",
     "slug" : "cluster-identity-unknown",

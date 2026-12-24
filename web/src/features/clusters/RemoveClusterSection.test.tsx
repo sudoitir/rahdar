@@ -52,6 +52,18 @@ describe('RemoveClusterSection', () => {
     grants(['cluster:read', 'cluster:write']);
   });
 
+  it('leaves a cluster that a file declares to the file', async () => {
+    server.use(
+      http.get('*/api/v1/clusters/:id', () =>
+        HttpResponse.json({ id: CLUSTER, name: 'prod-eu', connection: { seedUrls: [], declared: true } }),
+      ),
+    );
+    renderWithProviders(<RemoveClusterSection clusterId={CLUSTER} />);
+
+    expect(await screen.findByText(/clusters file declares this cluster/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove cluster…' })).toBeDisabled();
+  });
+
   it('names the environment beside the name to type', async () => {
     grants(['cluster:read', 'cluster:write', 'environment:read']);
     server.use(

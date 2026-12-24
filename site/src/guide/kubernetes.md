@@ -61,6 +61,25 @@ PostgreSQL.
 `helm show values rahdar/rahdar` prints all of them. A value the chart does not know is refused, so a typing error does not
 pass unseen.
 
+## Declare the clusters {#declare-the-clusters}
+
+Rahdar can register its clusters from [a file](./configuration.md#clusters-file). Put it in a ConfigMap and the passwords in a
+Secret:
+
+```yaml
+extraEnv:
+  - name: RAHDAR_CLUSTERS_FILE
+    value: /etc/rahdar/clusters/clusters.yaml
+extraVolumes:
+  - name: clusters
+    configMap: { name: rahdar-clusters }
+  - name: cluster-secrets
+    secret: { secretName: rahdar-cluster-secrets }
+extraVolumeMounts:
+  - { name: clusters, mountPath: /etc/rahdar/clusters, readOnly: true }
+  - { name: cluster-secrets, mountPath: /etc/rahdar/secrets, readOnly: true }
+```
+
 ## Ingress {#ingress}
 
 The proxy in front must not buffer `/api/v1/stream` and must pass `%2F` in a path unchanged. Rahdar needs no session affinity.

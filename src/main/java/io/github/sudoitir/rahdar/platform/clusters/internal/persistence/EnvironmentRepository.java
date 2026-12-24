@@ -13,6 +13,8 @@ public interface EnvironmentRepository extends JpaRepository<EnvironmentEntity, 
 
     boolean existsByName(String name);
 
+    Optional<EnvironmentEntity> findByName(String name);
+
     /** Locks the environment for a change or its deletion, against a cluster being moved to it at the same moment. */
     @Query(value = "SELECT id FROM environment WHERE id = :id FOR UPDATE", nativeQuery = true)
     Optional<UUID> lock(@Param("id") UUID id);

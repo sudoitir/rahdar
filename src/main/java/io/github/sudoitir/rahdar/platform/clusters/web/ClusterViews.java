@@ -466,7 +466,13 @@ public interface ClusterViews {
             RabbitMqConnectionDetail rabbitmq,
 
             @Schema(nullable = true, description = "An ActiveMQ Classic cluster's connection; null for other systems.")
-            ActiveMqConnectionDetail activemq) {}
+            ActiveMqConnectionDetail activemq,
+
+            @Schema(
+                    requiredMode = REQUIRED,
+                    description =
+                            "Whether the server's clusters file declares the cluster, so that it is changed there.")
+            boolean declared) {}
 
     /** How a cluster of a driver-reached system is connected, as stored: never a secret. */
     sealed interface SystemConnectionDetail

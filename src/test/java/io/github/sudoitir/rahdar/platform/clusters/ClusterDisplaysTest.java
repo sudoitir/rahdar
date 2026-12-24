@@ -168,7 +168,7 @@ class ClusterDisplaysTest {
                 CLUSTER,
                 "prod-eu",
                 null,
-                new ClusterConnectionDetail(null, seeds, null, null, null, kafka, rabbit, mq));
+                new ClusterConnectionDetail(null, seeds, null, null, null, kafka, rabbit, mq, false));
     }
 
     private static List<DisplayRow> rows(ClusterConnectionView stored, ConnectionUpdate edit) {
