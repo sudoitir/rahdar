@@ -125,3 +125,8 @@
   display: block;
   min-block-size: 3rem;
 }
+
+/* A section of Administration answers to the room beside the list, not to the window's. */
+.contained {
+  container: page / inline-size;
+}

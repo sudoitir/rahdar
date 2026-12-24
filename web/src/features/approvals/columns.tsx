@@ -7,6 +7,7 @@ import { absoluteLabel } from '../../kernel/time/time.ts';
 import { operationPath } from '../../ui/held.ts';
 import type { Column } from '../../ui/table/index.ts';
 import type { PendingChange, Places, Policy } from './api.ts';
+import { HeldLately, type Activity } from './Overview.tsx';
 import classes from './Policies.module.css';
 import { differences, draftOf, sizeText, whatText, whereText, type Difference } from './policy.ts';
 
@@ -43,7 +44,11 @@ function Names({ text }: Readonly<{ text: string }>) {
 }
 
 /** The policies in force: what each holds, where, and how it is decided. What is usual, such as any size, is not said. */
-export function policyColumns(places: Places, waiting: ReadonlyMap<string, PendingChange>): Column<Policy>[] {
+export function policyColumns(
+  places: Places,
+  waiting: ReadonlyMap<string, PendingChange>,
+  activity?: Activity,
+): Column<Policy>[] {
   return [
     {
       id: 'name',
@@ -90,6 +95,21 @@ export function policyColumns(places: Places, waiting: ReadonlyMap<string, Pendi
       grow: false,
       max: 20,
     },
+    ...(activity?.ready
+      ? [
+          {
+            id: 'held',
+            header: 'Held, 30 days',
+            accessor: (p) => String(activity.byPolicy.get(p.id) ?? 0),
+            cell: (p) => <HeldLately count={activity.byPolicy.get(p.id) ?? 0} total={activity.total} />,
+            kind: 'text',
+            priority: 'essential',
+            grow: false,
+            min: 16,
+            max: 20,
+          } satisfies Column<Policy>,
+        ]
+      : []),
     ...(waiting.size > 0
       ? [
           {
