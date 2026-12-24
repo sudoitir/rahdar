@@ -70,5 +70,5 @@ ds-bundle/
 .design-sync/node_modules
 
 # Dumps and the lock of scripts/postgres-upgrade.sh: everything Rahdar stores.
-rahdar-postgres-*.dump
+rahdar-*.dump
 .env.upgrading
