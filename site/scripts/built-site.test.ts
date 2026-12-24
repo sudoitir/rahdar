@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkBuiltSite, internalPath, isStub, pageUrl, resolves, type Dist } from './built-site.ts';
-import { redirectStub } from './redirect-stub.ts';
+import { moveStub, redirectStub } from './redirect-stub.ts';
 
 const ORIGIN = 'https://rahdar.dev/';
 
@@ -86,8 +86,15 @@ function site(overrides: Record<string, string | null> = {}): Dist {
   return { files: new Set(Object.keys(files)), read: (p) => files[p] };
 }
 
-const run = (d: Dist, over: Partial<{ slugs: string[]; releases: boolean }> = {}) =>
-  checkBuiltSite(d, { origin: ORIGIN, problemSlugs: over.slugs ?? ['stale-preview'], requireReleases: over.releases ?? true });
+const run = (d: Dist, over: Partial<{ slugs: string[]; releases: boolean; lastmod: boolean; moves: Record<string, string>; records: string[] }> = {}) =>
+  checkBuiltSite(d, {
+    origin: ORIGIN,
+    problemSlugs: over.slugs ?? ['stale-preview'],
+    requireReleases: over.releases ?? true,
+    requireLastmod: over.lastmod ?? false,
+    moves: over.moves ?? {},
+    publishedRecords: over.records ?? ['0001-x'],
+  });
 const has = (problems: string[], text: RegExp) => assert.ok(problems.some((p) => text.test(p)), problems.join('\n') || 'no problems');
 
 test('a site that satisfies every rule has no problem', () => {
@@ -224,4 +231,34 @@ test('a stub in the sitemap fails', () => {
   const d = site();
   const xml = d.read('sitemap.xml').replace('</urlset>', '<url><loc>' + ORIGIN + 'fa/problems/stale-preview</loc></url></urlset>');
   has(run(site({ 'sitemap.xml': xml })), /redirect stub is in sitemap/);
+});
+
+test('a published decision record that is gone fails until its old address redirects', () => {
+  const records = ['0001-x', '0002-old'];
+  has(run(site(), { records }), /0002-old.html: published address/);
+  const moves = { '/reference/adr/0002-old': '/reference/adr/0001-x' };
+  has(run(site(), { records, moves }), /0002-old.html: move: .*has no redirect/);
+  const moved = site({ 'reference/adr/0002-old.html': moveStub(ORIGIN, '/reference/adr/0001-x') });
+  assert.deepEqual(run(moved, { records, moves }), []);
+});
+
+test('the redirect of a moved page goes to the page at once, is not noindex and is not in the sitemap', () => {
+  const moves = { '/reference/': '/guide/kafka' };
+  const with_ = (html: string, over: Record<string, string> = {}) => run(site({ 'reference/index.html': html, ...over }), { moves });
+  const good = moveStub(ORIGIN, '/guide/kafka');
+  assert.deepEqual(with_(good), []);
+  has(with_(redirectStub(ORIGIN, '/guide/kafka')), /must not be noindex/);
+  has(with_(good.replace('content="0;', 'content="5;')), /the refresh must go to/);
+  has(with_(moveStub(ORIGIN, '/guide/gone')), /canonical must be/);
+  has(run(site({ 'reference/index.html': moveStub(ORIGIN, '/guide/gone') }), { moves: { '/reference/': '/guide/gone' } }), /page \/guide\/gone does not exist/);
+  const listed = site().read('sitemap.xml').replace('</urlset>', `<url><loc>${ORIGIN}reference/</loc></url></urlset>`);
+  has(with_(good, { 'sitemap.xml': listed }), /reference\/index.html: sitemap/);
+  const chain = site({ 'reference/index.html': moveStub(ORIGIN, '/old'), 'old.html': good });
+  has(run(chain, { moves: { '/reference/': '/old', '/old': '/guide/kafka' } }), /has moved too/);
+});
+
+test('every address in the sitemap has a date once dates are required', () => {
+  has(run(site(), { lastmod: true }), /sitemap.xml: lastmod: https:\/\/rahdar.dev\/guide\/kafka/);
+  const dated = site().read('sitemap.xml').replaceAll('</loc>', '</loc><lastmod>2026-12-01T00:00:00.000Z</lastmod>');
+  assert.deepEqual(run(site({ 'sitemap.xml': dated }), { lastmod: true }), []);
 });

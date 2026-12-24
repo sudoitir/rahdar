@@ -141,3 +141,9 @@ Choose a node to see its role, its pair, its version (with a note when the relea
 supports or has tested), its NodeID, its URLs, when it last answered and how Rahdar found it. **Show as**
 switches the diagram for a table with the same facts. Above 24 nodes the tiles are reduced and the page says so,
 and healthy pairs start collapsed; the table always lists every node.
+
+## Related posts
+
+- [Artemis high availability and split brain](/blog/2026-12-artemis-high-availability-live-backup-split-brain): how a pair of brokers ends up with two live ones.
+- [acks=all and min.insync.replicas](/blog/2026-12-kafka-durability-acks-min-insync-replicas): what keeps a Kafka record when a broker fails.
+- [ActiveMQ Artemis dashboard](/blog/2026-12-artemis-dashboard): live, backup and split brain on one screen.

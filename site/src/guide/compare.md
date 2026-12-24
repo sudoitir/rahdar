@@ -48,6 +48,48 @@ In full: [Kafbat UI and Rahdar](/blog/2026-12-kafka-ui-alternative-kafbat-ui-vs-
 
 In full: [the RabbitMQ management UI and Rahdar](/blog/2026-12-rabbitmq-management-ui-alternative).
 
+## The consoles that come with ActiveMQ and Artemis {#the-activemq-and-artemis-consoles}
+
+ActiveMQ Classic has a web console on every broker, and Artemis has a management console on every broker. Each shows the
+broker you opened, and for a single broker that is enough.
+
+With a primary and a backup you need answers from both at once: which one serves, whether the backup took over, whether
+both are live. Rahdar asks every node on every reading and shows the pair together, for [Artemis](/guide/artemis) and for
+[ActiveMQ Classic](/guide/activemq).
+
+## When you run more than one system {#more-than-one-system}
+
+One [Dashboard](/guide/dashboard) shows every cluster on one line, in the words of its own system, so a consumer group stays
+a consumer group and a quorum queue stays a quorum queue. Health, backlog, alerts, access and the audit log work the same
+for all of them.
+
+It does not make the systems equal. Offset reset exists only for Kafka, and broker configuration only for Artemis.
+[Features by system](/guide/supported-versions#features-by-system) is the full list, and
+[Kafka vs RabbitMQ vs ActiveMQ](/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate) helps to choose the broker itself.
+
+## When people change production from it {#changing-production}
+
+A purge, an offset reset or a topic deletion goes through the same steps in Rahdar:
+
+1. The preview says what will be affected, and how exact that number is.
+2. You hold the button to confirm.
+3. If one of your [approval policies](/guide/approvals) covers it, a second person decides.
+4. If what the preview read has changed since, the change is refused and you preview again.
+5. The audit log has the request before the broker is called, and the result after.
+
+An [assistant](/guide/mcp) goes through the same steps, with a key that never has more rights than the person who owns it.
+
+## What Rahdar needs, and what it does not do {#what-it-needs}
+
+- It needs PostgreSQL for users, settings, history and the audit log. If you need none of these, a console without a database
+  is less to run.
+- It has no ksqlDB, and its schema registry support is for Confluent-compatible registries only.
+- It does not install brokers, and it does not create RabbitMQ users.
+- It does not show the messages of a classic or quorum queue in RabbitMQ until
+  [capture](/guide/message-search#capture-per-system) is on, because RabbitMQ only hands them to a consumer.
+- It keeps metric history, but it does not replace Prometheus and Grafana for the long term.
+- It refuses clusters older than the [supported versions](/guide/supported-versions).
+
 ## Try it beside yours {#try-it-beside-yours}
 
 Rahdar can watch the same clusters as the console you have. [One command](/guide/quickstart#try-it) starts it with sample

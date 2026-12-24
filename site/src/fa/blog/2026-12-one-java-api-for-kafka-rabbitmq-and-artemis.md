@@ -17,7 +17,7 @@ tags:
 
 ابزاری بنویسید که backlog همهٔ صف‌ها را فهرست کند، و آن را سه بار خواهید نوشت. Kafka کلاینت `Admin` و حساب offset می‌خواهد. RabbitMQ، HTTP API مدیریتش و یک parser برای JSON. ActiveMQ Artemis هم Jolokia یا JMX و فهرستی از نام MBeanها. هر جواب با واژگان خودش برمی‌گردد، با تصور خودش از اینکه «صف» چیست، و هیچ‌کدام نمی‌گوید عدد دقیق است یا نه.
 
-جاوا این مسئله را برای پایگاه‌های داده در دههٔ ۱۹۹۰ حل کرد. JDBC به همهٔ پایگاه‌های داده یک API داد و تفاوت‌ها را به درایورهایی سپرد که به class path اضافه می‌کنید. [OpenBroker](https://github.com/sudoitir/openbroker) همین کار را برای message brokerها می‌کند. SDKی است که Rahdar روی آن ساخته شده، مجوز Apache-2.0 دارد و در Maven Central منتشر شده است. این نوشته نشان می‌دهد از دید یک برنامه چه شکلی دارد، با کدی که روی artifactهای منتشرشدهٔ `0.16.0` کامپایل شده است.
+جاوا این مسئله را برای پایگاه‌های داده در دههٔ ۱۹۹۰ حل کرد. JDBC به همهٔ پایگاه‌های داده یک API داد و تفاوت‌ها را به درایورهایی سپرد که به class path اضافه می‌کنید. [OpenBroker](https://github.com/sudoitir/openbroker) همین کار را برای message brokerها می‌کند. SDKی است که Rahdar روی آن ساخته شده، مجوز Apache-2.0 دارد و در Maven Central منتشر شده است. این نوشته نشان می‌دهد از دید یک برنامه چه شکلی دارد، با کدی که روی artifactهای منتشرشدهٔ `0.27.0` کامپایل شده است.
 
 **خلاصه**
 
@@ -37,7 +37,7 @@ BOM را import کنید و API را به‌علاوهٔ درایورهایی ک
     <dependency>
       <groupId>io.github.sudoitir</groupId>
       <artifactId>openbroker-bom</artifactId>
-      <version>0.16.0</version>
+      <version>0.27.0</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -61,7 +61,7 @@ BOM را import کنید و API را به‌علاوهٔ درایورهایی ک
 </dependencies>
 ~~~
 
-جاوا 25 لازم است. `0.16.0` هنگام نوشتن این مطلب آخرین نسخه در Maven Central بود؛ نسخهٔ فعلی را از [نشان README](https://github.com/sudoitir/openbroker) ببینید.
+جاوا 25 لازم است. `0.27.0` هنگام نوشتن این مطلب آخرین نسخه در Maven Central بود؛ نسخهٔ فعلی را از [نشان README](https://github.com/sudoitir/openbroker) ببینید.
 
 ## همهٔ backlogها، از دو سیستم متفاوت {#every-backlog-from-two-different-systems}
 
@@ -241,7 +241,7 @@ OpenBroker فقط برای مدیریت نیست. `cluster.transport()` یک ک�
 
 ## درایورها اثبات می‌شوند، نه وعده داده {#drivers-are-proved-not-promised}
 
-`openbroker-tck` مجموعه‌ای از تست‌های قراردادی انتزاعی JUnit است که هر درایور روی یک broker واقعی گسترشش می‌دهد. CI آن را برای Kafka 3.0، 3.9، 4.0 و 4.4، RabbitMQ 3.13 و 4.4، و Artemis 2.33 و 2.57 اجرا می‌کند. رفتاری که TCK برای یک سیستم بررسی می‌کند برای همه بررسی می‌شود، و همین است که «عدد گم‌شده هرگز صفر نیست» را در سه broker بسیار متفاوت درست نگه می‌دارد. اگر به سیستم چهارمی نیاز دارید، [نوشتن یک درایور](https://github.com/sudoitir/openbroker/blob/main/docs/writing-a-driver.md) از همین‌جا شروع می‌شود.
+`openbroker-tck` مجموعه‌ای از تست‌های قراردادی انتزاعی JUnit است که هر درایور روی یک broker واقعی گسترشش می‌دهد. CI آن را برای Kafka 2.1، 3.9 و 4.4، RabbitMQ 3.13 و 4.4، Artemis 2.33 و 2.57، و ActiveMQ Classic 5.18 و 6.4 اجرا می‌کند و پیش از هر انتشار Kafka 3.0 و 4.0 را هم اضافه می‌کند. رفتاری که TCK برای یک سیستم بررسی می‌کند برای همه بررسی می‌شود، و همین است که «عدد گم‌شده هرگز صفر نیست» را در چهار broker بسیار متفاوت درست نگه می‌دارد. اگر به سیستم دیگری نیاز دارید، [نوشتن یک درایور](https://github.com/sudoitir/openbroker/blob/main/docs/writing-a-driver.md) از همین‌جا شروع می‌شود.
 
 ## کی از آن استفاده نکنید {#when-not-to-use-it}
 

@@ -112,3 +112,9 @@ scrape_configs:
 - `rahdar_job_seconds` 新增 `error` 标签（运行成功时为 `none`）。
 
 随附的仪表盘和规则已使用新名称。
+
+## 相关文章 {#related-posts}
+
+- [Kafka 仪表盘](/zh/blog/2026-12-kafka-dashboard)：除了你自己的指标，还有哪些数字值得关注。
+- [Kafka 消费者 lag](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)：持续增长、居高不变、分布不均，各说明什么。
+- [开发 broker 控制台的经验](/zh/blog/2026-12-lessons-building-a-broker-neutral-console)：怎样读取大量 broker 而不给它们增加负担。

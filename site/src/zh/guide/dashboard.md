@@ -68,3 +68,10 @@ Messaging 下的 **Catalog** 列出你有权读取的所有主题、队列、exc
 ## API 与助手 {#for-the-api-and-the-assistant}
 
 `GET /api/v1/estate/overview` 用一次有上限的响应返回整个页面的数据。`GET /api/v1/estate/find?q=…` 是搜索接口，`GET /api/v1/estate/catalog` 返回 Catalog。助手通过 `estate_overview` 工具读取同一份概览。参见 [API](/zh/guide/api) 和 [助手](/zh/guide/mcp)。
+
+## 相关文章 {#related-posts}
+
+- [Kafka 消费者 lag](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)：它衡量什么，为什么带有 ≈。
+- [Kafka 仪表盘](/zh/blog/2026-12-kafka-dashboard)：该看什么，以及 Kafka 无法告诉你什么。
+- [ActiveMQ Artemis 仪表盘](/zh/blog/2026-12-artemis-dashboard)：live、backup 与脑裂。
+- [ActiveMQ Classic 仪表盘](/zh/blog/2026-12-activemq-classic-dashboard)：几条死信怎样占满存储。

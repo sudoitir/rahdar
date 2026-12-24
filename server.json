@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.sudoitir/rahdar",
+  "title": "Rahdar",
+  "description": "Operate Kafka, RabbitMQ and ActiveMQ from an assistant, with previews and human approval.",
+  "version": "2026.12.30",
+  "websiteUrl": "https://rahdar.dev/guide/mcp",
+  "repository": {
+    "url": "https://github.com/sudoitir/rahdar",
+    "source": "github"
+  }
+}

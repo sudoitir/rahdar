@@ -6,7 +6,7 @@ description: "Rahdar 支持哪些 Apache Artemis、Apache Kafka 和 RabbitMQ 版
 
 # 支持的版本与功能 {#supported-versions-and-features}
 
-Rahdar 管理三种 broker 系统。每种系统有各自的版本范围，集群会按它所运行系统的范围来检查。
+Rahdar 管理四种 broker 系统。每种系统有各自的版本范围，集群会按它所运行系统的范围来检查。
 
 ## 各系统的功能 {#features-by-system}
 
@@ -15,15 +15,15 @@ Rahdar 管理三种 broker 系统。每种系统有各自的版本范围，集�
 | 功能 | Kafka | RabbitMQ | Artemis | ActiveMQ Classic |
 | --- | --- | --- | --- | --- |
 | 浏览消息 | topic | 仅 Stream | 队列 | 队列（窗口） |
-| Message search | topic | 仅 Stream | 队列，可选消息索引 | 否 |
-| 消息捕获 | 否 | 否 | 是 | 否 |
+| Message search | topic | Stream，以及开启捕获的队列 | 队列，可选消息索引 | 队列，可选消息索引 |
+| 消息捕获 | 否 | 是，队列需有默认交换器以外的绑定 | 是 | 是，需开启队列镜像 |
 | 消息转移 | 否 | 否 | 是 | 是，从 Classic 转出 |
 | Broker 配置 | 否 | 否 | 是 | 否 |
 | 配置审查 | 是 | 是 | 是 | 是 |
 | 重置 offset | 是 | 否 | 否 | 否 |
 | 事务 | 是 | 否 | 否 | 否 |
 
-RabbitMQ 的经典队列和仲裁队列无法浏览或查询：RabbitMQ 只能把其中的消息交给消费者。
+RabbitMQ 的经典队列和仲裁队列在开启捕获之前无法浏览或查询：RabbitMQ 只能把其中的消息交给消费者。
 
 ## Apache Kafka {#apache-kafka}
 

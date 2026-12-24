@@ -102,3 +102,9 @@ replica پس از دریافت `SIGTERM` این کارها را به ترتیب 
 | Not polled | نود پیدا شده اما نشانی مدیریت ندارد. آن را انتخاب کنید و از **Add a management URL** استفاده کنید |
 
 یک نود را انتخاب کنید تا نقش، جفت، نسخه (با یادداشتی وقتی نسخه خارج از محدوده پشتیبانی‌شده یا آزمایش‌شده Rahdar است)، NodeID، نشانی‌ها، آخرین زمان پاسخ و روشی را که Rahdar آن را پیدا کرده ببینید. گزینه **Show as** نمودار را با جدولی از همان داده‌ها عوض می‌کند. اگر بیش از ۲۴ نود وجود داشته باشد، کاشی‌ها کوچک‌تر می‌شوند و صفحه این را اعلام می‌کند، و جفت‌های سالم جمع‌شده شروع می‌شوند؛ جدول همیشه همه نودها را فهرست می‌کند.
+
+## نوشته‌های مرتبط {#related-posts}
+
+- [دسترس‌پذیری بالا در Artemis و split brain](/fa/blog/2026-12-artemis-high-availability-live-backup-split-brain): چطور هر دو broker یک جفت live می‌شوند.
+- [acks=all و min.insync.replicas](/fa/blog/2026-12-kafka-durability-acks-min-insync-replicas): وقتی یک broker از کار می‌افتد چه چیزی رکورد Kafka را حفظ می‌کند.
+- [داشبورد ActiveMQ Artemis](/fa/blog/2026-12-artemis-dashboard): live، backup و split brain در یک صفحه.

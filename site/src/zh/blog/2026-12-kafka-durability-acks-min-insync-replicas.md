@@ -107,7 +107,7 @@ Rahdar 在一个界面里按分区显示这些信息：按 broker 顺序列出�
 
 ## Rahdar 在 Kafka 集群上怎么显示这些 {#what-rahdar-shows-for-this-on-a-kafka-cluster}
 
-Rahdar 是面向 Apache Kafka、RabbitMQ 和 Apache ActiveMQ Artemis 的开源运维控制台。对 Kafka，它只通过 Admin API 读取集群。按 [Kafka 指南](/zh/guide/kafka)，与上面这条链对应的是下面几个界面。
+Rahdar 是面向 Kafka、RabbitMQ、ActiveMQ Classic 和 ActiveMQ Artemis 的开源运维控制台。对 Kafka，它只通过 Admin API 读取集群。按 [Kafka 指南](/zh/guide/kafka)，与上面这条链对应的是下面几个界面。
 
 **分区分布与复制。** topic 的那一行有 **Partitions**。表格按 broker 的顺序列出每个分区的副本，第一个副本是首选 leader。每个副本会显示它是否同步、在该 broker 上占用的字节数，以及 broker 报告的位移 lag。**Observe → Replication** 只列出副本不足、有副本离线或不在首选 leader 上的分区。集群健康时，它会直接说明，不显示表格。
 
@@ -127,7 +127,7 @@ Rahdar 是面向 Apache Kafka、RabbitMQ 和 Apache ActiveMQ Artemis 的开源�
 
 为什么 lag 数字被标为估算值，见[Kafka 消费者 lag 只是估算值](/zh/blog/2026-12-kafka-consumer-lag-is-an-estimate)。
 
-先把局限说清楚：Replication 界面上没有任何操作会自己写入，它也不能取代你告警里的 broker 指标。支持范围见[支持的 broker 版本](/zh/guide/supported-versions)：Rahdar 支持 Kafka 2.8 及以后版本，KRaft 和 ZooKeeper 模式都可以。2.8 的集群无法列出事务，因为那需要 Kafka 3.0。
+先把局限说清楚：Replication 界面上没有任何操作会自己写入，它也不能取代你告警里的 broker 指标。支持范围见[支持的 broker 版本](/zh/guide/supported-versions)：Rahdar 支持 Kafka 2.1 及以后版本，KRaft 和 ZooKeeper 模式都可以。3.0 之前的集群无法列出事务，因为 Kafka 3.0 才加入这项能力。
 
 想试一试，一个 compose 文件，几分钟就够：[快速开始](/zh/guide/quickstart)。
 

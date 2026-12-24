@@ -1,6 +1,6 @@
 ---
-title: "ActiveMQ Classic dashboard for brokers and shared-store pairs"
-description: "A dashboard for ActiveMQ Classic: who holds the store lock, split brain, store and memory alerts, destinations, dead letters and search, next to your other brokers."
+title: "ActiveMQ Classic dashboard: a full store with empty queues"
+description: "Twelve dead letters filled an ActiveMQ Classic store and stopped every producer in our test. Which numbers show it early, how to clear it and how to prevent it."
 date: 2026-12-21
 author: Mahdi Amirabdollahi
 image: /blog/2026-12-activemq-classic-dashboard/overview-light.webp
@@ -11,65 +11,111 @@ tags:
   - operations
 ---
 
-# ActiveMQ Classic dashboard for brokers and shared-store pairs {#activemq-classic-dashboard-for-brokers-and-shared-store-pairs}
+# ActiveMQ Classic dashboard: a full store with empty queues {#activemq-classic-dashboard-a-full-store-with-empty-queues}
 
-ActiveMQ Classic ships a web console on every broker, at `http://host:8161/admin` ([Apache ActiveMQ documentation](https://activemq.apache.org/components/classic/documentation/web-console)). It is enough to look inside one broker. It stops being enough when you run a shared-store pair and the first question after a page is which of the two holds the lock, or when Classic sits next to Artemis, Kafka or RabbitMQ and you want one place to see all of them.
+Producers hang on every queue of an ActiveMQ Classic broker. The consumers are healthy, the queues are empty, and the web console shows nothing waiting except a few messages in `ActiveMQ.DLQ`. Those few messages are the cause.
 
-We build Rahdar, an open-source console for ActiveMQ Classic, Artemis, Kafka and RabbitMQ, so this post uses its Classic support as the example. Every behaviour described is in the [ActiveMQ Classic guide](/guide/activemq).
+We reproduced this on ActiveMQ Classic 6.4.0. It is a test and not a customer's outage, and to get there in minutes we lowered the store limit from the 100 GB of the default configuration to 256 MB. The rest of the storage configuration was the default.
 
-**TL;DR**
+## What happened in the test {#what-happened-in-the-test}
 
-- A Classic dashboard should say which node serves, which stands by, and whether two serve at once, by asking every node, not by trusting the configuration.
-- Alert on the store, memory and temp store limits before producers block, and say so when a node reports no limit.
-- Show what Classic cannot do as absent, with the reason, not as a broken button.
+One producer sent persistent messages of 10 KB to `INVOICES`, and one consumer read them. One message in 2,000 always failed, so after six redeliveries it went to `ActiveMQ.DLQ`. After 170 seconds the sends stopped.
 
-## Who holds the lock {#who-holds-the-lock}
+| When the sends stopped | Value |
+| --- | --- |
+| Messages sent to and read from `INVOICES` | 24,014 and 24,014 |
+| Waiting in `INVOICES` | 0 |
+| Waiting in `ActiveMQ.DLQ` | 12 messages, 132 KB |
+| Store used | 101% of 256 MB |
+| Memory used | 0% |
 
-In a shared-store pair, the node that holds the store's lock serves and the other waits. Configuration says which one you meant to be live; only the brokers know which one is. Rahdar asks every node on every scrape whether it holds the lock, so after a failover the topology shows the standby serving. Two nodes that both serve raise the critical **Split-brain** alert, and registering a pair where both serve is refused, because that is a split brain on one store.
+An unrelated queue, `ORDERS`, could not be sent to either. The broker's log says why it blocks, but it names the queue that is blocked and not the one that fills the store:
 
-That is why registration asks for a Jolokia URL on every node, not only one: each node is asked about the lock. Each node also gets an OpenWire URL (`tcp://host:61616` or `ssl://host:61617`). Failover and discovery URLs are refused, because Rahdar dials the nodes itself. **Check connection** lists which node serves and which stands by, and which features will be available, which will not with the reason, and which are not known yet. Nothing is saved until you register.
+~~~text
+WARN | Usage(default:store:queue://ORDERS:store) percentUsage=0%, usage=268443237, limit=268435456, ...
+Persistent store is Full, 100% of 268435456. Stopping producer (ID:...) to prevent flooding queue://ORDERS.
+See http://activemq.apache.org/producer-flow-control.html for more info (blocking for: 1s)
+~~~
 
-## The alerts that matter on Classic {#the-alerts-that-matter-on-classic}
+## Why 132 KB fill 256 MB {#why-132-kb-fill-256-mb}
 
-Each Classic cluster gets these rules:
+KahaDB, the default store, appends every message to journal files of 32 MB. It deletes a file only when nothing in it is needed any more. [One unread message keeps the whole file](https://activemq.apache.org/components/classic/documentation/why-do-kahadb-log-files-remain-after-cleanup).
 
-- **Store near limit**, **Memory near limit** and **Temp store near limit**: a warning at 80% of the limit for 5 minutes.
-- **Split-brain**: two nodes serving at once.
-- **Node down**.
+The 12 dead letters were spread over the run, so nearly every file held at least one of them. The queue sizes add up to 132 KB, and the store was full.
 
-A node that reports no limit leaves its rule unavailable rather than quiet, so a missing limit is never mistaken for a healthy one.
+A durable subscriber that has been offline for weeks does the same, and so does a queue that nobody reads.
 
-## The same Overview as every other broker {#the-same-overview-as-every-other-broker}
+When the limit is reached, [producer flow control](https://activemq.apache.org/components/classic/documentation/producer-flow-control) stops the producer. By default the send waits without an error, so the application looks frozen and logs nothing.
 
-A Classic cluster opens on the same [Overview](/guide/cluster-overview) as Artemis, Kafka and RabbitMQ: one health verdict, what needs attention first, key figures, recent activity and the nodes. Every figure says whether it is exact, an estimate, not reported, withheld or unavailable, and never reads 0 because it could not be read.
+## Clear it {#clear-it}
+
+1. Read the dead letters first, and keep what you need. The property `dlqDeliveryFailureCause` says why each one failed.
+2. Move them, or delete them.
+3. Wait for the next clean-up. It runs every 30 seconds.
+
+In the test the store was at 26% within 45 seconds of reading the 12 messages, and a send to `ORDERS` took 20 ms. One old file stayed, because the only message in `ORDERS` was still in it.
+
+Expect duplicates afterwards. One send that had timed out in the client was accepted by the broker once there was room.
+
+## Prevent it {#prevent-it}
+
+**Give each queue its own dead letter queue.** Then you see whose messages fail. This creates `ActiveMQ.DLQ.Queue.INVOICES`:
+
+~~~xml
+<policyEntry queue=">">
+  <deadLetterStrategy>
+    <individualDeadLetterStrategy useQueueForQueueMessages="true"/>
+  </deadLetterStrategy>
+</policyEntry>
+~~~
+
+**Let a send fail instead of hanging.** With this, the client gets an exception after three seconds:
+
+~~~xml
+<systemUsage>
+  <systemUsage sendFailIfNoSpaceAfterTimeout="3000">
+    ...
+  </systemUsage>
+</systemUsage>
+~~~
+
+**Keep slow queues in their own store.** [Multi KahaDB](https://activemq.apache.org/components/classic/documentation/kahadb) gives chosen destinations a journal of their own, and since 5.15 a limit of their own, so one neglected queue does not hold everybody's files.
+
+**Read dead letters regularly.** By default they never expire.
+
+## The numbers a dashboard needs {#the-numbers-a-dashboard-needs}
+
+- **Store, memory and temp store used, in percent.** The store is the one that no queue size explains.
+- **Dead letters that arrived recently.** Twelve messages are easy to overlook as a total. "New since yesterday" is not.
+- **Offline durable subscribers** and what waits for them.
+- **Which node serves**, in a shared-store pair. Ask both brokers, because the configuration only says which one you meant.
+
+You can read the first three from Jolokia on the broker:
+
+~~~bash
+curl -s -u admin:admin -H 'Origin: http://localhost:8161' \
+  -H 'Content-Type: application/json' http://localhost:8161/api/jolokia/ -d '{
+    "type": "read",
+    "mbean": "org.apache.activemq:type=Broker,brokerName=localhost",
+    "attribute": ["StorePercentUsage", "MemoryPercentUsage", "TempPercentUsage"]
+  }'
+~~~
+
+The `Origin` header is needed because the configuration of 6.4.0 refuses requests without an allowed one. That configuration also permits reading only.
+
+## The same signs in Rahdar {#the-same-signs-in-rahdar}
+
+[Rahdar](https://github.com/sudoitir/rahdar) is the open-source console we build for ActiveMQ Classic, Artemis, Kafka and RabbitMQ. We did not run it against the broker in this test. From its rules, this is what it would show:
+
+- **Store near limit** warns when the store has been above 80% for 5 minutes, and there is one rule each for memory and temp store. A node that reports no limit is marked as unavailable, not as healthy. At the speed of our test the store went from 80% to full in under a minute, so the warning would have come too late. A 100 GB store at the same rate takes most of a day.
+- **New dead letters** appear on the [Dashboard](/guide/dashboard) when something reached the dead letter queue in the last 24 hours, however few there are.
+- **Dead letters** lists `ActiveMQ.DLQ` and the individual `ActiveMQ.DLQ.Queue.*` queues. Messages can be read, moved or deleted there after a preview. A queue with another prefix is not recognised as a dead letter queue.
+- **Split-brain** is raised when both brokers of a pair serve.
 
 ![The Overview of an Artemis cluster with one node down: at least 79,896 messages waiting, read from 5 of 6 nodes, the backlog of each live node, the standby that gives no answer, and the three queues that need someone.](/blog/2026-12-activemq-classic-dashboard/overview-light.webp)
 
-On the estate [Dashboard](/guide/dashboard), the Classic cluster is one line beside the others, with what arrives, waits and leaves drawn on the same scale. The Dashboard is read from what Rahdar already stored, so opening it sends no request to a broker.
+The picture shows an Artemis cluster. A Classic cluster opens on the same page.
 
-## Messages, dead letters and search {#messages-dead-letters-and-search}
+Rahdar supports Classic from 5.18, needs Jolokia on every node, and needs PostgreSQL for itself. For one broker that you look at now and then, the web console that comes with ActiveMQ is enough. The [ActiveMQ Classic guide](/guide/activemq) says what works and what does not, and how to [move a queue to Artemis](/guide/message-transfer).
 
-Destinations and durable subscriptions, browsing, sending, moving, copying and deleting messages, dead letters, bulk work across queues and transfers all work on Classic, each with a preview and an audit entry.
-
-Classic browses from the head of a queue up to its `maxBrowsePageSize`. When a queue is longer, the page says it shows a window and names the setting, and the total stays exact.
-
-Classic queues are searched with the rest of the estate in [Message search](/guide/message-search). Classic filters by selector (priority, time, headers, application properties) and cannot see the body, so a condition on the body is a scan of what a browse returns. A queue longer than that says so and suggests capture. [Capture](/guide/message-capture) on Classic needs the broker to mirror queues to topics (`useMirroredQueues="true"`); when the mirror topic is missing, Rahdar refuses and shows the exact `activemq.xml` to add.
-
-![Message search across every cluster: one query over everything named orders, what each cluster answered, the matches over time in a colour for each cluster, and the messages of Artemis and Kafka in one list with their text.](/blog/2026-12-activemq-classic-dashboard/message-search-light.webp)
-
-## Moving a backlog to Artemis {#moving-a-backlog-to-artemis}
-
-If you are migrating, a Classic queue can be transferred to an Artemis queue on another cluster. The preview gives the exact count and the projected bytes and checks that the target will accept them. The run moves the messages in batches, reports each message's outcome, can be stopped and resumed, and leaves the Classic queue empty when it moves everything. See [Message transfer](/guide/message-transfer).
-
-## Limits, honestly {#limits-honestly}
-
-- Supported releases are ActiveMQ Classic 5.18 and later; CI tests 5.18.7 and 6.4.0 ([supported versions](/guide/supported-versions)).
-- Jolokia must be reachable on every node.
-- What Classic cannot do is not shown, and the cluster's **Supported features** lists it with the reason: expiring messages by hand, resetting counters, queue settings, taps, routing, request-reply, broker configuration and the setup review.
-- Rahdar needs PostgreSQL next to it. The built-in console needs nothing.
-
-If you only ever look at one broker, the console that ships with it is fine. Rahdar earns its place with a pair, with several clusters, or with several brokers of different kinds.
-
-## Try it {#try-it}
-
-Start Rahdar from the [quickstart](/guide/quickstart) and choose ActiveMQ Classic under **Clusters → Register cluster**. Rahdar is open source under Apache-2.0; the code is on [GitHub](https://github.com/sudoitir/rahdar).
+For what other brokers do with a message that keeps failing, see [how dead letter queues differ](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis).

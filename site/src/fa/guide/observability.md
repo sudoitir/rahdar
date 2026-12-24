@@ -112,3 +112,9 @@ scrape_configs:
 - `rahdar_job_seconds` برچسب `error` را می‌گیرد (برابر `none` وقتی اجرا موفق بوده است).
 
 داشبورد و قوانینی که همراه نسخه می‌آیند از نام‌های جدید استفاده می‌کنند.
+
+## نوشته‌های مرتبط {#related-posts}
+
+- [داشبورد Kafka](/fa/blog/2026-12-kafka-dashboard): عددهایی که کنار متریک‌های خودتان ارزش دیدن دارند.
+- [consumer lag در Kafka](/fa/blog/2026-12-kafka-consumer-lag-is-an-estimate): در حال رشد، ثابت یا نامتوازن، و معنی هرکدام.
+- [درس‌هایی از ساخت یک کنسول broker](/fa/blog/2026-12-lessons-building-a-broker-neutral-console): چطور از brokerهای زیاد بخوانیم بدون اینکه بارشان زیاد شود.

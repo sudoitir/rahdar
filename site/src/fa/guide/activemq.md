@@ -46,4 +46,4 @@ Rahdar در هر نمونه‌برداری از همه‌ی گره‌ها می�
 
 ## نوشته‌های مرتبط {#related-posts}
 
-- [داشبورد ActiveMQ Classic](/fa/blog/2026-12-activemq-classic-dashboard): روی یک broker یا جفت shared-store چه چیزی را ببینیم.
+- [داشبورد ActiveMQ Classic](/fa/blog/2026-12-activemq-classic-dashboard): چطور ۱۲ پیام مرده store را پر کرد و کدام عددها زودتر خبر می‌دهند.

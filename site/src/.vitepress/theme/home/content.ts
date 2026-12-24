@@ -155,6 +155,7 @@ export const footer = {
     { text: 'Releases', href: 'https://github.com/sudoitir/rahdar/releases' },
     { text: 'Verify releases', href: '/guide/verify-releases' },
     { text: 'Licence (Apache-2.0)', href: 'https://github.com/sudoitir/rahdar/blob/main/LICENSE' },
+    { text: 'Privacy', href: '/privacy' },
   ],
   marks: [
     'Apache Kafka, Apache ActiveMQ and Apache ActiveMQ Artemis are trademarks of the Apache Software Foundation. ' + NAME + ' is an independent project. It is not produced by, endorsed by, or affiliated with the Apache Software Foundation. References to “Kafka”, “ActiveMQ” and “Artemis” in this project describe the brokers that ' + NAME + ' manages, as nominative use under trademark law.',

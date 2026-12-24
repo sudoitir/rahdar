@@ -67,3 +67,10 @@ A description belongs to the name on that cluster. It stays when the topic or qu
 ## For the API and the assistant
 
 `GET /api/v1/estate/overview` returns the whole page in one bounded response. `GET /api/v1/estate/find?q=…` is the search, and `GET /api/v1/estate/catalog` the Catalog. The assistant reads the same overview through the `estate_overview` tool. See [the API](./api.md) and [the assistant](./mcp.md).
+
+## Related posts
+
+- [Kafka consumer lag](/blog/2026-12-kafka-consumer-lag-is-an-estimate): what it measures, and why it carries a ≈.
+- [Kafka dashboard](/blog/2026-12-kafka-dashboard): what to watch, and what Kafka cannot tell you.
+- [ActiveMQ Artemis dashboard](/blog/2026-12-artemis-dashboard): live, backup and split brain.
+- [ActiveMQ Classic dashboard](/blog/2026-12-activemq-classic-dashboard): how a few dead letters fill a store.

@@ -45,6 +45,39 @@ Rahdar 是我们开发的，所以请把本页当作有出处的观点来读。�
 
 完整比较：[RabbitMQ 管理界面与 Rahdar](/zh/blog/2026-12-rabbitmq-management-ui-alternative)。
 
+## ActiveMQ 和 Artemis 自带的控制台 {#the-activemq-and-artemis-consoles}
+
+ActiveMQ Classic 的每个 broker 都有一个 web 控制台，Artemis 的每个 broker 也有一个管理控制台。它们都只显示你打开的那个 broker；如果只有一个 broker，这就够了。
+
+有了主备对，就需要同时知道两边的情况：谁在提供服务，备用节点是否已经接管，是否两个都是 live。Rahdar 每次读取都会询问每个节点，并把一对节点放在一起显示，[Artemis](/zh/guide/artemis) 和 [ActiveMQ Classic](/zh/guide/activemq) 都是如此。
+
+## 同时运行多种系统时 {#more-than-one-system}
+
+一个 [Dashboard](/zh/guide/dashboard) 用一行显示一个集群，并使用该系统自己的术语：消费组还是消费组，仲裁队列还是仲裁队列。健康状况、积压、告警、访问权限和审计日志，在所有系统上用法相同。
+
+这并不意味着各系统能力相同。只有 Kafka 能重置 offset，只有 Artemis 能修改 broker 配置。完整列表见[各系统的功能](/zh/guide/supported-versions#features-by-system)。如果还在选 broker，可以看 [Kafka、RabbitMQ、ActiveMQ 对比](/zh/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate)。
+
+## 在控制台里修改生产环境时 {#changing-production}
+
+在 Rahdar 里，清空队列、重置 offset 或删除 topic 都走同样的步骤：
+
+1. 预览说明会影响什么，以及这个数字有多精确。
+2. 按住按钮确认。
+3. 如果你的[审批策略](/zh/guide/approvals)涵盖这项变更，由第二个人决定。
+4. 如果预览时读到的状态已经变了，变更会被拒绝，需要重新预览。
+5. 审计日志在调用 broker 之前写入请求，之后写入结果。
+
+[助手](/zh/guide/mcp)也走同样的步骤，它使用的密钥权限不会超过密钥所有者。
+
+## Rahdar 需要什么，不做什么 {#what-it-needs}
+
+- 它需要 PostgreSQL 来保存用户、设置、历史数据和审计日志。如果这些你都不需要，不带数据库的控制台运维起来更省事。
+- 它不支持 ksqlDB，schema registry 也只支持兼容 Confluent 的。
+- 它不安装 broker，也不创建 RabbitMQ 用户。
+- 在开启[捕获](/zh/guide/message-search#capture-per-system)之前，它不显示 RabbitMQ 经典队列和仲裁队列里的消息，因为 RabbitMQ 只会把这些消息交给消费者。
+- 它保存指标历史，但不能代替 Prometheus 和 Grafana 做长期存储。
+- 低于[支持版本](/zh/guide/supported-versions)的集群会被拒绝。
+
 ## 与现有控制台并行试用 {#try-it-beside-yours}
 
 Rahdar 可以查看你现有控制台所连接的同一批集群。[一条命令](/zh/guide/quickstart#try-it)就能带着示例 broker 启动它，你也可以在其中注册自己的 broker。
