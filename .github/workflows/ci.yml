@@ -90,6 +90,8 @@ jobs:
               - 'deploy/compose/**'
               # The chart the image is installed and upgraded with.
               - 'deploy/helm/**'
+              - 'scripts/backup.sh'
+              - 'scripts/restore*.sh'
               - 'site/src/public/try.yaml'
             # The one-command sample of the site.
             sample:
@@ -528,6 +530,9 @@ jobs:
           .github/ci/chart-e2e.sh
         env:
           IMAGE: rahdar:ci
+      # A backup restored into an empty stack, with the wrong key first, and the steps for a key that is lost.
+      - name: Restore a backup on this image
+        run: scripts/restore-e2e.sh rahdar:ci
       # Grype, pinned by digest like actionlint (ADR-0139). The first run reports every finding,
       # fixed or not; the second fails on a fixable high or critical and names the fixed version.
       - name: Scan the image

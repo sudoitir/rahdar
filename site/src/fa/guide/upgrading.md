@@ -23,9 +23,10 @@ description: "تغییرات را بخوانید، پشتیبان بگیرید،
 schema هنگام شروع به جلو مهاجرت می‌کند و خودکار به عقب برنمی‌گردد. اول یک dump بگیرید:
 
 ```bash
-docker compose -f deploy/compose/compose.prod.yaml --env-file .env exec postgres \
-  pg_dump -U rahdar -Fc rahdar > rahdar-$(date +%Y%m%d).dump
+scripts/backup.sh deploy/compose/compose.prod.yaml .env
 ```
+
+در [پشتیبان‌گیری و بازیابی](./backup.md) ببینید چه چیز دیگری را نگه دارید و چگونه آن را برگردانید.
 
 روی یک [PostgreSQL بیرونی](/reference/external-database)، پشتیبان‌گیری معمول خودتان را انجام دهید.
 

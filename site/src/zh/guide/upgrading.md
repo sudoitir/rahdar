@@ -23,9 +23,10 @@ description: "先阅读变更、做好备份，再把 compose、高可用或 jar
 启动时 schema 只会向前迁移，不会自动回滚。先导出一份：
 
 ```bash
-docker compose -f deploy/compose/compose.prod.yaml --env-file .env exec postgres \
-  pg_dump -U rahdar -Fc rahdar > rahdar-$(date +%Y%m%d).dump
+scripts/backup.sh deploy/compose/compose.prod.yaml .env
 ```
+
+还需要保留什么以及如何恢复，见[备份与恢复](./backup.md)。
 
 如果使用[外部 PostgreSQL](/reference/external-database)，请用你平常的备份方式。
 

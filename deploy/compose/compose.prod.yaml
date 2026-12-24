@@ -55,6 +55,8 @@ services:
       RAHDAR_DB_PASSWORD: ${DB_PASSWORD}
       # Key for every stored secret (ADR-0132): base64 of 32 bytes, or `1=<b64>,2=<b64>` for rotation.
       RAHDAR_SECRET_KEY: ${SECRET_KEY:?}
+      # true starts Rahdar although no stored secret opens, for when the key is lost for good (site/src/guide/backup.md).
+      RAHDAR_SECRETS_START_WITHOUT_STORED: ${SECRETS_START_WITHOUT_STORED:-false}
       # The broker role Rahdar's own broker user holds. Required for message capture only:
       # capture queues are restricted to it, and capture is refused until it is set.
       RAHDAR_CAPTURE_BROKER_ROLE: ${CAPTURE_BROKER_ROLE:-}

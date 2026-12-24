@@ -118,6 +118,7 @@ const GUIDE = [
       'alert-delivery',
       'kubernetes',
       'high-availability',
+      'backup',
       'upgrading',
       'observability',
       'diagnostics',
