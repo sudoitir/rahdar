@@ -454,6 +454,31 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         assertThat(store.secrets(id)).isEqualTo(Map.of("password", "pass"));
     }
 
+    /** Another index is another place, although the address stays. */
+    @Test
+    void theRecordOfAChangeSaysAllThatChanged() {
+        UUID id = destinations
+                .create(new Request("elastic", AuditDestinationKind.ELASTIC, false, index("audit"), Map.of("apiKey", TOKEN)))
+                .destination()
+                .id();
+        destinations.update(id, new Request("renamed", AuditDestinationKind.ELASTIC, false, index("elsewhere"), null));
+
+        assertThat(jdbc.queryForMap("SELECT params ->> 'name' AS name, params ->> 'index' AS index,"
+                        + " params -> 'before' ->> 'name' AS name_before, params -> 'before' ->> 'index' AS index_before,"
+                        + " params ->> 'newSecrets' AS secrets"
+                        + " FROM audit_event WHERE action = 'UPDATE_AUDIT_DESTINATION'"))
+                .containsEntry("name", "renamed")
+                .containsEntry("index", "elsewhere")
+                .containsEntry("name_before", "elastic")
+                .containsEntry("index_before", "audit")
+                .containsEntry("secrets", null);
+    }
+
+    private static AuditDestinationSettings index(String index) {
+        return new AuditDestinationSettings(
+                null, null, null, null, null, "https://10.1.2.3:9200", index, null, null, null);
+    }
+
     @Test
     void aPrivateKeyAmongTheCertificatesIsRefused() {
         AuditDestinationSettings settings = new AuditDestinationSettings(

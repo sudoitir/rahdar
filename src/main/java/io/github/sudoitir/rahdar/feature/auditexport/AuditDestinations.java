@@ -30,6 +30,7 @@ import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
@@ -355,7 +356,7 @@ public class AuditDestinations {
             addresses.requireAllowed("settings", p.settings().target());
             chain.turnOnForDestination();
             AuditEvent event =
-                    begin("CREATE_AUDIT_DESTINATION", p.name(), recorded(p.kind(), p.enabled(), p.settings(), secrets));
+                    begin("CREATE_AUDIT_DESTINATION", p.name(), recorded(p.name(), p.kind(), p.enabled(), p.settings(), secrets));
             UUID id = run(event, () -> {
                 ChainState state = chainStore.lock();
                 if (!state.running()) {
@@ -379,10 +380,10 @@ public class AuditDestinations {
         return gate.run(Operation.of(p), () -> {
             Map<String, String> given = p.secrets() == null ? Map.of() : unpacked(p.secrets());
             addresses.requireAllowed("settings", p.settings().target());
-            AuditEvent event = begin(
-                    "UPDATE_AUDIT_DESTINATION",
-                    p.before().name(),
-                    recorded(p.before().kind(), p.enabled(), p.settings(), given));
+            Map<String, Object> params =
+                    recorded(p.name(), p.before().kind(), p.enabled(), p.settings(), given);
+            params.put("before", recorded(p.before()));
+            AuditEvent event = begin("UPDATE_AUDIT_DESTINATION", p.before().name(), params);
             return run(event, () -> {
                 AuditDestination before = requireUnchanged(p.id(), p.before());
                 requireNameFree(p.name(), p.id());
@@ -405,7 +406,7 @@ public class AuditDestinations {
             AuditEvent event = begin(
                     "DELETE_AUDIT_DESTINATION",
                     p.before().name(),
-                    recorded(p.before().kind(), p.before().enabled(), p.before().settings(), Map.of()));
+                    recorded(p.before()));
             return run(event, () -> {
                 requireUnchanged(p.id(), p.before());
                 store.delete(p.id());
@@ -658,17 +659,33 @@ public class AuditDestinations {
         return audit.begin(actors.resolve(), action, TARGET_TYPE, name, null, null, params, false);
     }
 
+    private static Map<String, Object> recorded(Facts facts) {
+        return recorded(facts.name(), facts.kind(), facts.enabled(), facts.settings(), Map.of());
+    }
+
+    /** All that an approver is shown. */
     private static Map<String, Object> recorded(
+            String name,
             AuditDestinationKind kind,
             boolean enabled,
             AuditDestinationSettings settings,
             Map<String, String> secrets) {
         Map<String, Object> params = new LinkedHashMap<>();
+        params.put("name", name);
         params.put("kind", kind.name());
         params.put("enabled", enabled);
         params.put("address", settings.shownAddress());
+        params.put("facility", settings.facility());
+        params.put("structuredDataId", settings.structuredDataId());
+        params.put("hostname", settings.hostname());
+        params.put("index", settings.index());
+        params.put("username", settings.username());
+        params.put("sourceType", settings.sourceType());
+        params.values().removeIf(Objects::isNull);
         params.put("certificates", settings.certificates());
-        params.put("newSecrets", List.copyOf(secrets.keySet()));
+        if (!secrets.isEmpty()) {
+            params.put("newSecrets", List.copyOf(secrets.keySet()));
+        }
         return params;
     }
 }
