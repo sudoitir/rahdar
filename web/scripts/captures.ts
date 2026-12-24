@@ -88,6 +88,18 @@ const stopping = (
   },
 });
 
+/** The actions of the plugin that hands its audit records over. */
+const handingOver = (name: string, more?: (page: Page) => Promise<unknown>): State => ({
+  screens: ['approval-plugin'],
+  case: name,
+  window: { width: 1280, height: 800 },
+  act: async (page) => {
+    await page.getByRole('tab', { name: 'Actions' }).click();
+    await page.getByRole('heading', { name: 'Audit records' }).waitFor();
+    await more?.(page);
+  },
+});
+
 /** Scrolls until this heading stands under the header. */
 const headed = (page: Page, name: string) =>
   page.getByRole('heading', { name, exact: true }).evaluate((el) => {
@@ -276,6 +288,15 @@ const STATES: Record<string, State> = {
     more: (page) => page.getByRole('button', { name: /^Show all/ }).click(),
   }),
   many200: stopping('Uninstall', 'many', { zoom: 2 }),
+  // A plugin that keeps the audit trail: its hand-over, and what stopping it leads to.
+  'audit-start': handingOver('audit-start'),
+  'audit-behind': handingOver('audit-behind'),
+  'audit-done': handingOver('audit-done'),
+  'audit-give-up': handingOver('audit-behind', (page) => page.getByRole('button', { name: 'Give up…' }).click()),
+  'audit-switch': stopping('Disable', 'audit-switch'),
+  'audit-switch200': stopping('Disable', 'audit-switch', { zoom: 2 }),
+  'audit-switch-behind': stopping('Disable', 'audit-behind'),
+  'audit-holds': stopping('Uninstall', 'audit-holds'),
 };
 
 /** Every picture there is, by the name of its file. */

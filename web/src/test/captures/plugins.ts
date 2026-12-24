@@ -155,6 +155,79 @@ function removal(state: string): S['PluginApprovalsView'] {
   }
 }
 
+const AUDIT: S['AuditOutlook'] = {
+  pluginId: DECIDING_PLUGIN,
+  effect: 'SWITCH',
+  running: true,
+  startedAt: AT,
+  chainEntries: 1_842_330,
+  copied: 1_842_330,
+  bytes: 1_610_612_736,
+  activeHolds: 2,
+  destinations: [
+    {
+      id: '0198c1a0-0000-7000-8000-000000000301',
+      name: 'Splunk, production',
+      address: 'splunk.eu-west.example:8088',
+      paused: false,
+      pausedBecause: null,
+      waiting: 0,
+      lost: 0,
+    },
+    {
+      id: '0198c1a0-0000-7000-8000-000000000302',
+      name: 'Local forwarder',
+      address: '127.0.0.1:6514',
+      paused: true,
+      pausedBecause: 'It is this machine, which records are never sent to.',
+      waiting: 118,
+      lost: 0,
+    },
+  ],
+  replaces: null,
+  gains: [
+    { roleId: 'r-sec', role: 'Security', permission: 'audit:forward', because: 'acme-gate:destinations' },
+    { roleId: 'r-sec', role: 'Security', permission: 'audit:hold', because: 'acme-gate:holds' },
+  ],
+  losses: [{ holder: 'log-export', token: true, permissions: ['acme-gate:destinations'] }],
+  policies: [{ policyId: 'p1', policy: 'Destructive changes in production', added: ['audit-destination.delete'] }],
+  policiesElsewhere: null,
+  alertChannels: ['on-call'],
+  notCarried: ['Its monthly report'],
+  obstacles: [],
+  follows: 'x',
+  needsConfirmation: true,
+};
+
+/** A plugin that keeps the audit trail, before, during and after it hands over. */
+function auditAfter(state: string): S['AuditOutlook'] {
+  switch (state) {
+    case 'audit-behind':
+      return {
+        ...AUDIT,
+        copied: 1_204_500,
+        obstacles: [
+          { code: 'not-copied-yet', message: "637,830 entries of the plugin's chain are still to be copied." },
+        ],
+      };
+    case 'audit-holds':
+      return { ...AUDIT, effect: 'KEEP_HOLDS', running: false, activeHolds: null, alertChannels: [], notCarried: [] };
+    default:
+      return AUDIT;
+  }
+}
+
+function handOver(state: string): S['AuditHandOverView'] {
+  const startedAt = state === 'audit-start' ? null : AT;
+  const done = state === 'audit-done';
+  return {
+    pluginId: DECIDING_PLUGIN,
+    startedAt,
+    doneAt: done ? NOW_ISO : null,
+    outlook: done ? null : { ...auditAfter(state), startedAt },
+  };
+}
+
 /** The answer in `state`, or `undefined` for what is not about the plugin. */
 export function pluginsAnswer(state: string, method: string, url: URL): unknown {
   const path = url.pathname.replace('/api/v1', '');
@@ -169,7 +242,16 @@ export function pluginsAnswer(state: string, method: string, url: URL): unknown 
     case '/admin/plugins':
       return PLUGINS;
     case `/admin/plugins/${DECIDING_PLUGIN}/removal`:
-      return state === 'reading' ? NEVER : ({ approvals: removal(state) } satisfies S['PluginRemovalView']);
+      if (state === 'reading') return NEVER;
+      return (
+        state.startsWith('audit-')
+          ? { approvals: null, audit: auditAfter(state) }
+          : { approvals: removal(state), audit: null }
+      ) satisfies S['PluginRemovalView'];
+    case '/audit-hand-overs': {
+      const data = state.startsWith('audit-') ? [handOver(state)] : [];
+      return { data, page: 1, pageSize: 50, count: data.length, hasNext: false };
+    }
     case `/admin/plugins/${DECIDING_PLUGIN}/history`:
       return { data: [], page: 1, pageSize: 50, count: 0, hasNext: false };
     case '/gate/status':
