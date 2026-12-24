@@ -43,9 +43,13 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.concurrent.DelegatingSecurityContextRunnable;
+import org.springframework.security.core.context.SecurityContext;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * Destinations over the real chain: what they get, in which order, and what happens to what they do not take. This context
@@ -284,6 +288,8 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                 () -> destinations.update(id, splunk("other", "https://10.1.2.3", TOKEN)),
                 () -> destinations.delete(id),
                 () -> destinations.skip(id, 1),
+                () -> destinations.previewResend(id, Instant.EPOCH),
+                () -> destinations.resend(id, Instant.EPOCH),
                 () -> destinations.test(id))) {
             assertThatThrownBy(call).isInstanceOf(AccessDeniedException.class);
         }
@@ -591,6 +597,170 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                 .isEqualTo(Long.toString(bad));
         assertThat(user.recorded()).contains("audit-destination.skip SUCCEEDED");
         assertProblem(() -> destinations.skip(id, bad), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
+    }
+
+    /** The receiver it has now never saw that entry, so nobody may leave it out. */
+    @Test
+    void whatTheReceiverBeforeRefusedIsForgottenWhenItChanges() throws Exception {
+        UUID id = created();
+        List<Long> waiting = waiting(id, 1);
+        receiver.refuses = _ -> true;
+        run(id);
+        run(id);
+        assertThat(status(id).refusedEntry()).isEqualTo(waiting.getFirst());
+
+        destinations.update(id, splunk("splunk", "https://10.1.2.4:8088", "another-token"));
+
+        assertThat(status(id).refusedEntry()).isNull();
+        assertProblem(() -> destinations.skip(id, waiting.getFirst()), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
+        assertThat(status(id).delivery())
+                .hasValueSatisfying(
+                        d -> assertThat(d.failures()).as("still behind").isEqualTo(2));
+
+        SecurityContext somebody = SecurityContextHolder.getContext();
+        receiver.refuses = _ -> {
+            // It is changed again while the one before answers.
+            new DelegatingSecurityContextRunnable(
+                            () -> destinations.update(id, splunk("splunk", "https://10.1.2.5:8088", "a-third-token")),
+                            somebody)
+                    .run();
+            return true;
+        };
+        run(id);
+        assertThat(status(id).refusedEntry()).isNull();
+    }
+
+    // ---- sending again ---------------------------------------------------------------------------------
+
+    /** Delivers {@code records} records that are one day apart, the last one today, and returns their numbers. */
+    private List<Long> delivered(UUID id, int records) throws InterruptedException {
+        List<Long> numbers = waiting(id, records);
+        run(id);
+        receiver.got.clear();
+        long last = numbers.getLast();
+        jdbc.update("UPDATE audit_chain_entry SET ts = now() - make_interval(days => (? - seq)::int)", last);
+        return numbers;
+    }
+
+    private static Instant daysAgo(int days) {
+        return Instant.now().minusSeconds(days * 86_400L + 3600);
+    }
+
+    @Test
+    void whatWasWrittenSinceATimeIsSentAgainWithItsNumbersAndThenItGoesOn() throws Exception {
+        UUID id = created();
+        List<Long> numbers = delivered(id, 5);
+        Instant deliveredAt = status(id).delivery().orElseThrow().deliveredAt();
+        AuditDestinations.Resend preview = destinations.previewResend(id, daysAgo(2));
+        assertThat(preview.firstEntry()).isEqualTo(numbers.get(2));
+        assertThat(preview.entries()).isEqualTo(3);
+        assertThat(preview.complete()).isTrue();
+        assertThat(destination(id).cursor()).as("a preview changes nothing").isEqualTo(numbers.getLast());
+
+        Status after = destinations.resend(id, daysAgo(2));
+
+        assertThat(after.destination().cursor()).isEqualTo(numbers.get(1));
+        assertThat(after.delivery()).hasValueSatisfying(d -> {
+            assertThat(d.deliveredAt()).as("nothing was delivered by that").isEqualTo(deliveredAt);
+            assertThat(d.waitingSince()).isNotNull();
+        });
+        List<Long> all = waiting(id, 1);
+        run(id);
+        assertThat(receiver.numbers()).containsExactlyElementsOf(all).startsWith(numbers.get(2), numbers.get(3));
+        assertThat(destination(id).cursor()).isEqualTo(chainStore.state().headSeq());
+        assertThat(user.recorded()).contains("audit-destination.resend SUCCEEDED");
+        assertThat(jdbc.queryForObject(
+                        "SELECT outcome || ' ' || (params ->> 'entry') FROM audit_event WHERE action = 'RESEND_AUDIT_ENTRIES'",
+                        String.class))
+                .isEqualTo("SUCCESS " + numbers.get(2));
+    }
+
+    @Test
+    void aBatchThatIsOnItsWayThenDoesNotMoveItOn() throws Exception {
+        UUID id = created();
+        List<Long> numbers = delivered(id, 4);
+        List<Long> next = waiting(id, 2);
+        SecurityContext somebody = SecurityContextHolder.getContext();
+        receiver.refuses = e -> {
+            // The first time the batch arrives, somebody asks for older ones.
+            if (receiver.sizes.getLast() == next.size() && destination(id).cursor() == numbers.getLast()) {
+                new DelegatingSecurityContextRunnable(() -> destinations.resend(id, daysAgo(1)), somebody).run();
+            }
+            return false;
+        };
+
+        run(id);
+        assertThat(destination(id).cursor()).isEqualTo(numbers.get(1));
+        receiver.got.clear();
+        receiver.refuses = _ -> false;
+        run(id);
+
+        assertThat(receiver.numbers()).contains(numbers.get(2), numbers.get(3)).containsAll(next);
+    }
+
+    @Test
+    void itOnlyGoesBackAndOnlyAsFarAsTheChain() throws Exception {
+        UUID id = created();
+        List<Long> numbers = delivered(id, 4);
+        assertProblem(
+                () -> destinations.resend(id, Instant.now().plusSeconds(3600)),
+                AuditExportProblems.AUDIT_DESTINATION_NOTHING_TO_RESEND);
+        jdbc.update("UPDATE audit_destination SET cursor_seq = ? WHERE id = ?", numbers.getFirst(), id);
+        assertProblem(
+                () -> destinations.resend(id, daysAgo(1)), AuditExportProblems.AUDIT_DESTINATION_NOTHING_TO_RESEND);
+        jdbc.update("UPDATE audit_destination SET cursor_seq = ? WHERE id = ?", numbers.getLast(), id);
+
+        jdbc.update("UPDATE audit_chain_entry SET ts = ts - interval '40 days' WHERE seq <= ?", numbers.get(1));
+        retention.purgeBatch(daysAgo(30), 10_000);
+        AuditDestinations.Resend preview = destinations.previewResend(id, daysAgo(60));
+
+        assertThat(preview.firstEntry()).isEqualTo(numbers.get(2));
+        assertThat(preview.complete()).as("older ones were removed").isFalse();
+        assertThat(destinations.previewResend(id, daysAgo(0)).complete()).isTrue();
+    }
+
+    @Test
+    void aPreviewIsNotCompleteWhenTheChainBeganLaterThanTheTrail() throws Exception {
+        UUID id = created();
+        delivered(id, 2);
+        assertThat(chainStore.state().firstSeq())
+                .as("nothing was removed from it")
+                .isEqualTo(1);
+
+        jdbc.update("UPDATE audit_chain SET purged_txid = 7, purged_seq = 7");
+        assertThat(destinations.previewResend(id, Instant.EPOCH).complete()).isFalse();
+        jdbc.update("UPDATE audit_chain SET purged_txid = 0, purged_seq = 0");
+        assertThat(destinations.previewResend(id, Instant.EPOCH).complete()).isTrue();
+    }
+
+    /** What was wrong with it, or with its receiver, may be put right. */
+    @Test
+    void anEntryThatWasLeftOutIsSentAgainToo() throws Exception {
+        UUID id = created();
+        List<Long> numbers = delivered(id, 4);
+        jdbc.update("UPDATE audit_destination SET skip_seq = ? WHERE id = ?", numbers.getFirst(), id);
+        destinations.resend(id, daysAgo(1));
+        assertThat(destination(id).skip()).as("not sent again").isEqualTo(numbers.getFirst());
+
+        jdbc.update("UPDATE audit_destination SET skip_seq = ? WHERE id = ?", numbers.get(2), id);
+        jdbc.update("UPDATE audit_destination SET cursor_seq = ? WHERE id = ?", numbers.getLast(), id);
+        assertThat(destinations.previewResend(id, daysAgo(1)).firstEntry()).isEqualTo(numbers.get(2));
+        destinations.resend(id, daysAgo(1));
+        run(id);
+
+        assertThat(receiver.numbers()).startsWith(numbers.get(2), numbers.get(3));
+    }
+
+    /** Without an index for the time, all entries before it are read. */
+    @Test
+    void lookingForATimeInALongChainMayTakeLongerThanOtherQuestions() {
+        TransactionTemplate shared = new TransactionTemplate(new DataSourceTransactionManager(jdbc.getDataSource()));
+        String limit = shared.execute(_ -> {
+            jdbc.execute("SET LOCAL statement_timeout = 1000");
+            chainStore.firstSince(Instant.now());
+            return jdbc.queryForObject("SHOW statement_timeout", String.class);
+        });
+        assertThat(limit).isEqualTo("10min");
     }
 
     /** A receiver that is not well, or does not know the credentials, refuses good entries, one by one too. */
