@@ -33,6 +33,7 @@ export function DepthChart({
   from,
   to,
   syncId,
+  mark,
   total = false,
 }: Readonly<{
   series: MetricSeries | undefined;
@@ -40,6 +41,8 @@ export function DepthChart({
   from: number;
   to: number;
   syncId: string;
+  /** An instant to draw a line at, such as the start of an alert. */
+  mark?: number;
   total?: boolean;
 }>) {
   // Axis ticks and tooltips are formatted in the display zone (`app/timezone.ts`).
@@ -65,6 +68,7 @@ export function DepthChart({
       xAxisProps={timeAxisProps(range, from, to)}
       yAxisProps={yAxisProps()}
       gridProps={gridProps()}
+      referenceLines={mark === undefined ? [] : [{ x: mark, color: 'var(--as-warning)' }]}
       tooltipProps={{ labelFormatter: (label) => labelFormatter(range)(Number(label)) }}
       series={
         total

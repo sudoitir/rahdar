@@ -60,6 +60,7 @@ export function ruleColumns({ channelNames, controls }: RuleRows): Column<AlertR
     { id: 'for', header: 'For', accessor: (r) => `${r.forSeconds}s`, kind: 'number', priority: 'low' },
     {
       id: 'severity',
+      groupable: true,
       header: 'Severity',
       accessor: (r) => severityTone(r.severity).word,
       cell: (r) => createElement(SeverityBadge, { severity: r.severity }),
@@ -104,6 +105,7 @@ export function firingColumns(zone: string): Column<AlertFiringView>[] {
   return [
     {
       id: 'rule',
+      groupable: true,
       header: 'Rule',
       accessor: (f) => f.ruleName,
       cell: (f) =>
@@ -126,6 +128,7 @@ export function firingColumns(zone: string): Column<AlertFiringView>[] {
     },
     {
       id: 'severity',
+      groupable: true,
       header: 'Severity',
       accessor: (f) => severityTone(f.severity).word,
       cell: (f) => createElement(SeverityBadge, { severity: f.severity }),
@@ -163,6 +166,7 @@ export function estateFiringColumns(
   return [
     {
       id: 'cluster',
+      groupable: true,
       header: 'Cluster',
       accessor: (f) => (f.clusterId ? (clusterNames.get(f.clusterId) ?? f.clusterId) : 'Installation'),
       cell: (f) =>

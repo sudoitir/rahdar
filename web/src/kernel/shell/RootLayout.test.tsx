@@ -24,7 +24,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => {
     ...(await importOriginal<typeof import('@tanstack/react-router')>()),
     useParams: () => (place.clusterId ? { clusterId: place.clusterId } : {}),
     useNavigate: () => navigate,
-    useLocation: () => ({ pathname: place.pathname, search: {} }),
+    useLocation: () => ({ pathname: place.pathname, search: {}, state: {} }),
     Outlet: () => <PageHeader title="Page" />,
     Link: ({
       to,

@@ -1,3 +1,4 @@
+import { paged } from '../../kernel/api/paging.ts';
 import type { components } from '../../kernel/api/schema.d.ts';
 import { resourcePath } from '../../kernel/api/resourceId.ts';
 import { accessFor } from '../accessSummary.ts';
@@ -170,6 +171,8 @@ export function answer(url: URL): unknown {
       return accessFor(GRANTS, url.searchParams.get('clusterId'));
     case '/manifest':
       return manifestView();
+    case '/views':
+      return paged([]);
     case '/me/preferences':
       return { userId: ME.id, values: {} } satisfies S['PreferencesView'];
     case '/gate/status':

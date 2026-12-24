@@ -99,6 +99,7 @@ class StoreCoverageTest extends PostgresIntegrationTest {
             Map.entry("user_preference", "configuration: capped at 500 keys a person, and removed with its user"),
             Map.entry("user_group", "configuration: replaced at every sign-in, removed with its user"),
             Map.entry("team", "configuration"),
+            Map.entry("saved_view", "configuration: capped at 200 a person, and removed with its owner"),
             Map.entry("team_pattern", "configuration: removed with its team or its cluster"),
             Map.entry("team_member", "configuration: removed with its team or its user"),
             Map.entry("team_share", "configuration: removed with either team or its cluster"),

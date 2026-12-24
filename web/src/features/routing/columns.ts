@@ -43,6 +43,7 @@ export function routeColumns(clusterId: string): Column<RouteView>[] {
     },
     {
       id: 'state',
+      groupable: true,
       header: 'State',
       accessor: (r) => routeState(r),
       cell: (r) => createElement(RouteState, { route: r }),

@@ -57,7 +57,14 @@ function actionColumn<T>(label: string, render: (row: T) => ReactNode): Column<T
 
 /** The node a row came from: never hidden, so a row is always attributable. */
 function nodeColumn<T extends { nodeName: string }>(): Column<T> {
-  return { id: 'node', header: 'Node', accessor: (r) => r.nodeName, kind: 'identifier', priority: 'essential' };
+  return {
+    id: 'node',
+    groupable: true,
+    header: 'Node',
+    accessor: (r) => r.nodeName,
+    kind: 'identifier',
+    priority: 'essential',
+  };
 }
 
 /** How an destination delivers, as an operator reads it. */
@@ -82,6 +89,7 @@ export const resourceColumns = {
       ? [
           {
             id: 'vhost',
+            groupable: true,
             header: 'Virtual host',
             accessor: (r: DestinationView) => virtualHostOf(r.id),
             kind: 'identifier' as const,
@@ -95,6 +103,7 @@ export const resourceColumns = {
     ...(oneKind ? [] : [kindColumn<DestinationView>()]),
     {
       id: 'owner',
+      groupable: true,
       header: 'Owner',
       description: 'The team whose patterns own this destination',
       accessor: (r) => r.ownerTeam?.name ?? '',
@@ -107,6 +116,7 @@ export const resourceColumns = {
     },
     {
       id: 'delivery',
+      groupable: true,
       header: 'Delivery',
       description: 'To one consumer, to every subscription, or both',
       accessor: (r) => r.delivery.map((mode) => DELIVERY[mode]).join(', ') || '—',
@@ -128,6 +138,7 @@ export const resourceColumns = {
   consumers: ({ clusterId, fetchedAt }: ColumnDeps): Column<ConsumerView>[] => [
     {
       id: 'subscription',
+      groupable: true,
       header: 'Subscription',
       accessor: (r) => nameOf(r.subscription),
       cell: (r) => linked('subscription', r.subscription),
@@ -137,6 +148,7 @@ export const resourceColumns = {
     },
     {
       id: 'destination',
+      groupable: true,
       header: 'Destination',
       accessor: (r) => nameOf(r.destination),
       cell: (r) => linked('destination', r.destination),
@@ -144,7 +156,14 @@ export const resourceColumns = {
       priority: 'high',
     },
     kindColumn<ConsumerView>(),
-    { id: 'protocol', header: 'Protocol', accessor: (r) => r.protocol ?? '', kind: 'status', priority: 'low' },
+    {
+      id: 'protocol',
+      groupable: true,
+      header: 'Protocol',
+      accessor: (r) => r.protocol ?? '',
+      kind: 'status',
+      priority: 'low',
+    },
     { id: 'delivered', header: 'Delivered', accessor: (r) => r.messagesDelivered, kind: 'number', priority: 'high' },
     { id: 'acked', header: 'Acked', accessor: (r) => r.messagesAcknowledged, kind: 'number', priority: 'low' },
     {
@@ -178,7 +197,7 @@ export const resourceColumns = {
       sortKey: 'channel',
     },
     kindColumn<ChannelView>(),
-    { id: 'user', header: 'User', accessor: (r) => r.user ?? '', kind: 'text', priority: 'high' },
+    { id: 'user', groupable: true, header: 'User', accessor: (r) => r.user ?? '', kind: 'text', priority: 'high' },
     {
       id: 'conn',
       header: 'Connection',
@@ -212,7 +231,14 @@ export const resourceColumns = {
       sortKey: 'remote',
     },
     kindColumn<ConnectionView>(),
-    { id: 'protocol', header: 'Protocol', accessor: (r) => r.protocol ?? '', kind: 'status', priority: 'low' },
+    {
+      id: 'protocol',
+      groupable: true,
+      header: 'Protocol',
+      accessor: (r) => r.protocol ?? '',
+      kind: 'status',
+      priority: 'low',
+    },
     { id: 'client', header: 'Client id', accessor: (r) => r.clientId ?? '', kind: 'identifier', priority: 'high' },
     { id: 'channels', header: 'Channels', accessor: (r) => r.channelCount, kind: 'number', priority: 'high' },
     nodeColumn<ConnectionView>(),
@@ -231,6 +257,7 @@ export const resourceColumns = {
   producers: (): Column<ProducerView>[] => [
     {
       id: 'destination',
+      groupable: true,
       header: 'Destination',
       accessor: (r) => nameOf(r.destination),
       cell: (r) => linked('destination', r.destination),
@@ -240,7 +267,14 @@ export const resourceColumns = {
     },
     kindColumn<ProducerView>(),
     { id: 'client', header: 'Client', accessor: (r) => r.clientId ?? '', kind: 'text', priority: 'high' },
-    { id: 'protocol', header: 'Protocol', accessor: (r) => r.protocol ?? '', kind: 'status', priority: 'low' },
+    {
+      id: 'protocol',
+      groupable: true,
+      header: 'Protocol',
+      accessor: (r) => r.protocol ?? '',
+      kind: 'status',
+      priority: 'low',
+    },
     { id: 'sent', header: 'Sent', accessor: (r) => r.messagesSent, kind: 'number', priority: 'high' },
     nodeColumn<ProducerView>(),
   ],

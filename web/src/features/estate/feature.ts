@@ -59,6 +59,7 @@ export const estateFeature = defineFeature({
       label: 'Subscriptions',
       icon: IconListDetails,
       path: 'subscriptions',
+      keeps: ['q', 'cluster', 'sort'],
       hotkey: 's',
     },
     {
@@ -67,6 +68,7 @@ export const estateFeature = defineFeature({
       label: 'Catalog',
       icon: IconBook2,
       path: 'catalog',
+      keeps: ['q', 'cluster', 'sort', 'type', 'tag', 'owner'],
     },
     {
       group: 'overview',
