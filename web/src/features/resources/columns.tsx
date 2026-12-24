@@ -12,6 +12,8 @@ export interface ColumnDeps {
   clusterId: string;
   /** When the rows on screen were fetched, in epoch ms. A close depends on it. */
   fetchedAt: number | null;
+  /** Closing is refused to the viewer here, so each row's control has its "Why?" beside it. */
+  closeBlocked?: boolean;
   /** The id of the cluster's system, for the columns only one system has. */
   system?: string;
   /** Every destination of the cluster is of one kind, which the page's title and description name: no Kind column. */
@@ -42,7 +44,7 @@ function linked(
  * selection or a detail pane. The action names itself; the header does not. `label` is the text of
  * the control, which is what the column is sized by.
  */
-function actionColumn<T>(label: string, render: (row: T) => ReactNode): Column<T> {
+function actionColumn<T>(label: string, blocked: boolean | undefined, render: (row: T) => ReactNode): Column<T> {
   return {
     id: 'action',
     header: 'Action',
@@ -50,8 +52,8 @@ function actionColumn<T>(label: string, render: (row: T) => ReactNode): Column<T
     cell: render,
     kind: 'status',
     priority: 'high',
-    // The control has padding of its own beyond its label.
-    min: label.length + 4,
+    // The control has padding of its own beyond its label, and room for the "Why?" beside it where it is blocked.
+    min: label.length + (blocked ? 13 : 4),
   };
 }
 
@@ -67,7 +69,7 @@ function nodeColumn<T extends { nodeName: string }>(): Column<T> {
   };
 }
 
-/** How an destination delivers, as an operator reads it. */
+/** How a destination delivers, as an operator reads it. */
 const DELIVERY: Record<DestinationView['delivery'][number], string> = {
   POINT_TO_POINT: 'Point to point',
   PUBLISH_SUBSCRIBE: 'Publish-subscribe',
@@ -135,7 +137,7 @@ export const resourceColumns = {
     // consumer count, so a button would sit on rows that have none to close.
     nodeColumn<DestinationView>(),
   ],
-  consumers: ({ clusterId, fetchedAt }: ColumnDeps): Column<ConsumerView>[] => [
+  consumers: ({ clusterId, fetchedAt, closeBlocked }: ColumnDeps): Column<ConsumerView>[] => [
     {
       id: 'subscription',
       groupable: true,
@@ -175,7 +177,7 @@ export const resourceColumns = {
       priority: 'high',
     },
     nodeColumn<ConsumerView>(),
-    actionColumn<ConsumerView>('Close', (row) => (
+    actionColumn<ConsumerView>('Close', closeBlocked, (row) => (
       <CloseConnectionAction
         clusterId={clusterId}
         kind="consumer"
@@ -187,7 +189,7 @@ export const resourceColumns = {
       />
     )),
   ],
-  channels: ({ clusterId, fetchedAt }: ColumnDeps): Column<ChannelView>[] => [
+  channels: ({ clusterId, fetchedAt, closeBlocked }: ColumnDeps): Column<ChannelView>[] => [
     {
       id: 'channel',
       header: 'Channel',
@@ -209,7 +211,7 @@ export const resourceColumns = {
     { id: 'consumers', header: 'Consumers', accessor: (r) => r.consumerCount, kind: 'number', priority: 'high' },
     { id: 'producers', header: 'Producers', accessor: (r) => r.producerCount, kind: 'number', priority: 'high' },
     nodeColumn<ChannelView>(),
-    actionColumn<ChannelView>('Close', (row) => (
+    actionColumn<ChannelView>('Close', closeBlocked, (row) => (
       <CloseConnectionAction
         clusterId={clusterId}
         kind="channel"
@@ -221,7 +223,7 @@ export const resourceColumns = {
       />
     )),
   ],
-  connections: ({ clusterId, fetchedAt }: ColumnDeps): Column<ConnectionView>[] => [
+  connections: ({ clusterId, fetchedAt, closeBlocked }: ColumnDeps): Column<ConnectionView>[] => [
     {
       id: 'remote',
       header: 'Remote address',
@@ -242,7 +244,7 @@ export const resourceColumns = {
     { id: 'client', header: 'Client id', accessor: (r) => r.clientId ?? '', kind: 'identifier', priority: 'high' },
     { id: 'channels', header: 'Channels', accessor: (r) => r.channelCount, kind: 'number', priority: 'high' },
     nodeColumn<ConnectionView>(),
-    actionColumn<ConnectionView>('Close', (row) => (
+    actionColumn<ConnectionView>('Close', closeBlocked, (row) => (
       <CloseConnectionAction
         clusterId={clusterId}
         kind="connection"

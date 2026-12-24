@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { delay, http, HttpResponse } from 'msw';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -493,7 +493,13 @@ describe('ClusterOverview', () => {
     expect(within(missing()).getAllByText('Alerts did not answer within 1.5 s.')).toHaveLength(1);
   });
 
-  it('says what alerts withheld and why, once, and never as no alerts', async () => {
+  it('says what alerts withheld and why, once, and never as no alerts, without asking for them', async () => {
+    const asked: string[] = [];
+    const note = ({ request }: { request: Request }) => {
+      if (request.url.includes('/alerts/firing')) asked.push(request.url);
+    };
+    server.events.on('request:start', note);
+    onTestFinished(() => server.events.removeListener('request:start', note));
     const base = overviewOf();
     await open(
       overviewOf({
@@ -529,6 +535,7 @@ describe('ClusterOverview', () => {
 
     expect(within(missing()).getByText('Not shown: Alerts need alert:read on this cluster.')).toBeInTheDocument();
     expect(screen.queryByText('prod is healthy.')).not.toBeInTheDocument();
+    expect(asked.filter((url) => url.includes(`/clusters/${CLUSTER}/`))).toEqual([]);
   });
 
   it('says when the nodes could not be listed, and why', async () => {
