@@ -1,6 +1,14 @@
-import { queryOptions, useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
+import {
+  queryOptions,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  type QueryClient,
+  type UseQueryResult,
+} from '@tanstack/react-query';
 import { requestAll } from '../api/paging.ts';
 import { ApiError, request } from '../api/request.ts';
+import { sendUnsent } from '../preferences/preferences.ts';
 import { clearDismissedNotices } from '../useDismissedNotice.ts';
 import type { components } from '../api/schema.d.ts';
 
@@ -34,6 +42,15 @@ export const accessKeys = {
   of: (clusterId?: string) => ['access', clusterId ?? 'global'] as const,
   resource: (clusterId: string, type: string, name: string) => ['access', 'resource', clusterId, type, name] as const,
 };
+
+/** The account's own preferences; the answer is one account's, so it is dropped with the session. */
+export const preferenceKey = ['me', 'preferences'] as const;
+
+/** Drops what was read for the account that signed in before, so the next one never sees it. */
+function forgetAccount(qc: QueryClient) {
+  qc.removeQueries({ queryKey: accessKeys.all });
+  qc.removeQueries({ queryKey: preferenceKey });
+}
 
 /**
  * What the signed-in user holds, globally or on one cluster, as the server's resolver decides it: through role
@@ -91,7 +108,7 @@ export function useLogin() {
       if (result.me) {
         // Whoever signs in next sees every notice again, including on a shared browser.
         clearDismissedNotices();
-        qc.removeQueries({ queryKey: accessKeys.all });
+        forgetAccount(qc);
         qc.setQueryData(keys.me, result.me);
       }
     },
@@ -140,7 +157,7 @@ export function useSecondFactor() {
       if (result.me) {
         // Whoever signs in next sees every notice again, including on a shared browser.
         clearDismissedNotices();
-        qc.removeQueries({ queryKey: accessKeys.all });
+        forgetAccount(qc);
         qc.setQueryData(keys.me, result.me);
       }
       void qc.invalidateQueries({ queryKey: keys.me });
@@ -156,10 +173,15 @@ export function fetchPasskeyRequestOptions() {
 export function useLogout() {
   const qc = useQueryClient();
   return useMutation<void, ApiError, void>({
-    mutationFn: () => request<void>('/auth/logout', { method: 'POST' }),
+    mutationFn: async () => {
+      // A column moved a moment ago still reaches the account; signing out waits for it only briefly.
+      const me = qc.getQueryData<MeView>(keys.me);
+      if (me) await Promise.race([sendUnsent(me.id).catch(() => {}), new Promise((done) => setTimeout(done, 1000))]);
+      await request<void>('/auth/logout', { method: 'POST' });
+    },
     onSuccess: () => {
       clearDismissedNotices();
-      qc.removeQueries({ queryKey: accessKeys.all });
+      forgetAccount(qc);
       qc.setQueryData(keys.me, undefined);
     },
   });

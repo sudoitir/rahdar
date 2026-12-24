@@ -170,6 +170,8 @@ export function answer(url: URL): unknown {
       return accessFor(GRANTS, url.searchParams.get('clusterId'));
     case '/manifest':
       return manifestView();
+    case '/me/preferences':
+      return { userId: ME.id, values: {} } satisfies S['PreferencesView'];
     case '/gate/status':
       return GATE;
     case '/inbox/count':
