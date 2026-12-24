@@ -214,10 +214,10 @@ describe('ApprovalRequest', () => {
     renderPage();
     const value = async (term: string) => (await screen.findByText(term)).nextElementSibling;
     expect(await value('Max delivery attempts')).toHaveTextContent(/^10\s*becomes\s*3$/);
-    expect(await value('Password')).toHaveTextContent(/^Hidden\s*becomes\s*Hidden$/);
+    expect(await value('Password')).toHaveTextContent('Hidden before and after');
     expect((await value('Permissions lost'))?.querySelector('del')).toHaveTextContent('message:send');
     expect(await value('Expiry address')).toHaveTextContent('DLQ');
-    expect(screen.queryByText('Role')).not.toBeInTheDocument();
+    expect(await value('Role')).toHaveTextContent('Operator, which reads the same before and after');
   });
 
   it('states an effect it could not estimate as unavailable, never as zero', async () => {
