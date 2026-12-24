@@ -612,7 +612,8 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         assertThat(status(id).refusedEntry()).isNull();
         assertProblem(() -> destinations.skip(id, waiting.getFirst()), AuditExportProblems.AUDIT_ENTRY_NOT_REFUSED);
         assertThat(status(id).delivery())
-                .hasValueSatisfying(d -> assertThat(d.failures()).as("still behind").isEqualTo(2));
+                .hasValueSatisfying(
+                        d -> assertThat(d.failures()).as("still behind").isEqualTo(2));
 
         SecurityContext somebody = SecurityContextHolder.getContext();
         receiver.refuses = _ -> {
