@@ -303,8 +303,7 @@ public final class PluginAdminViews {
             @Schema(nullable = true) AuditOutlook audit) {
 
         static PluginRemovalView of(Optional<Outlook> outlook, Optional<AuditOutlook> audit) {
-            return new PluginRemovalView(
-                    outlook.map(PluginApprovalsView::of).orElse(null), audit.orElse(null));
+            return new PluginRemovalView(outlook.map(PluginApprovalsView::of).orElse(null), audit.orElse(null));
         }
     }
 

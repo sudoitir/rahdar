@@ -112,7 +112,9 @@ class KeeperSwitch implements AuditSwitch {
         List<AuditOutlook> lasting =
                 found.stream().filter(AuditOutlook::needsConfirmation).toList();
         if (lasting.size() < 2) {
-            return lasting.isEmpty() ? found.stream().findFirst() : lasting.stream().findFirst();
+            return lasting.isEmpty()
+                    ? found.stream().findFirst()
+                    : lasting.stream().findFirst();
         }
         return Optional.of(KeeperOutlooks.withObstacles(
                 lasting.getFirst(),
@@ -185,19 +187,31 @@ class KeeperSwitch implements AuditSwitch {
         String pluginId = outlook.pluginId();
         AuditEvent event = begin("KEEP_PLUGIN_AUDIT_HOLDS", "PLUGIN", pluginId, Map.of("known", outlook.running()));
         if (!outlook.running()) {
-            return new Run(pluginId, event, null, Instant.MAX, () -> {
-                holds.keepEverything(pluginId, actors.resolve(), now());
-                giveUp(pluginId);
-            }, () -> {});
+            return new Run(
+                    pluginId,
+                    event,
+                    null,
+                    Instant.MAX,
+                    () -> {
+                        holds.keepEverything(pluginId, actors.resolve(), now());
+                        giveUp(pluginId);
+                    },
+                    () -> {});
         }
         Instant asked = clock.instant();
         Stopped stopped = stop(pluginId, event);
         try {
             List<Hold> last = keepers.askStopped(pluginId, stopped, "holds", Stopped::holds);
-            return new Run(pluginId, event, stopped, asked.plus(COMMIT_BY), () -> {
-                holds.keep(pluginId, last);
-                giveUp(pluginId);
-            }, () -> {});
+            return new Run(
+                    pluginId,
+                    event,
+                    stopped,
+                    asked.plus(COMMIT_BY),
+                    () -> {
+                        holds.keep(pluginId, last);
+                        giveUp(pluginId);
+                    },
+                    () -> {});
         } catch (RuntimeException e) {
             throw failed(pluginId, stopped, event, e);
         }
@@ -333,8 +347,8 @@ class KeeperSwitch implements AuditSwitch {
         return last.stream()
                 .map(d -> {
                     AuditDestinationSettings given = KeeperOutlooks.settings(d);
-                    Map<String, String> credentials = new HashMap<>(keepers.askStopped(
-                            pluginId, stopped, "credentials", s -> s.credentials(d.id())));
+                    Map<String, String> credentials = new HashMap<>(
+                            keepers.askStopped(pluginId, stopped, "credentials", s -> s.credentials(d.id())));
                     String path = given.path();
                     if (path != null && !"/".equals(path)) {
                         credentials.put(AuditDestination.URL_PATH, path);
@@ -369,7 +383,8 @@ class KeeperSwitch implements AuditSwitch {
                 .orElseThrow(() -> refused("The copy of the plugin's chain does not end where the chain ends."));
         ChainState own = chain.lock();
         requireStillFree();
-        Long missing = incoming.compare(handOver.comparedSeq(), KeeperOutlooks.LAST_PART).missing();
+        Long missing = incoming.compare(handOver.comparedSeq(), KeeperOutlooks.LAST_PART)
+                .missing();
         if (missing != null) {
             throw refused(KeeperOutlooks.missing(missing).message());
         }
@@ -557,7 +572,8 @@ class KeeperSwitch implements AuditSwitch {
         if (handOvers.find(pluginId).filter(HandOver::done).isPresent()) {
             throw new ConflictException(
                     AuditExportProblems.AUDIT_HANDED_OVER,
-                    "The audit chain of the plugin \"" + pluginId + "\" goes on without it. Started again, it would give"
+                    "The audit chain of the plugin \"" + pluginId
+                            + "\" goes on without it. Started again, it would give"
                             + " out the same numbers a second time. Purge its data first.");
         }
     }

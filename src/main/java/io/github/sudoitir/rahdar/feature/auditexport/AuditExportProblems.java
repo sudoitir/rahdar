@@ -87,8 +87,8 @@ public final class AuditExportProblems {
 
     public static final ProblemType AUDIT_HAND_OVER_UNCONFIRMED = ProblemType.define(
             "audit-hand-over-unconfirmed",
-            "There is no way back after this",
-            "Stopping the plugin moves or ends its audit chain, destinations and holds for good. Read what follows, then send acceptAudit=true. Only a database backup from before brings it back.",
+            "What follows for the audit records is not accepted",
+            "Stopping the plugin moves or ends its audit chain and its destinations. Read what follows, then send acceptAudit=true. After a hand-over there is no way back except a database backup from before.",
             CONFLICT);
 
     public static final ProblemType AUDIT_HANDED_OVER = ProblemType.define(

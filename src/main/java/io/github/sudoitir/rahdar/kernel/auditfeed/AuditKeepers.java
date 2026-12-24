@@ -117,7 +117,8 @@ public class AuditKeepers {
     private <T> T call(String pluginId, String what, Callable<T> question, Duration timeout) {
         try {
             return calls.call(
-                    "keeper:" + pluginId + ":" + what + ":" + Thread.currentThread().threadId(),
+                    "keeper:" + pluginId + ":" + what + ":"
+                            + Thread.currentThread().threadId(),
                     require(pluginId).handle(),
                     question,
                     timeout);
@@ -133,8 +134,8 @@ public class AuditKeepers {
                     what,
                     e.getClass().getSimpleName());
             throw new KeeperUnavailableException(
-                    "Plugin \"" + pluginId + "\" could not be asked about its " + what + " (" + e.getClass()
-                            .getSimpleName() + "). Its log says more.",
+                    "Plugin \"" + pluginId + "\" could not be asked about its " + what + " ("
+                            + e.getClass().getSimpleName() + "). Its log says more.",
                     null);
         }
     }

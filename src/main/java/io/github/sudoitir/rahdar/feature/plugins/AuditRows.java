@@ -29,8 +29,10 @@ final class AuditRows {
                 moves
                         ? "goes on without the plugin, from entry %,d of its chain".formatted(outlook.chainEntries())
                         : "the plugin's chain and its destinations end"));
-        rows.add(DisplayRow.of(
-                "No way back", "only a database backup from before brings the plugin's audit records back to it"));
+        if (moves) {
+            rows.add(DisplayRow.of(
+                    "No way back", "only a database backup from before brings the plugin's audit records back to it"));
+        }
         rows.add(DisplayRow.of("Holds", holds(outlook)));
         if (moves) {
             destinations(outlook, rows);

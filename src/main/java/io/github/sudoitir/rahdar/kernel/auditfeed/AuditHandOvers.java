@@ -67,7 +67,8 @@ public class AuditHandOvers {
                 .findFirst();
     }
 
-    public void start(String pluginId, Instant at, String by, long firstSeq, String boundaryHash, AuditPosition purged) {
+    public void start(
+            String pluginId, Instant at, String by, long firstSeq, String boundaryHash, AuditPosition purged) {
         jdbc.update(
                 """
                 INSERT INTO audit_hand_over (started_at, first_seq, purged_txid, purged_seq, copied_seq, plugin_id, started_by,
@@ -86,18 +87,10 @@ public class AuditHandOvers {
 
     /** Begins the copy anew from another first entry. */
     public void restart(String pluginId, long firstSeq, String boundaryHash, AuditPosition purged) {
-        jdbc.update(
-                """
+        jdbc.update("""
                 UPDATE audit_hand_over SET first_seq = ?, boundary_hash = ?, purged_txid = ?, purged_seq = ?, copied_seq = ?,
                     copied_hash = ?, compared_seq = 0, problem = NULL
-                WHERE plugin_id = ?""",
-                firstSeq,
-                boundaryHash,
-                purged.txid(),
-                purged.seq(),
-                firstSeq - 1,
-                boundaryHash,
-                pluginId);
+                WHERE plugin_id = ?""", firstSeq, boundaryHash, purged.txid(), purged.seq(), firstSeq - 1, boundaryHash, pluginId);
     }
 
     public void copied(String pluginId, long seq, String hash) {
@@ -133,15 +126,10 @@ public class AuditHandOvers {
 
     /** What the installed plugin declares; empty when it is not installed. */
     public Optional<Installed> installed(String pluginId) {
-        return jdbc
-                .query(
-                        """
+        return jdbc.query("""
                         SELECT status IN ('active', 'activating'),
                                coalesce((descriptor->'audit'->>'retentionHold')::boolean, false)
-                        FROM plugin_install WHERE id = ? AND status <> 'uninstalled'""",
-                        (rs, _) -> new Installed(rs.getBoolean(1), rs.getBoolean(2)),
-                        pluginId)
-                .stream()
+                        FROM plugin_install WHERE id = ? AND status <> 'uninstalled'""", (rs, _) -> new Installed(rs.getBoolean(1), rs.getBoolean(2)), pluginId).stream()
                 .findFirst();
     }
 

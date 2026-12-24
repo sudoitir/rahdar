@@ -133,8 +133,8 @@ class HandOverCopy {
 
     /** The plugin's retention removed entries before they were copied, so what is here has no connection to the rest. */
     private boolean beginAgain(HandOver from) {
-        Chain chain = keepers.ask(from.pluginId(), "chain", keeper -> keeper.keeping()
-                .chain());
+        Chain chain =
+                keepers.ask(from.pluginId(), "chain", keeper -> keeper.keeping().chain());
         if (chain.firstSeq() <= from.copiedSeq() + 1) {
             throw new BrokenChainException(from.copiedSeq() + 1);
         }

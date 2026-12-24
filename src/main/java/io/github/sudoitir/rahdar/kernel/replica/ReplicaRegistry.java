@@ -72,7 +72,8 @@ public class ReplicaRegistry implements SmartLifecycle {
      * replica records it, and a release that does not know the column records nothing, which says that it does none of
      * it. Names are only added.
      */
-    private static final List<String> CAPABILITIES = List.of(APPROVAL_POLICIES, LEGAL_HOLDS, AUDIT_DESTINATIONS, AUDIT_HAND_OVER);
+    private static final List<String> CAPABILITIES =
+            List.of(APPROVAL_POLICIES, LEGAL_HOLDS, AUDIT_DESTINATIONS, AUDIT_HAND_OVER);
 
     private final UUID id = UUID.randomUUID();
     private final JdbcTemplate jdbc;

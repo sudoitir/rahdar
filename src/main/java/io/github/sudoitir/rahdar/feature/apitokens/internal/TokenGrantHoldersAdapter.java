@@ -22,10 +22,8 @@ class TokenGrantHoldersAdapter implements TokenGrantHolders {
                 FROM api_token t JOIN api_token_grant g ON g.token_id = t.id
                 WHERE t.revoked_at IS NULL AND t.expires_at > now() AND starts_with(g.action, ?)
                 GROUP BY t.id, t.name ORDER BY t.name, t.id""",
-                (rs, _) -> new Holder(
-                        rs.getString("name"),
-                        true,
-                        Arrays.asList((String[]) rs.getArray("actions").getArray())),
+                (rs, _) -> new Holder(rs.getString("name"), true, Arrays.asList((String[])
+                        rs.getArray("actions").getArray())),
                 prefix);
     }
 }

@@ -5,9 +5,10 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 import io.github.sudoitir.rahdar.feature.auditexport.HandOverAdministration;
 import io.github.sudoitir.rahdar.feature.auditexport.HandOverAdministration.Standing;
 import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditOutlook;
+import io.github.sudoitir.rahdar.kernel.core.PagedView;
+import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -31,8 +33,14 @@ public class AuditHandOverController {
 
     /** The plugins that can hand over, are doing it, or have done it, and what follows for each when it is disabled. */
     @GetMapping
-    public List<AuditHandOverView> list() {
-        return administration.list().stream().map(AuditHandOverView::of).toList();
+    public PagedView<AuditHandOverView> list(
+            @RequestParam(required = false) Integer page, @RequestParam(required = false) Integer size) {
+        return ResourceQuery.ofPage(page, size)
+                .paginate(
+                        administration.list().stream()
+                                .map(AuditHandOverView::of)
+                                .toList(),
+                        null);
     }
 
     /** Keeps the plugin's holds as legal holds at once and copies its chain in the background. The plugin goes on. */
@@ -57,8 +65,9 @@ public class AuditHandOverController {
 
             @Schema(
                     nullable = true,
-                    description = "What follows when the plugin is disabled. Absent once it is done, and while the plugin"
-                            + " does not run.")
+                    description =
+                            "What follows when the plugin is disabled. Absent once it is done, and while the plugin"
+                                    + " does not run.")
             AuditOutlook outlook) {
 
         static AuditHandOverView of(Standing standing) {

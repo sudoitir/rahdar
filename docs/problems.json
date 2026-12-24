@@ -139,6 +139,24 @@
     "statuses" : [ 409 ],
     "title" : "The destination does not refuse this entry"
   }, {
+    "description" : "Something is in the way of going on with the audit records of the plugin; the detail says what. Nothing was changed and the plugin goes on. Read the hand-over again for everything that is in the way.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-hand-over-refused",
+    "statuses" : [ 409 ],
+    "title" : "The audit records cannot be handed over now"
+  }, {
+    "description" : "Stopping the plugin moves or ends its audit chain and its destinations. Read what follows, then send acceptAudit=true. After a hand-over there is no way back except a database backup from before.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-hand-over-unconfirmed",
+    "statuses" : [ 409 ],
+    "title" : "What follows for the audit records is not accepted"
+  }, {
+    "description" : "The audit chain of the plugin goes on without it, and a second chain would give out the same numbers, so the plugin cannot be started again. Purge its data first; it then starts with nothing.",
+    "module" : "feature.auditexport",
+    "slug" : "audit-handed-over",
+    "statuses" : [ 409 ],
+    "title" : "The plugin handed its audit records over"
+  }, {
     "description" : "Only a running verification can be cancelled. Read this one to see how it ended.",
     "module" : "feature.auditexport",
     "slug" : "audit-verification-ended",

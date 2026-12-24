@@ -27,13 +27,10 @@ public class PluginGrants {
                         FROM role r JOIN role_permission p ON p.role_id = r.id
                         WHERE starts_with(p.action, ?) GROUP BY r.id, r.name ORDER BY r.name, r.id""")
                 .param(prefix)
-                .query((rs, _) -> new Holder(
-                        rs.getString("name"),
-                        false,
-                        Arrays.asList((String[]) rs.getArray("actions").getArray())))
+                .query((rs, _) -> new Holder(rs.getString("name"), false, Arrays.asList((String[])
+                        rs.getArray("actions").getArray())))
                 .list();
-        return Stream.concat(
-                        roles.stream(), tokens.stream().flatMap(source -> source.withPrefix(prefix).stream()))
+        return Stream.concat(roles.stream(), tokens.stream().flatMap(source -> source.withPrefix(prefix).stream()))
                 .toList();
     }
 }

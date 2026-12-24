@@ -26,6 +26,7 @@ _Others_
 * `i.g.s.r.k.s.LoginAttemptLimiter`
 * `i.g.s.r.k.s.OperatorHandoff`
 * `i.g.s.r.k.s.PermissionResolver`
+* `i.g.s.r.k.s.PluginGrants`
 * `i.g.s.r.k.s.PluginIdentityRevalidation`
 * `i.g.s.r.k.s.RolePermissionCopies`
 * `i.g.s.r.k.s.ScopedGrants`

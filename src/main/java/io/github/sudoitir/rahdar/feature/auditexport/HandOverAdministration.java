@@ -59,7 +59,8 @@ public class HandOverAdministration {
     /** The plugins that can hand over, are doing it, or have done it. */
     @PreAuthorize(MAY)
     public List<Standing> list() {
-        return Stream.concat(keepers.running().stream(), handOvers.all().stream().map(HandOver::pluginId))
+        return Stream.concat(
+                        keepers.running().stream(), handOvers.all().stream().map(HandOver::pluginId))
                 .distinct()
                 .sorted()
                 .map(this::standing)
@@ -101,7 +102,8 @@ public class HandOverAdministration {
         changes.run(event, () -> {
             // First, because its lock lets only one hand-over start at a time.
             holds.keep(pluginId, answers.holds());
-            if (handOvers.all().stream().anyMatch(other -> !other.done() || other.pluginId().equals(pluginId))) {
+            if (handOvers.all().stream()
+                    .anyMatch(other -> !other.done() || other.pluginId().equals(pluginId))) {
                 throw refused("A hand-over was started meanwhile. Only one can run at a time.");
             }
             incoming.clear();

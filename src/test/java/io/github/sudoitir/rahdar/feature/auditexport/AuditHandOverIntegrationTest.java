@@ -178,10 +178,7 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         role = UUID.randomUUID();
         jdbc.update("INSERT INTO role (name, id) VALUES ('hand-over-role', ?)", role);
         new GateProbe(jdbc)
-                .signIn(
-                        AuditExportPermissions.CHAIN,
-                        AuditExportPermissions.FORWARD,
-                        AuditFeedPermissions.HOLD);
+                .signIn(AuditExportPermissions.CHAIN, AuditExportPermissions.FORWARD, AuditFeedPermissions.HOLD);
     }
 
     @AfterEach
@@ -240,8 +237,7 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
     /** As an administrator's request does it once it may run. */
     private void stop(boolean uninstall) {
         Set<String> leaving = Set.of(PLUGIN);
-        try (Taking taking =
-                keeperSwitch.begin(leaving, uninstall, true, keeperSwitch.follows(leaving, uninstall))) {
+        try (Taking taking = keeperSwitch.begin(leaving, uninstall, true, keeperSwitch.follows(leaving, uninstall))) {
             if (uninstall) {
                 host.uninstall(PLUGIN, false, "tester", taking::takeOver);
             } else {
@@ -272,10 +268,13 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
             // until all of it is chained
         }
         List<ChainEntry> entries = entries();
-        assertThat(entries).extracting(ChainEntry::seq).containsExactlyElementsOf(LongStream.rangeClosed(
-                        chainStore.state().firstSeq(), chainStore.state().headSeq())
-                .boxed()
-                .toList());
+        assertThat(entries)
+                .extracting(ChainEntry::seq)
+                .containsExactlyElementsOf(LongStream.rangeClosed(
+                                chainStore.state().firstSeq(),
+                                chainStore.state().headSeq())
+                        .boxed()
+                        .toList());
         assertThat(entries).extracting(ChainEntry::position).doesNotHaveDuplicates();
         Set<Long> chained = new HashSet<>();
         entries.forEach(e -> chained.add(e.eventId()));
@@ -317,12 +316,16 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
                 .filteredOn(d -> d.paused())
                 .extracting(d -> d.name())
                 .containsExactlyInAnyOrder("near", "off");
-        assertThat(started.outlook().gains()).extracting(g -> g.permission())
+        assertThat(started.outlook().gains())
+                .extracting(g -> g.permission())
                 .containsExactlyInAnyOrder(
                         AuditExportPermissions.FORWARD, AuditExportPermissions.CHAIN, AuditFeedPermissions.HOLD);
-        assertThat(started.outlook().losses()).singleElement().satisfies(l -> assertThat(l.permissions())
-                .containsExactlyInAnyOrder(CHANGE, HOLD));
-        assertThat(legalHolds.get(active.id()).active()).as("before anything is copied").isTrue();
+        assertThat(started.outlook().losses())
+                .singleElement()
+                .satisfies(l -> assertThat(l.permissions()).containsExactlyInAnyOrder(CHANGE, HOLD));
+        assertThat(legalHolds.get(active.id()).active())
+                .as("before anything is copied")
+                .isTrue();
         assertThat(legalHolds.get(over.id()).active()).isFalse();
         pull();
         copy.tick();
@@ -383,25 +386,29 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
                 replicas.add(threads.submit(() -> repeat(done, writer::tick)));
             }
             replicas.add(threads.submit(() -> repeat(done, () -> purgeSent(destination))));
-            Thread.sleep(500);
-            for (int tries = 1; !"disabled".equals(status()); tries++) {
-                copy.tick();
-                try {
-                    stop(false);
-                } catch (ConflictException e) {
-                    assertThat(tries).as(e.getMessage()).isLessThan(10);
+            try {
+                Thread.sleep(500);
+                for (int tries = 1; !"disabled".equals(status()); tries++) {
+                    copy.tick();
+                    try {
+                        stop(false);
+                    } catch (ConflictException e) {
+                        assertThat(tries).as(e.getMessage()).isLessThan(10);
+                    }
                 }
+                Thread.sleep(500);
+            } finally {
+                done.set(true);
             }
-            Thread.sleep(500);
-            done.set(true);
             for (Future<?> replica : replicas) {
                 replica.get(30, TimeUnit.SECONDS);
             }
         }
 
         List<Long> sent = keeper.sent.get(destination);
-        assertThat(sent).containsExactlyElementsOf(
-                LongStream.rangeClosed(1, sent.size()).boxed().toList());
+        assertThat(sent)
+                .containsExactlyElementsOf(
+                        LongStream.rangeClosed(1, sent.size()).boxed().toList());
         assertThat(destinations.find(destination).orElseThrow().cursor()).isEqualTo(sent.size());
         assertComplete();
     }
@@ -575,7 +582,7 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
     void anOlderReplicaKeepsItFromStartingAndFromEnding() {
         jdbc.update(
                 "INSERT INTO rahdar_replica (started_at, heartbeat_at, host, version, state, capabilities, id)"
-                        + " VALUES (now(), now(), ?, '2026.11.1', 'running', '{}', ?)",
+                        + " VALUES (now(), now(), ?, '2026.11.1', 'ready', '{}', ?)",
                 OLD_HOST,
                 UUID.randomUUID());
 
@@ -587,7 +594,7 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         copy.tick();
         jdbc.update(
                 "INSERT INTO rahdar_replica (started_at, heartbeat_at, host, version, state, capabilities, id)"
-                        + " VALUES (now(), now(), ?, '2026.11.1', 'running', '{}', ?)",
+                        + " VALUES (now(), now(), ?, '2026.11.1', 'ready', '{}', ?)",
                 OLD_HOST,
                 UUID.randomUUID());
         refused(() -> stop(false), AuditExportProblems.AUDIT_HAND_OVER_REFUSED, OLD_HOST);
@@ -635,7 +642,8 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         receivers.detach(handle);
         jdbc.update("UPDATE plugin_install SET status = 'failed' WHERE id = ?", PLUGIN);
         Instant before = Instant.now();
-        assertThat(keeperSwitch.outlook(Set.of(PLUGIN), true).orElseThrow().activeHolds()).isNull();
+        assertThat(keeperSwitch.outlook(Set.of(PLUGIN), true).orElseThrow().activeHolds())
+                .isNull();
 
         stop(true);
 
@@ -668,7 +676,7 @@ class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
         pull();
         administration.start(PLUGIN);
         jdbc.update(
-                "INSERT INTO audit_legal_hold_release (released_at, hold_id, released_by, reason) VALUES (now(), ?, 'x', 'x')",
+                "INSERT INTO audit_legal_hold_release (released_at, hold_id, released_by_username, reason) VALUES (now(), ?, 'x', 'x')",
                 released.id());
         copy.tick();
         assertThat(legalHolds.get(released.id()).active()).isFalse();

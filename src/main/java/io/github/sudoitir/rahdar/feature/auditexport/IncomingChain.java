@@ -75,8 +75,8 @@ class IncomingChain {
 
     /** The own entries after {@code seq}. One behind the end of the copy is not missing: it can still come. */
     Compared compare(long seq, int limit) {
-        List<Row> rows = jdbc.query(
-                """
+        List<Row> rows =
+                jdbc.query("""
                 WITH reached AS (
                     SELECT pos_txid, pos_seq FROM audit_chain_incoming WHERE kind = 'EVENT' ORDER BY seq DESC LIMIT 1)
                 SELECT own.seq,
@@ -84,10 +84,7 @@ class IncomingChain {
                            WHERE i.kind = 'EVENT' AND i.pos_txid = own.pos_txid AND i.pos_seq = own.pos_seq) AS here,
                        coalesce((own.pos_txid, own.pos_seq) <= (SELECT pos_txid, pos_seq FROM reached), false) AS passed
                 FROM (SELECT seq, kind, pos_txid, pos_seq FROM audit_chain_entry WHERE seq > ? ORDER BY seq LIMIT ?) own
-                ORDER BY own.seq""",
-                (rs, _) -> new Row(rs.getLong(1), rs.getBoolean(2), rs.getBoolean(3)),
-                seq,
-                limit);
+                ORDER BY own.seq""", (rs, _) -> new Row(rs.getLong(1), rs.getBoolean(2), rs.getBoolean(3)), seq, limit);
         long through = seq;
         for (Row row : rows) {
             if (!row.here()) {

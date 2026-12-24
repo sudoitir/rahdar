@@ -27,8 +27,8 @@ class PolicySuccessors implements PolicyOperationTypes {
     @Override
     public List<Extension> plan(Map<String, Set<String>> successors) {
         return store.current().stream()
-                .map(policy -> new Extension(
-                        policy.policyId(), policy.policy().name(), added(policy.policy(), successors)))
+                .map(policy ->
+                        new Extension(policy.policyId(), policy.policy().name(), added(policy.policy(), successors)))
                 .filter(extension -> !extension.added().isEmpty())
                 .toList();
     }

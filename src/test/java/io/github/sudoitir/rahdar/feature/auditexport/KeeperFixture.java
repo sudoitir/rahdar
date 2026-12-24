@@ -52,7 +52,7 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
         config.setJdbcUrl(host.getJdbcUrl());
         config.setUsername(host.getUsername());
         config.setPassword(host.getPassword());
-        config.setMaximumPoolSize(4);
+        config.setMaximumPoolSize(10);
         pool = new HikariDataSource(config);
         jdbc = new JdbcTemplate(pool);
         tx = new TransactionTemplate(new DataSourceTransactionManager(pool));
@@ -163,8 +163,7 @@ final class KeeperFixture implements AuditKeeper, AutoCloseable {
 
     UUID destination(String name, String url, boolean enabled, long lastEntry) {
         UUID id = UUID.randomUUID();
-        jdbc.update(
-                "INSERT INTO keeper_fixture.destination VALUES (?, ?, ?, ?, ?)", id, name, url, enabled, lastEntry);
+        jdbc.update("INSERT INTO keeper_fixture.destination VALUES (?, ?, ?, ?, ?)", id, name, url, enabled, lastEntry);
         return id;
     }
 

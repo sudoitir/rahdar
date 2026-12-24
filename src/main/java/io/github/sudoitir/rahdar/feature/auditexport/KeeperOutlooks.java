@@ -111,7 +111,8 @@ class KeeperOutlooks {
         if (running) {
             return Optional.of(ending(pluginId));
         }
-        // What does not run cannot say what it holds. One that runs but cannot hand over ends its holds, as it always did.
+        // What does not run cannot say what it holds. One that runs but cannot hand over ends its holds, as it always
+        // did.
         boolean mayHold = handOvers
                 .installed(pluginId)
                 .filter(plugin -> plugin.holdsRecords() && !plugin.active())
@@ -158,9 +159,8 @@ class KeeperOutlooks {
         inTheWay(keeping, handOver, obstacles);
         handOver.ifPresentOrElse(h -> behind(h, keeping, obstacles), () -> room(keeping, obstacles));
         ChainState own = chain.state();
-        List<AuditRoleGain> gains = obstacles.stream().anyMatch(o -> "wrong-permission".equals(o.code()))
-                ? List.of()
-                : gains(keeping);
+        List<AuditRoleGain> gains =
+                obstacles.stream().anyMatch(o -> "wrong-permission".equals(o.code())) ? List.of() : gains(keeping);
         AuditOutlook outlook = new AuditOutlook(
                 pluginId,
                 AuditEffect.SWITCH,
@@ -393,9 +393,8 @@ class KeeperOutlooks {
     /** @param answers null when the plugin could not be asked, or did not have to be */
     private AuditOutlook bare(
             String pluginId, AuditEffect effect, boolean running, Optional<HandOver> handOver, Answers answers) {
-        List<AuditObstacle> obstacles = effect == AuditEffect.KEEP_HOLDS
-                ? olderReplicas().stream().toList()
-                : List.of();
+        List<AuditObstacle> obstacles =
+                effect == AuditEffect.KEEP_HOLDS ? olderReplicas().stream().toList() : List.of();
         AuditOutlook outlook = new AuditOutlook(
                 pluginId,
                 effect,
