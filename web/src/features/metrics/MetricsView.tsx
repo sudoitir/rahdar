@@ -179,8 +179,8 @@ export function MetricsView() {
 
   const figures: CurrentValue[] = [
     { label: 'Messages waiting', unit: 'messages', value: latest(depth), since: earliest(depth), format: formatCount },
-    { label: 'Messages added', unit: 'msg/s', value: latest(added), since: earliest(added), format: formatRate },
-    { label: 'Messages acknowledged', unit: 'msg/s', value: latest(acked), since: earliest(acked), format: formatRate },
+    { label: 'Messages in', unit: 'msg/s', value: latest(added), since: earliest(added), format: formatRate },
+    { label: 'Messages out', unit: 'msg/s', value: latest(acked), since: earliest(acked), format: formatRate },
     {
       label: 'Consumers',
       unit: 'connected',
@@ -196,8 +196,8 @@ export function MetricsView() {
   const windowMetrics = useMemo(
     () => [
       { name: 'depth', label: 'Depth', series: depth },
-      { name: 'added', label: 'Added (msg/s)', series: added },
-      { name: 'acked', label: 'Acked (msg/s)', series: acked },
+      { name: 'added', label: 'In (msg/s)', series: added },
+      { name: 'acked', label: 'Out (msg/s)', series: acked },
       { name: 'consumers', label: 'Consumers', series: consumers },
     ],
     [depth, added, acked, consumers],

@@ -10,12 +10,12 @@ export function ThroughputChart({
 }: PlotTime & Readonly<{ added: MetricSeries | undefined; acked: MetricSeries | undefined }>) {
   return (
     <MetricPlot
-      label="Messages added and acknowledged a second"
+      label="Messages in and out a second"
       time={time}
       format={formatRate}
       lines={[
-        { key: 'added', label: 'Added', series: added, weight: 'quiet' },
-        { key: 'acked', label: 'Acked', series: acked, weight: 'strong' },
+        { key: 'added', label: 'In', series: added, weight: 'quiet' },
+        { key: 'acked', label: 'Out', series: acked, weight: 'strong' },
       ]}
     />
   );

@@ -86,19 +86,19 @@ export function NodeSplitCharts({ response, ...time }: PlotTime & Readonly<{ res
                     lines={[{ key: 'depth', label: '', series: series(node, 'openbroker.backlog'), weight: 'strong' }]}
                   />
                   <Text size="xs" fw="strong" c="dimmed">
-                    Added and acked, msg/s
+                    In and out, msg/s
                   </Text>
                   <MetricPlot
-                    label={`Added and acknowledged a second on ${node.nodeName}`}
+                    label={`Messages in and out a second on ${node.nodeName}`}
                     time={time}
                     height={SMALL}
                     most={rateMax}
                     format={formatRate}
                     lines={[
-                      { key: 'added', label: 'Added', series: series(node, 'openbroker.enqueued'), weight: 'quiet' },
+                      { key: 'added', label: 'In', series: series(node, 'openbroker.enqueued'), weight: 'quiet' },
                       {
                         key: 'acked',
-                        label: 'Acked',
+                        label: 'Out',
                         series: series(node, 'openbroker.acknowledged'),
                         weight: 'strong',
                       },
