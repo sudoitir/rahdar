@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.feature.flow;
 
 import io.github.sudoitir.rahdar.kernel.jobs.ScheduledJob;
 import io.github.sudoitir.rahdar.kernel.settings.SettingsService;
+import java.time.Duration;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
@@ -23,10 +24,12 @@ class FlowJobs {
     @Bean
     ScheduledJob flowMapJob(KnownLinksReader reader, SettingsService settings) {
         return ScheduledJob.fixedDelay(
-                "flow-map",
-                "flow",
-                ScheduledJob.Scope.INSTANCE,
-                () -> FlowSettings.mapInterval(settings),
-                reader::readOwned);
+                        "flow-map",
+                        "flow",
+                        ScheduledJob.Scope.INSTANCE,
+                        () -> FlowSettings.mapInterval(settings),
+                        reader::readOwned)
+                // An installation that was just started or upgraded would show an empty map until then.
+                .withFirstRunAfter(Duration.ofMinutes(1));
     }
 }

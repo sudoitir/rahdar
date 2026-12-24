@@ -11,8 +11,8 @@ import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
-import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -56,6 +56,9 @@ class KnownLinks {
 
     /** One application's use of a destination or a subscription. */
     record Client(Kind kind, ApplicationName application, String destination, String subscription) {}
+
+    /** A use on one cluster. */
+    record UseOn(UUID clusterId, Client client) {}
 
     record KnownClient(Client client, Instant firstSeen, Instant lastSeen) {}
 
@@ -185,23 +188,47 @@ class KnownLinks {
 
     List<KnownClient> clients(UUID clusterId) {
         return jdbc.query(
-                "SELECT * FROM flow_known_client WHERE cluster_id = :clusterId",
+                """
+                SELECT * FROM flow_known_client WHERE cluster_id = :clusterId
+                 ORDER BY kind, named_by, application, destination, subscription
+                """,
                 Map.of(CLUSTER_ID, clusterId),
                 (rs, i) -> new KnownClient(
-                        new Client(
-                                Kind.valueOf(rs.getString("kind")),
-                                new ApplicationName(rs.getString("application"), By.valueOf(rs.getString("named_by"))),
-                                rs.getString("destination"),
-                                rs.getString("subscription")),
+                        client(rs),
                         rs.getTimestamp("first_seen_at").toInstant(),
                         rs.getTimestamp("last_seen_at").toInstant()));
     }
 
-    List<KnownRoute> routes(UUID clusterId) {
+    private static Client client(ResultSet rs) throws SQLException {
+        return new Client(
+                Kind.valueOf(rs.getString("kind")),
+                new ApplicationName(rs.getString("application"), By.valueOf(rs.getString("named_by"))),
+                rs.getString("destination"),
+                rs.getString("subscription"));
+    }
+
+    /** What the applications whose name contains {@code text} use, one application after another. */
+    List<UseOn> usesBy(String text, Collection<UUID> clusterIds, int limit, int offset) {
+        if (clusterIds.isEmpty()) {
+            return List.of();
+        }
         return jdbc.query(
-                "SELECT * FROM flow_known_route WHERE cluster_id = :clusterId",
-                Map.of(CLUSTER_ID, clusterId),
-                (rs, i) -> route(rs));
+                """
+                SELECT * FROM flow_known_client
+                 WHERE cluster_id IN (:clusterIds) AND position(lower(:text) IN lower(application)) > 0
+                 ORDER BY position(lower(:text) IN lower(application)) > 1, application, named_by, cluster_id, kind,
+                          destination, subscription
+                 LIMIT :limit OFFSET :offset
+                """,
+                Map.of("clusterIds", clusterIds, "text", text, "limit", limit, "offset", offset),
+                (rs, i) -> new UseOn(rs.getObject("cluster_id", UUID.class), client(rs)));
+    }
+
+    List<KnownRoute> routes(UUID clusterId) {
+        return jdbc.query("""
+                SELECT * FROM flow_known_route WHERE cluster_id = :clusterId
+                 ORDER BY node_id, native_kind, name, source, target
+                """, Map.of(CLUSTER_ID, clusterId), (rs, i) -> route(rs));
     }
 
     private static KnownRoute route(ResultSet rs) throws SQLException {
@@ -218,11 +245,12 @@ class KnownLinks {
 
     /** The links to other clusters that these clusters have, {@link #MAX_LINKS_BETWEEN} at most. */
     Map<UUID, List<KnownRoute>> linksBetweenClusters(Collection<UUID> clusterIds) {
-        Map<UUID, List<KnownRoute>> found = new HashMap<>();
+        Map<UUID, List<KnownRoute>> found = new LinkedHashMap<>();
         if (!clusterIds.isEmpty()) {
             jdbc.query("""
                     SELECT * FROM flow_known_route
                      WHERE cluster_id IN (:clusterIds) AND native_kind IN ('SHOVEL', 'FEDERATION')
+                     ORDER BY node_id, native_kind, name, source, target
                      LIMIT :limit
                     """, Map.of("clusterIds", clusterIds, "limit", MAX_LINKS_BETWEEN), rs -> {
                 found.computeIfAbsent(rs.getObject("cluster_id", UUID.class), k -> new ArrayList<>())

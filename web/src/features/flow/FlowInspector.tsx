@@ -39,15 +39,13 @@ function nodeFacts(node: FlowNodeView): DescriptionItem[] {
         term: 'Backlog',
         value:
           node.messageCount === null || node.messageCount === undefined
-            ? 'not swept yet'
+            ? 'not read yet'
             : `${formatCount(node.messageCount)} waiting`,
       },
       {
         term: 'Consumers',
         value:
-          node.consumerCount === null || node.consumerCount === undefined
-            ? 'not swept yet'
-            : String(node.consumerCount),
+          node.consumerCount === null || node.consumerCount === undefined ? 'not read yet' : String(node.consumerCount),
       },
     );
   }

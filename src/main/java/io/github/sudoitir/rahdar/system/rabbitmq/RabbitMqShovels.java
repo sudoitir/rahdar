@@ -20,6 +20,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -71,6 +72,11 @@ public class RabbitMqShovels {
         }
     }
 
+    private static final Pattern PLAIN_ADDRESS = Pattern.compile("[\\w.-]+(:\\d{1,5})?");
+
+    /** Stands for a host that cannot be told from what else the address holds, which may be a password. */
+    private static final String UNKNOWN_HOST = "unknown";
+
     static Shovel shovel(Resource resource) {
         String state = resource.conditions().stream()
                 .filter(c -> c.type().equals(ConditionTypes.CONNECTED))
@@ -105,10 +111,21 @@ public class RabbitMqShovels {
      * parses with its user name as the scheme, so any other scheme is shown as {@code amqp}.
      */
     static String withoutCredentials(URI uri) {
-        String host = uri.getHost() == null ? "" : uri.getHost();
-        String port = uri.getPort() < 0 ? "" : ":" + uri.getPort();
         String path = uri.getRawPath() == null ? "" : uri.getRawPath();
-        return scheme(uri) + "://" + host + port + path;
+        return scheme(uri) + "://" + hostAndPort(uri) + path;
+    }
+
+    /** A host such as {@code rabbit_us} is none to {@link URI}, which then leaves both out; it is read here instead. */
+    private static String hostAndPort(URI uri) {
+        if (uri.getHost() != null) {
+            return uri.getHost() + (uri.getPort() < 0 ? "" : ":" + uri.getPort());
+        }
+        String authority = uri.getRawAuthority();
+        if (authority == null) {
+            return "";
+        }
+        String address = authority.substring(authority.lastIndexOf('@') + 1);
+        return PLAIN_ADDRESS.matcher(address).matches() ? address : UNKNOWN_HOST;
     }
 
     /** {@code amqp} or {@code amqps}; whatever else an address carries as its scheme is not shown. */
