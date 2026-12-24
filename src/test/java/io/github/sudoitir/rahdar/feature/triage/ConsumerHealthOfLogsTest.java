@@ -170,6 +170,15 @@ class ConsumerHealthOfLogsTest {
         assertThat(never.cause()).contains("is not counted");
     }
 
+    /** What it did commit is read to the end, and on another partition it never committed anything. */
+    @Test
+    void aGroupThatIsNotCountedEverywhereIsNotCalledHealthy() {
+        ConsumerHealth health = judged(0, new Counted(12, false), null);
+
+        assertThat(health.verdict()).isEqualTo(Verdict.INSUFFICIENT_DATA);
+        assertThat(health.cause()).contains("committed no offset");
+    }
+
     private static Progress course(Course course, double then, double now) {
         return new Progress(course, then, now, Duration.ofMinutes(10));
     }
