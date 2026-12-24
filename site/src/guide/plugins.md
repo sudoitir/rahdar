@@ -107,6 +107,30 @@ Purge shows its reach first: each table with its approximate rows and size. You 
 plugin's id. If another plugin requires the one you are disabling, Rahdar says which and offers to
 disable them together.
 
+### A plugin that keeps the audit trail
+
+Some plugins keep a chain of audit records, legal holds and the destinations they are sent to. Such a plugin can hand
+that over, and Rahdar goes on with it.
+
+1. **Back up the database.** There is no way back after step 3 except this backup.
+2. **Start the hand-over** in Administration → **Plugins** → the plugin → **Actions**. The plugin goes on as before. Its
+   holds are legal holds of Rahdar from now on, and its chain is copied in the background. During that time the
+   database has the chain twice.
+3. **Disable the plugin.** The dialog says what moves, which destinations arrive paused and why, who gains or loses a permission,
+   and what is in the way. Each destination goes on with the next number, so its receiver sees neither a gap nor a repeat.
+
+Afterwards:
+
+- The plugin cannot be enabled again until its data is purged. **An older Rahdar release does not refuse it:** if you go back to
+  one, leave the plugin disabled, or the same numbers are given out twice.
+- Channels that the plugin alerted hear nothing any more. Add a route for the alert on audit delivery.
+- API tokens lose the plugin's permissions. Give them `audit:forward`, `audit:chain` or `audit:hold` where they need it.
+
+You can give up before step 3. The copy is deleted; the holds stay until you release each of them.
+
+If you uninstall it without a hand-over, its holds become legal holds, and its chain and destinations end. If it is not
+running and cannot say what it holds, everything written until then is held until you release that hold.
+
 ## Who can install plugins
 
 Installing a plugin runs its code, so this is **not a role permission**. No role and no wildcard
@@ -773,6 +797,21 @@ A plugin that works with the audit log declares what it needs in `plugin.json`. 
 
 The administrator sees each flag in the install review, and a plugin that newly declares one, on install
 or in an update, is activated only after they acknowledge `audit-access-added`.
+
+#### Hand the audit records over
+
+A plugin that keeps a chain, holds or destinations of its own may provide one `AuditKeeper` bean besides its
+`AuditReceiver`. It answers questions and never starts anything:
+
+- `keeping()`, `entries(after, limit)`, `holds()` and `destinations()` are asked again and again while the chain is copied.
+  Numbers are dense, and a hash is SHA-256 of the hash before, a line feed and the canonical JSON.
+- `stop(atMost)` takes the plugin's own locks in one transaction with a time limit, so that every replica stands still, and
+  returns how things are. Closing it lets the plugin go on.
+- Inject `AuditHandOver` and ask `handedOver()` after taking the lock of the chain, before adding an entry and before
+  sending one. When it says yes, do neither.
+
+None of it may depend on a licence. The release that adds it should change nothing in the plugin's schema, so that the
+one before can still be activated again.
 
 ### Reading metric history
 

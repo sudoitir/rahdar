@@ -2,6 +2,7 @@ package io.github.sudoitir.rahdar.kernel.audit;
 
 import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.Instant;
 import java.util.List;
@@ -98,6 +99,7 @@ public interface AuditSwitch {
             @Schema(requiredMode = REQUIRED) String follows) {
 
         /** Everything but a pause is for good. */
+        @JsonProperty
         @Schema(requiredMode = REQUIRED)
         public boolean needsConfirmation() {
             return effect != AuditEffect.PAUSE;

@@ -1,0 +1,729 @@
+package io.github.sudoitir.rahdar.feature.auditexport;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+import com.zaxxer.hikari.HikariDataSource;
+import io.github.sudoitir.rahdar.feature.auditexport.HandOverAdministration.Standing;
+import io.github.sudoitir.rahdar.kernel.audit.AuditFeed;
+import io.github.sudoitir.rahdar.kernel.audit.AuditHandOver;
+import io.github.sudoitir.rahdar.kernel.audit.AuditHold;
+import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper;
+import io.github.sudoitir.rahdar.kernel.audit.AuditKeeper.Hold;
+import io.github.sudoitir.rahdar.kernel.audit.AuditPosition;
+import io.github.sudoitir.rahdar.kernel.audit.AuditReceiver;
+import io.github.sudoitir.rahdar.kernel.audit.AuditRetentionHold;
+import io.github.sudoitir.rahdar.kernel.audit.AuditService;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditEffect;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditObstacle;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.AuditOutlook;
+import io.github.sudoitir.rahdar.kernel.audit.AuditSwitch.Taking;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFeedPermissions;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFollowers;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditHandOvers;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceiverFixtures;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceiverFixtures.FakeHandle;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceiverFixtures.TestHold;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceiverFixtures.TestReceiver;
+import io.github.sudoitir.rahdar.kernel.auditfeed.AuditReceivers;
+import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHold;
+import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHolds;
+import io.github.sudoitir.rahdar.kernel.core.ConflictException;
+import io.github.sudoitir.rahdar.kernel.core.ProblemType;
+import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
+import io.github.sudoitir.rahdar.kernel.plugin.PluginScopedBeans;
+import io.github.sudoitir.rahdar.kernel.plugin.internal.host.PluginHost;
+import io.github.sudoitir.rahdar.kernel.security.Actor;
+import io.github.sudoitir.rahdar.support.AuditChainFixture;
+import io.github.sudoitir.rahdar.support.GateProbe;
+import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.stream.LongStream;
+import javax.sql.DataSource;
+import net.javacrumbs.shedlock.core.LockProvider;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.context.SecurityContextHolder;
+
+/**
+ * An installation moves from a plugin that keeps the audit trail to what the product has of its own (ADR-0308): no hold
+ * lapses, no record is missing or chained twice, and each destination goes on where it is.
+ */
+@ExtendWith(OutputCaptureExtension.class)
+class AuditHandOverIntegrationTest extends PostgresIntegrationTest {
+
+    private static final String PLUGIN = "acme-audit-keeper";
+    private static final String CHANGE = PLUGIN + ":destinations";
+    private static final String HOLD = PLUGIN + ":holds";
+    private static final String ACTION = "AUDIT_HAND_OVER_TEST";
+    private static final String OLD_HOST = "hand-over-old-host";
+    private static final String PATH = "path-that-is-a-credential";
+
+    @Autowired
+    HandOverAdministration administration;
+
+    @Autowired
+    KeeperSwitch keeperSwitch;
+
+    @Autowired
+    HandOverCopy copy;
+
+    @Autowired
+    AuditHandOvers handOvers;
+
+    @Autowired
+    ChainStore chainStore;
+
+    @Autowired
+    ChainWriter writer;
+
+    @Autowired
+    Verifier verifier;
+
+    @Autowired
+    AuditChain chain;
+
+    @Autowired
+    DestinationStore destinations;
+
+    @Autowired
+    AuditFollowers followers;
+
+    @Autowired
+    LegalHolds legalHolds;
+
+    @Autowired
+    AuditReceivers receivers;
+
+    @Autowired
+    PluginHost host;
+
+    @Autowired
+    List<PluginScopedBeans> scopedBeans;
+
+    @Autowired
+    AuditFeed feed;
+
+    @Autowired
+    AuditService audit;
+
+    @Autowired
+    JdbcTemplate jdbc;
+
+    @Autowired
+    DataSource dataSource;
+
+    @Autowired
+    LockProvider locks;
+
+    private AuditChainFixture fixture;
+    private KeeperFixture keeper;
+    private FakeHandle handle;
+    private AuditPosition begun;
+    private UUID role;
+
+    @BeforeEach
+    void install() throws Exception {
+        fixture = new AuditChainFixture(jdbc, locks);
+        jdbc.update("UPDATE rahdar_replica SET state = 'stopped', stopped_at = now()"
+                + " WHERE NOT ('audit-hand-over' = ANY (capabilities))");
+        AuditReceiverFixtures.installHolder(jdbc, PLUGIN);
+        jdbc.update("""
+                UPDATE plugin_install SET descriptor = descriptor || jsonb_build_object('requires', '[]'::jsonb, 'permissions',
+                    jsonb_build_array(jsonb_build_object('action', ?::text, 'description', 'x', 'scope', 'global'),
+                        jsonb_build_object('action', ?::text, 'description', 'x', 'scope', 'global')))
+                WHERE id = ?""", CHANGE, HOLD, PLUGIN);
+        AuditHandOver handOver = scopedBeans.stream()
+                .flatMap(beans -> beans.beansFor(PLUGIN).values().stream())
+                .filter(AuditHandOver.class::isInstance)
+                .map(AuditHandOver.class::cast)
+                .findFirst()
+                .orElseThrow();
+        begun = jdbc.query(
+                "SELECT pos_txid::text::bigint, pos_seq FROM audit_event ORDER BY pos_txid DESC, pos_seq DESC LIMIT 1",
+                rs -> rs.next() ? new AuditPosition(rs.getLong(1), rs.getLong(2)) : AuditPosition.START);
+        keeper = new KeeperFixture(dataSource.unwrap(HikariDataSource.class), feed, handOver, begun);
+        handle = new FakeHandle(
+                PLUGIN,
+                true,
+                true,
+                Map.of(
+                        AuditReceiver.class,
+                        new TestReceiver(),
+                        AuditRetentionHold.class,
+                        new TestHold(),
+                        AuditKeeper.class,
+                        keeper));
+        receivers.attach(handle);
+        role = UUID.randomUUID();
+        jdbc.update("INSERT INTO role (name, id) VALUES ('hand-over-role', ?)", role);
+        new GateProbe(jdbc)
+                .signIn(
+                        AuditExportPermissions.CHAIN,
+                        AuditExportPermissions.FORWARD,
+                        AuditFeedPermissions.HOLD);
+    }
+
+    @AfterEach
+    void remove() {
+        receivers.detach(handle);
+        keeper.close();
+        fixture.close();
+        jdbc.update("DELETE FROM audit_receiver WHERE plugin_id = ?", PLUGIN);
+        jdbc.update("DELETE FROM role_permission WHERE role_id = ?", role);
+        jdbc.update("DELETE FROM role WHERE id = ?", role);
+        jdbc.update("DELETE FROM rahdar_replica WHERE host = ?", OLD_HOST);
+        jdbc.update("DELETE FROM audit_event WHERE action = ? OR target_name = ?", ACTION, PLUGIN);
+        AuditReceiverFixtures.removeHolder(jdbc, PLUGIN);
+        SecurityContextHolder.clearContext();
+    }
+
+    private long record() {
+        return audit.begin(Actor.ofSystem(), ACTION, "TEST", "x", null, null, Map.of(), false)
+                .getId();
+    }
+
+    private void records(int count) {
+        for (int i = 0; i < count; i++) {
+            record();
+        }
+    }
+
+    private void pull() {
+        while (keeper.pull()) {
+            // until it has everything
+        }
+    }
+
+    private static Hold hold(String reason, Instant releasedAt) {
+        return new Hold(
+                UUID.randomUUID(),
+                reason,
+                new AuditHold(null, null, null, null, ACTION, null, null),
+                null,
+                "erin",
+                Instant.parse("2026-03-01T08:00:00Z"),
+                null,
+                releasedAt == null ? null : "frank",
+                releasedAt,
+                releasedAt == null ? null : "It is over");
+    }
+
+    private AuditOutlook outlook() {
+        return keeperSwitch.outlook(Set.of(PLUGIN), false).orElseThrow();
+    }
+
+    private List<String> inTheWay() {
+        return outlook().obstacles().stream().map(AuditObstacle::code).toList();
+    }
+
+    /** As an administrator's request does it once it may run. */
+    private void stop(boolean uninstall) {
+        Set<String> leaving = Set.of(PLUGIN);
+        try (Taking taking =
+                keeperSwitch.begin(leaving, uninstall, true, keeperSwitch.follows(leaving, uninstall))) {
+            if (uninstall) {
+                host.uninstall(PLUGIN, false, "tester", taking::takeOver);
+            } else {
+                host.disable(PLUGIN, false, "tester", taking::takeOver);
+            }
+        }
+    }
+
+    private void refused(Runnable change, ProblemType type, String... says) {
+        assertThatThrownBy(change::run)
+                .isInstanceOfSatisfying(
+                        ConflictException.class, e -> assertThat(e.type()).isEqualTo(type))
+                .hasMessageContainingAll(says);
+    }
+
+    private String status() {
+        return jdbc.queryForObject("SELECT status FROM plugin_install WHERE id = ?", String.class, PLUGIN);
+    }
+
+    private List<ChainEntry> entries() {
+        ChainState state = chainStore.state();
+        return chainStore.after(state.firstSeq() - 1, state.headSeq(), 100_000);
+    }
+
+    /** Every record since the plugin began has one entry for each state it had, in order, and every hash is right. */
+    private void assertComplete() {
+        while (writer.appendBatch()) {
+            // until all of it is chained
+        }
+        List<ChainEntry> entries = entries();
+        assertThat(entries).extracting(ChainEntry::seq).containsExactlyElementsOf(LongStream.rangeClosed(
+                        chainStore.state().firstSeq(), chainStore.state().headSeq())
+                .boxed()
+                .toList());
+        assertThat(entries).extracting(ChainEntry::position).doesNotHaveDuplicates();
+        Set<Long> chained = new HashSet<>();
+        entries.forEach(e -> chained.add(e.eventId()));
+        assertThat(jdbc.queryForList(
+                        "SELECT id FROM audit_event WHERE (pos_txid, pos_seq) > (?::text::xid8, ?)",
+                        Long.class,
+                        Long.toString(begun.txid()),
+                        begun.seq()))
+                .isNotEmpty()
+                .allSatisfy(id -> assertThat(chained).contains(id));
+        VerificationProgress p = verifier.begin();
+        while (p.stage() == VerificationProgress.Stage.ENTRIES) {
+            p = verifier.step(p, List.of());
+        }
+        assertThat(p.finding()).isNull();
+        assertThat(p.checkedTo()).isEqualTo(chainStore.state().headSeq());
+    }
+
+    // ---- the whole way -------------------------------------------------------------------------------
+
+    @Test
+    void theProductGoesOnWhereThePluginStopped(CapturedOutput output) {
+        jdbc.update("INSERT INTO role_permission (action, role_id) VALUES (?, ?), (?, ?)", CHANGE, role, HOLD, role);
+        keeper.destinationsPermission = CHANGE;
+        keeper.holdsPermission = HOLD;
+        records(12);
+        pull();
+        UUID on = keeper.destination("splunk", "https://10.1.2.3:8088/" + PATH, true, 5);
+        UUID local = keeper.destination("near", "https://127.0.0.1:8088", true, 3);
+        UUID off = keeper.destination("off", "https://10.1.2.4:8088", false, 0);
+        Hold active = hold("A case", null);
+        Hold over = hold("An old case", Instant.parse("2026-04-01T08:00:00Z"));
+        keeper.holds.addAll(List.of(active, over));
+
+        Standing started = administration.start(PLUGIN);
+
+        assertThat(started.outlook().effect()).isEqualTo(AuditEffect.SWITCH);
+        assertThat(started.outlook().destinations())
+                .filteredOn(d -> d.paused())
+                .extracting(d -> d.name())
+                .containsExactlyInAnyOrder("near", "off");
+        assertThat(started.outlook().gains()).extracting(g -> g.permission())
+                .containsExactlyInAnyOrder(
+                        AuditExportPermissions.FORWARD, AuditExportPermissions.CHAIN, AuditFeedPermissions.HOLD);
+        assertThat(started.outlook().losses()).singleElement().satisfies(l -> assertThat(l.permissions())
+                .containsExactlyInAnyOrder(CHANGE, HOLD));
+        assertThat(legalHolds.get(active.id()).active()).as("before anything is copied").isTrue();
+        assertThat(legalHolds.get(over.id()).active()).isFalse();
+        pull();
+        copy.tick();
+        assertThat(inTheWay()).isEmpty();
+        long last = keeper.headSeq();
+        String before = keeper.entries(4, 1).getFirst().hash();
+        refused(
+                () -> keeperSwitch.requireReady(Set.of(PLUGIN), false, false, null),
+                AuditExportProblems.AUDIT_HAND_OVER_UNCONFIRMED,
+                "cannot be enabled again");
+
+        stop(false);
+
+        assertThat(status()).isEqualTo("disabled");
+        assertThat(chainStore.state().running()).isTrue();
+        assertThat(chainStore.state().headSeq()).isGreaterThanOrEqualTo(last);
+        assertThat(chainStore.after(4, 5, 1).getFirst().hash()).isEqualTo(before);
+        assertThat(destinations.find(on).orElseThrow()).satisfies(d -> {
+            assertThat(d.enabled()).isTrue();
+            assertThat(d.cursor()).isEqualTo(5);
+            assertThat(d.settings().url()).isEqualTo("https://10.1.2.3:8088");
+        });
+        assertThat(destinations.secrets(on)).isEqualTo(Map.of("token", KeeperFixture.TOKEN, "urlPath", "/" + PATH));
+        assertThat(destinations.find(local).orElseThrow().enabled()).isFalse();
+        assertThat(destinations.find(local).orElseThrow().cursor()).isEqualTo(3);
+        assertThat(destinations.find(off).orElseThrow().enabled()).isFalse();
+        assertThat(followers.position(AuditDestinations.follower(on))).isPresent();
+        assertThat(jdbc.queryForList("SELECT action FROM role_permission WHERE role_id = ?", String.class, role))
+                .contains(AuditExportPermissions.FORWARD, AuditExportPermissions.CHAIN, AuditFeedPermissions.HOLD);
+        assertThat(keeper.pull()).as("a batch that was on its way").isFalse();
+        records(3);
+        assertComplete();
+        refused(() -> keeperSwitch.requireMayStart(PLUGIN), AuditExportProblems.AUDIT_HANDED_OVER, "a second time");
+        assertThat(keeperSwitch.outlook(Set.of(PLUGIN), true)).isEmpty();
+        keeperSwitch.purged(PLUGIN);
+        keeperSwitch.requireMayStart(PLUGIN);
+        assertThat(jdbc.queryForList(
+                        "SELECT row_to_json(e)::text FROM audit_event e WHERE target_type IN ('AUDIT_CHAIN', 'PLUGIN')",
+                        String.class))
+                .anySatisfy(row -> assertThat(row).contains(PLUGIN, "SUCCESS", "firstEntry"))
+                .allSatisfy(row -> assertThat(row).doesNotContain(KeeperFixture.TOKEN, PATH));
+        assertThat(output.getAll()).doesNotContain(KeeperFixture.TOKEN, PATH);
+    }
+
+    @Test
+    void whatRunsAtTheSameTimeLosesAndRepeatsNothing() throws Exception {
+        records(5);
+        pull();
+        UUID destination = keeper.destination("splunk", "https://10.1.2.3:8088", false, 0);
+        administration.start(PLUGIN);
+        AtomicBoolean done = new AtomicBoolean();
+        try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
+            List<Future<?>> replicas = new ArrayList<>();
+            for (int replica = 0; replica < 2; replica++) {
+                replicas.add(threads.submit(() -> repeat(done, this::record)));
+                replicas.add(threads.submit(() -> repeat(done, keeper::pull)));
+                replicas.add(threads.submit(() -> repeat(done, () -> keeper.send(destination))));
+                replicas.add(threads.submit(() -> repeat(done, writer::tick)));
+            }
+            replicas.add(threads.submit(() -> repeat(done, () -> purgeSent(destination))));
+            Thread.sleep(500);
+            for (int tries = 1; !"disabled".equals(status()); tries++) {
+                copy.tick();
+                try {
+                    stop(false);
+                } catch (ConflictException e) {
+                    assertThat(tries).as(e.getMessage()).isLessThan(10);
+                }
+            }
+            Thread.sleep(500);
+            done.set(true);
+            for (Future<?> replica : replicas) {
+                replica.get(30, TimeUnit.SECONDS);
+            }
+        }
+
+        List<Long> sent = keeper.sent.get(destination);
+        assertThat(sent).containsExactlyElementsOf(
+                LongStream.rangeClosed(1, sent.size()).boxed().toList());
+        assertThat(destinations.find(destination).orElseThrow().cursor()).isEqualTo(sent.size());
+        assertComplete();
+    }
+
+    private void purgeSent(UUID destination) {
+        List<Long> sent = keeper.sent.getOrDefault(destination, List.of());
+        long upTo = sent.size() - 20L;
+        if (upTo > 0 && handOvers.find(PLUGIN).filter(h -> !h.done()).isPresent()) {
+            keeper.purge(upTo);
+        }
+    }
+
+    private static void repeat(AtomicBoolean done, Runnable step) {
+        while (!done.get()) {
+            step.run();
+            try {
+                Thread.sleep(2);
+            } catch (InterruptedException _) {
+                Thread.currentThread().interrupt();
+                return;
+            }
+        }
+    }
+
+    // ---- cut off -------------------------------------------------------------------------------------
+
+    @Test
+    void whenItIsCutOffAtTheEndThePluginGoesOnAndItWorksAgain() {
+        records(4);
+        pull();
+        UUID id = keeper.destination("splunk", "https://10.1.2.3:8088", true, 2);
+        administration.start(PLUGIN);
+        pull();
+        copy.tick();
+        Set<String> leaving = Set.of(PLUGIN);
+
+        assertThatThrownBy(() -> {
+                    try (Taking taking = keeperSwitch.begin(leaving, false, true, null)) {
+                        host.disable(PLUGIN, false, "tester", plugin -> {
+                            taking.takeOver(plugin);
+                            throw new IllegalStateException("cut off");
+                        });
+                    }
+                })
+                .hasMessage("cut off");
+
+        assertThat(status()).isEqualTo("active");
+        assertThat(chainStore.state().headSeq()).isZero();
+        assertThat(destinations.count()).isZero();
+        assertThat(followers.position(AuditDestinations.follower(id))).isEmpty();
+        assertThat(handOvers.find(PLUGIN).orElseThrow().done()).isFalse();
+        record();
+        assertThat(keeper.pull()).as("it goes on").isTrue();
+
+        copy.tick();
+        stop(false);
+
+        assertThat(destinations.find(id).orElseThrow().cursor()).isEqualTo(2);
+        assertComplete();
+    }
+
+    @Test
+    void whenTheRequestStopsBeforeTheHostDoesThePluginGoesOn() {
+        records(2);
+        pull();
+        administration.start(PLUGIN);
+        pull();
+        copy.tick();
+
+        keeperSwitch.begin(Set.of(PLUGIN), false, true, null).close();
+
+        record();
+        assertThat(keeper.pull()).isTrue();
+        assertThat(jdbc.queryForObject(
+                        "SELECT outcome FROM audit_event WHERE action = 'START_AUDIT_CHAIN' ORDER BY id DESC LIMIT 1",
+                        String.class))
+                .isEqualTo("FAILURE");
+    }
+
+    @Test
+    void theCopyGoesOnWhereItWasAndBeginsAgainWhenEntriesWerePurgedMeanwhile() {
+        records(8);
+        pull();
+        administration.start(PLUGIN);
+        copy.copyBatch(PLUGIN);
+        assertThat(handOvers.find(PLUGIN).orElseThrow().copiedSeq()).isEqualTo(keeper.headSeq());
+        records(6);
+        pull();
+        keeper.purge(keeper.headSeq() - 2);
+
+        copy.tick();
+
+        assertThat(handOvers.find(PLUGIN).orElseThrow()).satisfies(h -> {
+            assertThat(h.firstSeq()).isEqualTo(keeper.headSeq() - 1);
+            assertThat(h.copiedSeq()).isEqualTo(keeper.headSeq());
+            assertThat(h.problem()).isNull();
+        });
+    }
+
+    // ---- what is in the way --------------------------------------------------------------------------
+
+    @Test
+    void aChangedEntryStopsTheCopyAndTheSwitch() {
+        records(6);
+        pull();
+        keeper.tamper(4);
+        administration.start(PLUGIN);
+
+        copy.tick();
+
+        assertThat(inTheWay()).contains("copy-stopped");
+        refused(() -> stop(false), AuditExportProblems.AUDIT_HAND_OVER_REFUSED, "Entry 4");
+        assertThat(status()).isEqualTo("active");
+    }
+
+    @Test
+    void itWaitsUntilTheCopyHasCaughtUp() {
+        keeper.fill(KeeperOutlooks.LAST_PART + 10);
+        administration.start(PLUGIN);
+
+        assertThat(inTheWay()).containsExactly("not-copied-yet");
+        refused(() -> stop(false), AuditExportProblems.AUDIT_HAND_OVER_REFUSED, "still to be copied");
+    }
+
+    @Test
+    void theChainHereIsReplacedOnlyByOneThatHasItsRecords() {
+        chain.start();
+        fixture.skipTheTrail();
+        records(4);
+        while (writer.appendBatch()) {
+            // until all of it is chained
+        }
+        ChainState own = chainStore.state();
+        administration.start(PLUGIN);
+        records(1);
+        pull();
+        copy.tick();
+        assertThat(outlook().replaces().hash()).isEqualTo(own.headHash());
+        assertThat(inTheWay()).isEmpty();
+
+        stop(false);
+
+        assertThat(jdbc.queryForList(
+                        "SELECT params::text FROM audit_event WHERE action = 'REPLACE_AUDIT_CHAIN'", String.class))
+                .singleElement()
+                .satisfies(params -> assertThat(params).contains("replacedHash"));
+        assertComplete();
+    }
+
+    @Test
+    void theChainHereStaysWhenThePluginBeganLater() {
+        records(3);
+        pull();
+        chain.start();
+        fixture.skipTheTrail();
+        records(3);
+        while (writer.appendBatch()) {
+            // until all of it is chained
+        }
+        administration.start(PLUGIN);
+        pull();
+        keeper.purge(keeper.headSeq() - 1);
+
+        copy.tick();
+
+        assertThat(inTheWay()).contains("chain-not-covered");
+        refused(() -> stop(false), AuditExportProblems.AUDIT_HAND_OVER_REFUSED, "does not have");
+    }
+
+    @Test
+    void anOlderReplicaKeepsItFromStartingAndFromEnding() {
+        jdbc.update(
+                "INSERT INTO rahdar_replica (started_at, heartbeat_at, host, version, state, capabilities, id)"
+                        + " VALUES (now(), now(), ?, '2026.11.1', 'running', '{}', ?)",
+                OLD_HOST,
+                UUID.randomUUID());
+
+        refused(() -> administration.start(PLUGIN), AuditExportProblems.AUDIT_HAND_OVER_REFUSED, OLD_HOST);
+
+        jdbc.update("DELETE FROM rahdar_replica WHERE host = ?", OLD_HOST);
+        administration.start(PLUGIN);
+        pull();
+        copy.tick();
+        jdbc.update(
+                "INSERT INTO rahdar_replica (started_at, heartbeat_at, host, version, state, capabilities, id)"
+                        + " VALUES (now(), now(), ?, '2026.11.1', 'running', '{}', ?)",
+                OLD_HOST,
+                UUID.randomUUID());
+        refused(() -> stop(false), AuditExportProblems.AUDIT_HAND_OVER_REFUSED, OLD_HOST);
+    }
+
+    @Test
+    void whatChangedSinceItWasShownIsShownAgain() {
+        records(2);
+        pull();
+        administration.start(PLUGIN);
+        pull();
+        copy.tick();
+        String seen = keeperSwitch.follows(Set.of(PLUGIN), false);
+        keeper.destination("new", "https://10.1.2.3:8088", true, 0);
+
+        assertThatThrownBy(() -> keeperSwitch.begin(Set.of(PLUGIN), false, true, seen))
+                .isInstanceOf(StalePreviewException.class);
+    }
+
+    @Test
+    void aPermissionThatIsNotThePluginsOwnGivesNobodyAnything() {
+        keeper.destinationsPermission = "cluster:read";
+
+        refused(() -> administration.start(PLUGIN), AuditExportProblems.AUDIT_HAND_OVER_REFUSED, "cluster:read");
+    }
+
+    // ---- without a hand-over -------------------------------------------------------------------------
+
+    @Test
+    void uninstallingKeepsTheHoldsAndNothingElse() {
+        Hold active = hold("A case", null);
+        keeper.holds.add(active);
+        assertThat(keeperSwitch.outlook(Set.of(PLUGIN), true).orElseThrow().effect())
+                .isEqualTo(AuditEffect.KEEP_HOLDS);
+
+        stop(true);
+
+        assertThat(legalHolds.get(active.id()).active()).isTrue();
+        assertThat(chainStore.state().headSeq()).isZero();
+        assertThat(status()).isEqualTo("uninstalled");
+    }
+
+    @Test
+    void whatCannotBeAskedLeavesEverythingHeld() {
+        receivers.detach(handle);
+        jdbc.update("UPDATE plugin_install SET status = 'failed' WHERE id = ?", PLUGIN);
+        Instant before = Instant.now();
+        assertThat(keeperSwitch.outlook(Set.of(PLUGIN), true).orElseThrow().activeHolds()).isNull();
+
+        stop(true);
+
+        assertThat(legalHolds.list(true, null, 10).data())
+                .singleElement()
+                .extracting(LegalHold::records)
+                .satisfies(held -> {
+                    assertThat(held.from()).isNull();
+                    assertThat(held.to()).isAfterOrEqualTo(before.minus(Duration.ofSeconds(1)));
+                    assertThat(held.action()).isNull();
+                });
+    }
+
+    @Test
+    void disablingWithoutAHandOverIsAPause() {
+        assertThat(outlook().effect()).isEqualTo(AuditEffect.PAUSE);
+
+        stop(false);
+
+        keeperSwitch.requireMayStart(PLUGIN);
+        assertThat(legalHolds.list(true, null, 10).data()).isEmpty();
+    }
+
+    @Test
+    void givingUpKeepsTheHoldsAndAHoldReleasedHereStaysReleased() {
+        Hold active = hold("A case", null);
+        Hold released = hold("Another case", null);
+        keeper.holds.addAll(List.of(active, released));
+        records(3);
+        pull();
+        administration.start(PLUGIN);
+        jdbc.update(
+                "INSERT INTO audit_legal_hold_release (released_at, hold_id, released_by, reason) VALUES (now(), ?, 'x', 'x')",
+                released.id());
+        copy.tick();
+        assertThat(legalHolds.get(released.id()).active()).isFalse();
+
+        administration.giveUp(PLUGIN);
+
+        assertThat(handOvers.find(PLUGIN)).isEmpty();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM audit_chain_incoming", Long.class))
+                .isZero();
+        assertThat(legalHolds.get(active.id()).active()).isTrue();
+        administration.start(PLUGIN);
+        pull();
+        copy.tick();
+        assertThat(inTheWay()).isEmpty();
+    }
+
+    @Test
+    void nobodyDoesAnythingWithoutAllThreePermissions() {
+        new GateProbe(jdbc).signIn(AuditExportPermissions.CHAIN, AuditExportPermissions.FORWARD);
+
+        assertThatThrownBy(() -> administration.list()).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> administration.start(PLUGIN)).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> administration.giveUp(PLUGIN)).isInstanceOf(AccessDeniedException.class);
+    }
+
+    // ---- size ----------------------------------------------------------------------------------------
+
+    /** Run by hand: {@code -Dhand-over.entries=2000000}. */
+    @Test
+    @EnabledIfSystemProperty(named = "hand-over.entries", matches = "\\d+")
+    void aLargeChain() {
+        int entries = Integer.getInteger("hand-over.entries");
+        keeper.fill(entries);
+        administration.start(PLUGIN);
+        long began = System.nanoTime();
+        long slowest = 0;
+        while (handOvers.find(PLUGIN).orElseThrow().copiedSeq() < entries) {
+            copy.tick();
+            long asked = System.nanoTime();
+            record();
+            slowest = Math.max(slowest, System.nanoTime() - asked);
+        }
+        Duration copied = Duration.ofNanos(System.nanoTime() - began);
+        long bytes = jdbc.queryForObject("SELECT pg_total_relation_size('audit_chain_incoming')", Long.class);
+        long switching = System.nanoTime();
+
+        stop(false);
+
+        System.out.printf(
+                "hand-over entries=%d copied=%s slowest-record=%dms bytes=%d switch=%dms%n",
+                entries,
+                copied,
+                Duration.ofNanos(slowest).toMillis(),
+                bytes,
+                Duration.ofNanos(System.nanoTime() - switching).toMillis());
+        assertThat(chainStore.state().headSeq()).isGreaterThanOrEqualTo(entries);
+    }
+}

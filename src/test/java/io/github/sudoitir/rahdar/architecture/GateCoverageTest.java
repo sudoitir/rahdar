@@ -113,6 +113,12 @@ class GateCoverageTest extends PostgresIntegrationTest {
             Map.entry(
                     "feature.auditexport.web.AuditDestinationController.test",
                     "sends one test message where the destination's records go already; it is recorded"),
+            Map.entry(
+                    "feature.auditexport.web.AuditHandOverController.start",
+                    "only keeps more: a copy of a plugin's chain and its holds; plugin.disable gates the switch"),
+            Map.entry(
+                    "feature.auditexport.web.AuditHandOverController.giveUp",
+                    "deletes a copy; the plugin goes on, and every hold stays until audit-hold.release"),
             Map.entry("feature.bulk.web.BulkController.stop", "only ends a run that was allowed or approved"),
             Map.entry(
                     "feature.plugins.web.PluginAdminController.checkUpdates",
