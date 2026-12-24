@@ -19,6 +19,45 @@ Event Collector and Elasticsearch.
 - **Entries of the chain, not records of the trail.** Every message has the entry's number, its hash and the one before, so a
   receiver can drop duplicates and see that nothing is missing. Receivers parse these messages, so the formats do not change;
   tests hold them to files that were written from their description.
+- **The names in the formats are neutral and fixed:** the syslog app name and the Splunk source `rahdar`, the message ids and kinds
+  `EVENT`, `GAP` and `ANCHOR`, and the webhook headers `X-Audit-Signature` and `X-Audit-Delivery`. The Splunk source type is a
+  setting, `rahdar:audit` for a new destination. It is stored with each one and stays when a change leaves it out, because
+  searches name it: one that was taken over keeps the source type it had, such as `artemis:audit`.
+- **Elasticsearch needs a mapping for `body.params` and `body.outcomeDetail`,** because each action has parameters of its own. Left
+  to itself, it takes the type of a field from the first record and refuses a later one with another type, and any with more than
+  1,000 fields in all, and then the destination stands still. An index template that is there before the first record prevents that:
+  `flattened` with `ignore_above` for the parameters, which can still be searched, and an object with `enabled: false` for the
+  outcome, which can be any JSON and is stored without being searched. For an index `audit-trail` (a data stream needs
+  `"data_stream": {}` beside `priority`):
+
+  ```
+  PUT /_index_template/audit-trail
+  {
+    "index_patterns": ["audit-trail"],
+    "priority": 500,
+    "template": {
+      "mappings": {
+        "properties": {
+          "body": {
+            "properties": {
+              "params": {
+                "type": "flattened",
+                "ignore_above": 1024
+              },
+              "outcomeDetail": {
+                "type": "object",
+                "enabled": false
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  ```
+
+- **Elasticsearch keeps one document for each number in an index.** In a data stream that holds for the newest index behind it: a
+  batch that is sent again after a rollover is there twice.
 - **Adding a destination turns the chain on,** which is recorded and shown to whoever approves it. The chain cannot be turned off
   while there is a destination, also a paused one.
 - **A destination gets what is recorded after it was added.** What was there before is not sent.
@@ -49,7 +88,8 @@ Event Collector and Elasticsearch.
   `feature:auditexport:<id>`. So retention waits for it, the audit delivery alert fires for it under its name, and there is no
   second alert system. A paused destination is waited for and alerted on like one that is down.
 - **After `audit.delivery.max-unacknowledged-age` retention waits no longer,** in the chain as in the trail. What it removes
-  then becomes an `AUDIT_GAP` record and a GAP message.
+  then becomes an `AUDIT_GAP` record and a GAP message. The chain's own retention still counts, so what waits is lost after the
+  later of the two. The API says when that is for each destination (`keptUntil`), because neither setting alone does.
 
 ### Where it may be sent
 
@@ -103,6 +143,10 @@ yet. These have to hold:
 - **After going back to an older release** nothing is sent. Retention waits up to the limit and the alert fires.
 - With a destination there is always a chain, with its cost (ADR-0306).
 - An installation that reaches its security tools only through a proxy cannot use this directly.
+
+- Tried against rsyslog 8.2504 (a message of 60 kB, a certificate that is not trusted) and Elasticsearch 9.6 (a key that can only
+  create documents, batches sent twice). Not tried against a real Splunk: format, address and answers follow its documentation. A token
+  with indexer acknowledgment is refused there, because it wants a channel in every request.
 
 ## Alternatives considered
 

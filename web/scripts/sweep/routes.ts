@@ -177,6 +177,23 @@ const ADMIN_TABS: { tab: string; data: DataCall[] }[] = [
     tab: 'approvals',
     data: [{ path: '/approval-policies', empty: { data: [], pageSize: 50, hasNext: false, next: null } }],
   },
+  {
+    tab: 'legal-holds',
+    data: [
+      {
+        path: '/legal-holds',
+        empty: {
+          data: [],
+          pageSize: 100,
+          hasNext: false,
+          next: null,
+          active: 0,
+          maxActive: 200,
+          instancesWithoutHolds: 0,
+        },
+      },
+    ],
+  },
   { tab: 'environments', data: [paged('/environments')] },
   { tab: 'group-mappings', data: [paged('/identity/providers/*/group-mappings')] },
   { tab: 'data', data: [{ path: '/data/stores', empty: { stores: [] } }, { path: '/data/health' }] },

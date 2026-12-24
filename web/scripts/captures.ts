@@ -30,7 +30,7 @@ interface State {
   screens: readonly ScreenName[];
   /** The healthy estate. */
   quiet?: boolean;
-  /** What the server says about approvals, by the names in `approvals.ts` and `plugins.ts` of `src/test/captures`. */
+  /** What the server says about approvals, and legal holds, by the names in `approvals.ts`, `plugins.ts` and `holds.ts` of `src/test/captures`. */
   case?: string;
   window?: { width: number; height: number };
   /** The window is this many times smaller and each pixel as many times larger, which is what zoom does. */
@@ -46,6 +46,7 @@ const APPROVALS = [
   ...(['approvals', 'approvals-new', 'approvals-policy', 'approvals-edit', 'approvals-request'] as const),
   ...(['approvals-import', 'approval-notices'] as const),
 ] as const;
+const HOLDS = ['holds', 'holds-released', 'holds-one', 'holds-new', 'holds-audit', 'holds-data'] as const;
 const LISTS = ['subscriptions', 'messages', 'queue'] as const;
 const rowNamed = (page: Page, n: number) => page.getByRole('grid').getByRole('row').nth(n);
 
@@ -66,6 +67,12 @@ const importing = (name: string | undefined, more?: (page: Page) => Promise<unkn
       await more?.(page);
     },
   });
+
+/** Legal holds, in a state of `holds.ts`. */
+const holds = (screens: readonly ScreenName[], name?: string, act?: State['act'], more?: State): State =>
+  approvals({ screens, case: name, act, ...more });
+const releasing = (page: Page) => page.getByRole('button', { name: 'Release…' }).click();
+const ZOOMED = { window: { width: 640, height: 400 }, zoom: 2 };
 
 /** What channels are told, in a state of `notices.ts`. */
 const notices = (name?: string, act?: State['act']): State =>
@@ -276,11 +283,55 @@ const STATES: Record<string, State> = {
     more: (page) => page.getByRole('button', { name: /^Show all/ }).click(),
   }),
   many200: stopping('Uninstall', 'many', { zoom: 2 }),
+  // Legal holds: the list, one hold, placing and releasing.
+  'h-narrow': holds(HOLDS),
+  'h-zoomed': holds(HOLDS, undefined, undefined, { screens: HOLDS, ...ZOOMED }),
+  'h-empty': holds(['holds'], 'empty'),
+  'h-upgrade': holds(['holds'], 'upgrade'),
+  'h-full': holds(['holds'], 'full'),
+  'h-forever': holds(['holds', 'holds-one'], 'forever'),
+  'h-failed': holds(['holds'], 'failed'),
+  'h-forbidden': holds(HOLDS, 'forbidden'),
+  'h-loading': holds(['holds', 'holds-one'], 'loading'),
+  'h-error': holds(['holds', 'holds-one', 'holds-new'], 'error', (page) => page.getByRole('alert').first().waitFor()),
+  'h-partial': holds(['holds', 'holds-one'], 'partial', (page) =>
+    page.getByText('Waiting releases could not be read').waitFor(),
+  ),
+  'h-waiting': holds(['holds', 'holds-one'], 'waiting'),
+  'h-ended': holds(['holds-one'], 'released'),
+  'h-mixed': holds(['holds-one'], 'mixed'),
+  'h-refused': holds(['holds-one'], 'refused'),
+  'h-nobody': holds(['holds-new'], 'nobody'),
+  'h-invalid': holds(['holds-new'], undefined, (page) => page.getByRole('button', { name: 'Place hold' }).click()),
+  'h-unknown': holds(['holds-one', 'holds-new'], 'unknown', (page) =>
+    page
+      .getByText(/not known/)
+      .first()
+      .waitFor(),
+  ),
+  'h-reader': holds(['holds-data'], 'reader', async (page) => {
+    await page.getByRole('grid').getByText('Audit trail').click();
+    await page.getByRole('button', { name: 'Preview' }).click();
+    await page.getByText(/kept longer/).waitFor();
+  }),
+  'h-release-unknown': holds(['holds-one'], 'unknown', releasing),
+  'h-release': holds(['holds-one'], undefined, releasing),
+  'h-release-mixed': holds(['holds-one'], 'mixed', releasing),
+  'h-release-forever': holds(['holds-one'], 'forever', releasing),
+  'h-release-refused': holds(['holds-one'], 'refused', releasing),
+  'h-release-held': holds(['holds-one'], 'held', async (page) => {
+    await releasing(page);
+    await page.getByRole('textbox', { name: 'Why it is released' }).fill('The case is closed.');
+  }),
+  'h-release-zoomed': holds(['holds-one'], undefined, releasing, { screens: ['holds-one'], ...ZOOMED }),
+  'h-event': holds(['holds-audit'], undefined, (page) =>
+    page.getByRole('grid').getByRole('row').nth(3).getByRole('rowheader').click(),
+  ),
 };
 
 /** Every picture there is, by the name of its file. */
 const SHOTS = new Map<string, { screen: ScreenName; state?: State }>([
-  ...[...EVERY, ...APPROVALS].map((screen) => [screen, { screen }] as const),
+  ...[...EVERY, ...APPROVALS, ...HOLDS].map((screen) => [screen, { screen }] as const),
   ...Object.entries(STATES).flatMap(([name, state]) =>
     state.screens.map((screen) => [`${screen}-${name}`, { screen, state }] as const),
   ),
@@ -291,7 +342,9 @@ const [outDir, ...only] = process.argv.slice(2);
 const chosen =
   only.length === 0
     ? [...SHOTS.keys()]
-    : only.flatMap((name) => (name === 'states' ? [...SHOTS.keys()].slice(EVERY.length + APPROVALS.length) : name));
+    : only.flatMap((name) =>
+        name === 'states' ? [...SHOTS.keys()].slice(EVERY.length + APPROVALS.length + HOLDS.length) : name,
+      );
 const unknown = chosen.filter((name) => !SHOTS.has(name));
 if (!outDir || unknown.length > 0) {
   console.error(`Usage: npm run captures -- <outDir> [states | ${[...SHOTS.keys()].join(' | ')}]`);

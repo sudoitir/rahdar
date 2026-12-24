@@ -14,6 +14,7 @@ const AREAS = {
   data: 'Settings and masking',
   plugins: 'Plugins',
   approvals: 'Approvals',
+  audit: 'Audit trail',
 } as const;
 
 type Area = keyof typeof AREAS;
@@ -160,6 +161,7 @@ const WORDS: Readonly<Record<Area, Readonly<Record<string, string>>>> = {
     'approval-policy.update': 'Change an approval policy',
     'approval-policy.delete': 'Delete an approval policy',
   },
+  audit: { 'legal-hold.release': 'Release a legal hold' },
 };
 
 /** They only take access away or lift a block, and always run at once: the server refuses a policy that names one. */

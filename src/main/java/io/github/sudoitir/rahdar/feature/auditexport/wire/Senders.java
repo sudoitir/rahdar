@@ -33,8 +33,8 @@ public class Senders {
         return new WebhookSender(url, signingKey, connections(caPem), TIMEOUT, clock);
     }
 
-    public Sender splunk(URI base, String token, String caPem) {
-        return new SplunkHecSender(base, token, connections(caPem), TIMEOUT);
+    public Sender splunk(URI base, String token, String sourceType, String caPem) {
+        return new SplunkHecSender(base, token, sourceType, connections(caPem), TIMEOUT);
     }
 
     public Sender elasticWithApiKey(URI base, String index, String apiKey, String caPem) {

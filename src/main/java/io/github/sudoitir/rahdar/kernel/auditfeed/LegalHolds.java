@@ -13,6 +13,8 @@ import io.github.sudoitir.rahdar.kernel.core.Ids;
 import io.github.sudoitir.rahdar.kernel.core.LockTimeouts;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.gate.Gated;
+import io.github.sudoitir.rahdar.kernel.gate.HeldOperationQueries;
+import io.github.sudoitir.rahdar.kernel.gate.HeldOperationView;
 import io.github.sudoitir.rahdar.kernel.gate.Operation;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
 import io.github.sudoitir.rahdar.kernel.gate.SeenState;
@@ -60,13 +62,15 @@ public class LegalHolds {
     private static final String MAY_HOLD =
             "@perm.can(T(io.github.sudoitir.rahdar.kernel.auditfeed.AuditFeedPermissions).HOLD)";
 
+    /** A console asks while somebody types, so each has one. It may count twice: for the name, then for the hold. */
     private static final HeavyRequests.Endpoint PREVIEW =
-            new HeavyRequests.Endpoint("legal hold previews", 2, HeldRecords.TIME.multipliedBy(2), HeldRecords.MAX);
+            new HeavyRequests.Endpoint("legal hold previews", 1, HeldRecords.TIME.multipliedBy(4), HeldRecords.MAX);
 
     private final LegalHoldStore store;
     private final HoldlessReplicas older;
     private final HeldRecords records;
     private final OperationGate gate;
+    private final HeldOperationQueries open;
     private final AuditService audit;
     private final AuditedChange changes;
     private final ActorResolver actors;
@@ -119,11 +123,17 @@ public class LegalHolds {
         return require(id);
     }
 
-    /** How many records a hold like this would cover now. */
+    /** How many records a hold like this would cover now, and of which months. */
     @PreAuthorize(MAY_HOLD)
-    public HeldRecords.Count preview(AuditHold covers) {
-        AuditHold asked = checked(covers);
-        return count(asked);
+    public HeldRecords.ByMonth preview(AuditHold covers) {
+        // Looking up how a user is spelled in the records may count too.
+        return heavy.run(PREVIEW, actors.resolve().displayName(), _ -> records.byMonth(checked(covers)));
+    }
+
+    /** The releases that wait for a second person, newest first. */
+    @PreAuthorize(MAY_HOLD)
+    public List<HeldOperationView> pendingReleases() {
+        return open.openByType(RELEASE);
     }
 
     /** How many records {@code hold} covers now; null when that cannot be counted, which changes nothing for the hold. */

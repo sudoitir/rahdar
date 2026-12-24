@@ -142,6 +142,7 @@ public class AuditChain {
     /** What turning it off is pinned to: a chain that was turned off and on since is another decision. */
     @PreAuthorize(MAY)
     public String stateNow() {
+        requireNoDestination();
         return SeenState.key(seen(store.state()));
     }
 

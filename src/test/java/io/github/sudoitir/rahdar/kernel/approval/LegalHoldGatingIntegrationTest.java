@@ -6,6 +6,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditHold;
 import io.github.sudoitir.rahdar.kernel.auditfeed.AuditFeedPermissions;
 import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHold;
 import io.github.sudoitir.rahdar.kernel.auditfeed.LegalHolds;
+import io.github.sudoitir.rahdar.kernel.gate.HeldOperationView;
 import io.github.sudoitir.rahdar.kernel.gate.HeldState;
 import io.github.sudoitir.rahdar.kernel.gate.Trait;
 import java.util.UUID;
@@ -57,6 +58,10 @@ class LegalHoldGatingIntegrationTest extends GatedAccessTestBase {
         UUID id = hold(alice, () -> holds.release(hold.id(), "Case closed"));
 
         assertThat(active(hold)).as("nothing ends while the release waits").isTrue();
+        assertThat(holds.pendingReleases())
+                .as("whoever reads the holds sees that this one is about to end")
+                .extracting(HeldOperationView::id)
+                .containsExactly(id);
         assertTraits(TYPE, Trait.DESTRUCTIVE, Trait.GATE_INTEGRITY);
         signIn(bob);
         assertThat(approvals.get(id).view().summary())
