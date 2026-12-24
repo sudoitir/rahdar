@@ -657,7 +657,7 @@ public class LogTransferService {
     private LogTransferRunView start(TransferRunEntity preview) {
         requireClearSource(preview);
         Operator operator = handoff.capture();
-        if (runs.transition(preview.getId(), Set.of(TransferState.PREVIEWED), TransferState.RUNNING) == 0) {
+        if (runs.claim(preview.getId(), Set.of(TransferState.PREVIEWED), TransferState.RUNNING, replicas.id()) == 0) {
             throw new ConflictException(
                     TransferProblems.TRANSFER_RUN_STARTED, "This transfer has already been started.");
         }
@@ -708,7 +708,7 @@ public class LogTransferService {
                     "Only a run that stopped, was interrupted or failed can be resumed.");
         }
         Operator operator = handoff.capture();
-        if (runs.transition(run.getId(), TransferState.RESUMABLE, TransferState.RUNNING) == 0) {
+        if (runs.claim(run.getId(), TransferState.RESUMABLE, TransferState.RUNNING, replicas.id()) == 0) {
             throw new ConflictException(TransferProblems.TRANSFER_RUN_NOT_RESUMABLE, "This run was already resumed.");
         }
         TransferRunEntity fresh = runs.findById(run.getId()).orElseThrow();

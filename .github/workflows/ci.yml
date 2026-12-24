@@ -114,6 +114,8 @@ jobs:
               - 'docs/**'
               # A problem type added in code adds a page at its type URI (ADR-0260).
               - 'src/main/java/**/*Problems.java'
+              # A new MCP tool has a row in the guide (check-locales).
+              - 'src/main/java/**/*Mcp*.java'
               - 'changelog/**'
               - 'web/public/favicon.svg'
             manifests:

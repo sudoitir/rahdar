@@ -403,7 +403,7 @@ public class BulkService {
         Operator operator = handoff.capture();
         try {
             // Claimed once: a second execute of the same preview finds it no longer PREVIEWED.
-            if (runs.transition(runId, BulkRunStatus.PREVIEWED, BulkRunStatus.RUNNING) == 0) {
+            if (runs.claim(runId, replicas.id()) == 0) {
                 throw new ConflictException(
                         BulkProblems.BULK_RUN_STARTED,
                         "This bulk run has already been executed. Preview again to run it again.");
