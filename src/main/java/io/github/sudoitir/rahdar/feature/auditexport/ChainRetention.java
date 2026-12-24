@@ -96,10 +96,7 @@ class ChainRetention implements ManagedStore, HousekeepingContributor {
 
     /** The newest entry that every destination has. */
     private static long delivered(List<AuditDestination> destinations) {
-        return destinations.stream()
-                .mapToLong(AuditDestination::cursor)
-                .min()
-                .orElse(Long.MAX_VALUE);
+        return destinations.stream().mapToLong(AuditDestination::cursor).min().orElse(Long.MAX_VALUE);
     }
 
     private void tell(AuditDestination destination, List<ChainEntry> gone) {

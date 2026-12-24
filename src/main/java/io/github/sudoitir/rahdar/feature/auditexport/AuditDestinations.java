@@ -253,7 +253,8 @@ public class AuditDestinations {
         requireComplete(
                 before.kind(),
                 settings,
-                combined(before, settings, namesOnly(before.secretNames()), secrets).keySet());
+                combined(before, settings, namesOnly(before.secretNames()), secrets)
+                        .keySet());
         requireNameFree(name, id);
         return new DestinationUpdateParams(
                 id,
@@ -267,8 +268,9 @@ public class AuditDestinations {
 
     /** What was given for one address is not sent to another by somebody who may not know it. */
     private static void requireGivenAgain(AuditDestination before, Map<String, String> secrets, String path) {
-        String why = ", because the host, the port or the trusted certificates change and what is stored was given for the"
-                + " address before";
+        String why =
+                ", because the host, the port or the trusted certificates change and what is stored was given for the"
+                        + " address before";
         if (!before.credentialNames().isEmpty() && secrets.isEmpty()) {
             throw new IllegalArgumentException("secrets: enter them again" + why);
         }
@@ -392,8 +394,7 @@ public class AuditDestinations {
     @Gated(SKIP)
     private UUID gatedSkip(DestinationSkipParams p) {
         return gate.run(Operation.of(p), () -> {
-            AuditEvent event = begin(
-                    "SKIP_AUDIT_ENTRY", p.name(), Map.of("id", p.id().toString(), "entry", p.entry()));
+            AuditEvent event = begin("SKIP_AUDIT_ENTRY", p.name(), Map.of("id", p.id().toString(), "entry", p.entry()));
             return run(event, () -> {
                 AuditDestination destination = store.lock(p.id()).orElseThrow(() -> missing(p.id()));
                 requireRefused(destination, p.entry());
@@ -483,8 +484,7 @@ public class AuditDestinations {
         if (error == null || !error.startsWith(DestinationDelivery.REFUSED_ENTRY)) {
             return Optional.empty();
         }
-        AuditPosition position =
-                followers.position(follower(destination.id())).orElse(AuditPosition.START);
+        AuditPosition position = followers.position(follower(destination.id())).orElse(AuditPosition.START);
         return chainStore.after(destination.cursor(), position, 1).stream()
                 .findFirst()
                 .filter(next -> error.startsWith(DestinationDelivery.REFUSED_ENTRY + next.seq() + ":"));
@@ -630,7 +630,10 @@ public class AuditDestinations {
     }
 
     private static Map<String, Object> recorded(
-            AuditDestinationKind kind, boolean enabled, AuditDestinationSettings settings, Map<String, String> secrets) {
+            AuditDestinationKind kind,
+            boolean enabled,
+            AuditDestinationSettings settings,
+            Map<String, String> secrets) {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("kind", kind.name());
         params.put("enabled", enabled);

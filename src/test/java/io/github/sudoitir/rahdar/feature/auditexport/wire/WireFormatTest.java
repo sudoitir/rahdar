@@ -68,8 +68,7 @@ class WireFormatTest {
 
     private static Identity identity;
 
-    private final Senders senders =
-            new Senders(ANY, Clock.fixed(Instant.ofEpochSecond(1_791_886_530), ZoneOffset.UTC));
+    private final Senders senders = new Senders(ANY, Clock.fixed(Instant.ofEpochSecond(1_791_886_530), ZoneOffset.UTC));
 
     @BeforeAll
     static void identity() throws Exception {
@@ -120,8 +119,8 @@ class WireFormatTest {
     void elasticsearchGetsABulkRequest() throws Exception {
         String accepted = TlsReceiver.http("200 OK", "{\"errors\":false,\"items\":[]}");
         try (TlsReceiver receiver = new TlsReceiver(identity, accepted);
-                Sender sender = senders.elasticWithApiKey(
-                        receiver.uri("/search"), "audit-logs", "api-key", identity.pem())) {
+                Sender sender =
+                        senders.elasticWithApiKey(receiver.uri("/search"), "audit-logs", "api-key", identity.pem())) {
             Senders.send(sender, EVENTS);
 
             Received request = only(receiver);
@@ -150,8 +149,8 @@ class WireFormatTest {
     @Test
     void syslogGetsEachEntryFramedByItsLengthOverOneConnection() throws Exception {
         try (TlsReceiver receiver = new TlsReceiver(identity, null)) {
-            try (Sender sender = senders.syslog(
-                    "localhost", receiver.port(), 13, "audit@32473", "host\u00a01", identity.pem())) {
+            try (Sender sender =
+                    senders.syslog("localhost", receiver.port(), 13, "audit@32473", "host\u00a01", identity.pem())) {
                 Senders.send(sender, EVENTS.subList(0, 2));
                 Senders.send(sender, EVENTS.subList(2, 3));
             }

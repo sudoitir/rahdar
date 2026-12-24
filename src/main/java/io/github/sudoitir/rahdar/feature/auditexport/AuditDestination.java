@@ -40,7 +40,11 @@ public record AuditDestination(
 
     /** What a change is asked for against. How far it has come is no part of it. */
     record Facts(
-            String name, AuditDestinationKind kind, boolean enabled, AuditDestinationSettings settings, String sealedAs) {}
+            String name,
+            AuditDestinationKind kind,
+            boolean enabled,
+            AuditDestinationSettings settings,
+            String sealedAs) {}
 
     Facts facts() {
         return new Facts(name, kind, enabled, settings, sealedAs);

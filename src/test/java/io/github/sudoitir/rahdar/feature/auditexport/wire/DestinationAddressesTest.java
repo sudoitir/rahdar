@@ -112,10 +112,10 @@ class DestinationAddressesTest {
                 }
             });
 
-            assertThat(addresses.hindrance(URI.create("https://127.0.0.1:8088"))).isPresent();
-            assertThat(addresses.hindrance(URI.create("https://8.8.8.8/"))).hasValueSatisfying(reason -> assertThat(
-                            reason)
-                    .contains("proxy"));
+            assertThat(addresses.hindrance(URI.create("https://127.0.0.1:8088")))
+                    .isPresent();
+            assertThat(addresses.hindrance(URI.create("https://8.8.8.8/")))
+                    .hasValueSatisfying(reason -> assertThat(reason).contains("proxy"));
             assertThat(addresses.hindrance(URI.create("https://10.0.0.1/"))).isEmpty();
         } finally {
             ProxySelector.setDefault(before);

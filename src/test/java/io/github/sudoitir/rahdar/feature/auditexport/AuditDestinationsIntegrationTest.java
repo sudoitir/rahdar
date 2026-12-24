@@ -281,7 +281,9 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         assertThat(created.settings().url()).isEqualTo("https://10.1.2.3");
         assertThat(store.secrets(created.id())).isEqualTo(Map.of("signingKey", TOKEN, "urlPath", "/" + PATH));
         assertThat(jdbc.queryForObject(
-                        "SELECT row_to_json(d)::text FROM audit_destination d WHERE id = ?", String.class, created.id()))
+                        "SELECT row_to_json(d)::text FROM audit_destination d WHERE id = ?",
+                        String.class,
+                        created.id()))
                 .doesNotContain(TOKEN, PATH);
         assertThat(created + " " + request).doesNotContain(TOKEN, PATH);
         assertThat(jdbc.queryForList(
@@ -307,7 +309,7 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         destinations.update(id, splunk("renamed", "https://10.1.2.3:8088/collector", null));
         assertThat(store.secrets(id)).containsEntry("token", TOKEN);
 
-        destinations.update(id, splunk("renamed", "https://10.1.2.4:8088", "another-token"));
+        destinations.update(id, splunk("renamed", "https://10.1.2.4:8088/", "another-token"));
         assertThat(store.secrets(id)).isEqualTo(Map.of("token", "another-token"));
         assertThat(destination(id).name()).isEqualTo("renamed");
     }
@@ -316,13 +318,13 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
     void thePathOfAnAddressIsKeptReplacedRemovedAndGivenAgainLikeASecret() {
         UUID id = created();
         String at = "https://10.1.2.3:8088";
-        destinations.update(id, splunk("splunk", at + "/" + PATH + "?key=" + PATH, null));
-        assertThat(store.secrets(id)).containsEntry("urlPath", "/" + PATH + "?key=" + PATH);
+        destinations.update(id, splunk("splunk", at + "/" + PATH, null));
+        assertThat(store.secrets(id)).containsEntry("urlPath", "/" + PATH);
 
         destinations.update(id, splunk("renamed", at, null));
         assertThat(store.secrets(id))
                 .as("nothing was said about it")
-                .containsEntry("urlPath", "/" + PATH + "?key=" + PATH)
+                .containsEntry("urlPath", "/" + PATH)
                 .containsEntry("token", TOKEN);
 
         assertThatThrownBy(() -> destinations.update(id, splunk("renamed", "https://10.1.2.4:8088", "another-token")))
@@ -361,8 +363,7 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         AuditDestinationSettings withUser = new AuditDestinationSettings(
                 null, null, null, null, null, "https://10.1.2.3:9200", "audit", "writer", null);
         UUID id = destinations
-                .create(new Request(
-                        "elastic", AuditDestinationKind.ELASTIC, false, withKey, Map.of("apiKey", TOKEN)))
+                .create(new Request("elastic", AuditDestinationKind.ELASTIC, false, withKey, Map.of("apiKey", TOKEN)))
                 .destination()
                 .id();
 
@@ -376,8 +377,7 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
                                 Map.of("apiKey", TOKEN, "password", "pass"))))
                 .isInstanceOf(IllegalArgumentException.class);
         destinations.update(
-                id,
-                new Request("elastic", AuditDestinationKind.ELASTIC, false, withUser, Map.of("password", "pass")));
+                id, new Request("elastic", AuditDestinationKind.ELASTIC, false, withUser, Map.of("password", "pass")));
 
         assertThat(store.secrets(id)).isEqualTo(Map.of("password", "pass"));
     }
@@ -418,8 +418,7 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         run(id);
 
         assertThat(receiver.numbers()).containsExactlyElementsOf(waiting);
-        assertThat(receiver.got.getFirst().hash())
-                .isEqualTo(receiver.got.get(1).prevHash());
+        assertThat(receiver.got.getFirst().hash()).isEqualTo(receiver.got.get(1).prevHash());
         assertThat(status(id).delivery()).hasValueSatisfying(d -> {
             assertThat(d.failures()).isZero();
             assertThat(d.deliveredAt()).isNotNull();
@@ -585,8 +584,7 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         UUID id = created();
         destinations.update(id, splunk("splunk", "https://10.1.2.3:8088/" + PATH, null));
         // An address that was allowed when it was saved.
-        jdbc.update(
-                "UPDATE audit_destination SET settings = jsonb_set(settings, '{url}', '\"https://127.0.0.1:1\"')");
+        jdbc.update("UPDATE audit_destination SET settings = jsonb_set(settings, '{url}', '\"https://127.0.0.1:1\"')");
 
         AuditDestinations.TestResult result = destinations.test(id);
 

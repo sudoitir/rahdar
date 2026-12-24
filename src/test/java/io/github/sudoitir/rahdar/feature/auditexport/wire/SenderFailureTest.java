@@ -128,8 +128,7 @@ class SenderFailureTest {
     private static String bulk(int status) {
         return TlsReceiver.http(
                 "200 OK",
-                "{\"errors\":true,\"items\":[{\"create\":{\"status\":" + status + ",\"error\":\"" + ANSWER
-                        + "\"}}]}");
+                "{\"errors\":true,\"items\":[{\"create\":{\"status\":" + status + ",\"error\":\"" + ANSWER + "\"}}]}");
     }
 
     @Test
@@ -154,8 +153,8 @@ class SenderFailureTest {
     @Test
     void aBatchIsGivenUpInTimeWhateverTheReceiverDoes() throws Exception {
         try (TlsReceiver receiver = new TlsReceiver(identity, TlsReceiver.SILENT)) {
-            SendException e = failure(
-                    senders.webhook(receiver.uri("/"), SECRET, identity.pem()), Duration.ofSeconds(2));
+            SendException e =
+                    failure(senders.webhook(receiver.uri("/"), SECRET, identity.pem()), Duration.ofSeconds(2));
 
             assertThat(e.reason()).isEqualTo(Reason.TIMEOUT);
         }

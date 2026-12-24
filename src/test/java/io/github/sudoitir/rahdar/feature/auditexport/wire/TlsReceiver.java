@@ -69,8 +69,7 @@ final class TlsReceiver implements AutoCloseable {
             context.init(managers.getKeyManagers(), null, null);
             String encoded = Base64.getMimeEncoder(64, new byte[] {'\n'})
                     .encodeToString(keys.getCertificate("server").getEncoded());
-            return new Identity(
-                    context, "-----BEGIN CERTIFICATE-----\n" + encoded + "\n-----END CERTIFICATE-----\n");
+            return new Identity(context, "-----BEGIN CERTIFICATE-----\n" + encoded + "\n-----END CERTIFICATE-----\n");
         }
     }
 

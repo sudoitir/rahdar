@@ -21,8 +21,11 @@ import java.util.regex.Pattern;
  * address often is the credential, and is kept with the secrets.
  */
 public record AuditDestinationSettings(
-        @Schema(requiredMode = NOT_REQUIRED, description = "Syslog: the host.") String host,
-        @Schema(requiredMode = NOT_REQUIRED, description = "Syslog: the TLS port.") Integer port,
+        @Schema(requiredMode = NOT_REQUIRED, description = "Syslog: the host.")
+        String host,
+
+        @Schema(requiredMode = NOT_REQUIRED, description = "Syslog: the TLS port.")
+        Integer port,
 
         @Schema(requiredMode = NOT_REQUIRED, description = "Syslog: the facility, 0 to 23; 13 when it is left out.")
         Integer facility,
@@ -43,7 +46,8 @@ public record AuditDestinationSettings(
                         + " that ends with / after the host and port removes it. Another host or port needs it again.")
         String url,
 
-        @Schema(requiredMode = NOT_REQUIRED, description = "Elasticsearch: the index or data stream.") String index,
+        @Schema(requiredMode = NOT_REQUIRED, description = "Elasticsearch: the index or data stream.")
+        String index,
 
         @Schema(
                 requiredMode = NOT_REQUIRED,
@@ -90,8 +94,11 @@ public record AuditDestinationSettings(
 
     /** @throws IllegalArgumentException naming the field, never its value */
     void requireValid(AuditDestinationKind kind) {
-        present().forEach((field, _) -> require(
-                FIELDS.get(kind).contains(field), field, "does not apply to a destination of the kind " + kind));
+        present()
+                .forEach((field, _) -> require(
+                        FIELDS.get(kind).contains(field),
+                        field,
+                        "does not apply to a destination of the kind " + kind));
         require(caPem == null || caPem.length() <= MAX_CA, "caPem", "is longer than 16 KiB");
         TlsTrust.fingerprints(caPem);
         if (kind == AuditDestinationKind.SYSLOG) {
@@ -125,7 +132,9 @@ public record AuditDestinationSettings(
 
     private void requireUrl(AuditDestinationKind kind) {
         URI uri = null;
-        if (url != null && url.length() <= MAX_URL && StandardCharsets.US_ASCII.newEncoder().canEncode(url)) {
+        if (url != null
+                && url.length() <= MAX_URL
+                && StandardCharsets.US_ASCII.newEncoder().canEncode(url)) {
             try {
                 uri = URI.create(url);
             } catch (IllegalArgumentException _) {
@@ -138,7 +147,10 @@ public record AuditDestinationSettings(
                 "is needed: an https address with a host");
         require(uri.getUserInfo() == null, "url", "must not have credentials in it");
         require(uri.getHost().indexOf('%') < 0, "url", "must not name a network interface");
-        require(uri.getPort() == -1 || uri.getPort() >= 1 && uri.getPort() <= 65535, "url", "has a port that is not one");
+        require(
+                uri.getPort() == -1 || uri.getPort() >= 1 && uri.getPort() <= 65535,
+                "url",
+                "has a port that is not one");
         require(uri.getFragment() == null, "url", "must not have a fragment");
         require(
                 kind == AuditDestinationKind.WEBHOOK || uri.getQuery() == null,

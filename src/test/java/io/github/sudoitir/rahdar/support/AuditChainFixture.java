@@ -64,7 +64,10 @@ public final class AuditChainFixture implements AutoCloseable {
         jdbc.execute("TRUNCATE audit_legal_hold_release, audit_legal_hold");
         jdbc.execute("TRUNCATE audit_chain_entry, audit_chain, audit_chain_verification");
         jdbc.execute("INSERT INTO audit_chain DEFAULT VALUES");
-        jdbc.update("DELETE FROM audit_receiver WHERE plugin_id = ? OR starts_with(plugin_id, ?)", FOLLOWER, FOLLOWER + ":");
+        jdbc.update(
+                "DELETE FROM audit_receiver WHERE plugin_id = ? OR starts_with(plugin_id, ?)",
+                FOLLOWER,
+                FOLLOWER + ":");
         jdbc.update("UPDATE audit_feed_state SET retained_from = NULL");
         jdbc.update("DELETE FROM audit_event WHERE target_type = 'AUDIT_CHAIN'");
     }

@@ -52,8 +52,7 @@ public final class AuditDestinationViews {
     }
 
     public record AuditDestinationSkipRequest(
-            @NotNull
-            @Schema(requiredMode = REQUIRED, description = "The entry the destination refuses now: refusedEntry.")
+            @NotNull @Schema(requiredMode = REQUIRED, description = "The entry the destination refuses now: refusedEntry.")
             Long entry) {}
 
     public record AuditDestinationView(
@@ -61,6 +60,7 @@ public final class AuditDestinationViews {
             @Schema(requiredMode = REQUIRED) String name,
             @Schema(requiredMode = REQUIRED) AuditDestinationKind kind,
             @Schema(requiredMode = REQUIRED) boolean enabled,
+
             @Schema(requiredMode = REQUIRED, description = "The address has its scheme, host and port only.")
             AuditDestinationSettings settings,
 
@@ -95,8 +95,9 @@ public final class AuditDestinationViews {
     public record AuditDestinationDeliveryView(
             @Schema(
                     requiredMode = REQUIRED,
-                    description = "Whether the receiver confirms what it gets. Syslog has no confirmation: delivered means"
-                            + " written to the connection.")
+                    description =
+                            "Whether the receiver confirms what it gets. Syslog has no confirmation: delivered means"
+                                    + " written to the connection.")
             boolean confirmed,
 
             @Schema(requiredMode = REQUIRED, description = "The number of the last entry that was delivered.")
@@ -110,7 +111,8 @@ public final class AuditDestinationViews {
                     description = "When the oldest audit record it does not have was written; null when there is none.")
             Instant waitingSince,
 
-            @Schema(nullable = true, description = "When something was last delivered.") Instant deliveredAt,
+            @Schema(nullable = true, description = "When something was last delivered.")
+            Instant deliveredAt,
 
             @Schema(requiredMode = REQUIRED, description = "How often in a row it failed. It is tried again by itself.")
             int failures,
@@ -122,8 +124,9 @@ public final class AuditDestinationViews {
 
             @Schema(
                     nullable = true,
-                    description = "The entry the receiver refused when it was sent alone. Everything after it waits until"
-                            + " the receiver takes it or it is left out.")
+                    description =
+                            "The entry the receiver refused when it was sent alone. Everything after it waits until"
+                                    + " the receiver takes it or it is left out.")
             Long refusedEntry) {
 
         static AuditDestinationDeliveryView of(Status status) {

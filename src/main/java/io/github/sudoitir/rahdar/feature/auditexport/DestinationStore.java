@@ -77,19 +77,18 @@ class DestinationStore {
             AuditDestinationSettings settings,
             Map<String, String> secrets,
             long cursor) {
-        jdbc.update(
-                """
+        jdbc.update("""
                 INSERT INTO audit_destination (id, name, kind, enabled, settings, secret_names, sealed, cursor_seq)
                 VALUES (?, ?, ?, ?, ?::jsonb, ?, ?, ?)""", ps -> {
-                    ps.setObject(1, id);
-                    ps.setString(2, name);
-                    ps.setString(3, kind.name());
-                    ps.setBoolean(4, enabled);
-                    ps.setString(5, JSON.writeValueAsString(settings));
-                    ps.setArray(6, ps.getConnection().createArrayOf("text", names(secrets)));
-                    ps.setBytes(7, sealed(id, secrets));
-                    ps.setLong(8, cursor);
-                });
+            ps.setObject(1, id);
+            ps.setString(2, name);
+            ps.setString(3, kind.name());
+            ps.setBoolean(4, enabled);
+            ps.setString(5, JSON.writeValueAsString(settings));
+            ps.setArray(6, ps.getConnection().createArrayOf("text", names(secrets)));
+            ps.setBytes(7, sealed(id, secrets));
+            ps.setLong(8, cursor);
+        });
     }
 
     /** @param secrets all it has from now on; null when the stored ones stay */
@@ -122,7 +121,8 @@ class DestinationStore {
 
     /** The stored secrets by name, for whoever is about to use them. */
     Map<String, String> secrets(UUID id) {
-        byte[] sealed = jdbc.query(
+        byte[] sealed = jdbc
+                .query(
                         "SELECT sealed FROM audit_destination WHERE id = ?",
                         (rs, _) -> Optional.ofNullable(rs.getBytes(1)),
                         id)

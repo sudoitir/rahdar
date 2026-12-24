@@ -135,9 +135,9 @@ class DestinationDelivery {
                 return;
             }
             if (followers.due(AuditDestinations.follower(id))) {
-                workers.computeIfAbsent(id, _ -> Thread.ofVirtual()
-                        .name("audit-destination-" + id)
-                        .start(() -> {
+                workers.computeIfAbsent(
+                        id,
+                        _ -> Thread.ofVirtual().name("audit-destination-" + id).start(() -> {
                             try {
                                 run(id);
                             } finally {
@@ -157,7 +157,9 @@ class DestinationDelivery {
         for (UUID id : store.ids()) {
             if (!following.contains(AuditDestinations.follower(id))) {
                 transactions.executeWithoutResult(_ -> store.lock(id)
-                        .filter(d -> followers.position(AuditDestinations.follower(id)).isEmpty())
+                        .filter(d -> followers
+                                .position(AuditDestinations.follower(id))
+                                .isEmpty())
                         .ifPresent(this::follow));
             }
         }
@@ -203,7 +205,9 @@ class DestinationDelivery {
         try {
             for (int i = 0; i < MAX_BATCHES && !stopping && clock.instant().isBefore(until); i++) {
                 batch = next(id, size);
-                if (batch == null || settingsOf != null && !settingsOf.equals(batch.destination().updatedAt())) {
+                if (batch == null
+                        || settingsOf != null
+                                && !settingsOf.equals(batch.destination().updatedAt())) {
                     return; // off, deleted or changed since
                 }
                 List<WireEvent> messages = batch.messages();

@@ -25,8 +25,7 @@ public class Senders {
     private final DestinationAddresses addresses;
     private final Clock clock;
 
-    public Sender syslog(
-            String host, int port, int facility, String structuredDataId, String hostname, String caPem) {
+    public Sender syslog(String host, int port, int facility, String structuredDataId, String hostname, String caPem) {
         return new SyslogSender(host, port, facility, structuredDataId, hostname, connections(caPem), TIMEOUT);
     }
 

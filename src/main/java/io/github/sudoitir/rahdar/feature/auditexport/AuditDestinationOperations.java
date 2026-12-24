@@ -38,7 +38,8 @@ class AuditDestinationOperations {
                 Set.of(SECRETS),
                 _ -> Set.of(Trait.SETTINGS, Trait.ACCESS_CONTROL),
                 _ -> OperationScope.GLOBAL,
-                p -> "Send the audit trail to " + p.name() + " at " + p.settings().shownAddress(),
+                p -> "Send the audit trail to " + p.name() + " at "
+                        + p.settings().shownAddress(),
                 p -> {
                     List<DisplayRow> rows = rows(null, p.name(), p.kind(), p.enabled(), p.settings(), p.secretNames());
                     if (p.turnsChainOn()) {
@@ -103,8 +104,7 @@ class AuditDestinationOperations {
                 _ -> Set.of(Trait.GATE_INTEGRITY),
                 _ -> OperationScope.GLOBAL,
                 p -> "Leave entry " + p.entry() + " out for audit destination " + p.name(),
-                p -> List.of(
-                        DisplayRow.of("Destination", p.name()), DisplayRow.of("Entry", Long.toString(p.entry()))),
+                p -> List.of(DisplayRow.of("Destination", p.name()), DisplayRow.of("Entry", Long.toString(p.entry()))),
                 p -> new Effect(
                         1,
                         "audit records",

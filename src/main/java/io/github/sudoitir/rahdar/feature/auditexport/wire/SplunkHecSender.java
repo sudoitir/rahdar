@@ -26,8 +26,7 @@ public final class SplunkHecSender implements Sender {
     @Override
     public void send(List<WireEvent> batch) throws SendException {
         String body = batch.stream().map(SplunkHecSender::line).collect(Collectors.joining("\n"));
-        JsonNode code = WireJson.parse(
-                        http.post("application/json", Map.of("Authorization", "Splunk " + token), body))
+        JsonNode code = WireJson.parse(http.post("application/json", Map.of("Authorization", "Splunk " + token), body))
                 .path("code");
         if (!code.isIntegralNumber() || code.asInt() != 0) {
             throw SendException.refused("The collector did not accept the events.");

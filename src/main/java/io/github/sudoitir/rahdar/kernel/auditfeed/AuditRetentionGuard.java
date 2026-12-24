@@ -89,11 +89,7 @@ public class AuditRetentionGuard {
         for (Holder holder : holders()) {
             holds.addAll(holdsOf(holder));
         }
-        return new Plan(
-                floor(),
-                waitsSince(),
-                holds,
-                legalHolds());
+        return new Plan(floor(), waitsSince(), holds, legalHolds());
     }
 
     /** Nothing that was written before this is kept for somebody who has not received it. */
