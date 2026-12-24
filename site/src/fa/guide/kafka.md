@@ -1,6 +1,6 @@
 ---
 title: "Apache Kafka"
-seoTitle: "کنسول Kafka: lag، offset، topicها و ACLها | Rahdar"
+seoTitle: "UI و کنسول Kafka: lag، offset، topicها و ACLها | Rahdar"
 description: "مدیریت consumer groupها و lag در Kafka، ریست امن offset، و بررسی پیکربندی topic، جای پارتیشن‌ها، replication، ACLها و تراکنش‌ها."
 ---
 
@@ -218,3 +218,5 @@ Rahdar دو چیز را نمی‌تواند تشخیص دهد: قاعده‌ای
 - [داشبورد Kafka: چه چیزی را ببینیم](/fa/blog/2026-12-kafka-dashboard): عددهایی که ارزش یک صفحه را دارند، و آنچه Kafka گزارش نمی‌کند.
 - [acks=all و min.insync.replicas](/fa/blog/2026-12-kafka-durability-acks-min-insync-replicas): کدام تنظیم‌ها از رکورد محافظت می‌کنند.
 - [ریست ایمن offset در consumer group](/fa/blog/2026-12-reset-kafka-consumer-group-offsets-safely): چک‌لیستی برای runbook.
+- [حذف ایمن topic در Kafka](/fa/blog/2026-12-delete-kafka-topic-safely): چه کسی هنوز آن را می‌خواند و چه چیزی از دست می‌رود.
+- [dead letter queue](/fa/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis): در Kafka چطور کار می‌کند و رکوردها را چطور برگردانیم.

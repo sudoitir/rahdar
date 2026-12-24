@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { http, HttpResponse } from 'msw';
-import { screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
 import { renderAppAt } from '../../test/render.tsx';
@@ -52,6 +52,29 @@ describe('a consumer group', () => {
     expect(within(table).getByText('No offset has been committed here.')).toBeInTheDocument();
     expect(screen.getByText('This topic was deleted')).toBeInTheDocument();
     expect(screen.getByText('No member is connected')).toBeInTheDocument();
+  });
+
+  it('keeps what was read when a refresh fails, and says so', async () => {
+    let answers = true;
+    serve(detail());
+    server.use(
+      http.get('*/api/v1/clusters/k1/kafka/groups/billing', () =>
+        answers
+          ? HttpResponse.json(detail())
+          : HttpResponse.json({ title: 'Unavailable', detail: 'No answer.' }, { status: 400 }),
+      ),
+    );
+    const { client } = renderAppAt('/clusters/k1/kafka/groups/billing');
+    await screen.findByRole('table', { name: 'orders partitions' });
+
+    answers = false;
+    await act(() => client.invalidateQueries());
+    expect(await screen.findByText(/The last refresh failed/)).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'orders partitions' })).toBeInTheDocument();
+
+    answers = true;
+    await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.queryByText(/The last refresh failed/)).not.toBeInTheDocument());
   });
 
   it('keeps the button, disabled with the reason, for a group whose offsets cannot be changed', async () => {

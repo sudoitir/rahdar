@@ -1,3 +1,4 @@
+import { IconList } from '@tabler/icons-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { delay, http, HttpResponse } from 'msw';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
@@ -272,6 +273,23 @@ describe('ClusterSwitcher', () => {
     expect(error.mock.calls.map((call) => String(call[0]))).not.toContainEqual(
       expect.stringContaining('Cannot update a component'),
     );
+  });
+
+  it("keeps the view's filter when another cluster is chosen, and closes what was open", async () => {
+    mockApi();
+    const user = userEvent.setup();
+    const view = defineFeature({
+      ...QUEUES,
+      nav: [
+        { group: 'messaging', order: 1, label: 'Subscriptions', icon: IconList, path: 'subscriptions', keeps: ['q'] },
+      ],
+    });
+    const { router } = renderAppAt('/clusters/c1/subscriptions?q=orders&subscription=a', [view]);
+    await user.click(await screen.findByRole('button', { name: /prod-emea/ }));
+    await user.click(await option(/stage-eu/));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/clusters/c3/subscriptions'));
+    expect(router.state.location.search).toEqual({ q: 'orders' });
   });
 
   it('leads to the estate from "All clusters"', async () => {

@@ -12,6 +12,14 @@ export interface CurrentView {
   item?: NavContribution;
   /** Its group's label. */
   groupLabel?: string;
+  /** The address is the view itself, not a page below it: there the search is the view's own. */
+  own: boolean;
+}
+
+/** An address, as `navigate` takes it. */
+export interface Place {
+  to: string;
+  search: Record<string, unknown>;
 }
 
 /** `/clusters/new` is the registration page, not a cluster with the id "new". */
@@ -38,7 +46,7 @@ export function matchView(pathname: string, features: RahdarFeature[]): CurrentV
     .filter((n) => rest === n.path || rest.startsWith(`${n.path}/`))
     .sort((a, b) => b.path.length - a.path.length)[0];
   const groupLabel = item ? NAV_GROUPS.find((g) => g.id === item.group)?.label : undefined;
-  return { clusterId, item, groupLabel };
+  return { clusterId, item, groupLabel, own: item?.path === rest };
 }
 
 export function useCurrentView(): CurrentView | null {
@@ -48,19 +56,25 @@ export function useCurrentView(): CurrentView | null {
 }
 
 /**
- * The address of the same view on another cluster (ADR-0109): an operator comparing two clusters
- * stays on Subscriptions. The view's search is not carried — its filter and its open resource name things
- * that may not exist there. Without a current view, or when the other cluster cannot do the view's feature, the
- * cluster's landing page.
+ * The address of the same view on another cluster (ADR-0109): an operator comparing two clusters stays on Subscriptions,
+ * with the same filter, sort and time (`NavContribution.keeps`). Without a current view, or when the other cluster
+ * cannot do the view's feature, the cluster's landing page.
  */
 export function sameViewOn(
   clusterId: string,
   view: CurrentView | null,
+  search: Readonly<Record<string, unknown>>,
   /** The other cluster's feature states, by id (`ClusterSummary.features`). */
   features?: Readonly<Record<string, string>>,
-): string {
+): Place {
   const item = view?.item;
   const state = item?.feature ? features?.[item.feature] : undefined;
-  if (!item || state === 'UNAVAILABLE' || state === 'NOT_APPLICABLE') return `/clusters/${clusterId}`;
-  return clusterViewPath(clusterId, item.path);
+  if (!item || state === 'UNAVAILABLE' || state === 'NOT_APPLICABLE') {
+    return { to: `/clusters/${clusterId}`, search: {} };
+  }
+  const kept = view.own ? (item.keeps ?? []).filter((key) => search[key] !== undefined) : [];
+  return {
+    to: clusterViewPath(clusterId, item.path),
+    search: Object.fromEntries(kept.map((key) => [key, search[key]])),
+  };
 }

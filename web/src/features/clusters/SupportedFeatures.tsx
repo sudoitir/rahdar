@@ -4,6 +4,8 @@ import { Button, Collapse, SegmentedControl, Text, TextInput, UnstyledButton, Vi
 import { IconChevronDown, IconChevronRight } from '@tabler/icons-react';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import { NAV_GROUPS } from '../../kernel/nav/groups.ts';
@@ -169,7 +171,7 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
     return () => window.clearTimeout(timer);
   }, [target, features !== undefined]); // oxlint-disable-line react-hooks/exhaustive-deps
 
-  if (cluster.isError) return <ErrorState error={cluster.error} onRetry={() => void cluster.refetch()} />;
+  if (unreadable(cluster)) return <ErrorState error={cluster.error} onRetry={() => void cluster.refetch()} />;
   if (!features || !cluster.data) return <LoadingState label="Loading what this cluster can do" blockSize="24rem" />;
 
   const wanted = q.trim().toLowerCase();
@@ -297,6 +299,7 @@ export function SupportedFeatures({ clusterId }: Readonly<{ clusterId: string }>
           Hosts, releases and configuration snippets are shown to people who can edit this cluster's connection.
         </Notice>
       ) : null}
+      <NotRefreshed query={cluster} />
       <Toolbar
         label="Feature filters"
         start={

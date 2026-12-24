@@ -60,6 +60,7 @@ export const alertingFeature = defineFeature({
       label: 'Alerts',
       icon: IconBell,
       path: 'alerts',
+      keeps: ['tab'],
       hotkey: 'l',
       permission: 'alert:read',
       Badge: FiringBadge,

@@ -879,6 +879,7 @@ function Workspace({
           edit(text);
           unfold();
         }}
+        onDeleted={(id) => setLoaded((held) => (held?.id === id ? null : held))}
         systems={searchable}
         instant={instant}
       />

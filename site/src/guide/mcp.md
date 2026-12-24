@@ -167,3 +167,7 @@ boring and explicit. This one is:
 `rahdar_help` is a tool, not an optional resource, and one catalogue generates
 the schemas, the help text, the resource and the server instructions — so they
 cannot disagree ([ADR-0054](/reference/adr/0054-mcp-discovery-is-a-tool-not-a-resource)).
+
+## Related posts
+
+- [Kafka MCP server for Claude and Cursor](/blog/2026-12-kafka-mcp-server-for-claude-and-cursor): connect an assistant step by step, with a scoped key.

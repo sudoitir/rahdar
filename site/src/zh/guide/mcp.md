@@ -154,3 +154,7 @@ curl -s https://rahdar.example.com/mcp \
 `rahdar_help` 是一个工具，而不是可选的资源。同一份目录生成
 所有 schema、帮助文本、资源和服务器说明，因此它们不会互相矛盾
 （[ADR-0054](/reference/adr/0054-mcp-discovery-is-a-tool-not-a-resource)）。
+
+## 相关文章 {#related-posts}
+
+- [面向 Claude 和 Cursor 的 Kafka MCP 服务器](/zh/blog/2026-12-kafka-mcp-server-for-claude-and-cursor)：用限定范围的密钥一步步接入助手。
