@@ -3,12 +3,11 @@ import { Anchor } from '@mantine/core';
 import { Link, useParams, useSearch } from '@tanstack/react-router';
 
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { AdminPage } from '../../kernel/shell/AdminPage.tsx';
 import { GateNotices } from '../../kernel/approvals/GateNotices.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
-import { Page } from '../../ui/Page.tsx';
-import { PageHeader } from '../../ui/PageHeader.tsx';
 import {
   MANAGE,
   useDecider,
@@ -20,19 +19,18 @@ import {
   type Policy,
 } from './api.ts';
 import { policyPath } from './columns.tsx';
-import { AllPolicies, NotAllowed, PluginDecides } from './parts.tsx';
+import { NotAllowed, PluginDecides } from './parts.tsx';
 import { draftOf, EMPTY, freeName, templates } from './policy.ts';
 import { PolicyForm } from './PolicyForm.tsx';
 
 function FormPage({ title, children }: Readonly<{ title: string; children: ReactNode }>) {
   const { plugin } = useDecider();
   return (
-    <Page>
-      <PageHeader title={title} parent={<AllPolicies />} />
+    <AdminPage section="approvals" title={title}>
       <GateNotices />
       {plugin ? <PluginDecides plugin={plugin} /> : null}
       {children}
-    </Page>
+    </AdminPage>
   );
 }
 

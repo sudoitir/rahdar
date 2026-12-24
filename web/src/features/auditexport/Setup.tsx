@@ -161,12 +161,10 @@ function Steps({ kind, index, sourceType }: SetupProps) {
 /** What to do in the tool itself, beside the form. */
 export function Setup(props: SetupProps) {
   return (
-    <aside className={classes.other} aria-label="On the other side">
-      <Section title="On the other side">
-        <ol className={classes.steps}>
-          <Steps {...props} />
-        </ol>
-      </Section>
-    </aside>
+    <Section title="On the other side">
+      <ol className={classes.steps}>
+        <Steps {...props} />
+      </ol>
+    </Section>
   );
 }

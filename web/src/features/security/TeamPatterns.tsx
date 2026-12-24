@@ -11,6 +11,7 @@ import { focusFirstInvalid, serverFieldErrors } from '../../ui/formErrors.ts';
 import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Section } from '../../ui/Section.tsx';
+import { WithSide } from '../../ui/WithSide.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { useClusters } from '../clusters/index.ts';
 import {
@@ -78,50 +79,58 @@ export function TeamPatterns({
   });
 
   return (
-    <Stack gap="var(--as-space-group)">
-      <Section title="Owned patterns" headingLevel={3} description="No two teams can own the same name on one cluster.">
-        <DataTable
-          variant="static"
-          label={`Patterns of ${team.name}`}
-          storageKey="security.team-patterns"
-          columns={columns}
-          data={team.patterns}
-          rowKey={rowKey}
-          empty={
-            <EmptyState
-              kind="empty"
-              title="No patterns"
-              description="Until one is added, the team owns nothing and its members see no subscription or destination."
-              action={
-                userAdmin ? (
-                  <Button size="xs" variant="default" onClick={() => firstField.current?.focus()}>
-                    Add a pattern
-                  </Button>
-                ) : undefined
-              }
-            />
-          }
-        />
-      </Section>
-
-      <Section title="Add a pattern" headingLevel={3}>
-        {userAdmin ? null : (
-          <Notice title="Needs user:admin">
-            Adding and removing a team&apos;s patterns needs the user:admin permission. Ask a user administrator.
-          </Notice>
-        )}
-        <Fieldset
-          variant="unstyled"
-          bd={0}
-          p={0}
-          m={0}
-          legend={<VisuallyHidden>New pattern</VisuallyHidden>}
-          disabled={!userAdmin}
-          className={classes.form}
+    <>
+      <WithSide
+        sideLabel="Add a pattern"
+        side={
+          <Section title="Add a pattern" headingLevel={3}>
+            {userAdmin ? null : (
+              <Notice title="Needs user:admin">
+                Adding and removing a team&apos;s patterns needs the user:admin permission. Ask a user administrator.
+              </Notice>
+            )}
+            <Fieldset
+              variant="unstyled"
+              bd={0}
+              p={0}
+              m={0}
+              legend={<VisuallyHidden>New pattern</VisuallyHidden>}
+              disabled={!userAdmin}
+            >
+              <AddPattern key={draft?.nonce ?? 'blank'} team={team} initial={draft} firstField={firstField} />
+            </Fieldset>
+          </Section>
+        }
+      >
+        <Section
+          title="Owned patterns"
+          headingLevel={3}
+          description="No two teams can own the same name on one cluster."
         >
-          <AddPattern key={draft?.nonce ?? 'blank'} team={team} initial={draft} firstField={firstField} />
-        </Fieldset>
-      </Section>
+          <DataTable
+            variant="static"
+            label={`Patterns of ${team.name}`}
+            storageKey="security.team-patterns"
+            columns={columns}
+            data={team.patterns}
+            rowKey={rowKey}
+            empty={
+              <EmptyState
+                kind="empty"
+                title="No patterns"
+                description="Until one is added, the team owns nothing and its members see no subscription or destination."
+                action={
+                  userAdmin ? (
+                    <Button size="xs" variant="default" onClick={() => firstField.current?.focus()}>
+                      Add a pattern
+                    </Button>
+                  ) : undefined
+                }
+              />
+            }
+          />
+        </Section>
+      </WithSide>
 
       <RemovePattern
         team={team}
@@ -130,7 +139,7 @@ export function TeamPatterns({
         onClose={() => setRemoveOpen(false)}
         clusterName={clusterName}
       />
-    </Stack>
+    </>
   );
 }
 

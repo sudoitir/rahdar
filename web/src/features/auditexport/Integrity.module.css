@@ -4,7 +4,6 @@
   grid-template-columns: auto minmax(0, 1fr);
   gap: var(--mantine-spacing-xs) var(--mantine-spacing-md);
   align-items: start;
-  max-inline-size: 52rem;
 }
 
 .mark {
@@ -60,7 +59,6 @@
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-md);
-  max-inline-size: 52rem;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -386,7 +384,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(12.5rem, 1fr));
   gap: var(--mantine-spacing-lg) var(--mantine-spacing-xl);
-  max-inline-size: 60rem;
 }
 
 .offer ul {

@@ -411,6 +411,11 @@ const STATES: Record<string, State> = {
   'audit-switch200': stopping('Disable', 'audit-switch', { zoom: 2 }),
   'audit-switch-behind': stopping('Disable', 'audit-behind'),
   'audit-holds': stopping('Uninstall', 'audit-holds'),
+  // The pages below Administration in a wide window, where a page that ends early shows.
+  wide: {
+    screens: [...APPROVALS, ...HOLDS, ...DESTINATIONS, 'integrity'],
+    window: { width: 1920, height: 1080 },
+  },
   // Legal holds: the list, one hold, placing and releasing.
   'h-narrow': holds(HOLDS),
   'h-zoomed': holds(HOLDS, undefined, undefined, { screens: HOLDS, ...ZOOMED }),

@@ -76,15 +76,6 @@ export function TimeLeft({ destination, now }: Readonly<{ destination: Destinati
   );
 }
 
-/** The way back from a destination to all of them. */
-export function AllDestinations() {
-  return (
-    <Link to="/admin" search={{ tab: 'destinations' } as never} className={classes.parent}>
-      Destinations
-    </Link>
-  );
-}
-
 /** For somebody who may not read the destinations: what they lack, and who can give it. */
 export function NotAllowed() {
   return (

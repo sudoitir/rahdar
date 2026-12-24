@@ -24,6 +24,64 @@ export interface SectionGroup {
   tabs: SectionTab[];
 }
 
+/** The list itself: every section a link, the open one marked. A page below a section shows it too. */
+export function SectionLinks({
+  label,
+  groups,
+  openId,
+  to,
+  kept = {},
+  unsaved = false,
+  onKeyboard,
+}: Readonly<{
+  label: string;
+  groups: readonly { id: string; label: string; tabs: readonly Omit<SectionTab, 'panel'>[] }[];
+  openId?: string;
+  /** The page the sections are on. */
+  to: string;
+  kept?: Record<string, unknown>;
+  unsaved?: boolean;
+  onKeyboard?: () => void;
+}>) {
+  return (
+    <nav
+      aria-label={label}
+      className={classes.list}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter') onKeyboard?.();
+      }}
+    >
+      {groups.map((group) => (
+        <NavGroup key={group.id} label={group.label} sticky>
+          {group.tabs.map(({ id, title, aside, preload }) => (
+            <NavItem
+              key={id}
+              to={to}
+              search={{ ...kept, tab: id }}
+              current={id === openId}
+              label={title}
+              trailing={
+                unsaved && id === openId ? (
+                  <>
+                    {aside}
+                    <span className={classes.unsaved} aria-hidden>
+                      Unsaved
+                    </span>
+                    <VisuallyHidden>, unsaved changes</VisuallyHidden>
+                  </>
+                ) : (
+                  aside
+                )
+              }
+              onIntent={preload}
+            />
+          ))}
+        </NavGroup>
+      ))}
+    </nav>
+  );
+}
+
 /** Lets an open section say it holds input that leaving it would lose. */
 const UnsavedContext = createContext<((dirty: boolean) => void) | null>(null);
 
@@ -94,41 +152,17 @@ export function SectionNav({
     <UnsavedContext.Provider value={setUnsaved}>
       <div className={classes.frame}>
         <div className={classes.root}>
-          <nav
-            aria-label={label}
-            className={classes.list}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') byKeyboard.current = true;
+          <SectionLinks
+            label={label}
+            groups={shown}
+            openId={openId}
+            to="."
+            kept={kept}
+            unsaved={unsaved}
+            onKeyboard={() => {
+              byKeyboard.current = true;
             }}
-          >
-            {shown.map((group) => (
-              <NavGroup key={group.id} label={group.label} sticky>
-                {group.tabs.map(({ id, title, aside, preload }) => (
-                  <NavItem
-                    key={id}
-                    to="."
-                    search={{ ...kept, tab: id }}
-                    current={id === openId}
-                    label={title}
-                    trailing={
-                      unsaved && id === openId ? (
-                        <>
-                          {aside}
-                          <span className={classes.unsaved} aria-hidden>
-                            Unsaved
-                          </span>
-                          <VisuallyHidden>, unsaved changes</VisuallyHidden>
-                        </>
-                      ) : (
-                        aside
-                      )
-                    }
-                    onIntent={preload}
-                  />
-                ))}
-              </NavGroup>
-            ))}
-          </nav>
+          />
           {open ? (
             <div
               key={open.id}

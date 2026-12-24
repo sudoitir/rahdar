@@ -7,6 +7,7 @@ import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
 import { unreadable } from '../../kernel/api/unreadable.ts';
 import { problemSlug } from '../../kernel/approvals/api.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { AdminPage } from '../../kernel/shell/AdminPage.tsx';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import { absoluteLabel, useServerNow } from '../../kernel/time/time.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
@@ -18,10 +19,9 @@ import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { formatNumber } from '../../ui/number.ts';
-import { Page } from '../../ui/Page.tsx';
-import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Snippet } from '../../ui/RemedyBlock.tsx';
 import { Section } from '../../ui/Section.tsx';
+import { WithSide } from '../../ui/WithSide.tsx';
 import classes from './Destinations.module.css';
 import { DeleteDialog, LeaveOutDialog, PauseDialog } from './destinationDialogs.tsx';
 import {
@@ -49,7 +49,7 @@ import {
   type Destination,
 } from './destinationsApi.ts';
 import { ResendDialog } from './ResendDialog.tsx';
-import { AllDestinations, ChangeError, ChangesWait, NotAllowed, StateMark, TimeLeft } from './destinationParts.tsx';
+import { ChangeError, ChangesWait, NotAllowed, StateMark, TimeLeft } from './destinationParts.tsx';
 
 const RESUME: ActionVerb = { verb: 'Resume', past: 'Resumed', progressive: 'Resuming' };
 
@@ -247,102 +247,107 @@ function Standing({
     });
 
   return (
-    <Page>
-      <PageHeader
-        title={name}
-        parent={<AllDestinations />}
-        meta={
-          <span>
-            {KINDS[destination.kind]}, {addressOf(destination)}
-          </span>
-        }
-        actions={
-          <Group gap="xs">
-            <Button variant="default" loading={last?.pending ?? false} onClick={() => test.mutate(destination.id)}>
-              Send a test
+    <AdminPage
+      section="destinations"
+      title={name}
+      meta={
+        <span>
+          {KINDS[destination.kind]}, {addressOf(destination)}
+        </span>
+      }
+      actions={
+        <Group gap="xs">
+          <Button variant="default" loading={last?.pending ?? false} onClick={() => test.mutate(destination.id)}>
+            Send a test
+          </Button>
+          <Button variant="default" component={Link} to={`${destinationPath(destination.id)}/edit`}>
+            Edit
+          </Button>
+          {enabled ? (
+            <Button variant="default" onClick={() => setOpen('pause')}>
+              Pause…
             </Button>
-            <Button variant="default" component={Link} to={`${destinationPath(destination.id)}/edit`}>
-              Edit
+          ) : (
+            <Button loading={change.isPending} onClick={resume}>
+              Resume
             </Button>
-            {enabled ? (
-              <Button variant="default" onClick={() => setOpen('pause')}>
-                Pause…
-              </Button>
-            ) : (
-              <Button loading={change.isPending} onClick={resume}>
-                Resume
-              </Button>
-            )}
-            <Button variant="danger" onClick={() => setOpen('delete')}>
-              Delete…
-            </Button>
-          </Group>
-        }
-      />
+          )}
+          <Button variant="danger" onClick={() => setOpen('delete')}>
+            Delete…
+          </Button>
+        </Group>
+      }
+    >
       <NotRefreshed query={query} />
       {pending.isError ? <Text size="sm">Whether a change waits for a second person could not be read.</Text> : null}
       <ChangesWait changes={waits} now={now} />
       {change.error && !heldOf(change.error) ? <ChangeError error={change.error} /> : null}
       <TestOutcome destination={destination} now={now} />
-      <div className={classes.verdict}>
-        <StateMark state={state} large />
-        <div className={classes.said}>
-          <h2 className={classes.title}>{titleOf(destination, now)}</h2>
-          <Why destination={destination} cause={causeOf(delivery.lastError)} now={now} />
-          {state === 'current' || state === 'new' ? null : <TimeLeft destination={destination} now={now} />}
-          {refused == null || !enabled ? null : (
-            <div>
-              <Button variant="danger" size="xs" onClick={() => setOpen({ leaveOut: refused })}>
-                Leave entry {refused} out…
-              </Button>
-            </div>
-          )}
-        </div>
-      </div>
-      <Section
-        title="Delivery"
-        actionsBeside
-        actions={
-          delivery.deliveredAt ? (
-            <Button variant="default" size="xs" onClick={() => setOpen('resend')}>
-              Send again from a date…
-            </Button>
-          ) : undefined
+      <WithSide
+        sideLabel="Connection"
+        side={
+          <Section title="Connection">
+            <DescriptionList items={connection(destination)} />
+          </Section>
         }
       >
-        <DescriptionList
-          aligned
-          items={[
-            {
-              term: delivery.confirmed ? 'Last delivered' : 'Last written',
-              value: delivery.deliveredAt ? (
-                <>
-                  Entry {delivery.deliveredEntry}, <Ago at={delivery.deliveredAt} now={now} />
-                </>
-              ) : (
-                'Nothing yet'
-              ),
-            },
-            {
-              term: 'Waiting',
-              value: delivery.waitingEntries > 0 ? entries(delivery.waitingEntries) : 'Nothing',
-              hint: delivery.waitingSince
-                ? `The oldest record is from ${absoluteLabel(delivery.waitingSince)}`
-                : undefined,
-            },
-          ]}
-        />
-      </Section>
-      <Section title="Connection">
-        <DescriptionList aligned items={connection(destination)} />
-      </Section>
+        <div className={classes.verdict}>
+          <StateMark state={state} large />
+          <div className={classes.said}>
+            <h2 className={classes.title}>{titleOf(destination, now)}</h2>
+            <Why destination={destination} cause={causeOf(delivery.lastError)} now={now} />
+            {state === 'current' || state === 'new' ? null : <TimeLeft destination={destination} now={now} />}
+            {refused == null || !enabled ? null : (
+              <div>
+                <Button variant="danger" size="xs" onClick={() => setOpen({ leaveOut: refused })}>
+                  Leave entry {refused} out…
+                </Button>
+              </div>
+            )}
+          </div>
+        </div>
+        <Section
+          title="Delivery"
+          actionsBeside
+          actions={
+            delivery.deliveredAt ? (
+              <Button variant="default" size="xs" onClick={() => setOpen('resend')}>
+                Send again from a date…
+              </Button>
+            ) : undefined
+          }
+        >
+          <DescriptionList
+            aligned
+            items={[
+              {
+                term: delivery.confirmed ? 'Last delivered' : 'Last written',
+                value: delivery.deliveredAt ? (
+                  <>
+                    Entry {delivery.deliveredEntry}, <Ago at={delivery.deliveredAt} now={now} />
+                  </>
+                ) : (
+                  'Nothing yet'
+                ),
+              },
+              {
+                term: 'Waiting',
+                value: delivery.waitingEntries > 0 ? entries(delivery.waitingEntries) : 'Nothing',
+                hint: delivery.waitingSince
+                  ? `The oldest record is from ${absoluteLabel(delivery.waitingSince)}`
+                  : undefined,
+              },
+            ]}
+          />
+        </Section>
+      </WithSide>
       <PauseDialog destination={destination} opened={open === 'pause'} onClose={close} />
       <DeleteDialog destination={destination} opened={open === 'delete'} onClose={close} />
       {open === 'resend' ? <ResendDialog destination={destination} onClose={close} /> : null}
       {typeof open === 'object' ? (
         <LeaveOutDialog destination={destination} entry={open.leaveOut} opened onClose={close} />
       ) : null}
-    </Page>
+    </AdminPage>
   );
 }
 
@@ -355,10 +360,9 @@ export function DestinationPage() {
   const query = useDestination(destinationId, allowed);
   if (query.data && !unreadable(query)) return <Standing destination={query.data} query={query} />;
   return (
-    <Page>
-      <PageHeader title="Audit destination" parent={<AllDestinations />} />
+    <AdminPage section="destinations" title="Audit destination">
       <Missing query={query} loading={loading} allowed={allowed} />
-    </Page>
+    </AdminPage>
   );
 }
 

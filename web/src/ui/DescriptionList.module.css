@@ -55,6 +55,17 @@
   margin-block-end: var(--mantine-spacing-xs);
 }
 
+/* Facts beside each other, at most three on a line, each term over its value. */
+.list[data-across] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, max(13rem, 28%)), 1fr));
+  align-items: start;
+  gap: var(--mantine-spacing-md) var(--mantine-spacing-xl);
+}
+
+.list[data-across] > div {
+  min-inline-size: 0;
+}
+
 .term {
   color: var(--as-text-dimmed);
   overflow-wrap: anywhere;

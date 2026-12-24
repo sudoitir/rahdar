@@ -150,11 +150,6 @@
   margin-block-end: 0.25rem;
 }
 
-/* A form under a table keeps a readable width instead of stretching across the page. */
-.form {
-  max-inline-size: 40rem;
-}
-
 /* Beside words that wrap, the button keeps its own on one line, and two lines of them are as tall as it. */
 .whole {
   flex: none;
