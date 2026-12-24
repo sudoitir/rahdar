@@ -1,6 +1,6 @@
 ---
 title: Apache Kafka
-seoTitle: "Kafka console: consumer lag, offsets, topics, ACLs | Rahdar"
+seoTitle: "Kafka UI and console: lag, offsets, topics, ACLs | Rahdar"
 description: "Manage Kafka consumer groups and lag, reset offsets safely, and inspect topic configuration, partition placement, replication, ACLs and transactions."
 ---
 
@@ -396,3 +396,5 @@ observed on this build was 549 bytes, both under the 8,192 byte budget.
 - [Kafka dashboard: what to watch](/blog/2026-12-kafka-dashboard): the few numbers worth a screen, and what Kafka cannot report.
 - [acks=all and min.insync.replicas](/blog/2026-12-kafka-durability-acks-min-insync-replicas): which settings protect a record.
 - [Reset consumer group offsets safely](/blog/2026-12-reset-kafka-consumer-group-offsets-safely): a checklist for the runbook.
+- [Delete a Kafka topic safely](/blog/2026-12-delete-kafka-topic-safely): who still reads it, and what is lost.
+- [Dead letter queues](/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis): how they work in Kafka, and how to move records back.

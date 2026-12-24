@@ -4,7 +4,7 @@
 
 # Rahdar
 
-**کنسول عملیاتی متن‌باز برای Apache Kafka®، RabbitMQ، Apache ActiveMQ® Classic و Apache ActiveMQ® Artemis.**
+**رابط وب و کنسول عملیاتی متن‌باز برای Apache Kafka®، RabbitMQ، Apache ActiveMQ® Classic و Apache ActiveMQ® Artemis.**
 
 هر کلاستری که اجرا می‌کنید در یک estate است، lag به‌عنوان همان تخمینی که هست نشان داده می‌شود، پیش از هر کار مخرب پیش‌نمایش می‌بینید، و دروازهٔ تأییدی که هم انسان‌ها و هم دستیارها را نگه می‌دارد.
 

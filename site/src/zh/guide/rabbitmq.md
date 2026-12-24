@@ -1,6 +1,6 @@
 ---
 title: "RabbitMQ"
-seoTitle: "RabbitMQ 集群管理控制台 | Rahdar"
+seoTitle: "RabbitMQ 集群管理界面（UI） | Rahdar"
 description: "Rahdar 对 RabbitMQ 集群能看到什么、能做什么：节点、虚拟主机、绑定、策略、权限、Shovel 与联邦，以及共享页面在队列、Stream 和交换机上的表现。"
 ---
 
@@ -140,3 +140,9 @@ RabbitMQ 无法区分重建后的资源和原来的资源。删除、清空或�
 ## MCP {#mcp}
 
 AI 助手可以通过五个只读工具读取 RabbitMQ 集群：`rabbitmq_list_vhosts`、`rabbitmq_list_bindings`、`rabbitmq_list_policies`、`rabbitmq_list_permissions` 和 `rabbitmq_list_shovels`（后者同时列出联邦链接）。只有能读取 RabbitMQ 集群的密钥才能使用它们。变更操作只能在 UI 和 API 中进行。节点及其告警包含在 `describe_topology` 中，该工具适用于所有系统。详见 [MCP](/zh/guide/mcp)。
+
+## 相关文章 {#related-posts}
+
+- [RabbitMQ 管理界面的替代方案](/zh/blog/2026-12-rabbitmq-management-ui-alternative)：自带界面何时够用，在哪里止步。
+- [死信队列](/zh/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis)：在 RabbitMQ、Kafka 和 Artemis 中如何工作，以及怎样把消息移回去。
+- [Kafka、RabbitMQ 与 Artemis 对比](/zh/blog/2026-12-kafka-vs-rabbitmq-vs-artemis-mixed-estate)：各自适合什么场景。

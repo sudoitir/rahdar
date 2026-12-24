@@ -108,3 +108,7 @@ curl -s https://rahdar.example.com/mcp \
 
 `rahdar_help` یک ابزار است، نه یک resource اختیاری. یک فهرست واحد schemaها، متن راهنما، resource و دستورالعمل‌های سرور را می‌سازد، برای همین این‌ها هرگز با هم ناسازگار نمی‌شوند
 ([ADR-0054](/reference/adr/0054-mcp-discovery-is-a-tool-not-a-resource)).
+
+## نوشته‌های مرتبط {#related-posts}
+
+- [سرور MCP برای Kafka](/fa/blog/2026-12-kafka-mcp-server-for-claude-and-cursor): وصل کردن Claude و Cursor قدم به قدم، با کلید محدود.
