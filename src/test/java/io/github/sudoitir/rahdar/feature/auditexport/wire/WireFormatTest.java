@@ -102,9 +102,9 @@ class WireFormatTest {
         }
     }
 
-    /** A destination that was taken over keeps the source type that searches there know. */
+    /** The source type is a setting, because searches there name it. */
     @ParameterizedTest
-    @CsvSource({"rahdar:audit, splunk-new.txt", "artemis:audit, splunk.txt"})
+    @CsvSource({"rahdar:audit, splunk.txt", "custom:audit, splunk-custom.txt"})
     void splunkGetsOneEventForEachEntry(String sourceType, String file) throws Exception {
         try (TlsReceiver receiver =
                         new TlsReceiver(identity, TlsReceiver.http("200 OK", "{\"text\":\"Success\",\"code\":0}"));

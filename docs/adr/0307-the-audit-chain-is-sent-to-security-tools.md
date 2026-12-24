@@ -22,7 +22,7 @@ Event Collector and Elasticsearch.
 - **The names in the formats are neutral and fixed:** the syslog app name and the Splunk source `rahdar`, the message ids and kinds
   `EVENT`, `GAP` and `ANCHOR`, and the webhook headers `X-Audit-Signature` and `X-Audit-Delivery`. The Splunk source type is a
   setting, `rahdar:audit` for a new destination. It is stored with each one and stays when a change leaves it out, because
-  searches name it: one that was taken over keeps the source type it had, such as `artemis:audit`.
+  searches name it.
 - **Elasticsearch needs a mapping for `body.params` and `body.outcomeDetail`,** because each action has parameters of its own. Left
   to itself, it takes the type of a field from the first record and refuses a later one with another type, and any with more than
   1,000 fields in all, and then the destination stands still. An index template that is there before the first record prevents that:
@@ -116,23 +116,6 @@ Event Collector and Elasticsearch.
 - **Every change is a described operation.** Changing, pausing, deleting and leaving out an entry carry `GATE_INTEGRITY`: they can
   hide what happens next, so a second person is asked under any approval policy. Adding one takes nothing away and is a
   change of access. A test is recorded and not held, because it goes where the records go already.
-
-### Importing destinations later
-
-Destinations that another sender on the same machine serves today can be taken over with their place in the chain. It is not built
-yet. These have to hold:
-
-- An import is paused and keeps its number; the numbers of the chain go on. It can be repeated. Secrets are sealed again. The
-  limit of 20 destinations does not apply.
-- **Two kinds cannot be sent to from here, and that has to be shown before the old sender is stopped,** as "will be paused" with the
-  reason. Nobody may find out from a feed that is silent:
-  1. **The address is this machine, link-local or multicast,** such as a forwarder on the same host. There is no list of exceptions;
-     the forwarder needs an address of its own.
-  2. **A proxy is configured in this JVM for the host.** The other sender may have gone through it, and Rahdar does not. This is
-     enough to say so. When a direct connection works in a test, an administrator turns the destination on.
-- `DestinationAddresses.hindrance` answers this and neither creates nor connects anything.
-- A paused import counts as behind: retention waits and the alert fires.
-- "Send again from a date" is needed for what the old sender lost at the end, above all over syslog.
 
 ## Consequences
 

@@ -419,13 +419,13 @@ class AuditDestinationsIntegrationTest extends PostgresIntegrationTest {
         UUID id = created();
         assertThat(destination(id).settings().sourceType()).isEqualTo("rahdar:audit");
         jdbc.update(
-                "UPDATE audit_destination SET settings = settings || '{\"sourceType\": \"artemis:audit\"}' WHERE id = ?",
+                "UPDATE audit_destination SET settings = settings || '{\"sourceType\": \"custom:audit\"}' WHERE id = ?",
                 id);
 
         destinations.update(id, splunk("renamed", "https://10.1.2.3:8088", null));
 
         assertThat(destination(id).name()).isEqualTo("renamed");
-        assertThat(destination(id).settings().sourceType()).isEqualTo("artemis:audit");
+        assertThat(destination(id).settings().sourceType()).isEqualTo("custom:audit");
     }
 
     @Test
