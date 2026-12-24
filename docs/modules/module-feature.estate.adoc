@@ -41,6 +41,7 @@ _Others_
 * `i.g.s.r.p.s.SeriesHistory` (in Scraping)
 * `i.g.s.r.p.c.NodeCapacity` (in Clusters)
 * `i.g.s.r.p.s.UnreadLosses` (in Scraping)
+* `i.g.s.r.p.b.SystemExtensions` (in Broker connectivity)
 * `i.g.s.r.p.c.ClusterEnvironmentIndex` (in Clusters)
 * `i.g.s.r.k.s.ClusterAccessGuard` (in Security)
 * `i.g.s.r.k.a.Approvals` (in Approvals)

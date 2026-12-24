@@ -16,8 +16,8 @@ import { Toolbar } from '../../ui/Toolbar.tsx';
 import { useOutlook, type OutlookItem, type OutlookView } from './api.ts';
 
 const STATE = {
-  LOST: { word: 'Lost unread', tone: 'danger' },
-  EXPIRING: { word: 'Expiring unread', tone: 'warning' },
+  LOST: { word: 'Deleted unread', tone: 'danger' },
+  EXPIRING: { word: 'May expire unread', tone: 'warning' },
   STORAGE: { word: 'Storage fills up', tone: 'warning' },
 } as const;
 
@@ -34,7 +34,7 @@ function when(i: OutlookItem, now: number): string {
     const days = Math.max(0, Math.round(left / 86_400_000));
     return days < 1 ? 'Within a day' : `In about ${formatNumber(days)} day${days === 1 ? '' : 's'}`;
   }
-  return left <= 0 ? 'Now' : `Within ${elapsedLabel(left)}`;
+  return left <= 0 ? 'Any time now' : `Any time within ${elapsedLabel(left)}`;
 }
 
 function howMuch(i: OutlookItem): string {
@@ -103,27 +103,28 @@ const columns = (now: number): Column<OutlookItem>[] => [
   },
 ];
 
+const count = (n: number, one: string, more: string) => `${formatNumber(n)} ${n === 1 ? one : more}`;
+
 /** What could not be told, so that a short list is not taken for a clean one. */
-function unknowns(v: OutlookView): string {
+function unknowns(v: OutlookView): string[] {
   return [
-    v.storageNotKnown > 0 && `storage of ${formatNumber(v.storageNotKnown)} not known yet`,
-    v.notChecked > 0 && `${formatNumber(v.notChecked)} late groups not checked`,
-  ]
-    .filter(Boolean)
-    .join(' · ');
+    v.clustersNotChecked > 0 && `${count(v.clustersNotChecked, 'cluster', 'clusters')} not checked yet`,
+    v.notChecked > 0 && `${count(v.notChecked, 'group', 'groups')} not checked`,
+    v.storageNotKnown > 0 && `storage of ${count(v.storageNotKnown, 'node', 'nodes')} not known yet`,
+    v.storageNotReported > 0 && `${count(v.storageNotReported, 'cluster', 'clusters')} without storage figures`,
+    v.readersNotSeen && 'Kafka Streams groups not checked',
+  ].filter((words) => words !== false);
 }
 
-function Nothing({ view }: Readonly<{ view: OutlookView }>) {
-  const open = unknowns(view);
-  return open ? (
-    <EmptyState kind="empty" title="Nothing found so far" description={`Still open: ${open}.`} />
-  ) : (
-    <EmptyState
-      kind="empty"
-      title="Nothing runs out"
-      description="No unread message expires and no storage fills up."
-    />
-  );
+/** Two rows are of one group when it reads two topics whose names are withheld. */
+function keyed(items: OutlookItem[]): (OutlookItem & { key: string })[] {
+  const seen = new Map<string, number>();
+  return items.map((i) => {
+    const key = `${i.kind}:${i.cluster.id}:${i.subjectId ?? i.subject}`;
+    const nth = seen.get(key) ?? 0;
+    seen.set(key, nth + 1);
+    return { ...i, key: `${key}:${nth}` };
+  });
 }
 
 /** What the estate loses or runs out of, the most urgent first. */
@@ -133,7 +134,8 @@ export function OutlookPage() {
   const outlook = useOutlook();
   const v = outlook.data;
   const cols = useMemo(() => columns(now), [now]);
-  const open = v ? unknowns(v) : '';
+  const rows = useMemo(() => keyed(v?.items ?? []), [v]);
+  const open = v ? unknowns(v).join(' · ') : '';
   return (
     <Page fill>
       <PageHeader title="Outlook" description="What is lost or runs out unless somebody acts." />
@@ -152,13 +154,21 @@ export function OutlookPage() {
         storageKey="estate.outlook"
         height="fill"
         columns={cols}
-        data={v?.items ?? []}
-        rowKey={(i) => `${i.kind}:${i.cluster.id}:${i.subjectId ?? i.subject}`}
+        data={rows}
+        rowKey={(i) => i.key}
         loading={outlook.isPending}
         error={
           outlook.isError ? <ErrorState error={outlook.error} onRetry={() => void outlook.refetch()} /> : undefined
         }
-        empty={v ? <Nothing view={v} /> : undefined}
+        empty={
+          v ? (
+            <EmptyState
+              kind="empty"
+              title={open ? 'Nothing found so far' : 'Nothing runs out'}
+              description={open ? `Still open: ${open}.` : 'No group misses messages and no storage fills up.'}
+            />
+          ) : undefined
+        }
       />
     </Page>
   );

@@ -12401,7 +12401,12 @@ export interface components {
             /** Format: int32 */
             storageNotKnown: number;
             /** Format: int32 */
+            storageNotReported: number;
+            /** Format: int32 */
             notChecked: number;
+            /** Format: int32 */
+            clustersNotChecked: number;
+            readersNotSeen: boolean;
         };
         FindItem: {
             /** @enum {string} */

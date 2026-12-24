@@ -11,11 +11,12 @@ import io.github.sudoitir.rahdar.platform.broker.UnreadExpiry.Expiry;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.platform.scrape.QueueSnapshots.Totals;
-import io.github.sudoitir.rahdar.platform.scrape.UnreadLosses.Loss;
+import io.github.sudoitir.rahdar.platform.scrape.UnreadLosses.Losses;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -42,6 +43,8 @@ class UnreadLossesTest extends PostgresIntegrationTest {
     @Autowired
     ClusterRepository clusters;
 
+    private final Clock clock = mock(Clock.class);
+    private Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
     private final QueueSnapshots snapshots = mock(QueueSnapshots.class);
     private final List<String> asked = new ArrayList<>();
     private final Map<String, Expiry> says = new HashMap<>();
@@ -68,7 +71,8 @@ class UnreadLossesTest extends PostgresIntegrationTest {
     void aCluster() {
         cluster = clusters.save(new ClusterEntity("kafka", "losses-" + UUID.randomUUID(), null, null))
                 .getId();
-        losses = new UnreadLosses(jdbc, transactions, snapshots, Clock.systemUTC());
+        losses = new UnreadLosses(jdbc, transactions, snapshots, clock);
+        when(clock.instant()).thenAnswer(_ -> now);
     }
 
     @AfterEach
@@ -86,64 +90,91 @@ class UnreadLossesTest extends PostgresIntegrationTest {
     }
 
     private static Expiry expiry(long lost, long expiring) {
-        return new Expiry(lost, expiring, Duration.ofDays(1), Duration.ofDays(7));
+        return new Expiry(lost, expiring, Duration.ofDays(1));
     }
 
-    private List<Loss> known() {
-        return losses.ofCluster(cluster).orElseThrow().losses();
+    private Losses known() {
+        return losses.ofCluster(cluster).orElseThrow();
     }
 
-    @Test
-    void onlyWhatLosesMessagesIsKeptAndOnlyWhatIsBehindIsAsked() {
-        says.put("orders", expiry(0, 5));
-        says.put("fine", expiry(0, 0));
-        read(behind("orders", 10), behind("fine", 20), behind("state", 3), behind("idle", 0));
-
-        assertThat(asked).containsExactly("fine", "orders", "state");
-        assertThat(known()).singleElement().satisfies(loss -> {
-            assertThat(loss.destination()).isEqualTo("orders");
-            assertThat(loss.expiring()).isEqualTo(5);
-            assertThat(loss.lostSince()).isNull();
-        });
-        assertThat(losses.due(cluster)).isFalse();
+    private void later(Duration by) {
+        now = now.plus(by);
+        asked.clear();
     }
 
     @Test
-    void whatLostEverythingIsNoLongerBehindAndStaysKnown() {
-        says.put("orders", expiry(0, 5));
-        read(behind("orders", 5));
+    void oneThatLostEverythingIsFoundThoughItIsNotBehind() {
         says.put("orders", expiry(5, 0));
         read(behind("orders", 0));
 
-        Loss first = known().getFirst();
-        assertThat(first.lost()).isEqualTo(5);
-        assertThat(first.lostSince()).isNotNull();
+        assertThat(known().losses()).singleElement().satisfies(loss -> {
+            assertThat(loss.lost()).isEqualTo(5);
+            assertThat(loss.lostSince()).isNotNull();
+        });
+    }
 
+    @Test
+    void sinceWhenItLosesIsKeptUntilItReadsOn() {
+        says.put("orders", expiry(5, 0));
         read(behind("orders", 0));
-        assertThat(known().getFirst().lostSince()).isEqualTo(first.lostSince());
+        Instant since = known().losses().getFirst().lostSince();
+        later(Duration.ofHours(1));
+        says.put("orders", expiry(8, 0));
+        read(behind("orders", 0));
+        assertThat(known().losses().getFirst().lostSince()).isEqualTo(since);
 
+        later(Duration.ofHours(1));
         says.put("orders", expiry(0, 0));
         read(behind("orders", 0));
-        assertThat(known()).isEmpty();
+        assertThat(known().losses()).isEmpty();
+        assertThat(known().notKnown()).isEmpty();
     }
 
     @Test
-    void oneThatDoesNotAnswerIsCountedAndTheOthersAreRead() {
-        says.put("orders", expiry(1, 0));
-        read(behind("silent", 50), behind("orders", 10));
+    void oneThatIsBehindIsAskedHourlyAndTheOthersDaily() {
+        says.put("late", expiry(0, 0));
+        says.put("fine", expiry(0, 0));
+        read(behind("late", 3), behind("fine", 0));
+        assertThat(asked).containsExactly("late", "fine");
 
-        assertThat(losses.ofCluster(cluster).orElseThrow().notAsked()).isEqualTo(1);
-        assertThat(known()).hasSize(1);
+        later(Duration.ofHours(1));
+        read(behind("late", 3), behind("fine", 0));
+        assertThat(asked).containsExactly("late");
+
+        later(Duration.ofHours(23));
+        read(behind("late", 3), behind("fine", 0));
+        assertThat(asked).containsExactlyInAnyOrder("late", "fine");
     }
 
     @Test
-    void aReadAsksAboutTheFurthestBehindOnly() {
-        read(IntStream.range(0, UnreadLosses.AT_MOST + 3)
-                .mapToObj(i -> behind("t" + i, i + 1L))
-                .toArray(Totals[]::new));
+    void everyoneHasATurnHoweverMany() {
+        Totals[] all = IntStream.range(0, UnreadLosses.AT_MOST + 3)
+                .mapToObj(i -> behind("t" + i, 1_000_000L - i))
+                .toArray(Totals[]::new);
+        read(all);
+        assertThat(asked).hasSize(UnreadLosses.AT_MOST);
+        List<String> first = List.copyOf(asked);
 
-        assertThat(asked).hasSize(UnreadLosses.AT_MOST).doesNotContain("t0", "t1", "t2");
-        assertThat(losses.ofCluster(cluster).orElseThrow().notAsked()).isEqualTo(3);
+        later(Duration.ofHours(1));
+        read(all);
+        assertThat(asked.subList(0, 3)).doesNotContainAnyElementsOf(first);
+    }
+
+    @Test
+    void whatIsNotAnsweredIsNotKnownAndDoesNotRenewAnOldAnswer() {
+        says.put("orders", expiry(0, 5));
+        read(behind("orders", 5), behind("silent", 5), behind("unsaid", 5));
+        assertThat(known().notKnown()).hasSize(2);
+        Instant answered = known().losses().getFirst().answeredAt();
+
+        says.remove("orders");
+        later(Duration.ofHours(5));
+        read(behind("orders", 5));
+        assertThat(known().losses().getFirst().answeredAt()).isEqualTo(answered);
+
+        later(UnreadLosses.HOLDS);
+        assertThat(known().losses()).isEmpty();
+        assertThat(known().notKnown()).containsExactly("kafka.group-topic/g/orders");
     }
 
     @Test
@@ -152,12 +183,14 @@ class UnreadLossesTest extends PostgresIntegrationTest {
         read(behind("orders", 10));
         read();
 
-        assertThat(known()).isEmpty();
+        assertThat(known()).isEqualTo(new Losses(List.of(), List.of()));
     }
 
     @Test
     void aClusterNeverAskedSaysNothing() {
         assertThat(losses.ofCluster(cluster)).isEmpty();
         assertThat(losses.due(cluster)).isTrue();
+        read();
+        assertThat(losses.due(cluster)).isFalse();
     }
 }

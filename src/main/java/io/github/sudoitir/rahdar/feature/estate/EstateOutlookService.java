@@ -11,6 +11,8 @@ import io.github.sudoitir.rahdar.kernel.security.Permissions;
 import io.github.sudoitir.rahdar.kernel.security.ResourceFilter;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
+import io.github.sudoitir.rahdar.platform.broker.SystemExtensions;
+import io.github.sudoitir.rahdar.platform.broker.UnreadExpiry;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterDirectory;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKinds;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterNode;
@@ -52,13 +54,17 @@ public class EstateOutlookService {
     private final PermissionResolver permissions;
     private final NodeCapacity capacity;
     private final UnreadLosses losses;
+    private final SystemExtensions extensions;
     private final Clock clock;
 
     /** What is found, and what could not be told, while the clusters are gone through. */
     private static final class Found {
         private final List<OutlookItem> items = new ArrayList<>();
         private int storageNotKnown;
+        private int storageNotReported;
         private int notChecked;
+        private int clustersNotChecked;
+        private boolean readersNotSeen;
     }
 
     public OutlookView outlook() {
@@ -70,7 +76,10 @@ public class EstateOutlookService {
                 continue;
             }
             EstateClusterRef ref = new EstateClusterRef(id, cluster.getName(), kinds.systemName(id));
-            losses.ofCluster(id).ifPresent(l -> unread(ref, l, found));
+            if (extensions.forCluster(id, UnreadExpiry.class).isPresent()) {
+                found.readersNotSeen = true;
+                losses.ofCluster(id).ifPresentOrElse(l -> unread(ref, l, found), () -> found.clustersNotChecked++);
+            }
             if (permissions.can(id, Permissions.CLUSTER_READ)) {
                 storage(ref, now, found);
             }
@@ -79,20 +88,26 @@ public class EstateOutlookService {
                 .thenComparing(OutlookItem::by, Comparator.nullsFirst(Comparator.naturalOrder()))
                 .thenComparing(OutlookItem::messages, Comparator.nullsLast(Comparator.reverseOrder()))
                 .thenComparing(OutlookItem::subject));
-        return new OutlookView(now, List.copyOf(found.items), found.storageNotKnown, found.notChecked);
+        return new OutlookView(
+                now,
+                List.copyOf(found.items),
+                found.storageNotKnown,
+                found.storageNotReported,
+                found.notChecked,
+                found.clustersNotChecked,
+                found.readersNotSeen);
     }
 
     /** One that lost messages and is about to lose more is listed once for each. */
     private void unread(EstateClusterRef cluster, Losses of, Found found) {
         ResourceFilter subscriptions = permissions.filter(cluster.id(), ResourceType.SUBSCRIPTION);
         ResourceFilter destinations = permissions.filter(cluster.id(), ResourceType.DESTINATION);
-        if (permissions.can(cluster.id(), Permissions.SUBSCRIPTION_READ)) {
-            found.notChecked += of.notAsked();
-        }
         List<KindInfo> known = kinds.registered(cluster.id());
+        found.notChecked += (int) of.notKnown().stream()
+                .filter(id -> subscriptions.readable(name(known, id)))
+                .count();
         for (Loss loss : of.losses()) {
-            // The name access is given by, which for a group is not the name its rows are stored under.
-            String name = ResourceIds.ownerName(known, ResourceId.parse(loss.id()));
+            String name = name(known, loss.id());
             if (!subscriptions.readable(name)) {
                 continue;
             }
@@ -105,18 +120,16 @@ public class EstateOutlookService {
                         OutlookKind.LOST, cluster, name, id, destination, loss.lost(), loss.lostSince(), null, null));
             }
             if (loss.expiring() > 0) {
+                Instant by = loss.answeredAt().plus(loss.notice());
                 found.items.add(new OutlookItem(
-                        OutlookKind.EXPIRING,
-                        cluster,
-                        name,
-                        id,
-                        destination,
-                        loss.expiring(),
-                        null,
-                        of.readAt().plus(loss.notice()),
-                        null));
+                        OutlookKind.EXPIRING, cluster, name, id, destination, loss.expiring(), null, by, null));
             }
         }
+    }
+
+    /** The name access is given by, which for a group is not the name its rows are stored under. */
+    private static String name(List<KindInfo> known, String id) {
+        return ResourceIds.ownerName(known, ResourceId.parse(id));
     }
 
     private void storage(EstateClusterRef cluster, Instant now, Found found) {
@@ -125,33 +138,31 @@ public class EstateOutlookService {
                 .collect(Collectors.toMap(ClusterNode::getId, ClusterNode::getName));
         Map<UUID, Map<Measure, List<Day>>> byNode = capacity.ofCluster(cluster.id()).stream()
                 .collect(Collectors.groupingBy(Day::nodeId, Collectors.groupingBy(Day::measure)));
+        if (byNode.isEmpty()) {
+            found.storageNotReported++;
+        }
         byNode.forEach((node, measures) -> measures.forEach((measure, days) -> {
-            Outlook outlook =
-                    RunOut.of(days.stream().map(d -> new Left(d.day(), left(d))).toList(), today);
+            Day last = days.getLast();
+            List<Left> left = new ArrayList<>();
+            days.forEach(d -> left.add(new Left(d.day(), left(d, d == last ? d.latest() : d.value()))));
+            Outlook outlook = RunOut.of(left, today);
             if (outlook.verdict() == Verdict.UNSTEADY || outlook.verdict() == Verdict.NOT_KNOWN) {
                 found.storageNotKnown++;
             } else if (outlook.verdict() != Verdict.LASTS && names.containsKey(node)) {
+                Instant by = outlook.on() == null
+                        ? null
+                        : outlook.on().atStartOfDay(ZoneOffset.UTC).toInstant();
                 found.items.add(new OutlookItem(
-                        OutlookKind.STORAGE,
-                        cluster,
-                        names.get(node),
-                        null,
-                        null,
-                        null,
-                        null,
-                        outlook.on() == null
-                                ? null
-                                : outlook.on().atStartOfDay(ZoneOffset.UTC).toInstant(),
-                        usedPercent(days.getLast())));
+                        OutlookKind.STORAGE, cluster, names.get(node), null, null, null, null, by, usedPercent(last)));
             }
         }));
     }
 
-    private static double left(Day day) {
-        return day.measure().rises() ? day.bound() - day.value() : day.value() - day.bound();
+    private static double left(Day day, double value) {
+        return day.measure().rises() ? day.bound() - value : value - day.bound();
     }
 
     private static @Nullable Integer usedPercent(Day day) {
-        return day.measure().rises() ? (int) Math.round(day.value() * 100 / day.bound()) : null;
+        return day.measure().rises() ? (int) Math.round(day.latest() * 100 / day.bound()) : null;
     }
 }

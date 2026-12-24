@@ -135,7 +135,7 @@ class KafkaUnreadExpiryRealBrokerTest extends PostgresIntegrationTest {
     void whatIsNearlyAsOldAsTheTopicKeepsItIsExpiring() {
         send(topic, Duration.ofHours(160), Duration.ofHours(150), Duration.ofHours(100), Duration.ZERO);
         commit(topic, 0);
-        assertThat(ask(topic)).isEqualTo(new Expiry(0, 2, Duration.ofDays(1), Duration.ofDays(7)));
+        assertThat(ask(topic)).isEqualTo(new Expiry(0, 2, Duration.ofDays(1)));
 
         commit(topic, 1);
         assertThat(ask(topic).expiring()).isEqualTo(1);
@@ -163,7 +163,20 @@ class KafkaUnreadExpiryRealBrokerTest extends PostgresIntegrationTest {
         send(state, Duration.ofHours(160));
         commit(state, 0);
 
-        assertThat(ask(state)).isNull();
+        assertThat(ask(state)).isEqualTo(new Expiry(0, 0, Duration.ZERO));
+    }
+
+    @Test
+    void aGroupThatLostAllItHadNotReadIsFoundThoughItHasNoLag() throws Exception {
+        send(topic, Duration.ofHours(160), Duration.ofHours(150));
+        commit(topic, 0);
+        try (Admin admin = Admin.create(Map.of("bootstrap.servers", kafka.getBootstrapServers()))) {
+            admin.deleteRecords(Map.of(new TopicPartition(topic, 0), RecordsToDelete.beforeOffset(2)))
+                    .all()
+                    .get();
+        }
+
+        assertThat(ask(topic)).isEqualTo(new Expiry(2, 0, Duration.ofDays(1)));
     }
 
     @Test

@@ -28,7 +28,16 @@ const at = (hours: number) => new Date(Date.now() + hours * 3_600_000 + 60_000).
 function answer(over: object) {
   server.use(
     http.get('*/api/v1/estate/outlook', () =>
-      HttpResponse.json({ at: at(0), items: [], storageNotKnown: 0, notChecked: 0, ...over }),
+      HttpResponse.json({
+        at: at(0),
+        items: [],
+        storageNotKnown: 0,
+        storageNotReported: 0,
+        notChecked: 0,
+        clustersNotChecked: 0,
+        readersNotSeen: false,
+        ...over,
+      }),
     ),
   );
   renderAppAt('/outlook');
@@ -71,9 +80,10 @@ describe('the estate Outlook page', () => {
       expect.stringContaining('/clusters/c1/subscriptions?subscription='),
     );
     for (const words of [
-      'Lost unread',
+      'Deleted unread',
       '≈ 1,200 messages',
-      'Expiring unread',
+      'May expire unread',
+      'Any time within 20h',
       'In about 9 days',
       '81% of its limit',
       'Storage full',
@@ -81,13 +91,26 @@ describe('the estate Outlook page', () => {
     ]) {
       expect(within(grid).getByText(words)).toBeInTheDocument();
     }
-    expect(screen.getByText('Storage of 2 not known yet')).toBeInTheDocument();
+    expect(screen.getByText('Storage of 2 nodes not known yet')).toBeInTheDocument();
   });
 
   it('does not say that nothing runs out while something is not known', async () => {
-    answer({ notChecked: 3 });
+    answer({ notChecked: 3, readersNotSeen: true });
     expect(await screen.findByText('Nothing found so far')).toBeInTheDocument();
+    expect(screen.getByText(/3 groups not checked · Kafka Streams groups not checked/)).toBeInTheDocument();
     expect(screen.queryByText('Nothing runs out')).not.toBeInTheDocument();
+  });
+
+  it('keeps both rows of a group whose topics may not be named', async () => {
+    const hidden = { kind: 'LOST', cluster, subject: 'billing', subjectId: null, destination: null, since: at(-2) };
+    answer({
+      items: [
+        { ...hidden, messages: 3 },
+        { ...hidden, messages: 4 },
+      ],
+    });
+    expect(await screen.findByText('≈ 3 messages')).toBeInTheDocument();
+    expect(screen.getByText('≈ 4 messages')).toBeInTheDocument();
   });
 
   it('says when nothing runs out', async () => {

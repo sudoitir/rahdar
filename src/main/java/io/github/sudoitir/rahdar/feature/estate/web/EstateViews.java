@@ -725,9 +725,9 @@ public final class EstateViews {
 
     /** What is being lost, or runs out, in the order it needs somebody. */
     public enum OutlookKind {
-        /** Messages retention deleted before they were read. */
+        /** Messages deleted before the group reached them, by retention or by somebody. */
         LOST,
-        /** Unread messages retention deletes soon. */
+        /** Unread messages that are, or soon will be, older than the log keeps messages for. */
         EXPIRING,
         /** A node's storage. */
         STORAGE
@@ -739,7 +739,8 @@ public final class EstateViews {
      * @param destination what the subscription reads; null when the caller may not read it, and for a node
      * @param messages how many are lost or expiring, an estimate; null for storage
      * @param since when messages were first found lost; null otherwise
-     * @param by when it happens at the latest, or the day the storage is full; null when it has happened
+     * @param by when all of the expiring messages are old enough to be deleted, which the system may do later, or the day
+     *     the storage is full; null when it has happened
      * @param usedPercent how much of the storage's limit is used; null where only free space is known
      */
     public record OutlookItem(
@@ -755,11 +756,18 @@ public final class EstateViews {
 
     /**
      * @param storageNotKnown nodes whose storage is watched but not long or steadily enough to give a date
-     * @param notChecked subscriptions that are behind and were not checked for loss
+     * @param storageNotReported clusters none of whose nodes says how full its storage is
+     * @param notChecked subscriptions of which it is not known whether they lose messages
+     * @param clustersNotChecked clusters whose subscriptions have not been gone through yet
+     * @param readersNotSeen whether a cluster may have readers that are no subscription, as Kafka Streams applications of
+     *     the classic protocol are, of which it is not known whether they lose messages
      */
     public record OutlookView(
             @Schema(requiredMode = REQUIRED) Instant at,
             @Schema(requiredMode = REQUIRED) List<OutlookItem> items,
             @Schema(requiredMode = REQUIRED) int storageNotKnown,
-            @Schema(requiredMode = REQUIRED) int notChecked) {}
+            @Schema(requiredMode = REQUIRED) int storageNotReported,
+            @Schema(requiredMode = REQUIRED) int notChecked,
+            @Schema(requiredMode = REQUIRED) int clustersNotChecked,
+            @Schema(requiredMode = REQUIRED) boolean readersNotSeen) {}
 }

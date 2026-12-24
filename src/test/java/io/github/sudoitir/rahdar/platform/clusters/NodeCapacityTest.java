@@ -90,6 +90,7 @@ class NodeCapacityTest extends PostgresIntegrationTest {
 
         assertThat(only().measure()).isEqualTo(Measure.STORE_USED);
         assertThat(only().value()).isEqualTo(80);
+        assertThat(only().latest()).isEqualTo(60);
     }
 
     @Test

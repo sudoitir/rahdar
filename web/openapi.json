@@ -62931,12 +62931,23 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "storageNotReported" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "notChecked" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "clustersNotChecked" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "readersNotSeen" : {
+            "type" : "boolean"
           }
         },
-        "required" : [ "at", "items", "notChecked", "storageNotKnown" ]
+        "required" : [ "at", "clustersNotChecked", "items", "notChecked", "readersNotSeen", "storageNotKnown", "storageNotReported" ]
       },
       "FindItem" : {
         "type" : "object",

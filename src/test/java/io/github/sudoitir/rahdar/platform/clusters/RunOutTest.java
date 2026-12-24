@@ -54,6 +54,12 @@ class RunOutTest {
     }
 
     @Test
+    void growthThatStoppedOrTurnedHasNoDate() {
+        assertThat(verdict(days(28, i -> 60 - Math.min(i, 20)))).isEqualTo(Verdict.LASTS);
+        assertThat(verdict(days(28, i -> i < 19 ? 60 - i : 41 + (i - 19)))).isEqualTo(Verdict.LASTS);
+    }
+
+    @Test
     void aSawtoothHasNoDate() {
         assertThat(verdict(days(28, i -> 100 - 10 * (i % 7)))).isNotEqualTo(Verdict.RUNS_OUT);
     }

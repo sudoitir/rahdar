@@ -88,7 +88,7 @@ class EstateOutlookServiceTest extends PostgresIntegrationTest {
                         new KindName("subscription", "subscriptions"),
                         ResourceClass.SUBSCRIPTION,
                         KindId.of("kafka.group"))));
-        jdbc.update("INSERT INTO unread_expiry_read (read_at, cluster_id, not_asked) VALUES (now(), ?, 4)", kafka);
+        jdbc.update("INSERT INTO unread_expiry_read (read_at, cluster_id) VALUES (now(), ?)", kafka);
     }
 
     @AfterEach
@@ -106,19 +106,11 @@ class EstateOutlookServiceTest extends PostgresIntegrationTest {
     }
 
     private void loses(String group, String topic, long lost, long expiring) {
-        jdbc.update(
-                """
-                INSERT INTO unread_expiry (lost_since, lost, expiring, notice_seconds, retention_seconds, subscription,
-                                           destination, subscription_id, cluster_id)
-                VALUES (CASE WHEN ? > 0 THEN now() END, ?, ?, 86400, 604800, ?, ?, ?, ?)
-                """,
-                lost,
-                lost,
-                expiring,
-                group + "/" + topic,
-                topic,
-                "kafka.group-topic/" + group + "/" + topic,
-                kafka);
+        jdbc.update("""
+                INSERT INTO unread_expiry (asked_at, answered_at, lost_since, lost, expiring, notice_seconds, destination,
+                                           subscription_id, cluster_id)
+                VALUES (now(), now(), CASE WHEN ? > 0 THEN now() END, ?, ?, 86400, ?, ?, ?)
+                """, lost, lost, expiring, topic, "kafka.group-topic/" + group + "/" + topic, kafka);
     }
 
     /** The last days' readings of the Artemis node's disk, today last. */
@@ -161,6 +153,33 @@ class EstateOutlookServiceTest extends PostgresIntegrationTest {
 
         assertThat(mine()).isEmpty();
         assertThat(outlook.outlook().storageNotKnown()).isEqualTo(before + 1);
+    }
+
+    @Test
+    void storageThatWasCleanedUpIsNotFull() {
+        disk(3, i -> 0.95);
+        assertThat(mine()).singleElement().satisfies(i -> assertThat(i.by()).isNull());
+
+        jdbc.update(
+                "UPDATE node_capacity_day SET latest = 0.3 WHERE node_id IN (SELECT id FROM broker_node"
+                        + " WHERE cluster_id = ?)",
+                artemis);
+        assertThat(mine()).isEmpty();
+    }
+
+    @Test
+    void whatWasNotReadOrNotAnsweredIsCounted() {
+        OutlookView before = outlook.outlook();
+        jdbc.update(
+                "INSERT INTO unread_expiry (destination, subscription_id, cluster_id)"
+                        + " VALUES ('orders', 'kafka.group-topic/late/orders', ?)",
+                kafka);
+        cluster("kafka");
+
+        OutlookView after = outlook.outlook();
+        assertThat(after.notChecked()).isEqualTo(before.notChecked() + 1);
+        assertThat(after.clustersNotChecked()).isEqualTo(before.clustersNotChecked() + 1);
+        assertThat(after.storageNotReported()).isEqualTo(before.storageNotReported() + 1);
     }
 
     @Test

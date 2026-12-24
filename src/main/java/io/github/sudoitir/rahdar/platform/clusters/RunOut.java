@@ -79,6 +79,14 @@ public final class RunOut {
         if (grew < AGREE || at(used, 0.75) > SPREAD * at(used, 0.25)) {
             return Outlook.of(Verdict.UNSTEADY);
         }
+        // The older days outnumber the last ones, so growth that has stopped still shows in the median of all.
+        double lately = at(perDay(recent.subList(recent.size() - FEWEST, recent.size())), 0.5);
+        if (lately <= 0) {
+            return Outlook.of(Verdict.LASTS);
+        }
+        if (lately > SPREAD * median || median > SPREAD * lately) {
+            return Outlook.of(Verdict.UNSTEADY);
+        }
         return new Outlook(Verdict.RUNS_OUT, last.day().plusDays((long) Math.floor(last.left() / median)));
     }
 
