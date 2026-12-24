@@ -95,12 +95,13 @@ class KeyProvidersTest {
 
         assertThat(config.keyProvider(
                                 new SecretProviderProperties(
-                                        "env", new SecretProviderProperties.File(null), null, null),
+                                        "env", new SecretProviderProperties.File(null), null, null, false),
                                 environment)
                         .name())
                 .isEqualTo("env");
         assertThatThrownBy(() -> config.keyProvider(
-                        new SecretProviderProperties("nope", new SecretProviderProperties.File(null), null, null),
+                        new SecretProviderProperties(
+                                "nope", new SecretProviderProperties.File(null), null, null, false),
                         environment))
                 .hasMessageContaining("rahdar.secrets.provider 'nope'");
     }

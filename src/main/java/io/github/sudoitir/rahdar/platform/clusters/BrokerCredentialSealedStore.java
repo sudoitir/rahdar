@@ -11,4 +11,9 @@ class BrokerCredentialSealedStore extends TableSealedStore {
     BrokerCredentialSealedStore(JdbcTemplate jdbc) {
         super(jdbc, "broker_credential", "id");
     }
+
+    @Override
+    public boolean reachesBrokers() {
+        return true;
+    }
 }

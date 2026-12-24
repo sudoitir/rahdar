@@ -3,13 +3,18 @@ package io.github.sudoitir.rahdar.kernel.security;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
-/** Which {@link KeyProvider} supplies the keys, and the settings of each provider that needs any. */
+/**
+ * Which {@link KeyProvider} supplies the keys, and the settings of each provider that needs any.
+ *
+ * @param startWithoutStored start although no stored secret opens, for an operator who has lost the key for good
+ */
 @ConfigurationProperties(prefix = "rahdar.secrets")
 public record SecretProviderProperties(
         @DefaultValue("env") String provider,
         @DefaultValue File file,
         @DefaultValue Vault vault,
-        @DefaultValue Kubernetes kubernetes) {
+        @DefaultValue Kubernetes kubernetes,
+        @DefaultValue("false") boolean startWithoutStored) {
 
     /** {@code kek-<n>} files (base64) and {@code oidc-client-secret}; a mounted Kubernetes Secret fits. */
     public record File(String directory) {}

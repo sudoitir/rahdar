@@ -88,6 +88,16 @@ setup:
         echo "→ no release tag found; RAHDAR_IMAGE stays :latest"
     fi
 
+# Back up the HA stack into one file; keep SECRET_KEY of its .env somewhere else.
+[group('stack')]
+backup *file:
+    bash scripts/backup.sh deploy/compose/compose.ha.yaml deploy/compose/.env {{file}}
+
+# Restore a file of `just backup` into an HA stack that holds no data, and start it.
+[group('stack')]
+restore file: mounts
+    bash scripts/restore.sh deploy/compose/compose.ha.yaml deploy/compose/.env {{file}}
+
 # Dumps, restores and compares with Rahdar stopped, and keeps the old database.
 # Move the HA stack's PostgreSQL 18 to 19, or back with `just postgres-upgrade --rollback`.
 [group('stack')]
