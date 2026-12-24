@@ -26,7 +26,9 @@ const ORIGIN_TOPICS = ['openbroker.origin.topic', 'kafka_dlt-original-topic', '_
 const PROPERTY_NAME = /^[\p{L}_$][\p{L}\p{N}_$]*$/u;
 const SELECTOR_WORD = /^(null|true|false|not|and|or|between|like|in|is|escape)$/i;
 /** The message types whose body is neither a text nor bytes, so a send cannot make one. */
-const STRUCTURED: Record<number, string> = { 2: 'an object message', 5: 'a map message' };
+const STRUCTURED: Record<number, string> = { 2: 'an object message', 5: 'a map message', 6: 'a stream message' };
+/** A message sent as bytes, whatever they spell. */
+const BYTES = 4;
 
 type Location = 'HEADER' | 'PROPERTY' | 'BODY';
 
@@ -41,8 +43,13 @@ function bodyFault(m: MessageDetailView): string | undefined {
   return m.type == null ? undefined : STRUCTURED[m.type];
 }
 
-/** A correlation or group id that can be sent again; one that cannot is named in `missing`. */
-function idOf(m: MessageDetailView, field: 'correlationId' | 'groupId', label: string, missing: string[]): string {
+/** A header that can be sent again; one that cannot is named in `missing`. */
+function headerOf(
+  m: MessageDetailView,
+  field: 'correlationId' | 'groupId' | 'replyTo',
+  label: string,
+  missing: string[],
+): string {
   const value = m[field];
   if (!value) return '';
   const fault = maskedAt(m, 'HEADER', field) ? 'masked' : CUT.test(value) ? 'cut short' : undefined;
@@ -54,6 +61,7 @@ function idOf(m: MessageDetailView, field: 'correlationId' | 'groupId', label: s
 /** Why a property cannot be sent again, or nothing when it can. */
 function propertyFault(m: MessageDetailView, name: string, value: string | number | boolean): string | undefined {
   if (maskedAt(m, 'PROPERTY', name)) return 'masked';
+  if (m.binaryProperties?.includes(name)) return 'not text';
   if (typeof value === 'string' && CUT.test(value)) return 'cut short';
   if (!PROPERTY_NAME.test(name) || SELECTOR_WORD.test(name)) return 'its name cannot be sent';
   // JSON has one number type, so 5.0 would arrive as the integer 5 and a consumer reading a double would fail.
@@ -71,8 +79,9 @@ export function sendDraftOf(m: MessageDetailView): Draft<SendForm> {
   const missing: string[] = [];
   const fault = bodyFault(m);
   if (fault) missing.push(`body (${fault})`);
-  const correlationId = idOf(m, 'correlationId', 'correlation ID', missing);
-  const groupId = idOf(m, 'groupId', 'group ID', missing);
+  const correlationId = headerOf(m, 'correlationId', 'correlation ID', missing);
+  const groupId = headerOf(m, 'groupId', 'group ID', missing);
+  const replyTo = headerOf(m, 'replyTo', 'reply address', missing);
 
   const props: SendForm['props'] = [];
   const typed = {
@@ -104,13 +113,14 @@ export function sendDraftOf(m: MessageDetailView): Draft<SendForm> {
 
   return {
     values: {
-      kind: m.bodyEncoding === 'BASE64' ? 'BYTES' : 'TEXT',
+      kind: m.bodyEncoding === 'BASE64' ? 'BYTES' : m.type === BYTES ? 'UTF8' : 'TEXT',
       durable: m.durable ?? true,
       body: fault ? '' : (m.body ?? ''),
       props,
       routingKey: '',
       correlationId,
       groupId,
+      replyTo,
     },
     missing,
     origin: ORIGINS.map((name) => m.stringProperties[name]).find((value) => value && !CUT.test(value)),
@@ -143,6 +153,8 @@ export function produceDraftOf(m: MessageDetailView): Draft<ProduceForm> {
   if (keyMasked) missing.push('key (masked)');
   const fault = bodyFault(m);
   if (fault) missing.push(`value (${fault})`);
+
+  if (m.bodyCompression) missing.push(`${m.bodyCompression} compression`);
 
   const headers: ProduceForm['headers'] = [];
   for (const { name, value, encoding, masked } of m.headers) {

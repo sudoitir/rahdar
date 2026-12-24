@@ -20,39 +20,56 @@ type Pair = {
   id: string;
   k: string;
   v: string;
-  /** The number or boolean it was read as, which it is sent as again unless the new text is no longer one. */
+  /** The number or boolean it was read as, whose type it is sent as again. */
   was?: number | boolean;
 };
 
-type MessageKind = SendMessageRequest['kind'];
+/** How the body is written: a text, bytes given as the text they spell, or bytes given in base64. */
+type BodyKind = SendMessageRequest['kind'] | 'UTF8';
 
 export interface SendForm {
-  kind: MessageKind;
+  kind: BodyKind;
   durable: boolean;
   body: string;
   props: Pair[];
   routingKey: string;
   correlationId: string;
   groupId: string;
+  replyTo: string;
 }
 
-const KINDS: { value: MessageKind; label: string }[] = [
+const KINDS: { value: BodyKind; label: string }[] = [
   { value: 'TEXT', label: 'Text' },
+  { value: 'UTF8', label: 'Bytes (text)' },
   { value: 'BYTES', label: 'Bytes (base64)' },
 ];
 
 /** Base64 as the broker's decoder reads it: whole 4-character groups, no whitespace. */
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
+/** Why a value is no longer of the type its property was read as, or nothing. */
+function typeProblem(text: string, was: Pair['was']): string | undefined {
+  if (typeof was === 'boolean') return text === 'true' || text === 'false' ? undefined : 'Enter true or false.';
+  if (typeof was !== 'number') return undefined;
+  const value = Number(text);
+  if (text === '' || !Number.isFinite(value)) return 'Enter a number.';
+  // Past 2^53 a browser would send a neighbouring number.
+  return Number.isInteger(value) && !Number.isSafeInteger(value)
+    ? 'This number is too large to send exactly.'
+    : undefined;
+}
+
 /** What is wrong with the form, field by field, keyed by the field's path. An empty result means it can be sent. */
 function check({ kind, body, props }: SendForm): Record<string, string> {
   const errors: Record<string, string> = {};
   const seen = new Set<string>();
-  props.forEach(({ k }, i) => {
+  props.forEach(({ k, v, was }, i) => {
     const key = k.trim();
     if (!key) errors[`props.${i}.k`] = 'Name the property, or remove the row.';
     else if (seen.has(key)) errors[`props.${i}.k`] = `Another property is already named "${key}".`;
     seen.add(key);
+    const wrong = typeProblem(v.trim(), was);
+    if (wrong) errors[`props.${i}.v`] = wrong;
   });
   if (kind === 'BYTES' && !BASE64.test(body)) errors.body = 'Enter the body as base64, or switch the body to text.';
   return errors;
@@ -60,11 +77,16 @@ function check({ kind, body, props }: SendForm): Record<string, string> {
 
 /** A property's value in the type it was read in, so that a consumer's selector on a number still matches. */
 function valueOf({ v, was }: Pair): string | number | boolean {
-  const text = v.trim();
-  if (typeof was === 'boolean' && (text === 'true' || text === 'false')) return text === 'true';
-  if (typeof was === 'number' && text !== '' && Number.isFinite(Number(text))) return Number(text);
-  return v;
+  if (typeof was === 'boolean') return v.trim() === 'true';
+  return typeof was === 'number' ? Number(v) : v;
 }
+
+const headersOf = (headers: Record<string, string>): Record<string, string> =>
+  Object.fromEntries(Object.entries(headers).filter(([, value]) => value !== ''));
+
+/** The text's UTF-8 bytes, in base64. */
+const base64Of = (text: string): string =>
+  btoa(Array.from(new TextEncoder().encode(text), (byte) => String.fromCodePoint(byte)).join(''));
 
 /** The system refused the message because no queue was bound for its routing key (a 409 `not-routed`). */
 const isNotRouted = (error: Error | null): boolean =>
@@ -117,6 +139,7 @@ export function SendMessage({
       routingKey: '',
       correlationId: '',
       groupId: '',
+      replyTo: '',
     },
     validateInputOnBlur: true,
     validate: check,
@@ -135,7 +158,7 @@ export function SendMessage({
     form.clearErrors();
   };
 
-  const submit = form.onSubmit(({ kind, durable, body, props, routingKey, correlationId, groupId }) => {
+  const submit = form.onSubmit(({ kind, durable, body, props, routingKey, correlationId, groupId, replyTo }) => {
     if (mayProceed && !mayProceed()) return;
     const properties = Object.fromEntries(props.map((p) => [p.k.trim(), valueOf(p)]));
     const target = subjectOf ?? `subscription "${subscriptionName}"`;
@@ -143,10 +166,10 @@ export function SendMessage({
     send.mutate(
       {
         body: {
-          kind,
+          kind: kind === 'TEXT' ? 'TEXT' : 'BYTES',
           durable,
-          body,
-          headers: { ...(correlationId ? { correlationId } : {}), ...(groupId ? { groupId } : {}) },
+          body: kind === 'UTF8' ? base64Of(body) : body,
+          headers: headersOf({ correlationId, groupId, replyTo }),
           properties,
           ...(routing && routingKey.trim() ? { routingKey: routingKey.trim() } : {}),
         },
@@ -154,12 +177,14 @@ export function SendMessage({
       },
       {
         onSuccess: (result) => {
-          onClose();
           if ('inDoubt' in result) {
             // The message may or may not be there: keep what was typed, so sending it again after a look is one step.
+            // A form filled from a message goes with its dialog, so that one stays open.
+            if (!draft) onClose();
             notify.inDoubt({ action: VERBS.send, subject, detail: result.detail });
             return;
           }
+          onClose();
           notify.succeeded({ action: VERBS.send, subject });
           clear();
         },
@@ -223,6 +248,7 @@ export function SendMessage({
             {draft?.correlationId ? (
               <TextInput label="Correlation ID" {...form.getInputProps('correlationId')} />
             ) : null}
+            {draft?.replyTo ? <TextInput label="Reply to" {...form.getInputProps('replyTo')} /> : null}
             {draft?.groupId ? <TextInput label="Group ID" {...form.getInputProps('groupId')} /> : null}
             <Switch label="Durable" {...form.getInputProps('durable', { type: 'checkbox' })} />
             <Fieldset legend="Properties">

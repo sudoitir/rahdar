@@ -16,7 +16,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
   useNavigate: () => () => {},
 }));
 
-const { SendAgain, ProduceAgain } = await import('./EditAndSendAgain.tsx');
+const { SendAgain, ProduceAgain, targetOf } = await import('./EditAndSendAgain.tsx');
 
 afterEach(() => act(() => notifications.clean()));
 
@@ -36,6 +36,7 @@ const message = (over: Record<string, unknown> = {}) => ({
   longProperties: {},
   doubleProperties: {},
   booleanProperties: {},
+  binaryProperties: [],
   redactions: [],
   withheld: [],
   tombstone: false,
@@ -144,6 +145,47 @@ describe('Edit and send again', () => {
     expect(screen.getByLabelText('Content')).toHaveValue('');
   });
 
+  it('keeps the form open with what was typed when the broker did not confirm the send', async () => {
+    world(() => HttpResponse.json(message()));
+    server.use(
+      http.post('*/api/v1/clusters/c1/resources/*', () =>
+        HttpResponse.json({ inDoubt: true, detail: 'Not confirmed.' }, { status: 202 }),
+      ),
+    );
+    const onClose = show();
+    const user = userEvent.setup();
+    const body = await screen.findByLabelText('Content');
+    await waitFor(() => expect(body).toHaveValue('{"id":7}'));
+    await user.type(body, '!');
+    await waitFor(() => expect(screen.getByLabelText('Send to')).toHaveValue('orders'));
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Send message' })).toBeEnabled());
+    expect(body).toHaveValue('{"id":7}!');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('refuses text where the message had a number', async () => {
+    const sent = world(() => HttpResponse.json(message()));
+    show();
+    const user = userEvent.setup();
+    const attempt = await screen.findByLabelText('Value (number)');
+    await user.clear(attempt);
+    await user.type(attempt, '9007199254740993');
+    await user.click(screen.getByRole('button', { name: 'Send message' }));
+    expect(await screen.findByText('This number is too large to send exactly.')).toBeInTheDocument();
+    expect(sent).toEqual([]);
+  });
+
+  it('says when the address feeds other subscriptions too', async () => {
+    world(
+      () => HttpResponse.json(message()),
+      [row('DLQ', { deadLetter: true }), row('orders'), row('orders-audit', { destination: 'artemis.address/orders' })],
+    );
+    show();
+    expect(await screen.findByText('orders also feeds another subscription.')).toBeInTheDocument();
+  });
+
   it('says why when the message cannot be read, and offers no form', async () => {
     world(() =>
       HttpResponse.json(
@@ -190,5 +232,20 @@ describe('Edit and send again', () => {
     expect(screen.getByLabelText('Key content')).toHaveValue('k-1');
     expect(screen.getByLabelText('Topic')).toHaveValue('orders');
     expect(screen.getByLabelText('Name')).toHaveValue('trace');
+  });
+});
+
+describe('the subscription a name means', () => {
+  const queue = (vhost: string) => row('orders', { id: `rabbitmq.quorum-queue/${vhost}/orders` }) as never;
+  const source = { id: 'rabbitmq.quorum-queue/a/orders', kind: 'rabbitmq.quorum-queue', name: 'orders' };
+
+  it('is the one picked, even where the source has the same name', () => {
+    expect(targetOf('orders', source, queue('b'), [queue('a'), queue('b')])?.id).toBe('rabbitmq.quorum-queue/b/orders');
+  });
+
+  it("is the one in the source's virtual host when it is only named", () => {
+    const failed = { ...source, id: 'rabbitmq.quorum-queue/b/failed', name: 'failed' };
+    expect(targetOf('orders', failed, null, [queue('a'), queue('b')])?.id).toBe('rabbitmq.quorum-queue/b/orders');
+    expect(targetOf('orders', failed, null, [queue('a')])).toBeUndefined();
   });
 });

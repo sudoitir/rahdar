@@ -448,7 +448,8 @@ export function ProduceRecord({
       { ...requestOf(values), etag: preview.etag },
       {
         onSuccess: (result) => {
-          onClose();
+          // A form filled from a record goes with its dialog: in doubt, that one stays open.
+          if (!draft || !('inDoubt' in result)) onClose();
           if ('inDoubt' in result) {
             // Keep what was typed: producing again after a look at the topic is one step.
             notify.inDoubt({ action: VERBS.produce, subject: `a record to topic "${shown}"`, detail: result.detail });

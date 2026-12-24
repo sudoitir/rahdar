@@ -1454,6 +1454,7 @@ export function orderRecord(partition: string | null, position: string): S['Mess
     longProperties: {},
     doubleProperties: {},
     booleanProperties: {},
+    binaryProperties: [],
     redactions: [],
     withheld: [],
     tombstone: false,

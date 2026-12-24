@@ -18,6 +18,7 @@ const message = (over: Partial<MessageDetailView> = {}): MessageDetailView => ({
   longProperties: {},
   doubleProperties: {},
   booleanProperties: {},
+  binaryProperties: [],
   redactions: [],
   withheld: [],
   tombstone: false,
@@ -61,10 +62,17 @@ describe('a message copied into the send form', () => {
     ['masked', { redactions: [masked('BODY', '$.email')] }, 'body (masked)'],
     ['withheld', { withheld: [{ location: 'BODY', reason: 'Binary.' }] }, 'body (withheld)'],
     ['a map', { type: 5 }, 'body (a map message)'],
+    ['a stream', { type: 6 }, 'body (a stream message)'],
   ])('never takes a body that is %s', (_, over, words) => {
     const draft = sendDraftOf(message(over));
     expect(draft.values.body).toBe('');
     expect(draft.missing).toEqual([words]);
+  });
+
+  it('sends bytes that spell a text as bytes, and keeps the reply address', () => {
+    const draft = sendDraftOf(message({ type: 4, replyTo: 'replies' }));
+    expect(draft.values).toMatchObject({ kind: 'UTF8', body: '{"id":1}', replyTo: 'replies' });
+    expect(draft.missing).toEqual([]);
   });
 
   it('takes a masked value the reader may see in clear', () => {
@@ -78,9 +86,10 @@ describe('a message copied into the send form', () => {
       message({
         correlationId: 'ccccc, + 153 more',
         groupId: '[redacted email]',
-        stringProperties: { contact: '[redacted email]', note: 'nnn, + 9 more', 'x-tenant': 'acme' },
+        stringProperties: { contact: '[redacted email]', note: 'nnn, + 9 more', 'x-tenant': 'acme', digest: '/w==' },
         longProperties: { serial: 2 ** 60 },
         doubleProperties: { rate: 5, share: 0.5 },
+        binaryProperties: ['digest'],
         redactions: [masked('PROPERTY', 'contact'), masked('HEADER', 'groupId')],
         priority: 9,
       }),
@@ -93,6 +102,7 @@ describe('a message copied into the send form', () => {
       'contact (masked)',
       'note (cut short)',
       'x-tenant (its name cannot be sent)',
+      'digest (not text)',
       'serial (too large to copy)',
       'rate (a whole decimal number)',
       'priority 9',
@@ -137,6 +147,10 @@ describe('a record copied into the produce form', () => {
     const cut = produceDraftOf(message({ bodyTruncated: true }));
     expect(cut.values.value).toMatchObject({ encoding: 'TEXT', content: '' });
     expect(cut.missing).toEqual(['value (only its start could be read)']);
+  });
+
+  it('names the compression a value loses', () => {
+    expect(produceDraftOf(message({ bodyCompression: 'gzip' })).missing).toEqual(['gzip compression']);
   });
 
   it('leaves out a masked key', () => {

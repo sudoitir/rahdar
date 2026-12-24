@@ -2,16 +2,16 @@ import { useMemo, useState } from 'react';
 import { Text } from '@mantine/core';
 
 import type { HostedDialogProps, MessageTarget } from '../../kernel/actions/types.ts';
-import { nameOf, subscriptionRef } from '../../kernel/api/resourceId.ts';
+import { nameOf, subscriptionRef, virtualHostOf, type ResourceRef } from '../../kernel/api/resourceId.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { useRoleIds } from '../clusters/index.ts';
 import {
   DestinationPicker,
-  targetIdOf,
   useSubscription,
   useSubscriptions,
+  useSubscriptionsOf,
   type SubscriptionView,
 } from '../resources/index.ts';
 import { useMessageDetail, type MessageDetailView } from './api.ts';
@@ -58,10 +58,34 @@ function Stays({ target, what }: Readonly<{ target: MessageTarget; what: 'messag
   return <Text size="sm">{`Sends a new ${what}. The original stays in ${target.subscription.name}.`}</Text>;
 }
 
+/** The subscription a name means here: the one picked, or the only one of that name beside the source. */
+export function targetOf(
+  name: string,
+  source: ResourceRef,
+  picked: SubscriptionView | null,
+  named: readonly SubscriptionView[],
+): { id: string; destination?: string | null } | undefined {
+  if (picked?.name === name) return picked;
+  // The same name may stand in several virtual hosts: only the source's own is meant by a name alone.
+  const beside = named.filter((s) => s.name === name && virtualHostOf(s.id) === virtualHostOf(source.id));
+  if (beside.length === 1) return beside[0];
+  return name === source.name ? source : undefined;
+}
+
+/** A broker sends to the address a queue is bound to, so the address's other queues may get the message too. */
+function Shared({ clusterId, id, destination }: Readonly<{ clusterId: string; id: string; destination: string }>) {
+  const others = useSubscriptionsOf(clusterId, destination).data?.filter((s) => s.id !== id).length ?? 0;
+  if (others === 0) return null;
+  return (
+    <Notice tone="warning" title="Others may receive it">
+      {`${nameOf(destination)} also feeds ${others === 1 ? 'another subscription' : `${others} other subscriptions`}.`}
+    </Notice>
+  );
+}
+
 /** One message of a queue, opened in the send form as it was, to go where it came from or anywhere else. */
 export function SendAgain({ clusterId, target, opened, onClose }: Props) {
   const source = target.subscription;
-  const ids = useRoleIds(clusterId);
   const { original, waiting } = useOriginal(clusterId, target);
   const draft = useMemo(() => (original ? sendDraftOf(original) : undefined), [original]);
   const { subscription } = useSubscription(clusterId, source.id);
@@ -71,23 +95,22 @@ export function SendAgain({ clusterId, target, opened, onClose }: Props) {
   const [picked, setPicked] = useState<SubscriptionView | null>(null);
   const [error, setError] = useState<string>();
   const name = (typed ?? suggested).trim();
-  // The id of a suggested name: its kind is the broker's to say, not to be guessed from the name.
-  const named = useSubscriptions(clusterId, { q: suggested, size: 50 }, { enabled: suggested !== '', live: false });
-  const row = picked ?? named.data?.data.find((s) => s.name === name) ?? null;
-  const targetId = name === source.name ? source.id : ids.loaded ? targetIdOf(row, name, ids.subscription) : undefined;
+  const named = useSubscriptions(clusterId, { q: name, size: 50 }, { enabled: name !== '', live: false });
+  const chosen = targetOf(name, source, picked, named.data?.data ?? []);
+  const virtualHost = chosen ? virtualHostOf(chosen.id) : '';
 
   return (
     <SendMessage
       clusterId={clusterId}
       subscriptionName={name || source.name}
-      targetId={targetId}
+      targetId={chosen?.id}
       node={target.node}
       title={TITLE}
       draft={draft?.values}
       waiting={waiting}
       mayProceed={() => {
-        if (name) return true;
-        setError('Name the subscription to send to.');
+        if (chosen) return true;
+        setError(name ? `Pick ${name} from the list.` : 'Name the subscription to send to.');
         return false;
       }}
       lead={
@@ -98,6 +121,7 @@ export function SendAgain({ clusterId, target, opened, onClose }: Props) {
             clusterId={clusterId}
             pick="subscription"
             label="Send to"
+            description={virtualHost ? `Virtual host ${virtualHost}` : undefined}
             permission="message:send"
             value={typed ?? suggested}
             onChange={(next) => {
@@ -107,6 +131,9 @@ export function SendAgain({ clusterId, target, opened, onClose }: Props) {
             onPick={setPicked}
             error={error}
           />
+          {chosen?.destination ? (
+            <Shared clusterId={clusterId} id={chosen.id} destination={chosen.destination} />
+          ) : null}
         </>
       }
       opened={opened}
