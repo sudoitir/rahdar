@@ -110,6 +110,10 @@ onBeforeUnmount(() => head?.disconnect());
           </li>
         </ul>
         <p class="rd-links rd-compare">
+          <span>{{ systems.readLead }}</span>
+          <a v-for="c in systems.read" :key="c.href" class="rd-link" :href="c.href">{{ c.text }}</a>
+        </p>
+        <p class="rd-links rd-compare">
           <span>{{ systems.compareLead }}</span>
           <a v-for="c in systems.compare" :key="c.href" class="rd-link" :href="c.href">{{ c.text }}</a>
         </p>

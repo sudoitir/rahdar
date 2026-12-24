@@ -153,6 +153,7 @@ To see it on your own cluster:
 
 - [Quickstart](/guide/quickstart) to run Rahdar and register a cluster.
 - [Kafka guide](/guide/kafka) for consumer groups, lag and offset resets.
+- [Kafka dashboard](/blog/2026-12-kafka-dashboard) for the other numbers worth watching beside lag.
 - [Dashboard guide](/guide/dashboard) for the estate totals and how each states its accuracy.
 
 Rahdar and OpenBroker are both Apache-2.0. The lag code quoted above is in [`Subscriptions.java`](https://github.com/sudoitir/openbroker/blob/main/openbroker-kafka/src/main/java/io/github/sudoitir/openbroker/kafka/admin/Subscriptions.java) of the Kafka driver.

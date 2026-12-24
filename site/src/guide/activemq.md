@@ -71,3 +71,7 @@ See [Message transfer](/guide/message-transfer).
 Every address Rahdar connects to is checked first. Link-local addresses, cloud metadata among them, are refused
 by default; **Settings → Installation** denies or allows ranges and denies host patterns
 ([Configuration](/guide/configuration)).
+
+## Related posts
+
+- [ActiveMQ Classic dashboard](/blog/2026-12-activemq-classic-dashboard): what to watch on a broker or a shared-store pair.

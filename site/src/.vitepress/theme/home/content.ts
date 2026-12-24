@@ -109,6 +109,13 @@ export const systems = {
       href: '/guide/artemis',
     },
   ],
+  readLead: 'On call right now?',
+  read: [
+    { text: 'Reset offsets safely', href: '/blog/2026-12-reset-kafka-consumer-group-offsets-safely' },
+    { text: 'Delete a Kafka topic', href: '/blog/2026-12-delete-kafka-topic-safely' },
+    { text: 'Replay dead letters', href: '/blog/2026-12-dead-letter-queues-kafka-rabbitmq-artemis' },
+    { text: 'Read consumer lag', href: '/blog/2026-12-kafka-consumer-lag-is-an-estimate' },
+  ],
   compareLead: 'Coming from another console?',
   compare: [
     { text: 'Kafbat UI', href: '/blog/2026-12-kafka-ui-alternative-kafbat-ui-vs-rahdar' },
