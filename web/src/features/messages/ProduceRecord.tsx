@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import {
   ActionIcon,
   Button,
@@ -37,13 +37,14 @@ import {
   type ProducePreviewView,
 } from './api.ts';
 import { announceFailure, VERBS } from './outcomes.ts';
+import dialog from '../../ui/DialogActions.module.css';
 import classes from './ProduceRecord.module.css';
 import { formatNumber } from '../../ui/number.ts';
 
 type Encoding = ProduceSide['encoding'];
 type HeaderEncoding = 'TEXT' | 'BASE64';
 
-interface SideState {
+export interface SideState {
   encoding: Encoding;
   content: string;
   version: number | string;
@@ -57,7 +58,7 @@ interface HeaderRow {
   encoding: HeaderEncoding;
 }
 
-interface FormState {
+export interface ProduceForm {
   partition: number | string;
   key: SideState;
   value: SideState;
@@ -74,7 +75,7 @@ const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$
 
 const emptySide = (encoding: Encoding): SideState => ({ encoding, content: '', version: '', messageName: '' });
 
-const initial = (): FormState => ({
+const initial = (): ProduceForm => ({
   partition: '',
   key: emptySide('NONE'),
   value: emptySide('TEXT'),
@@ -122,7 +123,7 @@ function sideProblem(side: SideState, noun: string): Record<string, string> {
 }
 
 /** What is wrong with the form, field by field, keyed by the field's path. An empty result means it can be previewed. */
-function check({ partition, key, value, headers }: FormState): Record<string, string> {
+function check({ partition, key, value, headers }: ProduceForm): Record<string, string> {
   const errors: Record<string, string> = {};
   if (partition !== '' && !(Number.isInteger(Number(partition)) && Number(partition) >= 0)) {
     errors.partition = 'Enter a partition number from 0, or leave it empty.';
@@ -158,7 +159,7 @@ function sideRequest(side: SideState): ProduceSide {
   };
 }
 
-function requestOf(values: FormState): ProduceRequest {
+function requestOf(values: ProduceForm): ProduceRequest {
   return {
     partition: values.partition === '' ? null : Number(values.partition),
     key: sideRequest(values.key),
@@ -212,7 +213,7 @@ function previewItems(preview: ProducePreviewView): DescriptionItem[] {
   ];
 }
 
-type Form = UseFormReturnType<FormState>;
+type Form = UseFormReturnType<ProduceForm>;
 
 /** One side of the record: how it is written and what it holds. Registry needs a bound schema, and says so when it has none. */
 function SideEditor({
@@ -343,7 +344,7 @@ const formPath = (field: string): string => field.replaceAll(/\[(\d+)\]/g, '.$1'
 const FIELDS = ['partition', 'key.content', 'value.content', 'key.version', 'value.version'];
 
 /** The fields the server may name, including each header row's, as the form knows them. */
-function knownFields(values: FormState): string[] {
+function knownFields(values: ProduceForm): string[] {
   return [...FIELDS, ...values.headers.flatMap((_, i) => [`headers.${i}.name`, `headers.${i}.value`])];
 }
 
@@ -358,6 +359,10 @@ export function ProduceRecord({
   topicId,
   opened,
   onClose,
+  title,
+  lead,
+  draft,
+  waiting,
 }: Readonly<{
   clusterId: string;
   subscriptionName: string;
@@ -365,6 +370,13 @@ export function ProduceRecord({
   topicId: string | undefined;
   opened: boolean;
   onClose: () => void;
+  title?: string;
+  /** Shown above the fields, such as which topic to produce to. */
+  lead?: ReactNode;
+  /** What to fill the form with, once it is known. */
+  draft?: ProduceForm;
+  /** Shown in place of the form until there is a draft. */
+  waiting?: ReactNode;
 }>) {
   // The topic is the resource's, never read out of the subscription's name. Until it loads the header's words stand in.
   const words = subscriptionRefWords(subscriptionName);
@@ -373,7 +385,9 @@ export function ProduceRecord({
   const bindings = useTopicBindings(clusterId);
   const serdeOf = (side: 'key' | 'value') =>
     topic === undefined ? undefined : bindings.data?.data.find((b) => b.topic === topic && b.side === side)?.serde;
-  const [preview, setPreview] = useState<ProducePreviewView | null>(null);
+  const [previewed, setPreview] = useState<{ of: string | undefined; view: ProducePreviewView } | null>(null);
+  // A preview is of one topic: with another chosen it is no longer what would be written.
+  const preview = previewed && previewed.of === topicId ? previewed.view : null;
   const [stale, setStale] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState('');
@@ -381,7 +395,7 @@ export function ProduceRecord({
   const previewing = useProducePreview(clusterId, topicId);
   const produce = useProduce(clusterId, topicId, subscriptionName);
 
-  const form = useForm<FormState>({
+  const form = useForm<ProduceForm>({
     initialValues: initial(),
     validateInputOnBlur: true,
     validate: check,
@@ -392,14 +406,21 @@ export function ProduceRecord({
     },
   });
 
+  const filled = useRef<typeof draft>(undefined);
+  useEffect(() => {
+    if (!draft || filled.current === draft) return;
+    filled.current = draft;
+    form.setValues(draft);
+  }, [draft, form]);
+
   const announce = (text: string) => setAnnouncement(text);
 
-  const showPreview = (values: FormState) => {
+  const showPreview = (values: ProduceForm) => {
     setProblem(null);
     previewing.mutate(requestOf(values), {
       onSuccess: (result) => {
         setStale(false);
-        setPreview(result);
+        setPreview({ of: topicId, view: result });
       },
       onError: (e) => {
         const named = serverFieldErrors(
@@ -489,88 +510,93 @@ export function ProduceRecord({
       <Modal
         opened={opened}
         onClose={onClose}
-        title={`Produce to ${topic ?? words}`}
+        title={title ?? `Produce to ${topic ?? words}`}
         size="lg"
         closeOnEscape={!busy}
         closeOnClickOutside={!busy}
       >
-        <form onSubmit={requestPreview} noValidate>
-          <Stack gap="sm">
-            <NumberInput
-              label="Partition"
-              description="Chosen by the key's hash or the producer when empty."
-              min={0}
-              allowDecimal={false}
-              className={classes.partition}
-              {...form.getInputProps('partition')}
-            />
-            <SideEditor form={form} path="key" label="Key" serde={serdeOf('key')} />
-            <SideEditor form={form} path="value" label="Value" serde={serdeOf('value')} />
-            <HeadersEditor form={form} />
-            {problem ? (
-              <Notice tone="danger" title="The record cannot be produced">
-                {problem}
-              </Notice>
-            ) : null}
-            {stale ? (
-              <Notice
-                tone="warning"
-                title="The preview is out of date"
-                action={
-                  <Button size="xs" variant="default" onClick={() => showPreview(form.values)}>
-                    Preview again
-                  </Button>
-                }
-              >
-                The topic or its schema changed since the preview. Preview again.
-              </Notice>
-            ) : null}
-            {preview ? (
-              <div ref={previewRef} className={classes.preview} role="group" aria-label="Preview">
-                <DescriptionList items={previewItems(preview)} label="Record preview" />
-              </div>
-            ) : null}
-            {/* The next action stays in view however long the form and the preview grow. */}
-            {/* One row, in the order the steps go: Cancel, Preview, then the hold that writes. What the hold waits
+        {waiting ?? (
+          <form onSubmit={requestPreview} noValidate>
+            <Stack gap="sm">
+              {lead}
+              <NumberInput
+                label="Partition"
+                description="Chosen by the key's hash or the producer when empty."
+                min={0}
+                allowDecimal={false}
+                className={classes.partition}
+                {...form.getInputProps('partition')}
+              />
+              <SideEditor form={form} path="key" label="Key" serde={serdeOf('key')} />
+              <SideEditor form={form} path="value" label="Value" serde={serdeOf('value')} />
+              <HeadersEditor form={form} />
+              {problem ? (
+                <Notice tone="danger" title="The record cannot be produced">
+                  {problem}
+                </Notice>
+              ) : null}
+              {stale ? (
+                <Notice
+                  tone="warning"
+                  title="The preview is out of date"
+                  action={
+                    <Button size="xs" variant="default" onClick={() => showPreview(form.values)}>
+                      Preview again
+                    </Button>
+                  }
+                >
+                  The topic or its schema changed since the preview. Preview again.
+                </Notice>
+              ) : null}
+              {preview ? (
+                <div ref={previewRef} className={classes.preview} role="group" aria-label="Preview">
+                  <DescriptionList items={previewItems(preview)} label="Record preview" />
+                </div>
+              ) : null}
+              {/* The next action stays in view however long the form and the preview grow. */}
+              {/* One row, in the order the steps go: Cancel, Preview, then the hold that writes. What the hold waits
                 for is said under it, as the hold's own hint. */}
-            <div className={classes.footer}>
-              <Group justify="space-between" align="flex-start" gap="sm" wrap="nowrap">
-                {/* What the next step waits for, on the form's own edge rather than in small print under the hold. */}
-                <Text size="sm" c="dimmed" id={hintId} className={classes.step}>
-                  {topicId
-                    ? preview
-                      ? 'This is what will be written. Hold to produce it.'
-                      : 'Preview the record first. What is previewed is what is written.'
-                    : 'Reading the topic. Preview is available once it is known.'}
-                </Text>
-                <Group gap="sm" wrap="nowrap" align="flex-start">
-                  <Button variant="default" onClick={onClose} disabled={busy}>
-                    Cancel
-                  </Button>
-                  <Button
-                    type="submit"
-                    // Preview is the primary step until there is a preview; then the hold that writes it is.
-                    variant={preview ? 'default' : 'filled'}
-                    loading={previewing.isPending}
-                    disabled={!topicId}
-                    aria-describedby={topicId ? undefined : hintId}
-                  >
-                    Preview
-                  </Button>
-                  <HoldToConfirm
-                    tone="default"
-                    label={`Produce 1 record to ${preview?.topic ?? topic ?? words}`}
-                    loading={produce.isPending}
-                    disabled={!preview}
-                    disabledHint=""
-                    describedBy={preview ? undefined : hintId}
-                    onConfirm={confirm}
-                  />
+              <div className={dialog.foot}>
+                <Group justify="space-between" align="flex-start" gap="sm" wrap="nowrap">
+                  {/* What the next step waits for, on the form's own edge rather than in small print under the hold. */}
+                  <Text size="sm" c="dimmed" id={hintId} className={classes.step}>
+                    {topicId
+                      ? preview
+                        ? 'This is what will be written. Hold to produce it.'
+                        : 'Preview the record first. What is previewed is what is written.'
+                      : draft
+                        ? 'Choose the topic to produce to.'
+                        : 'Reading the topic. Preview is available once it is known.'}
+                  </Text>
+                  <Group gap="sm" wrap="nowrap" align="flex-start">
+                    <Button variant="default" onClick={onClose} disabled={busy}>
+                      Cancel
+                    </Button>
+                    <Button
+                      type="submit"
+                      // Preview is the primary step until there is a preview; then the hold that writes it is.
+                      variant={preview ? 'default' : 'filled'}
+                      loading={previewing.isPending}
+                      disabled={!topicId}
+                      aria-describedby={topicId ? undefined : hintId}
+                    >
+                      Preview
+                    </Button>
+                    <HoldToConfirm
+                      tone="default"
+                      label={`Produce 1 record to ${preview?.topic ?? topic ?? words}`}
+                      loading={produce.isPending}
+                      disabled={!preview}
+                      disabledHint=""
+                      describedBy={preview ? undefined : hintId}
+                      onConfirm={confirm}
+                    />
+                  </Group>
                 </Group>
-              </Group>
-            </div>
-          </Stack>
-        </form>
+              </div>
+            </Stack>
+          </form>
+        )}
       </Modal>
     </>
   );

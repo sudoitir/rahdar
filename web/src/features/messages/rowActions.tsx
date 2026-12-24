@@ -8,21 +8,26 @@ import {
   IconFileText,
   IconLink,
   IconMail,
+  IconPencilShare,
   IconTrash,
 } from '@tabler/icons-react';
 import { useNavigate } from '@tanstack/react-router';
 
 import { subscriptionRef } from '../../kernel/api/resourceId.ts';
+import { useKindVerbRefusal } from '../../kernel/auth/kindVerbs.ts';
 import { useResourceGate } from '../../kernel/auth/useResourceGate.ts';
+import { FEATURE } from '../../kernel/clusterFeatureIds.ts';
 import type { ActionProps, HostedDialogProps, MessageTarget, SubscriptionTarget } from '../../kernel/actions/types.ts';
 import { absoluteHref, clusterHref } from '../../kernel/routing/href.ts';
 import { ActionMenuItem } from '../../ui/ActionMenuItem.tsx';
-import { useRoleIds } from '../clusters/index.ts';
+import { useCluster, useRoleIds } from '../clusters/index.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify } from '../../ui/notify.ts';
 import { useMessageAction } from './api.ts';
-import { useActionGate } from './gates.ts';
+import { lazySlot } from '../../kernel/routing/lazy.tsx';
+import { useActionGate, useMessageGate } from './gates.ts';
+import { logShapeOf } from './logShape.ts';
 import { announceFailure, VERBS } from './outcomes.ts';
 import { DestinationPicker, targetIdOf, type SubscriptionView } from '../resources/index.ts';
 
@@ -101,6 +106,45 @@ export function CopyMessage({ clusterId, target, host }: Readonly<ActionProps<Me
         }
       />
     </>
+  );
+}
+
+// The forms load when one is asked for: a list of messages needs neither.
+type AgainProps = HostedDialogProps & { clusterId: string; target: MessageTarget };
+const SendAgain = lazySlot<'SendAgain', AgainProps>(
+  () => import('./EditAndSendAgain.tsx'),
+  'SendAgain',
+  undefined,
+  <></>,
+);
+const ProduceAgain = lazySlot<'ProduceAgain', AgainProps>(
+  () => import('./EditAndSendAgain.tsx'),
+  'ProduceAgain',
+  undefined,
+  <></>,
+);
+
+/**
+ * "Edit and send again…": the message in the send form, or a topic's record in the produce form, filled with what it
+ * carries. It sends a new message and leaves the original where it is.
+ */
+export function EditAndSendAgain({ clusterId, target, host }: Readonly<ActionProps<MessageTarget>>) {
+  const kind = target.subscription.kind;
+  const { partitioned, singleLog } = logShapeOf(kind, useCluster(clusterId).data?.kinds);
+  const topic = partitioned && !singleLog;
+  const refusal = useKindVerbRefusal(clusterId, kind, 'send');
+  const send = useMessageGate(clusterId, 'message:send', 'Send messages', FEATURE.messagesSend);
+  const produce = useMessageGate(clusterId, 'message:produce', 'Produce records', FEATURE.messagesSend);
+  const gate = topic ? produce : send;
+  if (!gate || (!topic && refusal)) return null;
+  return (
+    <ActionMenuItem
+      label="Edit and send again…"
+      icon={<IconPencilShare size="1rem" aria-hidden />}
+      verdict={gate}
+      onExplain={(verdict) => host.explain(verdict, 'sending this message again')}
+      onSelect={() => host.open(topic ? ProduceAgain : SendAgain, { clusterId, target })}
+    />
   );
 }
 

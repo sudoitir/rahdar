@@ -1,3 +1,4 @@
+import { useEffect, useRef, type ReactNode } from 'react';
 import { ActionIcon, Button, Fieldset, Modal, Stack, Switch, Text, Textarea, TextInput } from '@mantine/core';
 import { useForm } from '@mantine/form';
 import { randomId } from '@mantine/hooks';
@@ -15,16 +16,24 @@ import { useSendMessage, type SendMessageRequest } from './api.ts';
 import { announceFailure, VERBS } from './outcomes.ts';
 
 /** A property row; the id keeps it identifiable while rows are added, edited and removed. */
-type Pair = { id: string; k: string; v: string };
+type Pair = {
+  id: string;
+  k: string;
+  v: string;
+  /** The number or boolean it was read as, which it is sent as again unless the new text is no longer one. */
+  was?: number | boolean;
+};
 
 type MessageKind = SendMessageRequest['kind'];
 
-interface FormState {
+export interface SendForm {
   kind: MessageKind;
   durable: boolean;
   body: string;
   props: Pair[];
   routingKey: string;
+  correlationId: string;
+  groupId: string;
 }
 
 const KINDS: { value: MessageKind; label: string }[] = [
@@ -36,7 +45,7 @@ const KINDS: { value: MessageKind; label: string }[] = [
 const BASE64 = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
 
 /** What is wrong with the form, field by field, keyed by the field's path. An empty result means it can be sent. */
-function check({ kind, body, props }: FormState): Record<string, string> {
+function check({ kind, body, props }: SendForm): Record<string, string> {
   const errors: Record<string, string> = {};
   const seen = new Set<string>();
   props.forEach(({ k }, i) => {
@@ -47,6 +56,14 @@ function check({ kind, body, props }: FormState): Record<string, string> {
   });
   if (kind === 'BYTES' && !BASE64.test(body)) errors.body = 'Enter the body as base64, or switch the body to text.';
   return errors;
+}
+
+/** A property's value in the type it was read in, so that a consumer's selector on a number still matches. */
+function valueOf({ v, was }: Pair): string | number | boolean {
+  const text = v.trim();
+  if (typeof was === 'boolean' && (text === 'true' || text === 'false')) return text === 'true';
+  if (typeof was === 'number' && text !== '' && Number.isFinite(Number(text))) return Number(text);
+  return v;
 }
 
 /** The system refused the message because no queue was bound for its routing key (a 409 `not-routed`). */
@@ -63,6 +80,11 @@ export function SendMessage({
   routing = false,
   targetId,
   subject: subjectOf,
+  title,
+  lead,
+  draft,
+  waiting,
+  mayProceed,
 }: Readonly<{
   clusterId: string;
   subscriptionName: string;
@@ -73,15 +95,39 @@ export function SendMessage({
   subject?: string;
   /** The target is an exchange: offer an optional routing key, and name it when nothing is bound for it. */
   routing?: boolean;
+  title?: string;
+  /** Shown above the fields, such as where to send. */
+  lead?: ReactNode;
+  /** What to fill the form with, once it is known. */
+  draft?: SendForm;
+  /** Shown in place of the form until there is a draft. */
+  waiting?: ReactNode;
+  /** Asked before a send: false when what is above the fields is not valid, which it then says itself. */
+  mayProceed?: () => boolean;
   opened: boolean;
   onClose: () => void;
 }>) {
   const send = useSendMessage(clusterId, subscriptionName, targetId);
-  const form = useForm<FormState>({
-    initialValues: { kind: 'TEXT', durable: true, body: '', props: [], routingKey: '' },
+  const form = useForm<SendForm>({
+    initialValues: {
+      kind: 'TEXT',
+      durable: true,
+      body: '',
+      props: [],
+      routingKey: '',
+      correlationId: '',
+      groupId: '',
+    },
     validateInputOnBlur: true,
     validate: check,
   });
+
+  const filled = useRef<typeof draft>(undefined);
+  useEffect(() => {
+    if (!draft || filled.current === draft) return;
+    filled.current = draft;
+    form.setValues(draft);
+  }, [draft, form]);
 
   const clear = () => {
     form.setFieldValue('body', '');
@@ -89,8 +135,9 @@ export function SendMessage({
     form.clearErrors();
   };
 
-  const submit = form.onSubmit(({ kind, durable, body, props, routingKey }) => {
-    const properties = Object.fromEntries(props.map((p) => [p.k.trim(), p.v]));
+  const submit = form.onSubmit(({ kind, durable, body, props, routingKey, correlationId, groupId }) => {
+    if (mayProceed && !mayProceed()) return;
+    const properties = Object.fromEntries(props.map((p) => [p.k.trim(), valueOf(p)]));
     const target = subjectOf ?? `subscription "${subscriptionName}"`;
     const subject = `a message to ${target}`;
     send.mutate(
@@ -99,7 +146,7 @@ export function SendMessage({
           kind,
           durable,
           body,
-          headers: {},
+          headers: { ...(correlationId ? { correlationId } : {}), ...(groupId ? { groupId } : {}) },
           properties,
           ...(routing && routingKey.trim() ? { routingKey: routingKey.trim() } : {}),
         },
@@ -132,86 +179,99 @@ export function SendMessage({
     <Modal
       opened={opened}
       onClose={onClose}
-      title={`Send to ${subscriptionName}`}
+      title={title ?? `Send to ${subscriptionName}`}
       size="lg"
       closeOnEscape={!send.isPending}
       closeOnClickOutside={!send.isPending}
     >
-      <form onSubmit={submit} noValidate>
-        <Stack gap="sm">
-          <KindField
-            label="Body"
-            data={KINDS}
-            value={form.values.kind}
-            onChange={(next) => {
-              form.setFieldValue('kind', next);
-              form.clearFieldError('body');
-            }}
-          />
-          <Textarea
-            label="Content"
-            description={
-              form.values.kind === 'BYTES' ? 'The bytes of the message, encoded as base64.' : 'The text of the message.'
-            }
-            {...form.getInputProps('body')}
-            autosize
-            minRows={4}
-          />
-          {routing ? (
-            <TextInput
-              label="Routing key"
-              description="Optional. Which bindings of the exchange match decides which queues receive the message."
-              {...form.getInputProps('routingKey')}
+      {waiting ?? (
+        <form onSubmit={submit} noValidate>
+          <Stack gap="sm">
+            {lead}
+            <KindField
+              label="Body"
+              data={KINDS}
+              value={form.values.kind}
+              onChange={(next) => {
+                form.setFieldValue('kind', next);
+                form.clearFieldError('body');
+              }}
             />
-          ) : null}
-          {isNotRouted(send.error) ? (
-            <Notice tone="danger" title="No queue received the message">
-              {`${subscriptionName} has no binding that matches routing key "${form.values.routingKey.trim()}". Nothing was stored.`}
-            </Notice>
-          ) : null}
-          <Switch label="Durable" {...form.getInputProps('durable', { type: 'checkbox' })} />
-          <Fieldset legend="Properties">
-            <Stack gap="xs">
-              {form.values.props.length === 0 ? (
-                <Text size="sm" c="dimmed">
-                  No properties. A property is a named value a consumer can select on.
-                </Text>
-              ) : null}
-              {form.values.props.map((p, i) => (
-                <FieldRow key={p.id}>
-                  <TextInput label="Key" size="xs" {...form.getInputProps(`props.${i}.k`)} />
-                  <TextInput label="Value" size="xs" {...form.getInputProps(`props.${i}.v`)} />
-                  <ActionIcon
-                    variant="subtle"
-                    aria-label={`Remove property ${i + 1}`}
-                    onClick={() => form.removeListItem('props', i)}
+            <Textarea
+              label="Content"
+              description={
+                form.values.kind === 'BYTES'
+                  ? 'The bytes of the message, encoded as base64.'
+                  : 'The text of the message.'
+              }
+              {...form.getInputProps('body')}
+              autosize
+              minRows={4}
+            />
+            {routing ? (
+              <TextInput
+                label="Routing key"
+                description="Optional. Which bindings of the exchange match decides which queues receive the message."
+                {...form.getInputProps('routingKey')}
+              />
+            ) : null}
+            {isNotRouted(send.error) ? (
+              <Notice tone="danger" title="No queue received the message">
+                {`${subscriptionName} has no binding that matches routing key "${form.values.routingKey.trim()}". Nothing was stored.`}
+              </Notice>
+            ) : null}
+            {draft?.correlationId ? (
+              <TextInput label="Correlation ID" {...form.getInputProps('correlationId')} />
+            ) : null}
+            {draft?.groupId ? <TextInput label="Group ID" {...form.getInputProps('groupId')} /> : null}
+            <Switch label="Durable" {...form.getInputProps('durable', { type: 'checkbox' })} />
+            <Fieldset legend="Properties">
+              <Stack gap="xs">
+                {form.values.props.length === 0 ? (
+                  <Text size="sm" c="dimmed">
+                    No properties. A property is a named value a consumer can select on.
+                  </Text>
+                ) : null}
+                {form.values.props.map((p, i) => (
+                  <FieldRow key={p.id}>
+                    <TextInput label="Key" size="xs" {...form.getInputProps(`props.${i}.k`)} />
+                    <TextInput
+                      label={p.was === undefined ? 'Value' : `Value (${typeof p.was})`}
+                      size="xs"
+                      {...form.getInputProps(`props.${i}.v`)}
+                    />
+                    <ActionIcon
+                      variant="subtle"
+                      aria-label={`Remove property ${i + 1}`}
+                      onClick={() => form.removeListItem('props', i)}
+                    >
+                      <IconTrash size="1rem" aria-hidden />
+                    </ActionIcon>
+                  </FieldRow>
+                ))}
+                <div>
+                  <Button
+                    size="xs"
+                    variant="default"
+                    leftSection={<IconPlus size="1rem" aria-hidden />}
+                    onClick={() => form.insertListItem('props', { id: randomId(), k: '', v: '' })}
                   >
-                    <IconTrash size="1rem" aria-hidden />
-                  </ActionIcon>
-                </FieldRow>
-              ))}
-              <div>
-                <Button
-                  size="xs"
-                  variant="default"
-                  leftSection={<IconPlus size="1rem" aria-hidden />}
-                  onClick={() => form.insertListItem('props', { id: randomId(), k: '', v: '' })}
-                >
-                  Add property
-                </Button>
-              </div>
-            </Stack>
-          </Fieldset>
-          <DialogActions>
-            <Button variant="default" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button type="submit" leftSection={<IconSend size={ICON.md} aria-hidden />} loading={send.isPending}>
-              Send message
-            </Button>
-          </DialogActions>
-        </Stack>
-      </form>
+                    Add property
+                  </Button>
+                </div>
+              </Stack>
+            </Fieldset>
+            <DialogActions stays>
+              <Button variant="default" onClick={onClose}>
+                Cancel
+              </Button>
+              <Button type="submit" leftSection={<IconSend size={ICON.md} aria-hidden />} loading={send.isPending}>
+                Send message
+              </Button>
+            </DialogActions>
+          </Stack>
+        </form>
+      )}
     </Modal>
   );
 }
