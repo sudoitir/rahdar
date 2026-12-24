@@ -98,7 +98,9 @@ function GiveDialog({ request, onClose }: Readonly<{ request: RequestView; onClo
           action: GIVE,
           subject,
           cause: error.message,
-          next: 'Nothing was given. Choose another role or decline.',
+          next: error.type.endsWith('/duplicate-team-share')
+            ? `To change the role, remove that share in ${request.owner?.name ?? 'the owning team'}'s Shares, then give access again.`
+            : 'Nothing was given. Choose another role or decline.',
           onHeld: onClose,
         }),
     });

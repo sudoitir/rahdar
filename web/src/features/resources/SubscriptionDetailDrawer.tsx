@@ -32,7 +32,7 @@ export function SubscriptionDetailDrawer({
   onClose,
 }: Readonly<{
   subscription: SubscriptionView | null;
-  /** The name of the open subscription when it can no longer be found, to say so in place of its detail. */
+  /** The id of the open subscription when it can no longer be found, to say so in place of its detail. */
   missing?: string;
   onClose: () => void;
 }>) {
@@ -63,7 +63,7 @@ export function SubscriptionDetailDrawer({
           description={`No subscription named ${missing} is on this cluster that you can see. It may have been deleted, or your access to it may have been removed.`}
           action={
             <Group gap="sm" justify="center">
-              <AskForAccess clusterId={clusterId} name={missing} />
+              <AskForAccess clusterId={clusterId} id={missing} />
               <Button size="xs" variant="default" onClick={onClose}>
                 Close
               </Button>

@@ -258,6 +258,22 @@ class RequestServiceTest extends PostgresIntegrationTest {
     }
 
     @Test
+    void oneShareAnswersEveryMemberOfTheTeamWhoAsked() {
+        UUID colleague = teams.member(askerTeam, "TEAM_OPERATOR");
+        long first = askForAccess("orders.refunds").id();
+        as(colleague);
+        long second = requests.ask(
+                        new NewRequest(kafka, "kafka.topic", "orders.refunds", "Audits read it.", true, askerTeam))
+                .id();
+        as(ownerAdmin);
+
+        requests.give(second, role("TEAM_VIEWER"));
+
+        assertThat(requests.read(first).state()).isEqualTo("DONE");
+        assertThat(requests.read(second).state()).isEqualTo("DONE");
+    }
+
+    @Test
     void theAskerCannotGiveThemselvesAccess() {
         long id = askForAccess("orders.refunds").id();
         UUID viewer = role("TEAM_VIEWER");

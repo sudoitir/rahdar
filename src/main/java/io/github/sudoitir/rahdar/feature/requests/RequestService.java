@@ -221,9 +221,18 @@ public class RequestService {
         try {
             requests.openAccessOf(shared.clusterId(), shared.targetTeamId()).stream()
                     .filter(r -> shared.covers(r.type(), r.name()))
-                    .forEach(r -> close(r, State.DONE, "Role: " + shared.roleName() + "."));
+                    .forEach(r -> closeGiven(r, shared.roleName()));
         } catch (RuntimeException e) {
-            log.warn("Could not close the requests a share answers on cluster {}", shared.clusterId(), e);
+            log.warn("Could not read the requests a share answers on cluster {}", shared.clusterId(), e);
+        }
+    }
+
+    /** One that was closed meanwhile does not keep the others open. */
+    private void closeGiven(ResourceRequest request, String roleName) {
+        try {
+            close(request, State.DONE, "Role: " + roleName + ".");
+        } catch (RuntimeException e) {
+            log.warn("Could not close request {}, which a share answers", request.id(), e);
         }
     }
 

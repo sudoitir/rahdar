@@ -130,7 +130,8 @@ of the team that owns it are told, or the user administrators when no team owns 
 or who owns it.
 
 **Give access** shares that one name with the asking team at the team role you choose, and closes the request. An approval
-policy can hold it like any other share; the request then stays open until it is approved. A name no team owns must be
+policy can hold it like any other share; the request then stays open until it is approved. Withdrawing or
+declining the request does not take back a share that waits for approval; reject it there. A name no team owns must be
 assigned to a team first.
 
 ### Who sees a request

@@ -625,6 +625,8 @@ public class TeamService {
      * that only a union of the owner's patterns would cover is refused).
      */
     public ShareView addShare(UUID ownerTeamId, ShareRequest request) {
+        memberAuthority(ownerTeamId);
+        requireTeamRole(request.roleId());
         authorizeShare(ownerTeamId, request.roleId());
         requireTeam(request.targetTeamId());
         requireCluster(request.clusterId());
