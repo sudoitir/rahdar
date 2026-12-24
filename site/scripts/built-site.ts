@@ -17,6 +17,8 @@ export interface Options {
   origin: string;
   /** Every type slug in `docs/problems.json`: each must have a page. */
   problemSlugs: string[];
+  /** The posts that are not out on this build's day, as source paths: `fa/blog/x.md` (`schedule.ts`). */
+  scheduled?: string[];
   /** A build with no network has no release list; CI must. */
   requireReleases: boolean;
   /** A page that is not committed yet has no date; CI builds only committed pages. */
@@ -347,6 +349,27 @@ export function checkBuiltSite(dist: Dist, options: Options): string[] {
   }
   for (const slug of options.problemSlugs) {
     if (!dist.files.has(`problems/${slug}.html`)) bad(`problems/${slug}.html`, 'missing', 'a problem type has no page at its type URI');
+  }
+  problems.push(...scheduledProblems(dist, options.scheduled ?? []));
+  return problems;
+}
+
+/**
+ * A post that is not out has no file of its own, and nothing the site publishes names it. The reference tree is left
+ * out: a release note may say anything, and a link there that does not resolve already fails.
+ */
+export function scheduledProblems(dist: Dist, scheduled: string[]): string[] {
+  if (scheduled.length === 0) return [];
+  const slugs = [...new Set(scheduled.map((path) => path.replace(/^.*\//, '').replace(/\.md$/, '')))];
+  // An address is `/blog/x`, a page's chunk and its hashmap entry are `blog_x.md`.
+  const named = slugs.map((slug) => ({ slug, pattern: new RegExp(`blog[/_]${slug}(?![\\w-])`) }));
+  const problems: string[] = [];
+  for (const file of dist.files) {
+    if (!/\.(?:html|js|json|md|txt|xml)$/.test(file) || /(?:^|\/)reference[/_]/.test(file)) continue;
+    const text = dist.read(file);
+    for (const { slug, pattern } of named) {
+      if (pattern.test(file) || pattern.test(text)) problems.push(`${file}: scheduled post: ${slug} is not out yet`);
+    }
   }
   return problems;
 }

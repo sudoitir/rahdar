@@ -20,6 +20,7 @@ public final class FlowModule {
             .settingKey(FlowSettings.SAMPLE_INTERVAL)
             .settingKey(FlowSettings.MAX_ROWS_PER_NODE)
             .settingKey(FlowSettings.DEMAND_LEASE)
+            .settingKey(FlowSettings.MAP_INTERVAL)
             .streamTopic(TopicDef.signal(TOPIC, Permissions.SUBSCRIPTION_READ))
             .clusterFeature(ClusterFeatureDef.read(
                     ClusterFeatureIds.FLOW_ARTEMIS_LINKS,
