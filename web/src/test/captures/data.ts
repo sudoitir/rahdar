@@ -171,6 +171,48 @@ export const environments: S['EnvironmentView'][] = [
   { id: ENVIRONMENT.staging, name: 'staging', colour: null, sortOrder: 2 },
 ];
 
+const INTERNAL_CA: S['CertificateFacts'] = {
+  subject: 'CN=Meridian Internal CA 2,O=Meridian',
+  issuer: 'CN=Meridian Root,O=Meridian',
+  expiresAt: '2029-04-02T10:00:00Z',
+  fingerprint: '5f1c',
+};
+
+export const certificates: S['CertificateView'][] = [
+  {
+    id: '0198c1a0-0000-7000-8000-0000000000c1',
+    name: 'internal-ca',
+    authorities: [INTERNAL_CA],
+    client: null,
+    expiresAt: INTERNAL_CA.expiresAt,
+    updatedAt: '2026-04-02T10:00:00Z',
+    clusters: ['eu-west-artemis', 'ap-south-rabbitmq'],
+  },
+  {
+    id: '0198c1a0-0000-7000-8000-0000000000c2',
+    name: 'kafka-client-2026',
+    authorities: [INTERNAL_CA],
+    client: {
+      subject: 'CN=console.meridian.internal,O=Meridian',
+      issuer: INTERNAL_CA.subject,
+      expiresAt: new Date(NOW + 9 * 86_400_000).toISOString(),
+      fingerprint: '9d02',
+    },
+    expiresAt: new Date(NOW + 9 * 86_400_000).toISOString(),
+    updatedAt: '2026-01-04T10:00:00Z',
+    clusters: ['us-east-kafka'],
+  },
+  {
+    id: null,
+    name: 'legacy-truststore',
+    authorities: [],
+    client: null,
+    expiresAt: null,
+    updatedAt: null,
+    clusters: [],
+  },
+];
+
 const CLASSIC_KINDS: S['KindView'][] = [
   {
     id: 'activemq.queue',

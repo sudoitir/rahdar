@@ -16,7 +16,7 @@ description: "管理 ActiveMQ Classic broker 或共享存储的一对 broker：�
 - **OpenWire URL**，`tcp://host:61616` 或 `ssl://host:61617`。failover 和 discovery URL 会被拒绝，由 Rahdar 自己连接各节点；
 - **Jolokia URL**，例如 `https://host:8161/api/jolokia`。每个节点都必须填写，因为 Rahdar 要询问每个节点谁持有存储的锁。
 
-同一个账号用于两者；证书不被 JVM 信任时，再选择一个 **TLS bundle**。**Check connection** 会询问每个节点，列出谁在服务、谁在待命，以及哪些功能可用、哪些不可用（附原因）、哪些尚不确定。点击注册之前不会保存任何内容。两个节点同时服务的一对会被拒绝：这是同一存储上的脑裂。
+同一个账号用于两者；证书不被 JVM 信任时，再选择一个**证书**。**Check connection** 会询问每个节点，列出谁在服务、谁在待命，以及哪些功能可用、哪些不可用（附原因）、哪些尚不确定。点击注册之前不会保存任何内容。两个节点同时服务的一对会被拒绝：这是同一存储上的脑裂。
 
 ## 在 Classic 上能做什么 {#what-works-on-classic}
 

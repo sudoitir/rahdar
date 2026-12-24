@@ -222,16 +222,16 @@ describe('RegisterClusterForm', () => {
       expect(bodies).toHaveLength(0);
     });
 
-    it('offers the TLS bundle only for an encrypted address, and warns about an account in the clear', async () => {
+    it('offers the certificate only for an encrypted address, and warns about an account in the clear', async () => {
       const user = userEvent.setup();
       renderForm('activemq');
-      expect(screen.queryByRole('textbox', { name: 'TLS bundle' })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText('Certificate', { selector: 'input' })).not.toBeInTheDocument();
       await user.type(field('User name'), 'admin');
       await user.type(field('Node 1 OpenWire URL'), 'tcp://a:61616');
       expect(await screen.findByText('The credentials travel unencrypted')).toBeInTheDocument();
       await user.clear(field('Node 1 OpenWire URL'));
       await user.type(field('Node 1 OpenWire URL'), 'ssl://a:61617');
-      expect(field('TLS bundle')).toBeInTheDocument();
+      expect(screen.getByLabelText('Certificate', { selector: 'input' })).toBeInTheDocument();
     });
 
     it('puts the missing member of the account pair on its field', async () => {

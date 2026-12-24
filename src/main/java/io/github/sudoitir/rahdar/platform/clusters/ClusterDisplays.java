@@ -41,7 +41,7 @@ final class ClusterDisplays {
     private static final String LABEL_ACCOUNT = "Account";
     private static final String LABEL_ACCOUNT_SECRET = "Account secret";
     private static final String LABEL_MANAGEMENT_ACCOUNT = "Management account";
-    private static final String LABEL_TLS_BUNDLE = "TLS bundle";
+    private static final String LABEL_TLS_BUNDLE = "Certificate";
     private static final String SEPARATOR = ", ";
     // Every run is possessive and stops where the next one can start, so a long address is read once.
     private static final Pattern USER_INFO = Pattern.compile("//[^/@,\\s]*+@");

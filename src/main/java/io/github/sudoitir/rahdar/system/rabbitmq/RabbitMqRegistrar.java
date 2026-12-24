@@ -492,7 +492,7 @@ class RabbitMqRegistrar implements ClusterRegistrar {
                 "Check the host and port, that the management plugin listens there and that no firewall blocks it.";
             case TIMEOUT ->
                 "Check the host and port are reachable from Rahdar and that a firewall is not dropping the traffic.";
-            case "TLS" -> "Check the TLS bundle trusts the certificate and that the host name matches it.";
+            case "TLS" -> "Check the chosen certificate trusts the broker's and that the host name matches it.";
             case "AUTHENTICATION" -> "Check the user name and password, or the token.";
             case AUTHORIZATION ->
                 "Give the account the monitoring tag so it can read the cluster: rabbitmqctl set_user_tags "

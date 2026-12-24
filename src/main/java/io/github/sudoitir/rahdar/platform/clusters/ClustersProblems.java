@@ -55,6 +55,18 @@ public final class ClustersProblems {
             "An environment with this name already exists. Choose another name.",
             CONFLICT);
 
+    public static final ProblemType DUPLICATE_CERTIFICATE_NAME = ProblemType.define(
+            "duplicate-certificate-name",
+            "Conflict",
+            "A certificate or a configured SSL bundle with this name already exists. Choose another name, or replace the certificate.",
+            CONFLICT);
+
+    public static final ProblemType CERTIFICATE_IN_USE = ProblemType.define(
+            "certificate-in-use",
+            "Conflict",
+            "A cluster's connection uses the certificate, so it cannot be deleted. Point the clusters the detail names at another one first.",
+            CONFLICT);
+
     public static final ProblemType FEATURE_UNAVAILABLE = ProblemType.define(
             "feature-unavailable",
             "Conflict",

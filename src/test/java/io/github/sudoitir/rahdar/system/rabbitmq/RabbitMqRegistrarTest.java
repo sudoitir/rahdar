@@ -393,7 +393,7 @@ class RabbitMqRegistrarTest {
     void eachFailureNamesItsCauseAndTheNextAction() {
         assertCause(refused(ErrorReasons.CREDENTIALS_REJECTED, null), "AUTHENTICATION", "user name");
         assertCause(refused(ErrorReasons.NOT_AUTHORIZED, null), "AUTHORIZATION", "set_user_tags ops monitoring");
-        assertCause(refused(ErrorReasons.TLS_HANDSHAKE_FAILED, null), "TLS", "TLS bundle");
+        assertCause(refused(ErrorReasons.TLS_HANDSHAKE_FAILED, null), "TLS", "chosen certificate");
         assertCause(refused(ErrorReasons.UNSUPPORTED_VERSION, null), "UNSUPPORTED_VERSION", "supported version");
         assertCause(refused(ErrorReasons.ENDPOINT_NOT_FOUND, null), "WRONG_ENDPOINT", "rabbitmq_management");
         assertCause(refused(ErrorReasons.UNEXPECTED_SYSTEM, null), "WRONG_ENDPOINT", "path prefix");
@@ -405,7 +405,7 @@ class RabbitMqRegistrarTest {
         assertCause(
                 refused(ErrorReasons.UNREACHABLE, new javax.net.ssl.SSLException("certificate unknown")),
                 "TLS",
-                "TLS bundle");
+                "chosen certificate");
         assertCause(
                 refused(ErrorReasons.UNREACHABLE, new java.net.SocketTimeoutException("timed out")),
                 "TIMEOUT",

@@ -295,6 +295,16 @@ const STATES: Record<string, State> = {
     screens: ['subscriptions'],
     act: (page) => page.getByRole('button', { name: 'New subscription' }).click(),
   },
+  // Certificates: the list, zoomed, and adding one.
+  'c-narrow': approvals({ screens: ['certificates'] }),
+  'c-zoomed': approvals({ screens: ['certificates'], ...ZOOMED }),
+  'c-new': approvals({
+    screens: ['certificates'],
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Add certificate' }).click();
+      await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).waitFor();
+    },
+  }),
   // Approvals: each state of the list, the form, a policy and a request.
   narrow: approvals({ screens: APPROVALS }),
   zoomed: approvals({ screens: APPROVALS, window: { width: 640, height: 400 }, zoom: 2 }),
