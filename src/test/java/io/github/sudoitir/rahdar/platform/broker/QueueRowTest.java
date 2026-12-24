@@ -11,6 +11,7 @@ import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.openbroker.model.ResourceId;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
@@ -68,5 +69,44 @@ class QueueRowTest {
                 .containsEntry(QueueRow.BACKLOG_REASON, "A stream keeps its messages.")
                 .doesNotContainKey(QueueRow.BACKLOG_PRECISION);
         assertThat(row.queueName()).isEqualTo("orders");
+    }
+
+    /** The sum of what is known is zero where nothing is, and that is not an empty backlog. */
+    @Test
+    void aGroupThatCommittedNothingHasNoBacklogRatherThanNone() {
+        QueueRow row = group(Attributes.builder()
+                .put(MetricKeys.BACKLOG, MetricValue.estimate(0))
+                .putRaw("kafka.lag_unavailable", Map.of(0, "No offset.", 1, "No offset."))
+                .build());
+
+        assertThat(row.backlogKnown()).isFalse();
+        assertThat(row.attributes())
+                .containsEntry(
+                        QueueRow.BACKLOG_REASON,
+                        "The group has committed no offset on this topic, so what waits for it is not known.")
+                .doesNotContainKey(QueueRow.BACKLOG_PRECISION);
+    }
+
+    @Test
+    void aGroupOnAnEmptyTopicHasNothingWaiting() {
+        QueueRow row = group(Attributes.builder()
+                .put(MetricKeys.BACKLOG, MetricValue.estimate(0))
+                .put(MetricKeys.ACKNOWLEDGED, MetricValue.estimate(0))
+                .putRaw("kafka.lag_unavailable", Map.of(0, "No offset."))
+                .build());
+
+        assertThat(row.messageCount()).isZero();
+    }
+
+    private static QueueRow group(Attributes attributes) {
+        return QueueRow.of(
+                CLUSTER,
+                NODE,
+                new Resource(
+                        ResourceId.of("kafka.group-topic", "billing", "orders"),
+                        attributes,
+                        List.of(),
+                        List.of(),
+                        Instant.now()));
     }
 }

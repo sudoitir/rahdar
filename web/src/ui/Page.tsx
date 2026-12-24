@@ -12,14 +12,17 @@ import classes from './Page.module.css';
  */
 export function Page({
   fill = false,
+  nested = false,
   children,
 }: Readonly<{
   /** The last child takes the remaining window height instead of its content height. */
   fill?: boolean;
+  /** Inside another page's frame, such as beside its list of sections: the same rhythm, without the page's own margins. */
+  nested?: boolean;
   children: ReactNode;
 }>) {
   return (
-    <div className={classes.page} data-fill={fill || undefined}>
+    <div className={classes.page} data-fill={fill || undefined} data-nested={nested || undefined}>
       {children}
     </div>
   );

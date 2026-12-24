@@ -340,4 +340,21 @@ describe('the chain', () => {
     const picture = await screen.findByRole('figure', { name: 'The audit trail in time' });
     expect(picture).not.toHaveTextContent(/held|hold/i);
   });
+
+  it('says which plugin keeps a chain too, and leads to it, until it handed over', async () => {
+    serve({ permissions: ['audit:chain', 'audit:forward', 'audit:hold', 'user:admin'] });
+    const kept = { pluginId: 'acme-trail', startedAt: null, doneAt: null, outlook: null };
+    server.use(
+      http.get('*/api/v1/audit-hand-overs', () =>
+        HttpResponse.json(paged([kept, { ...kept, pluginId: 'acme-old', doneAt: '2026-12-18T13:12:00Z' }])),
+      ),
+    );
+    renderAppAt(AT);
+    expect(await screen.findByText('acme-trail keeps an audit chain too')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Open the plugin' })).toHaveAttribute(
+      'href',
+      '/admin?tab=plugins&plugin=acme-trail',
+    );
+    expect(screen.queryByText(/acme-old/)).not.toBeInTheDocument();
+  });
 });

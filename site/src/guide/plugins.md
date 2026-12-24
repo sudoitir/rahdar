@@ -107,6 +107,48 @@ Purge shows its reach first: each table with its approximate rows and size. You 
 plugin's id. If another plugin requires the one you are disabling, Rahdar says which and offers to
 disable them together.
 
+### A plugin that keeps the audit trail {#a-plugin-that-keeps-the-audit-trail}
+
+Some plugins keep a chain of audit records, legal holds and the destinations they are sent to. Such a plugin can hand
+that over, and Rahdar goes on with it.
+
+1. **Back up the database.** There is no way back after step 3 except this backup.
+2. **Start the hand-over** in Administration → **Plugins** → the plugin → **Actions**. The plugin goes on as before. Its
+   holds are legal holds of Rahdar from now on, and its chain is copied in the background. During that time the
+   database has the chain twice.
+3. **Disable the plugin.** The dialog says what moves, which destinations arrive paused and why, who gains or loses a permission,
+   and what is in the way. Each destination goes on with the next number, so its receiver sees no gap, unless the plugin
+   removed entries before they were sent. Those are lost to it, and the dialog says how many.
+   Elasticsearch may get the last batch twice, under other document ids.
+
+While it copies, Rahdar verifies the plugin's chain against the audit trail. What does not match is no obstacle, because it
+can be evidence of tampering: the dialog says how many findings there are and which entry is the first, you accept them with
+the switch, and the audit record of the switch names them. The chain is kept as it is, so every later verification reports
+them again. Older records are compared once, not again at the switch: a record that somebody changes or deletes after that may
+be found only by a verification afterwards, so run one.
+
+A hold without any limit is kept as a legal hold on everything from 1970 on, with no end. One that ends before it begins
+covers nothing: it is left out, and the dialog names it.
+
+If the plugin's chain began less than seven days ago and older audit records have no entry in it, Rahdar does not take it yet.
+Wait until then, or give up the hand-over and uninstall the plugin: its holds stay, and its chain ends.
+
+If Rahdar has an audit chain of its own, the plugin's takes its place. No record loses its entry: Rahdar refuses the
+switch when one is neither in the plugin's chain nor still in the audit trail. A backup that is running stops the switch too;
+the message says what it waited for.
+
+Afterwards:
+
+- The plugin cannot be enabled again until its data is purged, also not after going back to an older Rahdar release: the
+  same numbers would be given out twice.
+- Channels that the plugin alerted hear nothing any more. Add a route for the alert on audit delivery.
+- API tokens lose the plugin's permissions. Give them `audit:forward`, `audit:chain` or `audit:hold` where they need it.
+
+You can give up before step 3. The copy is deleted; the holds stay until you release each of them.
+
+If you uninstall it without a hand-over, its holds become legal holds, and its chain and destinations end. If it is not
+running and cannot say what it holds, everything written until then is held until you release that hold.
+
 ## Who can install plugins
 
 Installing a plugin runs its code, so this is **not a role permission**. No role and no wildcard
@@ -773,6 +815,27 @@ A plugin that works with the audit log declares what it needs in `plugin.json`. 
 
 The administrator sees each flag in the install review, and a plugin that newly declares one, on install
 or in an update, is activated only after they acknowledge `audit-access-added`.
+
+#### Hand the audit records over {#hand-the-audit-records-over}
+
+A plugin that keeps a chain, holds or destinations of its own may provide one `AuditKeeper` bean besides its
+`AuditReceiver`. It answers questions and never starts anything:
+
+- `keeping()`, `entries(after, limit)`, `holds()` and `destinations()` are asked again and again while the chain is copied.
+  Numbers are dense, and a hash is SHA-256 of the hash before, a line feed and the canonical JSON. What the JSON has
+  to contain is in the Javadoc of `AuditKeeper.Entry`; the copy stops at an entry whose number, link or
+  hash is wrong. Any other difference from the audit trail is shown to whoever switches, who has to accept it.
+- `stop(atMost)` takes the plugin's own locks in one transaction with a time limit, so that every replica stands still, and
+  returns how things are. Closing it lets the plugin go on. Its `chain()` is asked again right before the switch and must
+  fail once the transaction has ended.
+- Inject `AuditHandOver` and ask `handedOver()` after taking the lock of the chain, before adding an entry and before
+  sending one. When it says yes, do neither.
+
+Set `rahdar.since` in the manifest to the first Rahdar release with `AuditKeeper`: an older one runs the plugin but
+cannot hand anything over.
+
+None of it may depend on a licence. The release that adds it should change nothing in the plugin's schema, so that the
+one before can still be activated again.
 
 ### Reading metric history
 

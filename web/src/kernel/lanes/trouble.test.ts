@@ -118,6 +118,8 @@ describe('how a subscription stands', () => {
     [{ waiting: 0, consumers: 0 }, 'Empty'],
     // A log keeps its records: a group with no lag has read them, and the topic is not empty.
     [{ waiting: 0, consumers: 0, kind: 'kafka.group-topic' }, 'Caught up'],
+    // It committed nothing on some partition, so what waits there is not known.
+    [{ waiting: 0, kind: 'kafka.group-topic', verdict: 'INSUFFICIENT_DATA' }, 'Unknown'],
     [{ paused: true }, 'Paused'],
     [{ consumers: 0, verdict: 'NO_CONSUMERS' }, 'No consumers'],
     [{ consumers: 0, verdict: 'DEAD_LETTERS_ARRIVING', holds: 'DEAD_LETTERS' }, 'New dead letters'],

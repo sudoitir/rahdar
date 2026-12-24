@@ -84,4 +84,12 @@ public record ScheduledJob(
     public ScheduledJob withTimeout(Supplier<Duration> timeout) {
         return new ScheduledJob(id, featureId, scope, trigger, minimumGap, timeout, task);
     }
+
+    /** The same job with its first run this long after the start, for one whose interval is long to wait for. */
+    public ScheduledJob withFirstRunAfter(Duration delay) {
+        Trigger first = context -> context.lastCompletion() == null && context.lastActualExecution() == null
+                ? context.getClock().instant().plus(delay)
+                : trigger.nextExecution(context);
+        return new ScheduledJob(id, featureId, scope, first, minimumGap, timeout, task);
+    }
 }

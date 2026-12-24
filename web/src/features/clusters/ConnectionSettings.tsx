@@ -16,6 +16,7 @@ import { checkPassed, rejectedAccounts } from './connectionCheck.ts';
 import { hostPort, isValidPattern } from './pattern.ts';
 import { normaliseSeeds, seedRow, type SeedRow } from './normaliseSeeds.ts';
 import { ICON } from '../../ui/icons.ts';
+import { CertificateField } from './CertificateField.tsx';
 
 const SAVE: ActionVerb = { verb: 'Save', past: 'Saved', progressive: 'Saving' };
 
@@ -254,12 +255,7 @@ export function ConnectionForm({ cluster, connection }: Readonly<{ cluster: Clus
               {...form.getInputProps('pattern')}
               size="sm"
             />
-            <TextInput
-              label="TLS bundle"
-              description="Optional. Name of a Spring SSL bundle for an HTTPS broker."
-              {...form.getInputProps('tlsBundle')}
-              size="sm"
-            />
+            <CertificateField {...form.getInputProps('tlsBundle')} size="sm" />
           </Stack>
         </Collapse>
       </div>

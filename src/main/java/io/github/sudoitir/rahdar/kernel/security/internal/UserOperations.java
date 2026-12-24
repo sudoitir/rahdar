@@ -43,6 +43,9 @@ class UserOperations {
         }
     }
 
+    /** @param createdBy who asked, kept so that they may never approve what the account asks for */
+    record CreateServiceAccount(String name, UUID createdBy) {}
+
     record DisableUser(UUID userId) {}
 
     record EnableUser(UUID userId) {}
@@ -103,6 +106,31 @@ class UserOperations {
             @Override
             public void replay(CreateUser p) {
                 service.create(new CreateUserRequest(p.username(), p.email(), p.password()));
+            }
+        };
+    }
+
+    @Bean
+    GatedOperation<CreateServiceAccount> serviceAccountCreateOperation(ServiceAccountService service) {
+        return new AccessOperation<>("service-account.create", CreateServiceAccount.class) {
+            @Override
+            public String summary(CreateServiceAccount p) {
+                return "Create service account " + p.name();
+            }
+
+            @Override
+            public List<DisplayRow> display(CreateServiceAccount p) {
+                return List.of(DisplayRow.of("Name", p.name()));
+            }
+
+            @Override
+            public Effect estimate(CreateServiceAccount p) {
+                return new Effect(1, "service account", etag(p.name().toLowerCase()), null);
+            }
+
+            @Override
+            public void replay(CreateServiceAccount p) {
+                service.replay(p);
             }
         };
     }

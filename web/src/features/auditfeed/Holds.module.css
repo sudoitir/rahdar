@@ -1,13 +1,3 @@
-/* The way back to the list, before a hold's name. */
-.parent {
-  color: var(--as-text-dimmed);
-  text-decoration: none;
-}
-
-.parent:hover {
-  color: var(--as-text);
-}
-
 /* What is true here in one sentence, before any list. */
 .lead {
   margin: 0;
@@ -192,7 +182,6 @@
 /* The records by month. */
 .months {
   margin: 0;
-  max-inline-size: 40rem;
 }
 
 .bars {
@@ -309,29 +298,11 @@
   white-space: pre-wrap;
 }
 
-/* The form, with what it keeps beside it; below it where the two would squeeze each other. */
-.writing {
-  display: grid;
-  grid-template-columns: minmax(0, 40rem) minmax(16rem, 24rem);
-  gap: var(--mantine-spacing-xxl);
-  align-items: start;
-}
-
 .fields {
   display: flex;
   flex-direction: column;
   gap: var(--mantine-spacing-xl);
   min-inline-size: 0;
-}
-
-.sum {
-  position: sticky;
-  inset-block-start: calc(var(--app-shell-header-offset, 0rem) + var(--mantine-spacing-md));
-  min-inline-size: 0;
-  padding: var(--mantine-spacing-lg);
-  border: var(--as-border-w) solid var(--as-border);
-  border-radius: var(--as-radius-surface);
-  background: var(--as-surface-raised);
 }
 
 .covers {
@@ -351,14 +322,4 @@
   color: var(--as-text-dimmed);
   font-size: var(--mantine-font-size-xs);
   font-variant-numeric: tabular-nums;
-}
-
-@container page (max-width: 56rem) {
-  .writing {
-    grid-template-columns: minmax(0, 40rem);
-  }
-
-  .sum {
-    position: static;
-  }
 }

@@ -226,5 +226,11 @@ public final class SecurityProblems {
             "The key provider holds no key version newer than the one in use, so there is nothing to rotate to. Add a newer key version to the provider first.",
             CONFLICT);
 
+    public static final ProblemType SERVICE_ACCOUNT_RELEASES_DIFFER = ProblemType.define(
+            "service-account-releases-differ",
+            "Conflict",
+            "An instance of an older release still runs, and it would take a service account for a person. Finish the upgrade, then create the account.",
+            CONFLICT);
+
     private SecurityProblems() {}
 }

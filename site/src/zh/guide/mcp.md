@@ -20,7 +20,7 @@ Rahdar 提供的是**面向意图**的工具，例如 `diagnose`、
 
 登录 → 头像菜单 → **Account** → **API keys** → **New key** → 选择过期时间、
 密钥携带的范围和权限，也可以限定它能调用的 **MCP tools** → 复制密钥值。
-密钥值只显示一次。
+密钥值只显示一次。不属于任何人的用途，请使用[服务账号](./teams-and-permissions.md#service-accounts)的密钥。
 
 - **过期。** 每个密钥都会过期，有效期最长不超过本安装设置的最大生命周期
   （默认 90 天，见 *Settings → API tokens → Maximum lifetime*）。调低最大值后，
@@ -74,6 +74,7 @@ curl -s https://rahdar.example.com/mcp \
 | 类型 | 名称 | 用途 |
 |---|---|---|
 | Tool | `rahdar_help` | 目录本身：每个工具、它的读写性质和参数 |
+| Tool | `estate_overview` | 这个密钥能看到的所有集群中需要关注的事项，以及总数；从这里开始 |
 | Tool | `diagnose` | 诊断一个集群（每个节点的 HA 角色、脑裂、复制滞后、正在触发的告警），或端到端诊断一个订阅 |
 | Tool | `list_resources` | 按 `role` 列出目的地、订阅、路由、连接、通道、消费者和生产者，每一项都带有 id 和 kind |
 | Tool | `metric_series` | 一个指标按时间分桶的时间序列 |
@@ -89,13 +90,26 @@ curl -s https://rahdar.example.com/mcp \
 | Tool | `connection_action` | 关闭连接、通道、消费者，或某个目的地的全部消费者 |
 | Tool | `send_message` | 入队一条消息（Kafka 上会被拒绝，请改用 `produce_record`） |
 | Tool | `produce_record` | 预览要写入 topic 的一条记录，或带上预览返回的 `etag` 真正写入 |
+| Tool | `copy_records` | 预览把一个 topic 的记录复制到另一个 topic，或重新投递死信 topic 的记录，再带上预览的 `planHash` 执行；不会删除任何内容 |
 | Tool | `describe_topology` | 任意系统的集群，内容与 **Observe → Topology** 所示一致：分组、带状态和负载的节点（broker 没有上报的数值为 null 并附原因）、边、健康概览以及需要关注的事项；需要 `cluster:read` |
 | Tool | `kafka_list_groups`, `kafka_describe_group` | 消费者组及其状态、成员和 lag（消费滞后），以及单个消费者组的分区和成员 |
 | Tool | `kafka_preview_offset_reset`, `kafka_reset_offsets` | 预览重置会移动什么，以及对照预览执行的重置本身 |
 | Tool | `kafka_topic_config`, `kafka_set_topic_config` | topic 的各项设置及其来源，以及修改这些设置 |
 | Tool | `kafka_list_acls` | 集群的 ACL |
+| Tool | `kafka_change_acls` | 在预览之后添加和删除 ACL |
+| Tool | `kafka_list_quotas`, `kafka_set_quota` | 集群的客户端配额，以及在预览之后设置或移除限制 |
+| Tool | `kafka_list_connectors`, `kafka_describe_connector` | Connect 连接器（失败的排在前面），以及单个连接器的任务、错误堆栈、设置（密钥已遮盖）和 topic |
+| Tool | `kafka_change_connector`, `kafka_control_connector` | 在预览之后创建、修改或删除连接器，以及暂停、恢复或重启它 |
 | Tool | `kafka_list_transactions` | 协调器上未结束的事务 id；`hangingOnly` 只找出有问题的：协调器漏掉的未结束事务，以及分区上悬挂的事务（`topic` 可缩小搜索范围） |
 | Tool | `kafka_abort_transaction` | 在预览之后，中止协调器漏掉的事务，或按列表返回的 id 中止一个悬挂事务 |
+| Tool | `kafka_create_topic`, `kafka_increase_partitions`, `kafka_delete_topic`, `kafka_delete_group` | 在预览之后创建 topic、增加分区或删除 topic，以及删除空的消费者组 |
+| Tool | `kafka_list_partitions`, `kafka_list_replication`, `kafka_list_reassignments` | 一个 topic 的分区；副本不足、离线或不在首选 leader 上的分区；正在进行的副本迁移 |
+| Tool | `kafka_suggest_replicas`, `kafka_preview_reassign`, `kafka_reassign` | 跨机架的副本放置建议、迁移一个分区的副本会复制多少数据，以及始终限速的迁移本身 |
+| Tool | `kafka_preview_cancel_reassignment`, `kafka_cancel_reassignment` | 取消迁移后会留下什么，以及取消迁移 |
+| Tool | `kafka_preview_preferred_election`, `kafka_elect_preferred` | 选举首选 leader 会改变什么，以及执行选举 |
+| Tool | `kafka_schema_subjects`, `kafka_schema_subject` | schema 的 subject 列表，以及单个 subject 的版本和兼容性 |
+| Tool | `kafka_register_schema`, `kafka_set_schema_compatibility`, `kafka_set_schema_binding`, `kafka_delete_subject` | 注册 schema、设置兼容性、选择 topic 的解码方式，以及删除 subject |
+| Tool | `rabbitmq_list_vhosts`, `rabbitmq_list_bindings`, `rabbitmq_list_policies`, `rabbitmq_list_permissions`, `rabbitmq_list_shovels` | RabbitMQ 集群的虚拟主机、绑定、策略、权限，以及 shovel 和 federation 链接 |
 | Tool | `setup_review` | 集群最近一次的配置审查 |
 | Tool | `alert_rule` / `rahdar_setting` | 告警规则；运维设置 |
 | Resource | `rahdar://clusters`, `rahdar://permissions`, `rahdar://tools` | 这个密钥能看到什么、能做什么 |
@@ -113,7 +127,7 @@ curl -s https://rahdar.example.com/mcp \
 
 只为某一种 broker 系统存在的工具，名称以该系统的 id 为前缀：
 `artemis_config`、`artemis_config_change`、`artemis_config_diff`、
-`artemis_divert_lifecycle`、`kafka_*` 系列工具，以及 `setup_review`。只有能读取该系统集群的密钥才能看到这些工具；
+`artemis_divert_lifecycle`、`kafka_*` 和 `rabbitmq_*` 系列工具，以及 `setup_review`。只有能读取该系统集群的密钥才能看到这些工具；
 如果调用时指定了另一种系统的集群，会返回工具错误，并说明该集群运行的是哪种系统。
 
 ## 安全约定 {#the-safety-contract}

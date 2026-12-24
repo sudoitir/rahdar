@@ -969,7 +969,8 @@ class KafkaRegistrar implements ClusterRegistrar {
                         + " When the address answers a TCP connection but the check still times out, the broker's name"
                         + " lookup or SASL login is outlasting the connection setup: a reverse DNS with no zone behind it"
                         + " and a stopped policy server both do this.";
-            case "TLS" -> "Check the TLS bundle trusts the broker's certificate and that the host name matches it.";
+            case "TLS" ->
+                "Check the chosen certificate trusts the broker's certificate and that the host name matches it.";
             case "AUTHENTICATION" -> "Check the user name, password or token and the SASL mechanism.";
             case AUTHORIZATION -> "Grant the account permission to describe the cluster.";
             default -> "Register a cluster that runs a supported version.";

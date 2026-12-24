@@ -12,6 +12,7 @@ import io.github.sudoitir.openbroker.model.StandardAttributes;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
@@ -92,6 +93,10 @@ public record QueueRow(
     /** Why an estimate is one when the system names no condition: its counters are sampled. */
     static final String SAMPLED = "The system's counters are sampled, so this is an estimate.";
 
+    /** Why a group that committed nothing has no backlog. */
+    public static final String NO_OFFSETS =
+            "The group has committed no offset on this topic, so what waits for it is not known.";
+
     /** Whether the subscription has a per-partition breakdown of its backlog to read. */
     public static final String BACKLOG_BREAKDOWN = "rahdar.backlog_breakdown";
 
@@ -118,12 +123,11 @@ public record QueueRow(
         if (segments.size() > 1) {
             extra.put(PATH, path);
         }
-        if (a.get(MetricKeys.BACKLOG).isEmpty()) {
-            extra.put(
-                    BACKLOG_REASON,
-                    "The system reported no backlog for it, such as a group with no committed offsets.");
+        Optional<MetricValue> measured = backlogOf(a);
+        if (measured.isEmpty()) {
+            extra.put(BACKLOG_REASON, unread(a) > 0 ? NO_OFFSETS : "The system reported no backlog for it.");
         }
-        a.get(MetricKeys.BACKLOG).ifPresent(backlog -> {
+        measured.ifPresent(backlog -> {
             if (backlog.precision() == Precision.ESTIMATE) {
                 extra.put(BACKLOG_PRECISION, Precision.ESTIMATE.name());
                 queue.conditions().stream()
@@ -147,7 +151,7 @@ public record QueueRow(
                 segments.size() > 1 ? path : queue.id().name(),
                 a.raw(ROUTING_TYPE).map(Object::toString).orElse(null),
                 a.get(StandardAttributes.DURABLE).orElse(false),
-                a.get(MetricKeys.BACKLOG).map(MetricValue::asLong).orElse(null),
+                measured.map(MetricValue::asLong).orElse(null),
                 metric(a, MetricKeys.CONSUMER_COUNT),
                 metric(a, MetricKeys.IN_FLIGHT),
                 metric(a, MetricKeys.SCHEDULED),
@@ -161,6 +165,18 @@ public record QueueRow(
                         .filter(key -> a.get(key).isEmpty())
                         .map(AttributeKey::name)
                         .collect(Collectors.toUnmodifiableSet()));
+    }
+
+    /**
+     * The backlog, when the system could measure any of it. A group that committed no offset has a total of nothing
+     * measured, which is zero, while everything in the topic may wait for it. Where the system still counts all that was
+     * acknowledged, the topic is empty and the zero is right.
+     */
+    public static Optional<MetricValue> backlogOf(Attributes a) {
+        return a.get(MetricKeys.BACKLOG)
+                .filter(backlog -> !backlog.breakdown().isEmpty()
+                        || unread(a) == 0
+                        || a.get(MetricKeys.ACKNOWLEDGED).isPresent());
     }
 
     /** The partitions whose lag the system could not tell, which its counters may hold all the same. */

@@ -695,7 +695,7 @@ class BuiltInApprovalProviderIntegrationTest extends GatedAccessTestBase {
         hold(admin, () -> administration.enable(PROVIDER, false));
         assertLastTraits("plugin.enable", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
 
-        hold(admin, () -> administration.disable(other, true, false));
+        hold(admin, () -> administration.disable(other, true, false, false));
         assertLastTraits("plugin.disable", Trait.ACCESS_CONTROL);
     }
 

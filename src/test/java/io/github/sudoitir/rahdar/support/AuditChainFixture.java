@@ -26,7 +26,7 @@ public final class AuditChainFixture implements AutoCloseable {
         // What other tests left of older releases would keep a destination from being added.
         jdbc.update("UPDATE rahdar_replica SET state = 'stopped', stopped_at = now()"
                 + " WHERE NOT ('audit-destinations' = ANY (capabilities))");
-        for (String job : List.of("audit-chain", "audit-chain-verification")) {
+        for (String job : List.of("audit-chain", "audit-chain-verification", "audit-hand-over")) {
             Awaitility.await("the lock of " + job)
                     .atMost(Duration.ofSeconds(40))
                     .until(() -> locks.lock(
@@ -62,7 +62,8 @@ public final class AuditChainFixture implements AutoCloseable {
         jdbc.execute("TRUNCATE audit_destination");
         // With a hold there, the database refuses a change of what retention has removed.
         jdbc.execute("TRUNCATE audit_legal_hold_release, audit_legal_hold");
-        jdbc.execute("TRUNCATE audit_chain_entry, audit_chain, audit_chain_verification");
+        jdbc.execute("TRUNCATE audit_chain_entry, audit_chain_incoming, audit_chain, audit_chain_verification,"
+                + " audit_hand_over");
         jdbc.execute("INSERT INTO audit_chain DEFAULT VALUES");
         jdbc.update(
                 "DELETE FROM audit_receiver WHERE plugin_id = ? OR starts_with(plugin_id, ?)",

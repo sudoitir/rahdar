@@ -3,6 +3,7 @@ import { Button, Checkbox, FileButton, Group, Text } from '@mantine/core';
 import { useNavigate } from '@tanstack/react-router';
 
 import { problemSlug } from '../../kernel/approvals/api.ts';
+import { AdminPage } from '../../kernel/shell/AdminPage.tsx';
 import { useCan } from '../../kernel/auth/useCan.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { HoldToConfirm } from '../../ui/HoldToConfirm.tsx';
@@ -10,13 +11,11 @@ import { heldOf } from '../../ui/held.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
-import { Page } from '../../ui/Page.tsx';
-import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import { MANAGE, useDecider, useImportPolicies, useImportPreview, type ImportResult, type PolicyFile } from './api.ts';
 import { grantColumns, importedColumns, routeColumns } from './importColumns.tsx';
-import { AllPolicies, Blocker, NotAllowed, PluginDecides } from './parts.tsx';
+import { Blocker, NotAllowed, PluginDecides } from './parts.tsx';
 import classes from './Policies.module.css';
 import { byAttention, deletedIn, importText, lacking, policies, readPolicyFile, sumOf } from './transfer.ts';
 
@@ -209,12 +208,10 @@ export function ImportPage() {
   };
 
   return (
-    <Page>
-      <PageHeader
-        title="Import policies"
-        description="Nothing changes until you have seen what the file does."
-        parent={<AllPolicies />}
-      />
+    <AdminPage section="approvals" title="Import policies">
+      <Text size="sm" c="dimmed">
+        Nothing changes until you have seen what the file does.
+      </Text>
       {!loading && !can(MANAGE) ? (
         <NotAllowed />
       ) : (
@@ -247,6 +244,6 @@ export function ImportPage() {
           ) : null}
         </>
       )}
-    </Page>
+    </AdminPage>
   );
 }

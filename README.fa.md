@@ -85,6 +85,22 @@ docker run -p 8080:8080 \
 
 <div dir="rtl" align="right">
 
+### روی Kubernetes
+
+برای محیط عملیاتی Helm chart را نصب کنید: دو replica که کار را بین خود تقسیم می‌کنند، یک pod که با استاندارد امنیتی `restricted` سازگار است، و ارتقا بدون قطعی. PostgreSQL نسخهٔ 18 یا بالاتر و دو Secret را خودتان می‌آورید؛ [راهنمای Kubernetes](https://rahdar.dev/fa/guide/kubernetes) ساختن آن‌ها را نشان می‌دهد.
+
+</div>
+
+```bash
+helm repo add rahdar https://rahdar.dev/charts
+helm install rahdar rahdar/rahdar -n rahdar \
+  --set database.url=jdbc:postgresql://postgres.example.com:5432/rahdar \
+  --set database.existingSecret=rahdar-db \
+  --set secretKey.existingSecret=rahdar-keys
+```
+
+<div dir="rtl" align="right">
+
 همهٔ متغیرها، تنظیمی که reverse proxy برای جریان SSE لازم دارد و راه بازیابی اولین ورودِ ازدست‌رفته در [راهنمای پیکربندی](https://rahdar.dev/fa/guide/configuration) آمده است.
 
 ## چه کارهایی می‌کند

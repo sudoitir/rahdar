@@ -159,6 +159,18 @@ class KnownLinksReaderTest {
                 Kind.CONSUME, clientId, "app", "10.0.0.5:51234", "CORE", destination, subscription, null, 0, false);
     }
 
+    @Test
+    void aShovelsOwnConnectionIsNoApplication() {
+        Route shovel = new Route(
+                RouteKind.SHOVEL, "%2F/to%20us", "amqp:// a", "amqp://us b", null, null, false, true, 0, null);
+
+        assertThat(KnownLinksReader.clients(
+                        List.of(consumer("Shovel to us", null, "%2F/a"), consumer("Shovel of ours", null, "%2F/a")),
+                        List.of(shovel)))
+                .extracting(c -> c.application().name())
+                .containsExactly("Shovel of ours");
+    }
+
     private static Route route(RouteKind kind, String source, String target) {
         return new Route(kind, "r", source, target, null, null, false, true, 0, null);
     }

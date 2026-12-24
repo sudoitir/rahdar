@@ -8,14 +8,10 @@ import org.springframework.context.annotation.Configuration;
 @Configuration(proxyBeanMethods = false)
 class BulkJobs {
 
-    /** Finds the runs of a replica that is gone (ADR-0152): the state is in the database, so one replica does it. */
+    /** Finds the runs of a replica that is gone (ADR-0152), and those this replica lost track of, which only it can tell. */
     @Bean
     ScheduledJob bulkRecoveryJob(BulkRecovery recovery) {
         return ScheduledJob.fixedDelay(
-                "bulk-recovery",
-                "bulk",
-                ScheduledJob.Scope.INSTALLATION,
-                () -> Duration.ofSeconds(30),
-                recovery::recover);
+                "bulk-recovery", "bulk", ScheduledJob.Scope.INSTANCE, () -> Duration.ofSeconds(30), recovery::recover);
     }
 }

@@ -199,9 +199,9 @@ class TransferRunStoreTest extends PostgresIntegrationTest {
     void aRunIsClaimedOnce() {
         TransferRunEntity run = preview(TransferMode.MOVE, "orders");
 
-        assertThat(runs.transition(run.getId(), Set.of(TransferState.PREVIEWED), TransferState.RUNNING))
+        assertThat(runs.claim(run.getId(), Set.of(TransferState.PREVIEWED), TransferState.RUNNING, replicas.id()))
                 .isEqualTo(1);
-        assertThat(runs.transition(run.getId(), Set.of(TransferState.PREVIEWED), TransferState.RUNNING))
+        assertThat(runs.claim(run.getId(), Set.of(TransferState.PREVIEWED), TransferState.RUNNING, replicas.id()))
                 .isZero();
     }
 
@@ -210,13 +210,13 @@ class TransferRunStoreTest extends PostgresIntegrationTest {
         TransferRunEntity first = preview(TransferMode.MOVE, "orders");
         TransferRunEntity second = preview(TransferMode.COPY, "orders");
         TransferRunEntity elsewhere = preview(TransferMode.MOVE, "payments");
-        runs.transition(first.getId(), Set.of(TransferState.PREVIEWED), TransferState.WAITING_FOR_CAPACITY);
+        runs.claim(first.getId(), Set.of(TransferState.PREVIEWED), TransferState.WAITING_FOR_CAPACITY, replicas.id());
 
         UUID secondId = second.getId();
         Set<TransferState> previewed = Set.of(TransferState.PREVIEWED);
-        assertThatThrownBy(() -> runs.transition(secondId, previewed, TransferState.RUNNING))
+        assertThatThrownBy(() -> runs.claim(secondId, previewed, TransferState.RUNNING, replicas.id()))
                 .isInstanceOf(DataIntegrityViolationException.class);
-        assertThat(runs.transition(elsewhere.getId(), Set.of(TransferState.PREVIEWED), TransferState.RUNNING))
+        assertThat(runs.claim(elsewhere.getId(), Set.of(TransferState.PREVIEWED), TransferState.RUNNING, replicas.id()))
                 .isEqualTo(1);
     }
 
@@ -230,7 +230,33 @@ class TransferRunStoreTest extends PostgresIntegrationTest {
         TransferRunEntity after = runs.findById(run.getId()).orElseThrow();
         assertThat(after.getState()).isEqualTo(TransferState.INTERRUPTED);
         assertThat(after.getState().resumable()).isTrue();
-        assertThat(after.getLastError()).isEqualTo(TransferRecovery.INTERRUPTED);
+        assertThat(after.getLastError()).isEqualTo(TransferRecovery.CUT_OFF + TransferRecovery.RESUME);
+    }
+
+    @Test
+    void anInterruptedReturnAsksToBeReturnedAgain() {
+        TransferRunEntity run = preview(TransferMode.MOVE, "orders");
+        state(run, TransferState.RETURNING);
+
+        recovery.recover();
+
+        assertThat(runs.findById(run.getId()).orElseThrow().getLastError())
+                .as("to resume it would send its messages to the target")
+                .endsWith(TransferRecovery.RETURN_AGAIN);
+    }
+
+    @Test
+    void aRunIsInterruptedOnlyForTheReplicaThatWasSeenExecutingIt() {
+        TransferRunEntity run = preview(TransferMode.MOVE, "orders");
+        state(run, TransferState.RUNNING);
+        jdbc.update("UPDATE transfer_run SET replica_id = ? WHERE id = ?", replicas.id(), run.getId());
+
+        assertThat(runs.interrupt(run.getId(), TransferState.ACTIVE, UUID.randomUUID()))
+                .as("it was resumed on another replica since it was read")
+                .isZero();
+        assertThat(runs.interrupt(run.getId(), TransferState.ACTIVE, null)).isZero();
+        assertThat(runs.interrupt(run.getId(), TransferState.ACTIVE, replicas.id()))
+                .isOne();
     }
 
     @Test
@@ -261,7 +287,7 @@ class TransferRunStoreTest extends PostgresIntegrationTest {
                 .as("a stop whose signal is lost is still on the row")
                 .isTrue();
         state(run, TransferState.INTERRUPTED);
-        assertThat(runs.transition(run.getId(), TransferState.RESUMABLE, TransferState.RUNNING))
+        assertThat(runs.claim(run.getId(), TransferState.RESUMABLE, TransferState.RUNNING, replicas.id()))
                 .isOne();
         assertThat(runs.existsByIdAndStopRequestedAtIsNotNull(run.getId()))
                 .as("the resumed segment starts without it")
@@ -348,8 +374,11 @@ class TransferRunStoreTest extends PostgresIntegrationTest {
     @Test
     void refusesARunOverTheConcurrencyLimit() throws Exception {
         settings.put(TransferSettings.MAX_CONCURRENT_RUNS, "1");
-        runs.transition(
-                preview(TransferMode.COPY, "busy").getId(), Set.of(TransferState.PREVIEWED), TransferState.RUNNING);
+        runs.claim(
+                preview(TransferMode.COPY, "busy").getId(),
+                Set.of(TransferState.PREVIEWED),
+                TransferState.RUNNING,
+                replicas.id());
 
         execute(source, preview(TransferMode.MOVE, "orders"), """
                         {"planHash":"hash","override":false,"acknowledged":[],"confirmSubscription":"orders"}

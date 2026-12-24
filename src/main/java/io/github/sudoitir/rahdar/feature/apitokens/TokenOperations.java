@@ -23,10 +23,11 @@ import org.springframework.context.annotation.Configuration;
 class TokenOperations {
 
     static final String CREATE = "token.create";
+    static final String ROTATE_SERVICE = "token.rotate-service";
     static final String REVOKE_ANY = "token.revoke-any";
 
     @Bean
-    GatedOperation<CreateToken> createTokenOperation() {
+    GatedOperation<CreateToken> createTokenOperation(UserAccounts accounts) {
         return new GatedOperation<>() {
             @Override
             public String type() {
@@ -60,14 +61,25 @@ class TokenOperations {
 
             @Override
             public String summary(CreateToken params) {
-                return "Create API token " + params.name();
+                return "Create API token " + params.name()
+                        + accounts.byId(params.userId())
+                                .filter(UserAccounts.Account::service)
+                                .map(owner -> " of service account " + owner.username())
+                                .orElse("");
             }
 
             @Override
             public List<DisplayRow> display(CreateToken params) {
                 List<DisplayRow> rows = new ArrayList<>();
                 rows.add(DisplayRow.of("Name", params.name()));
-                rows.add(DisplayRow.of("Expires", params.expiresAt().toString()));
+                accounts.byId(params.userId())
+                        .filter(UserAccounts.Account::service)
+                        .ifPresent(owner -> rows.add(DisplayRow.of("Service account", owner.username())));
+                rows.add(DisplayRow.of(
+                        "Expires",
+                        params.lifetimeDays() == null
+                                ? params.expiresAt().toString()
+                                : params.lifetimeDays() + " days after it is created"));
                 for (CreateToken.Grant grant : params.grants()) {
                     rows.add(DisplayRow.of("Permission", describe(grant)));
                 }
@@ -90,6 +102,81 @@ class TokenOperations {
             @Override
             public void replay(CreateToken params) {
                 throw new UnsupportedOperationException("A new token is completed by its requester");
+            }
+        };
+    }
+
+    @Bean
+    GatedOperation<RotateServiceToken> rotateServiceTokenOperation(
+            ApiTokenRepository repository, UserAccounts accounts) {
+        return new GatedOperation<>() {
+            @Override
+            public String type() {
+                return ROTATE_SERVICE;
+            }
+
+            @Override
+            public int version() {
+                return 1;
+            }
+
+            @Override
+            public Class<RotateServiceToken> paramsType() {
+                return RotateServiceToken.class;
+            }
+
+            @Override
+            public Set<Trait> traits(RotateServiceToken params) {
+                return Set.of(Trait.ACCESS_CONTROL);
+            }
+
+            @Override
+            public ExecutionMode mode() {
+                return ExecutionMode.BY_REQUESTER;
+            }
+
+            @Override
+            public OperationScope scope(RotateServiceToken params) {
+                return OperationScope.GLOBAL;
+            }
+
+            @Override
+            public String summary(RotateServiceToken params) {
+                return "Rotate API token " + token(params).getName() + " of service account " + owner(params);
+            }
+
+            @Override
+            public List<DisplayRow> display(RotateServiceToken params) {
+                return List.of(
+                        DisplayRow.of("Token", token(params).getName()),
+                        DisplayRow.of("Service account", owner(params)));
+            }
+
+            @Override
+            public Set<String> redactedPaths() {
+                return Set.of();
+            }
+
+            @Override
+            public Effect estimate(RotateServiceToken params) {
+                return new Effect(1, "tokens", "token:" + params.tokenId(), null);
+            }
+
+            @Override
+            public void replay(RotateServiceToken params) {
+                throw new UnsupportedOperationException("A new secret is collected by its requester");
+            }
+
+            private ApiTokenEntity token(RotateServiceToken params) {
+                return repository
+                        .findById(params.tokenId())
+                        .orElseThrow(() -> new IllegalStateException("The token " + params.tokenId() + " is gone"));
+            }
+
+            private String owner(RotateServiceToken params) {
+                return accounts.byId(params.accountId())
+                        .map(UserAccounts.Account::username)
+                        .orElse(params.accountId().toString());
             }
         };
     }

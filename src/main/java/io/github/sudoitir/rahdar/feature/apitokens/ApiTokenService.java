@@ -40,6 +40,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
@@ -150,11 +151,61 @@ public class ApiTokenService implements PersonalTokens {
      * @throws SecondFactorRequiredException when the owner must hold a second factor and this session
      *     had not verified one: the token would not authenticate anyway
      */
-    @Gated(TokenOperations.CREATE)
     public Minted mint(
             UUID userId,
             String name,
-            Instant expiresAt,
+            TokenExpiry expiry,
+            List<TokenGrant> requestedGrants,
+            List<String> mcpTools,
+            boolean mintedWithMfa) {
+        return gatedMint(userId, userId, name, expiry, requestedGrants, mcpTools, mintedWithMfa);
+    }
+
+    /**
+     * An administrator creates a token of a service account, and is recorded as having seen its secret.
+     *
+     * @param minter who is shown the secret
+     * @param verified whether the minter's session had verified a second factor
+     */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public Minted mintForService(
+            UUID accountId,
+            UUID minter,
+            String name,
+            TokenExpiry expiry,
+            List<TokenGrant> requestedGrants,
+            List<String> mcpTools,
+            boolean verified) {
+        requireService(accountId);
+        return gatedMint(
+                accountId, minter, name, expiry, requestedGrants, mcpTools, verified || signsInElsewhere(minter));
+    }
+
+    /** Single sign-on asks for its own second factor, which the session here cannot show. */
+    private boolean signsInElsewhere(UUID userId) {
+        return secondFactors.map(f -> !f.passwordAccount(userId)).orElse(false);
+    }
+
+    private UserAccounts.Account requireService(UUID accountId) {
+        return accounts.byId(accountId)
+                .filter(UserAccounts.Account::service)
+                .orElseThrow(() -> new NotFoundException("service account", accountId));
+    }
+
+    /** What the audit row says beside the token's name: the owner, when it is not the person who acts. */
+    private Map<String, Object> ownerOf(UUID userId) {
+        return accounts.byId(userId)
+                .filter(UserAccounts.Account::service)
+                .map(owner -> Map.<String, Object>of("owner", owner.username()))
+                .orElse(Map.of());
+    }
+
+    @Gated(TokenOperations.CREATE)
+    private Minted gatedMint(
+            UUID userId,
+            UUID minter,
+            String name,
+            TokenExpiry expiry,
             List<TokenGrant> requestedGrants,
             List<String> mcpTools,
             boolean mintedWithMfa) {
@@ -164,9 +215,7 @@ public class ApiTokenService implements PersonalTokens {
         }
         Instant now = Instant.now();
         Instant latest = now.plus(maxLifetime());
-        if (expiresAt == null) {
-            throw new IllegalArgumentException("A token needs an expiry, at the latest " + latest);
-        }
+        Instant expiresAt = expiry.from(now, maxLifetime());
         if (!expiresAt.isAfter(now)) {
             throw new IllegalArgumentException("The expiry must be in the future");
         }
@@ -178,7 +227,8 @@ public class ApiTokenService implements PersonalTokens {
         CreateToken params = new CreateToken(
                 userId,
                 name,
-                expiresAt,
+                expiry.at(),
+                expiry.days(),
                 requestedGrants.stream().map(CreateToken.Grant::of).toList(),
                 tools,
                 mintedWithMfa);
@@ -186,20 +236,23 @@ public class ApiTokenService implements PersonalTokens {
                 .run(
                         Operation.of(params),
                         () -> changes.run(
-                                begin("TOKEN_CREATE", name, Map.of()),
-                                () -> store(userId, name, expiresAt, requestedGrants, tools, mintedWithMfa)));
+                                begin("TOKEN_CREATE", name, ownerOf(userId)),
+                                () -> store(userId, minter, name, expiresAt, requestedGrants, tools, mintedWithMfa)));
     }
 
     private Minted store(
             UUID userId,
+            UUID minter,
             String name,
             Instant expiresAt,
             List<TokenGrant> requestedGrants,
             List<String> mcpTools,
             boolean mintedWithMfa) {
         Secret secret = newSecret();
-        ApiTokenEntity entity = tokens.save(
-                new ApiTokenEntity(userId, name, secret.prefix(), secret.hash(), expiresAt, mcpTools, mintedWithMfa));
+        ApiTokenEntity entity =
+                new ApiTokenEntity(userId, name, secret.prefix(), secret.hash(), expiresAt, mcpTools, mintedWithMfa);
+        entity.showTo(minter);
+        entity = tokens.save(entity);
         String plaintext = secret.plaintext();
         for (TokenGrant g : requestedGrants) {
             tokenGrants.save(new ApiTokenGrantEntity(
@@ -246,17 +299,20 @@ public class ApiTokenService implements PersonalTokens {
      * An administrator revokes any user's token; the audit row names the owner. Revoking a token of another user
      * is the operation {@code token.revoke-any}, which is recorded and never held; an administrator's own token is not one.
      */
-    @Gated(TokenOperations.REVOKE_ANY)
     @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.feature.apitokens.TokenPermissions).TOKEN_ADMIN)")
     public void revokeAny(UUID tokenId) {
         ApiTokenEntity token = tokens.findById(tokenId).orElseThrow(() -> new NotFoundException(RESOURCE, tokenId));
-        Runnable revoke = () -> revokeOf(tokenId);
         if (token.getUserId().equals(actorResolver.resolve().userId())) {
-            revoke.run();
+            revokeOf(tokenId);
             return;
         }
+        gatedRevoke(tokenId);
+    }
+
+    @Gated(TokenOperations.REVOKE_ANY)
+    private void gatedRevoke(UUID tokenId) {
         gate.getObject().run(Operation.of(new RevokeAnyToken(tokenId)), () -> {
-            revoke.run();
+            revokeOf(tokenId);
             return null;
         });
     }
@@ -288,14 +344,55 @@ public class ApiTokenService implements PersonalTokens {
      * grants, allow-list, creation time and expiry stay, so rotation never extends a lifetime.
      */
     public Minted rotate(UUID userId, UUID tokenId) {
+        return rotate(userId, userId, tokenId);
+    }
+
+    /**
+     * An administrator rotates a token of a service account, and is recorded as having seen the new secret.
+     *
+     * @throws SecondFactorRequiredException when the account's roles ask for a second factor this session had not verified
+     */
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public Minted rotateOfService(UUID accountId, UUID minter, UUID tokenId, boolean verified) {
+        requireService(accountId);
+        if (!verified && !signsInElsewhere(minter) && requiresSecondFactor(accountId)) {
+            throw new SecondFactorRequiredException(
+                    "Verify your second factor to rotate this token: sign in again with your authenticator or passkey.");
+        }
+        requireRotatable(accountId, tokenId);
+        return gatedRotate(accountId, minter, tokenId);
+    }
+
+    /** Held like a creation: whoever rotates the token of a service account is handed a secret they did not have. */
+    @Gated(TokenOperations.ROTATE_SERVICE)
+    private Minted gatedRotate(UUID accountId, UUID minter, UUID tokenId) {
+        return gate.getObject()
+                .run(
+                        Operation.of(new RotateServiceToken(accountId, tokenId)),
+                        () -> rotate(accountId, minter, tokenId));
+    }
+
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public List<ApiTokenEntity> listOfService(UUID accountId) {
+        return listFor(requireService(accountId).id());
+    }
+
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public void revokeOfService(UUID accountId, UUID tokenId) {
+        ApiTokenEntity token = owned(requireService(accountId).id(), tokenId);
+        gatedRevoke(token.getId());
+    }
+
+    private Minted rotate(UUID userId, UUID minter, UUID tokenId) {
         ApiTokenEntity seen = requireRotatable(userId, tokenId);
-        return changes.run(begin("TOKEN_ROTATE", seen.getName(), Map.of()), () -> {
+        return changes.run(begin("TOKEN_ROTATE", seen.getName(), ownerOf(userId)), () -> {
             ApiTokenEntity token = requireRotatable(userId, tokenId);
             Secret secret = newSecret();
             token.rotate(
                     secret.prefix(),
                     secret.hash(),
                     Instant.now().plus(settings.duration(ApiTokensSettings.ROTATION_OVERLAP)));
+            token.showTo(minter);
             tokens.save(token);
             return new Minted(token, secret.plaintext());
         });
@@ -316,6 +413,11 @@ public class ApiTokenService implements PersonalTokens {
 
     public TokenUsage.Summary usage(UUID userId, UUID tokenId, int days) {
         return usage.summary(owned(userId, tokenId).getId(), days);
+    }
+
+    @PreAuthorize("@perm.can(T(io.github.sudoitir.rahdar.kernel.security.Permissions).USER_ADMIN)")
+    public TokenUsage.Summary usageOfService(UUID accountId, UUID tokenId, int days) {
+        return usage(requireService(accountId).id(), tokenId, days);
     }
 
     public TokenUsage.Summary usageAny(UUID tokenId, int days) {
@@ -406,6 +508,21 @@ public class ApiTokenService implements PersonalTokens {
                 .flatMap(t -> accounts.byId(t.getUserId())
                         .filter(owner -> !rejectsOwner(t, owner))
                         .map(owner -> principalOf(t, owner)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UUID> shownSecretsOf(UUID userId) {
+        return tokens.findByUserIdOrderByCreatedAtDesc(userId).stream()
+                .filter(t -> t.getShownTo() != null)
+                .flatMap(t -> t.getShownTo().stream())
+                .collect(Collectors.toSet());
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Set<UUID> accountsShownTo(UUID userId) {
+        return tokens.findOwnersOfTokensShownTo(userId);
     }
 
     @Override

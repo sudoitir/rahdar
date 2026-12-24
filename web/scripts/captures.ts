@@ -101,6 +101,11 @@ const ZOOMED = { window: { width: 640, height: 400 }, zoom: 2 };
 /** The integrity of the audit trail, in a state of `integrity.ts`. */
 const integrity = (name?: string, act?: State['act'], more?: State): State =>
   approvals({ screens: ['integrity'], case: name, act, ...more });
+/** Service accounts, in a state of `serviceAccounts.ts`. */
+const services = (name?: string, act?: State['act'], more?: State): State =>
+  approvals({ screens: ['service-accounts'], case: name, act, ...more });
+const itsKeys = (page: Page) => page.getByRole('button', { name: 'API keys of orders-deploy-pipeline' }).click();
+
 const comparing = (page: Page) => page.getByRole('button', { name: 'Compare with a saved head…' }).click();
 const turningOff = (page: Page) => page.getByRole('button', { name: 'Turn off…' }).click();
 
@@ -142,6 +147,18 @@ const stopping = (
   act: async (page) => {
     await page.getByRole('tab', { name: 'Actions' }).click();
     await page.getByRole('button', { name: `${verb}…` }).click();
+    await more?.(page);
+  },
+});
+
+/** The actions of the plugin that hands its audit records over. */
+const handingOver = (name: string, more?: (page: Page) => Promise<unknown>): State => ({
+  screens: ['approval-plugin'],
+  case: name,
+  window: { width: 1280, height: 800 },
+  act: async (page) => {
+    await page.getByRole('tab', { name: 'Actions' }).click();
+    await page.getByRole('heading', { name: 'Audit records' }).waitFor();
     await more?.(page);
   },
 });
@@ -290,6 +307,16 @@ const STATES: Record<string, State> = {
     screens: ['subscriptions'],
     act: (page) => page.getByRole('button', { name: 'New subscription' }).click(),
   },
+  // Certificates: the list, zoomed, and adding one.
+  'c-narrow': approvals({ screens: ['certificates'] }),
+  'c-zoomed': approvals({ screens: ['certificates'], ...ZOOMED }),
+  'c-new': approvals({
+    screens: ['certificates'],
+    act: async (page) => {
+      await page.getByRole('button', { name: 'Add certificate' }).click();
+      await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).waitFor();
+    },
+  }),
   // Approvals: each state of the list, the form, a policy and a request.
   narrow: approvals({ screens: APPROVALS }),
   zoomed: approvals({ screens: APPROVALS, window: { width: 640, height: 400 }, zoom: 2 }),
@@ -390,6 +417,20 @@ const STATES: Record<string, State> = {
     more: (page) => page.getByRole('button', { name: /^Show all/ }).click(),
   }),
   many200: stopping('Uninstall', 'many', { zoom: 2 }),
+  // A plugin that keeps the audit trail: its hand-over, and what stopping it leads to.
+  'audit-start': handingOver('audit-start'),
+  'audit-behind': handingOver('audit-behind'),
+  'audit-done': handingOver('audit-done'),
+  'audit-give-up': handingOver('audit-behind', (page) => page.getByRole('button', { name: 'Give up…' }).click()),
+  'audit-switch': stopping('Disable', 'audit-switch'),
+  'audit-switch200': stopping('Disable', 'audit-switch', { zoom: 2 }),
+  'audit-switch-behind': stopping('Disable', 'audit-behind'),
+  'audit-holds': stopping('Uninstall', 'audit-holds'),
+  // The pages below Administration in a wide window, where a page that ends early shows.
+  wide: {
+    screens: [...APPROVALS, ...HOLDS, ...DESTINATIONS, 'integrity'],
+    window: { width: 1920, height: 1080 },
+  },
   // Legal holds: the list, one hold, placing and releasing.
   'h-narrow': holds(HOLDS),
   'h-zoomed': holds(HOLDS, undefined, undefined, { screens: HOLDS, ...ZOOMED }),
@@ -434,6 +475,20 @@ const STATES: Record<string, State> = {
   'h-event': holds(['holds-audit'], undefined, (page) =>
     page.getByRole('grid').getByRole('row').nth(3).getByRole('rowheader').click(),
   ),
+  // Service accounts: the list, the keys of one, and creating one.
+  's-narrow': services(),
+  's-zoomed': services(undefined, undefined, { screens: ['service-accounts'], ...ZOOMED }),
+  's-empty': services('empty'),
+  's-loading': services('loading'),
+  's-error': services('error', (page) => page.getByRole('alert').first().waitFor()),
+  's-keys': services(undefined, async (page) => {
+    await itsKeys(page);
+    await page.getByText('github-actions').first().waitFor();
+  }),
+  's-new': services(undefined, async (page) => {
+    await page.getByRole('button', { name: 'New service account' }).click();
+    await page.getByRole('dialog').getByRole('textbox', { name: 'Name' }).waitFor();
+  }),
   // The integrity of the audit trail: the chain, what a check said, and the ways on.
   'i-narrow': integrity(),
   'i-zoomed': integrity(undefined, undefined, { screens: ['integrity'], ...ZOOMED }),
@@ -441,7 +496,7 @@ const STATES: Record<string, State> = {
     [
       ...['never', 'started', 'unchecked', 'first', 'verified', 'compared', 'incomplete', 'broken', 'cut', 'rewritten'],
       ...['earlier', 'running', 'comparing', 'unfinished', 'off', 'behind', 'failing', 'waiting', 'forever'],
-      ...['auditor', 'forbidden', 'loading'],
+      ...['auditor', 'forbidden', 'loading', 'kept'],
     ].map((name) => [`i-${name}`, integrity(name)]),
   ),
   'i-error': integrity('error', (page) => page.getByRole('alert').first().waitFor()),

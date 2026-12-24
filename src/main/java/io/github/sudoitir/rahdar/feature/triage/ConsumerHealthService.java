@@ -83,6 +83,10 @@ public class ConsumerHealthService {
             "What this subscription acknowledged is not counted, so whether its consumers keep up is not known. Watch"
                     + " its backlog over time.";
 
+    private static final String NO_OFFSET_SOMEWHERE =
+            "The group has committed no offset on at least one partition, so what waits there is not known. Look for a"
+                    + " consumer that reads and never commits.";
+
     /** How many broker slow-consumer notifications to consider. Bounded; the newest win. */
     private static final int BROKER_SLOW_CAP = 200;
 
@@ -294,7 +298,12 @@ public class ConsumerHealthService {
             return verdict;
         }
         if (progress != null) {
-            return behind(row, counted) ? ofLog(b, progress.get(subject)) : trend(b, false);
+            if (behind(row, counted)) {
+                return ofLog(b, progress.get(subject));
+            }
+            return counted == null || counted.counted()
+                    ? trend(b, false)
+                    : b.verdict(Verdict.INSUFFICIENT_DATA, NO_OFFSET_SOMEWHERE);
         }
         verdict = notAcknowledging(b, backlog, acking, dispatches);
         return verdict != null ? verdict : trend(b, backlog);
@@ -539,8 +548,12 @@ public class ConsumerHealthService {
         if (minutes < 60) {
             return minutes + "m";
         }
+        // Two units: "1h" for an hour and fifty minutes is wrong by almost half.
         long hours = d.toHours();
-        return hours < 48 ? hours + "h" : d.toDays() + "d";
+        if (hours < 24) {
+            return d.toMinutesPart() == 0 ? hours + "h" : hours + "h " + d.toMinutesPart() + "m";
+        }
+        return d.toHoursPart() == 0 ? d.toDays() + "d" : d.toDays() + "d " + d.toHoursPart() + "h";
     }
 
     /**

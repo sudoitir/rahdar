@@ -13,7 +13,7 @@ Rahdar با [Model Context Protocol](https://modelcontextprotocol.io) کار م�
 
 ## گرفتن کلید {#get-a-key}
 
-وارد شوید، به منوی آواتار بروید و **Account** و بعد **API keys** و **New key** را انتخاب کنید. تاریخ انقضا، scope و مجوزهای کلید را مشخص کنید و اگر خواستید، **MCP tools**ی را که کلید اجازه‌ی صدا زدنشان را دارد هم انتخاب کنید. بعد مقدار کلید را کپی کنید. این مقدار فقط یک بار نمایش داده می‌شود.
+وارد شوید، به منوی آواتار بروید و **Account** و بعد **API keys** و **New key** را انتخاب کنید. تاریخ انقضا، scope و مجوزهای کلید را مشخص کنید و اگر خواستید، **MCP tools**ی را که کلید اجازه‌ی صدا زدنشان را دارد هم انتخاب کنید. بعد مقدار کلید را کپی کنید. این مقدار فقط یک بار نمایش داده می‌شود. اگر کلید مال شخص خاصی نیست، از کلید یک [حساب سرویس](./teams-and-permissions.md#service-accounts) استفاده کنید.
 
 - **انقضا.** هر کلید منقضی می‌شود، حداکثر به اندازه‌ی بیشینه‌ی عمری که نصب برای کلید تعیین کرده است، از لحظه‌ی ساخته شدنش (پیش‌فرض ۹۰ روز، در *Settings → API tokens → Maximum lifetime*). اگر این بیشینه را کم کنید، عمر کلیدهای موجود هم همان لحظه کوتاه می‌شود.
 - **ابزارها.** کلیدی که به چند ابزار مشخص محدود شده فقط همان‌ها را می‌بیند، به‌علاوه‌ی `rahdar_help`. بقیه‌ی ابزارها برای آن کلید فهرست و توصیف نمی‌شوند و صدا زدنشان دقیقاً همان پاسخی را می‌دهد که برای ابزاری وجود ندارد.
@@ -55,6 +55,7 @@ curl -s https://rahdar.example.com/mcp \
 | نوع | نام | کاربرد |
 |---|---|---|
 | Tool | `rahdar_help` | خودِ فهرست ابزارها: هر ابزار، وضعیتش و پارامترهایش |
+| Tool | `estate_overview` | هر چه در همه‌ی کلاسترهایی که این کلید می‌بیند نیاز به توجه دارد، و جمع کل‌ها؛ از همین‌جا شروع کنید |
 | Tool | `diagnose` | یک کلاستر (نقش HA هر نود، split-brain، replication lag، هشدارهای فعال) یا یک subscription از ابتدا تا انتها |
 | Tool | `list_resources` | destinationها، subscriptionها، routeها، connectionها، channelها، consumerها و producerها، بر اساس `role`، هر کدام با id و kindش |
 | Tool | `metric_series` | سری زمانیِ دسته‌بندی‌شده برای یک متریک |
@@ -70,13 +71,26 @@ curl -s https://rahdar.example.com/mcp \
 | Tool | `connection_action` | بستن یک connection، channel یا consumer، یا همه‌ی consumerهای یک destination |
 | Tool | `send_message` | قرار دادن یک پیام در صف (روی Kafka رد می‌شود: از `produce_record` استفاده کنید) |
 | Tool | `produce_record` | پیش‌نمایش یک رکورد برای یک topic، یا ارسال آن با `etag` همان پیش‌نمایش |
+| Tool | `copy_records` | پیش‌نمایش کپی رکوردهای یک topic به topic دیگر، یا فرستادن دوباره‌ی رکوردهای یک dead-letter topic، و اجرای آن با `planHash` همان پیش‌نمایش؛ چیزی را حذف نمی‌کند |
 | Tool | `describe_topology` | کلاستر هر سیستمی همان‌طور که **Observe → Topology** نشان می‌دهد: گروه‌ها، نودها با وضعیت و بارشان (عددی که broker گزارش نکند null است و دلیلش کنارش می‌آید)، یال‌ها، نوار سلامت و آنچه نیاز به توجه دارد. به `cluster:read` نیاز دارد |
 | Tool | `kafka_list_groups`، `kafka_describe_group` | consumer groupها با وضعیت، اعضا و lag، و پارتیشن‌ها و اعضای یک گروه |
 | Tool | `kafka_preview_offset_reset`، `kafka_reset_offsets` | آنچه یک reset جابه‌جا می‌کند، و خودِ reset که بر پایه‌ی همان پیش‌نمایش اجرا می‌شود |
 | Tool | `kafka_topic_config`، `kafka_set_topic_config` | تنظیمات یک topic و منشأ هر تنظیم، و تغییر آن‌ها |
 | Tool | `kafka_list_acls` | ACLهای کلاستر |
+| Tool | `kafka_change_acls` | افزودن و حذف ACLها بعد از پیش‌نمایش |
+| Tool | `kafka_list_quotas`، `kafka_set_quota` | سهمیه‌های کلاینت‌ها، و تعیین یا حذف یک محدودیت بعد از پیش‌نمایش |
+| Tool | `kafka_list_connectors`، `kafka_describe_connector` | connectorهای Connect، اول آن‌هایی که خطا دارند، و taskها، خطاها، تنظیمات (بدون نمایش secretها) و topicهای یک connector |
+| Tool | `kafka_change_connector`، `kafka_control_connector` | ساخت، تغییر یا حذف یک connector، و pause، resume یا restart آن، بعد از پیش‌نمایش |
 | Tool | `kafka_list_transactions` | transactional idهای بازِ coordinator. `hangingOnly` آنچه مشکل دارد را پیدا می‌کند: تراکنش‌های بازی که coordinator از دست داده و تراکنش‌های hanging روی پارتیشن‌ها (`topic` جست‌وجو را محدود می‌کند) |
 | Tool | `kafka_abort_transaction` | abort کردن تراکنشی که coordinator از دست داده، یا یک تراکنش hanging با idی که فهرست برمی‌گرداند، بعد از پیش‌نمایشش |
+| Tool | `kafka_create_topic`، `kafka_increase_partitions`، `kafka_delete_topic`، `kafka_delete_group` | ساخت یک topic، افزودن پارتیشن به آن یا حذفش، و حذف یک گروه خالی، بعد از پیش‌نمایش |
+| Tool | `kafka_list_partitions`، `kafka_list_replication`، `kafka_list_reassignments` | پارتیشن‌های یک topic؛ پارتیشن‌هایی که replica کم دارند، offline هستند یا روی preferred leader نیستند؛ جابه‌جایی‌های در حال انجام replicaها |
+| Tool | `kafka_suggest_replicas`، `kafka_preview_reassign`، `kafka_reassign` | پیشنهاد چیدمان روی rackها، اینکه جابه‌جایی replicaهای یک پارتیشن چه چیزی را کپی می‌کند، و خود جابه‌جایی که همیشه throttle دارد |
+| Tool | `kafka_preview_cancel_reassignment`، `kafka_cancel_reassignment` | اینکه لغو یک جابه‌جایی چه چیزی باقی می‌گذارد، و لغو آن |
+| Tool | `kafka_preview_preferred_election`، `kafka_elect_preferred` | اینکه انتخاب preferred leaderها چه چیزی را عوض می‌کند، و خود انتخاب |
+| Tool | `kafka_schema_subjects`، `kafka_schema_subject` | subjectهای schema، و نسخه‌ها و سازگاری یک subject |
+| Tool | `kafka_register_schema`، `kafka_set_schema_compatibility`، `kafka_set_schema_binding`، `kafka_delete_subject` | ثبت schema، تعیین سازگاری، انتخاب روش decode یک topic، و حذف یک subject |
+| Tool | `rabbitmq_list_vhosts`، `rabbitmq_list_bindings`، `rabbitmq_list_policies`، `rabbitmq_list_permissions`، `rabbitmq_list_shovels` | virtual hostها، bindingها، policyها، دسترسی‌ها، و shovelها و لینک‌های federation یک کلاستر RabbitMQ |
 | Tool | `setup_review` | آخرین بازبینی پیکربندی یک کلاستر |
 | Tool | `alert_rule` / `rahdar_setting` | قانون‌های هشدار؛ تنظیمات عملیاتی |
 | Resource | `rahdar://clusters`، `rahdar://permissions`، `rahdar://tools` | آنچه این کلید می‌تواند ببیند و انجام بدهد |
@@ -87,7 +101,7 @@ curl -s https://rahdar.example.com/mcp \
 
 ابزار یک منبع را با **canonical id** آن نام می‌برد، مثل `artemis.queue/orders`. این همان `id`ای است که `list_resources` در هر سطر برمی‌گرداند، همراه با `kind` و `kindLabel` که سیستم به منبع می‌دهد. آرگومان‌ها به نام چیزی که منبع هست نام‌گذاری شده‌اند: `subscription`، `destination`، `resource` (هدف یک lifecycle) و `target`. `list_resources` یک `role` می‌گیرد که یکی از `destination`، `subscription`، `route`، `connection`، `channel`، `consumer` و `producer` است، و اگر بخواهید یک `kind` از آن.
 
-ابزاری که فقط برای یک سیستم broker وجود دارد، id آن سیستم را به‌عنوان پیشوند دارد: `artemis_config`، `artemis_config_change`، `artemis_config_diff`، `artemis_divert_lifecycle`، ابزارهای `kafka_*` و `setup_review`. چنین ابزاری فقط به کلیدی نشان داده می‌شود که بتواند کلاستری از آن سیستم را بخواند. اگر فراخوانی کلاستر سیستم دیگری را نام ببرد، خطای ابزار برمی‌گردد و می‌گوید آن کلاستر روی کدام سیستم اجرا می‌شود.
+ابزاری که فقط برای یک سیستم broker وجود دارد، id آن سیستم را به‌عنوان پیشوند دارد: `artemis_config`، `artemis_config_change`، `artemis_config_diff`، `artemis_divert_lifecycle`، ابزارهای `kafka_*` و `rabbitmq_*` و `setup_review`. چنین ابزاری فقط به کلیدی نشان داده می‌شود که بتواند کلاستری از آن سیستم را بخواند. اگر فراخوانی کلاستر سیستم دیگری را نام ببرد، خطای ابزار برمی‌گردد و می‌گوید آن کلاستر روی کدام سیستم اجرا می‌شود.
 
 ## قرارداد ایمنی {#the-safety-contract}
 

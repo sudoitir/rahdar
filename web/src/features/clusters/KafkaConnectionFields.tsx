@@ -20,6 +20,7 @@ import {
 } from './kafkaConnection.ts';
 import type { SecurityProtocol } from './api.ts';
 import { ICON } from '../../ui/icons.ts';
+import { CertificateField } from './CertificateField.tsx';
 
 function ProtocolNote({ protocol }: Readonly<{ protocol: SecurityProtocol }>) {
   if (protocol === 'SASL_PLAINTEXT') {
@@ -182,11 +183,7 @@ export function KafkaConnectionFields({
 
       {usesTls(f.securityProtocol) ? (
         <>
-          <TextInput
-            label="TLS bundle"
-            description="Optional. Name of a Spring SSL bundle holding the trust store and a client certificate."
-            {...form.getInputProps('tlsBundle')}
-          />
+          <CertificateField {...form.getInputProps('tlsBundle')} />
           <Text size="xs" c="dimmed" className={classes.note}>
             Host name verification is always on: a broker whose certificate does not name the address it advertises is
             refused.

@@ -2,12 +2,10 @@ import { useRef, useState } from 'react';
 import {
   Button,
   Checkbox,
-  Group,
   MultiSelect,
   NumberInput,
   SegmentedControl,
   Select,
-  Stack,
   Switch,
   Text,
   TextInput,
@@ -24,6 +22,7 @@ import { heldOf } from '../../ui/held.ts';
 import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Section } from '../../ui/Section.tsx';
+import { FieldGroups, FormFoot, WithSide } from '../../ui/WithSide.tsx';
 import { actionGroups } from './actions.ts';
 import {
   useChangePolicy,
@@ -244,7 +243,19 @@ export function PolicyForm({
   const units = start.ttlSeconds % 60 === 0 ? UNITS : [...UNITS, SECONDS];
 
   return (
-    <div className={classes.writing}>
+    <WithSide
+      sideLabel="What this policy does"
+      side={
+        <PolicySummary
+          draft={draft}
+          base={base}
+          places={places}
+          change={wrong ? null : asked}
+          wrong={wrong}
+          unchanged={base !== undefined && unchanged}
+        />
+      }
+    >
       <form
         noValidate
         onSubmit={save}
@@ -327,118 +338,108 @@ export function PolicyForm({
           )}
         </Section>
 
-        <Section title="Where">
-          <FieldRow>
-            <MultiSelect
-              label="Environments"
-              description="Empty means every environment."
-              searchable
-              clearable
-              data={placeOptions(places.environments, values.environmentIds, places.environmentName)}
-              {...form.getInputProps('environmentIds')}
-            />
-            <MultiSelect
-              label="Clusters"
-              description="Empty means every cluster."
-              searchable
-              clearable
-              data={placeOptions(places.clusters, values.clusterIds, places.clusterName)}
-              {...form.getInputProps('clusterIds')}
-            />
-          </FieldRow>
-        </Section>
+        <FieldGroups>
+          <Section title="Where">
+            <FieldRow>
+              <MultiSelect
+                label="Environments"
+                description="Empty means every environment."
+                searchable
+                clearable
+                data={placeOptions(places.environments, values.environmentIds, places.environmentName)}
+                {...form.getInputProps('environmentIds')}
+              />
+              <MultiSelect
+                label="Clusters"
+                description="Empty means every cluster."
+                searchable
+                clearable
+                data={placeOptions(places.clusters, values.clusterIds, places.clusterName)}
+                {...form.getInputProps('clusterIds')}
+              />
+            </FieldRow>
+          </Section>
 
-        <Section title="How large">
-          <FieldRow>
-            <NumberInput
-              label="From this many messages"
-              description="Counts messages and records only. All else is always held: bulk runs, which count queues, and unknown numbers."
-              min={0}
-              allowNegative={false}
-              allowDecimal={false}
-              clampBehavior="none"
-              thousandSeparator=","
-              {...form.getInputProps('minCount')}
-            />
-            <NumberInput
-              label="May grow by"
-              description="How much more than approved it may affect when it runs."
-              min={0}
-              max={1000}
-              allowNegative={false}
-              allowDecimal={false}
-              clampBehavior="none"
-              suffix="%"
-              {...form.getInputProps('tolerancePct')}
-            />
-          </FieldRow>
-        </Section>
+          <Section title="How large">
+            <FieldRow>
+              <NumberInput
+                label="From this many messages"
+                description="Counts messages and records only. All else is always held: bulk runs, which count queues, and unknown numbers."
+                min={0}
+                allowNegative={false}
+                allowDecimal={false}
+                clampBehavior="none"
+                thousandSeparator=","
+                {...form.getInputProps('minCount')}
+              />
+              <NumberInput
+                label="May grow by"
+                description="How much more than approved it may affect when it runs."
+                min={0}
+                max={1000}
+                allowNegative={false}
+                allowDecimal={false}
+                clampBehavior="none"
+                suffix="%"
+                {...form.getInputProps('tolerancePct')}
+              />
+            </FieldRow>
+          </Section>
 
-        <Section title="Approval">
-          <FieldRow>
-            <NumberInput
-              label="Waits at most"
-              description="Then the request expires. Up to 30 days."
-              min={1}
-              allowNegative={false}
-              allowDecimal={false}
-              clampBehavior="none"
-              {...form.getInputProps('wait')}
+          <Section title="Approval">
+            <FieldRow>
+              <NumberInput
+                label="Waits at most"
+                description="Then the request expires. Up to 30 days."
+                min={1}
+                allowNegative={false}
+                allowDecimal={false}
+                clampBehavior="none"
+                {...form.getInputProps('wait')}
+              />
+              <Select label="Unit" allowDeselect={false} data={units} {...form.getInputProps('unit')} />
+            </FieldRow>
+            <Switch
+              label="Approving needs a second factor"
+              description="Only somebody who signed in with one can approve."
+              {...form.getInputProps('mfaRequired', { type: 'checkbox' })}
             />
-            <Select label="Unit" allowDeselect={false} data={units} {...form.getInputProps('unit')} />
-          </FieldRow>
-          <Switch
-            label="Approving needs a second factor"
-            description="Only somebody who signed in with one can approve."
-            {...form.getInputProps('mfaRequired', { type: 'checkbox' })}
-          />
-        </Section>
+          </Section>
 
-        <FieldRow>
-          <TextInput
-            label="Name"
-            description="Approvers see it on each request."
-            maxLength={MAX_NAME}
-            {...form.getInputProps('name')}
-            value={named ? values.name : draft.name}
-            onChange={(event) => {
-              setNamed(true);
-              form.setFieldValue('name', event.currentTarget.value);
-            }}
-          />
-        </FieldRow>
+          <Section title="What it is called">
+            <TextInput
+              label="Name"
+              description="Approvers see it on each request."
+              maxLength={MAX_NAME}
+              {...form.getInputProps('name')}
+              value={named ? values.name : draft.name}
+              onChange={(event) => {
+                setNamed(true);
+                form.setFieldValue('name', event.currentTarget.value);
+              }}
+            />
+          </Section>
+        </FieldGroups>
 
-        <Stack gap="sm">
-          {failed ? <Blocker error={failed} onRetry={() => change.reset()} /> : null}
-          <Group gap="sm">
-            <Button
-              type="submit"
-              loading={change.isPending}
-              disabled={base !== undefined && unchanged}
-              aria-describedby={base && unchanged ? 'policy-unchanged' : undefined}
-            >
-              {base ? 'Save policy' : 'Create policy'}
-            </Button>
-            <Button variant="default" disabled={change.isPending} onClick={cancel}>
-              Cancel
-            </Button>
-            {base && unchanged ? (
-              <Text id="policy-unchanged" size="sm" c="dimmed">
-                Nothing is changed yet.
-              </Text>
-            ) : null}
-          </Group>
-        </Stack>
+        <FormFoot notice={failed ? <Blocker error={failed} onRetry={() => change.reset()} /> : null}>
+          <Button
+            type="submit"
+            loading={change.isPending}
+            disabled={base !== undefined && unchanged}
+            aria-describedby={base && unchanged ? 'policy-unchanged' : undefined}
+          >
+            {base ? 'Save policy' : 'Create policy'}
+          </Button>
+          <Button variant="default" disabled={change.isPending} onClick={cancel}>
+            Cancel
+          </Button>
+          {base && unchanged ? (
+            <Text id="policy-unchanged" size="sm" c="dimmed">
+              Nothing is changed yet.
+            </Text>
+          ) : null}
+        </FormFoot>
       </form>
-
-      <PolicySummary
-        draft={draft}
-        base={base}
-        places={places}
-        change={wrong ? null : asked}
-        wrong={wrong}
-        unchanged={base !== undefined && unchanged}
-      />
 
       <ConfirmDialog
         opened={blocker.status === 'blocked'}
@@ -449,6 +450,6 @@ export function PolicyForm({
         dismissLabel="Stay"
         onConfirm={() => blocker.proceed?.()}
       />
-    </div>
+    </WithSide>
   );
 }

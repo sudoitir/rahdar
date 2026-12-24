@@ -206,15 +206,15 @@ class PluginGatingIntegrationTest extends GatedAccessTestBase {
         setUp();
         String other = installedPlugin();
 
-        hold(alice, () -> administration.disable(other, false, false));
+        hold(alice, () -> administration.disable(other, false, false, false));
         assertTraits("plugin.disable", Trait.ACCESS_CONTROL);
         assertThat(installs.findById(other).orElseThrow().status()).isEqualTo(PluginInstallStatus.ACTIVE);
 
-        hold(alice, () -> administration.disable(PROVIDER, false, true));
+        hold(alice, () -> administration.disable(PROVIDER, false, true, false));
         assertTraits("plugin.disable", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
         assertThat(installs.findById(PROVIDER).orElseThrow().status()).isEqualTo(PluginInstallStatus.ACTIVE);
 
-        hold(alice, () -> administration.uninstall(PROVIDER, false, true));
+        hold(alice, () -> administration.uninstall(PROVIDER, false, true, false));
         assertTraits("plugin.uninstall", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
         hold(alice, () -> administration.enable(PROVIDER, false));
         assertTraits("plugin.enable", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
@@ -230,9 +230,24 @@ class PluginGatingIntegrationTest extends GatedAccessTestBase {
         setUp();
         String other = installedPlugin();
 
-        hold(alice, () -> administration.disable(other, true, false));
+        hold(alice, () -> administration.disable(other, true, false, false));
 
         assertTraits("plugin.disable", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
+    }
+
+    /** Whoever may remove the audit trail's holds or its chain could hide what they do next. */
+    @Test
+    void endingWhatAPluginKeepsOfTheAuditTrailCarriesGateIntegrity() {
+        setUp();
+        String keeper = installedPlugin();
+        jdbc.update(
+                "UPDATE plugin_install SET status = 'failed',"
+                        + " descriptor = jsonb_set(descriptor, '{audit}', '{\"retentionHold\":true}') WHERE id = ?",
+                keeper);
+
+        hold(alice, () -> administration.uninstall(keeper, false, false, true));
+
+        assertTraits("plugin.uninstall", Trait.ACCESS_CONTROL, Trait.GATE_INTEGRITY);
     }
 
     // ---- installers, trusted keys and the trust policy ------------------------------------------------------
@@ -369,7 +384,7 @@ class PluginGatingIntegrationTest extends GatedAccessTestBase {
         String id = plugin("gate-enable");
         people();
         String sha = activated(id, "1.0.0");
-        administration.disable(id, false, false);
+        administration.disable(id, false, false, false);
         awaitStatus(id, PluginInstallStatus.DISABLED);
         arm();
 
@@ -414,7 +429,7 @@ class PluginGatingIntegrationTest extends GatedAccessTestBase {
         activated(id, "1.0.0");
         arm();
 
-        UUID uninstall = hold(alice, () -> administration.uninstall(id, false, false));
+        UUID uninstall = hold(alice, () -> administration.uninstall(id, false, false, false));
         assertThat(installs.findById(id).orElseThrow().status()).isEqualTo(PluginInstallStatus.ACTIVE);
         approve(bob, uninstall);
         awaitState(uninstall, HeldState.SUCCEEDED);

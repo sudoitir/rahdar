@@ -139,6 +139,24 @@
     "statuses" : [ 409 ],
     "title" : "The destination does not refuse this entry"
   }, {
+    "description" : "Something is in the way of going on with the audit records of the plugin; the detail says what. Nothing was changed and the plugin goes on. Read the hand-over again for everything that is in the way.",
+    "module" : "kernel.auditfeed",
+    "slug" : "audit-hand-over-refused",
+    "statuses" : [ 409 ],
+    "title" : "The audit records cannot be handed over now"
+  }, {
+    "description" : "Stopping the plugin moves or ends its audit chain and its destinations. Read what follows, then send acceptAudit=true. After a hand-over there is no way back except a database backup from before.",
+    "module" : "kernel.auditfeed",
+    "slug" : "audit-hand-over-unconfirmed",
+    "statuses" : [ 409 ],
+    "title" : "What follows for the audit records is not accepted"
+  }, {
+    "description" : "The audit chain of the plugin goes on without it, and a second chain would give out the same numbers, so the plugin cannot be started again. Purge its data first; it then starts with nothing.",
+    "module" : "kernel.auditfeed",
+    "slug" : "audit-handed-over",
+    "statuses" : [ 409 ],
+    "title" : "The plugin handed its audit records over"
+  }, {
     "description" : "Only a running verification can be cancelled. Read this one to see how it ended.",
     "module" : "feature.auditexport",
     "slug" : "audit-verification-ended",
@@ -276,6 +294,12 @@
     "slug" : "bulk-subscription-cap-exceeded",
     "statuses" : [ 422 ],
     "title" : "Bulk run refused"
+  }, {
+    "description" : "A cluster's connection uses the certificate, so it cannot be deleted. Point the clusters the detail names at another one first.",
+    "module" : "platform.clusters",
+    "slug" : "certificate-in-use",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
   }, {
     "description" : "The brokers belong to a cluster that is already registered. The problem names that cluster when the caller may read it; use it instead of registering another.",
     "module" : "platform.clusters",
@@ -420,6 +444,12 @@
     "slug" : "duplicate-audit-destination-name",
     "statuses" : [ 409 ],
     "title" : "The name is taken"
+  }, {
+    "description" : "A certificate or a configured SSL bundle with this name already exists. Choose another name, or replace the certificate.",
+    "module" : "platform.clusters",
+    "slug" : "duplicate-certificate-name",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
   }, {
     "description" : "A notification channel with this name already exists. Choose another name.",
     "module" : "feature.alerting",
@@ -1158,6 +1188,12 @@
     "slug" : "send-is-not-produce",
     "statuses" : [ 400 ],
     "title" : "A topic is produced to, not sent to"
+  }, {
+    "description" : "An instance of an older release still runs, and it would take a service account for a person. Finish the upgrade, then create the account.",
+    "module" : "kernel.security",
+    "slug" : "service-account-releases-differ",
+    "statuses" : [ 409 ],
+    "title" : "Conflict"
   }, {
     "description" : "The action needs a person signed in to the console, not an API token or an assistant. Sign in in a browser and repeat it.",
     "module" : "kernel.security",

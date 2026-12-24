@@ -4,12 +4,12 @@ import static io.swagger.v3.oas.annotations.media.Schema.RequiredMode.REQUIRED;
 
 import io.github.sudoitir.openbroker.model.Condition;
 import io.github.sudoitir.openbroker.model.ConditionStatus;
-import io.github.sudoitir.openbroker.model.MetricKeys;
 import io.github.sudoitir.openbroker.model.Precision;
 import io.github.sudoitir.openbroker.model.Resource;
 import io.github.sudoitir.rahdar.feature.resources.ResourceDescriptions;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.kernel.security.TeamRef;
+import io.github.sudoitir.rahdar.platform.broker.QueueRow;
 import io.github.sudoitir.rahdar.platform.broker.ResourceIds;
 import io.github.sudoitir.rahdar.platform.scrape.QuietMarks;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -86,8 +86,7 @@ public final class ResourceViews {
          * the system gives for it; a resource without the metric has no figure, and says so.
          */
         public static Backlog of(Resource resource) {
-            return resource.attributes()
-                    .get(MetricKeys.BACKLOG)
+            return QueueRow.backlogOf(resource.attributes())
                     .map(metric -> new Backlog(
                             metric.asLong(),
                             metric.precision() == Precision.EXACT ? Accuracy.EXACT : Accuracy.ESTIMATE,

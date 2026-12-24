@@ -1,0 +1,11 @@
+# A trial on one node, reached through an Ingress with a certificate of its own.
+replicaCount: 1
+database: { url: "jdbc:postgresql://db:5432/rahdar", existingSecret: rahdar-db, userKey: user, passwordKey: pass, poolSize: 8 }
+secretKey: { existingSecret: rahdar-keys }
+publicUrl: https://rahdar.example.com
+podDisruptionBudget: { enabled: false }
+serviceAccount: { create: false, name: existing }
+ingress:
+  enabled: true
+  hosts: [{ host: rahdar.example.com, paths: [{ path: /, pathType: Prefix }] }]
+  tls: [{ hosts: [rahdar.example.com], secretName: rahdar-tls }]

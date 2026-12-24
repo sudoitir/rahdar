@@ -11,6 +11,7 @@ import { FieldRow } from '../../ui/FieldRow.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
 import { Section } from '../../ui/Section.tsx';
+import { WithSide } from '../../ui/WithSide.tsx';
 import { DataTable } from '../../ui/table/index.ts';
 import {
   useAddMember,
@@ -67,44 +68,49 @@ export function TeamMembers({ team }: Readonly<{ team: TeamView }>) {
   });
 
   return (
-    <Stack gap="var(--as-space-group)">
-      <Section title="Members" headingLevel={3} description="Each member holds one team role on what this team owns.">
-        {userAdmin || !team.members.some((m) => m.principalType === 'GROUP') ? null : (
-          <Text size="sm" className={classes.reason}>
-            {GROUP_REASON}
-          </Text>
-        )}
-        <DataTable
-          variant="static"
-          label={`Members of ${team.name}`}
-          storageKey="security.team-members"
-          columns={columns}
-          data={team.members}
-          rowKey={rowKey}
-          empty={
-            <EmptyState
-              kind="empty"
-              title="No members"
-              description="Add a user or a directory group below to give them access."
-            />
-          }
-        />
-      </Section>
-
-      <Section title="Add a member" headingLevel={3}>
-        {roles.isError ? (
-          <ErrorState
-            variant="inline"
-            error={roles.error}
-            onRetry={() => void roles.refetch()}
-            next="Only an administrator of a team can list the team roles. Ask a user administrator."
+    <>
+      <WithSide
+        sideLabel="Add a member"
+        side={
+          <Section title="Add a member" headingLevel={3}>
+            {roles.isError ? (
+              <ErrorState
+                variant="inline"
+                error={roles.error}
+                onRetry={() => void roles.refetch()}
+                next="Only an administrator of a team can list the team roles. Ask a user administrator."
+              />
+            ) : null}
+            <AddMember team={team} userAdmin={userAdmin} roleOptions={roleOptions} />
+          </Section>
+        }
+      >
+        <Section title="Members" headingLevel={3} description="Each member holds one team role on what this team owns.">
+          {userAdmin || !team.members.some((m) => m.principalType === 'GROUP') ? null : (
+            <Text size="sm" className={classes.reason}>
+              {GROUP_REASON}
+            </Text>
+          )}
+          <DataTable
+            variant="static"
+            label={`Members of ${team.name}`}
+            storageKey="security.team-members"
+            columns={columns}
+            data={team.members}
+            rowKey={rowKey}
+            empty={
+              <EmptyState
+                kind="empty"
+                title="No members"
+                description="Add a user or a directory group to give them access."
+              />
+            }
           />
-        ) : null}
-        <AddMember team={team} userAdmin={userAdmin} roleOptions={roleOptions} />
-      </Section>
+        </Section>
+      </WithSide>
 
       <RemoveMember team={team} member={removing} opened={removeOpen} onClose={() => setRemoveOpen(false)} />
-    </Stack>
+    </>
   );
 }
 
@@ -141,7 +147,9 @@ function AddMember({
   });
   const group = form.values.type === 'GROUP';
   const memberIds = new Set(team.members.map((m) => m.userId));
-  const found = (users.data ?? []).filter((u) => !memberIds.has(u.id)).map((u) => ({ value: u.id, label: u.username }));
+  const found = (users.data ?? [])
+    .filter((u) => !memberIds.has(u.id))
+    .map((u) => ({ value: u.id, label: u.service ? `${u.username} (service account)` : u.username }));
   // The chosen user stays in the list while a different name is being typed.
   const userOptions = chosen && !found.some((o) => o.value === chosen.value) ? [chosen, ...found] : found;
   const external = (providers.data ?? []).filter((p) => p.id !== 'local');
@@ -214,7 +222,7 @@ function AddMember({
   );
 
   return (
-    <form noValidate onSubmit={submit} className={classes.form}>
+    <form noValidate onSubmit={submit}>
       <Stack gap="sm">
         <KindField
           label="Member type"

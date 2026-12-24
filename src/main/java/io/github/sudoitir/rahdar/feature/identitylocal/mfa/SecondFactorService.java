@@ -48,11 +48,16 @@ class SecondFactorService implements SecondFactors {
 
     @Override
     public boolean required(UUID userId) {
-        return passwordAccount(userId) && accounts.holdsMfaRole(userId);
+        return (passwordAccount(userId) || service(userId)) && accounts.holdsMfaRole(userId);
+    }
+
+    private boolean service(UUID userId) {
+        return accounts.byId(userId).filter(UserAccounts.Account::service).isPresent();
     }
 
     /** Whether the account signs in with a password a provider checks: its provider is listed as a credential provider. */
-    boolean passwordAccount(UUID userId) {
+    @Override
+    public boolean passwordAccount(UUID userId) {
         return accounts.byId(userId)
                 .map(UserAccounts.Account::providerId)
                 .filter(id -> providers.getObject().providers().stream()

@@ -6,16 +6,6 @@ import { problemSlug } from '../../kernel/approvals/api.ts';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { MANAGE, useHandOver } from './api.ts';
-import classes from './Policies.module.css';
-
-/** The way back from a policy to all of them. */
-export function AllPolicies() {
-  return (
-    <Link to="/admin" search={{ tab: 'approvals' } as never} className={classes.parent}>
-      Approvals
-    </Link>
-  );
-}
 
 function AdminLink({ tab, plugin, children }: Readonly<{ tab: string; plugin?: string; children: string }>) {
   return (

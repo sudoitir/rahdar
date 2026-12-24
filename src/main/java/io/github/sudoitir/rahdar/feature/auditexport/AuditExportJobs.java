@@ -28,6 +28,17 @@ class AuditExportJobs {
                 verifications::tick);
     }
 
+    /** Copies the chain of a plugin that hands over. When there is none it reads one row. */
+    @Bean
+    ScheduledJob auditHandOverSchedule(HandOverCopy copy) {
+        return ScheduledJob.fixedDelay(
+                "audit-hand-over",
+                AuditExportModule.ID,
+                ScheduledJob.Scope.INSTALLATION,
+                () -> Duration.ofSeconds(5),
+                copy::tick);
+    }
+
     /** On every instance, because each destination has a lease of its own: one that is down does not hold up another. */
     @Bean
     ScheduledJob auditDestinationsSchedule(DestinationDelivery delivery) {
