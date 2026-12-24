@@ -1,0 +1,281 @@
+/* The way back to the list, before a destination's name. */
+.parent {
+  color: var(--as-text-dimmed);
+  text-decoration: none;
+}
+
+.parent:hover {
+  color: var(--as-text);
+}
+
+.lead {
+  margin: 0;
+  max-inline-size: 70ch;
+  font-size: var(--mantine-font-size-lg);
+  font-weight: var(--as-font-weight-medium);
+}
+
+.leadMore {
+  /* Goes to the next line whole, so the date never breaks. */
+  display: inline-block;
+  color: var(--as-text-dimmed);
+  font-weight: var(--as-font-weight-regular);
+}
+
+/* The destinations: what each is, how it stands, and how long nothing is lost. */
+.list {
+  container: destinations / inline-size;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  display: grid;
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr) minmax(12rem, 4fr);
+  gap: var(--mantine-spacing-xs) var(--mantine-spacing-xl);
+  align-items: start;
+  padding-block: var(--mantine-spacing-md);
+  border-block-start: var(--as-border-w) solid var(--as-border);
+}
+
+.about,
+.stands {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.name {
+  font-weight: var(--as-font-weight-medium);
+}
+
+.quiet {
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.stands {
+  position: relative;
+  padding-inline-start: 1.875rem;
+}
+
+.stands > .mark {
+  position: absolute;
+  inset-block-start: 0.0625rem;
+  inset-inline-start: 0;
+}
+
+.state,
+.why {
+  margin: 0;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.state {
+  font-weight: var(--as-font-weight-medium);
+}
+
+/* A mark of its own for each state, so none is told apart by colour only. */
+.mark {
+  display: flex;
+  color: var(--as-text-dimmed);
+}
+
+.mark[data-tone='warning'] {
+  color: var(--as-warning);
+}
+
+.mark[data-tone='danger'] {
+  color: var(--as-danger);
+}
+
+@container destinations (max-width: 44rem) {
+  .item {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  .item > :first-child {
+    grid-row: span 2;
+  }
+
+  .item > :nth-child(3) {
+    grid-column: 2;
+    padding-inline-start: 1.875rem;
+  }
+}
+
+/* The time a waiting record is kept, and how much of it has passed. */
+.time {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xxs);
+  min-inline-size: 0;
+}
+
+.track {
+  position: relative;
+  block-size: 0.5rem;
+  border-radius: var(--as-radius-control);
+  background: var(--as-border);
+}
+
+.passed {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 0;
+  min-inline-size: 0.25rem;
+  border-radius: inherit;
+  background: var(--as-text-dimmed);
+}
+
+.passed[data-tone='warning'] {
+  background: var(--as-warning);
+}
+
+.passed[data-tone='danger'] {
+  background: var(--as-danger);
+}
+
+.ends {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--mantine-spacing-md);
+  margin: 0;
+  color: var(--as-text-dimmed);
+  font-size: var(--mantine-font-size-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.lost {
+  color: var(--as-text);
+}
+
+/* How one destination stands: a mark, a sentence, why, and what to do. */
+.verdict {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--mantine-spacing-md);
+  align-items: start;
+  max-inline-size: 52rem;
+}
+
+.said {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  min-inline-size: 0;
+}
+
+.said p {
+  margin: 0;
+}
+
+.said > p {
+  max-inline-size: 70ch;
+}
+
+.title {
+  display: flex;
+  align-items: center;
+  min-block-size: 2.5rem;
+  margin: 0;
+  font-size: var(--mantine-font-size-xl);
+  font-weight: var(--as-font-weight-medium);
+  line-height: var(--mantine-line-height-xs);
+  text-wrap: balance;
+}
+
+.said > .time {
+  max-inline-size: 36rem;
+  margin-block: var(--mantine-spacing-xs);
+}
+
+/* How to find a test record. The notice is as wide as its words, and an example has no width of its own. */
+.found {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xs);
+  inline-size: 34rem;
+  max-inline-size: 100%;
+  margin-block-end: var(--mantine-spacing-xs);
+}
+
+.found p {
+  margin: 0;
+}
+
+/* The form, with what the other side needs beside it; below it where the two would squeeze each other. */
+.writing {
+  display: grid;
+  grid-template-columns: minmax(0, 40rem) minmax(18rem, 28rem);
+  gap: var(--mantine-spacing-xxl);
+  align-items: start;
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-xl);
+  min-inline-size: 0;
+}
+
+.group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+}
+
+/* The key with its buttons: the room for its message stands between them, and as much again under them, as under a field. */
+.secret:has(> :nth-child(2)) {
+  padding-block-end: var(--as-field-message-h);
+}
+
+.pem textarea {
+  font-family: var(--mantine-font-family-monospace);
+  font-size: var(--mantine-font-size-xs);
+}
+
+.other {
+  min-inline-size: 0;
+  padding: var(--mantine-spacing-lg);
+  border: var(--as-border-w) solid var(--as-border);
+  border-radius: var(--as-radius-surface);
+  background: var(--as-surface-raised);
+}
+
+.steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mantine-spacing-md);
+  margin: 0;
+  padding-inline-start: 1.25rem;
+  font-size: var(--mantine-font-size-sm);
+}
+
+.steps > li::marker {
+  color: var(--as-text-dimmed);
+}
+
+/* Narrow enough that the lines of an example stay whole. */
+.steps pre {
+  font-size: var(--mantine-font-size-xs);
+}
+
+.steps p {
+  margin: 0;
+}
+
+.steps > li > * + * {
+  margin-block-start: var(--mantine-spacing-xs);
+}
+
+@container page (max-width: 60rem) {
+  .writing {
+    grid-template-columns: minmax(0, 40rem);
+  }
+}

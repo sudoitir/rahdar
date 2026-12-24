@@ -284,6 +284,24 @@ describe('the chain', () => {
     await waitFor(() => expect(sent.stop).toBeDefined());
   });
 
+  it('is not turned off while a tool receives the audit trail, and says so before anybody holds', async () => {
+    serve();
+    const detail = 'Audit destinations receive the entries of the chain. Delete them before you turn it off.';
+    server.use(
+      http.post('*/api/v1/operations/types/audit-chain.stop/preview', () =>
+        HttpResponse.json(
+          { type: 'https://rahdar.dev/problems/audit-chain-needed', title: 'Needed', status: 409, detail },
+          { status: 409 },
+        ),
+      ),
+    );
+    renderAppAt(AT);
+    await userEvent.click(await screen.findByRole('button', { name: 'Turn off…' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Turn the audit chain off?' });
+    expect(await within(dialog).findByText(/Delete them before you turn it off/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: /turn the chain off/i })).toBeDisabled();
+  });
+
   it('asks a second person when a policy wants one, and shows the request', async () => {
     serve({ outcome: 'HOLD' });
     server.use(

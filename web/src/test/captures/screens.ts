@@ -57,6 +57,13 @@ export const SCREENS = {
   'holds-audit': `/clusters/${CLUSTER_IDS['us-east-kafka']}/audit`,
   'holds-data': '/admin?tab=data',
   integrity: '/admin?tab=integrity',
+  destinations: '/admin?tab=destinations',
+  'destinations-one': '/admin/audit-destinations/0198c1a0-0000-7000-8000-0000000000f1',
+  'destinations-edit': '/admin/audit-destinations/0198c1a0-0000-7000-8000-0000000000f1/edit',
+  'destinations-syslog': '/admin/audit-destinations/new',
+  'destinations-webhook': '/admin/audit-destinations/new?kind=WEBHOOK',
+  'destinations-splunk': '/admin/audit-destinations/new?kind=SPLUNK_HEC',
+  'destinations-elastic': '/admin/audit-destinations/new?kind=ELASTIC',
 } as const;
 
 export type ScreenName = keyof typeof SCREENS;
