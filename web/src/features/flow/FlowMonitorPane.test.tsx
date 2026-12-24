@@ -15,6 +15,14 @@ vi.mock('../../kernel/slots.ts', async (importOriginal) => ({
   useSlot: (name: string) => (name === 'flow.selection.panels' ? panels : []),
 }));
 
+let search: Record<string, unknown> = {};
+const navigate = vi.fn();
+vi.mock('@tanstack/react-router', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@tanstack/react-router')>()),
+  useSearch: () => search,
+  useNavigate: () => navigate,
+}));
+
 const { FlowMonitorPane } = await import('./FlowMonitorPane.tsx');
 
 const share = (over: Partial<FlowNodeShare>): FlowNodeShare => ({
@@ -39,25 +47,24 @@ function graph(over: Partial<FlowGraphView> = {}): FlowGraphView {
   return { measuring: false, sampleIntervalSeconds: 5, ...over };
 }
 
-function show(g: FlowGraphView, nodeId: string | null, props: { pending?: boolean; range?: MetricRange } = {}) {
+function show(g: FlowGraphView, nodeId: string | null, props: { pending?: boolean } = {}) {
   const onClear = vi.fn();
-  const onRangeChange = vi.fn();
   const view = renderWithProviders(
     <FlowMonitorPane
       clusterId="c1"
       graph={g}
       nodeId={nodeId}
-      range={props.range ?? '1h'}
       breakdownPending={props.pending ?? false}
-      onRangeChange={onRangeChange}
       onClear={onClear}
     />,
   );
-  return { onClear, onRangeChange, unmount: view.unmount, user: userEvent.setup() };
+  return { onClear, unmount: view.unmount, user: userEvent.setup() };
 }
 
 beforeEach(() => {
   panels = [];
+  search = {};
+  navigate.mockClear();
 });
 
 describe('FlowMonitorPane with nothing selected', () => {
@@ -193,16 +200,17 @@ describe('FlowMonitorPane with a subscription selected', () => {
         },
       },
     ];
-    const { user, onRangeChange } = show(graph({ nodes: [node({ byNode: [share({})] })] }), 'q1', { range: '6h' });
+    search = { range: '6h' };
+    const { user } = show(graph({ nodes: [node({ byNode: [share({})] })] }), 'q1');
 
     // The history waits for the cluster's kinds, which say what a subscription's id is.
     expect(await screen.findByRole('heading', { name: 'Over time' })).toBeInTheDocument();
     expect(screen.getByText('history of orders')).toBeInTheDocument();
     expect(seen).toHaveBeenCalledWith('c1', 'orders', '6h');
-    expect(screen.getByRole('radio', { name: '6h' })).toBeChecked();
 
-    await user.click(screen.getByRole('radio', { name: '24h' }));
-    expect(onRangeChange).toHaveBeenCalledWith('24h');
+    await user.click(screen.getByRole('button', { name: 'Last 6 hours' }));
+    await user.click(await screen.findByRole('button', { name: 'Last 24 hours' }));
+    expect(navigate.mock.lastCall![0].search({ tab: 'split' })).toMatchObject({ tab: 'split', range: '24h' });
   });
 
   it('shows no history for a subscription when nothing contributes one, or for a destination', () => {

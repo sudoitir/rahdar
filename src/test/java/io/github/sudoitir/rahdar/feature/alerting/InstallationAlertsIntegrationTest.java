@@ -11,8 +11,10 @@ import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRule
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleEntity;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertRuleRepository;
 import io.github.sudoitir.rahdar.feature.alerting.internal.persistence.AlertStateRepository;
+import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertFiringView;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertRuleRequest;
 import io.github.sudoitir.rahdar.feature.alerting.web.AlertViews.AlertRuleView;
+import io.github.sudoitir.rahdar.kernel.core.HistoryPage;
 import io.github.sudoitir.rahdar.kernel.core.ResourceQuery;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleService;
 import io.github.sudoitir.rahdar.kernel.lifecycle.LifecycleService.StoreState;
@@ -27,6 +29,7 @@ import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterR
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
 import io.github.sudoitir.rahdar.support.PostgresIntegrationTest;
 import io.github.sudoitir.rahdar.system.artemis.ArtemisModule;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 import org.assertj.core.groups.Tuple;
@@ -211,6 +214,12 @@ class InstallationAlertsIntegrationTest extends PostgresIntegrationTest {
         assertThat(firingsOf(quota)).isEmpty();
     }
 
+    private List<AlertFiringView> historyOf(UUID clusterId, FiringTime time) {
+        HistoryPage<AlertFiringView> page = alertService.history(clusterId, ResourceQuery.ofPage(1, 50), null, time);
+        assertThat(page.count()).isEqualTo((long) page.data().size());
+        return page.data();
+    }
+
     @Test
     void everyClustersViewShowsTheInstallationRulesAndFiringsAndCanEditThem() {
         UUID clusterId = clusters.save(new ClusterEntity(ArtemisModule.SYSTEM, "c-" + UUID.randomUUID(), null, null))
@@ -232,6 +241,14 @@ class InstallationAlertsIntegrationTest extends PostgresIntegrationTest {
                             .history(clusterId, ResourceQuery.ofPage(1, 50), null)
                             .data())
                     .hasSize(1);
+            // Open since a moment ago: firing now and later, not before it started.
+            Instant now = Instant.now();
+            assertThat(historyOf(clusterId, new FiringTime(now.minusSeconds(60), null)))
+                    .hasSize(1);
+            assertThat(historyOf(clusterId, new FiringTime(now.plusSeconds(60), now.plusSeconds(120))))
+                    .hasSize(1);
+            assertThat(historyOf(clusterId, new FiringTime(null, now.minusSeconds(3600))))
+                    .isEmpty();
 
             AlertRuleView edited = ruleService.update(
                     clusterId,

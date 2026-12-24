@@ -208,7 +208,8 @@ describe('MetricsView', () => {
     navigateSpy.mockClear();
     renderWithProviders(<MetricsView />);
 
-    await user.click(await screen.findByRole('radio', { name: '6h' }));
+    await user.click(await screen.findByRole('button', { name: 'Last hour' }));
+    await user.click(await screen.findByRole('button', { name: 'Last 6 hours' }));
     expect(navigateSpy).toHaveBeenCalledTimes(1);
     // The range is merged into whatever else the URL carries, so a subscription scope
     // survives it; an absolute window is what choosing a relative range clears.

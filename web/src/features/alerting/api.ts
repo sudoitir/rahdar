@@ -25,9 +25,16 @@ export type AlertDeliveryView = Schemas['AlertDeliveryView'];
 export type ChannelTestRequest = Schemas['ChannelTestRequest'];
 export type ChannelTestResultView = Schemas['ChannelTestResultView'];
 
+/** Which alerts of the history: the ones that were firing at some moment between the two instants. */
+export interface AlertHistoryTime {
+  from?: string;
+  to?: string;
+}
+
 export const keys = {
   alertFiring: (id: string) => clusterKey(id, 'alerts', 'firing'),
-  alertHistory: (id: string, page: number, size: number) => clusterKey(id, 'alerts', 'history', page, size),
+  alertHistory: (id: string, page: number, size: number, time: AlertHistoryTime) =>
+    clusterKey(id, 'alerts', 'history', page, size, time.from ?? '', time.to ?? ''),
   maintenance: (id: string) => clusterKey(id, 'alerts', 'maintenance'),
   alertRules: (id: string) => clusterKey(id, 'alerts', 'rules'),
   pluginMetrics: (id: string) => clusterKey(id, 'alerts', 'plugin-metrics'),
@@ -203,11 +210,16 @@ export function useAlertHistory(
   clusterId: string,
   page: number,
   size: number,
+  time: AlertHistoryTime = {},
 ): UseQueryResult<HistoryPage<AlertFiringView>, ApiError> {
   return useQuery({
-    queryKey: keys.alertHistory(clusterId, page, size),
-    queryFn: () =>
-      request<HistoryPage<AlertFiringView>>(`/clusters/${clusterId}/alerts/history?page=${page}&size=${size}`),
+    queryKey: keys.alertHistory(clusterId, page, size, time),
+    queryFn: () => {
+      const query = new URLSearchParams({ page: String(page), size: String(size) });
+      if (time.from) query.set('from', time.from);
+      if (time.to) query.set('to', time.to);
+      return request<HistoryPage<AlertFiringView>>(`/clusters/${clusterId}/alerts/history?${query}`);
+    },
     placeholderData: (prev) => prev,
   });
 }
