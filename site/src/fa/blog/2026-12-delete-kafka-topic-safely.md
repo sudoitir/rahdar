@@ -125,6 +125,7 @@ API کامل در [راهنمای API](/fa/guide/api) آمده است. دستی�
 
 - [ریست ایمن offset در consumer group](/fa/blog/2026-12-reset-kafka-consumer-group-offsets-safely)، همان پیش‌نمایش و نگه داشتن دکمه برای جابه‌جا کردن یک group.
 - [چرا lag در Kafka یک تخمین است](/fa/blog/2026-12-kafka-consumer-lag-is-an-estimate)، حسابی که پشت شمارش رکوردهاست.
+- [acks=all و min.insync.replicas](/fa/blog/2026-12-kafka-durability-acks-min-insync-replicas)، آنچه از رکوردهای topicهایی که نگه می‌دارید محافظت می‌کند.
 - [راهنمای Kafka](/fa/guide/kafka) برای topicها، groupها، ACLها و تراکنش‌ها در Rahdar.
 
 Rahdar متن‌باز (Apache-2.0) است و با یک فایل compose بالا می‌آید: [شروع سریع](/fa/guide/quickstart) چند دقیقه طول می‌کشد. اگر این چک‌لیست شما را از یک شب بد نجات داد، یک ستاره در [GitHub](https://github.com/sudoitir/rahdar) به اپراتورهای دیگر کمک می‌کند پیدایش کنند.

@@ -153,6 +153,7 @@ Kafka پیچیدگی تازه‌ای آورد که در [ADR-0221](https://githu
 
 - [شروع سریع](/fa/guide/quickstart) برای اجرای Rahdar و ثبت یک cluster.
 - [راهنمای Kafka](/fa/guide/kafka) برای consumer groupها، lag و ریست offset.
+- [داشبورد Kafka](/fa/blog/2026-12-kafka-dashboard) برای عددهای دیگری که کنار lag ارزش دیدن دارند.
 - [راهنمای داشبورد](/fa/guide/dashboard) برای جمع‌های estate و اینکه هر کدام دقتش را چطور اعلام می‌کند.
 
 Rahdar و OpenBroker هر دو Apache-2.0 هستند. کد lag که بالا آمد در [`Subscriptions.java`](https://github.com/sudoitir/openbroker/blob/main/openbroker-kafka/src/main/java/io/github/sudoitir/openbroker/kafka/admin/Subscriptions.java) درایور Kafka است.

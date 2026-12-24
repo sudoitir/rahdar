@@ -103,7 +103,7 @@ Rahdar 从不根据配置推断 HA 角色。每个周期它都会询问每个节
 
 Rahdar 在一个屏幕上显示整个环境中所有集群的这些状态。它是开源的，如果它对你有用，欢迎在 [GitHub](https://github.com/sudoitir/rahdar) 上点个 Star，让更多运维同行找到它。用一个 compose 文件，几分钟就能跑起来，见[快速开始](/zh/guide/quickstart)。
 
-Rahdar 在这方面也有局限。它报告的是节点自己说的状态，所以能告诉你有两个节点都是 live，却看不到管理 API 没有暴露的设置，例如 `network-check-list`，遇到这类情况它会明说，不会猜。[Artemis 指南](/zh/guide/artemis)介绍了 Rahdar 向每个节点询问的 live 与 backup 角色，[高可用指南](/zh/guide/high-availability#broker-pairs-in-topology)列出了 Topology 页面上的每一种状态。
+Rahdar 在这方面也有局限。它报告的是节点自己说的状态，所以能告诉你有两个节点都是 live，却看不到管理 API 没有暴露的设置，例如 `network-check-list`，遇到这类情况它会明说，不会猜。[Artemis 指南](/zh/guide/artemis)介绍了 Rahdar 向每个节点询问的 live 与 backup 角色，[高可用指南](/zh/guide/high-availability#broker-pairs-in-topology)列出了 Topology 页面上的每一种状态。日常该盯着什么，见 [ActiveMQ Artemis 仪表盘](/zh/blog/2026-12-artemis-dashboard)。
 
 ## 信任一对主备之前的检查清单 {#a-checklist-before-you-trust-a-pair}
 
