@@ -3,6 +3,8 @@ import { ActionIcon, Group, Stack, Tabs } from '@mantine/core';
 import { IconArrowLeft, IconPencil, IconTrash } from '@tabler/icons-react';
 import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { PermissionGate } from '../../ui/PermissionGate.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import linkClasses from '../../ui/InlineLink.module.css';
@@ -87,7 +89,7 @@ export function TeamPage({
       </Stack>
     );
   }
-  if (team.isError) {
+  if (!team.data || unreadable(team)) {
     return (
       <Stack gap="xs">
         <AllTeams />
@@ -131,6 +133,7 @@ export function TeamPage({
   return (
     <Stack gap="xs">
       <AllTeams />
+      <NotRefreshed query={team} />
       <Section title={team.data.name} description={teamSummary(team.data)} actions={actions}>
         <Tabs value={tab} onChange={setTab}>
           <Tabs.List aria-label={`${team.data.name} sections`}>

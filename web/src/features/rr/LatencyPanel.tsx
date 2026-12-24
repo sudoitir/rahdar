@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Button, List, Stack, Text } from '@mantine/core';
 import { BarChart } from '@mantine/charts';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { EmptyState } from '../../ui/EmptyState.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
@@ -23,7 +25,7 @@ export function LatencyPanel({ clusterId }: Readonly<{ clusterId: string }>) {
   const [allCoverage, setAllCoverage] = useState(false);
   const destinations = stats.data?.destinations ?? [];
 
-  if (stats.isError) {
+  if (unreadable(stats)) {
     return (
       <Stack gap="sm">
         <Text size="sm">Latency could not be read, which is not the same as there being no traced flows.</Text>
@@ -59,6 +61,7 @@ export function LatencyPanel({ clusterId }: Readonly<{ clusterId: string }>) {
 
   return (
     <Stack gap="lg">
+      <NotRefreshed query={stats} />
       <Section
         variant="card"
         headingLevel={3}

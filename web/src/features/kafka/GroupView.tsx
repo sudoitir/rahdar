@@ -1,6 +1,8 @@
 import { Button, Group } from '@mantine/core';
 import { Link, useParams } from '@tanstack/react-router';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { Ago } from '../../kernel/time/Ago.tsx';
 import { useServerNow } from '../../kernel/time/time.ts';
 import { partitionColumns } from '../../kernel/backlog/partitionColumns.tsx';
@@ -81,7 +83,7 @@ export function GroupView() {
     />
   );
 
-  if (group.isError) {
+  if (unreadable(group)) {
     return (
       <Page>
         {header}
@@ -104,6 +106,7 @@ export function GroupView() {
   return (
     <Page>
       {header}
+      <NotRefreshed query={group} />
       {data.readOnly ? (
         <Notice tone="info" title="Its offsets cannot be changed here">
           {data.readOnly}

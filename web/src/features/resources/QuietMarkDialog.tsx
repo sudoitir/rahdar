@@ -54,7 +54,12 @@ export function QuietMarkDialog({
       unmarked ? null : { quietUpTo: answer === 'never' ? 0 : Number(quietUpTo), note: note.trim() || null },
       {
         onSuccess: () => {
-          notify.succeeded({ action: SAVE, subject: s.name });
+          const subject = `the no-consumers rule of ${s.name}`;
+          notify.undoable({
+            message: `Saved ${subject}`,
+            subject,
+            onUndo: () => save.mutateAsync(mark ? { quietUpTo: mark.quietUpTo, note: mark.note } : null),
+          });
           close();
         },
         onError: (error) => {

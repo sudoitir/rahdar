@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Button, Group, Stack, Text } from '@mantine/core';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { useLogout } from '../../kernel/auth/api.ts';
 import { useServerNow } from '../../kernel/time/time.ts';
 import { useEndOtherSessions, useEndSession, useSessions, type AccountSessionView } from './api.ts';
@@ -100,7 +102,7 @@ export function SessionsManager({ userId, note }: Readonly<{ userId?: string; no
   // The frame, and the failure that can replace it, hold the height of the list and its button, so nothing
   // below moves when either arrives.
   if (sessions.isPending) return <LoadingState label="Loading sessions" blockSize={frameBlock(admin)} />;
-  if (sessions.isError) {
+  if (!sessions.data || unreadable(sessions)) {
     return <ErrorState error={sessions.error} onRetry={() => void sessions.refetch()} blockSize={frameBlock(admin)} />;
   }
 
@@ -108,6 +110,7 @@ export function SessionsManager({ userId, note }: Readonly<{ userId?: string; no
   const others = list.filter((s) => !s.current).length;
   return (
     <Stack gap="var(--as-space-controls)">
+      <NotRefreshed query={sessions} />
       <SessionRows list={list} admin={admin} ending={ending} note={note} />
 
       <EndOthers others={others} admin={admin} ending={ending} />

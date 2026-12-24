@@ -1,5 +1,7 @@
 import { useMemo, type ReactNode } from 'react';
 
+import { NotRefreshed } from '../../kernel/api/NotRefreshed.tsx';
+import { unreadable } from '../../kernel/api/unreadable.ts';
 import { useDisplayZone } from '../../kernel/time/timezone.ts';
 import { Page } from '../../ui/Page.tsx';
 import { PageHeader } from '../../ui/PageHeader.tsx';
@@ -25,12 +27,14 @@ export function ClustersPage() {
 
   let body: ReactNode;
   if (clusters.isPending) body = <LoadingState label="Loading clusters" blockSize="24rem" />;
-  else if (clusters.isError) body = <ErrorState error={clusters.error} onRetry={() => void clusters.refetch()} />;
+  else if (!clusters.data || unreadable(clusters))
+    body = <ErrorState error={clusters.error} onRetry={() => void clusters.refetch()} />;
   else if (clusters.data.length === 0) body = <NoClusters action={<RegisterCluster />} />;
   else {
     const silent = clusters.data.filter((c) => c.health === 'UNKNOWN').map((c) => c.name);
     body = (
       <>
+        <NotRefreshed query={clusters} />
         {silent.length > 0 ? (
           <Notice tone="warning" title="Some clusters are not answering">
             Rahdar has no answer from the brokers of {silent.join(', ')}; {silent.length === 1 ? 'its' : 'their'} health

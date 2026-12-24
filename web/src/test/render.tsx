@@ -64,7 +64,10 @@ export function renderWithProviders(ui: ReactElement, options?: RenderOptions) {
  * action host: the app's own layouts must provide one, as they do in production.
  */
 export function renderAppAt(path: string, features: RahdarFeature[] = FEATURES) {
-  const router = createAppRouter(makeClient(), features, createMemoryHistory({ initialEntries: [path] }));
-  const result = render(<RouterProvider router={router} />, { wrapper: AppProviders });
-  return { ...result, router };
+  const client = makeClient();
+  const router = createAppRouter(client, features, createMemoryHistory({ initialEntries: [path] }));
+  const result = render(<RouterProvider router={router} />, {
+    wrapper: ({ children }) => <AppProviders client={client}>{children}</AppProviders>,
+  });
+  return { ...result, router, client };
 }

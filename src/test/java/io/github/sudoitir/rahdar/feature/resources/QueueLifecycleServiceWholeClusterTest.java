@@ -42,6 +42,7 @@ import io.github.sudoitir.rahdar.kernel.audit.AuditService;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
 import io.github.sudoitir.rahdar.kernel.core.StalePreviewException;
 import io.github.sudoitir.rahdar.kernel.gate.OperationGate;
+import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.replica.RahdarBus;
 import io.github.sudoitir.rahdar.kernel.security.ActorResolver;
 import io.github.sudoitir.rahdar.kernel.security.ClusterAccessGuard;
@@ -62,6 +63,7 @@ import io.github.sudoitir.rahdar.platform.clusters.CreationRulesFixture;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeOutcome;
 import io.github.sudoitir.rahdar.platform.clusters.LifecycleOutcome.NodeStatus;
+import io.github.sudoitir.rahdar.platform.clusters.ResourceCreated;
 import io.github.sudoitir.rahdar.platform.clusters.ResourceTargets.Target;
 import io.github.sudoitir.rahdar.platform.scrape.DestinationNames;
 import io.github.sudoitir.rahdar.platform.scrape.QueueLocator;
@@ -76,6 +78,7 @@ import java.util.function.Supplier;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.context.ApplicationEventPublisher;
 
 /**
  * A cluster read as one changes a resource through its driver, by id (ADR-0224). The driver is the SDK's
@@ -92,6 +95,7 @@ class QueueLifecycleServiceWholeClusterTest {
     private final BrokerCommands commands = mock(BrokerCommands.class);
     private final AuditService audit = mock(AuditService.class);
     private final AuditEvent event = mock(AuditEvent.class);
+    private final ApplicationEventPublisher events = mock(ApplicationEventPublisher.class);
     private final ClusterKinds kinds = mock(ClusterKinds.class);
     private final OperationGate gate = mock(OperationGate.class);
     private final SseHub sse = mock(SseHub.class);
@@ -129,7 +133,8 @@ class QueueLifecycleServiceWholeClusterTest {
                         new WholeClusterOperations(gateway), audit, mock(ActorResolver.class), settings),
                 mock(SubscriptionStates.class),
                 CreationRulesFixture.none(),
-                mock(DestinationNames.class));
+                mock(DestinationNames.class),
+                events);
     }
 
     @Test
@@ -142,9 +147,11 @@ class QueueLifecycleServiceWholeClusterTest {
 
         lifecycle.createAddress(CLUSTER, request, true);
         verify(gate, never()).run(any(), any());
+        verifyNoInteractions(events);
 
         lifecycle.createAddress(CLUSTER, request, false);
         verify(gate).run(any(), any());
+        verify(events).publishEvent(new ResourceCreated(CLUSTER, ResourceType.DESTINATION, "events"));
         assertThat(lifecycle
                         .effectOf(new QueueLifecycleService.DestinationCreateParams(
                                 CLUSTER, "rabbitmq.exchange", "events", Map.of()))

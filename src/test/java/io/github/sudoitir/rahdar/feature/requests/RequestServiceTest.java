@@ -11,6 +11,7 @@ import io.github.sudoitir.rahdar.feature.requests.web.RequestViews.RequestView;
 import io.github.sudoitir.rahdar.kernel.core.ConflictException;
 import io.github.sudoitir.rahdar.kernel.core.KindName;
 import io.github.sudoitir.rahdar.kernel.core.NotFoundException;
+import io.github.sudoitir.rahdar.kernel.plugin.ResourceType;
 import io.github.sudoitir.rahdar.kernel.security.PatternKind;
 import io.github.sudoitir.rahdar.kernel.security.ScopeIds;
 import io.github.sudoitir.rahdar.kernel.security.SessionRequiredException;
@@ -23,6 +24,7 @@ import io.github.sudoitir.rahdar.kernel.security.internal.persistence.UserRoleRe
 import io.github.sudoitir.rahdar.kernel.security.web.TeamViews.PatternRequest;
 import io.github.sudoitir.rahdar.platform.broker.KindInfo;
 import io.github.sudoitir.rahdar.platform.clusters.ClusterKindStore;
+import io.github.sudoitir.rahdar.platform.clusters.ResourceCreated;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterEntity;
 import io.github.sudoitir.rahdar.platform.clusters.internal.persistence.ClusterRepository;
 import io.github.sudoitir.rahdar.support.AdminAuthenticationExtension;
@@ -40,6 +42,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
@@ -55,6 +58,9 @@ class RequestServiceTest extends PostgresIntegrationTest {
 
     @Autowired
     RequestStore store;
+
+    @Autowired
+    ApplicationEventPublisher events;
 
     @Autowired
     ClusterRepository clusters;
@@ -175,6 +181,25 @@ class RequestServiceTest extends PostgresIntegrationTest {
         assertThatThrownBy(() -> requests.answer(asked.id(), new AnswerRequest(true, null)))
                 .isInstanceOfSatisfying(
                         ConflictException.class, e -> assertThat(e.type()).isEqualTo(RequestsProblems.REQUEST_CLOSED));
+    }
+
+    @Test
+    void creatingTheNameClosesEveryRequestForItAndNoOther() {
+        long first = askFor("orders.refunds").id();
+        long other = askFor("orders.returns").id();
+        as(stranger);
+        long second = requests.ask(new NewRequest(kafka, "kafka.topic", "orders.refunds", "Ledger needs it."))
+                .id();
+
+        as(owner);
+        events.publishEvent(new ResourceCreated(rabbit, ResourceType.DESTINATION, "orders.refunds"));
+        events.publishEvent(new ResourceCreated(kafka, ResourceType.SUBSCRIPTION, "orders.refunds"));
+        assertThat(listed(true)).containsExactly(second, other, first);
+        events.publishEvent(new ResourceCreated(kafka, ResourceType.DESTINATION, "orders.refunds"));
+
+        assertThat(listed(true)).containsExactly(other);
+        assertThat(inboxOf(asker)).containsExactly("Your request for orders.refunds: created");
+        assertThat(inboxOf(stranger)).containsExactly("Your request for orders.refunds: created");
     }
 
     @Test

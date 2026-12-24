@@ -54,6 +54,8 @@ const SUCCEEDED_MS = 6000;
 const COPIED_MS = 2500;
 /** Long enough to read what changed, change one's mind and reach the button. */
 const UNDO_MS = 10_000;
+/** Taking a change back. */
+const UNDO: ActionVerb = { verb: 'Undo', past: 'Put back', progressive: 'Putting back' };
 /** A held operation's toast carries a link to follow, so it stays long enough to reach it (and pauses on hover). */
 const HELD_MS = 15_000;
 
@@ -234,15 +236,42 @@ export const notify = {
 
   /**
    * A change that was made and can be taken back: the toast says what changed and carries Undo. It closes itself after
-   * a while, like any success; the change stands unless Undo is pressed first.
+   * a while, like any success; the change stands unless Undo is pressed first. Only for what this app itself holds and can
+   * put back as it was, never for a change on a broker.
+   *
+   * An `onUndo` that asks the server returns its promise and names its `subject`: a second toast then says that it was
+   * put back, or that it was not. The promise is `mutateAsync`'s, because the part that made the change may be gone.
    */
-  undoable({ message, onUndo }: Readonly<{ message: string; onUndo: () => void }>) {
+  undoable({
+    message,
+    subject,
+    onUndo,
+  }: Readonly<
+    { message: string } & (
+      { subject?: undefined; onUndo: () => void } | { subject: string; onUndo: () => Promise<unknown> }
+    )
+  >) {
     const id = notifications.show({
       message: createElement(ToastLine, {
         label: 'Undo',
         onAct: () => {
-          onUndo();
           notifications.hide(id);
+          if (subject === undefined) {
+            onUndo();
+            return;
+          }
+          const pendingId = notify.pending({ action: UNDO, subject });
+          onUndo().then(
+            () => notify.succeeded({ action: UNDO, subject, pendingId }),
+            (error: unknown) =>
+              notify.settle(error, {
+                action: UNDO,
+                subject,
+                pendingId,
+                cause: error instanceof Error ? error.message : 'The change could not be taken back.',
+                next: 'The change still stands.',
+              }),
+          );
         },
         text: message,
       }),

@@ -47,6 +47,7 @@ export const setupreviewFeature = defineFeature({
       icon: IconStethoscope,
       feature: FEATURE.setupReview,
       path: 'setup-review',
+      keeps: ['severity', 'accepted'],
       permission: 'cluster:read',
     },
   ],
