@@ -97,7 +97,7 @@ export function extensionsOf(text: string): { extensions: Record<string, string>
       problem ??= `“${name}” is not a valid name: use letters only, and not “auth”.`;
     else if (!/^[\x20-\x7E]{1,256}$/.test(value))
       problem ??= `The value of ${name} has characters that cannot be sent.`;
-    else if (name in extensions) problem ??= `${name} is there twice.`;
+    else if (Object.hasOwn(extensions, name)) problem ??= `${name} is there twice.`;
     else extensions[name] = value;
   }
   return { extensions, problem };

@@ -59,6 +59,7 @@ describe('an OAuth client of a Kafka connection', () => {
     expect(problem('logical_cluster=a')).toContain('letters only');
     expect(problem('a=1\na=2')).toBe('a is there twice.');
     expect(problem('a=b=c')).toBeUndefined();
+    expect(problem('constructor=a')).toBeUndefined();
   });
 
   it('names every field a registration still needs', () => {

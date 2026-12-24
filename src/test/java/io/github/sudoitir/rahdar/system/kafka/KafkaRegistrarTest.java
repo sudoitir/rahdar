@@ -49,6 +49,7 @@ import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnecti
 import io.github.sudoitir.rahdar.system.kafka.internal.persistence.KafkaConnectionRepository;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -606,6 +607,20 @@ class KafkaRegistrarTest {
         assertThat(registrar.detail(id).oauthExtensions()).containsEntry("logicalCluster", "lkc-1");
         assertThat(kept.credentials().oauth().extensions()).containsEntry("logicalCluster", "lkc-1");
         assertThat(cleared.credentials().oauth().extensions()).isEmpty();
+    }
+
+    @Test
+    void anEditWithAnExtensionThatHasNoValueIsRefused() {
+        UUID id = storedClient();
+        Map<String, String> beside = new HashMap<>();
+        beside.put("logicalCluster", null);
+        KafkaConnectionUpdate edit = signIn(
+                List.of("k1:9092"),
+                new KafkaCredentials(null, null, null, new KafkaOAuth(TOKEN_URL, "rahdar", null, null, beside)));
+
+        assertThatThrownBy(() -> registrar.edited(id, edit))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("logicalCluster needs a value");
     }
 
     @Test

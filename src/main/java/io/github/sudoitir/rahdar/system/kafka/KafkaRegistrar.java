@@ -1065,6 +1065,7 @@ class KafkaRegistrar implements ClusterRegistrar {
     }
 
     private static KafkaOAuthTokens.Client client(KafkaOAuth oauth) {
+        requireExtensions(oauth);
         return new KafkaOAuthTokens.Client(
                 oauth.tokenUrl() == null ? null : oauth.tokenUrl().strip(),
                 oauth.clientId() == null ? null : oauth.clientId().strip(),
@@ -1154,12 +1155,16 @@ class KafkaRegistrar implements ClusterRegistrar {
 
     private static void requireClient(KafkaOAuth oauth) {
         KafkaOAuthTokens.requireUrl(oauth.tokenUrl());
+        requireExtensions(oauth);
         if (blankToNull(oauth.clientId()) == null) {
             throw new IllegalArgumentException("credentials.oauth.clientId is required.");
         }
         if (blankToNull(oauth.clientSecret()) == null) {
             throw new IllegalArgumentException("credentials.oauth.clientSecret is required.");
         }
+    }
+
+    private static void requireExtensions(KafkaOAuth oauth) {
         if (oauth.extensions() != null) {
             oauth.extensions().forEach(KafkaRegistrar::requireExtension);
         }
