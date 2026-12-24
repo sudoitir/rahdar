@@ -10,14 +10,14 @@ import java.util.UUID;
 
 /**
  * One panel: what it asks for and how it is drawn. A newer release may add a field or a kind, and this one still reads
- * its boards during a rolling upgrade: it passes over the field, and a kind it does not know is {@link Kind#UNKNOWN}.
+ * its boards during a rolling upgrade: it passes over the field, and a kind it does not know is {@link PanelKind#UNKNOWN}.
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record Panel(
         @Schema(requiredMode = REQUIRED, description = "Unique on its board.")
         String id,
 
-        @Schema(requiredMode = REQUIRED) Kind kind,
+        @Schema(requiredMode = REQUIRED) PanelKind kind,
 
         @Schema(nullable = true, description = "Its title; one is made from what it asks for when left out.")
         String title,
@@ -35,7 +35,7 @@ public record Panel(
         String name,
 
         @Schema(nullable = true, description = "What gets a line or a row of its own.")
-        Split splitBy,
+        PanelSplit splitBy,
 
         @Schema(nullable = true, minimum = "1", maximum = "20")
         Integer top,
@@ -53,7 +53,7 @@ public record Panel(
         compare = Boolean.TRUE.equals(compare);
     }
 
-    public enum Kind {
+    public enum PanelKind {
         /** Lines over time. */
         CHART,
         /** One figure, and how it changed. */
@@ -67,7 +67,7 @@ public record Panel(
         UNKNOWN
     }
 
-    public enum Split {
+    public enum PanelSplit {
         TOTAL,
         CLUSTER,
         SUBSCRIPTION

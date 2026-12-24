@@ -232,17 +232,17 @@ public class BoardService {
     private static void check(Panel panel) {
         require(panel != null && panel.id() != null && ID.matcher(panel.id()).matches(), "A panel needs an id.");
         require(
-                panel.kind() != null && panel.kind() != Panel.Kind.UNKNOWN,
+                panel.kind() != null && panel.kind() != Panel.PanelKind.UNKNOWN,
                 "The panel '" + panel.id() + "' is of no kind that is known here.");
         require(panel.width() >= 1 && panel.width() <= 4, "A panel's width is 1 to 4.");
         require(
-                panel.kind() == Panel.Kind.ALERTS
+                panel.kind() == Panel.PanelKind.ALERTS
                         || (panel.metric() != null && !panel.metric().isBlank()),
                 "A panel needs a metric.");
         require(
                 switch (panel.kind()) {
                     case CHART -> panel.splitBy() != null;
-                    case TOP -> panel.splitBy() != null && panel.splitBy() != Panel.Split.TOTAL;
+                    case TOP -> panel.splitBy() != null && panel.splitBy() != Panel.PanelSplit.TOTAL;
                     default -> true;
                 },
                 "A chart and a top list say what gets a line or a row of its own.");
