@@ -1,22 +1,23 @@
 import { useRef, useState } from 'react';
-import { Button, CopyButton, Group, PasswordInput, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Button, CopyButton, Group, PasswordInput, Text, Textarea, TextInput } from '@mantine/core';
+import { IconBrandElastic, IconChevronRight, IconTerminal2, IconWebhook, type Icon } from '@tabler/icons-react';
 import { useForm, type UseFormReturnType } from '@mantine/form';
 import { useBlocker, useNavigate, useParams, useSearch } from '@tanstack/react-router';
 
 import type { ApiError } from '../../kernel/api/request.ts';
 import { problemSlug } from '../../kernel/approvals/api.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { AdminPage } from '../../kernel/shell/AdminPage.tsx';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
+import { ChoiceCards } from '../../ui/ChoiceCards.tsx';
 import { FieldRow } from '../../ui/FieldRow.tsx';
 import { focusFirstInvalid } from '../../ui/formErrors.ts';
 import { heldOf } from '../../ui/held.ts';
 import { KindField } from '../../ui/KindField.tsx';
 import { LoadingState } from '../../ui/LoadingState.tsx';
-import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
-import { Page } from '../../ui/Page.tsx';
-import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
+import { FieldGroups, FormFoot, WithSide } from '../../ui/WithSide.tsx';
 import { CHAIN, useChain } from './api.ts';
 import classes from './Destinations.module.css';
 import {
@@ -48,7 +49,7 @@ import {
   type Kind,
 } from './destinationsApi.ts';
 import { Missing } from './DestinationPage.tsx';
-import { AllDestinations, ChangeError, NotAllowed } from './destinationParts.tsx';
+import { ChangeError, NotAllowed } from './destinationParts.tsx';
 import { Setup } from './Setup.tsx';
 
 const ADD: ActionVerb = { verb: 'Add', past: 'Added', progressive: 'Adding' };
@@ -83,7 +84,7 @@ function Address({ kind, form, stored }: FieldsProps) {
     return (
       <FieldRow>
         <TextInput label="Host" placeholder="syslog.example.com" spellCheck={false} {...form.getInputProps('host')} />
-        <TextInput label="Port" inputMode="numeric" {...form.getInputProps('port')} />
+        <TextInput label="Port" inputMode="numeric" style={{ flex: '0 1 7rem' }} {...form.getInputProps('port')} />
       </FieldRow>
     );
   }
@@ -177,32 +178,41 @@ function Secret({ kind, form, stored }: FieldsProps) {
   );
 }
 
-function Fields({ kind, form, stored }: FieldsProps) {
+/** What it needs to work: where it is, and what lets us in. */
+function Required(props: FieldsProps) {
   return (
     <>
-      <div className={classes.group}>
-        <TextInput
-          label="Name"
-          description="How alerts and the audit trail call it."
-          maxLength={100}
-          {...form.getInputProps('name')}
-        />
-        <Address kind={kind} form={form} stored={stored} />
-        <Secret kind={kind} form={form} stored={stored} />
+      <Section title="Where it is">
+        <TextInput label="Name" maxLength={100} {...props.form.getInputProps('name')} />
+        <Address {...props} />
+      </Section>
+      {props.kind === 'SYSLOG' ? null : (
+        <Section title="Sign-in">
+          <Secret {...props} />
+        </Section>
+      )}
+    </>
+  );
+}
+
+/** What most receivers do not need. */
+function Optional({ kind, form }: FieldsProps) {
+  return (
+    <>
+      <Section title="Trust" description="Only if no well-known authority signed its certificate.">
         <Textarea
           label="Certificate of a private authority"
-          description="Only if none of the well-known authorities signed the receiver's certificate."
           placeholder="-----BEGIN CERTIFICATE-----"
           className={classes.pem}
           autosize
-          minRows={2}
+          minRows={3}
           maxRows={8}
           spellCheck={false}
           {...form.getInputProps('caPem')}
         />
-      </div>
+      </Section>
       {kind === 'SYSLOG' ? (
-        <Section title="How messages look" description="Change this only if the receiver sorts by it.">
+        <Section title="How messages look" description="Only if the receiver sorts by it.">
           <FieldRow>
             <TextInput label="Facility" placeholder="13" inputMode="numeric" {...form.getInputProps('facility')} />
             <TextInput
@@ -211,17 +221,12 @@ function Fields({ kind, form, stored }: FieldsProps) {
               spellCheck={false}
               {...form.getInputProps('structuredDataId')}
             />
-            <TextInput
-              label="Sender name"
-              placeholder="Not set"
-              spellCheck={false}
-              {...form.getInputProps('hostname')}
-            />
           </FieldRow>
+          <TextInput label="Sender name" placeholder="Not set" spellCheck={false} {...form.getInputProps('hostname')} />
         </Section>
       ) : null}
       {kind === 'SPLUNK_HEC' ? (
-        <Section title="How events look" description="Change this only if searches there need it.">
+        <Section title="How events look" description="Only if searches there need it.">
           <TextInput
             label="Source type"
             placeholder={SOURCE_TYPE}
@@ -246,15 +251,25 @@ function TurnsChainOn() {
     return null;
   }
   return (
-    <Notice
-      tone="info"
-      title={chain.data ? 'This turns the audit chain on' : 'This turns the audit chain on if it is off'}
-    >
-      Each audit record then gets an entry, a second copy with its personal data, kept for 90 days unless the retention
-      was changed. The chain stays on while there is a destination.
-    </Notice>
+    <Text size="sm">
+      {chain.data ? 'It also turns the audit chain on' : 'If the audit chain is off, it turns it on'}: a second copy of
+      each record, personal data included, kept for 90 days unless the retention was changed. The chain stays on while
+      there is a destination.
+    </Text>
   );
 }
+
+const KIND_MARKS: Readonly<Record<Kind, { about: string; Mark: Icon }>> = {
+  SYSLOG: { about: 'Any collector, RFC 5424', Mark: IconTerminal2 },
+  WEBHOOK: { about: 'Signed JSON over HTTPS', Mark: IconWebhook },
+  SPLUNK_HEC: { about: 'HTTP Event Collector', Mark: IconChevronRight },
+  ELASTIC: { about: 'Index or data stream', Mark: IconBrandElastic },
+};
+
+const CHOICES = KIND_ORDER.map((value) => {
+  const { about, Mark } = KIND_MARKS[value];
+  return { value, label: KINDS[value], about, icon: <Mark size="1.5rem" stroke={1.5} /> };
+});
 
 function DestinationForm({
   kind,
@@ -334,7 +349,10 @@ function DestinationForm({
   let label = stored ? 'Save' : 'Add and send a test';
   if (second) label = stored ? 'Save, or ask for approval' : 'Add, or ask for approval';
   return (
-    <div className={classes.writing}>
+    <WithSide
+      sideLabel="On the other side"
+      side={<Setup kind={kind} index={form.values.index} sourceType={form.values.sourceType} />}
+    >
       <form
         noValidate
         onSubmit={submit}
@@ -342,9 +360,9 @@ function DestinationForm({
         className={classes.fields}
       >
         {onKind ? (
-          <KindField
+          <ChoiceCards
             label="Kind"
-            data={KIND_ORDER.map((value) => ({ value, label: KINDS[value] }))}
+            choices={CHOICES}
             value={kind}
             onChange={(next) => {
               form.clearErrors();
@@ -354,28 +372,25 @@ function DestinationForm({
             }}
           />
         ) : null}
-        <Fields kind={kind} form={form} stored={stored} />
-        <Stack gap="md">
+        <FieldGroups>
+          <Required kind={kind} form={form} stored={stored} />
           {stored ? null : (
-            <>
-              <Text size="sm">
-                It gets what is recorded from now on. Whoever reads there can read every audit record.
-              </Text>
+            <Section title="What it gets">
+              <Text size="sm">Every audit record from now on, for whoever can read it there.</Text>
               <TurnsChainOn />
-            </>
+            </Section>
           )}
-          {refusal ? <ChangeError error={refusal} /> : null}
-          <Group gap="sm">
-            <Button type="submit" loading={saving}>
-              {label}
-            </Button>
-            <Button variant="default" onClick={back}>
-              Cancel
-            </Button>
-          </Group>
-        </Stack>
+          <Optional kind={kind} form={form} stored={stored} />
+        </FieldGroups>
+        <FormFoot notice={refusal ? <ChangeError error={refusal} /> : null}>
+          <Button type="submit" loading={saving}>
+            {label}
+          </Button>
+          <Button variant="default" onClick={back}>
+            Cancel
+          </Button>
+        </FormFoot>
       </form>
-      <Setup kind={kind} index={form.values.index} sourceType={form.values.sourceType} />
       <ConfirmDialog
         opened={blocker.status === 'blocked'}
         onClose={() => blocker.reset?.()}
@@ -385,7 +400,7 @@ function DestinationForm({
         confirmLabel="Leave"
         onConfirm={() => blocker.proceed?.()}
       />
-    </div>
+    </WithSide>
   );
 }
 
@@ -404,10 +419,9 @@ export function NewDestinationPage() {
   if (loading) body = <LoadingState label="Loading the form" blockSize="32rem" />;
   else if (!can(FORWARD)) body = <NotAllowed />;
   return (
-    <Page>
-      <PageHeader title="Add a destination" parent={<AllDestinations />} />
+    <AdminPage section="destinations" title="Add a destination">
       {body}
-    </Page>
+    </AdminPage>
   );
 }
 
@@ -421,17 +435,16 @@ export function EditDestinationPage() {
   const [opened, setOpened] = useState<Destination>();
   if (query.data && !opened) setOpened(query.data);
   return (
-    <Page>
-      <PageHeader
-        title={opened ? `Edit ${opened.name}` : 'Edit destination'}
-        parent={<AllDestinations />}
-        meta={opened ? <span>{KINDS[opened.kind]}</span> : undefined}
-      />
+    <AdminPage
+      section="destinations"
+      title={opened ? `Edit ${opened.name}` : 'Edit destination'}
+      meta={opened ? <span>{KINDS[opened.kind]}</span> : undefined}
+    >
       {opened ? (
         <DestinationForm kind={opened.kind} stored={opened} />
       ) : (
         <Missing query={query} loading={loading} allowed={allowed} />
       )}
-    </Page>
+    </AdminPage>
   );
 }

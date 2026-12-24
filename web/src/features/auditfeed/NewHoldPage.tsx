@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Autocomplete, Button, Group, Select, Stack, Text, Textarea, TextInput } from '@mantine/core';
+import { Autocomplete, Button, Select, Text, Textarea, TextInput } from '@mantine/core';
 import { DateInput } from '@mantine/dates';
 import { useForm } from '@mantine/form';
 import { useDebouncedValue } from '@mantine/hooks';
@@ -7,6 +7,7 @@ import { useBlocker, useNavigate, useSearch } from '@tanstack/react-router';
 
 import { problemSlug } from '../../kernel/approvals/api.ts';
 import { useCan } from '../../kernel/auth/useCan.ts';
+import { AdminPage } from '../../kernel/shell/AdminPage.tsx';
 import { displayZone, useDisplayZone } from '../../kernel/time/timezone.ts';
 import { ConfirmDialog } from '../../ui/ConfirmDialog.tsx';
 import { ErrorState } from '../../ui/ErrorState.tsx';
@@ -16,16 +17,15 @@ import { useRevalidatePairs } from '../../ui/formPairs.ts';
 import { LoadingState } from '../../ui/LoadingState.tsx';
 import { Notice } from '../../ui/Notice.tsx';
 import { notify, type ActionVerb } from '../../ui/notify.ts';
-import { Page } from '../../ui/Page.tsx';
-import { PageHeader } from '../../ui/PageHeader.tsx';
 import { Section } from '../../ui/Section.tsx';
+import { FieldGroups, FormFoot, WithSide } from '../../ui/WithSide.tsx';
 import { useClusters } from '../clusters/index.ts';
 import { useUsers } from '../security/index.ts';
 import { HOLD, holdPath, useCovers, usePlaceHold, type HoldRecords } from './api.ts';
 import classes from './Holds.module.css';
 import { dayEnd, dayOf, dayStart, exactText, records, sentence, shortReason, type HoldSearch } from './holds.ts';
 import { MonthBars } from './MonthBars.tsx';
-import { AllHolds, NotAllowed } from './parts.tsx';
+import { NotAllowed } from './parts.tsx';
 
 const PLACE: ActionVerb = { verb: 'Place', past: 'Placed', progressive: 'Placing' };
 
@@ -189,101 +189,117 @@ function HoldForm({ search }: Readonly<{ search: HoldSearch }>) {
 
   const refused = REFUSED[problemSlug(place.error) ?? ''];
   return (
-    <div className={classes.writing}>
+    <WithSide
+      sideLabel="What it keeps"
+      side={
+        <Section title="It keeps">
+          <output className={classes.covers}>
+            <Covers values={values} />
+          </output>
+        </Section>
+      }
+    >
       <form noValidate onSubmit={submit} aria-label="New legal hold" className={classes.fields}>
-        <Textarea
-          label="Why"
-          description="Name the case. Whoever may release holds reads it."
-          autosize
-          minRows={2}
-          maxLength={1000}
-          {...form.getInputProps('reason')}
-        />
-        <Section title="Which records" description={`Whole days, in ${displayZone()}.`}>
-          <FieldRow>
-            <DateInput
-              label="First day"
-              description="Empty means from the first record."
-              valueFormat="YYYY-MM-DD"
-              placeholder="YYYY-MM-DD"
-              clearable
-              {...form.getInputProps('from')}
+        <FieldGroups>
+          <Section title="The case">
+            <Textarea
+              label="Why"
+              description="Name the case. Whoever may release holds reads it."
+              autosize
+              minRows={3}
+              maxLength={1000}
+              {...form.getInputProps('reason')}
             />
-            <DateInput
-              label="Last day"
-              description="Empty also keeps records to come."
-              valueFormat="YYYY-MM-DD"
-              placeholder="YYYY-MM-DD"
-              clearable
-              {...form.getInputProps('to')}
-            />
-          </FieldRow>
-          <FieldRow>
-            <Select
-              label="Cluster"
-              description="Empty means all, and the installation."
-              placeholder="Any cluster"
-              searchable
-              clearable
-              data={clusterOptions}
-              {...form.getInputProps('clusterId')}
-            />
-            <Autocomplete
-              label="Person"
-              description="Also what they did with an API token."
-              placeholder="Anybody"
-              data={(users.data ?? []).map(({ username }) => username)}
-              {...form.getInputProps('username')}
-            />
-          </FieldRow>
-          <FieldRow>
+          </Section>
+          <Section title="Days" description={`Whole days, in ${displayZone()}.`}>
+            <FieldRow>
+              <DateInput
+                label="First day"
+                description="Empty means from the first record."
+                valueFormat="YYYY-MM-DD"
+                placeholder="YYYY-MM-DD"
+                clearable
+                clearButtonProps={{ 'aria-label': 'Clear the first day' }}
+                {...form.getInputProps('from')}
+              />
+              <DateInput
+                label="Last day"
+                description="Empty also keeps records to come."
+                valueFormat="YYYY-MM-DD"
+                placeholder="YYYY-MM-DD"
+                clearable
+                clearButtonProps={{ 'aria-label': 'Clear the last day' }}
+                {...form.getInputProps('to')}
+              />
+            </FieldRow>
+          </Section>
+          <Section title="Where and who">
+            <FieldRow>
+              <Select
+                label="Cluster"
+                description="Empty means all, and the installation."
+                placeholder="Any cluster"
+                searchable
+                clearable
+                data={clusterOptions}
+                {...form.getInputProps('clusterId')}
+              />
+              <Autocomplete
+                label="Person"
+                description="Also what they did with an API token."
+                placeholder="Anybody"
+                data={(users.data ?? []).map(({ username }) => username)}
+                {...form.getInputProps('username')}
+              />
+            </FieldRow>
+          </Section>
+          <Section title="What was done">
             <TextInput
               label="Action"
               description="As the audit log writes it."
               placeholder="Any action"
               {...form.getInputProps('action')}
             />
-            <TextInput
-              label="Kind of target"
-              description="As recorded, such as QUEUE."
-              placeholder="Any kind"
-              {...form.getInputProps('targetType')}
-            />
-            <TextInput
-              label="Name of target"
-              description="Exactly as recorded."
-              placeholder="Any name"
-              {...form.getInputProps('targetName')}
-            />
-          </FieldRow>
-        </Section>
-        <Stack gap="sm">
-          {place.error && refused ? (
-            <Notice tone="warning" title={refused}>
-              {place.error.message}
-            </Notice>
-          ) : null}
-          {place.error && !refused ? <ErrorState variant="inline" error={place.error} /> : null}
-          <Group gap="sm">
-            <Button type="submit" loading={place.isPending}>
-              Place hold
-            </Button>
-            <Button
-              variant="default"
-              onClick={() => void navigate({ to: '/admin', search: { tab: 'legal-holds' } } as never)}
-            >
-              Cancel
-            </Button>
-          </Group>
-        </Stack>
+            <FieldRow>
+              <TextInput
+                label="Kind of target"
+                description="As recorded, such as QUEUE."
+                placeholder="Any kind"
+                {...form.getInputProps('targetType')}
+              />
+              <TextInput
+                label="Name of target"
+                description="Exactly as recorded."
+                placeholder="Any name"
+                {...form.getInputProps('targetName')}
+              />
+            </FieldRow>
+          </Section>
+        </FieldGroups>
+        <FormFoot
+          notice={
+            place.error ? (
+              refused ? (
+                <Notice tone="warning" title={refused}>
+                  {place.error.message}
+                </Notice>
+              ) : (
+                <ErrorState variant="inline" error={place.error} />
+              )
+            ) : null
+          }
+        >
+          <Button type="submit" loading={place.isPending}>
+            Place hold
+          </Button>
+          <Button
+            variant="default"
+            onClick={() => void navigate({ to: '/admin', search: { tab: 'legal-holds' } } as never)}
+          >
+            Cancel
+          </Button>
+        </FormFoot>
       </form>
-      <aside className={classes.sum} aria-label="What it keeps">
-        <Section title="It keeps">
-          <output className={classes.covers}>
-            <Covers values={values} />
-          </output>
-        </Section>
-      </aside>
       <ConfirmDialog
         opened={blocker.status === 'blocked'}
         onClose={() => blocker.reset?.()}
@@ -293,7 +309,7 @@ function HoldForm({ search }: Readonly<{ search: HoldSearch }>) {
         confirmLabel="Leave"
         onConfirm={() => blocker.proceed?.()}
       />
-    </div>
+    </WithSide>
   );
 }
 
@@ -305,9 +321,8 @@ export function NewHoldPage() {
   if (loading) body = <LoadingState label="Loading the form" blockSize="32rem" />;
   else if (!can(HOLD)) body = <NotAllowed />;
   return (
-    <Page>
-      <PageHeader title="Place a hold" parent={<AllHolds />} />
+    <AdminPage section="legal-holds" title="Place a hold">
       {body}
-    </Page>
+    </AdminPage>
   );
 }

@@ -13,6 +13,10 @@
   container: page / inline-size;
 }
 
+.page[data-nested] {
+  padding-block: 0;
+}
+
 /* The title block to the first content, and one block to the next. */
 .page > * + :not([data-as-section]) {
   margin-block-start: calc(var(--as-space-title) - var(--as-space-controls));

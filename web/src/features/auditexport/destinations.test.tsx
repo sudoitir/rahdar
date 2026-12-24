@@ -208,20 +208,20 @@ describe('adding one', () => {
   it('says before the first one that it turns the chain on', async () => {
     serve({ all: [], chainOn: false });
     renderAppAt(NEW);
-    expect(await screen.findByText('This turns the audit chain on')).toBeInTheDocument();
+    expect(await screen.findByText(/^It also turns the audit chain on:/)).toBeInTheDocument();
   });
 
   it('says that it may, to somebody who cannot see the chain', async () => {
     serve({ all: [], permissions: ['audit:forward'] });
     renderAppAt(NEW);
-    expect(await screen.findByText('This turns the audit chain on if it is off')).toBeInTheDocument();
+    expect(await screen.findByText(/^If the audit chain is off, it turns it on:/)).toBeInTheDocument();
   });
 
   it('says nothing of the chain when it is on already', async () => {
     serve();
     renderAppAt(NEW);
     await field('Host');
-    await waitFor(() => expect(screen.queryByText(/turns the audit chain on/)).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/audit chain/)).not.toBeInTheDocument());
   });
 
   it('adds Splunk, sends a test and shows that it arrived, without the token anywhere', async () => {

@@ -33,6 +33,7 @@ export function DescriptionList({
   oneLine = false,
   stacked = false,
   aligned = false,
+  across = false,
 }: Readonly<{
   items: readonly DescriptionItem[];
   columns?: 1 | 2;
@@ -42,6 +43,8 @@ export function DescriptionList({
   stacked?: boolean;
   /** Values start where those of the other aligned lists on the page do. */
   aligned?: boolean;
+  /** Each term above its value, as many beside each other as the page has room for: a few facts that lead a page. */
+  across?: boolean;
 }>) {
   const list = (
     <dl
@@ -50,10 +53,17 @@ export function DescriptionList({
       data-one-line={oneLine || undefined}
       data-stacked={stacked || undefined}
       data-aligned={aligned || undefined}
+      data-across={across || undefined}
     >
-      {items.map((item) => (
-        <DescriptionRow key={item.term} item={item} oneLine={oneLine} />
-      ))}
+      {items.map((item) =>
+        across ? (
+          <div key={item.term}>
+            <DescriptionRow item={item} oneLine={oneLine} />
+          </div>
+        ) : (
+          <DescriptionRow key={item.term} item={item} oneLine={oneLine} />
+        ),
+      )}
     </dl>
   );
   return label ? (

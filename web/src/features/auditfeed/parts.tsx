@@ -8,17 +8,7 @@ import { operationPath } from '../../ui/held.ts';
 import { Notice } from '../../ui/Notice.tsx';
 import { formatNumber } from '../../ui/number.ts';
 import { HOLD, holdPath, useActiveHolds, type Hold, type PendingRelease } from './api.ts';
-import classes from './Holds.module.css';
 import { shortReason } from './holds.ts';
-
-/** The way back from a hold to all of them. */
-export function AllHolds() {
-  return (
-    <Link to="/admin" search={{ tab: 'legal-holds' } as never} className={classes.parent}>
-      Legal holds
-    </Link>
-  );
-}
 
 /** For somebody who may not read the holds: what they lack, and who can give it. */
 export function NotAllowed() {
